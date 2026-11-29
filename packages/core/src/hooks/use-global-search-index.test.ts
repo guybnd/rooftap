@@ -19,6 +19,7 @@ import { checklistsSearchHits } from '../modules/checklists/slots';
 import { eventsSearchHits } from '../modules/calendar/slots';
 import { occasionsSearchHits } from '../modules/occasions/slots';
 import { rewardsSearchHits } from '../modules/rewards/slots';
+import { insuranceSearchHits } from '../modules/insurance/slots';
 // new-module:search-fixture-import (a new module's search builder is imported above this line)
 import type { ShopperWant } from '../modules/shopper/shopper';
 import type {
@@ -355,6 +356,7 @@ const HITS_BY_MODULE: Record<string, GlobalHit[]> = {
     [{ id: 'partner-1', scheme_id: 'scheme-1', name: 'Coles', deleted: false } as never],
     [],
   ),
+  'insurance': insuranceSearchHits([{ id: 'insurance-1', title: 'Insurance', provider: null, policy_number: null, notes: null, status: 'active', deleted: false } as never]),
   // new-module:search-fixture (a new module's fixture row goes above this line)
 };
 

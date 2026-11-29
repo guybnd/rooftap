@@ -52,6 +52,7 @@ export * from './modules/rewards/rewards-view';
 export * from './modules/occasions/occasions';
 export * from './modules/bins/bins';
 export * from './modules/bins/bins-view';
+export * from './modules/insurance/insurance';
 // new-module:module-exports (scripts/new-module.mjs adds above this line)
 export * from './modules/shopper/shopper-sources';
 export * from './modules/shopper/shopper-relevance';
@@ -239,6 +240,8 @@ export * from './slots/calendar';
 export * from './slots/home';
 export * from './slots/home-spaces';
 export * from './use-user-setting';
+export * from './modules/insurance/use-insurance';
+export * from './modules/insurance/use-policy-form';
 // new-module:module-hooks (scripts/new-module.mjs adds above this line)
 export * from './modules/recipes/use-recipe-match';
 export * from './modules/recipes/use-new-recipe';

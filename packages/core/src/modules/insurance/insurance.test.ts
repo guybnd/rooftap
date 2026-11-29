@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { arrangeRowActions } from '../../row-actions';
+import {
+  addYearISO,
+  buildPolicy,
+  buildSkippedCover,
+  compareSites,
+  COVER_SUGGESTIONS,
+  coverGaps,
+  gapsRow,
+  insuranceLede,
+  insuranceYearTotal,
+  nextRenewal,
+  parseMoneyInput,
+  moneyInputValue,
+  policyMeta,
+  policyRowMenu,
+  renewalCard,
+  renewalChange,
+  renewalChecks,
+  renewalPatch,
+  renewalRibbon,
+  sortPolicies,
+  type InsurancePolicy,
+} from './insurance';
+
+const TODAY = '2026-11-29';
+
+function policy(over: Partial<InsurancePolicy>): InsurancePolicy {
+  return { ...buildPolicy({ id: 'p', groupId: 'g', kind: 'car', createdBy: 'me', inCosts: true, remind: true }), ...over };
+}
+
+const car = policy({ id: 'car', kind: 'car', title: 'Car', provider: 'Southline', premium_cents: 112000, renews_on: '2026-12-12' });
+const home = policy({ id: 'home', kind: 'home_contents', title: 'Home and contents', provider: 'Harbour Mutual', premium_cents: 184000, renews_on: '2027-02-14' });
+const health = policy({ id: 'health', kind: 'health', title: 'Health', premium_cents: 41200, premium_period: 'month' });
+
+describe('insurance view', () => {
+  it('sorts by renewal date, undated last', () => {
+    expect(sortPolicies([health, home, car]).map((p) => p.id)).toEqual(['car', 'home', 'health']);
+  });
+
+  it('leads with the days to the next renewal', () => {
+    expect(insuranceLede([home, car, health], TODAY)).toEqual({ value: 13, label: 'days to the next renewal', caption: 'Car with Southline', passed: false });
+  });
+
+  it('puts a passed renewal first, since it needs an answer', () => {
+    const late = policy({ id: 'late', title: 'Pet', renews_on: '2026-11-20' });
+    expect(nextRenewal([car, late], TODAY)?.id).toBe('late');
+    expect(insuranceLede([car, late], TODAY)).toMatchObject({ value: 9, label: 'days past the renewal date', passed: true });
+    expect(renewalCard([car, late], TODAY)?.passed).toBe(true);
+  });
+
+  it('counts policies when nothing has a date', () => {
+    expect(insuranceLede([health], TODAY)).toMatchObject({ value: 1, label: 'policy' });
+    expect(insuranceLede([], TODAY)).toMatchObject({ value: 0, caption: 'Add your first policy' });
+  });
+
+  it('adds a year of premiums, monthly ones times twelve', () => {
+    expect(insuranceYearTotal([car, home, health])).toBe(112000 + 184000 + 41200 * 12);
+  });
+
+  it('skips skipped and deleted rows', () => {
+    const gone = policy({ id: 'gone', premium_cents: 99900, deleted: true });
+    const skipped = policy({ id: 'skip', premium_cents: 99900, status: 'skipped' });
+    expect(insuranceYearTotal([car, gone, skipped])).toBe(112000);
+  });
+
+  it('shows the renewal price and what it changes on the Now card', () => {
+    const card = renewalCard([policy({ ...car, renewal_premium_cents: 132000 })], TODAY)!;
+    expect(card.title).toBe('Car: $1,120 a year');
+    expect(card.detail).toBe('Renewal price $1,320, up $200 (18%)');
+    expect(card.renewLabel).toBe('Renew at $1,320');
+    expect(renewalCard([car], TODAY)!.renewLabel).toBe('Renew as is');
+  });
+
+  it('renews a year on at the renewal price', () => {
+    expect(renewalPatch(policy({ ...car, renewal_premium_cents: 132000 }), TODAY)).toEqual({ renews_on: '2027-12-12', premium_cents: 132000, renewal_premium_cents: null });
+    // Renewing a long-passed date lands on the next one ahead.
+    expect(renewalPatch(policy({ ...car, renews_on: '2024-03-01' }), TODAY).renews_on).toBe('2027-03-01');
+    expect(addYearISO('2028-02-29')).toBe('2029-02-28');
+  });
+
+  it('puts yearly premiums in their month, monthly ones in the caption', () => {
+    const r = renewalRibbon([car, home, health], TODAY);
+    expect(r.months).toHaveLength(12);
+    expect(r.months[0]).toMatchObject({ month: '2026-11', cents: 0 });
+    expect(r.months[1]).toMatchObject({ month: '2026-12', cents: 112000, next: true });
+    expect(r.months[3]).toMatchObject({ month: '2027-02', cents: 184000, next: false });
+    expect(r.monthlyCents).toBe(41200);
+  });
+
+  it('reads a row as provider and when it renews', () => {
+    expect(policyMeta(car, TODAY)).toBe('Southline · renews in 13 days');
+    expect(policyMeta(home, TODAY)).toBe('Harbour Mutual · renews Feb 14');
+    expect(policyMeta(health, TODAY)).toBe('monthly');
+  });
+});
+
+describe('possible gaps', () => {
+  it('suggests what is neither held nor skipped', () => {
+    const skip = buildSkippedCover({ id: 's', groupId: 'g', cover: COVER_SUGGESTIONS.find((c) => c.id === 'health')!, createdBy: 'me' });
+    const gaps = coverGaps([car, home, skip], 'AU');
+    expect(gaps.map((g) => g.id)).toEqual(['life']);
+    expect(gaps[0].note).toMatch(/super/);
+    expect(gapsRow(gaps)).toEqual({ title: '1 possible gap', meta: 'Life or income' });
+    expect(gapsRow([])).toBeNull();
+  });
+
+  it('counts renters contents as home cover', () => {
+    expect(coverGaps([policy({ kind: 'renters' })]).map((g) => g.id)).not.toContain('home');
+  });
+});
+
+describe('renewal check', () => {
+  it('lists what to check from the policy itself', () => {
+    const checks = renewalChecks(policy({ ...car, renewal_premium_cents: 132000, excess_cents: 80000, quotes: [{ provider: 'Kestrel', cents: 98000, on: TODAY }] }));
+    expect(checks[0]).toMatch(/up \$200 \(18%\)/);
+    expect(checks.some((c) => c.includes('excess is $800'))).toBe(true);
+    expect(checks.some((c) => c.includes('$980 from Kestrel'))).toBe(true);
+  });
+
+  it('asks for the letter before comparing when there is no new price', () => {
+    expect(renewalChecks(car)[0]).toMatch(/renewal letter/);
+    expect(renewalChange(car)).toBeNull();
+  });
+
+  it('offers the region’s compare sites for the kind, none elsewhere', () => {
+    expect(compareSites('health', 'AU').map((s) => s.name)).toContain('privatehealth.gov.au');
+    expect(compareSites('car', 'AU').map((s) => s.name)).not.toContain('privatehealth.gov.au');
+    expect(compareSites('car', 'FR')).toEqual([]);
+  });
+});
+
+describe('forms and menus', () => {
+  it('reads money as typed', () => {
+    expect(parseMoneyInput('$1,120.50')).toBe(112050);
+    expect(parseMoneyInput('')).toBeNull();
+    expect(moneyInputValue(112000)).toBe('1120');
+    expect(moneyInputValue(112050)).toBe('1120.50');
+  });
+
+  it('offers renew and check prices only with a date', () => {
+    const h = { onEdit: () => {}, onCheckPrices: () => {}, onRenew: () => {}, onDelete: () => {} };
+    expect(arrangeRowActions(policyRowMenu(car, h).actions).flat().map((a) => a.id)).toEqual(['check', 'renew', 'edit', 'delete']);
+    expect(arrangeRowActions(policyRowMenu(health, h).actions).flat().map((a) => a.id)).toEqual(['edit', 'delete']);
+  });
+});

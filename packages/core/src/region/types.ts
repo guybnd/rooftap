@@ -19,6 +19,24 @@ export interface RegionProvider {
   listingSources: ListingSource[];
   movingTasks: MovingTaskTemplate[];
   groceryStaples: GroceryStapleTemplate[];
+  /** Insurance module content: places to compare, notes on covers. Optional; none means no suggestions. */
+  insurance?: RegionInsurance;
+}
+
+/** A neutral place to compare insurance. No affiliate links: plain URLs only. */
+export interface InsuranceCompareSite {
+  name: string;
+  url: string;
+  /** One line on what it is. */
+  about: string;
+  /** The policy kinds it covers; all kinds when left out. */
+  kinds?: string[];
+}
+
+export interface RegionInsurance {
+  compare: InsuranceCompareSite[];
+  /** An extra line for a suggested cover, by cover id (home, car, health, life). */
+  coverNotes?: Partial<Record<string, string>>;
 }
 
 /**

@@ -28,6 +28,7 @@ import {
   ChefHat,
   Trash2,
   Utensils,
+  Shield,
 } from "lucide-react";
 import { getSection, profileSection } from "@homeup/core";
 import { RooftapGlyph } from "@/components/brand/rooftap-mark";
@@ -39,6 +40,7 @@ export type IconComponent = React.ComponentType<{ className?: string }>;
 // platform-neutral `iconId`, covering all 19 iconIds used across sections
 // and their nav items.
 export const sectionIcons: Record<string, IconComponent> = {
+  shield: Shield,
   "layout-grid": LayoutGrid,
   "calendar-days": CalendarDays,
   home: Home,

@@ -176,6 +176,16 @@ export const MODULE_FEATURES = {
     what: 'A gift idea\'s Budget line, named "Gift" until the day has passed.',
   },
 
+  // ── Insurance ────────────────────────────────────────────────────────────
+  'insurance.costs': {
+    modules: ['insurance', 'costs'],
+    what: "Each policy's premium as a Costs line, matched to the bank payment so it counts once.",
+  },
+  'insurance.reminders': {
+    modules: ['insurance', 'household'],
+    what: 'A renewal reminder on Tasks before each policy renews.',
+  },
+
   // ── Bin night ────────────────────────────────────────────────────────────
   'bins.home-assistant': {
     modules: ['bins', 'assistant'],

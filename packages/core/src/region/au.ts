@@ -102,4 +102,16 @@ export const auProvider: RegionProvider = {
     { template_key: "move-local-services", title: "Find a local GP, pharmacy & nearest hospital", offset_days: 7 },
     { template_key: "move-bond-lodged", title: "Check rental bond is lodged with the state authority", offset_days: 14 },
   ],
+  insurance: {
+    compare: [
+      { name: 'Moneysmart', url: 'https://moneysmart.gov.au/insurance', about: 'The government guide to what each cover is and how to compare' },
+      { name: 'privatehealth.gov.au', url: 'https://www.privatehealth.gov.au', about: 'The government site that compares every health fund', kinds: ['health'] },
+      { name: 'Canstar', url: 'https://www.canstar.com.au/insurance', about: 'Star ratings across many insurers', kinds: ['home_contents', 'home', 'contents', 'renters', 'landlord', 'car', 'life', 'income', 'pet', 'travel'] },
+      { name: 'Finder', url: 'https://www.finder.com.au/insurance', about: 'Side by side cover and price tables', kinds: ['home_contents', 'home', 'contents', 'renters', 'landlord', 'car', 'life', 'income', 'pet', 'travel'] },
+    ],
+    coverNotes: {
+      life: 'Many super funds include some life and income cover. Check yours first',
+      car: 'Compulsory third party comes with rego. This is for damage to cars and property',
+    },
+  },
 };

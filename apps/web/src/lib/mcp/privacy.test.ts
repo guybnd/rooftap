@@ -4,7 +4,7 @@
 // handler repeats the privacy rule by hand. The Oct 29 audit found places where
 // that slipped (#678 to #681). This test seeds one household with a row of
 // every private kind that belongs to someone else (a private to-do, event,
-// grocery item, setup item and loyalty card, and a gift idea, occasion,
+// grocery item, setup item, loyalty card and insurance policy, and a gift idea, occasion,
 // Scout search and watch kept from the caller), then runs every read tool as
 // the caller, in a private chat and in the household chat. No answer may
 // mention a SECRET row.
@@ -66,6 +66,10 @@ function fixture(): Record<string, Row[]> {
     shopper_searches: [
       { ...base, id: "ss1", query: "Open search", title: "Open search", hidden_from: [], created_by: ME, status: "done" },
       { ...base, id: "ss2", query: "SECRET search", title: "SECRET search", hidden_from: [ME], created_by: OTHER, status: "done" },
+    ],
+    insurance_policies: [
+      { ...base, id: "ip1", title: "Open car policy", kind: "car", status: "active", private: false, created_by: ME, premium_period: "year", quotes: [] },
+      { ...base, id: "ip2", title: "SECRET life policy", kind: "life", status: "active", private: true, created_by: OTHER, premium_period: "year", quotes: [] },
     ],
     shopper_wants: [
       { ...base, id: "sw1", name: "Open want", query: "Open want", hidden_from: [], created_by: ME, status: "watching" },

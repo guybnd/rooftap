@@ -33,6 +33,7 @@ import {
   UserCog,
   Wallet,
   type LucideIcon,
+  Shield,
 } from 'lucide-react-native';
 import { getSection, profileSection } from '@homeup/core';
 import { setRowMenuSectionGlyph } from '@homeup/ui';
@@ -42,6 +43,7 @@ import { RooftapGlyph } from '@/components/brand/rooftap-mark';
 // 19-iconId set — this map previously only covered section-level icons, so
 // every NavItem row (never rendered until HOUP-142) had no icon to resolve.
 export const sectionIcons: Record<string, LucideIcon> = {
+  shield: Shield,
   'layout-grid': LayoutGrid,
   'calendar-days': CalendarDays,
   home: Home,

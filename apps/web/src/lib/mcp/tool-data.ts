@@ -69,6 +69,7 @@ export const TOOL_TABLES = {
   shopper_searches: { rule: KEPT },
   shopper_wants: { rule: KEPT },
   wishlist_items: { rule: HOUSEHOLD },
+  insurance_policies: { rule: { kind: "private", owner: "created_by" } },
   // new-module:tool-table (scripts/new-module.mjs adds above this line)
 } satisfies Record<string, { rule: PrivacyRule; soft?: false }>;
 
