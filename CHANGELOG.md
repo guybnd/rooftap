@@ -8,6 +8,15 @@ Each change people would notice gets a `whats-new/` entry (see `whats-new/README
 
 ## Unreleased
 
+## 1.4.0 (2026-11-30)
+
+This release ships a new APK with the latest Expo patch updates. It installs over 1.3.0.
+
+- Insurance is here. Keep every policy in one place and see the days until the next renewal. Premiums go into Costs, and a reminder goes on your tasks before each renewal. Turn it on in Settings > Tiles.
+- Saving a gift no longer crashes Occasions. Occasions closed with an error right after you saved a new gift idea. New ideas now show at the end of the list straight away.
+- Steadier lists while things sync. Lists that sort by name or date no longer close with an error when an item has not finished syncing. This covers more than 40 lists across the app, such as rewards, bins, costs and recipes.
+- Faster after a break. Pages open faster when you come back to the app after a while. The app now checks each list for changes once, instead of once for every screen and row that shows it.
+
 ## 1.3.0 (2026-11-11)
 
 This release ships a new APK: snooze task and event reminders straight from the notification. It installs over 1.2.0.
