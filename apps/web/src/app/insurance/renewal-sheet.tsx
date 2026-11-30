@@ -42,9 +42,9 @@ export function RenewalSheet({
   const [price, setPrice] = useState('');
   const [quoteFrom, setQuoteFrom] = useState('');
   const [quotePrice, setQuotePrice] = useState('');
-  const changeLine = renewalChangeLine(policy);
+  const changeLine = renewalChangeLine(policy, api.home);
   const rising = (policy.renewal_premium_cents ?? 0) > (policy.premium_cents ?? Infinity);
-  const checks = renewalChecks(policy);
+  const checks = renewalChecks(policy, api.home);
   const sites = compareSites(policy.kind, policy.country ?? region ?? undefined);
 
   const savePrice = () => {
@@ -79,7 +79,7 @@ export function RenewalSheet({
             <p className="text-sm text-muted-foreground">{policy.title} renewal{policy.provider ? ` with ${policy.provider}` : ''}</p>
             {policy.renewal_premium_cents != null ? (
               <>
-                <p className="font-heading text-hero-section tabular-nums">{policyMoney(policy, policy.renewal_premium_cents)}</p>
+                <p className="font-heading text-hero-section tabular-nums">{policyMoney(policy, api.home, policy.renewal_premium_cents)}</p>
                 {changeLine && <p className={cn('text-sm', rising ? 'text-warning' : 'text-muted-foreground')}>{changeLine}</p>}
               </>
             ) : (
@@ -161,7 +161,7 @@ export function RenewalSheet({
                     {q.note && <ListItemMeta>{q.note}</ListItemMeta>}
                   </ListItemContent>
                   <ListItemTrailing className="gap-2">
-                    <span className="tabular-nums text-sm">{policyMoney(policy, q.cents)}</span>
+                    <span className="tabular-nums text-sm">{policyMoney(policy, api.home, q.cents)}</span>
                     <button type="button" aria-label={`Remove the ${q.provider} quote`} onClick={() => api.removeQuote(policy, i)} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-muted">
                       <X className="size-4 text-muted-foreground" />
                     </button>
@@ -198,7 +198,7 @@ export function RenewalSheet({
               onOpenChange(false);
             }}
           >
-            {renewButtonLabel(policy)}
+            {renewButtonLabel(policy, api.home)}
           </Button>
         )}
       </div>

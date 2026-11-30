@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { envRandomUUID } from '../../data/store-environment';
 import { toggleAssignee } from '../../assignees';
+import { useHouseholdCurrency } from '../../currency';
 import {
   buildPolicy,
   currencyForPolicyCountry,
@@ -45,6 +46,7 @@ export function usePolicyForm(input: {
 }) {
   const { policy, api, groupId, currentUserId, costs, reminders } = input;
   const home = (input.region ?? '').toUpperCase();
+  const homeCurrency = useHouseholdCurrency();
   const [kind, setKindRaw] = useState<InsuranceKind>(policy?.kind ?? input.kind ?? 'car');
   const [title, setTitle] = useState(policy?.title ?? '');
   const [titleTouched, setTitleTouched] = useState(!!policy);
@@ -75,7 +77,7 @@ export function usePolicyForm(input: {
   /** Picks the country; '' or the household's own is home. */
   const setCountry = (code: string) => setCountryRaw(code && code.toUpperCase() !== home ? code.toUpperCase() : '');
   /** The policy's currency when it is not the household's (from its country), else null. */
-  const currency = country ? currencyForPolicyCountry(country) : null;
+  const currency = country ? currencyForPolicyCountry(country, homeCurrency) : null;
   /** Toggles one household member on or off; '' clears them all. */
   const toggleCovered = (userId: string) => setCovered((ids) => (userId ? toggleAssignee(ids, userId) : []));
 

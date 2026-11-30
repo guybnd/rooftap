@@ -195,7 +195,7 @@ function InsuranceScreen() {
 function PolicyRow({ policy, api, region, onEdit, onCheck }: { policy: InsurancePolicy; api: InsuranceApi; region?: string | null; onEdit: () => void; onCheck: () => void }) {
   const remove = () => toastUndoAction(`Removed ${policy.title}`, api.remove(policy.id));
   const rowMenu = useRowContextMenu(() =>
-    policyRowMenu(policy, {
+    policyRowMenu(policy, api.home, {
       onEdit,
       onCheckPrices: onCheck,
       onRenew: () => api.renew(policy),
@@ -204,7 +204,7 @@ function PolicyRow({ policy, api, region, onEdit, onCheck }: { policy: Insurance
     }),
   );
   const meta = policyMeta(policy, undefined, region ?? undefined);
-  const amount = premiumShort(policy);
+  const amount = premiumShort(policy, api.home);
   const Icon = KIND_ICON[policy.kind];
   return (
     <ListItem asChild className="cursor-pointer">

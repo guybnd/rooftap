@@ -49,9 +49,9 @@ export function RenewalSheet({
   const [price, setPrice] = React.useState('');
   const [quoteFrom, setQuoteFrom] = React.useState('');
   const [quotePrice, setQuotePrice] = React.useState('');
-  const changeLine = renewalChangeLine(policy);
+  const changeLine = renewalChangeLine(policy, api.home);
   const rising = (policy.renewal_premium_cents ?? 0) > (policy.premium_cents ?? Infinity);
-  const checks = renewalChecks(policy);
+  const checks = renewalChecks(policy, api.home);
   const sites = compareSites(policy.kind, policy.country ?? region ?? undefined);
 
   const savePrice = () => {
@@ -77,7 +77,7 @@ export function RenewalSheet({
           </Text>
           {policy.renewal_premium_cents != null ? (
             <>
-              <Text className="font-heading text-hero-section tabular-nums text-foreground">{policyMoney(policy, policy.renewal_premium_cents)}</Text>
+              <Text className="font-heading text-hero-section tabular-nums text-foreground">{policyMoney(policy, api.home, policy.renewal_premium_cents)}</Text>
               {changeLine ? <Text className={cn('text-sm', rising ? 'text-warning' : 'text-muted-foreground')}>{changeLine}</Text> : null}
             </>
           ) : (
@@ -148,7 +148,7 @@ export function RenewalSheet({
                     <ListItemTitle>{q.provider}</ListItemTitle>
                   </ListItemContent>
                   <ListItemTrailing className="flex-row items-center gap-2">
-                    <Text className="text-sm tabular-nums text-foreground">{policyMoney(policy, q.cents)}</Text>
+                    <Text className="text-sm tabular-nums text-foreground">{policyMoney(policy, api.home, q.cents)}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Remove the ${q.provider} quote`} hitSlop={8} onPress={() => api.removeQuote(policy, i)}>
                       <X size={16} className="text-muted-foreground" />
                     </Pressable>
@@ -183,7 +183,7 @@ export function RenewalSheet({
               onOpenChange(false);
             }}
           >
-            <Text className="text-sm font-medium text-primary-foreground">{renewButtonLabel(policy)}</Text>
+            <Text className="text-sm font-medium text-primary-foreground">{renewButtonLabel(policy, api.home)}</Text>
           </Button>
         ) : null}
       </BottomSheetScrollView>

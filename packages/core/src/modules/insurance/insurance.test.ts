@@ -1,5 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { setHouseholdCurrency } from '../../currency';
+import { describe, expect, it } from 'vitest';
 import { arrangeRowActions } from '../../row-actions';
 import {
   activePolicies,
@@ -50,37 +49,37 @@ describe('insurance view', () => {
   });
 
   it('leads with the days to the next renewal', () => {
-    expect(insuranceLede([home, car, health], TODAY)).toEqual({ value: 13, label: 'days to the next renewal', caption: 'Car with Southline', passed: false });
+    expect(insuranceLede([home, car, health], 'AUD', TODAY)).toEqual({ value: 13, label: 'days to the next renewal', caption: 'Car with Southline', passed: false });
   });
 
   it('puts a passed renewal first, since it needs an answer', () => {
     const late = policy({ id: 'late', title: 'Pet', renews_on: '2026-11-20' });
     expect(nextRenewal([car, late], TODAY)?.id).toBe('late');
-    expect(insuranceLede([car, late], TODAY)).toMatchObject({ value: 9, label: 'days past the renewal date', passed: true });
-    expect(renewalCard([car, late], TODAY)?.passed).toBe(true);
+    expect(insuranceLede([car, late], 'AUD', TODAY)).toMatchObject({ value: 9, label: 'days past the renewal date', passed: true });
+    expect(renewalCard([car, late], 'AUD', TODAY)?.passed).toBe(true);
   });
 
   it('counts policies when nothing has a date', () => {
-    expect(insuranceLede([health], TODAY)).toMatchObject({ value: 1, label: 'policy' });
-    expect(insuranceLede([], TODAY)).toMatchObject({ value: 0, caption: 'Add your first policy' });
+    expect(insuranceLede([health], 'AUD', TODAY)).toMatchObject({ value: 1, label: 'policy' });
+    expect(insuranceLede([], 'AUD', TODAY)).toMatchObject({ value: 0, caption: 'Add your first policy' });
   });
 
   it('adds a year of premiums, monthly ones times twelve', () => {
-    expect(insuranceYearTotal([car, home, health])).toBe(112000 + 184000 + 41200 * 12);
+    expect(insuranceYearTotal([car, home, health], 'AUD')).toBe(112000 + 184000 + 41200 * 12);
   });
 
   it('skips skipped and deleted rows', () => {
     const gone = policy({ id: 'gone', premium_cents: 99900, deleted: true });
     const skipped = policy({ id: 'skip', premium_cents: 99900, status: 'skipped' });
-    expect(insuranceYearTotal([car, gone, skipped])).toBe(112000);
+    expect(insuranceYearTotal([car, gone, skipped], 'AUD')).toBe(112000);
   });
 
   it('shows the renewal price and what it changes on the Now card', () => {
-    const card = renewalCard([policy({ ...car, renewal_premium_cents: 132000 })], TODAY)!;
+    const card = renewalCard([policy({ ...car, renewal_premium_cents: 132000 })], 'AUD', TODAY)!;
     expect(card.title).toBe('Car: $1,120 a year');
     expect(card.detail).toBe('Renewal price $1,320, up $200 (18%)');
     expect(card.renewLabel).toBe('Renew at $1,320');
-    expect(renewalCard([car], TODAY)!.renewLabel).toBe('Renew as is');
+    expect(renewalCard([car], 'AUD', TODAY)!.renewLabel).toBe('Renew as is');
   });
 
   it('renews a year on at the renewal price', () => {
@@ -91,7 +90,7 @@ describe('insurance view', () => {
   });
 
   it('puts yearly premiums in their month, monthly ones in the caption', () => {
-    const r = renewalRibbon([car, home, health], TODAY);
+    const r = renewalRibbon([car, home, health], 'AUD', TODAY);
     expect(r.months).toHaveLength(12);
     expect(r.months[0]).toMatchObject({ month: '2026-11', cents: 0 });
     expect(r.months[1]).toMatchObject({ month: '2026-12', cents: 112000, next: true });
@@ -123,15 +122,15 @@ describe('possible gaps', () => {
 
 describe('renewal check', () => {
   it('lists what to check from the policy itself', () => {
-    const checks = renewalChecks(policy({ ...car, renewal_premium_cents: 132000, excess_cents: 80000, quotes: [{ provider: 'Kestrel', cents: 98000, on: TODAY }] }));
+    const checks = renewalChecks(policy({ ...car, renewal_premium_cents: 132000, excess_cents: 80000, quotes: [{ provider: 'Kestrel', cents: 98000, on: TODAY }] }), 'AUD');
     expect(checks[0]).toMatch(/up \$200 \(18%\)/);
     expect(checks.some((c) => c.includes('excess is $800'))).toBe(true);
     expect(checks.some((c) => c.includes('$980 from Kestrel'))).toBe(true);
   });
 
   it('asks for the letter before comparing when there is no new price', () => {
-    expect(renewalChecks(car)[0]).toMatch(/renewal letter/);
-    expect(renewalChange(car)).toBeNull();
+    expect(renewalChecks(car, 'AUD')[0]).toMatch(/renewal letter/);
+    expect(renewalChange(car, 'AUD')).toBeNull();
   });
 
   it('offers the region’s compare sites for the kind, none elsewhere', () => {
@@ -151,8 +150,8 @@ describe('forms and menus', () => {
 
   it('offers renew and check prices only with a date', () => {
     const h = { onEdit: () => {}, onCheckPrices: () => {}, onRenew: () => {}, onDelete: () => {} };
-    expect(arrangeRowActions(policyRowMenu(car, h).actions).flat().map((a) => a.id)).toEqual(['check', 'renew', 'edit', 'delete']);
-    expect(arrangeRowActions(policyRowMenu(health, h).actions).flat().map((a) => a.id)).toEqual(['edit', 'delete']);
+    expect(arrangeRowActions(policyRowMenu(car, 'AUD', h).actions).flat().map((a) => a.id)).toEqual(['check', 'renew', 'edit', 'delete']);
+    expect(arrangeRowActions(policyRowMenu(health, 'AUD', h).actions).flat().map((a) => a.id)).toEqual(['edit', 'delete']);
   });
 });
 
@@ -161,24 +160,23 @@ describe('insurance in more than one country', () => {
   const mortgage = policy({ id: 'mort', kind: 'mortgage_life', title: 'Mortgage life', provider: 'Max', premium_cents: 12000, premium_period: 'month', currency: 'ILS', country: 'IL' });
   const old = policy({ id: 'old', kind: 'health', title: 'Bupa', status: 'cancelled', premium_cents: 9000, premium_period: 'month', updated_at: '2026-11-01' });
 
-  beforeEach(() => setHouseholdCurrency('AUD', { notify: false }));
 
   it('counts a fortnightly premium 26 times a year', () => {
     expect(yearlyCents(aia)).toBe(21632 * 26);
-    expect(premiumLabel(aia)).toBe('$216 a fortnight');
+    expect(premiumLabel(aia, 'AUD')).toBe('$216 a fortnight');
   });
 
   it('keeps totals apart per currency, the household first', () => {
-    expect(insuranceYearTotals([mortgage, aia, old])).toEqual([
+    expect(insuranceYearTotals([mortgage, aia, old], 'AUD')).toEqual([
       { currency: 'AUD', cents: 21632 * 26 },
       { currency: 'ILS', cents: 144000 },
     ]);
-    expect(insuranceYearTotal([mortgage, aia])).toBe(21632 * 26);
-    expect(yearTotalsLabel([mortgage, aia])).toBe('$5,624 and ₪1,440 a year');
+    expect(insuranceYearTotal([mortgage, aia], 'AUD')).toBe(21632 * 26);
+    expect(yearTotalsLabel([mortgage, aia], 'AUD')).toBe('$5,624 and ₪1,440 a year');
   });
 
   it('shows money in the policy currency', () => {
-    expect(premiumShort(mortgage)).toBe('₪120/mo');
+    expect(premiumShort(mortgage, 'AUD')).toBe('₪120/mo');
   });
 
   it('keeps cancelled policies as history, out of the list and totals', () => {
@@ -196,8 +194,8 @@ describe('insurance in more than one country', () => {
   });
 
   it('turns a country into a currency only when it is not the household one', () => {
-    expect(currencyForPolicyCountry('IL')).toBe('ILS');
-    expect(currencyForPolicyCountry('AU')).toBeNull();
+    expect(currencyForPolicyCountry('IL', 'AUD')).toBe('ILS');
+    expect(currencyForPolicyCountry('AU', 'AUD')).toBeNull();
   });
 
   it('names who a policy covers', () => {
@@ -207,7 +205,7 @@ describe('insurance in more than one country', () => {
   });
 
   it('offers cancel and restore on the row menu', () => {
-    const ids = (p: InsurancePolicy) => (policyRowMenu(p, { onSetStatus: () => {} }).actions.filter(Boolean) as { id: string }[]).map((a) => a.id);
+    const ids = (p: InsurancePolicy) => (policyRowMenu(p, 'AUD', { onSetStatus: () => {} }).actions.filter(Boolean) as { id: string }[]).map((a) => a.id);
     expect(ids(aia)).toEqual(['cancelled']);
     expect(ids(old)).toEqual(['active']);
   });

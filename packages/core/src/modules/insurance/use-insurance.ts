@@ -12,6 +12,7 @@ import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import { todayISO } from '../../date-utils';
 import { useModules } from '../../modules-store';
+import { useHouseholdCurrency } from '../../currency';
 import {
   activePolicies,
   cancelledPolicies,
@@ -49,31 +50,33 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
   // Country, currency, review statuses and who it covers need
   // 20261130030000_insurance_two_countries; an older server gets none of them.
   const extended = useModules().server('insurance.two-countries');
+  // The household's currency: a policy with no currency of its own is in it.
+  const home = useHouseholdCurrency();
 
   const view = useMemo(() => {
     const live = activePolicies(rows);
-    const card = renewalCard(rows, today);
+    const card = renewalCard(rows, home, today);
     const next = nextRenewal(rows, today);
     const gaps = coverGaps(rows, region ?? undefined);
     return {
       policies: sortPolicies(live),
       /** The list under the Now card: every policy but the one on it. */
       rest: sortPolicies(live).filter((p) => p.id !== next?.id),
-      lede: insuranceLede(rows, today),
+      lede: insuranceLede(rows, home, today),
       card,
-      ribbon: renewalRibbon(rows, today),
-      ribbonCaption: ribbonCaption(rows, today),
-      yearTotalCents: insuranceYearTotal(rows),
+      ribbon: renewalRibbon(rows, home, today),
+      ribbonCaption: ribbonCaption(rows, home, today),
+      yearTotalCents: insuranceYearTotal(rows, home),
       /** A year of premiums per currency, never added across currencies. */
-      yearTotals: insuranceYearTotals(rows),
-      yearTotalsLabel: yearTotalsLabel(rows),
+      yearTotals: insuranceYearTotals(rows, home),
+      yearTotalsLabel: yearTotalsLabel(rows, home),
       /** Cancelled policies, kept as history. */
       history: cancelledPolicies(rows),
       gaps,
       gapsRow: gapsRow(gaps),
       skipped: skippedCovers(rows),
     };
-  }, [rows, today, region]);
+  }, [rows, today, region, home]);
 
   /** Adds or replaces a whole policy (the form's save). */
   const save = useCallback(
@@ -134,7 +137,7 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
 
   const byId = useCallback((id: string | null | undefined) => (id ? rows.find((p) => p.id === id) ?? null : null), [rows]);
 
-  return { loaded, rows, extended, ...view, byId, save, patch, renew, setStatus, remove, skip, unskip, logQuote, removeQuote };
+  return { loaded, rows, extended, home, ...view, byId, save, patch, renew, setStatus, remove, skip, unskip, logQuote, removeQuote };
 }
 
 export type InsuranceApi = ReturnType<typeof useInsurance>;

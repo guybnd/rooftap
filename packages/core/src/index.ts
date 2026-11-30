@@ -30,6 +30,7 @@ export * from './modules/checklists/checklist-view';
 export * from './comments';
 export * from './modules/costs/costs';
 export * from './money-format';
+export * from './money-formatter';
 export * from './household-currency';
 export * from './currency';
 export * from './modules/costs/cost-items';

@@ -15,6 +15,7 @@ import {
   renewalPatch,
   renewalPhrase,
   sortPolicies,
+  householdCurrency,
   INSURANCE_ADVICE_NOTE,
   INSURANCE_KINDS,
   INSURANCE_PERIODS,
@@ -51,8 +52,14 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     const p = await db.row<InsurancePolicy>("insurance_policies", id);
     return p && visible(p) && p.status !== "skipped" && !p.deleted ? p : null;
   };
-  const region = async () => (await db.group<{ region?: string | null }>("region"))?.region ?? undefined;
-  const view = (p: InsurancePolicy, members: Map<string, string>, today: string) =>
+  // The household's region and currency, from its row: groups.currency, else
+  // the region's. Never the app's household-currency store, which is
+  // 'use client' and throws on the server.
+  const household = async () => {
+    const g = await db.group<{ region?: string | null; currency?: string | null }>("region, currency");
+    return { region: g?.region ?? undefined, home: householdCurrency(g) };
+  };
+  const view = (p: InsurancePolicy, home: string, members: Map<string, string>, today: string) =>
     compact({
       id: p.id,
       kind: p.kind,
@@ -62,11 +69,11 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       policy_number: p.policy_number,
       country: p.country,
       currency: p.currency,
-      premium: premiumLabel(p),
+      premium: premiumLabel(p, home),
       premium_cents: p.premium_cents,
       premium_period: p.premium_period,
       renewal_premium_cents: p.renewal_premium_cents,
-      renewal_change: renewalChange(p)?.text ?? null,
+      renewal_change: renewalChange(p, home)?.text ?? null,
       excess_cents: p.excess_cents,
       starts_on: p.starts_on,
       renews_on: p.renews_on,
@@ -91,7 +98,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       inputSchema: { policy_id: z.string().optional() },
     },
     async ({ policy_id }) => {
-      const [rows, today, reg, members] = await Promise.all([policies(), personToday(admin, userId), region(), names(admin, groupId)]);
+      const [rows, today, { region: reg, home }, members] = await Promise.all([policies(), personToday(admin, userId), household(), names(admin, groupId)]);
       const live = sortPolicies(activePolicies(rows));
       const past = cancelledPolicies(rows);
       const one = policy_id ? [...live, ...past].find((p) => p.id === policy_id) : null;
@@ -99,14 +106,14 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       return ok(
         compact({
           today,
-          year_total_cents: insuranceYearTotal(rows),
-          year_totals: insuranceYearTotals(rows),
-          policies: live.map((p) => view(p, members, today)),
-          cancelled: past.length ? past.map((p) => view(p, members, today)) : undefined,
+          year_total_cents: insuranceYearTotal(rows, home),
+          year_totals: insuranceYearTotals(rows, home),
+          policies: live.map((p) => view(p, home, members, today)),
+          cancelled: past.length ? past.map((p) => view(p, home, members, today)) : undefined,
           gaps: coverGaps(rows, reg).map((g) => compact({ cover: g.label, add_as_kind: g.addKind, why: g.why, note: g.note })),
           ...(one
             ? {
-                before_renewing: renewalChecks(one),
+                before_renewing: renewalChecks(one, home),
                 compare: compareSites(one.kind, one.country ?? reg).map((s) => ({ name: s.name, url: s.url, about: s.about })),
                 note: INSURANCE_ADVICE_NOTE,
               }
@@ -142,6 +149,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
   };
   type Fields = { [K in keyof typeof fields]?: z.infer<(typeof fields)[K]> };
   let homeRegion: string | undefined;
+  let homeCurrency = "";
   const clean = (args: Fields): Partial<InsurancePolicy> => {
     const out: Partial<InsurancePolicy> = {};
     for (const [k, v] of Object.entries(args)) {
@@ -153,7 +161,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const home = (homeRegion ?? "").toUpperCase();
       const code = out.country ? out.country.toUpperCase() : null;
       out.country = code && code !== home ? code : null;
-      out.currency = currencyForPolicyCountry(out.country);
+      out.currency = currencyForPolicyCountry(out.country, homeCurrency);
     }
     return out;
   };
@@ -169,7 +177,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     },
     async (args) => {
       if (await notAllMembers(db, args.covered_user_ids)) return fail("covered_user_ids must be household members");
-      homeRegion = await region();
+      ({ region: homeRegion, home: homeCurrency } = await household());
       const rows = await db.rows<InsurancePolicy>("insurance_policies");
       const base = buildPolicy({ id: crypto.randomUUID(), groupId, kind: args.kind, title: args.title, createdBy: userId, inCosts: true, remind: true });
       const row = { ...base, ...clean(args), kind: args.kind, private: !!args.just_me };
@@ -197,7 +205,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const [p, today] = await Promise.all([findPolicy(policy_id), personToday(admin, userId)]);
       if (!p) return fail("Policy not found");
       if (await notAllMembers(db, rest.covered_user_ids)) return fail("covered_user_ids must be household members");
-      homeRegion = await region();
+      ({ region: homeRegion, home: homeCurrency } = await household());
       if (action === "remove") {
         await db.remove("insurance_policies", p.id);
         return ok({ ok: true, id: p.id, removed: true });

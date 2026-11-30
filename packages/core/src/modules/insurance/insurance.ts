@@ -21,8 +21,7 @@
 // (20261130030000_insurance_two_countries.sql).
 import type { RowMenu } from '../../row-actions';
 import { addDaysISO, daysBetweenISO, dueDayLabel, todayISO } from '../../date-utils';
-import { formatMoney } from '../../money-format';
-import { getHouseholdCurrency } from '../../currency';
+import { formatMoneyIn } from '../../money-formatter';
 import { compareStrings } from '../../sort';
 import { getRegionProvider } from '../../region';
 import { currencyForCountry } from '../../region/currency-by-country';
@@ -182,25 +181,25 @@ export function cancelledPolicies(rows: readonly InsurancePolicy[]): InsurancePo
 }
 
 /** The currency a policy's money is in. */
-export function policyCurrency(p: Pick<InsurancePolicy, 'currency'>): string {
-  return p.currency || getHouseholdCurrency();
+export function policyCurrency(p: Pick<InsurancePolicy, 'currency'>, home: string): string {
+  return p.currency || home;
 }
 
 /** Whether the policy's money is in the household's own currency (so it can count in Costs as is). */
-export function inHomeCurrency(p: Pick<InsurancePolicy, 'currency'>): boolean {
-  return !p.currency || p.currency === getHouseholdCurrency();
+export function inHomeCurrency(p: Pick<InsurancePolicy, 'currency'>, home: string): boolean {
+  return !p.currency || p.currency === home;
 }
 
 /** Minor units as money in the policy's currency. */
-export function policyMoney(p: Pick<InsurancePolicy, 'currency'>, cents: number): string {
-  return formatMoney(cents, { currency: policyCurrency(p) });
+export function policyMoney(p: Pick<InsurancePolicy, 'currency'>, home: string, cents: number): string {
+  return formatMoneyIn(cents, policyCurrency(p, home));
 }
 
 /** The currency for a country, as a policy stores it: null when it is the household's. */
-export function currencyForPolicyCountry(country: string | null): string | null {
+export function currencyForPolicyCountry(country: string | null, home: string): string | null {
   if (!country) return null;
   const c = currencyForCountry(country);
-  return c && c !== getHouseholdCurrency() ? c : null;
+  return c && c !== home ? c : null;
 }
 
 /** "Israel" for "IL"; the code itself where the platform has no names. */
@@ -227,18 +226,17 @@ export function yearlyCents(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_
 }
 
 /** The held policies' premiums over a year, in the household's currency only. */
-export function insuranceYearTotal(rows: readonly InsurancePolicy[]): number {
-  return activePolicies(rows).filter(inHomeCurrency).reduce((s, p) => s + yearlyCents(p), 0);
+export function insuranceYearTotal(rows: readonly InsurancePolicy[], home: string): number {
+  return activePolicies(rows).filter((p) => inHomeCurrency(p, home)).reduce((s, p) => s + yearlyCents(p), 0);
 }
 
 /** A year of premiums per currency, the household's first: never added across currencies. */
-export function insuranceYearTotals(rows: readonly InsurancePolicy[]): { currency: string; cents: number }[] {
-  const home = getHouseholdCurrency();
+export function insuranceYearTotals(rows: readonly InsurancePolicy[], home: string): { currency: string; cents: number }[] {
   const by = new Map<string, number>();
   for (const p of activePolicies(rows)) {
     const cents = yearlyCents(p);
     if (!cents) continue;
-    const c = policyCurrency(p);
+    const c = policyCurrency(p, home);
     by.set(c, (by.get(c) ?? 0) + cents);
   }
   return [...by.entries()]
@@ -247,23 +245,23 @@ export function insuranceYearTotals(rows: readonly InsurancePolicy[]): { currenc
 }
 
 /** "$7,609 a year", or "$7,609 and ₪4,200 a year"; null with no premiums. */
-export function yearTotalsLabel(rows: readonly InsurancePolicy[]): string | null {
-  const totals = insuranceYearTotals(rows).map((t) => formatMoney(t.cents, { currency: t.currency }));
+export function yearTotalsLabel(rows: readonly InsurancePolicy[], home: string): string | null {
+  const totals = insuranceYearTotals(rows, home).map((t) => formatMoneyIn(t.cents, t.currency));
   if (!totals.length) return null;
   const joined = totals.length === 1 ? totals[0] : `${totals.slice(0, -1).join(', ')} and ${totals[totals.length - 1]}`;
   return `${joined} a year`;
 }
 
 /** "$1,840 a year" or "$216 a fortnight"; null with no premium. */
-export function premiumLabel(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period' | 'currency'>): string | null {
+export function premiumLabel(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period' | 'currency'>, home: string): string | null {
   if (p.premium_cents == null || p.premium_cents <= 0) return null;
-  return `${policyMoney(p, p.premium_cents)} ${periodMeta(p.premium_period).phrase}`;
+  return `${policyMoney(p, home, p.premium_cents)} ${periodMeta(p.premium_period).phrase}`;
 }
 
 /** The short trailing amount on a row: "$1,840", "$412/mo", "₪120/mo". */
-export function premiumShort(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period' | 'currency'>): string | null {
+export function premiumShort(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period' | 'currency'>, home: string): string | null {
   if (p.premium_cents == null || p.premium_cents <= 0) return null;
-  return `${policyMoney(p, p.premium_cents)}${periodMeta(p.premium_period).short}`;
+  return `${policyMoney(p, home, p.premium_cents)}${periodMeta(p.premium_period).short}`;
 }
 
 /** Whole days from today to the renewal; negative once it has passed; null with no date. */
@@ -289,10 +287,10 @@ export function renewalPhrase(p: Pick<InsurancePolicy, 'renews_on'>, today: stri
 }
 
 /** The Hero (Hearth H1): days to the next renewal; with none dated, how many policies. */
-export function insuranceLede(rows: readonly InsurancePolicy[], today: string = todayISO()): { value: number; label: string; caption: string; passed: boolean } {
+export function insuranceLede(rows: readonly InsurancePolicy[], home: string, today: string = todayISO()): { value: number; label: string; caption: string; passed: boolean } {
   const live = activePolicies(rows);
   const next = nextRenewal(rows, today);
-  const total = yearTotalsLabel(rows);
+  const total = yearTotalsLabel(rows, home);
   if (next) {
     const days = daysToRenewal(next, today)!;
     const who = next.provider ? `${next.title} with ${next.provider}` : next.title;
@@ -319,29 +317,29 @@ export interface RenewalCard {
   passed: boolean;
 }
 
-export function renewalCard(rows: readonly InsurancePolicy[], today: string = todayISO()): RenewalCard | null {
+export function renewalCard(rows: readonly InsurancePolicy[], home: string, today: string = todayISO()): RenewalCard | null {
   const policy = nextRenewal(rows, today);
   if (!policy) return null;
   const passed = (daysToRenewal(policy, today) ?? 0) < 0;
-  const premium = premiumLabel(policy);
+  const premium = premiumLabel(policy, home);
   const title = premium ? `${policy.title}: ${premium}` : policy.title;
-  const change = renewalChange(policy);
+  const change = renewalChange(policy, home);
   const detail = policy.renewal_premium_cents
-    ? `Renewal price ${policyMoney(policy, policy.renewal_premium_cents)}${change ? `, ${change.text}` : ''}`
+    ? `Renewal price ${policyMoney(policy, home, policy.renewal_premium_cents)}${change ? `, ${change.text}` : ''}`
     : passed
       ? 'Did it renew? Renew it here to move the date on a year'
       : 'Renewal letter not in yet';
-  const renewLabel = renewalCardLabel(policy);
+  const renewLabel = renewalCardLabel(policy, home);
   return { policy, title, detail, renewLabel, passed };
 }
 
 /** The renewal price against today's: "up $200 (18%)". Null without both. */
-export function renewalChange(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'> & Partial<Pick<InsurancePolicy, 'currency'>>): { cents: number; percent: number; text: string } | null {
+export function renewalChange(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'> & Partial<Pick<InsurancePolicy, 'currency'>>, home: string): { cents: number; percent: number; text: string } | null {
   if (!p.premium_cents || p.renewal_premium_cents == null) return null;
   const cents = p.renewal_premium_cents - p.premium_cents;
   const percent = Math.round((cents / p.premium_cents) * 100);
   if (cents === 0) return { cents, percent: 0, text: 'the same as now' };
-  return { cents, percent, text: `${cents > 0 ? 'up' : 'down'} ${policyMoney({ currency: p.currency ?? null }, Math.abs(cents))} (${Math.abs(percent)}%)` };
+  return { cents, percent, text: `${cents > 0 ? 'up' : 'down'} ${policyMoney({ currency: p.currency ?? null }, home, Math.abs(cents))} (${Math.abs(percent)}%)` };
 }
 
 /** One year on from a YYYY-MM-DD; Feb 29 lands on Feb 28. */
@@ -385,8 +383,8 @@ export interface RibbonMonth {
  * bars. Only the household's own currency: bars in two currencies would not
  * compare.
  */
-export function renewalRibbon(rows: readonly InsurancePolicy[], today: string = todayISO()): { months: RibbonMonth[]; monthlyCents: number; peakCents: number } {
-  const live = activePolicies(rows).filter(inHomeCurrency);
+export function renewalRibbon(rows: readonly InsurancePolicy[], home: string, today: string = todayISO()): { months: RibbonMonth[]; monthlyCents: number; peakCents: number } {
+  const live = activePolicies(rows).filter((p) => inHomeCurrency(p, home));
   const next = nextRenewal(rows, today);
   const [y, m] = today.split('-').map(Number);
   const months: RibbonMonth[] = [];
@@ -411,11 +409,11 @@ export function renewalRibbon(rows: readonly InsurancePolicy[], today: string = 
 }
 
 /** The year card's caption: when the premiums fall due, plus the part paid monthly or more often. */
-export function ribbonCaption(rows: readonly InsurancePolicy[], today: string = todayISO()): string {
-  const { monthlyCents } = renewalRibbon(rows, today);
-  const base = monthlyCents ? `When each premium is due, plus about ${formatMoney(monthlyCents)} a month` : 'When each premium is due';
-  const others = activePolicies(rows).some((p) => !inHomeCurrency(p) && yearlyCents(p) > 0);
-  return others ? `${base}. Bars show ${getHouseholdCurrency()} only` : base;
+export function ribbonCaption(rows: readonly InsurancePolicy[], home: string, today: string = todayISO()): string {
+  const { monthlyCents } = renewalRibbon(rows, home, today);
+  const base = monthlyCents ? `When each premium is due, plus about ${formatMoneyIn(monthlyCents, home)} a month` : 'When each premium is due';
+  const others = activePolicies(rows).some((p) => !inHomeCurrency(p, home) && yearlyCents(p) > 0);
+  return others ? `${base}. Bars show ${home} only` : base;
 }
 
 /** A row's second line: its status when not plain active, provider, country when another, when it renews. */
@@ -489,19 +487,19 @@ export function skippedCovers(rows: readonly InsurancePolicy[]): InsurancePolicy
 // ── Before you renew ─────────────────────────────────────────────────────
 
 /** What to check before renewing, from the policy's own fields. General information, never advice. */
-export function renewalChecks(p: InsurancePolicy): string[] {
+export function renewalChecks(p: InsurancePolicy, home: string): string[] {
   const out: string[] = [];
-  const change = renewalChange(p);
+  const change = renewalChange(p, home);
   if (change && change.cents > 0) out.push(`The price is ${change.text}. Ask ${p.provider ?? 'them'} why, and whether they can hold last year’s price`);
   if (!p.renewal_premium_cents) out.push('Wait for the renewal letter, or ask for the new price, before you compare');
-  if (p.excess_cents != null) out.push(`Your excess is ${policyMoney(p, p.excess_cents)}. A higher excess usually lowers the premium`);
+  if (p.excess_cents != null) out.push(`Your excess is ${policyMoney(p, home, p.excess_cents)}. A higher excess usually lowers the premium`);
   if (p.required_by) out.push(`${p.required_by} requires this cover. Check what they need before you change insurer`);
   if (p.kind === 'car') out.push('Check the agreed or market value still matches the car');
   if (p.kind === 'home' || p.kind === 'home_contents') out.push('Check the sum insured would still rebuild the house');
   if (p.kind === 'contents' || p.kind === 'home_contents' || p.kind === 'renters') out.push('Check the contents total covers what you own now');
   if (p.kind === 'health' || p.kind === 'supplementary_health') out.push('Check the cover still fits what you used this year');
   const best = bestQuote(p);
-  if (best) out.push(`Your best quote is ${policyMoney(p, best.cents)} from ${best.provider}. You can ask ${p.provider ?? 'your insurer'} to match it`);
+  if (best) out.push(`Your best quote is ${policyMoney(p, home, best.cents)} from ${best.provider}. You can ask ${p.provider ?? 'your insurer'} to match it`);
   return out;
 }
 
@@ -609,14 +607,14 @@ export interface InsuranceRowHandlers {
  * The row's menu (Hearth §13.7): web draws it on a right-click
  * (useRowContextMenu), the phone on a long press (useRowMenuSheet).
  */
-export function policyRowMenu(p: InsurancePolicy, h: InsuranceRowHandlers): RowMenu {
+export function policyRowMenu(p: InsurancePolicy, home: string, h: InsuranceRowHandlers): RowMenu {
   return {
     title: p.title,
     kind: 'Policy',
     actions: [
       h.onEdit && { id: 'edit', label: 'Edit', group: 'edit', icon: 'edit', run: h.onEdit },
       h.onCheckPrices && !!p.renews_on && { id: 'check', label: 'Check prices', group: 'open', icon: 'open', run: h.onCheckPrices },
-      h.onRenew && !!p.renews_on && p.status !== 'cancelled' && p.status !== 'cancelling' && { id: 'renew', label: renewalCardLabel(p), group: 'state', icon: 'repeat', run: h.onRenew },
+      h.onRenew && !!p.renews_on && p.status !== 'cancelled' && p.status !== 'cancelling' && { id: 'renew', label: renewalCardLabel(p, home), group: 'state', icon: 'repeat', run: h.onRenew },
       h.onSetStatus && p.status !== 'cancelled' && { id: 'cancelled', label: 'Mark cancelled', group: 'state', icon: 'archive', run: () => h.onSetStatus!('cancelled') },
       h.onSetStatus && p.status !== 'active' && { id: 'active', label: p.status === 'cancelled' ? 'Restore as active' : 'Mark active', group: 'state', icon: 'status', run: () => h.onSetStatus!('active') },
       h.onDelete && { id: 'delete', label: 'Remove', group: 'danger', icon: 'delete', run: h.onDelete },
@@ -624,8 +622,8 @@ export function policyRowMenu(p: InsurancePolicy, h: InsuranceRowHandlers): RowM
   };
 }
 
-function renewalCardLabel(p: InsurancePolicy): string {
-  return p.renewal_premium_cents ? `Renew at ${policyMoney(p, p.renewal_premium_cents)}` : 'Renew as is';
+function renewalCardLabel(p: InsurancePolicy, home: string): string {
+  return p.renewal_premium_cents ? `Renew at ${policyMoney(p, home, p.renewal_premium_cents)}` : 'Renew as is';
 }
 
 /** The next reminder day, for the form's hint: "Reminder on Nov 12". */
@@ -636,17 +634,17 @@ export function reminderHint(p: Pick<InsurancePolicy, 'renews_on' | 'remind' | '
 }
 
 /** The renewal check's line under the new price: "Up $200 (18%) on today's price". */
-export function renewalChangeLine(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'> & Partial<Pick<InsurancePolicy, 'currency'>>): string | null {
-  const change = renewalChange(p);
+export function renewalChangeLine(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'> & Partial<Pick<InsurancePolicy, 'currency'>>, home: string): string | null {
+  const change = renewalChange(p, home);
   if (!change) return null;
   if (change.cents === 0) return 'The same as today’s price';
   return `${change.text[0].toUpperCase()}${change.text.slice(1)} on today’s price`;
 }
 
 /** The renewal check's button: "Renew to Dec 12, 2027 at $1,320". */
-export function renewButtonLabel(p: InsurancePolicy, today: string = todayISO()): string {
+export function renewButtonLabel(p: InsurancePolicy, home: string, today: string = todayISO()): string {
   const next = renewalPatch(p, today);
   const [y, m, d] = (next.renews_on ?? today).split('-').map(Number);
   const when = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-  return next.premium_cents ? `Renew to ${when} at ${policyMoney(p, next.premium_cents)}` : `Renew to ${when}`;
+  return next.premium_cents ? `Renew to ${when} at ${policyMoney(p, home, next.premium_cents)}` : `Renew to ${when}`;
 }

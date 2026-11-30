@@ -102,7 +102,7 @@ export default function InsuranceScreen() {
   const addNew = (kind?: InsuranceKind) => editing.show({ policy: null, kind });
   const openMenu = (p: InsurancePolicy) =>
     rowMenu.open(
-      policyRowMenu(p, {
+      policyRowMenu(p, api.home, {
         onEdit: () => editing.show({ policy: p }),
         onCheckPrices: () => checking.show(p.id),
         onRenew: () => api.renew(p),
@@ -116,7 +116,7 @@ export default function InsuranceScreen() {
 
   const policyRow = (p: InsurancePolicy) => {
     const meta = policyMeta(p, undefined, group.region ?? undefined);
-    const amount = premiumShort(p);
+    const amount = premiumShort(p, api.home);
     return (
       <ListItem key={p.id} accessibilityRole="button" onPress={() => editing.show({ policy: p })} onLongPress={() => openMenu(p)}>
         <ListItemLeading>

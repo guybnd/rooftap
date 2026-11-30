@@ -16,13 +16,9 @@ import type { PickerOption } from './types';
 import { CURRENCY_BY_COUNTRY } from './region/currency-by-country';
 import { DEFAULT_CURRENCY } from './household-currency';
 import { compareStrings } from './sort';
+import { moneyFormatter } from './money-formatter';
 
 
-// Money reads in the app's English with the currency's own short symbol ("€",
-// "£", "₪"), not "EUR 12": en-AU's plain symbol for anything but AUD is the
-// ISO code. The household has one currency, so "$" for USD or CAD is not
-// ambiguous inside it.
-const LOCALE = 'en-AU';
 
 let current = DEFAULT_CURRENCY;
 let notified = DEFAULT_CURRENCY;
@@ -54,30 +50,6 @@ function subscribe(listener: () => void): () => void {
 /** The household currency, re-rendering when it changes. */
 export function useHouseholdCurrency(): string {
   return useSyncExternalStore(subscribe, getHouseholdCurrency, () => DEFAULT_CURRENCY);
-}
-
-// Intl.NumberFormat is expensive to build and formatMoney runs per row.
-const formatters = new Map<string, Intl.NumberFormat>();
-
-/** A whole-unit formatter for `currency`, or null if this runtime can't build one. */
-export function moneyFormatter(currency: string, fractionDigits = 0): Intl.NumberFormat | null {
-  const key = `${currency}:${fractionDigits}`;
-  const cached = formatters.get(key);
-  if (cached) return cached;
-  const base = { style: 'currency', currency, minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits } as const;
-  let formatter: Intl.NumberFormat | null = null;
-  try {
-    formatter = new Intl.NumberFormat(LOCALE, { ...base, currencyDisplay: 'narrowSymbol' });
-  } catch {
-    // Older ICU builds reject narrowSymbol; the plain symbol is still right.
-    try {
-      formatter = new Intl.NumberFormat(LOCALE, base);
-    } catch {
-      formatter = null;
-    }
-  }
-  if (formatter) formatters.set(key, formatter);
-  return formatter;
 }
 
 /** The symbol money inputs use as their prefix, e.g. "$", "€", "£". */
