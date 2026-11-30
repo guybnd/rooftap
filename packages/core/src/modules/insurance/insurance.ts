@@ -12,11 +12,20 @@
 // 20261129150600_insurance.sql): a policy with a premium owns one recurring
 // Costs line, with a bank rule on its provider so the real payment replaces
 // the plan; and a renewal reminder task, remind_days_before the renewal.
+//
+// A household can hold policies in more than one country (Guy's picks,
+// 2026-11-30): each policy has its own country and currency, money shows in
+// the policy's currency, and totals stay apart per currency (no exchange
+// rates). Costs keeps the household's one currency, so a policy in another
+// currency reaches Costs only through costs_cents
+// (20261130030000_insurance_two_countries.sql).
 import type { RowMenu } from '../../row-actions';
 import { addDaysISO, daysBetweenISO, dueDayLabel, todayISO } from '../../date-utils';
 import { formatMoney } from '../../money-format';
+import { getHouseholdCurrency } from '../../currency';
 import { compareStrings } from '../../sort';
 import { getRegionProvider } from '../../region';
+import { currencyForCountry } from '../../region/currency-by-country';
 import type { InsuranceCompareSite } from '../../region/types';
 
 export const INSURANCE_KINDS = [
@@ -27,8 +36,12 @@ export const INSURANCE_KINDS = [
   'landlord',
   'car',
   'health',
+  'supplementary_health',
   'life',
+  'mortgage_life',
   'income',
+  'disability',
+  'pension_cover',
   'pet',
   'travel',
   'other',
@@ -44,15 +57,46 @@ export const INSURANCE_KIND_META: Record<InsuranceKind, { label: string; icon: I
   landlord: { label: 'Landlord', icon: 'building' },
   car: { label: 'Car', icon: 'car' },
   health: { label: 'Health', icon: 'heart' },
+  supplementary_health: { label: 'Supplementary health', icon: 'heart' },
   life: { label: 'Life', icon: 'user' },
+  mortgage_life: { label: 'Mortgage life', icon: 'user' },
   income: { label: 'Income protection', icon: 'shield' },
+  disability: { label: 'Disability', icon: 'shield' },
+  pension_cover: { label: 'Cover in a pension or super', icon: 'shield' },
   pet: { label: 'Pet', icon: 'paw' },
   travel: { label: 'Travel', icon: 'plane' },
   other: { label: 'Other', icon: 'shield' },
 };
 export type InsuranceIcon = 'home' | 'sofa' | 'key' | 'building' | 'car' | 'heart' | 'user' | 'shield' | 'paw' | 'plane';
 
-export type InsurancePeriod = 'year' | 'month';
+export type InsurancePeriod = 'week' | 'fortnight' | 'month' | 'quarter' | 'year';
+
+/** Each premium period: how many in a year, "a fortnight", the short row suffix, the form's label. */
+export const INSURANCE_PERIODS: readonly { value: InsurancePeriod; perYear: number; phrase: string; short: string; label: string }[] = [
+  { value: 'week', perYear: 52, phrase: 'a week', short: '/wk', label: 'Weekly' },
+  { value: 'fortnight', perYear: 26, phrase: 'a fortnight', short: '/2wk', label: 'Fortnightly' },
+  { value: 'month', perYear: 12, phrase: 'a month', short: '/mo', label: 'Monthly' },
+  { value: 'quarter', perYear: 4, phrase: 'a quarter', short: '/qtr', label: 'Quarterly' },
+  { value: 'year', perYear: 1, phrase: 'a year', short: '', label: 'Yearly' },
+];
+function periodMeta(period: InsurancePeriod) {
+  return INSURANCE_PERIODS.find((x) => x.value === period) ?? INSURANCE_PERIODS[4];
+}
+
+/**
+ * 'skipped' is a kind of cover the household said it does not need. The rest
+ * are a review's answers: active, to check, cancelling (still paid until it
+ * ends), cancelled (kept as history).
+ */
+export type InsuranceStatus = 'active' | 'to_check' | 'cancelling' | 'cancelled' | 'skipped';
+export const INSURANCE_STATUSES: readonly { value: Exclude<InsuranceStatus, 'skipped'>; label: string }[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'to_check', label: 'To check' },
+  { value: 'cancelling', label: 'Cancelling' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+/** Statuses of policies the household still holds (on the list, in totals, in Costs). */
+const CURRENT_STATUSES: readonly InsuranceStatus[] = ['active', 'to_check', 'cancelling'];
 
 export interface InsuranceQuote {
   provider: string;
@@ -66,8 +110,7 @@ export interface InsurancePolicy {
   id: string;
   group_id: string;
   kind: InsuranceKind;
-  /** 'skipped': a kind of cover the household said it does not need. */
-  status: 'active' | 'skipped';
+  status: InsuranceStatus;
   title: string;
   provider: string | null;
   policy_number: string | null;
@@ -88,6 +131,22 @@ export interface InsurancePolicy {
   remind_days_before: number;
   /** "Just me": only created_by sees it. */
   private: boolean;
+  /** ISO 4217; null is the household's currency. */
+  currency: string | null;
+  /** ISO 3166 country the policy is in; null is the household's region. */
+  country: string | null;
+  /** For a policy in another currency: what leaves the household's account each period, in the household's currency. Only this reaches Costs. */
+  costs_cents: number | null;
+  /** Household members the policy covers. */
+  covered_user_ids: string[];
+  /** Anyone else it covers, as typed. */
+  covered_other: string | null;
+  /** YYYY-MM-DD the cover began. */
+  starts_on: string | null;
+  /** Who requires the cover, for example the bank. */
+  required_by: string | null;
+  /** A link to the policy document outside Rooftap. */
+  document_url: string | null;
   quotes: InsuranceQuote[];
   notes: string | null;
   created_by: string | null;
@@ -98,9 +157,59 @@ export interface InsurancePolicy {
 
 export const DEFAULT_REMIND_DAYS = 30;
 
-/** Live, active policies. */
+/** Columns from 20261130030000_insurance_two_countries, left out of writes to an older server. */
+export const EXTENDED_POLICY_FIELDS = [
+  'currency',
+  'country',
+  'costs_cents',
+  'covered_user_ids',
+  'covered_other',
+  'starts_on',
+  'required_by',
+  'document_url',
+] as const satisfies readonly (keyof InsurancePolicy)[];
+
+/** Policies the household still holds: active, to check, or cancelling. */
 export function activePolicies(rows: readonly InsurancePolicy[]): InsurancePolicy[] {
-  return rows.filter((p) => !p.deleted && p.status === 'active');
+  return rows.filter((p) => !p.deleted && CURRENT_STATUSES.includes(p.status));
+}
+
+/** Cancelled policies, kept as history, most recently changed first. */
+export function cancelledPolicies(rows: readonly InsurancePolicy[]): InsurancePolicy[] {
+  return rows
+    .filter((p) => !p.deleted && p.status === 'cancelled')
+    .sort((a, b) => compareStrings(b.updated_at ?? '', a.updated_at ?? ''));
+}
+
+/** The currency a policy's money is in. */
+export function policyCurrency(p: Pick<InsurancePolicy, 'currency'>): string {
+  return p.currency || getHouseholdCurrency();
+}
+
+/** Whether the policy's money is in the household's own currency (so it can count in Costs as is). */
+export function inHomeCurrency(p: Pick<InsurancePolicy, 'currency'>): boolean {
+  return !p.currency || p.currency === getHouseholdCurrency();
+}
+
+/** Minor units as money in the policy's currency. */
+export function policyMoney(p: Pick<InsurancePolicy, 'currency'>, cents: number): string {
+  return formatMoney(cents, { currency: policyCurrency(p) });
+}
+
+/** The currency for a country, as a policy stores it: null when it is the household's. */
+export function currencyForPolicyCountry(country: string | null): string | null {
+  if (!country) return null;
+  const c = currencyForCountry(country);
+  return c && c !== getHouseholdCurrency() ? c : null;
+}
+
+/** "Israel" for "IL"; the code itself where the platform has no names. */
+export function countryName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 /** Soonest renewal first; policies with no date last, by title. */
@@ -112,27 +221,49 @@ export function sortPolicies(rows: readonly InsurancePolicy[]): InsurancePolicy[
   });
 }
 
-/** What a policy costs over a year, in minor units (0 with no premium). */
+/** What a policy costs over a year, in minor units of its own currency (0 with no premium). */
 export function yearlyCents(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period'>): number {
-  const cents = p.premium_cents ?? 0;
-  return p.premium_period === 'month' ? cents * 12 : cents;
+  return (p.premium_cents ?? 0) * periodMeta(p.premium_period).perYear;
 }
 
-/** Every active policy's premiums over a year. */
+/** The held policies' premiums over a year, in the household's currency only. */
 export function insuranceYearTotal(rows: readonly InsurancePolicy[]): number {
-  return activePolicies(rows).reduce((s, p) => s + yearlyCents(p), 0);
+  return activePolicies(rows).filter(inHomeCurrency).reduce((s, p) => s + yearlyCents(p), 0);
 }
 
-/** "$1,840 a year" or "$412 a month"; null with no premium. */
-export function premiumLabel(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period'>): string | null {
-  if (p.premium_cents == null || p.premium_cents <= 0) return null;
-  return `${formatMoney(p.premium_cents)} a ${p.premium_period}`;
+/** A year of premiums per currency, the household's first: never added across currencies. */
+export function insuranceYearTotals(rows: readonly InsurancePolicy[]): { currency: string; cents: number }[] {
+  const home = getHouseholdCurrency();
+  const by = new Map<string, number>();
+  for (const p of activePolicies(rows)) {
+    const cents = yearlyCents(p);
+    if (!cents) continue;
+    const c = policyCurrency(p);
+    by.set(c, (by.get(c) ?? 0) + cents);
+  }
+  return [...by.entries()]
+    .map(([currency, cents]) => ({ currency, cents }))
+    .sort((a, b) => (a.currency === home ? -1 : b.currency === home ? 1 : compareStrings(a.currency, b.currency)));
 }
 
-/** The short trailing amount on a row: "$1,840" or "$412/mo". */
-export function premiumShort(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period'>): string | null {
+/** "$7,609 a year", or "$7,609 and ₪4,200 a year"; null with no premiums. */
+export function yearTotalsLabel(rows: readonly InsurancePolicy[]): string | null {
+  const totals = insuranceYearTotals(rows).map((t) => formatMoney(t.cents, { currency: t.currency }));
+  if (!totals.length) return null;
+  const joined = totals.length === 1 ? totals[0] : `${totals.slice(0, -1).join(', ')} and ${totals[totals.length - 1]}`;
+  return `${joined} a year`;
+}
+
+/** "$1,840 a year" or "$216 a fortnight"; null with no premium. */
+export function premiumLabel(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period' | 'currency'>): string | null {
   if (p.premium_cents == null || p.premium_cents <= 0) return null;
-  return p.premium_period === 'month' ? `${formatMoney(p.premium_cents)}/mo` : formatMoney(p.premium_cents);
+  return `${policyMoney(p, p.premium_cents)} ${periodMeta(p.premium_period).phrase}`;
+}
+
+/** The short trailing amount on a row: "$1,840", "$412/mo", "₪120/mo". */
+export function premiumShort(p: Pick<InsurancePolicy, 'premium_cents' | 'premium_period' | 'currency'>): string | null {
+  if (p.premium_cents == null || p.premium_cents <= 0) return null;
+  return `${policyMoney(p, p.premium_cents)}${periodMeta(p.premium_period).short}`;
 }
 
 /** Whole days from today to the renewal; negative once it has passed; null with no date. */
@@ -161,7 +292,7 @@ export function renewalPhrase(p: Pick<InsurancePolicy, 'renews_on'>, today: stri
 export function insuranceLede(rows: readonly InsurancePolicy[], today: string = todayISO()): { value: number; label: string; caption: string; passed: boolean } {
   const live = activePolicies(rows);
   const next = nextRenewal(rows, today);
-  const total = insuranceYearTotal(rows);
+  const total = yearTotalsLabel(rows);
   if (next) {
     const days = daysToRenewal(next, today)!;
     const who = next.provider ? `${next.title} with ${next.provider}` : next.title;
@@ -171,7 +302,7 @@ export function insuranceLede(rows: readonly InsurancePolicy[], today: string = 
   return {
     value: live.length,
     label: live.length === 1 ? 'policy' : 'policies',
-    caption: live.length ? (total ? `${formatMoney(total)} a year` : 'Add a renewal date to each one') : 'Add your first policy',
+    caption: live.length ? (total ?? 'Add a renewal date to each one') : 'Add your first policy',
     passed: false,
   };
 }
@@ -192,26 +323,25 @@ export function renewalCard(rows: readonly InsurancePolicy[], today: string = to
   const policy = nextRenewal(rows, today);
   if (!policy) return null;
   const passed = (daysToRenewal(policy, today) ?? 0) < 0;
-  const title = policy.premium_cents
-    ? `${policy.title}: ${formatMoney(policy.premium_cents)} a ${policy.premium_period === 'month' ? 'month' : 'year'}`
-    : policy.title;
+  const premium = premiumLabel(policy);
+  const title = premium ? `${policy.title}: ${premium}` : policy.title;
   const change = renewalChange(policy);
   const detail = policy.renewal_premium_cents
-    ? `Renewal price ${formatMoney(policy.renewal_premium_cents)}${change ? `, ${change.text}` : ''}`
+    ? `Renewal price ${policyMoney(policy, policy.renewal_premium_cents)}${change ? `, ${change.text}` : ''}`
     : passed
       ? 'Did it renew? Renew it here to move the date on a year'
       : 'Renewal letter not in yet';
-  const renewLabel = policy.renewal_premium_cents ? `Renew at ${formatMoney(policy.renewal_premium_cents)}` : 'Renew as is';
+  const renewLabel = renewalCardLabel(policy);
   return { policy, title, detail, renewLabel, passed };
 }
 
 /** The renewal price against today's: "up $200 (18%)". Null without both. */
-export function renewalChange(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'>): { cents: number; percent: number; text: string } | null {
+export function renewalChange(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'> & Partial<Pick<InsurancePolicy, 'currency'>>): { cents: number; percent: number; text: string } | null {
   if (!p.premium_cents || p.renewal_premium_cents == null) return null;
   const cents = p.renewal_premium_cents - p.premium_cents;
   const percent = Math.round((cents / p.premium_cents) * 100);
   if (cents === 0) return { cents, percent: 0, text: 'the same as now' };
-  return { cents, percent, text: `${cents > 0 ? 'up' : 'down'} ${formatMoney(Math.abs(cents))} (${Math.abs(percent)}%)` };
+  return { cents, percent, text: `${cents > 0 ? 'up' : 'down'} ${policyMoney({ currency: p.currency ?? null }, Math.abs(cents))} (${Math.abs(percent)}%)` };
 }
 
 /** One year on from a YYYY-MM-DD; Feb 29 lands on Feb 28. */
@@ -250,11 +380,13 @@ export interface RibbonMonth {
 }
 
 /**
- * Twelve months from this one: what yearly premiums fall due in each. Monthly
- * premiums are the same every month, so they are a caption, not bars.
+ * Twelve months from this one: what yearly premiums fall due in each. Premiums
+ * paid more often are about the same every month, so they are a caption, not
+ * bars. Only the household's own currency: bars in two currencies would not
+ * compare.
  */
 export function renewalRibbon(rows: readonly InsurancePolicy[], today: string = todayISO()): { months: RibbonMonth[]; monthlyCents: number; peakCents: number } {
-  const live = activePolicies(rows);
+  const live = activePolicies(rows).filter(inHomeCurrency);
   const next = nextRenewal(rows, today);
   const [y, m] = today.split('-').map(Number);
   const months: RibbonMonth[] = [];
@@ -274,20 +406,32 @@ export function renewalRibbon(rows: readonly InsurancePolicy[], today: string = 
     const slot = months.find((r) => r.month.slice(5, 7) === next.renews_on!.slice(5, 7));
     if (slot) slot.next = true;
   }
-  const monthlyCents = live.filter((p) => p.premium_period === 'month').reduce((s, p) => s + (p.premium_cents ?? 0), 0);
+  const monthlyCents = Math.round(live.filter((p) => p.premium_period !== 'year').reduce((s, p) => s + yearlyCents(p), 0) / 12);
   return { months, monthlyCents, peakCents: Math.max(0, ...months.map((r) => r.cents)) };
 }
 
-/** The year card's caption: "$4,920 a year" plus the monthly part. */
+/** The year card's caption: when the premiums fall due, plus the part paid monthly or more often. */
 export function ribbonCaption(rows: readonly InsurancePolicy[], today: string = todayISO()): string {
   const { monthlyCents } = renewalRibbon(rows, today);
-  return monthlyCents ? `When each premium is due, plus ${formatMoney(monthlyCents)} a month` : 'When each premium is due';
+  const base = monthlyCents ? `When each premium is due, plus about ${formatMoney(monthlyCents)} a month` : 'When each premium is due';
+  const others = activePolicies(rows).some((p) => !inHomeCurrency(p) && yearlyCents(p) > 0);
+  return others ? `${base}. Bars show ${getHouseholdCurrency()} only` : base;
 }
 
-/** A row's second line: provider and when it renews. */
-export function policyMeta(p: InsurancePolicy, today: string = todayISO()): string | null {
-  const parts = [p.provider, renewalPhrase(p, today) ?? (p.premium_period === 'month' ? 'monthly' : null)].filter(Boolean);
+/** A row's second line: its status when not plain active, provider, country when another, when it renews. */
+export function policyMeta(p: InsurancePolicy, today: string = todayISO(), region?: string): string | null {
+  const status = p.status === 'active' ? null : (INSURANCE_STATUSES.find((s) => s.value === p.status)?.label ?? null);
+  const abroad = p.country && p.country !== (region ?? '').toUpperCase() ? countryName(p.country) : null;
+  const when = p.status === 'cancelled' ? null : (renewalPhrase(p, today) ?? (p.premium_period === 'year' ? null : periodMeta(p.premium_period).label.toLowerCase()));
+  const parts = [status, p.provider, abroad, when].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
+}
+
+/** Who a policy covers, from the household's names: "Guy and Tegan", "Guy and someone else". Null when not set. */
+export function coveredLabel(p: Pick<InsurancePolicy, 'covered_user_ids' | 'covered_other'>, nameOf: (userId: string) => string): string | null {
+  const names = [...(p.covered_user_ids ?? []).map(nameOf), ...(p.covered_other?.trim() ? [p.covered_other.trim()] : [])];
+  if (!names.length) return null;
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 // ── Covers a household might be missing ─────────────────────────────────
@@ -312,8 +456,8 @@ export interface CoverSuggestion {
 export const COVER_SUGGESTIONS: readonly CoverSuggestion[] = [
   { id: 'home', label: 'Home or contents', kinds: ['home_contents', 'home', 'contents', 'renters'], addKind: 'home_contents', why: 'The building if you own it, the things inside if you rent' },
   { id: 'car', label: 'Car', kinds: ['car'], addKind: 'car', why: 'If you drive, at least damage to other people’s property' },
-  { id: 'health', label: 'Health', kinds: ['health'], addKind: 'health', why: 'Hospital and extras on top of the public system' },
-  { id: 'life', label: 'Life or income', kinds: ['life', 'income'], addKind: 'life', why: 'If someone relies on your income' },
+  { id: 'health', label: 'Health', kinds: ['health', 'supplementary_health'], addKind: 'health', why: 'Hospital and extras on top of the public system' },
+  { id: 'life', label: 'Life or income', kinds: ['life', 'mortgage_life', 'income', 'disability', 'pension_cover'], addKind: 'life', why: 'If someone relies on your income' },
 ];
 
 export interface CoverGap extends CoverSuggestion {
@@ -350,13 +494,14 @@ export function renewalChecks(p: InsurancePolicy): string[] {
   const change = renewalChange(p);
   if (change && change.cents > 0) out.push(`The price is ${change.text}. Ask ${p.provider ?? 'them'} why, and whether they can hold last year’s price`);
   if (!p.renewal_premium_cents) out.push('Wait for the renewal letter, or ask for the new price, before you compare');
-  if (p.excess_cents != null) out.push(`Your excess is ${formatMoney(p.excess_cents)}. A higher excess usually lowers the premium`);
+  if (p.excess_cents != null) out.push(`Your excess is ${policyMoney(p, p.excess_cents)}. A higher excess usually lowers the premium`);
+  if (p.required_by) out.push(`${p.required_by} requires this cover. Check what they need before you change insurer`);
   if (p.kind === 'car') out.push('Check the agreed or market value still matches the car');
   if (p.kind === 'home' || p.kind === 'home_contents') out.push('Check the sum insured would still rebuild the house');
   if (p.kind === 'contents' || p.kind === 'home_contents' || p.kind === 'renters') out.push('Check the contents total covers what you own now');
-  if (p.kind === 'health') out.push('Check the cover still fits what you used this year');
+  if (p.kind === 'health' || p.kind === 'supplementary_health') out.push('Check the cover still fits what you used this year');
   const best = bestQuote(p);
-  if (best) out.push(`Your best quote is ${formatMoney(best.cents)} from ${best.provider}. You can ask ${p.provider ?? 'your insurer'} to match it`);
+  if (best) out.push(`Your best quote is ${policyMoney(p, best.cents)} from ${best.provider}. You can ask ${p.provider ?? 'your insurer'} to match it`);
   return out;
 }
 
@@ -366,7 +511,7 @@ export function bestQuote(p: Pick<InsurancePolicy, 'quotes'>): InsuranceQuote | 
   return quotes.length ? quotes.reduce((a, b) => (b.cents < a.cents ? b : a)) : null;
 }
 
-/** Places to compare for this kind, from the household's region. Empty where the region has none. */
+/** Places to compare for this kind, from the policy's country (pass `p.country ?? region`). Empty where that country has none. */
 export function compareSites(kind: InsuranceKind, region?: string): InsuranceCompareSite[] {
   const sites = getRegionProvider(region).insurance?.compare ?? [];
   return sites.filter((s) => !s.kinds || s.kinds.includes(kind));
@@ -427,6 +572,14 @@ export function buildPolicy(input: {
     remind: input.remind,
     remind_days_before: DEFAULT_REMIND_DAYS,
     private: false,
+    currency: null,
+    country: null,
+    costs_cents: null,
+    covered_user_ids: [],
+    covered_other: null,
+    starts_on: null,
+    required_by: null,
+    document_url: null,
     quotes: [],
     notes: null,
     created_by: input.createdBy,
@@ -448,6 +601,7 @@ export interface InsuranceRowHandlers {
   onEdit?: () => void;
   onCheckPrices?: () => void;
   onRenew?: () => void;
+  onSetStatus?: (status: InsuranceStatus) => void;
   onDelete?: () => void;
 }
 
@@ -462,14 +616,16 @@ export function policyRowMenu(p: InsurancePolicy, h: InsuranceRowHandlers): RowM
     actions: [
       h.onEdit && { id: 'edit', label: 'Edit', group: 'edit', icon: 'edit', run: h.onEdit },
       h.onCheckPrices && !!p.renews_on && { id: 'check', label: 'Check prices', group: 'open', icon: 'open', run: h.onCheckPrices },
-      h.onRenew && !!p.renews_on && { id: 'renew', label: renewalCardLabel(p), group: 'state', icon: 'repeat', run: h.onRenew },
+      h.onRenew && !!p.renews_on && p.status !== 'cancelled' && p.status !== 'cancelling' && { id: 'renew', label: renewalCardLabel(p), group: 'state', icon: 'repeat', run: h.onRenew },
+      h.onSetStatus && p.status !== 'cancelled' && { id: 'cancelled', label: 'Mark cancelled', group: 'state', icon: 'archive', run: () => h.onSetStatus!('cancelled') },
+      h.onSetStatus && p.status !== 'active' && { id: 'active', label: p.status === 'cancelled' ? 'Restore as active' : 'Mark active', group: 'state', icon: 'status', run: () => h.onSetStatus!('active') },
       h.onDelete && { id: 'delete', label: 'Remove', group: 'danger', icon: 'delete', run: h.onDelete },
     ],
   };
 }
 
 function renewalCardLabel(p: InsurancePolicy): string {
-  return p.renewal_premium_cents ? `Renew at ${formatMoney(p.renewal_premium_cents)}` : 'Renew as is';
+  return p.renewal_premium_cents ? `Renew at ${policyMoney(p, p.renewal_premium_cents)}` : 'Renew as is';
 }
 
 /** The next reminder day, for the form's hint: "Reminder on Nov 12". */
@@ -480,7 +636,7 @@ export function reminderHint(p: Pick<InsurancePolicy, 'renews_on' | 'remind' | '
 }
 
 /** The renewal check's line under the new price: "Up $200 (18%) on today's price". */
-export function renewalChangeLine(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'>): string | null {
+export function renewalChangeLine(p: Pick<InsurancePolicy, 'premium_cents' | 'renewal_premium_cents'> & Partial<Pick<InsurancePolicy, 'currency'>>): string | null {
   const change = renewalChange(p);
   if (!change) return null;
   if (change.cents === 0) return 'The same as today’s price';
@@ -492,5 +648,5 @@ export function renewButtonLabel(p: InsurancePolicy, today: string = todayISO())
   const next = renewalPatch(p, today);
   const [y, m, d] = (next.renews_on ?? today).split('-').map(Number);
   const when = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-  return next.premium_cents ? `Renew to ${when} at ${formatMoney(next.premium_cents)}` : `Renew to ${when}`;
+  return next.premium_cents ? `Renew to ${when} at ${policyMoney(p, next.premium_cents)}` : `Renew to ${when}`;
 }

@@ -11,8 +11,13 @@ import { useStoreLoaded } from '../../data/use-store-loaded';
 import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import { todayISO } from '../../date-utils';
+import { useModules } from '../../modules-store';
 import {
   activePolicies,
+  cancelledPolicies,
+  insuranceYearTotals,
+  yearTotalsLabel,
+  EXTENDED_POLICY_FIELDS,
   buildSkippedCover,
   coverGaps,
   gapsRow,
@@ -28,6 +33,7 @@ import {
   type CoverSuggestion,
   type InsurancePolicy,
   type InsuranceQuote,
+  type InsuranceStatus,
 } from './insurance';
 
 /** `groupId` undefined opens the inert store (the module is off). `region` picks the compare sites and cover notes. */
@@ -40,6 +46,9 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
   const rows = useRows(store$, (p) => !(p.private && p.created_by !== currentUserId));
   const helpers = useStoreHelpers(store$, currentUserId);
   const today = todayISO();
+  // Country, currency, review statuses and who it covers need
+  // 20261130030000_insurance_two_countries; an older server gets none of them.
+  const extended = useModules().server('insurance.two-countries');
 
   const view = useMemo(() => {
     const live = activePolicies(rows);
@@ -55,6 +64,11 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
       ribbon: renewalRibbon(rows, today),
       ribbonCaption: ribbonCaption(rows, today),
       yearTotalCents: insuranceYearTotal(rows),
+      /** A year of premiums per currency, never added across currencies. */
+      yearTotals: insuranceYearTotals(rows),
+      yearTotalsLabel: yearTotalsLabel(rows),
+      /** Cancelled policies, kept as history. */
+      history: cancelledPolicies(rows),
       gaps,
       gapsRow: gapsRow(gaps),
       skipped: skippedCovers(rows),
@@ -65,10 +79,19 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
   const save = useCallback(
     (policy: InsurancePolicy) => {
       if (!groupId) return;
-      helpers.writeRow({ ...policy, group_id: groupId });
+      const row: Partial<InsurancePolicy> = { ...policy, group_id: groupId };
+      if (!extended) {
+        for (const k of EXTENDED_POLICY_FIELDS) delete row[k];
+        if (row.status !== 'skipped') row.status = 'active';
+        if (row.premium_period !== 'month') row.premium_period = 'year';
+      }
+      helpers.writeRow(row as InsurancePolicy);
     },
-    [groupId, helpers],
+    [groupId, helpers, extended],
   );
+
+  /** Moves a policy to a review answer: active, to check, cancelling or cancelled. */
+  const setStatus = useCallback((id: string, status: InsuranceStatus) => helpers.patchRow(id, { status }), [helpers]);
 
   const patch = useCallback((id: string, fields: Partial<InsurancePolicy>) => helpers.patchRow(id, fields), [helpers]);
 
@@ -111,7 +134,7 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
 
   const byId = useCallback((id: string | null | undefined) => (id ? rows.find((p) => p.id === id) ?? null : null), [rows]);
 
-  return { loaded, rows, ...view, byId, save, patch, renew, remove, skip, unskip, logQuote, removeQuote };
+  return { loaded, rows, extended, ...view, byId, save, patch, renew, setStatus, remove, skip, unskip, logQuote, removeQuote };
 }
 
 export type InsuranceApi = ReturnType<typeof useInsurance>;

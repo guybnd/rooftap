@@ -6,8 +6,10 @@
 
 import { useState } from 'react';
 import { envRandomUUID } from '../../data/store-environment';
+import { toggleAssignee } from '../../assignees';
 import {
   buildPolicy,
+  currencyForPolicyCountry,
   moneyInputValue,
   parseMoneyInput,
   reminderHint,
@@ -16,6 +18,7 @@ import {
   type InsuranceKind,
   type InsurancePeriod,
   type InsurancePolicy,
+  type InsuranceStatus,
 } from './insurance';
 import type { InsuranceApi } from './use-insurance';
 
@@ -37,8 +40,11 @@ export function usePolicyForm(input: {
   costs: boolean;
   /** insurance.reminders is on: offer the reminder and default it on. */
   reminders: boolean;
+  /** The household's region (ISO country): a policy in it stores no country. */
+  region?: string | null;
 }) {
   const { policy, api, groupId, currentUserId, costs, reminders } = input;
+  const home = (input.region ?? '').toUpperCase();
   const [kind, setKindRaw] = useState<InsuranceKind>(policy?.kind ?? input.kind ?? 'car');
   const [title, setTitle] = useState(policy?.title ?? '');
   const [titleTouched, setTitleTouched] = useState(!!policy);
@@ -55,7 +61,23 @@ export function usePolicyForm(input: {
   const [remindDays, setRemindDays] = useState(String(policy?.remind_days_before ?? DEFAULT_REMIND_DAYS));
   const [isPrivate, setPrivate] = useState(policy?.private ?? false);
   const [notes, setNotes] = useState(policy?.notes ?? '');
+  const [status, setStatus] = useState<Exclude<InsuranceStatus, 'skipped'>>(policy && policy.status !== 'skipped' ? policy.status : 'active');
+  // '' is the household's own country.
+  const [country, setCountryRaw] = useState(policy?.country && policy.country !== home ? policy.country : '');
+  const [costsAmount, setCostsAmount] = useState(moneyInputValue(policy?.costs_cents));
+  const [covered, setCovered] = useState<string[]>(policy?.covered_user_ids ?? []);
+  const [coveredOther, setCoveredOther] = useState(policy?.covered_other ?? '');
+  const [startsOn, setStartsOn] = useState(policy?.starts_on ?? '');
+  const [requiredBy, setRequiredBy] = useState(policy?.required_by ?? '');
+  const [documentUrl, setDocumentUrl] = useState(policy?.document_url ?? '');
   const [tried, setTried] = useState(false);
+
+  /** Picks the country; '' or the household's own is home. */
+  const setCountry = (code: string) => setCountryRaw(code && code.toUpperCase() !== home ? code.toUpperCase() : '');
+  /** The policy's currency when it is not the household's (from its country), else null. */
+  const currency = country ? currencyForPolicyCountry(country) : null;
+  /** Toggles one household member on or off; '' clears them all. */
+  const toggleCovered = (userId: string) => setCovered((ids) => (userId ? toggleAssignee(ids, userId) : []));
 
   const shownTitle = titleTouched ? title : suggestedPolicyTitle(kind);
   const typeTitle = (value: string) => {
@@ -72,11 +94,12 @@ export function usePolicyForm(input: {
   const submit = (): InsurancePolicy | null => {
     setTried(true);
     if (!shownTitle.trim()) return null;
+    if (documentUrl.trim() && !/^https:\/\//.test(documentUrl.trim())) return null;
     const base = policy ?? buildPolicy({ id: envRandomUUID(), groupId, kind, createdBy: currentUserId, inCosts, remind });
     const saved: InsurancePolicy = {
       ...base,
       kind,
-      status: 'active',
+      status,
       title: shownTitle.trim(),
       provider: provider.trim() || null,
       policy_number: policyNumber.trim() || null,
@@ -91,6 +114,14 @@ export function usePolicyForm(input: {
       remind_days_before: Math.min(120, Math.max(0, Number(remindDays) || DEFAULT_REMIND_DAYS)),
       private: isPrivate,
       notes: notes.trim() || null,
+      country: country || null,
+      currency,
+      costs_cents: currency ? parseMoneyInput(costsAmount) : null,
+      covered_user_ids: covered,
+      covered_other: coveredOther.trim() || null,
+      starts_on: startsOn || null,
+      required_by: requiredBy.trim() || null,
+      document_url: /^https:\/\//.test(documentUrl.trim()) ? documentUrl.trim() : null,
     };
     api.save(saved);
     return saved;
@@ -127,6 +158,25 @@ export function usePolicyForm(input: {
     setPrivate,
     notes,
     setNotes,
+    status,
+    setStatus,
+    country,
+    setCountry,
+    currency,
+    costsAmount,
+    setCostsAmount,
+    covered,
+    toggleCovered,
+    coveredOther,
+    setCoveredOther,
+    startsOn,
+    setStartsOn,
+    requiredBy,
+    setRequiredBy,
+    documentUrl,
+    setDocumentUrl,
+    /** The link field holds something that is not an https link. */
+    badLink: !!documentUrl.trim() && !/^https:\/\//.test(documentUrl.trim()),
     hint,
     tried,
     submit,

@@ -12,7 +12,7 @@ export function YearRibbon({ api }: { api: InsuranceApi }) {
   const { months, peakCents } = api.ribbon;
   return (
     <View className="rounded-2xl bg-card p-4" accessibilityLabel="Premiums over the next year">
-      <Text className="font-heading text-base font-semibold tabular-nums text-foreground">{formatMoney(api.yearTotalCents)} a year</Text>
+      <Text className="font-heading text-base font-semibold tabular-nums text-foreground">{api.yearTotalsLabel}</Text>
       <Text className="text-caption text-muted-foreground">{api.ribbonCaption}</Text>
       <View className="mt-3 flex-row items-end gap-1">
         {months.map((m) => {

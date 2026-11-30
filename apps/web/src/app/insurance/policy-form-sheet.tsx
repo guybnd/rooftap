@@ -1,12 +1,32 @@
 'use client';
 
-// Insurance: add or edit a policy (Hearth E1-E4). What it covers, who it is
-// with, the premium and when it renews sit up top; the policy number, claims
-// line, renewal price, reminder, Costs line and "Just me" sit behind the
-// details. Form state and rules come from core usePolicyForm.
+// Insurance: add or edit a policy (Hearth E1-E4). What it covers, its status,
+// who it is with, its country (which sets the currency), the premium and when
+// it renews sit up top; who it covers, dates, links, reminder, Costs line and
+// "Just me" sit behind the details. Form state and rules come from core usePolicyForm.
 // Native twin: apps/mobile/src/features/insurance/policy-form-sheet.tsx.
+import { useMemo } from 'react';
 import { Shield } from 'lucide-react';
-import { INSURANCE_KINDS, INSURANCE_KIND_META, REMIND_DAY_OPTIONS, usePolicyForm, type InsuranceApi, type InsuranceKind, type InsurancePolicy } from '@homeup/core';
+import {
+  countryName,
+  currencySymbol,
+  personFirstName,
+  regionsToOptions,
+  INSURANCE_KINDS,
+  INSURANCE_KIND_META,
+  INSURANCE_PERIODS,
+  INSURANCE_STATUSES,
+  REMIND_DAY_OPTIONS,
+  usePolicyForm,
+  type InsuranceApi,
+  type InsuranceKind,
+  type InsurancePolicy,
+} from '@homeup/core';
+import { useDataCache } from '@/lib/data-cache';
+import { PeoplePicker, type PersonOption } from '@/components/ui/item-sheet';
+import { SearchablePicker } from '@/components/ui/searchable-picker';
+import { Avatar } from '../setup/assignee-picker';
+import { memberLabel } from '../setup/member-label';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -27,6 +47,7 @@ export function PolicyFormSheet({
   currentUserId,
   costs,
   reminders,
+  region,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -39,8 +60,24 @@ export function PolicyFormSheet({
   costs: boolean;
   /** insurance.reminders is on. */
   reminders: boolean;
+  /** The household's region: a policy elsewhere picks its own country. */
+  region?: string | null;
 }) {
-  const f = usePolicyForm({ policy, kind, api, groupId, currentUserId, costs, reminders });
+  const f = usePolicyForm({ policy, kind, api, groupId, currentUserId, costs, reminders, region });
+  const { groupMembers, memberProfiles } = useDataCache();
+  // 250 countries: built once (Intl.DisplayNames is not cheap).
+  const countryOptions = useMemo(() => regionsToOptions(), []);
+  const people = useMemo<PersonOption[]>(
+    () =>
+      groupMembers.map((m) => ({
+        id: m.user_id,
+        name: personFirstName(memberLabel(m.user_id, memberProfiles)),
+        face: <Avatar userId={m.user_id} profiles={memberProfiles} size={34} />,
+      })),
+    [groupMembers, memberProfiles],
+  );
+  const extended = api.extended;
+  const home = (region ?? '').toUpperCase();
 
   const submit = () => {
     if (f.submit()) onClose();
@@ -76,24 +113,52 @@ export function PolicyFormSheet({
             ))}
           </div>
         </FieldRow>
+        {extended && (
+          <FieldRow label="Status">
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Status">
+              {INSURANCE_STATUSES.map((x) => (
+                <button key={x.value} type="button" role="radio" aria-checked={f.status === x.value} onClick={() => f.setStatus(x.value)} className={chip(f.status === x.value)}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+          </FieldRow>
+        )}
         <FieldRow label="Name" htmlFor="policy-title" required error={f.tried && !f.shownTitle.trim() ? 'Name the policy' : null}>
           <Input id="policy-title" value={f.shownTitle} onChange={(e) => f.typeTitle(e.target.value)} placeholder="Car" maxLength={120} />
         </FieldRow>
         <FieldRow label="Insurer" htmlFor="policy-provider" hint={costs ? 'The name on your bank statement, so the payment lands on this policy' : undefined}>
           <Input id="policy-provider" value={f.provider} onChange={(e) => f.setProvider(e.target.value)} placeholder="Who it is with" maxLength={120} />
         </FieldRow>
-        <FieldRow label="Premium" htmlFor="policy-premium">
-          <div className="flex items-center gap-2">
-            <Input id="policy-premium" inputMode="decimal" value={f.premium} onChange={(e) => f.setPremium(e.target.value)} placeholder="0" className="tabular-nums" />
-            <SegmentedControl
-              options={[{ value: 'year', label: 'Yearly' }, { value: 'month', label: 'Monthly' }]}
-              value={f.period}
-              onChange={f.setPeriod}
-              ariaLabel="How often"
-              className="shrink-0"
+        {extended && (
+          <FieldRow label="Country" hint={f.currency ? `Money on this policy is in ${f.currency}` : undefined}>
+            <SearchablePicker
+              options={countryOptions}
+              value={f.country || home || null}
+              onChange={f.setCountry}
+              placeholder={home ? countryName(home) : 'Country'}
+              searchPlaceholder="Search countries"
+              ariaLabel="Country"
             />
+          </FieldRow>
+        )}
+        <FieldRow label={f.currency ? `Premium (${currencySymbol(f.currency)})` : 'Premium'} htmlFor="policy-premium">
+          <div className="space-y-2">
+            <Input id="policy-premium" inputMode="decimal" value={f.premium} onChange={(e) => f.setPremium(e.target.value)} placeholder="0" className="tabular-nums" />
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="How often">
+              {INSURANCE_PERIODS.filter((x) => extended || x.value === 'year' || x.value === 'month').map((x) => (
+                <button key={x.value} type="button" role="radio" aria-checked={f.period === x.value} onClick={() => f.setPeriod(x.value)} className={chip(f.period === x.value)}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
           </div>
         </FieldRow>
+        {f.currency && costs && (
+          <FieldRow label={`Amount in Costs (${currencySymbol()})`} htmlFor="policy-costs" hint="What leaves your account each time, in your household currency. Leave empty to keep it out of Costs">
+            <Input id="policy-costs" inputMode="decimal" value={f.costsAmount} onChange={(e) => f.setCostsAmount(e.target.value)} placeholder="Optional" className="tabular-nums" />
+          </FieldRow>
+        )}
         <FieldRow label="Renews on" htmlFor="policy-renews" hint={f.hint ?? undefined}>
           <Input id="policy-renews" type="date" value={f.renewsOn} onChange={(e) => f.setRenewsOn(e.target.value)} />
         </FieldRow>
@@ -102,8 +167,29 @@ export function PolicyFormSheet({
         </FieldRow>
       </FormSection>
 
-      <DetailsDisclosure count={5}>
+      <DetailsDisclosure count={extended ? 9 : 5}>
         <FormSection>
+          {extended && (
+            <>
+              {people.length > 0 && (
+                <FieldRow label="Who it covers">
+                  <PeoplePicker people={people} selected={f.covered} onChange={f.toggleCovered} />
+                </FieldRow>
+              )}
+              <FieldRow label="Anyone else" htmlFor="policy-covered-other">
+                <Input id="policy-covered-other" value={f.coveredOther} onChange={(e) => f.setCoveredOther(e.target.value)} placeholder="Optional" maxLength={120} />
+              </FieldRow>
+              <FieldRow label="Started on" htmlFor="policy-starts">
+                <Input id="policy-starts" type="date" value={f.startsOn} onChange={(e) => f.setStartsOn(e.target.value)} />
+              </FieldRow>
+              <FieldRow label="Required by" htmlFor="policy-required" hint="For example the bank, for a mortgage">
+                <Input id="policy-required" value={f.requiredBy} onChange={(e) => f.setRequiredBy(e.target.value)} placeholder="Optional" maxLength={120} />
+              </FieldRow>
+              <FieldRow label="Document link" htmlFor="policy-link" error={f.tried && f.badLink ? 'Use a link that starts with https://' : null}>
+                <Input id="policy-link" type="url" value={f.documentUrl} onChange={(e) => f.setDocumentUrl(e.target.value)} placeholder="https://" maxLength={2000} />
+              </FieldRow>
+            </>
+          )}
           <FieldRow label="Policy number" htmlFor="policy-number">
             <Input id="policy-number" value={f.policyNumber} onChange={(e) => f.setPolicyNumber(e.target.value)} maxLength={80} className="tabular-nums" />
           </FieldRow>

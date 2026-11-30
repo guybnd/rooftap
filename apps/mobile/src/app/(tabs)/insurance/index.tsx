@@ -106,12 +106,48 @@ export default function InsuranceScreen() {
         onEdit: () => editing.show({ policy: p }),
         onCheckPrices: () => checking.show(p.id),
         onRenew: () => api.renew(p),
+        onSetStatus: api.extended ? (status) => api.setStatus(p.id, status) : undefined,
         onDelete: () => {
           const undo = api.remove(p.id);
           toast.message(`Removed ${p.title}`, { duration: 4000, action: { label: 'Undo', onPress: undo } });
         },
       }),
     );
+
+  const policyRow = (p: InsurancePolicy) => {
+    const meta = policyMeta(p, undefined, group.region ?? undefined);
+    const amount = premiumShort(p);
+    return (
+      <ListItem key={p.id} accessibilityRole="button" onPress={() => editing.show({ policy: p })} onLongPress={() => openMenu(p)}>
+        <ListItemLeading>
+          <LeadingTile sectionId="insurance" Icon={KIND_ICON[p.kind]} size="md" />
+        </ListItemLeading>
+        <ListItemContent>
+          <ListItemTitle numberOfLines={1}>{p.title}</ListItemTitle>
+          {meta ? (
+            <ListItemMeta>
+              <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                {meta}
+              </Text>
+            </ListItemMeta>
+          ) : null}
+        </ListItemContent>
+        {amount ? (
+          <ListItemTrailing>
+            <Text className="text-sm tabular-nums text-muted-foreground">{amount}</Text>
+          </ListItemTrailing>
+        ) : null}
+      </ListItem>
+    );
+  };
+  // Cancelled policies stay as history, under the list.
+  const history =
+    api.history.length > 0 ? (
+      <View className="gap-2">
+        <Text className="px-1 text-sm font-medium text-muted-foreground">Cancelled</Text>
+        <ListGroup>{api.history.map(policyRow)}</ListGroup>
+      </View>
+    ) : null;
 
   const gapsRow = api.gapsRow ? (
     <ListGroup>
@@ -168,6 +204,7 @@ export default function InsuranceScreen() {
               action={{ label: 'Add a policy', onPress: () => addNew(), icon: <Plus size={14} className="text-primary-foreground" /> }}
             />
             {gapsRow}
+            {history}
           </>
         ) : (
           <>
@@ -195,38 +232,10 @@ export default function InsuranceScreen() {
                 }
               />
             )}
-            {api.yearTotalCents > 0 && <YearRibbon api={api} />}
-            {api.rest.length > 0 && (
-              <ListGroup>
-                {api.rest.map((p) => {
-                  const meta = policyMeta(p);
-                  const amount = premiumShort(p);
-                  return (
-                    <ListItem key={p.id} accessibilityRole="button" onPress={() => editing.show({ policy: p })} onLongPress={() => openMenu(p)}>
-                      <ListItemLeading>
-                        <LeadingTile sectionId="insurance" Icon={KIND_ICON[p.kind]} size="md" />
-                      </ListItemLeading>
-                      <ListItemContent>
-                        <ListItemTitle numberOfLines={1}>{p.title}</ListItemTitle>
-                        {meta ? (
-                          <ListItemMeta>
-                            <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                              {meta}
-                            </Text>
-                          </ListItemMeta>
-                        ) : null}
-                      </ListItemContent>
-                      {amount ? (
-                        <ListItemTrailing>
-                          <Text className="text-sm tabular-nums text-muted-foreground">{amount}</Text>
-                        </ListItemTrailing>
-                      ) : null}
-                    </ListItem>
-                  );
-                })}
-              </ListGroup>
-            )}
+            {api.yearTotals.length > 0 && <YearRibbon api={api} />}
+            {api.rest.length > 0 && <ListGroup>{api.rest.map(policyRow)}</ListGroup>}
             {gapsRow}
+            {history}
           </>
         )}
       </ScrollView>
@@ -242,6 +251,7 @@ export default function InsuranceScreen() {
           currentUserId={currentUserId}
           costs={costs}
           reminders={reminders}
+          region={group.region}
         />
       )}
       {checked && <RenewalSheet open={checking.open} onOpenChange={(o) => !o && checking.hide()} policy={checked} api={api} region={group.region} />}

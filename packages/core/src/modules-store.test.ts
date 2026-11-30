@@ -346,6 +346,7 @@ describe('server schema', () => {
       'helper chats the whole household shares, and notes for each helper',
       'choosing who a calendar event is for',
       'putting several people on one to-do or event',
+      'insurance in more than one country, review statuses and who a policy covers',
       'inviting people with a link or QR code',
       'deleting your account in the app',
     ]);
@@ -400,6 +401,7 @@ describe('server schema', () => {
         'helper chats the whole household shares, and notes for each helper',
         'choosing who a calendar event is for',
         'putting several people on one to-do or event',
+        'insurance in more than one country, review statuses and who a policy covers',
         'inviting people with a link or QR code',
         'deleting your account in the app',
       ]);

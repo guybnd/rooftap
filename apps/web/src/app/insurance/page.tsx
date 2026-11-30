@@ -74,6 +74,18 @@ function InsuranceScreen() {
   const { lede, card } = api;
   const checking = api.byId(checkingId);
   const addNew = (kind?: InsuranceKind) => setEditing({ policy: null, kind });
+  // Cancelled policies stay as history, under the list.
+  const history =
+    api.history.length > 0 ? (
+      <section aria-label="Cancelled policies" className="space-y-2">
+        <h2 className="px-1 text-sm font-medium text-muted-foreground">Cancelled</h2>
+        <ListGroup>
+          {api.history.map((p) => (
+            <PolicyRow key={p.id} policy={p} api={api} region={group.region} onEdit={() => setEditing({ policy: p })} onCheck={() => setCheckingId(p.id)} />
+          ))}
+        </ListGroup>
+      </section>
+    ) : null;
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
@@ -107,6 +119,7 @@ function InsuranceScreen() {
             action={{ label: 'Add a policy', onClick: () => addNew(), icon: <Plus className="h-4 w-4" /> }}
           />
           <GapsRow api={api} onOpen={() => setGapsOpen(true)} />
+          {history}
         </>
       ) : (
         <div className={cn(wide && 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6', 'space-y-4 lg:space-y-0')}>
@@ -133,18 +146,19 @@ function InsuranceScreen() {
                 }
               />
             )}
-            {api.yearTotalCents > 0 && <YearRibbon api={api} />}
+            {api.yearTotals.length > 0 && <YearRibbon api={api} />}
           </div>
 
           <div className="space-y-4">
             {api.rest.length > 0 && (
               <ListGroup>
                 {api.rest.map((p) => (
-                  <PolicyRow key={p.id} policy={p} api={api} onEdit={() => setEditing({ policy: p })} onCheck={() => setCheckingId(p.id)} />
+                  <PolicyRow key={p.id} policy={p} api={api} region={group.region} onEdit={() => setEditing({ policy: p })} onCheck={() => setCheckingId(p.id)} />
                 ))}
               </ListGroup>
             )}
             <GapsRow api={api} onOpen={() => setGapsOpen(true)} />
+            {history}
           </div>
         </div>
       )}
@@ -161,6 +175,7 @@ function InsuranceScreen() {
           currentUserId={currentUserId}
           costs={costs}
           reminders={reminders}
+          region={group.region}
         />
       )}
       {checking && <RenewalSheet open onOpenChange={(o) => !o && setCheckingId(null)} policy={checking} api={api} region={group.region} />}
@@ -177,12 +192,18 @@ function InsuranceScreen() {
   );
 }
 
-function PolicyRow({ policy, api, onEdit, onCheck }: { policy: InsurancePolicy; api: InsuranceApi; onEdit: () => void; onCheck: () => void }) {
+function PolicyRow({ policy, api, region, onEdit, onCheck }: { policy: InsurancePolicy; api: InsuranceApi; region?: string | null; onEdit: () => void; onCheck: () => void }) {
   const remove = () => toastUndoAction(`Removed ${policy.title}`, api.remove(policy.id));
   const rowMenu = useRowContextMenu(() =>
-    policyRowMenu(policy, { onEdit, onCheckPrices: onCheck, onRenew: () => api.renew(policy), onDelete: remove }),
+    policyRowMenu(policy, {
+      onEdit,
+      onCheckPrices: onCheck,
+      onRenew: () => api.renew(policy),
+      onSetStatus: api.extended ? (status) => api.setStatus(policy.id, status) : undefined,
+      onDelete: remove,
+    }),
   );
-  const meta = policyMeta(policy);
+  const meta = policyMeta(policy, undefined, region ?? undefined);
   const amount = premiumShort(policy);
   const Icon = KIND_ICON[policy.kind];
   return (

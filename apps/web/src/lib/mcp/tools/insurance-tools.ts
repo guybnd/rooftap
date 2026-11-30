@@ -2,6 +2,9 @@ import { z } from "zod";
 import {
   activePolicies,
   bestQuote,
+  cancelledPolicies,
+  currencyForPolicyCountry,
+  insuranceYearTotals,
   buildPolicy,
   compareSites,
   coverGaps,
@@ -14,10 +17,11 @@ import {
   sortPolicies,
   INSURANCE_ADVICE_NOTE,
   INSURANCE_KINDS,
+  INSURANCE_PERIODS,
   type InsuranceKind,
   type InsurancePolicy,
 } from "@homeup/core";
-import { compact, fail, ISO_DATE, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { compact, fail, ISO_DATE, names, notAllMembers, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 
 // Insurance: the household's policies (.docs/modules.md section 14). db
 // applies insurance_policies' rule ("Just me" policies are only for the
@@ -27,9 +31,15 @@ import { compact, fail, ISO_DATE, ok, personToday, toolRegistrar, type Household
 // Writing premium_cents, renews_on, provider or in_costs is enough: the
 // database keeps the Costs line, its bank rule and the renewal reminder in
 // step (supabase/migrations/20261129150600_insurance.sql).
+//
+// A policy can be in another country and currency (20261130030000_insurance_
+// two_countries): its money is in that currency, totals stay apart per
+// currency, and only costs_cents (in the household's currency) reaches Costs.
 
 const KIND = z.enum(INSURANCE_KINDS as unknown as [InsuranceKind, ...InsuranceKind[]]);
 const CENTS = z.number().int().min(0).max(100_000_000);
+const PERIOD = z.enum(["week", "fortnight", "month", "quarter", "year"]) satisfies z.ZodType<(typeof INSURANCE_PERIODS)[number]["value"]>;
+const STATUS = z.enum(["active", "to_check", "cancelling", "cancelled"]);
 
 export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { admin, userId, shared } = ctx;
@@ -39,53 +49,65 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const policies = async () => (await db.rows<InsurancePolicy>("insurance_policies")).filter(visible);
   const findPolicy = async (id: string) => {
     const p = await db.row<InsurancePolicy>("insurance_policies", id);
-    return p && visible(p) && p.status === "active" ? p : null;
+    return p && visible(p) && p.status !== "skipped" && !p.deleted ? p : null;
   };
   const region = async () => (await db.group<{ region?: string | null }>("region"))?.region ?? undefined;
+  const view = (p: InsurancePolicy, members: Map<string, string>, today: string) =>
+    compact({
+      id: p.id,
+      kind: p.kind,
+      status: p.status === "active" ? undefined : p.status,
+      title: p.title,
+      provider: p.provider,
+      policy_number: p.policy_number,
+      country: p.country,
+      currency: p.currency,
+      premium: premiumLabel(p),
+      premium_cents: p.premium_cents,
+      premium_period: p.premium_period,
+      renewal_premium_cents: p.renewal_premium_cents,
+      renewal_change: renewalChange(p)?.text ?? null,
+      excess_cents: p.excess_cents,
+      starts_on: p.starts_on,
+      renews_on: p.renews_on,
+      renews: p.status === "cancelled" ? null : renewalPhrase(p, today),
+      covers: [...(p.covered_user_ids ?? []).map((id) => members.get(id) ?? "someone"), ...(p.covered_other ? [p.covered_other] : [])],
+      covered_user_ids: p.covered_user_ids?.length ? p.covered_user_ids : undefined,
+      required_by: p.required_by,
+      claims_phone: p.claims_phone,
+      document_url: p.document_url,
+      in_costs: p.in_costs || undefined,
+      costs_cents: p.costs_cents,
+      just_me: p.private || undefined,
+      best_quote: bestQuote(p),
+      notes: p.notes,
+    });
 
   tool(
     "get_insurance_policies",
     {
       description:
-        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, provider, policy number, premium, excess, renewal date and price, claims phone and any quotes logged. Also the yearly total, covers the household might be missing (gaps), and, with policy_id, what to check before renewing and the region's places to compare. Suggestions are general information, not financial advice: say so.",
+        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, status (active unless shown: to_check, cancelling), country and currency when not the household's, provider, policy number, premium in its own currency, excess, start and renewal dates, who it covers, who requires it, claims phone and any quotes logged. cancelled lists past policies. year_totals gives a year of premiums per currency: never add or convert across currencies. Also covers the household might be missing (gaps), and, with policy_id, what to check before renewing and the places to compare in the policy's country (none where Rooftap knows none). Suggestions are general information, not financial advice: say so.",
       inputSchema: { policy_id: z.string().optional() },
     },
     async ({ policy_id }) => {
-      const [rows, today, reg] = await Promise.all([policies(), personToday(admin, userId), region()]);
+      const [rows, today, reg, members] = await Promise.all([policies(), personToday(admin, userId), region(), names(admin, groupId)]);
       const live = sortPolicies(activePolicies(rows));
-      const one = policy_id ? live.find((p) => p.id === policy_id) : null;
+      const past = cancelledPolicies(rows);
+      const one = policy_id ? [...live, ...past].find((p) => p.id === policy_id) : null;
       if (policy_id && !one) return fail("Policy not found");
       return ok(
         compact({
           today,
           year_total_cents: insuranceYearTotal(rows),
-          policies: live.map((p) =>
-            compact({
-              id: p.id,
-              kind: p.kind,
-              title: p.title,
-              provider: p.provider,
-              policy_number: p.policy_number,
-              premium: premiumLabel(p),
-              premium_cents: p.premium_cents,
-              premium_period: p.premium_period,
-              renewal_premium_cents: p.renewal_premium_cents,
-              renewal_change: renewalChange(p)?.text ?? null,
-              excess_cents: p.excess_cents,
-              renews_on: p.renews_on,
-              renews: renewalPhrase(p, today),
-              claims_phone: p.claims_phone,
-              in_costs: p.in_costs || undefined,
-              just_me: p.private || undefined,
-              best_quote: bestQuote(p),
-              notes: p.notes,
-            }),
-          ),
+          year_totals: insuranceYearTotals(rows),
+          policies: live.map((p) => view(p, members, today)),
+          cancelled: past.length ? past.map((p) => view(p, members, today)) : undefined,
           gaps: coverGaps(rows, reg).map((g) => compact({ cover: g.label, add_as_kind: g.addKind, why: g.why, note: g.note })),
           ...(one
             ? {
                 before_renewing: renewalChecks(one),
-                compare: compareSites(one.kind, reg).map((s) => ({ name: s.name, url: s.url, about: s.about })),
+                compare: compareSites(one.kind, one.country ?? reg).map((s) => ({ name: s.name, url: s.url, about: s.about })),
                 note: INSURANCE_ADVICE_NOTE,
               }
             : {}),
@@ -100,8 +122,16 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     kind: KIND.optional(),
     provider: z.string().max(120).nullable().optional(),
     policy_number: z.string().max(80).nullable().optional(),
+    status: STATUS.optional().describe("active, to_check (found, not confirmed), cancelling (still paid until it ends) or cancelled (kept as history)."),
+    country: z.string().regex(/^[A-Za-z]{2}$/).nullable().optional().describe("ISO country code when not the household's own; sets the currency."),
     premium_cents: CENTS.nullable().optional(),
-    premium_period: z.enum(["year", "month"]).optional(),
+    premium_period: PERIOD.optional(),
+    costs_cents: CENTS.nullable().optional().describe("For a policy in another currency: what leaves the household's account each period, in the household's currency. Only this reaches Costs."),
+    covered_user_ids: z.array(z.string()).max(20).optional().describe("Household member user ids the policy covers."),
+    covered_other: z.string().max(120).nullable().optional().describe("Anyone else it covers."),
+    starts_on: ISO_DATE.nullable().optional(),
+    required_by: z.string().max(120).nullable().optional().describe("Who requires the cover, for example the bank."),
+    document_url: z.string().url().startsWith("https://").max(2000).nullable().optional(),
     renewal_premium_cents: CENTS.nullable().optional(),
     excess_cents: CENTS.nullable().optional(),
     renews_on: ISO_DATE.nullable().optional(),
@@ -111,6 +141,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     notes: z.string().max(2000).nullable().optional(),
   };
   type Fields = { [K in keyof typeof fields]?: z.infer<(typeof fields)[K]> };
+  let homeRegion: string | undefined;
   const clean = (args: Fields): Partial<InsurancePolicy> => {
     const out: Partial<InsurancePolicy> = {};
     for (const [k, v] of Object.entries(args)) {
@@ -118,6 +149,12 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       (out as Record<string, unknown>)[k] = typeof v === "string" ? v.trim() || null : v;
     }
     if (out.title === null) delete out.title;
+    if (out.country !== undefined) {
+      const home = (homeRegion ?? "").toUpperCase();
+      const code = out.country ? out.country.toUpperCase() : null;
+      out.country = code && code !== home ? code : null;
+      out.currency = currencyForPolicyCountry(out.country);
+    }
     return out;
   };
 
@@ -127,10 +164,12 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       description:
         "Insurance: add a policy. kind is one of " +
         INSURANCE_KINDS.join(", ") +
-        ". Money is in cents; premium_period is year (default) or month. With a premium it becomes a Costs line matched to the bank payment by provider, and with renews_on a reminder task goes on Tasks remind_days_before (30) the renewal. Read a photo or PDF of the policy schedule and fill in what it shows.",
+        ". Money is in cents of the policy's own currency (set country for a policy outside the household's country); premium_period is week, fortnight, month, quarter or year (default). With a premium in the household's currency, or costs_cents for another currency, it becomes a Costs line matched to the bank payment by provider; with renews_on a reminder task goes on Tasks remind_days_before (30) the renewal. Use status to_check for a policy found but not confirmed. Read a photo or PDF of the policy schedule and fill in what it shows.",
       inputSchema: { ...fields, kind: KIND, just_me: z.boolean().optional() },
     },
     async (args) => {
+      if (await notAllMembers(db, args.covered_user_ids)) return fail("covered_user_ids must be household members");
+      homeRegion = await region();
       const rows = await db.rows<InsurancePolicy>("insurance_policies");
       const base = buildPolicy({ id: crypto.randomUUID(), groupId, kind: args.kind, title: args.title, createdBy: userId, inCosts: true, remind: true });
       const row = { ...base, ...clean(args), kind: args.kind, private: !!args.just_me };
@@ -151,12 +190,14 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "update_insurance_policy",
     {
       description:
-        "Insurance: change a policy (id from get_insurance_policies). action renew moves the renewal date on a year and makes the renewal price the premium (the Costs line takes the new price from the old renewal date); action remove deletes it. Otherwise pass the fields to change; money is in cents.",
+        "Insurance: change a policy (id from get_insurance_policies), including a cancelled one. action renew moves the renewal date on a year and makes the renewal price the premium (the Costs line takes the new price from the old renewal date); action remove deletes it. To cancel, set status cancelled: it stays as history. Otherwise pass the fields to change; money is in cents of the policy's currency.",
       inputSchema: { policy_id: z.string(), action: z.enum(["renew", "remove"]).optional(), ...fields },
     },
     async ({ policy_id, action, ...rest }) => {
       const [p, today] = await Promise.all([findPolicy(policy_id), personToday(admin, userId)]);
       if (!p) return fail("Policy not found");
+      if (await notAllMembers(db, rest.covered_user_ids)) return fail("covered_user_ids must be household members");
+      homeRegion = await region();
       if (action === "remove") {
         await db.remove("insurance_policies", p.id);
         return ok({ ok: true, id: p.id, removed: true });

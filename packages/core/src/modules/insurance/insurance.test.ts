@@ -1,8 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { setHouseholdCurrency } from '../../currency';
 import { arrangeRowActions } from '../../row-actions';
 import {
+  activePolicies,
   addYearISO,
   buildPolicy,
+  cancelledPolicies,
+  coveredLabel,
+  currencyForPolicyCountry,
+  insuranceYearTotals,
+  premiumLabel,
+  premiumShort,
+  yearlyCents,
+  yearTotalsLabel,
   buildSkippedCover,
   compareSites,
   COVER_SUGGESTIONS,
@@ -143,5 +153,62 @@ describe('forms and menus', () => {
     const h = { onEdit: () => {}, onCheckPrices: () => {}, onRenew: () => {}, onDelete: () => {} };
     expect(arrangeRowActions(policyRowMenu(car, h).actions).flat().map((a) => a.id)).toEqual(['check', 'renew', 'edit', 'delete']);
     expect(arrangeRowActions(policyRowMenu(health, h).actions).flat().map((a) => a.id)).toEqual(['edit', 'delete']);
+  });
+});
+
+describe('insurance in more than one country', () => {
+  const aia = policy({ id: 'aia', kind: 'health', title: 'AIA Health', provider: 'AIA', premium_cents: 21632, premium_period: 'fortnight', renews_on: '2027-07-31' });
+  const mortgage = policy({ id: 'mort', kind: 'mortgage_life', title: 'Mortgage life', provider: 'Max', premium_cents: 12000, premium_period: 'month', currency: 'ILS', country: 'IL' });
+  const old = policy({ id: 'old', kind: 'health', title: 'Bupa', status: 'cancelled', premium_cents: 9000, premium_period: 'month', updated_at: '2026-11-01' });
+
+  beforeEach(() => setHouseholdCurrency('AUD', { notify: false }));
+
+  it('counts a fortnightly premium 26 times a year', () => {
+    expect(yearlyCents(aia)).toBe(21632 * 26);
+    expect(premiumLabel(aia)).toBe('$216 a fortnight');
+  });
+
+  it('keeps totals apart per currency, the household first', () => {
+    expect(insuranceYearTotals([mortgage, aia, old])).toEqual([
+      { currency: 'AUD', cents: 21632 * 26 },
+      { currency: 'ILS', cents: 144000 },
+    ]);
+    expect(insuranceYearTotal([mortgage, aia])).toBe(21632 * 26);
+    expect(yearTotalsLabel([mortgage, aia])).toBe('$5,624 and ₪1,440 a year');
+  });
+
+  it('shows money in the policy currency', () => {
+    expect(premiumShort(mortgage)).toBe('₪120/mo');
+  });
+
+  it('keeps cancelled policies as history, out of the list and totals', () => {
+    expect(activePolicies([aia, old]).map((p) => p.id)).toEqual(['aia']);
+    expect(cancelledPolicies([aia, old]).map((p) => p.id)).toEqual(['old']);
+  });
+
+  it('names status and country on the row', () => {
+    expect(policyMeta({ ...mortgage, status: 'to_check' }, TODAY, 'AU')).toBe('To check · Max · Israel · monthly');
+    expect(policyMeta(aia, TODAY, 'AU')).toBe('AIA · renews Jul 31');
+  });
+
+  it('gives no compare sites for a country with none', () => {
+    expect(compareSites('mortgage_life', 'IL')).toEqual([]);
+  });
+
+  it('turns a country into a currency only when it is not the household one', () => {
+    expect(currencyForPolicyCountry('IL')).toBe('ILS');
+    expect(currencyForPolicyCountry('AU')).toBeNull();
+  });
+
+  it('names who a policy covers', () => {
+    const names: Record<string, string> = { u1: 'Guy', u2: 'Tegan' };
+    expect(coveredLabel({ covered_user_ids: ['u1', 'u2'], covered_other: null }, (id) => names[id])).toBe('Guy and Tegan');
+    expect(coveredLabel({ covered_user_ids: [], covered_other: null }, (id) => names[id])).toBeNull();
+  });
+
+  it('offers cancel and restore on the row menu', () => {
+    const ids = (p: InsurancePolicy) => (policyRowMenu(p, { onSetStatus: () => {} }).actions.filter(Boolean) as { id: string }[]).map((a) => a.id);
+    expect(ids(aia)).toEqual(['cancelled']);
+    expect(ids(old)).toEqual(['active']);
   });
 });

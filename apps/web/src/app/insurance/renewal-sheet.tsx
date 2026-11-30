@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Check, ExternalLink, Info, Phone, X } from 'lucide-react';
 import {
   compareSites,
-  formatMoney,
+  policyMoney,
   parseMoneyInput,
   renewalChangeLine,
   renewalChecks,
@@ -45,7 +45,7 @@ export function RenewalSheet({
   const changeLine = renewalChangeLine(policy);
   const rising = (policy.renewal_premium_cents ?? 0) > (policy.premium_cents ?? Infinity);
   const checks = renewalChecks(policy);
-  const sites = compareSites(policy.kind, region ?? undefined);
+  const sites = compareSites(policy.kind, policy.country ?? region ?? undefined);
 
   const savePrice = () => {
     const cents = parseMoneyInput(price);
@@ -79,7 +79,7 @@ export function RenewalSheet({
             <p className="text-sm text-muted-foreground">{policy.title} renewal{policy.provider ? ` with ${policy.provider}` : ''}</p>
             {policy.renewal_premium_cents != null ? (
               <>
-                <p className="font-heading text-hero-section tabular-nums">{formatMoney(policy.renewal_premium_cents)}</p>
+                <p className="font-heading text-hero-section tabular-nums">{policyMoney(policy, policy.renewal_premium_cents)}</p>
                 {changeLine && <p className={cn('text-sm', rising ? 'text-warning' : 'text-muted-foreground')}>{changeLine}</p>}
               </>
             ) : (
@@ -161,7 +161,7 @@ export function RenewalSheet({
                     {q.note && <ListItemMeta>{q.note}</ListItemMeta>}
                   </ListItemContent>
                   <ListItemTrailing className="gap-2">
-                    <span className="tabular-nums text-sm">{formatMoney(q.cents)}</span>
+                    <span className="tabular-nums text-sm">{policyMoney(policy, q.cents)}</span>
                     <button type="button" aria-label={`Remove the ${q.provider} quote`} onClick={() => api.removeQuote(policy, i)} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-muted">
                       <X className="size-4 text-muted-foreground" />
                     </button>

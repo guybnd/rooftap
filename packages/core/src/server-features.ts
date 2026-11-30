@@ -157,6 +157,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261110040000_task_event_assignees',
     label: 'putting several people on one to-do or event',
   },
+  'insurance.two-countries': {
+    minSchema: '20261130030000_insurance_two_countries',
+    label: 'insurance in more than one country, review statuses and who a policy covers',
+  },
   'household.invite-links': {
     minSchema: '20261110050000_invite_links_and_account_deletion',
     label: 'inviting people with a link or QR code',

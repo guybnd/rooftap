@@ -1,15 +1,45 @@
-// Insurance: add or edit a policy (Hearth E1-E4). What it covers, who it is
-// with, the premium and when it renews sit up top; the policy number, claims
-// line, renewal price, reminder, Costs line and "Just me" sit behind the
+// Insurance: add or edit a policy (Hearth E1-E4). What it covers, its status,
+// who it is with, its country (which sets the currency), the premium and when
+// it renews sit up top; who it covers, dates, links, reminder, Costs line and "Just me" sit behind the
 // details. Form state and rules come from core usePolicyForm. The web form's
-// date input is DateScrollField here, since this sheet is itself a
-// BottomSheet and can't nest another.
+// date inputs are DateScrollField here and its country picker is an inline
+// search, since this sheet is itself a BottomSheet and can't nest another.
 // Web twin: apps/web/src/app/insurance/policy-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
 import { Shield } from 'lucide-react-native';
-import { DateScrollField, DetailsDisclosure, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Switch, Text, toast } from '@homeup/ui';
-import { INSURANCE_KINDS, INSURANCE_KIND_META, REMIND_DAY_OPTIONS, usePolicyForm, type InsuranceApi, type InsuranceKind, type InsurancePolicy } from '@homeup/core';
+import {
+  Avatar,
+  DateScrollField,
+  DetailsDisclosure,
+  FieldRow,
+  FormSection,
+  Input,
+  ItemFormSheet,
+  memberLabel,
+  PeoplePicker,
+  SegmentedControl,
+  Switch,
+  Text,
+  toast,
+  type PersonOption,
+} from '@homeup/ui';
+import {
+  countryName,
+  currencySymbol,
+  personFirstName,
+  regionsToOptions,
+  INSURANCE_KINDS,
+  INSURANCE_KIND_META,
+  INSURANCE_PERIODS,
+  INSURANCE_STATUSES,
+  REMIND_DAY_OPTIONS,
+  usePolicyForm,
+  type InsuranceApi,
+  type InsuranceKind,
+  type InsurancePolicy,
+} from '@homeup/core';
+import { useDataCache } from '@/lib/data-cache';
 import { Chip } from './chip';
 
 const SECTION = { id: 'insurance', Icon: Shield };
@@ -24,6 +54,7 @@ export function PolicyFormSheet({
   currentUserId,
   costs,
   reminders,
+  region,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -36,8 +67,34 @@ export function PolicyFormSheet({
   costs: boolean;
   /** insurance.reminders is on. */
   reminders: boolean;
+  /** The household's region: a policy elsewhere picks its own country. */
+  region?: string | null;
 }) {
-  const f = usePolicyForm({ policy, kind, api, groupId, currentUserId, costs, reminders });
+  const f = usePolicyForm({ policy, kind, api, groupId, currentUserId, costs, reminders, region });
+  const { groupMembers, memberProfiles } = useDataCache();
+  const extended = api.extended;
+  const home = (region ?? '').toUpperCase();
+  const people = React.useMemo<PersonOption[]>(
+    () =>
+      groupMembers.map((m) => ({
+        id: m.user_id,
+        name: personFirstName(memberLabel(m.user_id, memberProfiles)),
+        face: <Avatar userId={m.user_id} profiles={memberProfiles} size={34} />,
+      })),
+    [groupMembers, memberProfiles],
+  );
+  // The country search: the household's country, the picked one, then up to
+  // six matches for what is typed (250 countries, built once).
+  const allCountries = React.useMemo(() => regionsToOptions(), []);
+  const [countryQuery, setCountryQuery] = React.useState('');
+  const picked = f.country || home;
+  const countryChips = React.useMemo(() => {
+    const q = countryQuery.trim().toLowerCase();
+    const found = q
+      ? allCountries.filter((c) => `${c.primary} ${c.searchText ?? ''}`.toLowerCase().includes(q)).slice(0, 6).map((c) => c.value)
+      : [];
+    return [...new Set([home, picked, ...found].filter(Boolean))];
+  }, [allCountries, countryQuery, home, picked]);
 
   const submit = () => {
     if (f.submit()) onOpenChange(false);
@@ -71,25 +128,48 @@ export function PolicyFormSheet({
             ))}
           </View>
         </FieldRow>
+        {extended && (
+          <FieldRow label="Status">
+            <View className="flex-row flex-wrap gap-1.5">
+              {INSURANCE_STATUSES.map((x) => (
+                <Chip key={x.value} label={x.label} selected={f.status === x.value} onPress={() => f.setStatus(x.value)} />
+              ))}
+            </View>
+          </FieldRow>
+        )}
         <FieldRow label="Name" required error={f.tried && !f.shownTitle.trim() ? 'Name the policy' : null}>
           <Input value={f.shownTitle} onChangeText={f.typeTitle} placeholder="Car" maxLength={120} />
         </FieldRow>
         <FieldRow label="Insurer" hint={costs ? 'The name on your bank statement, so the payment lands on this policy' : undefined}>
           <Input value={f.provider} onChangeText={f.setProvider} placeholder="Who it is with" maxLength={120} />
         </FieldRow>
-        <FieldRow label="Premium">
-          <View className="flex-row items-center gap-2">
-            <View className="flex-1">
-              <Input keyboardType="decimal-pad" value={f.premium} onChangeText={f.setPremium} placeholder="0" className="tabular-nums" accessibilityLabel="Premium" />
+        {extended && (
+          <FieldRow label="Country" hint={f.currency ? `Money on this policy is in ${f.currency}` : undefined}>
+            <View className="gap-2">
+              <View className="flex-row flex-wrap gap-1.5">
+                {countryChips.map((code) => (
+                  <Chip key={code} label={countryName(code)} selected={picked === code} onPress={() => f.setCountry(code)} />
+                ))}
+              </View>
+              <Input value={countryQuery} onChangeText={setCountryQuery} placeholder="Search countries" accessibilityLabel="Search countries" />
             </View>
-            <SegmentedControl
-              options={[{ value: 'year', label: 'Yearly' }, { value: 'month', label: 'Monthly' }]}
-              value={f.period}
-              onChange={f.setPeriod}
-              accessibilityLabel="How often"
-            />
+          </FieldRow>
+        )}
+        <FieldRow label={f.currency ? `Premium (${currencySymbol(f.currency)})` : 'Premium'}>
+          <View className="gap-2">
+            <Input keyboardType="decimal-pad" value={f.premium} onChangeText={f.setPremium} placeholder="0" className="tabular-nums" accessibilityLabel="Premium" />
+            <View className="flex-row flex-wrap gap-1.5" accessibilityLabel="How often">
+              {INSURANCE_PERIODS.filter((x) => extended || x.value === 'year' || x.value === 'month').map((x) => (
+                <Chip key={x.value} label={x.label} selected={f.period === x.value} onPress={() => f.setPeriod(x.value)} />
+              ))}
+            </View>
           </View>
         </FieldRow>
+        {f.currency && costs && (
+          <FieldRow label={`Amount in Costs (${currencySymbol()})`} hint="What leaves your account each time, in your household currency. Leave empty to keep it out of Costs">
+            <Input keyboardType="decimal-pad" value={f.costsAmount} onChangeText={f.setCostsAmount} placeholder="Optional" className="tabular-nums" />
+          </FieldRow>
+        )}
         <FieldRow label="Renews on" hint={f.hint ?? undefined}>
           <DateScrollField value={f.renewsOn} onChange={f.setRenewsOn} emptyLabel="No renewal date. Spin to set one" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 3} />
         </FieldRow>
@@ -98,8 +178,29 @@ export function PolicyFormSheet({
         </FieldRow>
       </FormSection>
 
-      <DetailsDisclosure count={5}>
+      <DetailsDisclosure count={extended ? 9 : 5}>
         <FormSection>
+          {extended && (
+            <>
+              {people.length > 0 && (
+                <FieldRow label="Who it covers">
+                  <PeoplePicker people={people} selected={f.covered} onChange={f.toggleCovered} />
+                </FieldRow>
+              )}
+              <FieldRow label="Anyone else">
+                <Input value={f.coveredOther} onChangeText={f.setCoveredOther} placeholder="Optional" maxLength={120} />
+              </FieldRow>
+              <FieldRow label="Started on">
+                <DateScrollField value={f.startsOn} onChange={f.setStartsOn} emptyLabel="No start date. Spin to set one" minYear={new Date().getFullYear() - 30} maxYear={new Date().getFullYear()} />
+              </FieldRow>
+              <FieldRow label="Required by" hint="For example the bank, for a mortgage">
+                <Input value={f.requiredBy} onChangeText={f.setRequiredBy} placeholder="Optional" maxLength={120} />
+              </FieldRow>
+              <FieldRow label="Document link" error={f.tried && f.badLink ? 'Use a link that starts with https://' : null}>
+                <Input keyboardType="url" autoCapitalize="none" value={f.documentUrl} onChangeText={f.setDocumentUrl} placeholder="https://" maxLength={2000} />
+              </FieldRow>
+            </>
+          )}
           <FieldRow label="Policy number">
             <Input value={f.policyNumber} onChangeText={f.setPolicyNumber} maxLength={80} className="tabular-nums" />
           </FieldRow>
