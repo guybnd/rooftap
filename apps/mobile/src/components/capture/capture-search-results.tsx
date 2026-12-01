@@ -38,6 +38,7 @@ import {
   type SetupStore,
   type TaskSnooze,
   dialog,
+  reassignTaskPatch,
 } from '@homeup/core';
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
 import type { GlobalHit } from '@homeup/core/src/hooks/use-global-search-index';
@@ -265,7 +266,7 @@ export function useLiveRowRenderer(
               taskDeleteUndo.addAndShow(t);
             }}
             onSnooze={(t, dur: TaskSnooze) => snoozeWithUndo(t, dur)}
-            onReassign={(t, userId) => patchTask(t.id, { assigned_to: userId })}
+            onReassign={(t, userId) => patchTask(t.id, reassignTaskPatch(t, userId, currentUserId))}
             onPriorityChange={(t, priority) => patchTask(t.id, { priority })}
             onRecurrenceChange={(t, repeat) => patchTask(t.id, repeat)}
             onFieldChange={(t, field, value) => {

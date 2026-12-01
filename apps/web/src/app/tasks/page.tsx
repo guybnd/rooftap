@@ -8,9 +8,8 @@ import { use$ } from '@legendapp/state/react';
 import { syncState } from '@legendapp/state';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { HouseholdTask, Checklist, ChecklistTaskItem, householdTasks$, checklists$, checklistItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker, useModules, isTaskOwnerEnabled, splitUpcomingByWindow, upcomingWindowDays, bucketTasksByDueDate, compareTasksByDueDateTimeOrder, groupTasksByPerson, moveInCountdown, checklistsById, checklistItemsByChecklistId, applyTaskCompletion, isAssignedTo, type TaskSnooze } from '@homeup/core';
+import { HouseholdTask, Checklist, ChecklistTaskItem, householdTasks$, checklists$, checklistItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker, useModules, isTaskOwnerEnabled, splitUpcomingByWindow, upcomingWindowDays, bucketTasksByDueDate, compareTasksByDueDateTimeOrder, groupTasksByPerson, moveInCountdown, checklistsById, checklistItemsByChecklistId, applyTaskCompletion, filterTasksByWho, TASK_WHO_FILTERS, type TaskSnooze, type TaskWhoFilter } from '@homeup/core';
 import {
-  Plus,
   RotateCw,
   Sparkles,
   CalendarClock,
@@ -28,6 +27,7 @@ import {
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
 import { HouseholdTaskModal } from './household-task-modal';
 import { TaskRow } from './task-row';
+import { TaskQuickAdd } from './task-quick-add';
 import { ListGroup } from '@/components/ui/list-item';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { useFuzzySearch } from '@/hooks/use-fuzzy-search';
@@ -105,7 +105,7 @@ export default function TasksPage() {
   // Hearth §13.7 "Desktop shell": on a wide screen each group (Overdue, This
   // week, Upcoming, Later; or each person) is its own column, Later open.
   const wide = useWideLayout();
-  const [mineOnly, setMineOnly] = useState(false);
+  const [whoFilter, setWhoFilter] = useState<TaskWhoFilter>('all');
   const [search, setSearch] = useState('');
   const [groupBy, setGroupBy] = useState<GroupBy>('date');
   // Tasks added via quick-add this session — surfaced at the top so a freshly
@@ -261,36 +261,14 @@ export default function TasksPage() {
     }
   };
 
-  // Quick-add a title-only task; the modal stays for full details.
-  const handleQuickAdd = async (title: string) => {
-    if (!group?.id) return;
-    const id = crypto.randomUUID();
-    writeRow({
-      id,
-      group_id: group.id,
-      title,
-      due_date: todayISO(),
-      due_time: null,
-      offset_days: null,
-      recurrence_days: null,
-      done: false,
-      completed_at: null,
-      assigned_to: currentUserId ?? null,
-      private: false,
-      template_key: null,
-      notes: null,
-      sort_order: 0,
-      deleted: false,
-      created_at: null as unknown as string,
-      updated_at: null as unknown as string,
-    });
-    pinNewTask(id);
+  // The one-line add (task-quick-add.tsx); the sheet stays for full details.
+  const handleQuickAdd = (task: HouseholdTask) => {
+    writeRow(task);
+    pinNewTask(task.id);
   };
 
   // Client-side filter (mine only) — applied for display only.
-  const mineFiltered = mineOnly
-    ? tasks.filter((t) => isAssignedTo(t, currentUserId))
-    : tasks;
+  const mineFiltered = filterTasksByWho(tasks, whoFilter, currentUserId);
 
   // Fuzzy search narrows the already-filtered set, then feeds the grouping below
   // (FLUX-110). Empty query returns mineFiltered unchanged.
@@ -541,20 +519,18 @@ export default function TasksPage() {
 
       {/* Filters + grouping */}
       <div className="flex items-center gap-2 flex-wrap">
-        {/* All / Mine segmented control */}
+        {/* All / Mine / Private (Just me to-dos) */}
         <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-          <button
-            onClick={() => setMineOnly(false)}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${!mineOnly ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            All
-          </button>
-          <button
-            onClick={() => setMineOnly(true)}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${mineOnly ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            Mine
-          </button>
+          {TASK_WHO_FILTERS.map((o) => (
+            <button
+              key={o.value}
+              onClick={() => setWhoFilter(o.value)}
+              aria-pressed={whoFilter === o.value}
+              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${whoFilter === o.value ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              {o.label}
+            </button>
+          ))}
         </div>
 
         {/* Group-by segmented control */}
@@ -588,7 +564,7 @@ export default function TasksPage() {
 
       {/* Quick-add */}
       <div className={cn(wide && 'max-w-2xl')}>
-        <QuickAddTask onAdd={handleQuickAdd} />
+        {group?.id && <TaskQuickAdd groupId={group.id} onAdd={handleQuickAdd} placeholder="Add a to-do" />}
       </div>
 
       {/* Sections */}
@@ -674,51 +650,6 @@ export default function TasksPage() {
           setEditingTask(undefined);
         }}
       />
-    </div>
-  );
-}
-
-// Inline title-only quick-add. Mirrors the Setup page's QuickAddCard so both
-// sections feel the same to add to. Stays focused after add for fast entry.
-function QuickAddTask({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
-  const [title, setTitle] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const submit = async () => {
-    const trimmed = title.trim();
-    if (!trimmed || saving) return;
-    setSaving(true);
-    try {
-      await onAdd(trimmed);
-      setTitle('');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-2 focus-within:border-ring transition-colors">
-      <Plus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-      <input
-        type="text"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') submit();
-        }}
-        placeholder="Add a task…"
-        disabled={saving}
-        className="flex-1 bg-transparent text-sm text-foreground placeholder-muted-foreground focus:outline-none"
-      />
-      {title.trim() && (
-        <button
-          onClick={submit}
-          disabled={saving}
-          className="text-xs font-medium text-primary hover:text-primary/80 flex-shrink-0 disabled:opacity-50"
-        >
-          {saving ? 'Adding…' : 'Add'}
-        </button>
-      )}
     </div>
   );
 }

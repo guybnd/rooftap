@@ -440,6 +440,11 @@ function HomeHub() {
     else if (kind === 'cost') setNewCostOn(dateISO);
     else router.push(`/checklists/new?date=${dateISO}`);
   };
+  // A day's one-line add (task-quick-add.tsx) writes straight to the store.
+  const quickAddTask = (task: HouseholdTask) => {
+    writeTask(task);
+    bumpBadge();
+  };
   const [editingTask, setEditingTask] = useState<HouseholdTask | undefined>();
   const [newTaskTitle, setNewTaskTitle] = useState('');
 
@@ -587,6 +592,8 @@ function HomeHub() {
               <TodayHero
                 addOnDayKinds={addOnDayKinds}
                 onAddOnDay={addOnDay}
+                onQuickAddTask={quickAddTask}
+                groupId={group?.id}
                 items={heroItems}
                 profiles={memberProfiles}
                 currentUserId={currentUserId}
@@ -656,6 +663,8 @@ function HomeHub() {
             <TodayHero
               addOnDayKinds={addOnDayKinds}
                 onAddOnDay={addOnDay}
+                onQuickAddTask={quickAddTask}
+                groupId={group?.id}
               items={heroItems}
               profiles={memberProfiles}
               currentUserId={currentUserId}

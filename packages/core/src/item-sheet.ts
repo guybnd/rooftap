@@ -133,16 +133,16 @@ export function personInitial(name: string | null | undefined): string {
 }
 
 // ── Title words ──────────────────────────────────────────────────────────
-// Dates, times and "@name" in a title set Due, Time and Who while the words
+// Dates, times, "@name" and "just me" in a title set Due, Time and Who while the words
 // stay in the title, lit (Hearth §13.14). Adding takes them out. Words a
 // person overrides by picking a value by hand stay plain text.
 
 /** Words in a title that set a field, with where they sit in the title. */
 export interface TitleMatch {
-  kind: 'due' | 'time' | 'who';
+  kind: 'due' | 'time' | 'who' | 'private';
   /** The words as typed, "next friday". */
   raw: string;
-  /** YYYY-MM-DD for due, HH:MM for time, a person id for who. */
+  /** YYYY-MM-DD for due, HH:MM for time, a person id for who, 'yes' for private. */
   value: string;
   /** Index of the first character in the title. */
   start: number;
@@ -155,6 +155,8 @@ export interface TitleWordsOptions {
   people?: readonly { id: string; name: string }[];
   /** Words (lowercase) that stay text. */
   ignore?: readonly string[];
+  /** "just me" or "only me" makes the item private (sheets whose items can be private). */
+  justMe?: boolean;
 }
 
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -314,6 +316,7 @@ const RULES: Rule[] = [
       return hit ? hit.id : null;
     },
   },
+  { kind: 'private', src: `(?:just|only)\\s+me`, value: () => 'yes' },
 ];
 
 const END = '(?=[\\s,.;!?)]|$)';
@@ -333,6 +336,7 @@ export function matchTitleWords(title: string, options: TitleWordsOptions): Titl
   const free = (start: number, end: number) => found.every((f) => end <= f.start || start >= f.end);
   for (const { rule, scan, whole } of COMPILED) {
     if (found.some((f) => f.kind === rule.kind)) continue;
+    if (rule.kind === 'private' && !options.justMe) continue;
     scan.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = scan.exec(title))) {
@@ -365,6 +369,7 @@ export function stripTitleWords(title: string, matches: readonly TitleMatch[]): 
 export function titleMatchLabel(match: TitleMatch, today: string, people: readonly { id: string; name: string }[] = []): string {
   if (match.kind === 'due') return dueValueLabel(match.value, today);
   if (match.kind === 'time') return timeValueLabel(match.value);
+  if (match.kind === 'private') return 'Just me';
   return people.find((p) => p.id === match.value)?.name ?? match.raw.replace(/^@/, '');
 }
 

@@ -20,7 +20,7 @@
 // section's identity tile (core heroItemSectionId).
 // Hearth v2 (heading menu): the range tabs and filter row became one line.
 // The feed's title is its range picker ("Upcoming 7", a menu of ranges with
-// their counts) and the type and "just me" filters sit behind one filter
+// their counts) and the type, "Mine" and "Private" filters sit behind one filter
 // button that wears a coral dot while any is on. Quick add went: the tab
 // bar's + already adds.
 
@@ -43,6 +43,8 @@ import {
   Navigation,
   SlidersHorizontal,
   X,
+  Lock,
+  MoreHorizontal,
   Plus,
   ListChecks,
   ListTodo,
@@ -70,6 +72,7 @@ import {
   type HeroRange,
 } from './hub-shared';
 import { HeroTaskRow, useRowLongPress, type SnoozeDuration } from '../tasks/task-row';
+import { TaskQuickAdd } from '../tasks/task-quick-add';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import type { Checklist, ChecklistTaskItem, GroupEvent, GroupMember, HouseholdTask } from '@homeup/core';
 import {
@@ -101,6 +104,9 @@ interface TodayHeroProps {
   /** The board's per-day add: what can be added (by module), and the add itself. */
   addOnDayKinds?: readonly AddOnDayKind[];
   onAddOnDay?: (kind: AddOnDayKind['id'], dateISO: string) => void;
+  /** A day's + opens a one-line to-do add under that day (task-quick-add.tsx); the rest of the day's kinds sit in its More menu. */
+  onQuickAddTask?: (task: HouseholdTask) => void;
+  groupId?: string;
   profiles: MemberProfiles;
   currentUserId: string | null;
   /** Tasks can show: hides the Tasks link and the Tasks and Reminders type filters when false
@@ -189,12 +195,63 @@ export function TodayHero({
   weatherDays,
   addOnDayKinds = [],
   onAddOnDay,
+  onQuickAddTask,
+  groupId,
 }: TodayHeroProps) {
   const router = useRouter();
   const board = layout === 'board';
   const boardRef = useRef<HTMLDivElement>(null);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [mineOnly, setMineOnly] = useState(false);
+  const [privateOnly, setPrivateOnly] = useState(false);
+  // The day whose one-line to-do add is open, if any.
+  const [quickDay, setQuickDay] = useState<string | null>(null);
+  const quickAdd = onQuickAddTask && groupId && addOnDayKinds.some((k) => k.id === 'todo') ? onQuickAddTask : undefined;
+  const quickLine = (dateISO: string, label: string) =>
+    quickAdd && groupId && quickDay === dateISO ? (
+      <TaskQuickAdd
+        key={dateISO}
+        groupId={groupId}
+        defaultDue={dateISO}
+        autoFocus
+        placeholder={`Add a to-do for ${label}`}
+        onAdd={quickAdd}
+        onClose={() => setQuickDay((d) => (d === dateISO ? null : d))}
+        className="mb-2"
+        trailing={
+          <PopMenu
+            align="right"
+            width="w-52"
+            mobileSheet
+            triggerLabel={`More to add to ${label}`}
+            triggerClassName="-my-1 -mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            trigger={<MoreHorizontal className="h-4 w-4" />}
+          >
+            {(close) => (
+              <>
+                <MenuLabel>Add to {label}</MenuLabel>
+                {addOnDayKinds.map((k) => {
+                  const Icon = ADD_KIND_GLYPH[k.id];
+                  return (
+                    <MenuItem
+                      key={k.id}
+                      icon={<Icon className="h-4 w-4" />}
+                      onClick={() => {
+                        close();
+                        setQuickDay(null);
+                        onAddOnDay?.(k.id, dateISO);
+                      }}
+                    >
+                      {k.id === 'todo' ? 'To-do with details' : k.label}
+                    </MenuItem>
+                  );
+                })}
+              </>
+            )}
+          </PopMenu>
+        }
+      />
+    ) : null;
 
   // Available type options respect hiddenSections (household → task/reminder, search → appt)
   // and modules (calendar → cal, module-features.ts 'hub.calendar-events').
@@ -215,13 +272,13 @@ export function TodayHero({
   const activeType: TypeFilter = typeOptions.some((o) => o.key === typeFilter) ? typeFilter : 'all';
 
   // Type + Mine slice.
-  const filter = { type: activeType, mineOnly, userId: currentUserId };
+  const filter = { type: activeType, mineOnly, privateOnly, userId: currentUserId };
   const sliced = filterHeroFeed(items, filter);
   const filtered = isHeroFeedFiltered(filter);
   // The range menu's counts, under the same filter as the feed.
   const rangeCounts = useMemo(
-    () => heroRangeCounts(itemsForRange, { type: activeType, mineOnly, userId: currentUserId }),
-    [itemsForRange, activeType, mineOnly, currentUserId]
+    () => heroRangeCounts(itemsForRange, { type: activeType, mineOnly, privateOnly, userId: currentUserId }),
+    [itemsForRange, activeType, mineOnly, privateOnly, currentUserId]
   );
 
   const isToday = range === 'today';
@@ -257,6 +314,10 @@ export function TodayHero({
   const addOnDay =
     onAddOnDay && addOnDayKinds.length
       ? (dateISO: string, e: React.MouseEvent) => {
+          if (quickAdd) {
+            setQuickDay((d) => (d === dateISO ? null : dateISO));
+            return;
+          }
           addDateRef.current = dateISO;
           // A keyboard press has no pointer: open under the button instead.
           const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -412,7 +473,17 @@ export function TodayHero({
                     close();
                   }}
                 >
-                  Just me
+                  Mine
+                </MenuItem>
+                <MenuItem
+                  active={privateOnly}
+                  icon={<Lock className="h-4 w-4" />}
+                  onClick={() => {
+                    setPrivateOnly((v) => !v);
+                    close();
+                  }}
+                >
+                  Private
                 </MenuItem>
               </>
             )}
@@ -437,7 +508,14 @@ export function TodayHero({
               column.quiet ? (
                 <QuietColumn key={column.key} column={column} onAdd={addOnDay} />
               ) : (
-              <BoardColumn key={column.key} column={column} today={today} weatherDays={weatherDays} onAdd={addOnDay}>
+              <BoardColumn
+                key={column.key}
+                column={column}
+                today={today}
+                weatherDays={weatherDays}
+                onAdd={addOnDay}
+                quickLine={column.date ? quickLine(column.date, column.label) : null}
+              >
                 {column.items.map((item) => (
                   <HeroRow key={item.id} item={item} {...rowProps} />
                 ))}
@@ -463,7 +541,13 @@ export function TodayHero({
                 label={feedGroup.label}
                 addKinds={/^\d{4}-\d{2}-\d{2}$/.test(feedGroup.key) && onAddOnDay ? addOnDayKinds : undefined}
                 onAdd={(kind) => onAddOnDay?.(kind, feedGroup.key)}
+                onQuickAdd={
+                  quickAdd && /^\d{4}-\d{2}-\d{2}$/.test(feedGroup.key)
+                    ? () => setQuickDay((d) => (d === feedGroup.key ? null : feedGroup.key))
+                    : undefined
+                }
               />
+              {quickLine(feedGroup.key, feedGroup.label)}
               <ListGroup>
                 {feedGroup.items.map((item) => (
                   <HeroRow key={item.id} item={item} {...rowProps} />
@@ -502,12 +586,15 @@ function BoardColumn({
   today,
   weatherDays,
   onAdd,
+  quickLine,
   children,
 }: {
   column: WeekBoardColumn;
   today: string;
   weatherDays?: WeatherData['days'];
   onAdd?: (dateISO: string, e: React.MouseEvent) => void;
+  /** The day's open one-line to-do add, above its rows. */
+  quickLine?: ReactNode;
   children: ReactNode;
 }) {
   const add = column.date && onAdd ? (e: React.MouseEvent) => onAdd(column.date!, e) : undefined;
@@ -573,10 +660,11 @@ function BoardColumn({
           </button>
         )}
       </header>
+      {quickLine}
       {column.items.length > 0 ? (
         <ListGroup>{children}</ListGroup>
       ) : (
-        <p className="px-1 py-3 text-sm text-muted-foreground/70">Nothing on</p>
+        !quickLine && <p className="px-1 py-3 text-sm text-muted-foreground/70">Nothing on</p>
       )}
     </section>
   );
@@ -603,12 +691,15 @@ function FeedHeader({
   label,
   addKinds,
   onAdd,
+  onQuickAdd,
 }: {
   groupKey: string;
   label: string;
   /** A day's add (portrait twin of the week board's +): what it can add. */
   addKinds?: readonly AddOnDayKind[];
   onAdd?: (kind: AddOnDayKind['id']) => void;
+  /** With it, + opens the day's one-line to-do add instead of the menu. */
+  onQuickAdd?: () => void;
 }) {
   return (
     <div className="mb-1.5 flex min-h-6 items-center justify-between gap-2 px-1">
@@ -620,7 +711,17 @@ function FeedHeader({
       >
         {label}
       </span>
-      {addKinds && addKinds.length > 0 && onAdd && (
+      {onQuickAdd ? (
+        <button
+          type="button"
+          aria-label={`Add a to-do to ${label}`}
+          onClick={onQuickAdd}
+          // The 44pt target reaches past the small glyph (H1 touch size).
+          className="-my-2.5 -mr-2 flex h-11 w-11 items-center justify-center rounded-[10px] text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      ) : addKinds && addKinds.length > 0 && onAdd && (
         <PopMenu
           align="right"
           width="w-48"

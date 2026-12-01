@@ -14,7 +14,7 @@
 
 import * as React from "react";
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { ArrowUp, ChevronRight, CircleAlert, Ellipsis, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, ChevronRight, CircleAlert, Ellipsis, Lock, UserRound, X, type LucideIcon } from "lucide-react";
 import {
   dialog,
   dueQuickChoices,
@@ -774,6 +774,15 @@ export function AnyoneFace({ size = 34 }: { size?: number }) {
   return (
     <span className="grid place-items-center rounded-full bg-muted text-muted-foreground" style={{ width: size, height: size }}>
       <UserRound style={{ width: size * 0.5, height: size * 0.5 }} />
+    </span>
+  );
+}
+
+/** The face for a private ("Just me") item: a lock where a person's face would sit. */
+export function JustMeFace({ size = 34 }: { size?: number }) {
+  return (
+    <span className="grid place-items-center rounded-full bg-muted text-foreground" style={{ width: size, height: size }}>
+      <Lock style={{ width: size * 0.45, height: size * 0.45 }} />
     </span>
   );
 }

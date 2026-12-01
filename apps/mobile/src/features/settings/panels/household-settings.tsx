@@ -10,8 +10,8 @@ import { BellRing } from 'lucide-react-native';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { DEFAULT_UPCOMING_WINDOW_DAYS } from '@homeup/core';
-import { SavingHint, SettingsPanel } from './settings-panel';
+import { DEFAULT_UPCOMING_WINDOW_DAYS, useModules, useUserSetting } from '@homeup/core';
+import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
 const DEFAULT_LEAD_DAYS = 14;
 
@@ -62,6 +62,12 @@ function useDaysSetting(column: DaysColumn, fallback: number, min: number) {
 export function HouseholdSettings() {
   const lead = useDaysSetting('reminder_lead_days', DEFAULT_LEAD_DAYS, 0);
   const upcoming = useDaysSetting('tasks_upcoming_days', DEFAULT_UPCOMING_WINDOW_DAYS, 1);
+  const { userSettings, refresh } = useDataCache();
+  const canStartPrivate = useModules().server('tasks.default-private');
+  const [startPrivate, setStartPrivate] = useUserSetting('tasks_default_private', userSettings?.tasks_default_private, {
+    client: getCurrentSupabaseClient,
+    refresh,
+  });
 
   return (
     <SettingsPanel icon={BellRing} title="Task defaults">
@@ -79,6 +85,16 @@ export function HouseholdSettings() {
           <DaysInput label="Upcoming window" value={upcoming.days} onChange={upcoming.changeDays} />
         </FieldRow>
       </FormSection>
+      {canStartPrivate && (
+        <SettingsInset>
+          <SettingsSwitchRow
+          title="New to-dos are Just me"
+          description="Only you see a new to-do until you share it. You can still pick people when you add one."
+          checked={!!startPrivate}
+          onChange={setStartPrivate}
+          />
+        </SettingsInset>
+      )}
       <SavingHint show={lead.saving || upcoming.saving} />
     </SettingsPanel>
   );

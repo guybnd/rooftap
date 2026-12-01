@@ -300,8 +300,8 @@ export function earnedAllClear(
 
 // ── Feed controls (Hearth v2, heading menu) ─────────────────────────────────
 // The feed's title is its range picker ("Upcoming 7", opening Today / This
-// week / This month / Upcoming with a count each), and the type and "just
-// me" filters sit behind one filter button. Both platforms read these.
+// week / This month / Upcoming with a count each), and the type, "Mine" and
+// "Private" filters sit behind one filter button. Both platforms read these.
 
 export const HERO_RANGES: readonly HeroRange[] = ['today', 'week', 'month', 'upcoming'];
 
@@ -316,25 +316,33 @@ export type HeroTypeFilter = 'all' | HeroItemType;
 
 export interface HeroFeedFilter {
   type: HeroTypeFilter;
-  /** Only items assigned to `userId`. */
+  /** Only items assigned to `userId` ("Mine"). */
   mineOnly: boolean;
+  /** Only "Just me" items: private to-dos and events ("Private"). */
+  privateOnly?: boolean;
   userId: string | null;
 }
 
 export const NO_HERO_FEED_FILTER: HeroFeedFilter = { type: 'all', mineOnly: false, userId: null };
 
-/** The type and "just me" slice of the feed. */
+/** A feed item only its owner sees: a "Just me" to-do or a private event. */
+export function isPrivateHeroItem(item: Pick<HeroItem, 'task' | 'groupEvent'>): boolean {
+  return !!(item.task?.private || item.groupEvent?.private);
+}
+
+/** The type, "Mine" and "Private" slice of the feed. */
 export function filterHeroFeed(items: HeroItem[], filter: HeroFeedFilter): HeroItem[] {
   return items.filter((i) => {
     if (filter.type !== 'all' && i.type !== filter.type) return false;
     if (filter.mineOnly && !isMine(i, filter.userId)) return false;
+    if (filter.privateOnly && !isPrivateHeroItem(i)) return false;
     return true;
   });
 }
 
 /** True when any filter narrows the feed, which puts a dot on the filter button. */
 export function isHeroFeedFiltered(filter: HeroFeedFilter): boolean {
-  return filter.type !== 'all' || filter.mineOnly;
+  return filter.type !== 'all' || filter.mineOnly || !!filter.privateOnly;
 }
 
 /** Items still to do: the number the heading and its menu show. */

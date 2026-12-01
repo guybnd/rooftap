@@ -37,7 +37,7 @@ import { EntityComments } from '@/components/entity-comments';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { completion } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
-import { assigneesOf } from '@homeup/core';
+import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
 import { memberLabel } from '../setup/member-label';
 import { PopMenu } from '../setup/pop-menu';
 import { SwipeActions, type SwipeConfig } from '@/components/ui/swipe-actions';
@@ -264,6 +264,10 @@ interface TaskRowMenuInput {
   onSnooze?: (dur: SnoozeDuration) => void;
   onRecurrenceChange?: (repeat: TaskRepeatFields) => void;
   onReassign?: (userId: string | null) => void;
+  /** The to-do is "Just me". */
+  isPrivate?: boolean;
+  /** Switches it between Just me and shared. */
+  onTogglePrivate?: () => void;
   onPriorityChange?: (priority: Priority) => void;
   onAddChecklist?: () => void;
   onOpenChecklist?: () => void;
@@ -352,10 +356,17 @@ function taskRowMenu(t: TaskRowMenuInput): RowMenu {
           ...t.groupMembers.map((m) => ({
             id: m.user_id,
             label: memberLabel(m.user_id, t.memberProfiles),
-            checked: t.assignedTo === m.user_id,
+            checked: !t.isPrivate && t.assignedTo === m.user_id,
             run: () => onPick(m.user_id),
           })),
         ],
+      },
+      t.onTogglePrivate && {
+        id: 'private',
+        label: t.isPrivate ? 'Share with household' : 'Just me',
+        group: 'set',
+        icon: 'private',
+        run: t.onTogglePrivate,
       },
       onPriority && {
         id: 'priority',
@@ -496,9 +507,21 @@ export function TaskRow({
     onUpdate({ ...task, ...payload } as HouseholdTask);
   };
 
+  // A private to-do moved to someone else becomes shared: the server only
+  // keeps a private one with its owner (private-todo.ts).
   const handleReassign = (assigned_to: string) => {
-    onUpdate({ ...task, assigned_to: assigned_to || null });
+    onUpdate({ ...task, ...assigneesKeepingPrivacy(task, assigned_to ? [assigned_to] : [], currentUserId ?? null, rowHasAssigneeList(task)) });
   };
+
+  const handleTogglePrivate =
+    currentUserId && canTogglePrivate(task, currentUserId)
+      ? () => {
+          const revert = privateToggleRevert(task);
+          const patch = privateTogglePatch(task, currentUserId, rowHasAssigneeList(task));
+          onUpdate({ ...task, ...patch });
+          toastUndoAction(privateToggleNote(task.title, patch.private), () => onUpdate({ ...task, ...revert }));
+        }
+      : undefined;
 
   // Change recurrence cadence inline — no need to open the full modal.
   const handleRecurrenceChange = (repeat: TaskRepeatFields) => {
@@ -556,6 +579,8 @@ export function TaskRow({
       onSnooze: exit.startSnooze,
       onRecurrenceChange: handleRecurrenceChange,
       onReassign: (userId) => handleReassign(userId ?? ''),
+      isPrivate: !!task.private,
+      onTogglePrivate: handleTogglePrivate,
       onPriorityChange: handlePriorityChange,
       onAddChecklist: checklistsOn ? handleAddChecklist : undefined,
       onOpenChecklist: () => {
@@ -747,6 +772,8 @@ export function TaskRow({
           memberProfiles={memberProfiles}
           currentUserId={currentUserId}
           onChange={handleReassign}
+          isPrivate={!!task.private}
+          onTogglePrivate={handleTogglePrivate}
         />
       </ListItemTrailing>
     </ListItem>
@@ -826,6 +853,8 @@ export function TaskRow({
             onSnooze={(dur) => onSnooze(task, dur)}
             onRecurrenceChange={handleRecurrenceChange}
             onReassign={(userId) => handleReassign(userId ?? '')}
+            isPrivate={!!task.private}
+            onTogglePrivate={handleTogglePrivate}
             onPriorityChange={handlePriorityChange}
             onEdit={() => onEdit(task)}
             onDelete={() => onRequestDelete(task)}
@@ -944,6 +973,24 @@ export function HeroTaskRow({
   const checklist = checklistsOn && item.task?.linked_checklist_id ? checklistsById?.[item.task.linked_checklist_id] : undefined;
   const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
 
+  // "Just me": switch from the row menu or the avatar, with Undo. Moving a
+  // private to-do to someone else makes it shared (private-todo.ts).
+  const heroTask = item.task;
+  const reassign =
+    onUpdate && heroTask
+      ? (uid: string | null) =>
+          onUpdate(item, assigneesKeepingPrivacy(heroTask, uid ? [uid] : [], currentUserId ?? null, rowHasAssigneeList(heroTask)))
+      : undefined;
+  const togglePrivate =
+    onUpdate && heroTask && currentUserId && canTogglePrivate(heroTask, currentUserId)
+      ? () => {
+          const revert = privateToggleRevert(heroTask);
+          const patch = privateTogglePatch(heroTask, currentUserId, rowHasAssigneeList(heroTask));
+          onUpdate(item, patch);
+          toastUndoAction(privateToggleNote(heroTask.title, patch.private), () => onUpdate(item, revert));
+        }
+      : undefined;
+
   // HOUP-332: "Add checklist" from the quick menu. `item.task` is always
   // present here — this component only renders for task/reminder hero items
   // (today-hero.tsx's `inert` branch handles appointment/calendar rows
@@ -1018,7 +1065,9 @@ export function HeroTaskRow({
       onPickDate: opensElsewhere ? undefined : () => setHoldMenuOpen(true),
       onSnooze: opensElsewhere ? undefined : exit.startSnooze,
       onRecurrenceChange: onUpdate && task && !opensElsewhere ? (repeat) => onUpdate(item, repeat) : undefined,
-      onReassign: onUpdate && task && !opensElsewhere ? (userId) => onUpdate(item, { assigned_to: userId || null }) : undefined,
+      onReassign: !opensElsewhere ? reassign : undefined,
+      isPrivate: !!task?.private,
+      onTogglePrivate: !opensElsewhere ? togglePrivate : undefined,
       onPriorityChange: onUpdate && task && !opensElsewhere ? (p) => onUpdate(item, { priority: p }) : undefined,
       onAddChecklist: checklistsOn && !opensElsewhere ? handleAddChecklist : undefined,
       onOpenChecklist: () => {
@@ -1125,7 +1174,9 @@ export function HeroTaskRow({
               groupMembers={groupMembers}
               memberProfiles={profiles}
               currentUserId={currentUserId}
-              onChange={(uid) => onUpdate(item, { assigned_to: uid || null })}
+              onChange={(uid) => reassign?.(uid || null)}
+              isPrivate={!!item.task?.private}
+              onTogglePrivate={togglePrivate}
             />
           </span>
         ) : (
@@ -1206,7 +1257,9 @@ export function HeroTaskRow({
             onAddDescription={() => requestAnimationFrame(() => onEdit(item))}
             onSnooze={(dur) => onSnooze(item, dur)}
             onRecurrenceChange={onUpdate && item.task ? (repeat) => onUpdate(item, repeat) : undefined}
-            onReassign={onUpdate && item.task ? (userId) => onUpdate(item, { assigned_to: userId || null }) : undefined}
+            onReassign={reassign}
+            isPrivate={!!item.task?.private}
+            onTogglePrivate={togglePrivate}
             onPriorityChange={onUpdate && item.task ? (p) => onUpdate(item, { priority: p }) : undefined}
             onEdit={() => onEdit(item)}
             onDelete={onRequestDelete && item.task ? () => onRequestDelete(item) : undefined}

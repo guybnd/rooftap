@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { completionLabel, repeatChoices, repeatValueLabel, selectedRepeatChoice, useModules } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { DateScrollField } from '@/components/date-scroll-field';
-import { Pencil, Trash2, Repeat, CalendarPlus, MessageSquare, FileText, ListTodo, AlarmClock, RotateCcw, UserRound, ChevronRight, ChevronLeft, Flag } from 'lucide-react';
+import { Pencil, Trash2, Repeat, CalendarPlus, MessageSquare, FileText, ListTodo, AlarmClock, Lock, RotateCcw, UserRound, ChevronRight, ChevronLeft, Flag } from 'lucide-react';
 import type { GroupMember, Checklist, ChecklistTaskItem, TaskRepeatFields, TaskSnooze } from '@homeup/core';
 import { daysBetweenISO, todayISO, addDaysISO } from './moving-tasks';
 import { memberLabel } from '../setup/member-label';
@@ -170,6 +170,10 @@ export interface TaskQuickMenuBodyProps {
   onSnooze: (dur: SnoozeDuration) => void;
   onRecurrenceChange?: (repeat: TaskRepeatFields) => void;
   onReassign?: (userId: string | null) => void;
+  /** The to-do is "Just me". */
+  isPrivate?: boolean;
+  /** Switches it between Just me and shared. */
+  onTogglePrivate?: () => void;
   onPriorityChange?: (priority: Priority) => void;
   onEdit: () => void;
   onDelete?: () => void;
@@ -206,6 +210,8 @@ export function TaskQuickMenuBody({
   onSnooze,
   onRecurrenceChange,
   onReassign,
+  isPrivate = false,
+  onTogglePrivate,
   onPriorityChange,
   onEdit,
   onDelete,
@@ -305,7 +311,7 @@ export function TaskQuickMenuBody({
   // readable without opening a sub-panel.
   const dueValue = dueDate ? dueMeta(dueDate).label : 'None';
   const repeatValue = repeatValueLabel(repeat);
-  const assigneeValue = assignedTo ? memberLabel(assignedTo, memberProfiles) : 'Unassigned';
+  const assigneeValue = isPrivate ? 'Just me' : assignedTo ? memberLabel(assignedTo, memberProfiles) : 'Unassigned';
   const hasPropertyRows = !!(onDateChange || onRecurrenceChange || onReassign || onPriorityChange);
 
   return (
@@ -338,6 +344,18 @@ export function TaskQuickMenuBody({
           trailing={<PropertyValue>{assigneeValue}</PropertyValue>}
         >
           Assignee
+        </MenuItem>
+      )}
+      {onTogglePrivate && (
+        <MenuItem
+          icon={<Lock className="h-3.5 w-3.5" />}
+          onClick={() => {
+            tick();
+            onTogglePrivate();
+            close();
+          }}
+        >
+          {isPrivate ? 'Share with household' : 'Just me'}
         </MenuItem>
       )}
       {onPriorityChange && (

@@ -8,7 +8,7 @@
 // household-task-modal.tsx.
 //
 // HOUP-121 closed the list-controls gap: fuzzy search (promoted to
-// @homeup/core so it's shared with web), an All/Mine filter, a Date/Person
+// @homeup/core so it's shared with web), an All/Mine/Private filter, a Date/Person
 // grouping switch (adds the "By person" view), a richer "open · overdue ·
 // done" lede, a Completed filter chip in the controls cluster, distinct
 // empty-vs-no-match states, and deep-link focus (scroll + highlight).
@@ -99,7 +99,9 @@ import {
   type HouseholdTask,
   type TaskEditableField,
   type TaskRepeatFields,
-  isAssignedTo,
+  filterTasksByWho,
+  TASK_WHO_FILTERS,
+  type TaskWhoFilter,
 } from '@homeup/core';
 // Direct path: the barrel deliberately doesn't export client hooks (they break
 // apps/web's server-route builds — see core/src/index.ts).
@@ -118,6 +120,8 @@ import { isFlagParamSet } from '@/lib/route-params';
 import { createHouseholdTaskModalCallbacks } from '@/features/tasks/deferred-sheet-close';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
+import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
+import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
 import { DropIn, flattenGroups, groupFrameClass, rowSpacingClassName, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
@@ -134,10 +138,7 @@ const PIN_MS = 15000;
 type GroupBy = 'date' | 'person';
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
-const MINE_OPTIONS: SegmentOption<'all' | 'mine'>[] = [
-  { value: 'all', label: 'All' },
-  { value: 'mine', label: 'Mine' },
-];
+const WHO_OPTIONS: SegmentOption<TaskWhoFilter>[] = TASK_WHO_FILTERS.map((o) => ({ value: o.value, label: o.label }));
 const GROUP_OPTIONS: SegmentOption<GroupBy>[] = [
   { value: 'date', label: 'Date', icon: <CalendarDays size={13} className="text-muted-foreground" /> },
   { value: 'person', label: 'Person', icon: <Users size={13} className="text-muted-foreground" /> },
@@ -187,15 +188,14 @@ interface TasksListHeaderProps {
   onSyncDates: () => void;
   search: string;
   onSearchChange: (value: string) => void;
-  mineOnly: boolean;
-  onMineOnlyChange: (mineOnly: boolean) => void;
+  whoFilter: TaskWhoFilter;
+  onWhoFilterChange: (filter: TaskWhoFilter) => void;
   groupBy: GroupBy;
   onGroupByChange: (groupBy: GroupBy) => void;
   effectiveShowDone: boolean;
   onToggleShowDone: () => void;
-  quickTitle: string;
-  onQuickTitleChange: (value: string) => void;
-  onQuickAdd: () => void;
+  groupId: string | undefined;
+  onQuickAdd: (task: HouseholdTask) => void;
 }
 
 /** HOUP-206: the tasks open-count lede, countdown/out-of-sync banners, search, filters
@@ -219,14 +219,13 @@ function TasksListHeader({
   onSyncDates,
   search,
   onSearchChange,
-  mineOnly,
-  onMineOnlyChange,
+  whoFilter,
+  onWhoFilterChange,
   groupBy,
   onGroupByChange,
   effectiveShowDone,
   onToggleShowDone,
-  quickTitle,
-  onQuickTitleChange,
+  groupId,
   onQuickAdd,
 }: TasksListHeaderProps) {
   return (
@@ -334,10 +333,10 @@ function TasksListHeader({
           three controls now share one line before content. */}
       <View className="flex-row items-center gap-2">
         <SegmentedControl
-          options={MINE_OPTIONS}
-          value={mineOnly ? 'mine' : 'all'}
-          onChange={(v) => onMineOnlyChange(v === 'mine')}
-          accessibilityLabel="All or mine"
+          options={WHO_OPTIONS}
+          value={whoFilter}
+          onChange={onWhoFilterChange}
+          accessibilityLabel="All, mine or private"
           fitContent
         />
         <SegmentedControl
@@ -364,22 +363,8 @@ function TasksListHeader({
         </Pressable>
       </View>
 
-      {/* Quick-add */}
-      <View className="flex-row items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-1">
-        <Input
-          value={quickTitle}
-          onChangeText={onQuickTitleChange}
-          placeholder="Add a task…"
-          onSubmitEditing={onQuickAdd}
-          returnKeyType="done"
-          className="flex-1 border-0 bg-transparent px-0"
-        />
-        {!!quickTitle.trim() && (
-          <Button size="xs" variant="ghost" onPress={onQuickAdd}>
-            Add
-          </Button>
-        )}
-      </View>
+      {/* Quick-add: the one-line add (task-quick-add.tsx), also on Home's day headings. */}
+      {groupId && <TaskQuickAdd groupId={groupId} onAdd={onQuickAdd} />}
     </View>
   );
 }
@@ -402,6 +387,7 @@ export default function TasksSectionScreen() {
   useReconnectSync(tasks$);
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(tasks$, currentUserId);
   const snoozeWithUndo = useTaskSnoozeUndo(patchRow);
+  const taskPrivacy = useTaskPrivacy(patchRow, currentUserId);
 
   // HOUP-245: tick-off "linger" — completing a task doesn't drop it out of
   // its due-date bucket until this grace window elapses (re-tapping within
@@ -458,7 +444,7 @@ export default function TasksSectionScreen() {
 
   const [showDone, setShowDone] = React.useState(false);
   const [showLater, setShowLater] = React.useState(false);
-  const [mineOnly, setMineOnly] = React.useState(false);
+  const [whoFilter, setWhoFilter] = React.useState<TaskWhoFilter>('all');
   const [search, setSearch] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [groupBy, setGroupBy] = React.useState<GroupBy>('date');
@@ -477,7 +463,6 @@ export default function TasksSectionScreen() {
     setModalOpen(true);
     router.setParams({ add: undefined });
   }, [addRequested, router]);
-  const [quickTitle, setQuickTitle] = React.useState('');
   const [actionSheetOpen, setActionSheetOpen] = React.useState(false);
   const settings = useModuleSettingsSheet('household');
   const [isGenerating, setIsGenerating] = React.useState(false);
@@ -606,43 +591,21 @@ export default function TasksSectionScreen() {
     else tickOffTracker.cancel(task.id);
   };
 
-  const handleQuickAdd = () => {
-    const title = quickTitle.trim();
-    if (!title || !group?.id) return;
-    const id = randomUUID();
-    writeRow({
-      id,
-      group_id: group.id,
-      title,
-      due_date: todayISO(),
-      due_time: null,
-      offset_days: null,
-      recurrence_days: null,
-      done: false,
-      completed_at: null,
-      assigned_to: currentUserId ?? null,
-      private: false,
-      template_key: null,
-      notes: null,
-      sort_order: 0,
-      priority: 'medium',
-      deleted: false,
-      created_at: null as unknown as string,
-      updated_at: null as unknown as string,
-    });
-    haptics.commit();
-    pinNewTask(id);
-    setQuickTitle('');
+  // The one-line add writes the row it builds; a ref keeps the memoized header's callback current.
+  const quickAddRef = React.useRef<(task: HouseholdTask) => void>(() => {});
+  quickAddRef.current = (task: HouseholdTask) => {
+    writeRow(task);
+    pinNewTask(task.id);
   };
+  const handleQuickAdd = React.useCallback((task: HouseholdTask) => quickAddRef.current(task), []);
 
   // Swipe-left snooze (mirrors web's page.tsx handleSnooze).
   const handleSnooze = (task: HouseholdTask, dur: TaskSnooze) => {
     snoozeWithUndo(task, dur);
   };
 
-  const handleReassign = (task: HouseholdTask, userId: string | null) => {
-    patchRow(task.id, { assigned_to: userId });
-  };
+  // A private to-do moved to someone else becomes shared (private-todo.ts).
+  const handleReassign = taskPrivacy.reassign;
 
   const handlePriorityChange = (task: HouseholdTask, priority: HouseholdTask['priority']) => {
     patchRow(task.id, { priority });
@@ -660,7 +623,7 @@ export default function TasksSectionScreen() {
   };
 
   // Client-side filter (mine only) — applied for display only.
-  const mineFiltered = mineOnly ? tasks.filter((t) => isAssignedTo(t, currentUserId)) : tasks;
+  const mineFiltered = filterTasksByWho(tasks, whoFilter, currentUserId);
 
   // Fuzzy search narrows the already-filtered set, then feeds bucketing/grouping
   // below (FLUX-110). Empty query returns mineFiltered unchanged.
@@ -823,6 +786,7 @@ export default function TasksSectionScreen() {
             onDelete={(t) => { softDeleteRow(t.id); taskDeleteUndo.addAndShow(t); }}
             onSnooze={handleSnooze}
             onReassign={handleReassign}
+            onTogglePrivate={taskPrivacy.togglePrivate}
             onPriorityChange={handlePriorityChange}
             onRecurrenceChange={handleRecurrenceChange}
             onFieldChange={handleFieldChange}
@@ -872,21 +836,20 @@ export default function TasksSectionScreen() {
         onSyncDates={handleSyncDates}
         search={search}
         onSearchChange={setSearch}
-        mineOnly={mineOnly}
-        onMineOnlyChange={setMineOnly}
+        whoFilter={whoFilter}
+        onWhoFilterChange={setWhoFilter}
         groupBy={groupBy}
         onGroupByChange={setGroupBy}
         effectiveShowDone={effectiveShowDone}
         onToggleShowDone={() => setShowDone((v) => !v)}
-        quickTitle={quickTitle}
-        onQuickTitleChange={setQuickTitle}
+        groupId={group?.id}
         onQuickAdd={handleQuickAdd}
       />
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       openCount, overdueCount, doneCount, tasks.length, searchOpen, countdown, countdownDismissed,
-      outOfSyncCount, isSyncingDates, search, mineOnly, groupBy, effectiveShowDone, quickTitle,
+      outOfSyncCount, isSyncingDates, search, whoFilter, groupBy, effectiveShowDone, group?.id,
     ]
   );
 

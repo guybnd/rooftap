@@ -13,6 +13,7 @@ import {
   ItemSheet,
   memberLabel,
   AnyoneFace,
+  JustMeFace,
   PeoplePicker,
   PropertyGroup,
   PropertyIcon,
@@ -25,11 +26,15 @@ import {
   type PersonOption,
 } from '@homeup/ui';
 import {
-  assigneePatch,
   assigneesOf,
   dueValueLabel,
   peopleLabel,
-  toggleAssignee,
+  JUST_ME_ID,
+  JUST_ME_LABEL,
+  justMeDraft,
+  newTaskStartsPrivate,
+  pickWho as pickWhoDraft,
+  whoSaveFields,
   itemSheetDrafts,
   itemTitleError,
   matchTitleWords,
@@ -49,6 +54,7 @@ import {
 } from '@homeup/core';
 import { RepeatField } from './repeat-field';
 import { randomUUID } from '@/lib/uuid';
+import { useDataCache } from '@/lib/data-cache';
 import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
@@ -71,6 +77,8 @@ interface Draft {
   priority: Priority;
   /** Who it is for, first picked first; [] = anyone. */
   assignees: string[];
+  /** "Just me": only you can see it (assignees is then just you). */
+  private: boolean;
   repeat: TaskRepeatFields;
   notes: string;
 }
@@ -110,8 +118,9 @@ export function HouseholdTaskModal({
   const rules = modules.server('tasks.repeat-rules');
   // Several people needs the assignees list; an older server keeps one.
   const assigneeList = modules.server('household.assignees');
-  const nextPeople = (ids: string[], id: string) =>
-    !id ? [] : assigneeList ? toggleAssignee(ids, id) : ids[0] === id ? ids : [id];
+  const { userSettings } = useDataCache();
+  // New to-dos start as the person's Task defaults say: shared unless they chose Just me.
+  const startPrivate = newTaskStartsPrivate(userSettings?.tasks_default_private, modules.server('tasks.default-private'));
   const addPerson = (ids: string[], id: string) => (ids.includes(id) ? ids : assigneeList ? [...ids, id] : [id]);
   const today = todayISO();
 
@@ -126,6 +135,7 @@ export function HouseholdTaskModal({
         priority: (task.priority ?? 'medium') as Priority,
         // An edited task that is Unassigned stays Unassigned.
         assignees: assigneesOf(task),
+        private: !!task.private,
         repeat: taskRepeatFields(task),
         notes: task.notes ?? '',
       };
@@ -140,6 +150,7 @@ export function HouseholdTaskModal({
         dueTime: initialDueTime ?? '',
         priority: 'medium',
         assignees: currentUserId ? [currentUserId] : [],
+        private: startPrivate && !!currentUserId,
         repeat: { recurrence_days: null },
         notes: '',
       }
@@ -160,14 +171,15 @@ export function HouseholdTaskModal({
     [groupMembers, memberProfiles]
   );
   const words =
-    form.title !== initial.current.title ? matchTitleWords(form.title, { today, people: wordPeople, ignore: ignored }) : [];
+    form.title !== initial.current.title ? matchTitleWords(form.title, { today, people: wordPeople, ignore: ignored, justMe: !!currentUserId }) : [];
   const withWords = (f: Draft): Draft => {
     let next: Draft = words.length ? { ...f, title: stripTitleWords(f.title, words) } : f;
     for (const w of words) {
       if (w.kind === 'due') {
         next = { ...next, dueDate: w.value, repeat: repeatFollowDue(next.repeat, next.dueDate || null, w.value, today, rules) };
       } else if (w.kind === 'time') next = { ...next, dueTime: w.value, dueDate: next.dueDate || today };
-      else next = { ...next, assignees: addPerson(next.assignees, w.value) };
+      else if (w.kind === 'private') next = { ...next, ...justMeDraft(currentUserId) };
+      else next = { ...next, private: false, assignees: addPerson(next.private ? [] : next.assignees, w.value) };
     }
     return next;
   };
@@ -184,7 +196,8 @@ export function HouseholdTaskModal({
   };
   const pickWho = (id: string) => {
     keepAsText('who');
-    setForm((f) => ({ ...f, assignees: nextPeople(view.assignees, id) }));
+    keepAsText('private');
+    setForm((f) => ({ ...f, ...pickWhoDraft(view, id, currentUserId, assigneeList) }));
   };
   // A repeat picked while a date word is lit keeps that date.
   const pickRepeat = (repeat: TaskRepeatFields) => setForm((f) => ({ ...f, repeat, dueDate: view.dueDate }));
@@ -211,7 +224,7 @@ export function HouseholdTaskModal({
       due_date,
       due_time,
       priority: f.priority,
-      ...assigneePatch(f.assignees, assigneeList),
+      ...whoSaveFields(f, currentUserId, assigneeList),
       ...repeatFields,
       notes: f.notes.trim() || null,
     };
@@ -227,7 +240,6 @@ export function HouseholdTaskModal({
       offset_days: null,
       done: false,
       completed_at: null,
-      private: false,
       template_key: null,
       sort_order: 0,
       deleted: false,
@@ -265,6 +277,8 @@ export function HouseholdTaskModal({
 
   const people = React.useMemo<PersonOption[]>(
     () => [
+      // Just me needs to know who you are; it sits first so it is one tap away.
+      ...(currentUserId ? [{ id: JUST_ME_ID, name: JUST_ME_LABEL, face: <JustMeFace /> }] : []),
       { id: '', name: 'Anyone', face: <AnyoneFace /> },
       ...groupMembers.map((m) => ({
         id: m.user_id,
@@ -272,14 +286,14 @@ export function HouseholdTaskModal({
         face: <Avatar userId={m.user_id} profiles={memberProfiles} size={34} />,
       })),
     ],
-    [groupMembers, memberProfiles]
+    [groupMembers, memberProfiles, currentUserId]
   );
-  const whoLabel = peopleLabel(
+  const whoLabel = view.private ? JUST_ME_LABEL : peopleLabel(
     view.assignees.map((id) => personFirstName(memberLabel(id, memberProfiles))),
     'Anyone'
   );
   const whoFace = (size: number) =>
-    view.assignees.length > 0 ? <AvatarStack ids={view.assignees} profiles={memberProfiles} size={size} max={2} /> : <AnyoneFace size={size} />;
+    view.private ? <JustMeFace size={size} /> : view.assignees.length > 0 ? <AvatarStack ids={view.assignees} profiles={memberProfiles} size={size} max={2} /> : <AnyoneFace size={size} />;
 
   const quickFields: ItemSheetQuickField[] = [
     {
@@ -295,10 +309,10 @@ export function HouseholdTaskModal({
       id: 'who',
       label: whoLabel,
       icon: whoFace(18),
-      set: view.assignees.length > 0,
-      lit: lit('who'),
+      set: view.private || view.assignees.length > 0,
+      lit: lit('who') || lit('private'),
       trayLabel: 'Who',
-      editor: <WhoEditor people={people} selected={view.assignees} many={assigneeList} onChange={pickWho} />,
+      editor: <WhoEditor people={people} selected={view.private ? [JUST_ME_ID] : view.assignees} many={assigneeList} onChange={pickWho} />,
     },
   ];
 
@@ -338,8 +352,8 @@ export function HouseholdTaskModal({
               <TimeEditor value={view.dueTime} onChange={(dueTime) => pickTime(dueTime)} />
             </PropertyRow>
           )}
-          <PropertyRow id="who" leading={whoFace(28)} label="Who" value={whoLabel} valueSet={view.assignees.length > 0}>
-            <WhoEditor people={people} selected={view.assignees} many={assigneeList} onChange={pickWho} />
+          <PropertyRow id="who" leading={whoFace(28)} label="Who" value={whoLabel} valueSet={view.private || view.assignees.length > 0}>
+            <WhoEditor people={people} selected={view.private ? [JUST_ME_ID] : view.assignees} many={assigneeList} onChange={pickWho} />
           </PropertyRow>
           <PropertyRow
             id="repeat"
@@ -397,7 +411,7 @@ function WhoEditor({
       selected={selected}
       onChange={(id) => {
         onChange(id);
-        if (!many || !id) close();
+        if (!many || !id || id === JUST_ME_ID) close();
       }}
     />
   );

@@ -177,6 +177,8 @@ export * from './modules/household/household-tasks';
 export * from './modules/household/repeat-rule';
 export * from './modules/household/repeat-editor';
 export * from './modules/household/task-list-view';
+export * from './modules/household/private-todo';
+export * from './modules/household/quick-task';
 export * from './modules/groceries/grocery-items';
 export * from './pending-actions';
 export * from './use-pending-actions';

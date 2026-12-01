@@ -1,11 +1,11 @@
 // Hearth v2 (heading menu): the feed's title line, native twin of the
 // FeedHeading in apps/web/src/app/home/today-hero.tsx. The title is the
 // range picker ("Upcoming 7", opening a sheet of ranges with their counts)
-// and the type and "just me" filters sit behind one filter button that
+// and the type, "Mine" and "Private" filters sit behind one filter button that
 // wears a coral dot while any is on.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, ChevronDown, SlidersHorizontal, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronDown, Lock, SlidersHorizontal, type LucideIcon } from 'lucide-react-native';
 import {
   BottomSheet,
   ListGroup,
@@ -85,6 +85,8 @@ export function FeedControls({
   onTypeChange,
   mineOnly,
   onMineChange,
+  privateOnly = false,
+  onPrivateChange,
   filtered,
 }: {
   range: HeroRange;
@@ -97,6 +99,9 @@ export function FeedControls({
   onTypeChange: (type: HeroTypeFilter) => void;
   mineOnly: boolean;
   onMineChange: (mineOnly: boolean) => void;
+  /** "Private": only Just me to-dos and private events. */
+  privateOnly?: boolean;
+  onPrivateChange?: (privateOnly: boolean) => void;
   filtered: boolean;
 }) {
   const [rangeOpen, setRangeOpen] = React.useState(false);
@@ -184,13 +189,24 @@ export function FeedControls({
         <SheetLabel>People</SheetLabel>
         <ListGroup className="mx-3 border-0 bg-transparent">
           <ChoiceRow
-            label="Just me"
+            label="Mine"
             selected={mineOnly}
             onPress={() => {
               onMineChange(!mineOnly);
               setFilterOpen(false);
             }}
           />
+          {onPrivateChange && (
+            <ChoiceRow
+              label="Private"
+              selected={privateOnly}
+              leading={<Lock size={18} className="text-muted-foreground" />}
+              onPress={() => {
+                onPrivateChange(!privateOnly);
+                setFilterOpen(false);
+              }}
+            />
+          )}
         </ListGroup>
       </BottomSheet>
     </>

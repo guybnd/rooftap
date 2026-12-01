@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { UserPlus, Check } from 'lucide-react';
+import { UserPlus, Check, Lock } from 'lucide-react';
 import type { GroupMember } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel, memberAvatar, isFormerMember } from './member-label';
@@ -78,6 +78,10 @@ interface AssigneePickerProps {
   onChange: (userId: string) => void;
   /** Everyone the item is for, first = value; more than one shows their faces stacked. A pick sets one person. */
   people?: readonly string[];
+  /** The item is "Just me": a lock shows where the face would. */
+  isPrivate?: boolean;
+  /** Offers "Just me" first in the list; a tap switches the item between private and shared. */
+  onTogglePrivate?: () => void;
 }
 
 export function AssigneePicker({
@@ -88,6 +92,8 @@ export function AssigneePicker({
   currentUserId,
   onChange,
   people,
+  isPrivate = false,
+  onTogglePrivate,
 }: AssigneePickerProps) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -146,10 +152,14 @@ export function AssigneePicker({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
-        title={name}
+        title={isPrivate ? 'Just me' : name}
         className="flex items-center gap-1.5 rounded-full pl-1 pr-2 py-1 hover:bg-accent transition-colors disabled:opacity-50"
       >
-        {people && people.length > 1 ? (
+        {isPrivate ? (
+          <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-muted text-foreground ring-2 ring-axis ring-offset-1 ring-offset-background">
+            <Lock className="h-3 w-3" />
+          </span>
+        ) : people && people.length > 1 ? (
           <AvatarStack ids={people} profiles={memberProfiles} size={22} max={2} />
         ) : value ? (
           <span
@@ -165,11 +175,27 @@ export function AssigneePicker({
             <UserPlus className="h-3 w-3 text-warning" />
           </span>
         )}
-        {value && <span data-assignee-name className="hidden sm:inline text-xs text-muted-foreground max-w-[6rem] truncate">{name}</span>}
+        {value && <span data-assignee-name className="hidden sm:inline text-xs text-muted-foreground max-w-[6rem] truncate">{isPrivate ? 'Just me' : name}</span>}
       </button>
 
       {open && mounted && createPortal(
         <div ref={menuRef} style={coords} className="w-48 rounded-lg border border-border bg-popover shadow-lg z-[60] py-1">
+          {onTogglePrivate && (
+            <button
+              type="button"
+              onClick={() => {
+                onTogglePrivate();
+                setOpen(false);
+              }}
+              className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+            >
+              <span className="h-5 w-5 rounded-full bg-muted flex items-center justify-center">
+                <Lock className="h-3 w-3 text-foreground" />
+              </span>
+              <span className="flex-1">Just me</span>
+              {isPrivate && <Check className="h-3.5 w-3.5 text-primary" />}
+            </button>
+          )}
           {/* Unassigned */}
           <button
             type="button"
@@ -211,7 +237,7 @@ export function AssigneePicker({
             >
               <Avatar userId={m.user_id} profiles={memberProfiles} size={20} />
               <span className="flex-1 truncate">{memberLabel(m.user_id, memberProfiles)}</span>
-              {value === m.user_id && <Check className="h-3.5 w-3.5 text-primary" />}
+              {!isPrivate && value === m.user_id && <Check className="h-3.5 w-3.5 text-primary" />}
             </button>
           ))}
         </div>,

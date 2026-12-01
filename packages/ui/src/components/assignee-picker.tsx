@@ -6,7 +6,7 @@
 // list instead — same shape `SearchablePicker` already uses for this codebase.
 import * as React from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { Check, Search, UserPlus } from 'lucide-react-native';
+import { Check, Lock, Search, UserPlus } from 'lucide-react-native';
 import type { GroupMember } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
@@ -101,6 +101,10 @@ export interface AssigneePickerProps {
   className?: string;
   /** Everyone the item is for, first = value; more than one shows their faces stacked. A pick sets one person. */
   people?: readonly string[];
+  /** The item is "Just me": a lock shows where the face would. */
+  isPrivate?: boolean;
+  /** Offers "Just me" first in the list; a tap switches the item between private and shared. */
+  onTogglePrivate?: () => void;
 }
 
 export function AssigneePicker({
@@ -113,6 +117,8 @@ export function AssigneePicker({
   showLabel = false,
   className,
   people,
+  isPrivate = false,
+  onTogglePrivate,
 }: AssigneePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -136,10 +142,14 @@ export function AssigneePicker({
         disabled={disabled}
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={value ? `Assigned to ${memberLabel(value, memberProfiles)}` : 'Unassigned'}
+        accessibilityLabel={isPrivate ? 'Just me' : value ? `Assigned to ${memberLabel(value, memberProfiles)}` : 'Unassigned'}
         className="flex-row items-center gap-1.5 disabled:opacity-50"
       >
-        {people && people.length > 1 ? (
+        {isPrivate ? (
+          <View className="h-[22px] w-[22px] items-center justify-center rounded-full border border-primary bg-muted">
+            <Lock size={11} className="text-foreground" />
+          </View>
+        ) : people && people.length > 1 ? (
           <AvatarStack ids={people} profiles={memberProfiles} size={22} max={2} />
         ) : value ? (
           <Avatar userId={value} profiles={memberProfiles} size={22} ringed={mine} />
@@ -150,7 +160,7 @@ export function AssigneePicker({
         )}
         {showLabel && (
           <Text numberOfLines={1} className="max-w-[7rem] text-caption text-muted-foreground">
-            {memberLabel(value, memberProfiles)}
+            {isPrivate ? 'Just me' : memberLabel(value, memberProfiles)}
           </Text>
         )}
       </Pressable>
@@ -175,6 +185,26 @@ export function AssigneePicker({
         </View>
 
         <ScrollView className="max-h-96 px-2 py-1" contentContainerClassName="gap-0.5">
+          {onTogglePrivate && !q && (
+            <Pressable
+              accessibilityRole="menuitem"
+              accessibilityState={{ selected: isPrivate }}
+              onPress={() => {
+                select();
+                onTogglePrivate();
+                setOpen(false);
+              }}
+              className="flex-row items-center justify-between gap-2 rounded-lg px-3 py-2.5"
+            >
+              <View className="flex-row items-center gap-2.5">
+                <View className="h-[22px] w-[22px] items-center justify-center rounded-full bg-muted">
+                  <Lock size={11} className="text-foreground" />
+                </View>
+                <Text className="text-body text-foreground">Just me</Text>
+              </View>
+              {isPrivate && <Check size={16} className="text-primary" />}
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="menuitem"
             onPress={() => choose('')}
@@ -203,7 +233,7 @@ export function AssigneePicker({
             <Text className="px-3 py-6 text-center text-sm text-muted-foreground">No matches</Text>
           ) : (
             filteredMembers.map((m) => {
-              const selected = value === m.user_id;
+              const selected = !isPrivate && value === m.user_id;
               return (
                 <Pressable
                   key={m.user_id}

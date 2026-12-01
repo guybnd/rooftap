@@ -75,6 +75,7 @@ import {
   type ModuleFeatureId,
   type TaskRepeatFields,
   assigneesOf,
+  canTogglePrivate,
 } from '@homeup/core';
 import { SNOOZE_PRESETS, SnoozeDatePicker, TaskQuickMenu, type QuickMenuMode, type SnoozeDuration } from './task-quick-menu';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -179,6 +180,8 @@ interface TaskRowProps {
   onDelete: (task: HouseholdTask) => void;
   onSnooze: (task: HouseholdTask, dur: SnoozeDuration) => void;
   onReassign: (task: HouseholdTask, userId: string | null) => void;
+  /** Switches a to-do between Just me and shared (use-task-privacy.ts); omit to hide it. */
+  onTogglePrivate?: (task: HouseholdTask) => void;
   onPriorityChange: (task: HouseholdTask, priority: Priority) => void;
   onRecurrenceChange: (task: HouseholdTask, repeat: TaskRepeatFields) => void;
   onFieldChange: (task: HouseholdTask, field: 'title' | 'due_date' | 'notes', value: string) => void;
@@ -209,6 +212,7 @@ export function TaskRow({
   onDelete,
   onSnooze,
   onReassign,
+  onTogglePrivate,
   onPriorityChange,
   onRecurrenceChange,
   onFieldChange,
@@ -467,6 +471,8 @@ export function TaskRow({
           memberProfiles={memberProfiles}
           currentUserId={currentUserId}
           onChange={(userId) => onReassign(task, userId || null)}
+          isPrivate={!!task.private}
+          onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
         />
       </ListItemTrailing>
     </ListItem>
@@ -555,6 +561,7 @@ export function TaskRow({
         onPickSnoozeDate={() => setSnoozeDateOpen(true)}
         onRecurrenceChange={(repeat) => onRecurrenceChange(task, repeat)}
         onReassign={(userId) => onReassign(task, userId)}
+        onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
         onPriorityChange={(p) => onPriorityChange(task, p)}
         onAddDescription={() => setEditingNotes(true)}
         onEdit={() => onEdit(task)}
@@ -603,6 +610,8 @@ export interface HeroTaskRowProps {
   onDelete: (task: HouseholdTask) => void;
   onSnooze: (task: HouseholdTask, dur: SnoozeDuration) => void;
   onReassign: (task: HouseholdTask, userId: string | null) => void;
+  /** Switches a to-do between Just me and shared (use-task-privacy.ts); omit to hide it. */
+  onTogglePrivate?: (task: HouseholdTask) => void;
   onPriorityChange: (task: HouseholdTask, priority: Priority) => void;
   onRecurrenceChange: (task: HouseholdTask, repeat: TaskRepeatFields) => void;
   onFieldChange: (task: HouseholdTask, field: 'title' | 'due_date' | 'notes', value: string) => void;
@@ -621,6 +630,7 @@ export function HeroTaskRow({
   onDelete,
   onSnooze,
   onReassign,
+  onTogglePrivate,
   onPriorityChange,
   onRecurrenceChange,
   onFieldChange,
@@ -759,6 +769,8 @@ export function HeroTaskRow({
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
             onChange={(userId) => onReassign(task, userId || null)}
+            isPrivate={!!task.private}
+            onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
           />
         )}
       </ListItemTrailing>
@@ -834,6 +846,7 @@ export function HeroTaskRow({
         onPickSnoozeDate={() => setSnoozeDateOpen(true)}
         onRecurrenceChange={(repeat) => onRecurrenceChange(task, repeat)}
         onReassign={(userId) => onReassign(task, userId)}
+        onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
         onPriorityChange={(p) => onPriorityChange(task, p)}
         // Hero row has no inline notes editor (unlike TaskRow above) — "Add
         // description" jumps straight to the full edit modal instead, mirroring

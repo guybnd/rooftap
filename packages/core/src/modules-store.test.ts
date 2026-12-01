@@ -349,6 +349,7 @@ describe('server schema', () => {
       'insurance in more than one country, review statuses and who a policy covers',
       'inviting people with a link or QR code',
       'deleting your account in the app',
+      'starting new to-dos as Just me',
     ]);
 
     act(() => setServerSchema('20261020050000_mcp_oauth'));
@@ -404,6 +405,7 @@ describe('server schema', () => {
         'insurance in more than one country, review statuses and who a policy covers',
         'inviting people with a link or QR code',
         'deleting your account in the app',
+        'starting new to-dos as Just me',
       ]);
     } finally {
       delete mcp.minSchema;

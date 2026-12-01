@@ -25,6 +25,7 @@ export type RowActionIcon =
   | 'snooze'
   | 'repeat'
   | 'assign'
+  | 'private'
   | 'priority'
   | 'move'
   | 'status'

@@ -22,6 +22,7 @@ import {
   Pencil,
   Repeat,
   RotateCcw,
+  Lock,
   Trash2,
   UserPlus,
   UserRound,
@@ -170,6 +171,8 @@ export interface TaskQuickMenuProps {
   onPickSnoozeDate: () => void;
   onRecurrenceChange: (repeat: TaskRepeatFields) => void;
   onReassign: (userId: string | null) => void;
+  /** Switches the to-do between Just me and shared; omit when the person can't. */
+  onTogglePrivate?: () => void;
   onPriorityChange: (priority: Priority) => void;
   onAddDescription: () => void;
   onEdit: () => void;
@@ -203,6 +206,7 @@ export function TaskQuickMenu({
   onPickSnoozeDate,
   onRecurrenceChange,
   onReassign,
+  onTogglePrivate,
   onPriorityChange,
   onAddDescription,
   onEdit,
@@ -270,9 +274,16 @@ export function TaskQuickMenu({
             <MenuItem
               icon={<UserRound size={16} className="text-muted-foreground" />}
               label="Assignee"
-              trailing={<PropertyValue>{memberLabel(task.assigned_to, memberProfiles)}</PropertyValue>}
+              trailing={<PropertyValue>{task.private ? 'Just me' : memberLabel(task.assigned_to, memberProfiles)}</PropertyValue>}
               onPress={() => setMode('assignee')}
             />
+            {onTogglePrivate && (
+              <MenuItem
+                icon={<Lock size={16} className="text-muted-foreground" />}
+                label={task.private ? 'Share with household' : 'Just me'}
+                onPress={() => commit(onTogglePrivate)}
+              />
+            )}
             <MenuItem
               icon={<Flag size={16} className="text-muted-foreground" />}
               label="Priority"
@@ -452,7 +463,7 @@ export function TaskQuickMenu({
                 key={m.user_id}
                 icon={<UserRound size={16} className="text-muted-foreground" />}
                 label={memberLabel(m.user_id, memberProfiles)}
-                active={task.assigned_to === m.user_id}
+                active={!task.private && task.assigned_to === m.user_id}
                 onPress={() => commit(() => onReassign(m.user_id))}
               />
             ))}

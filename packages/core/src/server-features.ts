@@ -169,6 +169,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261110050000_invite_links_and_account_deletion',
     label: 'deleting your account in the app',
   },
+  'tasks.default-private': {
+    minSchema: '20261130160000_tasks_default_private',
+    label: 'starting new to-dos as Just me',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

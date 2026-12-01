@@ -44,6 +44,7 @@ import {
   Wind,
   Sunset,
   CalendarDays,
+  MoreHorizontal,
   Plus,
   ListChecks,
   ListTodo,
@@ -134,6 +135,7 @@ import { useOpenRoute } from '@/lib/tab-routes';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
+import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { useWeather } from '@/features/home/use-weather';
 import { DayRibbon, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
 import { EventCardFooter } from '@/features/home/event-card-footer';
@@ -147,6 +149,7 @@ import { HOME_SPACE_VIEWS, type HomeSpaceProps } from '@/features/home/home-spac
 import { formatTime12h, homeFeedGates, localDateISO } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
+import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
 import { CostModal } from '@/features/costs/cost-modal';
 import { upBankApi } from '@/features/costs/up-bank-api';
 import { EventModal } from '@/features/calendar/event-modal';
@@ -230,6 +233,24 @@ function FeedHeader({ groupKey, label, onAdd }: { groupKey: string; label: strin
   );
 }
 
+// The day line's More button: the other kinds for that day (event,
+// checklist, cost, a to-do with details), anchored to itself.
+function DayMoreButton({ label, onOpen }: { label: string; onOpen: (anchor: ActionMenuAnchor) => void }) {
+  const ref = React.useRef<View>(null);
+  return (
+    <Pressable
+      ref={ref}
+      accessibilityRole="button"
+      accessibilityLabel={`More to add to ${label}`}
+      hitSlop={8}
+      onPress={() => ref.current?.measureInWindow((x, y, width, height) => onOpen({ x, y, width, height }))}
+      className="h-7 w-7 items-center justify-center rounded-[9px] active:bg-muted"
+    >
+      <MoreHorizontal size={16} className="text-muted-foreground" />
+    </Pressable>
+  );
+}
+
 /** Where a hub item opens on native: its task editor, a reminder's owner, or a viewing's listing. */
 type OpenHeroItem = (item: HeroItem) => void;
 
@@ -302,6 +323,7 @@ function HomeSectionBody() {
 
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(tasks$, currentUserId);
   const snoozeWithUndo = useTaskSnoozeUndo(patchRow);
+  const taskPrivacy = useTaskPrivacy(patchRow, currentUserId);
 
   // HOUP-245: delete-undo pill (no tick-off linger on this screen — the
   // agenda already keeps a task completed today visible until midnight, see
@@ -477,13 +499,14 @@ function HomeSectionBody() {
 
   // ── HOUP-150: interactive Today hero — range/type/mine controls and
   // gesture rows via the native TaskRow. Hearth v2 (heading menu): the
-  // range is the feed's title and type/"just me" sit behind one filter
+  // range is the feed's title and type/"Mine"/"Private" sit behind one filter
   // button (features/home/feed-heading.tsx); quick add went, the tab bar's
   // + already adds. ─────────────────────────────────────────────────────────
   // Opens on Upcoming (the user's look-ahead window), web parity.
   const [heroRange, setHeroRange] = React.useState<HeroRange>('upcoming');
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>('all');
   const [mineOnly, setMineOnly] = React.useState(false);
+  const [privateOnly, setPrivateOnly] = React.useState(false);
   const [modalOpen, setModalOpen] = React.useState(false);
   // Add to a day (the + on a feed day header): a to-do, event, dated
   // checklist or cost, each opened already set to that day.
@@ -491,9 +514,11 @@ function HomeSectionBody() {
   const [newTaskDue, setNewTaskDue] = React.useState<string | undefined>();
   const [newEventOn, setNewEventOn] = React.useState<string | undefined>();
   const [newCostOn, setNewCostOn] = React.useState<string | null>(null);
+  // The + on a day heading opens a one-line to-do add under it (1B).
+  const [quickDay, setQuickDay] = React.useState<string | null>(null);
   const addOnDayItems = (date: string) => [
     ...(householdVisible
-      ? [{ key: 'todo', label: 'To-do', Icon: ListChecks, onPress: () => { setEditingTask(undefined); setNewTaskDue(date); setModalOpen(true); } }]
+      ? [{ key: 'todo', label: 'To-do with details', Icon: ListChecks, onPress: () => { setQuickDay(null); setEditingTask(undefined); setNewTaskDue(date); setModalOpen(true); } }]
       : []),
     ...(eventsVisible
       ? [{ key: 'event', label: 'Calendar event', Icon: CalendarDays, onPress: () => { setEditingEvent(null); setNewEventOn(date); setEventModalOpen(true); } }]
@@ -559,8 +584,8 @@ function HomeSectionBody() {
   ];
 
   const feedFilter = React.useMemo(
-    () => ({ type: activeType, mineOnly, userId: currentUserId }),
-    [activeType, mineOnly, currentUserId]
+    () => ({ type: activeType, mineOnly, privateOnly, userId: currentUserId }),
+    [activeType, mineOnly, privateOnly, currentUserId]
   );
   const isHeroToday = heroRange === 'today';
   const visibleHeroItems = React.useMemo(
@@ -789,9 +814,8 @@ function HomeSectionBody() {
     snoozeWithUndo(task, dur);
   };
 
-  const handleReassign = (task: HouseholdTask, userId: string | null) => {
-    patchRow(task.id, { assigned_to: userId });
-  };
+  // A private to-do moved to someone else becomes shared (private-todo.ts).
+  const handleReassign = taskPrivacy.reassign;
 
   const handlePriorityChange = (task: HouseholdTask, priority: HouseholdTask['priority']) => {
     patchRow(task.id, { priority });
@@ -832,6 +856,7 @@ function HomeSectionBody() {
           onDelete={(t) => { softDeleteRow(t.id); taskDeleteUndo.addAndShow(t); }}
           onSnooze={handleSnooze}
           onReassign={handleReassign}
+          onTogglePrivate={taskPrivacy.togglePrivate}
           onPriorityChange={handlePriorityChange}
           onRecurrenceChange={handleRecurrenceChange}
           onFieldChange={handleFieldChange}
@@ -1149,6 +1174,8 @@ function HomeSectionBody() {
               onTypeChange={setTypeFilter}
               mineOnly={mineOnly}
               onMineChange={setMineOnly}
+              privateOnly={privateOnly}
+              onPrivateChange={setPrivateOnly}
               filtered={isHeroFeedFiltered(feedFilter)}
             />
 
@@ -1168,8 +1195,25 @@ function HomeSectionBody() {
                   <FeedHeader
                     groupKey={feedGroup.key}
                     label={feedGroup.label}
-                    onAdd={/^\d{4}-\d{2}-\d{2}$/.test(feedGroup.key) && addOnDayItems(feedGroup.key).length ? (anchor) => setAddOn({ anchor, date: feedGroup.key }) : undefined}
+                    onAdd={
+                      !/^\d{4}-\d{2}-\d{2}$/.test(feedGroup.key) || !addOnDayItems(feedGroup.key).length
+                        ? undefined
+                        : householdVisible && group
+                          ? () => setQuickDay((d) => (d === feedGroup.key ? null : feedGroup.key))
+                          : (anchor) => setAddOn({ anchor, date: feedGroup.key })
+                    }
                   />
+                  {quickDay === feedGroup.key && group && (
+                    <TaskQuickAdd
+                      groupId={group.id}
+                      defaultDue={feedGroup.key}
+                      autoFocus
+                      placeholder={`Add a to-do for ${feedGroup.label}`}
+                      onAdd={(task) => writeRow(task)}
+                      onClose={() => setQuickDay(null)}
+                      trailing={<DayMoreButton label={feedGroup.label} onOpen={(anchor) => setAddOn({ anchor, date: feedGroup.key })} />}
+                    />
+                  )}
                   <Card className="gap-0 rounded-3xl py-0">
                     <View className="px-4">
                       <DividedRows>{feedGroup.items.map(renderHeroRow)}</DividedRows>

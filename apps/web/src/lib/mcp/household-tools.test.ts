@@ -234,6 +234,25 @@ describe("task tools", () => {
     ...over,
   });
 
+  it("makes a to-do only for you private in your own chat, and shared in the household chat", async () => {
+    const own: Record<string, Row[]> = { household_tasks: [] };
+    await run(own, "create_task", { title: "Renew passport" });
+    expect(own.household_tasks[0]).toMatchObject({ private: true, assigned_to: "u1" });
+
+    const forSam: Record<string, Row[]> = { household_tasks: [], group_members: [{ group_id: "g1", user_id: "u2" }] };
+    await run(forSam, "create_task", { title: "Bins", assignee_user_ids: ["u2"] });
+    expect(forSam.household_tasks[0]).toMatchObject({ private: false });
+
+    const asked: Record<string, Row[]> = { household_tasks: [] };
+    await run(asked, "create_task", { title: "Bins", private: false });
+    expect(asked.household_tasks[0]).toMatchObject({ private: false });
+
+    const shared: Record<string, Row[]> = { household_tasks: [] };
+    const t = householdTools({ ...ctx, admin: fakeAdmin(shared), groupId: "g1", shared: true }).find((x) => x.name === "create_task")!;
+    await t.handler({ title: "Bins" });
+    expect(shared.household_tasks[0]).toMatchObject({ private: false });
+  });
+
   it("creates a repeating to-do", async () => {
     const tables: Record<string, Row[]> = { household_tasks: [] };
     await run(tables, "create_task", { title: "Bins", due_date: "2026-10-27", repeat_every_days: 7 });

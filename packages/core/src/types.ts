@@ -238,6 +238,8 @@ export interface UserSettings {
   reminder_lead_days: number | null;
   /** How many days ahead the Tasks screen's Upcoming group reaches; further-out tasks sit under Later. Null = 90. */
   tasks_upcoming_days: number | null;
+  /** New to-dos start as "Just me" (private). Absent on servers older than 'tasks.default-private'. */
+  tasks_default_private?: boolean;
   /** Minutes before leaving that a "time to leave" push comes: 30 or 60. Null = an hour (event-travel.ts). */
   leave_alert_minutes?: number | null;
   /** FLUX-228: undated (due_date, no due_time) task push mode. */

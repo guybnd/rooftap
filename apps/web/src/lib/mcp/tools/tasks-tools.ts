@@ -11,6 +11,7 @@ import {
   assigneePatch,
   assigneesOf,
   isAssignedTo,
+  assistantTaskIsPrivate,
   type ModuleId,
   type HouseholdTask,
 } from "@homeup/core";
@@ -120,14 +121,17 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "create_task",
     {
       description:
-        "Create a new household to-do, assigned to the authenticated user unless assignee_user_ids says who it is for (several people allowed). For one that repeats set repeat_rule, a calendar rule that lands on real dates (the 1st of every month, the first Sunday, every Tuesday); the due date moves to the first day the rule falls on.",
+        "Create a new household to-do, assigned to the authenticated user unless assignee_user_ids says who it is for (several people allowed). In the person's own chat a to-do only for them (\"remind me to...\") is private (\"Just me\", only they see it) unless they say it is for the household; in the household chat it is shared unless they say \"just me\". The result's private field says which, so say \"just for you\" when it is private. For one that repeats set repeat_rule, a calendar rule that lands on real dates (the 1st of every month, the first Sunday, every Tuesday); the due date moves to the first day the rule falls on.",
       inputSchema: {
         title: z.string().min(1),
         due_date: z.string().optional(),
         due_time: z.string().optional(),
         notes: z.string().optional(),
         priority: z.enum(["low", "medium", "high"]).optional(),
-        private: z.boolean().optional(),
+        private: z
+          .boolean()
+          .optional()
+          .describe('"Just me": only this person sees it. Leave it out to follow the chat (private in their own chat when it is only for them, shared in the household chat).'),
         assignee_user_ids: peopleSchema,
         repeat_every_days: z
           .number()
@@ -142,8 +146,9 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         repeat_rule: z.string().nullable().optional().describe(REPEAT_RULE_HELP),
       },
     },
-    async ({ title, due_date, due_time, notes, priority, private: isPrivate, assignee_user_ids, repeat_every_days, repeat_rule }) => {
-      if (isPrivate && assignee_user_ids?.length) return fail("A private to-do is only for you, so it can't have other people on it.");
+    async ({ title, due_date, due_time, notes, priority, private: asked, assignee_user_ids, repeat_every_days, repeat_rule }) => {
+      const isPrivate = assistantTaskIsPrivate({ asked, shared: ctx.shared ?? false, assignees: assignee_user_ids, userId });
+      if (isPrivate && assignee_user_ids?.some((id) => id !== userId)) return fail("A private to-do is only for you, so it can't have other people on it.");
       if (await notAllMembers(db, assignee_user_ids)) return fail("Someone in assignee_user_ids is not in this household");
       const repeat = repeat_rule ? readRepeatRule(repeat_rule, due_date ?? null, todayIn(await personTimeZone(admin, userId))) : null;
       if (repeat && "error" in repeat) return fail(repeat.error);
@@ -160,7 +165,7 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         done: false,
         completed_at: null,
         ...(assignee_user_ids != null && !isPrivate ? assigneePatch(assignee_user_ids, true) : { assigned_to: userId }),
-        private: isPrivate ?? false,
+        private: isPrivate,
         template_key: null,
         notes: notes ?? null,
         sort_order: 0,
