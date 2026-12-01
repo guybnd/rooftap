@@ -16,4 +16,6 @@ export const groceryItems$ = createGroupStore<GroceryItem>({
   collection: 'grocery_items',
   requiredFields: ['name'],
   storageName: 'grocery_items',
+  // Rows can turn private for someone else (row-level security).
+  privateRows: true,
 });

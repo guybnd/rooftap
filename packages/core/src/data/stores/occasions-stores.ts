@@ -10,11 +10,15 @@ import type { GiftIdea, Occasion, WishlistItem } from '../../modules/occasions/o
 export const occasions$ = createGroupStore<Occasion>({
   collection: 'occasions',
   storageName: 'occasions',
+  // Rows can be hidden from someone later (hidden_from, row-level security).
+  privateRows: true,
 });
 
 export const giftIdeas$ = createGroupStore<GiftIdea>({
   collection: 'gift_ideas',
   storageName: 'gift_ideas',
+  // Rows can be hidden from someone later (hidden_from, row-level security).
+  privateRows: true,
 });
 
 export const wishlistItems$ = createGroupStore<WishlistItem>({

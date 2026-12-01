@@ -83,7 +83,7 @@ export function ensureLegendConfigured(): void {
 // consumer (11 stores across the app already call `useReconnectSync(store$)`).
 const storeMeta = new WeakMap<
   Observable<GroupRecord<SyncedRow>>,
-  { collection: string; groupId: string; requiredFields: readonly string[] }
+  { collection: string; groupId: string; requiredFields: readonly string[]; privateRows: boolean }
 >();
 
 /**
@@ -238,6 +238,59 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
   }
 }
 
+// Private rows: when someone makes a row "Just me" (or private), row-level
+// security hides it from everyone else at once. Their devices never hear about
+// it: realtime and the delta pull only send rows the person can still read, so
+// the shared copy they already hold stays on screen until the 24h full re-pull.
+// This finds such rows and drops them locally. It first compares how many live
+// rows the server lets this person see with how many server-known rows the
+// device holds (one cheap count). Only when the device holds more does it ask
+// which of its ids the server still returns, in small batches, and removes the
+// rest. Rows created on this device and not pushed yet (no created_at) are
+// never touched.
+export const HIDDEN_ROW_ID_BATCH = 100;
+
+export async function reconcileHiddenRows<T extends SyncedRow>(
+  env: Pick<StoreEnvironment, 'supabase'>,
+  collection: string,
+  groupId: string,
+  store$: Observable<GroupRecord<T>>,
+): Promise<void> {
+  try {
+    const current = store$.peek() ?? {};
+    const known = Object.values(current)
+      .filter((row): row is T => !!row && typeof row === 'object' && !!(row as T).id && !(row as T).deleted)
+      .filter((row) => (row as unknown as { created_at?: string | null }).created_at != null)
+      .map((row) => row.id);
+    if (!known.length) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const counted = await (env.supabase.from(collection) as any)
+      .select('id', { count: 'exact', head: true })
+      .eq('group_id', groupId)
+      .eq('deleted', false);
+    if (counted?.error || typeof counted?.count !== 'number' || counted.count >= known.length) return;
+
+    const hidden: string[] = [];
+    for (let i = 0; i < known.length; i += HIDDEN_ROW_ID_BATCH) {
+      const batch = known.slice(i, i + HIDDEN_ROW_ID_BATCH);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const res = await (env.supabase.from(collection) as any).select('id').eq('group_id', groupId).in('id', batch);
+      // A failed batch proves nothing, so stop without removing anything.
+      if (res?.error || !Array.isArray(res?.data)) return;
+      const seen = new Set((res.data as { id: string }[]).map((row) => row.id));
+      for (const id of batch) if (!seen.has(id)) hidden.push(id);
+    }
+    if (!hidden.length) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const at = (id: string): any => (store$ as unknown as Record<string, Observable<T>>)[id];
+    onChangeRemote(() => {
+      for (const id of hidden) at(id).delete();
+    });
+  } catch {
+    // Best-effort, like reconcileDeletedRows: the 24h full re-pull is the backstop.
+  }
+}
+
 // FLUX-263: classify write failures. Anything that can succeed on a later
 // attempt MUST be thrown so Legend retries it — a swallowed transient error
 // permanently drops the row server-side while it stays visible in the local
@@ -318,6 +371,11 @@ export function createGroupStore<T extends SyncedRow>(config: {
    * where any of these is null or missing. `id` is always checked.
    */
   requiredFields?: readonly (keyof T & string)[];
+  /**
+   * The table has a `private` flag that row-level security enforces, so a row
+   * can vanish from this person's view without any event (reconcileHiddenRows).
+   */
+  privateRows?: boolean;
 }): GroupStore<T> {
   const { collection, storageName, normalizeRow } = config;
   const requiredFields: readonly string[] = config.requiredFields ?? [];
@@ -433,7 +491,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
         }),
       ) as unknown as Observable<GroupRecord<T>>;
       stores.set(groupId, store);
-      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, requiredFields });
+      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, requiredFields, privateRows: !!config.privateRows });
     }
     return store;
   }
@@ -535,6 +593,7 @@ function acquireSyncCoordinator(
   store$: Observable<GroupRecord<SyncedRow>>,
   collection: string,
   groupId: string,
+  privateRows: boolean,
 ): () => void {
   const key = `${collection}:${groupId}`;
   let coord = syncCoordinators.get(key);
@@ -553,6 +612,7 @@ function acquireSyncCoordinator(
       // pull and on channel-error recovery, so a missed delete is caught
       // within one fallback tick instead of waiting for the 24h full reset.
       void reconcileDeletedRows(env, collection, groupId, store$);
+      if (privateRows) void reconcileHiddenRows(env, collection, groupId, store$);
     });
     const runResetIfDue = () => {
       if (!dueForResetSync(collection, groupId)) return;
@@ -572,6 +632,7 @@ function acquireSyncCoordinator(
       if (!reconciledOnStart) {
         reconciledOnStart = true;
         void reconcileDeletedRows(env, collection, groupId, store$);
+        if (privateRows) void reconcileHiddenRows(env, collection, groupId, store$);
       }
     };
     const stopTimer = () => scheduler.stop();
@@ -639,7 +700,7 @@ export function useReconnectSync(store$: Observable<GroupRecord<SyncedRow>>) {
   // fallback returned for a not-yet-known groupId.
   useEffect(() => {
     if (!meta) return;
-    return acquireSyncCoordinator(store$, meta.collection, meta.groupId);
+    return acquireSyncCoordinator(store$, meta.collection, meta.groupId, meta.privateRows);
   }, [store$, meta]);
 }
 

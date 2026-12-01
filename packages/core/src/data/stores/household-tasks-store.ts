@@ -26,4 +26,6 @@ export const householdTasks$ = createGroupStore<HouseholdTask>({
   collection: 'household_tasks',
   requiredFields: ['title'],
   storageName: 'household_tasks',
+  // Rows can turn private for someone else (row-level security).
+  privateRows: true,
 });

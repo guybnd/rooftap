@@ -5,6 +5,7 @@ import {
   createCatchUp,
   MAX_SERVER_ERROR_ATTEMPTS,
   reconcileDeletedRows,
+  reconcileHiddenRows,
   whenPullsSettled,
   writeErrorAction,
   type GroupRecord,
@@ -245,5 +246,76 @@ describe('createCatchUp', () => {
     vi.advanceTimersByTime(5_000);
     request();
     expect(pull).toHaveBeenCalledTimes(3);
+  });
+});
+
+// A row someone makes "Just me" is hidden from everyone else by row-level
+// security, and no event tells their devices, so the old shared copy stayed
+// on screen (Guy, Dec 1: Tegan still saw a to-do he made Just me).
+describe('reconcileHiddenRows', () => {
+  type Cached = Row & { created_at: string | null };
+  function hiddenMock(visibleIds: string[], opts: { failIn?: boolean } = {}) {
+    const calls: { inIds?: string[] }[] = [];
+    const from = vi.fn(() => {
+      const call: { head?: boolean; inIds?: string[] } = {};
+      calls.push(call);
+      const builder: Record<string, unknown> = {
+        select: vi.fn((_c: string, o?: { head?: boolean }) => {
+          call.head = !!o?.head;
+          return builder;
+        }),
+        eq: vi.fn(() => builder),
+        in: vi.fn((_c: string, ids: string[]) => {
+          call.inIds = ids;
+          return builder;
+        }),
+        then: (resolve: (v: unknown) => void, reject?: (e: unknown) => void) => {
+          const value = call.head
+            ? { count: visibleIds.length, error: null }
+            : opts.failIn
+              ? { data: null, error: { message: 'boom' } }
+              : { data: visibleIds.filter((id) => call.inIds?.includes(id)).map((id) => ({ id })), error: null };
+          return Promise.resolve(value).then(resolve, reject);
+        },
+      };
+      return builder;
+    });
+    return { supabase: { from }, calls };
+  }
+  const row = (id: string, created_at: string | null = '2026-11-01T00:00:00Z'): Cached => ({
+    id,
+    group_id: 'group-1',
+    deleted: false,
+    title: id,
+    created_at,
+  });
+
+  it('drops a cached row the server no longer shows this person', async () => {
+    const store$ = observable<GroupRecord<Cached>>({ a: row('a'), b: row('b') });
+    const { supabase } = hiddenMock(['a']);
+    await reconcileHiddenRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+    expect(Object.keys(store$.peek())).toEqual(['a']);
+  });
+
+  it('only counts when nothing is missing', async () => {
+    const store$ = observable<GroupRecord<Cached>>({ a: row('a') });
+    const { supabase, calls } = hiddenMock(['a', 'z']);
+    await reconcileHiddenRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+    expect(calls).toHaveLength(1);
+    expect(Object.keys(store$.peek())).toEqual(['a']);
+  });
+
+  it('keeps a row made on this device that has not reached the server yet', async () => {
+    const store$ = observable<GroupRecord<Cached>>({ a: row('a'), b: row('b'), fresh: row('fresh', null) });
+    const { supabase } = hiddenMock(['a']);
+    await reconcileHiddenRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+    expect(Object.keys(store$.peek()).sort()).toEqual(['a', 'fresh']);
+  });
+
+  it('removes nothing when the id check fails', async () => {
+    const store$ = observable<GroupRecord<Cached>>({ a: row('a'), b: row('b') });
+    const { supabase } = hiddenMock(['a'], { failIn: true });
+    await reconcileHiddenRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+    expect(Object.keys(store$.peek()).sort()).toEqual(['a', 'b']);
   });
 });

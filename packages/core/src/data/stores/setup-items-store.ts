@@ -24,4 +24,6 @@ export const setupItems$ = createGroupStore<SetupItem>({
   collection: 'setup_items',
   requiredFields: ['name'],
   storageName: 'setup_items',
+  // Rows can turn private for someone else (row-level security).
+  privateRows: true,
 });

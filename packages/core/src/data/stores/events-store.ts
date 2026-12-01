@@ -17,4 +17,6 @@ export const groupEvents$ = createGroupStore<GroupEvent>({
   collection: 'events',
   requiredFields: ['title'],
   storageName: 'events',
+  // Rows can turn private for someone else (row-level security).
+  privateRows: true,
 });

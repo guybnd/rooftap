@@ -11,6 +11,8 @@ import type { ShopperPick, ShopperSearch } from '../../modules/shopper/shopper-s
 export const shopperWants$ = createGroupStore<ShopperWant>({
   collection: 'shopper_wants',
   storageName: 'shopper_wants',
+  // Rows can be hidden from someone later (hidden_from, row-level security).
+  privateRows: true,
 });
 
 export const shopperOffers$ = createGroupStore<ShopperOffer>({
@@ -27,6 +29,8 @@ export const shopperPriceSnapshots$ = createGroupStore<ShopperPriceSnapshot>({
 export const shopperSearches$ = createGroupStore<ShopperSearch>({
   collection: 'shopper_searches',
   storageName: 'shopper_searches',
+  // Rows can be hidden from someone later (hidden_from, row-level security).
+  privateRows: true,
 });
 
 export const shopperPicks$ = createGroupStore<ShopperPick>({
