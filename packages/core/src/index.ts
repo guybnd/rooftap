@@ -54,6 +54,7 @@ export * from './modules/occasions/occasions';
 export * from './modules/bins/bins';
 export * from './modules/bins/bins-view';
 export * from './modules/insurance/insurance';
+export * from './modules/insurance/dashboard';
 // new-module:module-exports (scripts/new-module.mjs adds above this line)
 export * from './modules/shopper/shopper-sources';
 export * from './modules/shopper/shopper-relevance';

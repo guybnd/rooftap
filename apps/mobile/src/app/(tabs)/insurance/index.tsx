@@ -1,9 +1,9 @@
-// Insurance ("Renewals first", Guy's pick 2026-11-29): the Hero is the days
-// to the next renewal (H1); the Now card under it is that renewal with its
-// two answers, Check prices and Renew; then a year of premiums by month, the
-// other policies by renewal date, and one row for the covers the household
-// might be missing. What the screen shows and changes comes from core
-// (packages/core/src/modules/insurance/), so this file only binds it.
+// Insurance (Guy's pick 2026-12-04, "Analyst desk" with the cover map and
+// more charts on the phone): the Hero is a year on cover (H1); under it the
+// headline numbers, the Now card when a renewal is within 60 days, each
+// month's outgoings, the cover map, the 12-month timeline, where the money
+// goes and every policy as a row. What the screen shows and changes comes
+// from core (packages/core/src/modules/insurance/), so this file only binds it.
 // Web twin: apps/web/src/app/insurance/page.tsx.
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
@@ -22,6 +22,7 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
+  memberLabel,
   NowCard,
   ScreenBackground,
   Text,
@@ -30,9 +31,14 @@ import {
 } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
+  coverMap,
+  percentLabel,
+  policiesByRelevance,
+  personFirstName,
   policyMeta,
   policyRowMenu,
   premiumShort,
+  renewalChange,
   useInsurance,
   useModules,
   type InsuranceKind,
@@ -44,7 +50,8 @@ import { KIND_ICON } from '@/features/insurance/kind-icon';
 import { PolicyFormSheet } from '@/features/insurance/policy-form-sheet';
 import { RenewalSheet } from '@/features/insurance/renewal-sheet';
 import { GapsSheet } from '@/features/insurance/gaps-sheet';
-import { YearRibbon } from '@/features/insurance/year-ribbon';
+import { PolicyCardSheet } from '@/features/insurance/policy-card-sheet';
+import { CoverMapCard, KpiGrid, OutgoingsCard, SpendCard, TimelineCard } from '@/features/insurance/dashboard';
 
 type Editing = { policy: InsurancePolicy | null; kind?: InsuranceKind };
 
@@ -70,7 +77,7 @@ function useSheetValue<T>() {
 
 export default function InsuranceScreen() {
   const insets = useSafeAreaInsets();
-  const { group, currentUserId, isOnline, loading } = useDataCache();
+  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
@@ -80,13 +87,32 @@ export default function InsuranceScreen() {
   const checking = useSheetValue<string>();
   const [gapsOpen, setGapsOpen] = React.useState(false);
 
-  // A search hit opens its policy.
+  const members = React.useMemo(() => groupMembers.map((m) => ({ id: m.user_id, name: personFirstName(memberLabel(m.user_id, memberProfiles)) })), [groupMembers, memberProfiles]);
+  const map = React.useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);
+  const nameOf = React.useCallback((id: string) => members.find((m) => m.id === id)?.name ?? 'Someone', [members]);
+  // Tapping a policy opens it as an item card; swiping moves through the held policies, most relevant first.
+  const ordered = React.useMemo(() => policiesByRelevance(api.rows, api.home), [api.rows, api.home]);
+  const carded = useSheetValue<number>();
+  const showEditing = editing.show;
+  const showCard = carded.show;
+  const openCard = React.useCallback(
+    (p: InsurancePolicy) => {
+      const i = ordered.findIndex((x) => x.id === p.id);
+      if (i < 0) showEditing({ policy: p });
+      else showCard(i);
+    },
+    [ordered, showEditing, showCard],
+  );
+
+  // A search hit opens its policy, once per link.
   const linked = useLocalSearchParams<{ policy?: string }>().policy;
   const linkedPolicy = api.byId(linked);
-  const showEditing = editing.show;
+  const openedLink = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (linkedPolicy) showEditing({ policy: linkedPolicy });
-  }, [linkedPolicy, showEditing]);
+    if (!linkedPolicy || openedLink.current === linkedPolicy.id) return;
+    openedLink.current = linkedPolicy.id;
+    openCard(linkedPolicy);
+  }, [linkedPolicy, openCard]);
 
   if (loading || (!api.loaded && api.rows.length === 0)) {
     return (
@@ -97,7 +123,7 @@ export default function InsuranceScreen() {
   }
   if (!group) return <NoGroupScreen />;
 
-  const { lede, card } = api;
+  const { costLede: lede, card } = api;
   const checked = api.byId(checking.value);
   const addNew = (kind?: InsuranceKind) => editing.show({ policy: null, kind });
   const openMenu = (p: InsurancePolicy) =>
@@ -117,8 +143,9 @@ export default function InsuranceScreen() {
   const policyRow = (p: InsurancePolicy) => {
     const meta = policyMeta(p, undefined, group.region ?? undefined);
     const amount = premiumShort(p, api.home);
+    const change = renewalChange(p, api.home);
     return (
-      <ListItem key={p.id} accessibilityRole="button" onPress={() => editing.show({ policy: p })} onLongPress={() => openMenu(p)}>
+      <ListItem key={p.id} accessibilityRole="button" onPress={() => openCard(p)} onLongPress={() => openMenu(p)}>
         <ListItemLeading>
           <LeadingTile sectionId="insurance" Icon={KIND_ICON[p.kind]} size="md" />
         </ListItemLeading>
@@ -133,8 +160,11 @@ export default function InsuranceScreen() {
           ) : null}
         </ListItemContent>
         {amount ? (
-          <ListItemTrailing>
+          <ListItemTrailing className="items-end">
             <Text className="text-sm tabular-nums text-muted-foreground">{amount}</Text>
+            {change && change.percent !== 0 ? (
+              <Text className={change.percent > 0 ? 'text-xs font-medium text-warning' : 'text-xs font-medium text-success'}>{`${percentLabel(change.percent)} at renewal`}</Text>
+            ) : null}
           </ListItemTrailing>
         ) : null}
       </ListItem>
@@ -193,7 +223,7 @@ export default function InsuranceScreen() {
             </Button>
           </View>
         </View>
-        <HeroLede value={lede.value} label={lede.label} caption={lede.caption} tone={lede.passed ? 'warning' : 'neutral'} />
+        <HeroLede value={lede.value} label={lede.label} caption={lede.caption} />
 
         {api.policies.length === 0 ? (
           <>
@@ -208,6 +238,7 @@ export default function InsuranceScreen() {
           </>
         ) : (
           <>
+            <KpiGrid api={api} map={map} />
             {card && (
               <NowCard
                 key={card.policy.id}
@@ -217,7 +248,7 @@ export default function InsuranceScreen() {
                 eyebrowTone={card.passed ? 'warning' : 'muted'}
                 title={card.title}
                 meta={card.detail}
-                onOpen={() => editing.show({ policy: card.policy })}
+                onOpen={() => openCard(card.policy)}
                 footer={
                   <View className="flex-row gap-2">
                     <Button className="h-10 flex-1 rounded-full" onPress={() => checking.show(card.policy.id)}>
@@ -232,9 +263,12 @@ export default function InsuranceScreen() {
                 }
               />
             )}
-            {api.yearTotals.length > 0 && <YearRibbon api={api} />}
-            {api.rest.length > 0 && <ListGroup>{api.rest.map(policyRow)}</ListGroup>}
+            <OutgoingsCard api={api} />
+            <CoverMapCard map={map} onOpen={openCard} onAdd={(kind) => addNew(kind)} />
             {gapsRow}
+            <TimelineCard api={api} onOpen={openCard} />
+            <SpendCard api={api} />
+            {api.rest.length > 0 && <ListGroup>{api.rest.map(policyRow)}</ListGroup>}
             {history}
           </>
         )}
@@ -255,6 +289,26 @@ export default function InsuranceScreen() {
         />
       )}
       {checked && <RenewalSheet open={checking.open} onOpenChange={(o) => !o && checking.hide()} policy={checked} api={api} region={group.region} />}
+      {carded.value != null && ordered.length > 0 && (
+        <PolicyCardSheet
+          open={carded.open}
+          onOpenChange={(o) => !o && carded.hide()}
+          policies={ordered}
+          index={Math.min(carded.value, ordered.length - 1)}
+          onIndexChange={showCard}
+          home={api.home}
+          region={group.region}
+          nameOf={nameOf}
+          onEdit={(p) => {
+            carded.hide();
+            editing.show({ policy: p });
+          }}
+          onCheckPrices={(p) => {
+            carded.hide();
+            checking.show(p.id);
+          }}
+        />
+      )}
       <GapsSheet
         open={gapsOpen}
         onOpenChange={setGapsOpen}

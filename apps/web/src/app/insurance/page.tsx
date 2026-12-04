@@ -1,19 +1,25 @@
 'use client';
 
-// Insurance ("Renewals first", Guy's pick 2026-11-29): the Hero is the days
-// to the next renewal (H1); the Now card under it is that renewal with its
-// two answers, Check prices and Renew; then a year of premiums by month, the
-// other policies by renewal date, and one row for the covers the household
-// might be missing. What the screen shows and changes comes from core
-// (packages/core/src/modules/insurance/), so this file only binds it.
+// Insurance (Guy's pick 2026-12-04, "Analyst desk" with the cover map): the
+// Hero is a year on cover (H1); under it five headline numbers, the Now card
+// when a renewal is within 60 days, the 12-month timeline, what leaves the
+// account each month, the cover map with its gaps, where the money goes, and
+// every policy in a table (rows on a narrow screen). What the screen shows
+// and changes comes from core (packages/core/src/modules/insurance/), so this
+// file only binds it.
 // Native twin: apps/mobile/src/app/(tabs)/insurance/index.tsx.
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ChevronRight, CircleAlert, Plus, Shield } from 'lucide-react';
 import {
+  coverMap,
+  policiesByRelevance,
+  percentLabel,
+  personFirstName,
   policyMeta,
   policyRowMenu,
   premiumShort,
+  renewalChange,
   useInsurance,
   useModules,
   type InsuranceApi,
@@ -35,8 +41,10 @@ import { cn } from '@/lib/utils';
 import { KIND_ICON } from './kind-icon';
 import { PolicyFormSheet } from './policy-form-sheet';
 import { RenewalSheet } from './renewal-sheet';
+import { PolicyCardSheet } from './policy-card-sheet';
 import { GapsSheet } from './gaps-sheet';
-import { YearRibbon } from './year-ribbon';
+import { memberLabel } from '../setup/member-label';
+import { CoverMapCard, KpiStrip, OutgoingsCard, PolicyTable, SpendCard, TimelineCard } from './dashboard';
 
 type Editing = { policy: InsurancePolicy | null; kind?: InsuranceKind } | null;
 
@@ -50,7 +58,7 @@ export default function InsurancePage() {
 }
 
 function InsuranceScreen() {
-  const { group, currentUserId, isOnline, loading } = useDataCache();
+  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
@@ -61,17 +69,34 @@ function InsuranceScreen() {
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [gapsOpen, setGapsOpen] = useState(false);
 
-  // A search hit opens its policy.
+  const members = useMemo(() => groupMembers.map((m) => ({ id: m.user_id, name: personFirstName(memberLabel(m.user_id, memberProfiles)) })), [groupMembers, memberProfiles]);
+  const map = useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? 'Someone';
+  // Tapping a policy opens it as an item card; swiping moves through the held policies, most relevant first.
+  const ordered = useMemo(() => policiesByRelevance(api.rows, api.home), [api.rows, api.home]);
+  const [cardAt, setCardAt] = useState<number | null>(null);
+  const openCard = (p: InsurancePolicy) => {
+    const i = ordered.findIndex((x) => x.id === p.id);
+    if (i < 0) setEditing({ policy: p });
+    else setCardAt(i);
+  };
+
+  // A search hit opens its policy, once per link.
   const linked = params.get('policy');
   const linkedPolicy = api.byId(linked);
+  const [openedLink, setOpenedLink] = useState<string | null>(null);
   useEffect(() => {
-    if (linkedPolicy) setEditing({ policy: linkedPolicy });
-  }, [linkedPolicy]);
+    if (!linkedPolicy || openedLink === linkedPolicy.id) return;
+    setOpenedLink(linkedPolicy.id);
+    const i = ordered.findIndex((x) => x.id === linkedPolicy.id);
+    if (i >= 0) setCardAt(i);
+    else setEditing({ policy: linkedPolicy });
+  }, [linkedPolicy, ordered, openedLink]);
 
   if (loading || (!api.loaded && api.rows.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
-  const { lede, card } = api;
+  const { costLede: lede, card } = api;
   const checking = api.byId(checkingId);
   const addNew = (kind?: InsuranceKind) => setEditing({ policy: null, kind });
   // Cancelled policies stay as history, under the list.
@@ -90,11 +115,10 @@ function InsuranceScreen() {
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
       <HeroLede
-        layout="inline"
+        layout={wide ? 'inline' : 'stacked'}
         value={lede.value}
         label={lede.label}
         caption={lede.caption}
-        tone={lede.passed ? 'warning' : 'neutral'}
         trailing={
           <>
             {!isOnline && <OfflineHint />}
@@ -122,44 +146,53 @@ function InsuranceScreen() {
           {history}
         </>
       ) : (
-        <div className={cn(wide && 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6', 'space-y-4 lg:space-y-0')}>
-          <div className="space-y-4">
-            {card && (
-              <NowCard
-                key={card.policy.id}
-                sectionId="insurance"
-                Icon={KIND_ICON[card.policy.kind]}
-                eyebrow={card.eyebrow}
-                eyebrowTone={card.passed ? 'warning' : 'muted'}
-                title={card.title}
-                meta={card.detail}
-                onOpen={() => setEditing({ policy: card.policy })}
-                footer={
-                  <div className="flex gap-2">
-                    <Button className="h-10 flex-1 rounded-full" onClick={() => setCheckingId(card.policy.id)}>
-                      Check prices
-                    </Button>
-                    <Button variant="secondary" className="h-10 flex-1 rounded-full" onClick={() => api.renew(card.policy)}>
-                      {card.renewLabel}
-                    </Button>
-                  </div>
-                }
-              />
-            )}
-            {api.yearTotals.length > 0 && <YearRibbon api={api} />}
+        <div className="space-y-4">
+          <KpiStrip api={api} map={map} />
+          <div className={cn('space-y-4', wide && 'lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0')}>
+            <div className="space-y-4">
+              {card && (
+                <NowCard
+                  key={card.policy.id}
+                  sectionId="insurance"
+                  Icon={KIND_ICON[card.policy.kind]}
+                  eyebrow={card.eyebrow}
+                  eyebrowTone={card.passed ? 'warning' : 'muted'}
+                  title={card.title}
+                  meta={card.detail}
+                  onOpen={() => openCard(card.policy)}
+                  footer={
+                    <div className="flex gap-2">
+                      <Button className="h-10 flex-1 rounded-full" onClick={() => setCheckingId(card.policy.id)}>
+                        Check prices
+                      </Button>
+                      <Button variant="secondary" className="h-10 flex-1 rounded-full" onClick={() => api.renew(card.policy)}>
+                        {card.renewLabel}
+                      </Button>
+                    </div>
+                  }
+                />
+              )}
+              <TimelineCard api={api} onOpen={openCard} />
+            </div>
+            <OutgoingsCard api={api} />
           </div>
-
-          <div className="space-y-4">
-            {api.rest.length > 0 && (
-              <ListGroup>
-                {api.rest.map((p) => (
-                  <PolicyRow key={p.id} policy={p} api={api} region={group.region} onEdit={() => setEditing({ policy: p })} onCheck={() => setCheckingId(p.id)} />
-                ))}
-              </ListGroup>
-            )}
-            <GapsRow api={api} onOpen={() => setGapsOpen(true)} />
-            {history}
+          <div className={cn('space-y-4', wide && 'lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0')}>
+            <div className="space-y-4">
+              <CoverMapCard map={map} onOpen={openCard} onAdd={(kind) => addNew(kind)} />
+              <GapsRow api={api} onOpen={() => setGapsOpen(true)} />
+            </div>
+            <SpendCard api={api} />
           </div>
+          {wide ? (
+            <PolicyTable api={api} region={group.region} nameOf={nameOf} onOpen={openCard} />
+          ) : (
+            <ListGroup>
+              {api.rest.map((p) => (
+                <PolicyRow key={p.id} policy={p} api={api} region={group.region} onOpen={() => openCard(p)} onEdit={() => setEditing({ policy: p })} onCheck={() => setCheckingId(p.id)} />
+              ))}
+            </ListGroup>
+          )}
+          {history}
         </div>
       )}
 
@@ -178,6 +211,26 @@ function InsuranceScreen() {
           region={group.region}
         />
       )}
+      {cardAt != null && (
+        <PolicyCardSheet
+          open
+          onOpenChange={(o) => !o && setCardAt(null)}
+          policies={ordered}
+          index={Math.min(cardAt, ordered.length - 1)}
+          onIndexChange={setCardAt}
+          home={api.home}
+          region={group.region}
+          nameOf={nameOf}
+          onEdit={(p) => {
+            setCardAt(null);
+            setEditing({ policy: p });
+          }}
+          onCheckPrices={(p) => {
+            setCardAt(null);
+            setCheckingId(p.id);
+          }}
+        />
+      )}
       {checking && <RenewalSheet open onOpenChange={(o) => !o && setCheckingId(null)} policy={checking} api={api} region={group.region} />}
       <GapsSheet
         open={gapsOpen}
@@ -192,7 +245,7 @@ function InsuranceScreen() {
   );
 }
 
-function PolicyRow({ policy, api, region, onEdit, onCheck }: { policy: InsurancePolicy; api: InsuranceApi; region?: string | null; onEdit: () => void; onCheck: () => void }) {
+function PolicyRow({ policy, api, region, onOpen, onEdit, onCheck }: { policy: InsurancePolicy; api: InsuranceApi; region?: string | null; onOpen?: () => void; onEdit: () => void; onCheck: () => void }) {
   const remove = () => toastUndoAction(`Removed ${policy.title}`, api.remove(policy.id));
   const rowMenu = useRowContextMenu(() =>
     policyRowMenu(policy, api.home, {
@@ -205,10 +258,11 @@ function PolicyRow({ policy, api, region, onEdit, onCheck }: { policy: Insurance
   );
   const meta = policyMeta(policy, undefined, region ?? undefined);
   const amount = premiumShort(policy, api.home);
+  const change = renewalChange(policy, api.home);
   const Icon = KIND_ICON[policy.kind];
   return (
     <ListItem asChild className="cursor-pointer">
-      <button type="button" onClick={onEdit} onContextMenu={rowMenu.onContextMenu}>
+      <button type="button" onClick={onOpen ?? onEdit} onContextMenu={rowMenu.onContextMenu}>
         <ListItemLeading>
           <LeadingTile sectionId="insurance" Icon={Icon} size="md" />
         </ListItemLeading>
@@ -216,7 +270,12 @@ function PolicyRow({ policy, api, region, onEdit, onCheck }: { policy: Insurance
           <ListItemTitle>{policy.title}</ListItemTitle>
           {meta && <ListItemMeta>{meta}</ListItemMeta>}
         </ListItemContent>
-        {amount && <ListItemTrailing className="tabular-nums text-sm text-muted-foreground">{amount}</ListItemTrailing>}
+        {amount && (
+          <ListItemTrailing className="flex flex-col items-end tabular-nums text-sm text-muted-foreground">
+            <span>{amount}</span>
+            {change && change.percent !== 0 && <span className={cn('text-xs font-medium', change.percent > 0 ? 'text-warning' : 'text-success')}>{percentLabel(change.percent)} at renewal</span>}
+          </ListItemTrailing>
+        )}
         {rowMenu.menu}
       </button>
     </ListItem>

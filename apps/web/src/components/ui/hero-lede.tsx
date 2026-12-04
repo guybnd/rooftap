@@ -6,7 +6,8 @@
 // "3 of 7 left today", "12 to buy". At most one per surface.
 // `layout="inline"` is the compact head (Groceries redesign): the label and
 // caption stack in a column beside the number instead of under it, and
-// `trailing` (the screen's head actions) sits on the right of the same row.
+// `trailing` (the screen's head actions) sits on the right of the same row,
+// in either layout.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HERO_ROLL_MS, MOTION_EASE, heroRollDirection, meterSegments } from "@homeup/core";
 import { prefersStillMotion } from "@/lib/still-motion";
@@ -65,14 +66,22 @@ export function HeroLede({
       </div>
     );
   }
-  return (
-    <div className={cn("flex flex-col gap-2", className)}>
+  const stacked = (
+    <div className={cn("flex flex-col gap-2", trailing == null ? className : "min-w-0 flex-1")}>
       <h1 className="flex flex-wrap items-baseline gap-x-2.5">
         <HeroValue value={value} className={cn(size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])} />
         {label != null && <span className="font-heading text-base font-semibold text-muted-foreground">{label}</span>}
       </h1>
       {meter && <SegmentMeter done={meter.done} total={meter.total} />}
       {caption != null && <p className="text-xs text-muted-foreground">{caption}</p>}
+    </div>
+  );
+  if (trailing == null) return stacked;
+  // The screen's head actions sit top right, beside the number.
+  return (
+    <div className={cn("flex items-start gap-3", className)}>
+      {stacked}
+      <div className="flex shrink-0 items-center gap-2 pt-2">{trailing}</div>
     </div>
   );
 }
