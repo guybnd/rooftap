@@ -161,6 +161,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261130030000_insurance_two_countries',
     label: 'insurance in more than one country, review statuses and who a policy covers',
   },
+  'insurance.adopt-cost-line': {
+    minSchema: '20261204080000_insurance_adopt_cost_line',
+    label: 'an insurance policy taking over a Costs line you already have',
+  },
   'household.invite-links': {
     minSchema: '20261110050000_invite_links_and_account_deletion',
     label: 'inviting people with a link or QR code',

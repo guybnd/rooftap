@@ -17,7 +17,7 @@ import {
 } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
 import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
-import { basic, fail, ok, toolRegistrar, type Admin, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { basic, fail, ok, toolRegistrar, USER_IDS, type Admin, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { type ToolData } from "../tool-data";
 
 // Occasions (gifts): "add these to Tegan's birthday list". Occasions and
@@ -130,7 +130,7 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         repeats: z.boolean().optional().describe("Every year; true by default."),
         budget: z.number().nonnegative().optional(),
         notes: z.string().max(1000).optional(),
-        keep_from_user_ids: z.array(z.string()).max(20).optional(),
+        keep_from_user_ids: USER_IDS.optional(),
       },
     },
     async ({ kind, date, title, person_user_id, person_name, repeats, budget, notes, keep_from_user_ids }) => {
@@ -183,7 +183,7 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         occasion_id: z.string().optional(),
         for_user_id: z.string().optional(),
         for_name: z.string().max(80).optional(),
-        keep_from_user_ids: z.array(z.string()).max(20).optional(),
+        keep_from_user_ids: USER_IDS.optional(),
       },
     },
     async ({ ideas, occasion_id, for_user_id, for_name, keep_from_user_ids }) => {

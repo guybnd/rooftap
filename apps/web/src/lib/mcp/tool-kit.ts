@@ -90,11 +90,29 @@ export const DETAIL = z
     "basic (default) answers everyday questions; a field missing from a basic row is empty. full adds bookkeeping fields (reminders, recipe links, price history, timestamps).",
   );
 
+/**
+ * Some clients send a list as text: '["a","b"]' or "a, b". Read it as the
+ * list, so the schema still says array and the call still validates.
+ */
+export function listFromText(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (text.startsWith("[")) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return value;
+    }
+  }
+  return text ? text.split(",").map((x) => x.trim()).filter(Boolean) : [];
+}
+
+/** Household member user ids, as a list or as text that holds one. */
+export const USER_IDS = z.preprocess(listFromText, z.array(z.string()).max(20));
+
 /** Everyone a to-do or event is for. */
 export const PEOPLE = z
-  .array(z.string())
-  .max(20)
-  .nullable()
+  .preprocess(listFromText, z.array(z.string()).max(20).nullable())
   .optional()
   .describe("Everyone it is for, as household member user ids, first = the main person. [] or null = anyone.");
 

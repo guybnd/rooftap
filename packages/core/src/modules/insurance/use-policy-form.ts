@@ -34,7 +34,7 @@ export function usePolicyForm(input: {
   policy?: InsurancePolicy | null;
   /** The kind a new policy starts as (a gap's "Add"). */
   kind?: InsuranceKind;
-  api: Pick<InsuranceApi, 'save'>;
+  api: Pick<InsuranceApi, 'save'> & Partial<Pick<InsuranceApi, 'adoptable' | 'canAdopt'>>;
   groupId: string;
   currentUserId: string | null;
   /** insurance.costs is on: offer the Costs switch and default it on. */
@@ -73,6 +73,8 @@ export function usePolicyForm(input: {
   const [requiredBy, setRequiredBy] = useState(policy?.required_by ?? '');
   const [documentUrl, setDocumentUrl] = useState(policy?.document_url ?? '');
   const [tried, setTried] = useState(false);
+  // '' makes a new Costs line; an id takes over that existing line instead.
+  const [adoptId, setAdoptId] = useState('');
 
   /** Picks the country; '' or the household's own is home. */
   const setCountry = (code: string) => setCountryRaw(code && code.toUpperCase() !== home ? code.toUpperCase() : '');
@@ -91,12 +93,14 @@ export function usePolicyForm(input: {
     if (!policy && next === 'health') setPeriod('month');
   };
 
+  const canAdopt = !!api.canAdopt && costs && !policy?.cost_item_id;
   const hint = reminderHint({ renews_on: renewsOn || null, remind, remind_days_before: Number(remindDays) || DEFAULT_REMIND_DAYS });
 
   const submit = (): InsurancePolicy | null => {
     setTried(true);
     if (!shownTitle.trim()) return null;
     if (documentUrl.trim() && !/^https:\/\//.test(documentUrl.trim())) return null;
+    const adopting = !!adoptId && canAdopt;
     const base = policy ?? buildPolicy({ id: envRandomUUID(), groupId, kind, createdBy: currentUserId, inCosts, remind });
     const saved: InsurancePolicy = {
       ...base,
@@ -111,7 +115,8 @@ export function usePolicyForm(input: {
       excess_cents: parseMoneyInput(excess),
       renews_on: renewsOn || null,
       claims_phone: claimsPhone.trim() || null,
-      in_costs: costs ? inCosts : base.in_costs,
+      in_costs: adopting ? true : costs ? inCosts : base.in_costs,
+      ...(adopting ? { cost_item_id: adoptId, cost_item_adopted: true } : {}),
       remind: reminders ? remind : base.remind,
       remind_days_before: Math.min(120, Math.max(0, Number(remindDays) || DEFAULT_REMIND_DAYS)),
       private: isPrivate,
@@ -180,6 +185,12 @@ export function usePolicyForm(input: {
     /** The link field holds something that is not an https link. */
     badLink: !!documentUrl.trim() && !/^https:\/\//.test(documentUrl.trim()),
     hint,
+    /** The policy can take over an existing Costs line: Costs is on, the server has it, and the policy has no line yet. */
+    canAdopt,
+    /** Lines it could take over, likely matches first. */
+    adoptable: canAdopt ? (api.adoptable?.({ id: policy?.id ?? '', provider: provider.trim() || null, title: shownTitle }) ?? []) : [],
+    adoptId,
+    setAdoptId,
     tried,
     submit,
   };

@@ -129,7 +129,7 @@ function InsuranceScreen() {
                 key={card.policy.id}
                 sectionId="insurance"
                 Icon={KIND_ICON[card.policy.kind]}
-                eyebrow={card.passed ? 'Renewal date passed' : 'Up next'}
+                eyebrow={card.eyebrow}
                 eyebrowTone={card.passed ? 'warning' : 'muted'}
                 title={card.title}
                 meta={card.detail}

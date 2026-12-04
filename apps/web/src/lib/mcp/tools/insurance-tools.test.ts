@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { MCP_TOOL_BY_NAME, buildPolicy, type InsurancePolicy } from "@homeup/core";
 import { fakeAdmin } from "../fake-admin";
 import { insuranceTools } from "./insurance-tools";
@@ -26,13 +27,22 @@ function setup(policies: InsurancePolicy[]) {
   const tables: Record<string, Record<string, unknown>[]> = {
     // An AUD household: no explicit currency, so the region's.
     groups: [{ id: G, region: "AU", currency: null }],
-    group_members: [{ group_id: G, user_id: ME }],
+    group_members: [
+      { group_id: G, user_id: ME },
+      { group_id: G, user_id: "u2" },
+    ],
+    cost_items: [
+      { id: "line-aia", group_id: G, name: "AIA payments", provider: "AIA AUSTRALIA", amount: 21632, cadence: "fortnightly", archived: false, deleted: false },
+      { id: "line-old", group_id: G, name: "Old cover", provider: "Kestrel", amount: 5000, cadence: "monthly", archived: true, deleted: false },
+    ],
     insurance_policies: policies as unknown as Record<string, unknown>[],
   };
   const tools = insuranceTools({ admin: fakeAdmin(tables), userId: ME, groupId: G, enabled });
+  // Arguments go through the tool's own schema first, as the MCP server does.
   const run = async (name: string, args: Record<string, unknown>) => {
     const t = tools.find((x) => x.name === name)!;
-    const result = await t.handler(args as never);
+    const parsed = z.object(t.inputSchema ?? {}).parse(args);
+    const result = await t.handler(parsed as never);
     return JSON.parse(result.content[0].text);
   };
   return { tables, run };
@@ -82,5 +92,44 @@ describe("insurance tools", () => {
       { currency: "AUD", cents: 50000 },
       { currency: "ILS", cents: 112000 + 144000 + 300000 },
     ]);
+  });
+
+  it("takes covered_user_ids as a list or as text, and only household members", async () => {
+    const { tables, run } = setup([]);
+    const added = await run("add_insurance_policy", { kind: "health", title: "Health", covered_user_ids: '["u1","u2"]' });
+    expect(tables.insurance_policies.find((p) => p.id === added.id)!.covered_user_ids).toEqual(["u1", "u2"]);
+    const listed = await run("add_insurance_policy", { kind: "life", title: "Life", covered_user_ids: ["u1"] });
+    expect(listed.ok).toBe(true);
+    const outsider = await run("update_insurance_policy", { policy_id: added.id, covered_user_ids: ["u1", "stranger"] });
+    expect(outsider).toEqual({ error: expect.stringContaining("household members") });
+  });
+
+  it("adopts an existing Costs line, and leaves it alone on cancel unless asked", async () => {
+    const { tables, run } = setup([]);
+    const read0 = await run("add_insurance_policy", { kind: "life", title: "Life", provider: "AIA", premium_cents: 21632, premium_period: "fortnight", in_costs: false });
+    const offer = await run("get_insurance_policies", { policy_id: read0.id });
+    expect(offer.adoptable_cost_lines).toEqual([
+      { id: "line-aia", name: "AIA payments", provider: "AIA AUSTRALIA", amount_cents: 21632, cadence: "fortnightly", looks_like_this_policy: true },
+    ]);
+
+    const adopted = await run("update_insurance_policy", { policy_id: read0.id, cost_item_id: "line-aia" });
+    expect(adopted.ok).toBe(true);
+    expect(tables.insurance_policies.find((p) => p.id === read0.id)).toMatchObject({ cost_item_id: "line-aia", cost_item_adopted: true, in_costs: true });
+
+    // Another policy can't take the same line, nor an archived one.
+    expect(await run("add_insurance_policy", { kind: "life", title: "Two", cost_item_id: "line-aia" })).toEqual({ error: expect.stringContaining("Another policy") });
+    expect(await run("add_insurance_policy", { kind: "life", title: "Three", cost_item_id: "line-old" })).toEqual({ error: expect.stringContaining("archived") });
+
+    await run("update_insurance_policy", { policy_id: read0.id, status: "cancelled" });
+    expect(tables.cost_items.find((c) => c.id === "line-aia")!.archived).toBe(false);
+    await run("update_insurance_policy", { policy_id: read0.id, status: "cancelled", archive_cost_line: true });
+    expect(tables.cost_items.find((c) => c.id === "line-aia")!.archived).toBe(true);
+  });
+
+  it("leaves the period out of a policy with no premium", async () => {
+    const gone = policy({ title: "Old", status: "cancelled", premium_cents: null, premium_period: "month" });
+    const { run } = setup([gone]);
+    const read = await run("get_insurance_policies", {});
+    expect(read.cancelled[0].premium_period).toBeUndefined();
   });
 });

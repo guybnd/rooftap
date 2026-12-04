@@ -22,6 +22,7 @@ import {
   nextRenewal,
   parseMoneyInput,
   moneyInputValue,
+  adoptableCostLines,
   policyMeta,
   policyRowMenu,
   renewalCard,
@@ -210,3 +211,33 @@ describe('insurance in more than one country', () => {
     expect(ids(old)).toEqual(['active']);
   });
 });
+
+describe('the Now card and Costs lines', () => {
+  it('asks about a renewal only when it is near or has passed', () => {
+    expect(renewalCard([home], 'AUD', TODAY)).toBeNull();
+    const card = renewalCard([car, home], 'AUD', TODAY)!;
+    expect(card.policy.id).toBe('car');
+    expect(card.eyebrow).toBe('Renews in 13 days');
+    expect(card.detail).toBe('Check prices before it renews, or renew as is');
+    // Ongoing cover with no renewal date never gets the card.
+    expect(renewalCard([health], 'AUD', TODAY)).toBeNull();
+  });
+
+  it('offers the live lines a policy could take over, likely matches first', () => {
+    const line = (id: string, name: string, provider: string | null, extra: Record<string, unknown> = {}) =>
+      ({ id, name, provider, deleted: false, archived: false, ...extra }) as never;
+    const lines = [
+      line('netflix', 'Netflix', 'NETFLIX.COM'),
+      line('aia', 'Life cover', 'AIA AUSTRALIA'),
+      line('old', 'Old AIA', 'AIA', { archived: true }),
+      line('taken', 'AIA spare', 'AIA'),
+    ];
+    const other = policy({ id: 'other', cost_item_id: 'taken' });
+    const got = adoptableCostLines({ id: 'new', provider: 'AIA', title: 'Life' }, lines, [other]);
+    expect(got.map((g) => [g.line.id, g.match])).toEqual([
+      ['aia', true],
+      ['netflix', false],
+    ]);
+  });
+});
+

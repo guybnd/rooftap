@@ -20,6 +20,7 @@
 // currency reaches Costs only through costs_cents
 // (20261130030000_insurance_two_countries.sql).
 import type { RowMenu } from '../../row-actions';
+import type { CostItem, PickerOption } from '../../types';
 import { addDaysISO, daysBetweenISO, dueDayLabel, todayISO } from '../../date-utils';
 import { formatMoneyIn } from '../../money-formatter';
 import { compareStrings } from '../../sort';
@@ -124,8 +125,10 @@ export interface InsurancePolicy {
   claims_phone: string | null;
   document_id: string | null;
   in_costs: boolean;
-  /** Set by the database when it makes the Costs line. */
+  /** Set by the database when it makes the Costs line, or by the person when the policy adopts one. */
   cost_item_id: string | null;
+  /** The Costs line was the household's before the policy: the policy keeps its price in step but never renames or archives it. Missing before 20261204080000_insurance_adopt_cost_line. */
+  cost_item_adopted?: boolean;
   remind: boolean;
   remind_days_before: number;
   /** "Just me": only created_by sees it. */
@@ -167,6 +170,12 @@ export const EXTENDED_POLICY_FIELDS = [
   'required_by',
   'document_url',
 ] as const satisfies readonly (keyof InsurancePolicy)[];
+
+/** Columns from 20261204080000_insurance_adopt_cost_line, left out of writes to an older server. */
+export const ADOPT_POLICY_FIELDS = ['cost_item_adopted'] as const satisfies readonly (keyof InsurancePolicy)[];
+
+/** How close a renewal has to be before the Now card asks about it. */
+export const RENEWAL_CARD_DAYS = 60;
 
 /** Policies the household still holds: active, to check, or cancelling. */
 export function activePolicies(rows: readonly InsurancePolicy[]): InsurancePolicy[] {
@@ -314,13 +323,18 @@ export interface RenewalCard {
   detail: string;
   /** Label of the button that renews it. */
   renewLabel: string;
+  /** The card's eyebrow: "Renews in 13 days", "Renewal date passed". */
+  eyebrow: string;
   passed: boolean;
 }
 
+/** The Now card: only a renewal that needs an answer soon (RENEWAL_CARD_DAYS) or has passed. */
 export function renewalCard(rows: readonly InsurancePolicy[], home: string, today: string = todayISO()): RenewalCard | null {
   const policy = nextRenewal(rows, today);
   if (!policy) return null;
-  const passed = (daysToRenewal(policy, today) ?? 0) < 0;
+  const days = daysToRenewal(policy, today) ?? 0;
+  if (days > RENEWAL_CARD_DAYS) return null;
+  const passed = days < 0;
   const premium = premiumLabel(policy, home);
   const title = premium ? `${policy.title}: ${premium}` : policy.title;
   const change = renewalChange(policy, home);
@@ -328,9 +342,10 @@ export function renewalCard(rows: readonly InsurancePolicy[], home: string, toda
     ? `Renewal price ${policyMoney(policy, home, policy.renewal_premium_cents)}${change ? `, ${change.text}` : ''}`
     : passed
       ? 'Did it renew? Renew it here to move the date on a year'
-      : 'Renewal letter not in yet';
+      : 'Check prices before it renews, or renew as is';
   const renewLabel = renewalCardLabel(policy, home);
-  return { policy, title, detail, renewLabel, passed };
+  const phrase = renewalPhrase(policy, today) ?? 'renews soon';
+  return { policy, title, detail, renewLabel, eyebrow: phrase[0].toUpperCase() + phrase.slice(1), passed };
 }
 
 /** The renewal price against today's: "up $200 (18%)". Null without both. */
@@ -567,6 +582,7 @@ export function buildPolicy(input: {
     document_id: null,
     in_costs: input.inCosts,
     cost_item_id: null,
+    cost_item_adopted: false,
     remind: input.remind,
     remind_days_before: DEFAULT_REMIND_DAYS,
     private: false,
@@ -647,4 +663,50 @@ export function renewButtonLabel(p: InsurancePolicy, home: string, today: string
   const [y, m, d] = (next.renews_on ?? today).split('-').map(Number);
   const when = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   return next.premium_cents ? `Renew to ${when} at ${policyMoney(p, home, next.premium_cents)}` : `Renew to ${when}`;
+}
+
+// ── Adopting a Costs line ────────────────────────────────────────────────
+
+/** A Costs line a policy could adopt, with whether it looks like this policy's. */
+export interface AdoptableCostLine {
+  line: CostItem;
+  /** Its name or provider shares a word with the policy's provider or title. */
+  match: boolean;
+}
+
+const words = (text: string | null | undefined) =>
+  (text ?? '')
+    .toLowerCase()
+    .split(/[^a-z0-9\u0590-\u05ff]+/)
+    .filter((w) => w.length >= 3);
+
+/**
+ * The household's live Costs lines a policy could adopt instead of making a
+ * new one: not archived, not deleted, and not already another policy's. Lines
+ * that share a word with the policy's provider (or, without one, its title)
+ * come first and are marked as a match.
+ */
+export function adoptableCostLines(
+  policy: Pick<InsurancePolicy, 'id' | 'provider' | 'title'>,
+  lines: readonly CostItem[],
+  policies: readonly InsurancePolicy[],
+): AdoptableCostLine[] {
+  const taken = new Set(policies.filter((p) => !p.deleted && p.id !== policy.id && p.cost_item_id).map((p) => p.cost_item_id));
+  const mine = new Set(words(policy.provider).length ? words(policy.provider) : words(policy.title));
+  return lines
+    .filter((l) => !l.deleted && !l.archived && !taken.has(l.id))
+    .map((line) => ({ line, match: [...words(line.provider), ...words(line.name)].some((w) => mine.has(w)) }))
+    .sort((a, b) => (a.match === b.match ? compareStrings(a.line.name, b.line.name) : a.match ? -1 : 1));
+}
+
+
+/** The adopt picker's choices: matches grouped first, each with its provider and amount. */
+export function adoptOptions(lines: readonly AdoptableCostLine[], home: string): PickerOption[] {
+  return lines.map(({ line, match }) => ({
+    value: line.id,
+    primary: line.name,
+    secondary: [line.provider, formatMoneyIn(line.amount, home)].filter(Boolean).join(' · '),
+    group: match ? { key: 'match', label: 'Looks like this policy' } : { key: 'other', label: 'Other Costs lines' },
+    searchText: line.provider ?? undefined,
+  }));
 }

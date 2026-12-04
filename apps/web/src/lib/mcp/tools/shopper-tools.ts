@@ -14,7 +14,7 @@ import {
 } from "@homeup/core";
 import { hasOfferSources, scoutBrain, startScoutRun } from "@/lib/shopper/scout";
 import { readThread } from "@/lib/shopper/scout-thread";
-import { basic, fail, ISO_DATE, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext, type Row } from "../tool-kit";
+import { basic, fail, ISO_DATE, ok, toolRegistrar, USER_IDS, type HouseholdTool, type HouseholdToolContext, type Row } from "../tool-kit";
 import { canSee } from "../tool-data";
 
 // Shopper: the watchlist and Scout. A watch or search kept from this person
@@ -69,7 +69,7 @@ export function shopperTools(ctx: HouseholdToolContext): HouseholdTool[] {
         need_by: ISO_DATE.optional(),
         notes: z.string().max(1000).optional(),
         status: z.enum(["watching", "idea"]).optional(),
-        keep_from_user_ids: z.array(z.string()).max(20).optional(),
+        keep_from_user_ids: USER_IDS.optional(),
       },
     },
     async ({ title, query, target_cents, budget_cents, need_by, notes, status, keep_from_user_ids }) => {
@@ -146,7 +146,7 @@ export function shopperTools(ctx: HouseholdToolContext): HouseholdTool[] {
           .regex(/^\d{4}-\d{2}-\d{2}$/)
           .optional(),
         where: z.array(z.enum(["nearby", "online", "secondhand"])).optional(),
-        keep_from_user_ids: z.array(z.string()).max(20).optional(),
+        keep_from_user_ids: USER_IDS.optional(),
       },
     },
     async ({ text, budget_max, budget_min, need_by, where, keep_from_user_ids }) => {

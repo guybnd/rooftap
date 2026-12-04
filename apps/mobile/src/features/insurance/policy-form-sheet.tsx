@@ -96,6 +96,31 @@ export function PolicyFormSheet({
     return [...new Set([home, picked, ...found].filter(Boolean))];
   }, [allCountries, countryQuery, home, picked]);
 
+  // Already in Costs? The likely matches, the picked line, then up to six
+  // lines matching what is typed.
+  const [lineQuery, setLineQuery] = React.useState('');
+  const adoptMatch = f.adoptable.some((a) => a.match);
+  const lineChips = React.useMemo(() => {
+    const q = lineQuery.trim().toLowerCase();
+    const found = q ? f.adoptable.filter((a) => `${a.line.name} ${a.line.provider ?? ''}`.toLowerCase().includes(q)).slice(0, 6) : [];
+    const keep = f.adoptable.filter((a) => a.match || a.line.id === f.adoptId);
+    return [...new Map([...keep, ...found].map((a) => [a.line.id, a])).values()];
+  }, [f.adoptable, f.adoptId, lineQuery]);
+  const adoptField =
+    f.canAdopt && f.adoptable.length > 0 ? (
+      <FieldRow label="Already in Costs?" hint={f.adoptId ? 'This policy keeps that line’s price in step and leaves its name and payments as they are' : 'Pick the line if Costs already has this premium'}>
+        <View className="gap-2">
+          <View className="flex-row flex-wrap gap-1.5">
+            <Chip label="No, add a new line" selected={!f.adoptId} onPress={() => f.setAdoptId('')} />
+            {lineChips.map((a) => (
+              <Chip key={a.line.id} label={a.line.name} selected={f.adoptId === a.line.id} onPress={() => f.setAdoptId(a.line.id)} />
+            ))}
+          </View>
+          <Input value={lineQuery} onChangeText={setLineQuery} placeholder="Search Costs lines" accessibilityLabel="Search Costs lines" />
+        </View>
+      </FieldRow>
+    ) : null;
+
   const submit = () => {
     if (f.submit()) onOpenChange(false);
   };
@@ -118,7 +143,7 @@ export function PolicyFormSheet({
           : undefined
       }
       deleteLabel="Remove policy"
-      deleteConfirmMessage="Its Costs line stops counting and its reminder goes."
+      deleteConfirmMessage={policy?.cost_item_adopted ? 'Its reminder goes. Its Costs line stays: archive it in Costs if you stopped paying.' : 'Its Costs line stops counting and its reminder goes.'}
     >
       <FormSection>
         <FieldRow label="Cover">
@@ -170,6 +195,7 @@ export function PolicyFormSheet({
             <Input keyboardType="decimal-pad" value={f.costsAmount} onChangeText={f.setCostsAmount} placeholder="Optional" className="tabular-nums" />
           </FieldRow>
         )}
+        {adoptMatch && adoptField}
         <FieldRow label="Renews on" hint={f.hint ?? undefined}>
           <DateScrollField value={f.renewsOn} onChange={f.setRenewsOn} emptyLabel="No renewal date. Spin to set one" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 3} />
         </FieldRow>
@@ -226,7 +252,8 @@ export function PolicyFormSheet({
               )}
             </>
           )}
-          {costs && (
+          {!adoptMatch && adoptField}
+          {costs && !f.adoptId && (
             <View className="flex-row items-center gap-3">
               <Text className="min-w-0 flex-1 text-sm text-foreground">Count the premium in Costs</Text>
               <Switch checked={f.inCosts} onChange={f.setInCosts} label="Count the premium in Costs" />

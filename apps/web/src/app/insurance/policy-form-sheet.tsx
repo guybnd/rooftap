@@ -8,6 +8,7 @@
 import { useMemo } from 'react';
 import { Shield } from 'lucide-react';
 import {
+  adoptOptions,
   countryName,
   currencySymbol,
   personFirstName,
@@ -77,6 +78,27 @@ export function PolicyFormSheet({
     [groupMembers, memberProfiles],
   );
   const extended = api.extended;
+  const adoptChoices = useMemo(() => adoptOptions(f.adoptable, api.home), [f.adoptable, api.home]);
+  const adoptMatch = f.adoptable.some((a) => a.match);
+  // Already in Costs? Taking over that line stops a second line fighting over the same payments.
+  const adoptField =
+    f.canAdopt && adoptChoices.length > 0 ? (
+      <FieldRow label="Already in Costs?" hint={f.adoptId ? 'This policy keeps that line’s price in step and leaves its name and payments as they are' : 'Pick the line if Costs already has this premium'}>
+        <SearchablePicker
+          options={adoptChoices}
+          value={f.adoptId || null}
+          onChange={f.setAdoptId}
+          placeholder="No, add a new line"
+          searchPlaceholder="Search Costs lines"
+          ariaLabel="Already in Costs"
+        />
+        {f.adoptId && (
+          <button type="button" onClick={() => f.setAdoptId('')} className="mt-1 text-sm text-primary hover:underline">
+            Add a new line instead
+          </button>
+        )}
+      </FieldRow>
+    ) : null;
   const home = (region ?? '').toUpperCase();
 
   const submit = () => {
@@ -101,7 +123,7 @@ export function PolicyFormSheet({
           : undefined
       }
       deleteLabel="Remove policy"
-      deleteConfirmMessage="Its Costs line stops counting and its reminder goes."
+      deleteConfirmMessage={policy?.cost_item_adopted ? 'Its reminder goes. Its Costs line stays: archive it in Costs if you stopped paying.' : 'Its Costs line stops counting and its reminder goes.'}
     >
       <FormSection>
         <FieldRow label="Cover">
@@ -159,6 +181,7 @@ export function PolicyFormSheet({
             <Input id="policy-costs" inputMode="decimal" value={f.costsAmount} onChange={(e) => f.setCostsAmount(e.target.value)} placeholder="Optional" className="tabular-nums" />
           </FieldRow>
         )}
+        {adoptMatch && adoptField}
         <FieldRow label="Renews on" htmlFor="policy-renews" hint={f.hint ?? undefined}>
           <Input id="policy-renews" type="date" value={f.renewsOn} onChange={(e) => f.setRenewsOn(e.target.value)} />
         </FieldRow>
@@ -210,7 +233,8 @@ export function PolicyFormSheet({
               )}
             </>
           )}
-          {costs && (
+          {!adoptMatch && adoptField}
+          {costs && !f.adoptId && (
             <div className="flex items-center gap-3">
               <span className="min-w-0 flex-1 text-sm text-foreground">Count the premium in Costs</span>
               <Switch checked={f.inCosts} onChange={f.setInCosts} label="Count the premium in Costs" />

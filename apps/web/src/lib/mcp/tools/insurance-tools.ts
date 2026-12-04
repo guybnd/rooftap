@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   activePolicies,
+  adoptableCostLines,
   bestQuote,
   cancelledPolicies,
   currencyForPolicyCountry,
@@ -20,9 +21,10 @@ import {
   INSURANCE_KINDS,
   INSURANCE_PERIODS,
   type InsuranceKind,
+  type CostItem,
   type InsurancePolicy,
 } from "@homeup/core";
-import { compact, fail, ISO_DATE, names, notAllMembers, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { compact, fail, ISO_DATE, names, notAllMembers, ok, personToday, toolRegistrar, USER_IDS, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 
 // Insurance: the household's policies (.docs/modules.md section 14). db
 // applies insurance_policies' rule ("Just me" policies are only for the
@@ -71,7 +73,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       currency: p.currency,
       premium: premiumLabel(p, home),
       premium_cents: p.premium_cents,
-      premium_period: p.premium_period,
+      premium_period: p.premium_cents ? p.premium_period : undefined,
       renewal_premium_cents: p.renewal_premium_cents,
       renewal_change: renewalChange(p, home)?.text ?? null,
       excess_cents: p.excess_cents,
@@ -84,6 +86,8 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       claims_phone: p.claims_phone,
       document_url: p.document_url,
       in_costs: p.in_costs || undefined,
+      cost_item_id: p.cost_item_id,
+      costs_line_adopted: p.cost_item_adopted || undefined,
       costs_cents: p.costs_cents,
       just_me: p.private || undefined,
       best_quote: bestQuote(p),
@@ -94,7 +98,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_insurance_policies",
     {
       description:
-        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, status (active unless shown: to_check, cancelling), country and currency when not the household's, provider, policy number, premium in its own currency, excess, start and renewal dates, who it covers, who requires it, claims phone and any quotes logged. cancelled lists past policies. year_totals gives a year of premiums per currency: never add or convert across currencies. Also covers the household might be missing (gaps), and, with policy_id, what to check before renewing and the places to compare in the policy's country (none where Rooftap knows none). Suggestions are general information, not financial advice: say so.",
+        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, status (active unless shown: to_check, cancelling), country and currency when not the household's, provider, policy number, premium in its own currency, excess, start and renewal dates, who it covers, who requires it, claims phone and any quotes logged. cancelled lists past policies. year_totals gives a year of premiums per currency: never add or convert across currencies. Also covers the household might be missing (gaps), and, with policy_id, what to check before renewing, the Costs lines it could take over when it has none (adoptable_cost_lines, likely matches first), and the places to compare in the policy's country (none where Rooftap knows none). Suggestions are general information, not financial advice: say so.",
       inputSchema: { policy_id: z.string().optional() },
     },
     async ({ policy_id }) => {
@@ -114,6 +118,11 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
           ...(one
             ? {
                 before_renewing: renewalChecks(one, home),
+                adoptable_cost_lines: one.cost_item_id
+                  ? undefined
+                  : adoptableCostLines(one, await db.rows<CostItem>("cost_items"), rows)
+                      .slice(0, 10)
+                      .map(({ line, match }) => compact({ id: line.id, name: line.name, provider: line.provider, amount_cents: line.amount, cadence: line.cadence, looks_like_this_policy: match || undefined })),
                 compare: compareSites(one.kind, one.country ?? reg).map((s) => ({ name: s.name, url: s.url, about: s.about })),
                 note: INSURANCE_ADVICE_NOTE,
               }
@@ -134,7 +143,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     premium_cents: CENTS.nullable().optional(),
     premium_period: PERIOD.optional(),
     costs_cents: CENTS.nullable().optional().describe("For a policy in another currency: what leaves the household's account each period, in the household's currency. Only this reaches Costs."),
-    covered_user_ids: z.array(z.string()).max(20).optional().describe("Household member user ids the policy covers."),
+    covered_user_ids: USER_IDS.optional().describe("Household member user ids the policy covers, as a list."),
     covered_other: z.string().max(120).nullable().optional().describe("Anyone else it covers."),
     starts_on: ISO_DATE.nullable().optional(),
     required_by: z.string().max(120).nullable().optional().describe("Who requires the cover, for example the bank."),
@@ -146,10 +155,34 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     in_costs: z.boolean().optional(),
     remind_days_before: z.number().int().min(0).max(120).optional(),
     notes: z.string().max(2000).nullable().optional(),
+    cost_item_id: z
+      .string()
+      .optional()
+      .describe(
+        "Take over a Costs line the household already has (id from get_insurance_policies' adoptable_cost_lines or the Costs tools), instead of making a new one. Use it when Costs already has this premium, for example a line made from the bank payments: a second line would count it twice. The policy keeps that line's price in step but leaves its name and payments alone, and cancelling or removing the policy leaves the line as it is.",
+      ),
   };
   type Fields = { [K in keyof typeof fields]?: z.infer<(typeof fields)[K]> };
   let homeRegion: string | undefined;
   let homeCurrency = "";
+  /** Checks a Costs line a policy wants to take over; the error, or null when it can. */
+  const adoptProblem = async (lineId: string, policyId: string | null): Promise<string | null> => {
+    const line = await db.row<CostItem>("cost_items", lineId);
+    if (!line || line.deleted) return "Costs line not found";
+    if (line.archived) return "That Costs line is archived. Restore it in Costs first";
+    const rows = await db.rows<InsurancePolicy>("insurance_policies");
+    if (rows.some((p) => !p.deleted && p.id !== policyId && p.cost_item_id === lineId)) return "Another policy already uses that Costs line";
+    return null;
+  };
+  /** Stops an adopted line counting, when the person asks: the policy never archives one by itself. */
+  const archiveAdopted = async (p: InsurancePolicy) => {
+    if (p.cost_item_adopted && p.cost_item_id) await db.update("cost_items", p.cost_item_id, { archived: true });
+  };
+  const ARCHIVE_LINE = z
+    .boolean()
+    .optional()
+    .describe("With status cancelled or action remove, on a policy that took over an existing Costs line: also archive that line. Ask the person first.");
+
   const clean = (args: Fields): Partial<InsurancePolicy> => {
     const out: Partial<InsurancePolicy> = {};
     for (const [k, v] of Object.entries(args)) {
@@ -157,6 +190,10 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       (out as Record<string, unknown>)[k] = typeof v === "string" ? v.trim() || null : v;
     }
     if (out.title === null) delete out.title;
+    if (out.cost_item_id) {
+      out.cost_item_adopted = true;
+      out.in_costs = true;
+    } else delete out.cost_item_id;
     if (out.country !== undefined) {
       const home = (homeRegion ?? "").toUpperCase();
       const code = out.country ? out.country.toUpperCase() : null;
@@ -177,6 +214,10 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     },
     async (args) => {
       if (await notAllMembers(db, args.covered_user_ids)) return fail("covered_user_ids must be household members");
+      if (args.cost_item_id) {
+        const problem = await adoptProblem(args.cost_item_id, null);
+        if (problem) return fail(problem);
+      }
       ({ region: homeRegion, home: homeCurrency } = await household());
       const rows = await db.rows<InsurancePolicy>("insurance_policies");
       const base = buildPolicy({ id: crypto.randomUUID(), groupId, kind: args.kind, title: args.title, createdBy: userId, inCosts: true, remind: true });
@@ -199,20 +240,28 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     {
       description:
         "Insurance: change a policy (id from get_insurance_policies), including a cancelled one. action renew moves the renewal date on a year and makes the renewal price the premium (the Costs line takes the new price from the old renewal date); action remove deletes it. To cancel, set status cancelled: it stays as history. Otherwise pass the fields to change; money is in cents of the policy's currency.",
-      inputSchema: { policy_id: z.string(), action: z.enum(["renew", "remove"]).optional(), ...fields },
+      inputSchema: { policy_id: z.string(), action: z.enum(["renew", "remove"]).optional(), ...fields, archive_cost_line: ARCHIVE_LINE },
     },
-    async ({ policy_id, action, ...rest }) => {
+    async ({ policy_id, action, archive_cost_line, ...rest }) => {
       const [p, today] = await Promise.all([findPolicy(policy_id), personToday(admin, userId)]);
       if (!p) return fail("Policy not found");
       if (await notAllMembers(db, rest.covered_user_ids)) return fail("covered_user_ids must be household members");
+      if (rest.cost_item_id && rest.cost_item_id !== p.cost_item_id) {
+        if (p.cost_item_id) return fail("This policy already has its own Costs line");
+        const problem = await adoptProblem(rest.cost_item_id, p.id);
+        if (problem) return fail(problem);
+      }
+      if (rest.cost_item_id === p.cost_item_id) delete rest.cost_item_id;
       ({ region: homeRegion, home: homeCurrency } = await household());
       if (action === "remove") {
         await db.remove("insurance_policies", p.id);
+        if (archive_cost_line) await archiveAdopted(p);
         return ok({ ok: true, id: p.id, removed: true });
       }
       const patch = { ...(action === "renew" ? renewalPatch(p, today) : {}), ...clean(rest) };
       if (Object.keys(patch).length === 0) return fail("Nothing to change.");
       await db.update("insurance_policies", p.id, patch);
+      if (archive_cost_line && patch.status === "cancelled") await archiveAdopted(p);
       return ok(compact({ ok: true, id: p.id, title: patch.title ?? p.title, renews_on: patch.renews_on ?? p.renews_on, premium_cents: patch.premium_cents ?? p.premium_cents }));
     },
     null,

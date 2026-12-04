@@ -5,7 +5,7 @@
 // make. Screens call this and render; they hold no data logic.
 
 import { useCallback, useMemo } from 'react';
-import { insurancePolicies$ } from '../../data/stores';
+import { costItems$, insurancePolicies$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
 import { useRows } from '../../data/use-rows';
@@ -18,13 +18,14 @@ import {
   cancelledPolicies,
   insuranceYearTotals,
   yearTotalsLabel,
+  ADOPT_POLICY_FIELDS,
   EXTENDED_POLICY_FIELDS,
+  adoptableCostLines,
   buildSkippedCover,
   coverGaps,
   gapsRow,
   insuranceLede,
   insuranceYearTotal,
-  nextRenewal,
   renewalCard,
   renewalPatch,
   renewalRibbon,
@@ -52,16 +53,20 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
   const extended = useModules().server('insurance.two-countries');
   // The household's currency: a policy with no currency of its own is in it.
   const home = useHouseholdCurrency();
+  // A policy can take over a Costs line the household already has (20261204080000).
+  const canAdopt = useModules().server('insurance.adopt-cost-line');
+  const costsOn = useModules().feature('insurance.costs');
+  const costLines$ = costItems$(costsOn && canAdopt ? groupId : undefined);
+  const costLines = useRows(costLines$);
 
   const view = useMemo(() => {
     const live = activePolicies(rows);
     const card = renewalCard(rows, home, today);
-    const next = nextRenewal(rows, today);
     const gaps = coverGaps(rows, region ?? undefined);
     return {
       policies: sortPolicies(live),
-      /** The list under the Now card: every policy but the one on it. */
-      rest: sortPolicies(live).filter((p) => p.id !== next?.id),
+      /** Every held policy, the one on the Now card too: a line that counts in the totals is never hidden. */
+      rest: sortPolicies(live),
       lede: insuranceLede(rows, home, today),
       card,
       ribbon: renewalRibbon(rows, home, today),
@@ -88,9 +93,10 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
         if (row.status !== 'skipped') row.status = 'active';
         if (row.premium_period !== 'month') row.premium_period = 'year';
       }
+      if (!canAdopt) for (const k of ADOPT_POLICY_FIELDS) delete row[k];
       helpers.writeRow(row as InsurancePolicy);
     },
-    [groupId, helpers, extended],
+    [groupId, helpers, extended, canAdopt],
   );
 
   /** Moves a policy to a review answer: active, to check, cancelling or cancelled. */
@@ -135,9 +141,15 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
     [helpers],
   );
 
+  /** Costs lines this policy could take over, likely matches first. Empty when Costs is off or the server predates it. */
+  const adoptable = useCallback(
+    (policy: Pick<InsurancePolicy, 'id' | 'provider' | 'title'>) => (costsOn && canAdopt ? adoptableCostLines(policy, costLines, rows) : []),
+    [costsOn, canAdopt, costLines, rows],
+  );
+
   const byId = useCallback((id: string | null | undefined) => (id ? rows.find((p) => p.id === id) ?? null : null), [rows]);
 
-  return { loaded, rows, extended, home, ...view, byId, save, patch, renew, setStatus, remove, skip, unskip, logQuote, removeQuote };
+  return { loaded, rows, extended, home, canAdopt: costsOn && canAdopt, ...view, adoptable, byId, save, patch, renew, setStatus, remove, skip, unskip, logQuote, removeQuote };
 }
 
 export type InsuranceApi = ReturnType<typeof useInsurance>;
