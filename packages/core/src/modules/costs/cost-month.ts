@@ -132,6 +132,8 @@ export interface CostMonth {
   categories: CostMonthCategory[];
   /** Money in, as its own category. Null when there's none. */
   income: CostMonthCategory | null;
+  /** A month before the payments the ledger covers: it holds only lines added by hand, so it is no guide to a usual month. */
+  beforeLedger?: boolean;
 }
 
 export interface CostMonthInput {
@@ -302,7 +304,8 @@ export function costMonth(input: CostMonthInput): CostMonth {
     if (regular > 0) incomeExpectedCents = (incomeExpectedCents ?? 0) + regular;
   }
 
-  return { month, when, paidCents, toComeCents, expectedCents: paidCents + toComeCents, incomeCents, incomeExpectedCents, categories, income };
+  const beforeLedger = ledger.length > 0 && !!input.since && month < input.since;
+  return { month, when, paidCents, toComeCents, expectedCents: paidCents + toComeCents, incomeCents, incomeExpectedCents, categories, income, ...(beforeLedger ? { beforeLedger } : {}) };
 }
 
 /** The finished months an average looks at, latest first, with their weights. */

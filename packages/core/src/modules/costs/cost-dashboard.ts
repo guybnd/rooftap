@@ -18,15 +18,18 @@ function median(values: number[]): number | null {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 }
 
-/** The finished months before `month`, newest last, at most 12. */
+/** The finished months before `month`, newest last, at most 12. Months before the bank's payments start hold only hand-added lines, so they are left out. */
 function pastMonths(months: readonly CostMonth[], month: string): CostMonth[] {
-  return months.filter((m) => m.when === 'past' && m.month < month && m.expectedCents > 0).slice(-12);
+  return months.filter((m) => m.when === 'past' && !m.beforeLedger && m.month < month && m.expectedCents > 0).slice(-12);
 }
+
+/** A usual month under this is too small to compare against: a $1 usual makes $229 read as +22756%. */
+export const CATEGORY_USUAL_MIN_CENTS = 2000;
 
 export interface CategoryTrend {
   /** The usual month for this category: the median of the finished months it had money in. */
   usualCents: number | null;
-  /** This month (paid and to come) against usual, as a whole percent. Null with under 3 months to compare. */
+  /** This month (paid and to come) against usual, as a whole percent. Null with under 3 months to compare, or a usual month under CATEGORY_USUAL_MIN_CENTS. */
   changePercent: number | null;
   /** Up to 12 months, oldest first, ending with the picked month. */
   series: number[];
@@ -46,7 +49,7 @@ export function categoryTrends(months: readonly CostMonth[], month: CostMonth): 
     const now = here ? here.paidCents + here.toComeCents : 0;
     const withMoney = per.filter((v) => v > 0);
     const usual = median(withMoney);
-    const enough = withMoney.length >= 3 && usual != null && usual > 0;
+    const enough = withMoney.length >= 3 && usual != null && usual >= CATEGORY_USUAL_MIN_CENTS;
     out.set(key, {
       usualCents: usual,
       changePercent: enough ? Math.round(((now - usual!) / usual!) * 100) : null,
@@ -102,8 +105,9 @@ export function costKpis(input: { months: readonly CostMonth[]; month: CostMonth
   };
 }
 
-/** "+18%", "-10%", "0%". */
+/** "+18%", "-10%", "0%"; three times usual or more reads "3x". */
 export function changeLabel(percent: number): string {
+  if (percent >= 200) return `${Math.round(percent / 100 + 1)}x`;
   return `${percent > 0 ? '+' : ''}${percent}%`;
 }
 

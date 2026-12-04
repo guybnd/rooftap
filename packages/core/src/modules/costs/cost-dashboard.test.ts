@@ -45,8 +45,25 @@ describe('cost dashboard', () => {
     expect(costKpis({ months, month: current, items: [sub], goalCents: null }).subscriptionsYearCents).toBe(20388);
   });
 
+  it('leaves out months before the bank payments start', () => {
+    // Five early months hold only a $1 line added by hand; the bank's months hold the real subscriptions.
+    const early = ['2026-03', '2026-04', '2026-05', '2026-06', '2026-07'].map((k) => ({ ...m(k, 'past', [cat('subscription', 100)]), beforeLedger: true }));
+    const bank = ['2026-08', '2026-09', '2026-10', '2026-11'].map((k) => m(k, 'past', [cat('subscription', 27000)]));
+    const now = m('2026-12', 'current', [cat('subscription', 6600, 16300)]);
+    const t = categoryTrends([...early, ...bank, now], now).get('subscription')!;
+    expect(t.usualCents).toBe(27000);
+    expect(t.changePercent).toBe(-15);
+  });
+
+  it('calls no change against a usual month under $20', () => {
+    const tiny = ['2026-08', '2026-09', '2026-10'].map((k) => m(k, 'past', [cat('subscription', 100)]));
+    const now = m('2026-11', 'current', [cat('subscription', 22900)]);
+    expect(categoryTrends([...tiny, now], now).get('subscription')?.changePercent).toBeNull();
+  });
+
   it('labels a change', () => {
     expect(changeLabel(18)).toBe('+18%');
     expect(changeLabel(-10)).toBe('-10%');
+    expect(changeLabel(250)).toBe('4x');
   });
 });
