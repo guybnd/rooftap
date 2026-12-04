@@ -10,18 +10,20 @@ import { useCallback, useState } from 'react';
 export const THREAD_WINDOW = 16;
 
 /**
- * The first message on show: the latest `shown`, and never past the helper's
- * brief slot, so the brief and what was asked after it always show.
+ * The first message on show: the latest `shown`. A helper chat back after a
+ * quiet spell (a brief slot) opens on today's brief instead: the brief and
+ * what was asked after it always show, and older answers (last month's
+ * Catch me up) wait behind Show earlier until asked for.
  */
-export function threadWindowStart(length: number, shown: number, briefSlot: number | null): number {
-  const start = Math.max(0, length - shown);
-  return briefSlot == null ? start : Math.min(start, briefSlot);
+export function threadWindowStart(length: number, shown: number, briefSlot: number | null, step = THREAD_WINDOW): number {
+  if (briefSlot == null) return Math.max(0, length - shown);
+  return Math.max(0, Math.min(briefSlot, length) - (shown - step));
 }
 
 /** The chat's window of messages: where it starts, and the way to show older ones. */
 export function useThreadWindow(length: number, briefSlot: number | null, step = THREAD_WINDOW) {
   const [shown, setShown] = useState(step);
-  const start = threadWindowStart(length, shown, briefSlot);
+  const start = threadWindowStart(length, shown, briefSlot, step);
   const showEarlier = useCallback(() => setShown((n) => n + step * 2), [step]);
   return { start, showEarlier };
 }
