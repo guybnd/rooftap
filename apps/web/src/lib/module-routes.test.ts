@@ -38,6 +38,8 @@ const EXPECTED: Record<string, string | null> = {
   join: null,
   // the public account deletion page (Play Store)
   "delete-account": null,
+  // the Play closed test sign-up page (tester QR code)
+  testers: null,
   callback: null,
   "calendar-callback": null,
   // MCP sign-in: OAuth discovery and the consent page (lib/mcp-oauth.ts)

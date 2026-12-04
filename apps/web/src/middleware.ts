@@ -37,6 +37,8 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/logout") ||
     request.nextUrl.pathname.startsWith("/privacy") ||
     request.nextUrl.pathname.startsWith("/terms") ||
+    // The Play closed test sign-up page that the tester QR code opens.
+    request.nextUrl.pathname.startsWith("/testers") ||
     // Account basics: sign up, reset a password, the Play Store's deletion
     // page, and household invite links, which work before an account exists.
     request.nextUrl.pathname.startsWith("/signup") ||

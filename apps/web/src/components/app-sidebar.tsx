@@ -224,6 +224,8 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/oauth/") ||
     // Account screens that work signed out (sign up, reset, invites, deletion).
     ["/signup", "/forgot-password", "/reset-password", "/delete-account"].includes(pathname) ||
+    // Public pages with their own header: legal pages, self-host, the tester sign-up.
+    ["/privacy", "/terms", "/self-host", "/testers"].includes(pathname) ||
     pathname.startsWith("/join/");
   if (isAuthPage) return <>{children}</>;
 
