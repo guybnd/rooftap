@@ -31,6 +31,7 @@ import {
   INSURANCE_ADVICE_NOTE,
   type InsuranceApi,
   type InsurancePolicy,
+  quotePricePlaceholder,
 } from '@homeup/core';
 
 export function RenewalSheet({
@@ -162,7 +163,7 @@ export function RenewalSheet({
               <Input value={quoteFrom} onChangeText={setQuoteFrom} placeholder="Insurer" accessibilityLabel="Quote from" maxLength={120} />
             </View>
             <View className="w-24">
-              <Input keyboardType="decimal-pad" value={quotePrice} onChangeText={setQuotePrice} placeholder="Price" accessibilityLabel="Quote price" className="tabular-nums" />
+              <Input keyboardType="decimal-pad" value={quotePrice} onChangeText={setQuotePrice} placeholder={quotePricePlaceholder(policy)} accessibilityLabel="Quote price" className="tabular-nums" />
             </View>
             <Button variant="secondary" onPress={addQuote} disabled={!quoteFrom.trim() || parseMoneyInput(quotePrice) == null}>
               <Text className="text-sm font-medium text-secondary-foreground">Add</Text>

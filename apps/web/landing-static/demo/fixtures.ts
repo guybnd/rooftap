@@ -1369,11 +1369,16 @@ export const binPlans: BinPlan[] = [
 const care = (id: string, suggestion_id: string | null, title: string, area: CareJob["area"], room: string | null, every_n: number, every_unit: CareJob["every_unit"], next_due: string | null, extra: Partial<CareJob> = {}): CareJob => ({
   ...base, ...who, id, title, area, room, suggestion_id, state: "active", every_n, every_unit, season_month: null, next_due, last_done: null, assigned_to: null, remind: true, remind_days_before: 3, notes: null, done_log: [], ...extra,
 });
+/** A done log: each entry n days ago by who, against a due date `late` days before it. */
+const done = (...entries: [number, string, number][]): Pick<CareJob, "done_log" | "last_done"> => {
+  const log = entries.map(([ago, by, late]) => ({ on: day(-ago), by, prev_due: day(-ago - late) }));
+  return { done_log: log, last_done: log.at(-1)?.on ?? null };
+};
 export const careJobs: CareJob[] = [
-  care("cj-smoke", "smoke-alarm-test", "Test smoke alarms", "safety", "Whole house", 6, "month", day(-2), { assigned_to: NOA }),
-  care("cj-aircon", "aircon-filter", "Clean aircon filters", "climate", "Living", 3, "month", day(4)),
-  care("cj-gutters", "gutters", "Clear the gutters", "outside", "Roof", 6, "month", day(19), { assigned_to: AVA }),
-  care("cj-dishwasher", null, "Clean the dishwasher filter", "kitchen", "Kitchen", 1, "month", day(9)),
+  care("cj-smoke", "smoke-alarm-test", "Test smoke alarms", "safety", "Whole house", 6, "month", day(-2), { assigned_to: NOA, ...done([366, NOA, 0], [184, NOA, 3]) }),
+  care("cj-aircon", "aircon-filter", "Clean aircon filters", "climate", "Living", 3, "month", day(4), done([272, AVA, 0], [180, NOA, 12], [86, AVA, 1])),
+  care("cj-gutters", "gutters", "Clear the gutters", "outside", "Roof", 6, "month", day(19), { assigned_to: AVA, ...done([345, AVA, 2], [162, AVA, 0]) }),
+  care("cj-dishwasher", null, "Clean the dishwasher filter", "kitchen", "Kitchen", 1, "month", day(9), done(...[300, 266, 240, 205, 175, 150, 118, 85, 52, 21].map((ago, i): [number, string, number] => [ago, i % 3 ? NOA : MIA, i % 4 ? 0 : 2]))),
   care("cj-service", "aircon-service", "Service the air conditioner", "climate", "Whole house", 1, "year", day(40)),
 ];
 

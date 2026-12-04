@@ -5,9 +5,9 @@
 // cards get you, ending soon first. Tapping a card opens it ready to scan.
 // Web twin: apps/web/src/app/rewards/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plus, WalletCards, WifiOff } from 'lucide-react-native';
+import { LayoutDashboard, Plus, WalletCards, WifiOff } from 'lucide-react-native';
 import {
   Button,
   EmptyState,
@@ -21,10 +21,19 @@ import {
   SegmentedControl,
   SectionSearchBar,
   Text,
+  useRowMenuSheet,
 } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
+  REWARDS_PANELS,
   REWARDS_TABS,
+  bestCardByShop,
+  rewardsKpis,
+  useModules,
+  useSaveUserSettings,
+  useScreenPanels,
+  walletItemStats,
+  dialog,
   cardFaceColor,
   cardHolderLabel,
   cardTitle,
@@ -44,7 +53,10 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
-import { CardFace, MiniFace } from '@/features/rewards/card-face';
+import { MiniFace } from '@/features/rewards/card-face';
+import { BestCardPanel, RewardsKpiGrid, WalletItem } from '@/features/rewards/wallet-desk';
+import { PanelsSheet } from '@/components/panels-sheet';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { CardSheet } from '@/features/rewards/card-sheet';
 import { CardFormSheet } from '@/features/rewards/card-form-sheet';
 import { SchemeSheet } from '@/features/rewards/scheme-sheet';
@@ -76,7 +88,12 @@ function useSheetState<T>() {
 
 export default function RewardsScreen() {
   const insets = useSafeAreaInsets();
-  const { group, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
+  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
+  const modules = useModules();
+  const [panelsOpen, setPanelsOpen] = React.useState(false);
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
+  const panels = useScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
   const rewards = useRewards(group?.id, currentUserId);
@@ -86,8 +103,14 @@ export default function RewardsScreen() {
   const cardSheet = useSheetState<string>();
   const formSheet = useSheetState<{ id: string | null }>();
   const schemeSheet = useSheetState<string>();
+  const rowMenu = useRowMenuSheet();
 
   const { cards, schemes, partners, perks } = rewards;
+  const kpis = React.useMemo(
+    () => rewardsKpis({ cards, schemes, perks, today, cardName: (c) => cardTitle(c, rewards.schemeOf(c)) }),
+    [cards, schemes, perks, today, rewards],
+  );
+  const bestRows = React.useMemo(() => bestCardByShop({ cards, schemes, partners, perks, today }), [cards, schemes, partners, perks, today]);
 
   if (cacheLoading || (!rewards.loaded && cards.length === 0)) {
     return (
@@ -109,6 +132,14 @@ export default function RewardsScreen() {
   const editStoresFor = (card: LoyaltyCard) => {
     const id = screen.storesSchemeFor(card);
     if (id) schemeSheet.show(id);
+  };
+
+  const openBest = (row: { scheme: RewardScheme | null }) => {
+    if (!row.scheme) return formSheet.show({ id: null });
+    const id = row.scheme.id;
+    const own = wallet.find((c) => c.scheme_id === id && c.created_by === currentUserId) ?? wallet.find((c) => c.scheme_id === id);
+    if (own) cardSheet.show(own.id);
+    else schemeSheet.show(id);
   };
 
   const showMatch = (m: StoreMatch) => {
@@ -133,6 +164,11 @@ export default function RewardsScreen() {
                 <WifiOff size={12} className="shrink-0 text-muted-foreground" />
                 <Text className="text-xs text-muted-foreground">Offline</Text>
               </View>
+            )}
+            {cards.length > 0 && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-9 items-center justify-center rounded-full">
+                <LayoutDashboard size={18} className="text-muted-foreground" />
+              </Pressable>
             )}
             <Button size="sm" onPress={() => formSheet.show({ id: null })}>
               <Plus size={14} className="text-primary-foreground" />
@@ -186,25 +222,57 @@ export default function RewardsScreen() {
                     </>
                   )
                 ) : query.trim().length === 1 ? null : (
-                  <View className="gap-2.5">
-                    {wallet.map((card) => {
-                      const scheme = rewards.schemeOf(card);
-                      const detail = walletCardDetail(card, scheme, partners, today);
-                      return (
-                        <CardFace
-                          key={card.id}
-                          color={cardFaceColor(scheme, card.name)}
-                          title={cardTitle(card, scheme)}
-                          holder={holder(card)}
-                          detail={detail || undefined}
-                          onPress={() => cardSheet.show(card.id)}
-                        />
-                      );
-                    })}
-                    {wallet.length === 0 && (
-                      <Text className="px-1 py-6 text-center text-sm text-muted-foreground">No cards yet. Add one to show it at the till.</Text>
-                    )}
-                  </View>
+                  panels.arranged
+                    .filter((p) => p.shown)
+                    .map((panel) =>
+                      panel.id === 'kpis' ? (
+                        <RewardsKpiGrid key="kpis" kpis={kpis} />
+                      ) : panel.id === 'best' ? (
+                        <BestCardPanel key="best" rows={bestRows} colorOf={(r) => cardFaceColor(r.scheme)} onOpen={openBest} />
+                      ) : (
+                        <View key="wallet" className="gap-2.5">
+                          {wallet.map((card) => {
+                            const scheme = rewards.schemeOf(card);
+                            const detail = walletCardDetail(card, scheme, partners, today);
+                            return (
+                              <WalletItem
+                                key={card.id}
+                                color={cardFaceColor(scheme, card.name)}
+                                title={cardTitle(card, scheme)}
+                                holder={holder(card)}
+                                detail={detail || undefined}
+                                stats={walletItemStats(scheme, partners, perks, today)}
+                                onPress={() => cardSheet.show(card.id)}
+                                onLongPress={() =>
+                                  rowMenu.open({
+                                    title: cardTitle(card, scheme),
+                                    kind: 'Card',
+                                    actions: [
+                                      { id: 'show', label: 'Show card', group: 'open', icon: 'open', run: () => cardSheet.show(card.id) },
+                                      { id: 'edit', label: 'Edit card', group: 'edit', icon: 'edit', run: () => formSheet.show({ id: card.id }) },
+                                      { id: 'stores', label: 'Edit stores and perks', group: 'edit', icon: 'edit', run: () => editStoresFor(card) },
+                                      {
+                                        id: 'delete',
+                                        label: 'Delete',
+                                        group: 'danger',
+                                        icon: 'delete',
+                                        danger: true,
+                                        run: async () => {
+                                          if (await dialog.confirm({ title: 'Delete this card?', destructive: true })) rewards.deleteCard(card.id);
+                                        },
+                                      },
+                                    ],
+                                  })
+                                }
+                              />
+                            );
+                          })}
+                          {wallet.length === 0 && (
+                            <Text className="px-1 py-6 text-center text-sm text-muted-foreground">No cards yet. Add one to show it at the till.</Text>
+                          )}
+                        </View>
+                      ),
+                    )
                 )}
               </>
             )}
@@ -223,6 +291,8 @@ export default function RewardsScreen() {
           </>
         )}
       </ScrollView>
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      {rowMenu.sheet}
 
       {shown && (
         <CardSheet

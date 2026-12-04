@@ -19,6 +19,7 @@ import {
   INSURANCE_ADVICE_NOTE,
   type InsuranceApi,
   type InsurancePolicy,
+  quotePricePlaceholder,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
@@ -178,7 +179,7 @@ export function RenewalSheet({
             }}
           >
             <Input value={quoteFrom} onChange={(e) => setQuoteFrom(e.target.value)} placeholder="Insurer" aria-label="Quote from" maxLength={120} />
-            <Input inputMode="decimal" value={quotePrice} onChange={(e) => setQuotePrice(e.target.value)} placeholder="Price" aria-label="Quote price" className="w-28 shrink-0 tabular-nums" />
+            <Input inputMode="decimal" value={quotePrice} onChange={(e) => setQuotePrice(e.target.value)} placeholder={quotePricePlaceholder(policy)} aria-label="Quote price" className="w-36 shrink-0 tabular-nums" />
             <Button type="submit" variant="secondary" className="h-9 shrink-0" disabled={!quoteFrom.trim() || parseMoneyInput(quotePrice) == null}>
               Add
             </Button>

@@ -6,6 +6,7 @@
 // Every number comes from fields a policy already has. Money never adds
 // across currencies: each total is a list, the household's currency first.
 // Pure helpers, shared by both apps' screens.
+import type { ScreenPanel } from '../../screen-panels';
 import { addDaysISO, todayISO } from '../../date-utils';
 import { formatMoneyIn } from '../../money-formatter';
 import { compareStrings } from '../../sort';
@@ -601,3 +602,13 @@ function daysFromTo(from: string, to: string): number {
 function monthYear(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
+
+/** The Insurance screen's panels in their default order (screen-panels.ts). The policy list is kept: it holds every line the totals count. */
+export const INSURANCE_PANELS: ScreenPanel[] = [
+  { id: 'kpis', label: 'Headline numbers' },
+  { id: 'timeline', label: 'Next 12 months', width: 'half' },
+  { id: 'outgoings', label: 'What leaves each month', width: 'half' },
+  { id: 'map', label: 'Cover map', width: 'half' },
+  { id: 'spend', label: 'Where it goes', width: 'half' },
+  { id: 'policies', label: 'Policies', keep: true },
+];

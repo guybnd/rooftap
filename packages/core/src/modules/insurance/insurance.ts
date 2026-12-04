@@ -79,6 +79,11 @@ export const INSURANCE_PERIODS: readonly { value: InsurancePeriod; perYear: numb
   { value: 'quarter', perYear: 4, phrase: 'a quarter', short: '/qtr', label: 'Quarterly' },
   { value: 'year', perYear: 1, phrase: 'a year', short: '', label: 'Yearly' },
 ];
+/** A quote's price field placeholder, in the policy's own period ("Monthly"), since quotes are read in it. Short, so it fits a narrow field. */
+export function quotePricePlaceholder(p: Pick<InsurancePolicy, 'premium_period'>): string {
+  return periodMeta(p.premium_period).label;
+}
+
 function periodMeta(period: InsurancePeriod) {
   return INSURANCE_PERIODS.find((x) => x.value === period) ?? INSURANCE_PERIODS[4];
 }

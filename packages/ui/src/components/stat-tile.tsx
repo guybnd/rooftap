@@ -1,0 +1,52 @@
+// A dashboard's headline number (Insurance, Costs, Rewards): a small label,
+// the number in tabular figures, an optional unit under it and one muted
+// caption. Status hues colour only the number (Hearth H2). Two to a row by
+// default. Web twin: apps/web/src/components/ui/stat-tile.tsx.
+import * as React from 'react';
+import { View } from 'react-native';
+import { cn } from '../lib/cn';
+import { Text } from './text';
+
+const TABULAR = { fontVariant: ['tabular-nums' as const] };
+
+export function StatTile({
+  label,
+  value,
+  sub,
+  caption,
+  tone,
+  className,
+  children,
+}: {
+  label: string;
+  value: string;
+  /** A unit or second figure set small under the value. */
+  sub?: string | null;
+  caption?: string | null;
+  tone?: 'up' | 'down';
+  className?: string;
+  /** A spark or meter under the caption. */
+  children?: React.ReactNode;
+}) {
+  return (
+    <View className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)}>
+      <Text numberOfLines={1} className="text-xs text-muted-foreground">
+        {label}
+      </Text>
+      <Text numberOfLines={1} className={cn('font-heading text-xl font-semibold', tone === 'up' ? 'text-warning' : tone === 'down' ? 'text-success' : 'text-foreground')} style={TABULAR}>
+        {value}
+      </Text>
+      {sub ? (
+        <Text className="text-xs text-muted-foreground" style={TABULAR}>
+          {sub}
+        </Text>
+      ) : null}
+      {caption ? (
+        <Text numberOfLines={2} className="text-xs text-muted-foreground">
+          {caption}
+        </Text>
+      ) : null}
+      {children}
+    </View>
+  );
+}

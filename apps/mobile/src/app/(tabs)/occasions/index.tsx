@@ -8,7 +8,7 @@ import { HelperButton } from '@/components/helper-button';
 import * as React from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, Gift, Plus, WifiOff } from 'lucide-react-native';
+import { ChevronDown, Gift, LayoutDashboard, Plus, WifiOff } from 'lucide-react-native';
 import {
   Button,
   EmptyState,
@@ -25,7 +25,14 @@ import {
 } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
+  OCCASIONS_PANELS,
   OCCASIONS_PREVIEW,
+  occasionPeople,
+  occasionsKpis,
+  occasionsRibbon,
+  personName,
+  useSaveUserSettings,
+  useScreenPanels,
   confirmRemoveIdea,
   formatMoney,
   giftIdeaRowMenu,
@@ -55,6 +62,9 @@ import { IdeaFormSheet } from '@/features/occasions/idea-form-sheet';
 import { OccasionFormSheet } from '@/features/occasions/occasion-form-sheet';
 import { WishFormSheet } from '@/features/occasions/wish-form-sheet';
 import { FirstSteps } from '@/components/first-steps';
+import { PanelsSheet } from '@/components/panels-sheet';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { OccasionsKpiGrid, OccasionsRibbon, PeopleCards } from '@/features/occasions/occasions-desk';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type Previews = ReturnType<typeof useListPreviews>;
@@ -84,8 +94,14 @@ function useSheetState<T>() {
 
 export default function OccasionsScreen() {
   const insets = useSafeAreaInsets();
-  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
+  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
   const modules = useModules();
+  const [panelsOpen, setPanelsOpen] = React.useState(false);
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
+  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const scrollRef = React.useRef<ScrollView>(null);
+  const listY = React.useRef(0);
   const features = React.useMemo(
     () => ({ costs: modules.feature('occasions.costs'), shopper: modules.feature('occasions.shopper') }),
     [modules],
@@ -99,6 +115,19 @@ export default function OccasionsScreen() {
   const ideaCard = useSheetState<{ id: string }>();
   const rowMenu = useRowMenuSheet();
   const previews = useListPreviews();
+  const kpis = React.useMemo(
+    () => occasionsKpis({ occasions: api.occasions, ideas: api.ideas, wishlist: api.wishlist, me: currentUserId, today }),
+    [api.occasions, api.ideas, api.wishlist, currentUserId, today],
+  );
+  const ribbon = React.useMemo(() => occasionsRibbon(api.occasions, today), [api.occasions, today]);
+  const people = React.useMemo(
+    () => occasionPeople({ occasions: api.occasions, ideas: api.ideas, wishlist: api.wishlist, me: currentUserId, profiles: memberProfiles, today }),
+    [api.occasions, api.ideas, api.wishlist, currentUserId, memberProfiles, today],
+  );
+  const openOccasion = (id: string) => {
+    setFocusId(id);
+    scrollRef.current?.scrollTo({ y: Math.max(0, listY.current - 8), animated: true });
+  };
 
   if (cacheLoading || (!api.loaded && api.occasions.length === 0)) {
     return (
@@ -119,6 +148,7 @@ export default function OccasionsScreen() {
   return (
     <ScreenBackground>
       <ScrollView
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32, gap: 16 }}
       >
@@ -134,6 +164,11 @@ export default function OccasionsScreen() {
               </View>
             )}
             <HelperButton module="occasions" />
+            {!empty && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-9 items-center justify-center rounded-full">
+                <LayoutDashboard size={18} className="text-muted-foreground" />
+              </Pressable>
+            )}
             <Button size="sm" onPress={() => occasionSheet.show({ id: null })}>
               <Plus size={14} className="text-primary-foreground" />
               <Text className="text-sm font-medium text-primary-foreground">Add</Text>
@@ -151,97 +186,116 @@ export default function OccasionsScreen() {
             <FirstSteps moduleId="occasions" add={{ label: 'Add an occasion', onPress: () => occasionSheet.show({ id: null }) }} />
           </EmptyState>
         ) : (
-          <>
-            {focus && (
-              <FocusBlock
-                occasion={focus}
-                api={api}
-                me={currentUserId}
-                profiles={memberProfiles}
-                onEditOccasion={() => occasionSheet.show({ id: focus.id })}
-                onAddIdea={() => ideaSheet.show({ id: null, occasionId: focus.id })}
-                onOpenIdea={(idea) => ideaCard.show({ id: idea.id })}
-                onHoldIdea={(idea) =>
-                  rowMenu.open(
-                    giftIdeaRowMenu(idea, {
-                      onOpen: () => ideaCard.show({ id: idea.id }),
-                      onOpenLink: (url) => void Linking.openURL(url),
-                      onStatus: (status) => setIdeaStatus(api, idea, status),
-                      onEdit: () => ideaSheet.show({ id: idea.id, occasionId: idea.occasion_id }),
-                      onRemove: () => void confirmRemoveIdea(api, idea),
-                    }),
-                  )
-                }
-                previews={previews}
-              />
-            )}
+          panels.arranged
+            .filter((p) => p.shown)
+            .map((panel) =>
+              panel.id === 'kpis' ? (
+                <OccasionsKpiGrid key="kpis" kpis={kpis} nameOf={(o) => personName({ userId: o.person_id, name: o.person_name }, memberProfiles) ?? o.title} />
+              ) : panel.id === 'year' ? (
+                <OccasionsRibbon
+                  key="year"
+                  marks={ribbon.marks}
+                  months={ribbon.months}
+                  labelOf={(m) => personName({ userId: m.occasion.person_id, name: m.occasion.person_name }, memberProfiles) ?? m.occasion.title}
+                  onOpen={(m) => openOccasion(m.occasion.id)}
+                />
+              ) : panel.id === 'people' ? (
+                <PeopleCards key="people" people={people} onOpen={(p) => openOccasion(p.occasion.id)} />
+              ) : (
+                <View key="list" className="gap-4" onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
+                  {focus && (
+                    <FocusBlock
+                      occasion={focus}
+                      api={api}
+                      me={currentUserId}
+                      profiles={memberProfiles}
+                      onEditOccasion={() => occasionSheet.show({ id: focus.id })}
+                      onAddIdea={() => ideaSheet.show({ id: null, occasionId: focus.id })}
+                      onOpenIdea={(idea) => ideaCard.show({ id: idea.id })}
+                      onHoldIdea={(idea) =>
+                        rowMenu.open(
+                          giftIdeaRowMenu(idea, {
+                            onOpen: () => ideaCard.show({ id: idea.id }),
+                            onOpenLink: (url) => void Linking.openURL(url),
+                            onStatus: (status) => setIdeaStatus(api, idea, status),
+                            onEdit: () => ideaSheet.show({ id: idea.id, occasionId: idea.occasion_id }),
+                            onRemove: () => void confirmRemoveIdea(api, idea),
+                          }),
+                        )
+                      }
+                      previews={previews}
+                    />
+                  )}
 
-            {api.occasions.length > 0 && (
-              <View className="gap-1.5">
-                <Text className="px-1 text-micro-label uppercase text-muted-foreground">Occasions</Text>
-                <ListGroup>
-                  {occasionRows.shown.map((o) => (
-                    <ListItem
-                      key={o.id}
-                      onPress={() => setFocusId(o.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: focus?.id === o.id }}
-                      className={focus?.id === o.id ? 'bg-muted/40' : undefined}
-                    >
-                      <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
-                      <ListItemContent>
-                        <ListItemTitle numberOfLines={1}>{occasionTitle(o, currentUserId)}</ListItemTitle>
-                        <ListItemMeta>
-                          <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                            {occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}
-                          </Text>
-                        </ListItemMeta>
-                      </ListItemContent>
-                      <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{occasionWhenLabel(o, today)}</Text>
-                    </ListItem>
+                  {api.occasions.length > 0 && (
+                    <View className="gap-1.5">
+                      <Text className="px-1 text-micro-label uppercase text-muted-foreground">Occasions</Text>
+                      <ListGroup>
+                        {occasionRows.shown.map((o) => (
+                          <ListItem
+                            key={o.id}
+                            onPress={() => setFocusId(o.id)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: focus?.id === o.id }}
+                            className={focus?.id === o.id ? 'bg-muted/40' : undefined}
+                          >
+                            <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
+                            <ListItemContent>
+                              <ListItemTitle numberOfLines={1}>{occasionTitle(o, currentUserId)}</ListItemTitle>
+                              <ListItemMeta>
+                                <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                                  {occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}
+                                </Text>
+                              </ListItemMeta>
+                            </ListItemContent>
+                            <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{occasionWhenLabel(o, today)}</Text>
+                          </ListItem>
+                        ))}
+                        <ShowAllRow rows={occasionRows} onToggle={() => previews.toggle('occasions')} />
+                      </ListGroup>
+                    </View>
+                  )}
+
+                  <View className="gap-1.5">
+                    <View className="flex-row items-baseline justify-between gap-2 px-1">
+                      <Text className="text-micro-label uppercase text-muted-foreground">My wishlist</Text>
+                      <Text className="text-[11px] text-muted-foreground">Everyone can see this</Text>
+                    </View>
+                    <ListGroup>
+                      {mineRows.shown.map((w) => (
+                        <ListItem key={w.id} onPress={() => wishSheet.show({ id: w.id })} accessibilityRole="button">
+                          <ListItemContent>
+                            <ListItemTitle numberOfLines={1}>{w.title}</ListItemTitle>
+                            {!!w.notes && (
+                              <ListItemMeta>
+                                <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                                  {w.notes}
+                                </Text>
+                              </ListItemMeta>
+                            )}
+                          </ListItemContent>
+                          {!!w.price_cents && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(w.price_cents)}</Text>}
+                        </ListItem>
+                      ))}
+                      <ShowAllRow rows={mineRows} onToggle={() => previews.toggle('mine')} />
+                      <ListItem onPress={() => wishSheet.show({ id: null })} accessibilityRole="button">
+                        <Plus size={18} className="shrink-0 text-primary" />
+                        <ListItemContent>
+                          <ListItemTitle className="text-primary">{mine.length ? 'Add to your wishlist' : 'Start your wishlist'}</ListItemTitle>
+                        </ListItemContent>
+                      </ListItem>
+                    </ListGroup>
+                  </View>
+
+                  {othersLists.map(([userId, items]) => (
+                    <OtherWishlist key={userId} userId={userId} items={items} api={api} me={currentUserId} profiles={memberProfiles} previews={previews} />
                   ))}
-                  <ShowAllRow rows={occasionRows} onToggle={() => previews.toggle('occasions')} />
-                </ListGroup>
-              </View>
-            )}
-
-            <View className="gap-1.5">
-              <View className="flex-row items-baseline justify-between gap-2 px-1">
-                <Text className="text-micro-label uppercase text-muted-foreground">My wishlist</Text>
-                <Text className="text-[11px] text-muted-foreground">Everyone can see this</Text>
-              </View>
-              <ListGroup>
-                {mineRows.shown.map((w) => (
-                  <ListItem key={w.id} onPress={() => wishSheet.show({ id: w.id })} accessibilityRole="button">
-                    <ListItemContent>
-                      <ListItemTitle numberOfLines={1}>{w.title}</ListItemTitle>
-                      {!!w.notes && (
-                        <ListItemMeta>
-                          <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                            {w.notes}
-                          </Text>
-                        </ListItemMeta>
-                      )}
-                    </ListItemContent>
-                    {!!w.price_cents && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(w.price_cents)}</Text>}
-                  </ListItem>
-                ))}
-                <ShowAllRow rows={mineRows} onToggle={() => previews.toggle('mine')} />
-                <ListItem onPress={() => wishSheet.show({ id: null })} accessibilityRole="button">
-                  <Plus size={18} className="shrink-0 text-primary" />
-                  <ListItemContent>
-                    <ListItemTitle className="text-primary">{mine.length ? 'Add to your wishlist' : 'Start your wishlist'}</ListItemTitle>
-                  </ListItemContent>
-                </ListItem>
-              </ListGroup>
-            </View>
-
-            {othersLists.map(([userId, items]) => (
-              <OtherWishlist key={userId} userId={userId} items={items} api={api} me={currentUserId} profiles={memberProfiles} previews={previews} />
-            ))}
-          </>
+                </View>
+              ),
+            )
         )}
       </ScrollView>
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
 
       {occasionSheet.value && (
         <OccasionFormSheet

@@ -65,6 +65,7 @@ export * from './components/pop';
 export * from './components/leading-tile';
 export * from './components/grocery-glyph';
 export * from './components/card-code';
+export * from './components/stat-tile';
 export * from './components/hero-lede';
 export * from './components/slide-to-complete';
 export * from './components/now-card';

@@ -22,6 +22,7 @@ import {
   type PolicySortKey,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
+import { StatTile } from '@/components/ui/stat-tile';
 
 function Panel({ title, aside, children, className }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -35,19 +36,6 @@ function Panel({ title, aside, children, className }: { title: string; aside?: R
   );
 }
 
-function Kpi({ label, value, sub, caption, tone, className, children }: { label: string; value: string; sub?: string | null; caption?: ReactNode; tone?: 'up' | 'down'; className?: string; children?: ReactNode }) {
-  return (
-    <div className={cn('rounded-2xl bg-card px-4 py-3', className)}>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn('font-heading text-xl font-semibold tabular-nums', tone === 'up' && 'text-warning', tone === 'down' && 'text-success')}>
-        {value}
-        {sub && <span className="ml-1 text-xs font-medium text-muted-foreground">{sub}</span>}
-      </p>
-      {caption && <p className="text-xs text-muted-foreground">{caption}</p>}
-      {children}
-    </div>
-  );
-}
 
 /** Five headline numbers: per month, price change, worst-case excess, cover, what quotes would save. */
 export function KpiStrip({ api, map }: { api: InsuranceApi; map: CoverMap }) {
@@ -58,26 +46,26 @@ export function KpiStrip({ api, map }: { api: InsuranceApi; map: CoverMap }) {
   const cover = coverSummary(map);
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-      <Kpi label="Per month" value={month ? formatMoneyIn(month.cents, month.currency) : 'None'} sub={moneyList(otherMonth)} caption="on average" />
-      <Kpi
+      <StatTile label="Per month" value={month ? formatMoneyIn(month.cents, month.currency) : 'None'} sub={moneyList(otherMonth)} caption="on average" />
+      <StatTile
         label="Price change"
         value={priceChange ? percentLabel(priceChange.percent) : 'None yet'}
         tone={priceChange && priceChange.percent > 0 ? 'up' : priceChange && priceChange.percent < 0 ? 'down' : undefined}
         caption={priceChange ? `from ${priceChange.letters === 1 ? '1 renewal letter' : `${priceChange.letters} renewal letters`}` : 'add the price from a renewal letter'}
       />
-      <Kpi label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : 'add excesses to see it'} />
-      <Kpi
+      <StatTile label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : 'add excesses to see it'} />
+      <StatTile
         label="Could save"
         value={save ? formatMoneyIn(save.cents, save.currency) : 'None yet'}
         sub={save ? (otherSave.length ? `/yr · ${moneyList(otherSave)}` : '/yr') : null}
         tone={save ? 'down' : undefined}
         caption={cheaperQuotes ? `${cheaperQuotes === 1 ? '1 cheaper quote' : `${cheaperQuotes} cheaper quotes`}` : 'log quotes when you compare'}
       />
-      <Kpi label="Cover" value={cover.value} caption={cover.caption} className="col-span-2 md:col-span-1">
+      <StatTile label="Cover" value={cover.value} caption={cover.caption} className="col-span-2 md:col-span-1">
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={map.total} aria-valuenow={map.filled} aria-label="Cover filled">
           <div className="h-full rounded-full bg-foreground" style={{ width: `${map.total ? (map.filled / map.total) * 100 : 0}%` }} />
         </div>
-      </Kpi>
+      </StatTile>
     </div>
   );
 }

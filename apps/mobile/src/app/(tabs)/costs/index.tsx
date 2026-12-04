@@ -35,6 +35,9 @@ import {
   type UserSettings,
   readRecentSpendPrefs,
   saveUserSettings,
+  COSTS_PANELS,
+  useScreenPanels,
+  type ScreenPanelsPrefs,
   type SubscriptionLine,
   type CostCategory,
   type CostItem,
@@ -138,6 +141,9 @@ function CostsScreenBody() {
   // marks then last until the screen closes.
   const insightsOn = modules.isEnabled('money-insights');
   const canSaveMarks = modules.server('costs.insight-marks');
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = React.useCallback((next: ScreenPanelsPrefs) => void persistSettings({ screen_panels: next }), [persistSettings]);
+  const panels = useScreenPanels('costs', COSTS_PANELS, userSettings?.screen_panels, canSavePanels ? savePanels : null);
   const saveMarks = React.useCallback((marks: CostInsightMarks) => void persistSettings({ money_insight_marks: marks }), [persistSettings]);
   const [insightMarks, updateMarks] = useInsightMarks(userSettings?.money_insight_marks, canSaveMarks ? saveMarks : null);
   // Assistant summaries (money-summary.ts) and recent spending (recent-spend.ts) are set in Costs settings.
@@ -288,6 +294,7 @@ function CostsScreenBody() {
           ) : (
             <CostsOverview
               items={items}
+              panels={panels}
               goalCents={goal}
               onOpenSettings={settings.available ? settings : null}
               onOpenItem={openItem}

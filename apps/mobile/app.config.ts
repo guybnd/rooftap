@@ -169,6 +169,13 @@ const config: ExpoConfig = {
   },
 };
 
+// Google Play refuses an upload whose versionCode is not higher than the last
+// one, so versionCode follows `version`: 1.4.0 -> 10400, 1.4.1 -> 10401,
+// 1.10.0 -> 11000. Raising `version` for a release is enough. versionCode is
+// not native code: changing it needs no runtimeVersion bump.
+const [verMajor, verMinor, verPatch] = config.version!.split('.').map(Number);
+config.android!.versionCode = verMajor * 10000 + verMinor * 100 + verPatch;
+
 // Prebuild writes android/gradle.properties with -Xmx2048m and a 512m
 // metaspace; since the SDK 57 patch bump, expo-updates' KSP step and the
 // release lint pass run out of metaspace on that and kill the Gradle daemon.

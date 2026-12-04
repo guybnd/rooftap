@@ -6,7 +6,10 @@ import styles from "./landing.module.css";
 export type LegalSections = ReadonlyArray<[title: string, paragraphs: readonly string[]]>;
 
 /** Where people send privacy requests and questions about the Terms. */
-export const LEGAL_CONTACT_EMAIL = "CONTACT_EMAIL_TODO";
+export const LEGAL_CONTACT_EMAIL = "rooftap.dev@gmail.com";
+
+/** Who publishes the app. Keep it the same as the developer name on Google Play. */
+export const LEGAL_PUBLISHER = "Rooftap Home";
 
 export function LegalPage({ title, lede, sections, homeHref = "/" }: { title: string; lede: string; sections: LegalSections; homeHref?: string }) {
   return (

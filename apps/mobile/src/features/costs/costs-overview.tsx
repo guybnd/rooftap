@@ -13,7 +13,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { HelperButton } from '@/components/helper-button';
-import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List, type LucideIcon } from 'lucide-react-native';
+import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List, type LucideIcon } from 'lucide-react-native';
 import { BottomSheet, Cheer, CheerGlow, SwipeActions, Text, cn, haptics, toast } from '@homeup/ui';
 import {
   CADENCE_LABEL,
@@ -55,6 +55,10 @@ import {
   useModules,
   type RecentSpendPrefs,
   type SpendingTransaction,
+  categoryTrends,
+  costKpis,
+  type CategoryTrend,
+  type ScreenPanelsApi,
 } from '@homeup/core';
 import { CategoryPickerSheet, type CategoryPick } from './category-picker';
 import { CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
@@ -64,6 +68,8 @@ import { upBankApi } from './up-bank-api';
 import type { CostInsightsCardProps } from './cost-insights';
 import { CostsGlanceCard, latestCategory } from './costs-glance';
 import { GoalStatusLines } from './goal-status';
+import { ChangeChip, CostKpiGrid } from './cost-desk';
+import { PanelsSheet } from '@/components/panels-sheet';
 import { ToSortCard } from './to-sort-card';
 import { useOpenRoute } from '@/lib/tab-routes';
 
@@ -74,6 +80,8 @@ const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 const CHART_HEIGHT = 84;
 
 export interface CostsOverviewProps {
+  /** This person's panels above the categories (screen-panels.ts). */
+  panels: ScreenPanelsApi;
   items: CostItem[];
   /** The monthly goal in cents, null when none is set. */
   goalCents: number | null;
@@ -125,9 +133,12 @@ export function CostsOverview(props: CostsOverviewProps) {
   const [rowSheet, setRowSheet] = React.useState<CostRowSheetState | null>(null);
   const [pick, setPick] = React.useState<CategoryPick | null>(null);
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const [panelsOpen, setPanelsOpen] = React.useState(false);
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
+  const kpis = React.useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
+  const trends = React.useMemo(() => categoryTrends(months, month), [months, month]);
 
 
   // An insight's "Show the category": this month, with that category open.
@@ -266,21 +277,28 @@ export function CostsOverview(props: CostsOverviewProps) {
       ) : (
         <>
         <Hero month={month} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={(k) => { haptics.select(); toggleFocus(k); }} />
-
-        <MonthChart months={months} picked={month.month} goalCents={goalCents} onPick={(k) => { haptics.select(); setPicked(k); }} focus={focus} onClearFocus={() => setFocus(null)} />
-
-        <CostsGlanceCard
-          items={items}
-          goalCents={goalCents}
-          current={month.when === 'current'}
-          recentPrefs={props.recentPrefs}
-          insights={props.insights ?? null}
-          onOpenPayments={() => onOpenPayments?.()}
-          onHoldPayment={quickMove ? pickPayment : null}
-          onSettings={onOpenSettings?.open ?? null}
-          onOpenItem={onOpenItem}
-          onOpenCategory={openCategory}
-        />
+        {props.panels.arranged.filter((p) => p.shown).map((p) => (
+          <React.Fragment key={p.id}>
+            {p.id === 'kpis' ? (
+              month.categories.length > 0 && <CostKpiGrid kpis={kpis} current={month.when === 'current'} />
+            ) : p.id === 'chart' ? (
+              <MonthChart months={months} picked={month.month} goalCents={goalCents} onPick={(k) => { haptics.select(); setPicked(k); }} focus={focus} onClearFocus={() => setFocus(null)} />
+            ) : p.id === 'glance' ? (
+            <CostsGlanceCard
+              items={items}
+              goalCents={goalCents}
+              current={month.when === 'current'}
+              recentPrefs={props.recentPrefs}
+              insights={props.insights ?? null}
+              onOpenPayments={() => onOpenPayments?.()}
+              onHoldPayment={quickMove ? pickPayment : null}
+              onSettings={onOpenSettings?.open ?? null}
+              onOpenItem={onOpenItem}
+              onOpenCategory={openCategory}
+            />
+            ) : null}
+          </React.Fragment>
+        ))}
 
         {quickMove && month.when === 'current' ? (
           <ToSortCard
@@ -314,6 +332,7 @@ export function CostsOverview(props: CostsOverviewProps) {
                   isOpen={!!focus || open.has(c.category ?? 'none')}
                   monthName={name}
                   onToggle={() => toggle(c.category ?? 'none')}
+                  trend={trends.get(costCategoryKey(c.category))}
                   onLongPress={() => categoryMenu(c)}
                   onLine={(l) => (l.kind === 'shop' ? setShop(l) : l.item ? onOpenItem(l.item) : undefined)}
                   onLineLong={(l) => lineMenu(l, c)}
@@ -379,6 +398,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       <CostRowSheet state={rowSheet} choices={choices} onClose={() => setRowSheet(null)} />
       <CategoryPickerSheet pick={pick} choices={choices} onClose={() => setPick(null)} />
 
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={props.panels} />
       <BottomSheet open={moreOpen} onOpenChange={setMoreOpen} className="pb-3">
         <View className="gap-1 px-4 pb-2">
           {canArchive && !month.income ? (
@@ -396,6 +416,7 @@ export function CostsOverview(props: CostsOverviewProps) {
               <MenuRow Icon={Sparkles} label={`Summarise ${name}`} divided={!!onOpenPayments} onPress={() => { setMoreOpen(false); ask(costsSummaryAsk(name)); }} />
             ) : null}
             <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise} onPress={() => { setMoreOpen(false); ask(`Help me make sense of my costs in ${name}.`); }} />
+            <MenuRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." divided onPress={() => { setMoreOpen(false); setPanelsOpen(true); }} />
           </View>
           {onOpenSettings ? (
             <View className="mt-3 rounded-2xl bg-muted/40">
@@ -591,6 +612,7 @@ function CategoryRow({
   awayOf,
   onAdd,
   income,
+  trend,
 }: {
   c: CostMonthCategory;
   divided: boolean;
@@ -608,6 +630,8 @@ function CategoryRow({
   awayOf: (l: CostMonthLine) => 'hide' | 'archive' | null;
   onAdd?: () => void;
   income?: boolean;
+  /** Its usual month and change (cost-dashboard.ts). */
+  trend?: CategoryTrend;
 }) {
   const payments = c.lines.filter((l) => l.kind === 'shop').reduce((s, l) => s + l.count, 0);
   const shops = c.lines.filter((l) => l.kind === 'shop').length;
@@ -639,6 +663,7 @@ function CategoryRow({
             </Text>
           ) : null}
         </View>
+        {trend?.changePercent != null ? <ChangeChip percent={trend.changePercent} /> : null}
         <View className="items-end">
           <Text className={cn('text-sm font-semibold', income ? 'text-success' : 'text-foreground')} style={TABULAR}>
             {income ? '+' : ''}

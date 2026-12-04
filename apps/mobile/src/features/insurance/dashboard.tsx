@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
-import { Text, cn } from '@homeup/ui';
+import { Text, cn, StatTile } from '@homeup/ui';
 import {
   coverSummary,
   formatMoneyIn,
@@ -32,21 +32,6 @@ function Panel({ title, aside, children }: { title: string; aside?: string | nul
   );
 }
 
-function Kpi({ label, value, sub, caption, tone, children }: { label: string; value: string; sub?: string | null; caption?: string | null; tone?: 'up' | 'down'; children?: React.ReactNode }) {
-  return (
-    <View className="min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3">
-      <Text className="text-xs text-muted-foreground">{label}</Text>
-      <Text className={cn('font-heading text-xl font-semibold tabular-nums text-foreground', tone === 'up' && 'text-warning', tone === 'down' && 'text-success')}>{value}</Text>
-      {sub ? <Text className="text-xs tabular-nums text-muted-foreground">{sub}</Text> : null}
-      {caption ? (
-        <Text numberOfLines={2} className="text-xs text-muted-foreground">
-          {caption}
-        </Text>
-      ) : null}
-      {children}
-    </View>
-  );
-}
 
 /** Four headline numbers and the cover meter, two to a row. */
 export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
@@ -57,15 +42,15 @@ export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
   const cover = coverSummary(map);
   return (
     <View className="flex-row flex-wrap gap-3">
-      <Kpi label="Per month" value={month ? formatMoneyIn(month.cents, month.currency) : 'None'} sub={moneyList(otherMonth)} />
-      <Kpi
+      <StatTile label="Per month" value={month ? formatMoneyIn(month.cents, month.currency) : 'None'} sub={moneyList(otherMonth)} />
+      <StatTile
         label="Price change"
         value={priceChange ? percentLabel(priceChange.percent) : 'None yet'}
         tone={priceChange && priceChange.percent > 0 ? 'up' : priceChange && priceChange.percent < 0 ? 'down' : undefined}
         caption={priceChange ? `from ${priceChange.letters === 1 ? '1 renewal letter' : `${priceChange.letters} renewal letters`}` : 'add a renewal letter price'}
       />
-      <Kpi label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : null} />
-      <Kpi
+      <StatTile label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : null} />
+      <StatTile
         label="Could save"
         value={save ? formatMoneyIn(save.cents, save.currency) : 'None yet'}
         sub={otherSave.length ? moneyList(otherSave) : null}
@@ -186,7 +171,8 @@ export function CoverMapCard({ map, onOpen, onAdd }: { map: CoverMap; onOpen: (p
                       className={cn('h-11 flex-1 items-center justify-center rounded-lg px-1', CELL_CLASS[cell.state])}
                     >
                       <Text numberOfLines={1} className={cn('text-[11px] font-semibold text-foreground', cell.state === 'check' && 'text-warning', cell.state === 'ending' && 'text-muted-foreground')}>
-                        {cell.label}
+                        {/* Phone cells are narrow: the insurer's first word ("Bluegum"); the full name is in the label and on the card. */}
+                        {cell.label?.split(/\s+/)[0]}
                       </Text>
                       {cell.state !== 'on' ? <Text className={cn('text-[10px]', cell.state === 'check' ? 'text-warning' : 'text-muted-foreground')}>{cell.state === 'check' ? 'to check' : 'ending'}</Text> : null}
                     </Pressable>

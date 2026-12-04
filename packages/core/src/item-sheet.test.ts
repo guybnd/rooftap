@@ -9,6 +9,7 @@ import {
   itemSheetDrafts,
   itemTitleError,
   personFirstName,
+  distinctFirstNames,
   personInitial,
   timeChoiceLabel,
   timeValueLabel,
@@ -78,6 +79,9 @@ describe('row values', () => {
   it('shortens a name', () => {
     expect(personFirstName('Guy Banda')).toBe('Guy');
     expect(personFirstName('sam@example.com')).toBe('sam');
+  });
+  it('keeps full names where two first names match', () => {
+    expect(distinctFirstNames([{ id: 'a', label: 'Dev Tester' }, { id: 'b', label: 'Dev Partner' }, { id: 'c', label: 'Sam Lee' }]).map((p) => p.name)).toEqual(['Dev Tester', 'Dev Partner', 'Sam']);
   });
   it('makes an initial', () => {
     expect(personInitial(' sam ')).toBe('S');

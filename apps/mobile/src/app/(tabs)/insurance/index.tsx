@@ -6,10 +6,10 @@
 // from core (packages/core/src/modules/insurance/), so this file only binds it.
 // Web twin: apps/web/src/app/insurance/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, CircleAlert, Plus, Shield, WifiOff } from 'lucide-react-native';
+import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield, WifiOff } from 'lucide-react-native';
 import {
   Button,
   EmptyState,
@@ -30,21 +30,26 @@ import {
   useRowMenuSheet,
 } from '@homeup/ui';
 import {
+  INSURANCE_PANELS,
   MOTION_DURATIONS_MS,
   coverMap,
   percentLabel,
   policiesByRelevance,
-  personFirstName,
+  distinctFirstNames,
   policyMeta,
   policyRowMenu,
   premiumShort,
   renewalChange,
   useInsurance,
   useModules,
+  useSaveUserSettings,
+  useScreenPanels,
   type InsuranceKind,
   type InsurancePolicy,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { PanelsSheet } from '@/components/panels-sheet';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { KIND_ICON } from '@/features/insurance/kind-icon';
 import { PolicyFormSheet } from '@/features/insurance/policy-form-sheet';
@@ -77,7 +82,7 @@ function useSheetValue<T>() {
 
 export default function InsuranceScreen() {
   const insets = useSafeAreaInsets();
-  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles } = useDataCache();
+  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings, refresh } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
@@ -86,8 +91,12 @@ export default function InsuranceScreen() {
   const editing = useSheetValue<Editing>();
   const checking = useSheetValue<string>();
   const [gapsOpen, setGapsOpen] = React.useState(false);
+  const [panelsOpen, setPanelsOpen] = React.useState(false);
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
+  const panels = useScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
 
-  const members = React.useMemo(() => groupMembers.map((m) => ({ id: m.user_id, name: personFirstName(memberLabel(m.user_id, memberProfiles)) })), [groupMembers, memberProfiles]);
+  const members = React.useMemo(() => distinctFirstNames(groupMembers.map((m) => ({ id: m.user_id, label: memberLabel(m.user_id, memberProfiles) }))), [groupMembers, memberProfiles]);
   const map = React.useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);
   const nameOf = React.useCallback((id: string) => members.find((m) => m.id === id)?.name ?? 'Someone', [members]);
   // Tapping a policy opens it as an item card; swiping moves through the held policies, most relevant first.
@@ -200,6 +209,30 @@ export default function InsuranceScreen() {
     </ListGroup>
   ) : null;
 
+  const renderPanel = (id: string) => {
+    switch (id) {
+      case 'kpis':
+        return <KpiGrid api={api} map={map} />;
+      case 'timeline':
+        return <TimelineCard api={api} onOpen={openCard} />;
+      case 'outgoings':
+        return <OutgoingsCard api={api} />;
+      case 'map':
+        return (
+          <>
+            <CoverMapCard map={map} onOpen={openCard} onAdd={(kind) => addNew(kind)} />
+            {gapsRow}
+          </>
+        );
+      case 'spend':
+        return <SpendCard api={api} />;
+      case 'policies':
+        return api.rest.length > 0 ? <ListGroup>{api.rest.map(policyRow)}</ListGroup> : null;
+      default:
+        return null;
+    }
+  };
+
   return (
     <ScreenBackground>
       <ScrollView
@@ -216,6 +249,11 @@ export default function InsuranceScreen() {
                 <WifiOff size={12} className="shrink-0 text-muted-foreground" />
                 <Text className="text-xs text-muted-foreground">Offline</Text>
               </View>
+            )}
+            {api.policies.length > 0 && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-9 items-center justify-center rounded-full">
+                <LayoutDashboard size={18} className="text-muted-foreground" />
+              </Pressable>
             )}
             <Button size="sm" onPress={() => addNew()}>
               <Plus size={14} className="text-primary-foreground" />
@@ -238,7 +276,6 @@ export default function InsuranceScreen() {
           </>
         ) : (
           <>
-            <KpiGrid api={api} map={map} />
             {card && (
               <NowCard
                 key={card.policy.id}
@@ -263,12 +300,9 @@ export default function InsuranceScreen() {
                 }
               />
             )}
-            <OutgoingsCard api={api} />
-            <CoverMapCard map={map} onOpen={openCard} onAdd={(kind) => addNew(kind)} />
-            {gapsRow}
-            <TimelineCard api={api} onOpen={openCard} />
-            <SpendCard api={api} />
-            {api.rest.length > 0 && <ListGroup>{api.rest.map(policyRow)}</ListGroup>}
+            {panels.arranged.filter((p) => p.shown).map((p) => (
+              <React.Fragment key={p.id}>{renderPanel(p.id)}</React.Fragment>
+            ))}
             {history}
           </>
         )}
@@ -309,6 +343,7 @@ export default function InsuranceScreen() {
           }}
         />
       )}
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
       <GapsSheet
         open={gapsOpen}
         onOpenChange={setGapsOpen}

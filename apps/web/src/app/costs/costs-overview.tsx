@@ -13,11 +13,11 @@
 // categories first. Swipe left hides a shop's payments for the month, or
 // archives a cost. Phone twin: apps/mobile/src/features/costs/costs-overview.tsx.
 
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { HelperButton } from '@/components/helper-button';
-import { ChevronDown, ChevronRight, FileText, Landmark, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileText, Landmark, LayoutDashboard, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import {
   CADENCE_LABEL,
   CATEGORY_COLOR,
@@ -60,11 +60,17 @@ import {
   useModules,
   type RecentSpendPrefs,
   type SpendingTransaction,
+  categoryTrends,
+  costKpis,
+  type CategoryTrend,
+  type ScreenPanelsApi,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { upBankApi } from '@/lib/up-bank-client';
 import { cn } from '@/lib/utils';
 import { CategoryGlyph } from './category-glyph';
+import { ChangeChip, CostKpiStrip, Spark } from './cost-desk';
+import { PanelsSheet } from '@/components/panels-sheet';
 import type { CostInsightsCardProps } from './cost-insights';
 import { ToSortCard } from './to-sort-card';
 import { CostsGlanceCard, latestCategory } from './costs-glance';
@@ -84,6 +90,8 @@ const CHART_HEIGHT = 96;
 
 export interface CostsOverviewProps {
   items: CostItem[];
+  /** This person's panels above the categories (screen-panels.ts). */
+  panels: ScreenPanelsApi;
   /** The monthly goal in cents, null when none is set. */
   goalCents: number | null;
   /** Costs settings (module-settings.ts): the More menu's last row and the goal on the total open it. Null when there is nothing to set. */
@@ -153,9 +161,13 @@ export function CostsOverview(props: CostsOverviewProps) {
   const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
   const [pick, setPick] = useState<CategoryPick | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [panelsOpen, setPanelsOpen] = useState(false);
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
+  const kpis = useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
+  const trends = useMemo(() => categoryTrends(months, month), [months, month]);
+  const panels = props.panels;
 
 
   const ask = (question: string) => {
@@ -259,19 +271,28 @@ export function CostsOverview(props: CostsOverviewProps) {
   const summary = (
     <div className="space-y-5">
       <Hero month={month} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={toggleFocus} />
-      <MonthChart months={months} picked={month.month} goalCents={goalCents} onPick={setPicked} focus={focus} onClearFocus={() => setFocus(null)} />
-      <CostsGlanceCard
-        items={items}
-        goalCents={goalCents}
-        current={month.when === 'current'}
-        recentPrefs={props.recentPrefs}
-        insights={props.insights ?? null}
-        onOpenPayments={() => onOpenPayments?.()}
-        onMovePayment={quickMove ? pickPayment : null}
-        onSettings={onOpenSettings?.open ?? null}
-        onOpenItem={onOpenItem}
-        onOpenCategory={(c) => openCategory(c)}
-      />
+      {panels.arranged.filter((p) => p.shown).map((p) => (
+        <Fragment key={p.id}>
+          {p.id === 'kpis' ? (
+            month.categories.length > 0 && <CostKpiStrip kpis={kpis} current={month.when === 'current'} />
+          ) : p.id === 'chart' ? (
+            <MonthChart months={months} picked={month.month} goalCents={goalCents} onPick={setPicked} focus={focus} onClearFocus={() => setFocus(null)} />
+          ) : p.id === 'glance' ? (
+        <CostsGlanceCard
+          items={items}
+          goalCents={goalCents}
+          current={month.when === 'current'}
+          recentPrefs={props.recentPrefs}
+          insights={props.insights ?? null}
+          onOpenPayments={() => onOpenPayments?.()}
+          onMovePayment={quickMove ? pickPayment : null}
+          onSettings={onOpenSettings?.open ?? null}
+          onOpenItem={onOpenItem}
+          onOpenCategory={(c) => openCategory(c)}
+        />
+          ) : null}
+        </Fragment>
+      ))}
       {quickMove && month.when === 'current' && (
         <ToSortCard
           month={month}
@@ -308,6 +329,8 @@ export function CostsOverview(props: CostsOverviewProps) {
                 monthName={name}
                 onToggle={() => toggle(c.category ?? 'none')}
                 {...rowProps(c)}
+                trend={trends.get(costCategoryKey(c.category))}
+                wide={wide}
                 onAdd={c.category ? () => onAdd(c.category as CostCategory) : undefined}
               />
             ))}
@@ -418,6 +441,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       <CostRowSheet state={rowSheet} choices={choices} onClose={() => setRowSheet(null)} />
       <CategoryPickerSheet pick={pick} choices={choices} onClose={() => setPick(null)} />
 
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
       <BottomSheet open={moreOpen} onOpenChange={setMoreOpen} overlayClassName="bg-black/40" className={SHEET} handleClassName="sm:hidden" popupProps={{ 'aria-label': 'More' }}>
         <div className="space-y-1 pb-2 pt-1">
           {canArchive && !month.income ? (
@@ -433,6 +457,7 @@ export function CostsOverview(props: CostsOverviewProps) {
             {onOpenPayments ? <MenuRow Icon={List} label="All payments" hint="Every payment as a list, to search and move." onClick={() => { setMoreOpen(false); onOpenPayments(); }} /> : null}
             {props.canSummarise ? <MenuRow Icon={Sparkles} label={`Summarise ${name}`} divided={!!onOpenPayments} onClick={() => ask(costsSummaryAsk(name))} /> : null}
             <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise} onClick={() => ask(`Help me make sense of my costs in ${name}.`)} />
+            <MenuRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." divided onClick={() => { setMoreOpen(false); setPanelsOpen(true); }} />
           </div>
           {onOpenSettings ? (
             <div className="mt-3 overflow-hidden rounded-2xl bg-muted/40">
@@ -634,6 +659,8 @@ function CategoryRow({
   onLineAway,
   onAdd,
   income,
+  trend,
+  wide,
 }: {
   c: CostMonthCategory;
   divided: boolean;
@@ -652,6 +679,9 @@ function CategoryRow({
   onLineAway: (l: CostMonthLine) => { label: string; kind: 'hide' | 'archive'; run: () => void } | null;
   onAdd?: () => void;
   income?: boolean;
+  /** Its usual month, change and 12-month trend (cost-dashboard.ts). */
+  trend?: CategoryTrend;
+  wide?: boolean;
 }) {
   const payments = c.lines.filter((l) => l.kind === 'shop').reduce((s, l) => s + l.count, 0);
   const shops = c.lines.filter((l) => l.kind === 'shop').length;
@@ -678,6 +708,13 @@ function CategoryRow({
           <span className="block truncate text-sm font-medium text-foreground">{costCategoryLabel(c.category)}</span>
           {meta ? <span className="block truncate text-xs tabular-nums text-muted-foreground">{meta}</span> : null}
         </span>
+        {trend && wide && trend.series.length > 2 && (
+          <span className="hidden w-48 shrink-0 items-center gap-2 lg:flex">
+            <Spark values={trend.series} />
+            {trend.usualCents != null && <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">usual {formatMoney(trend.usualCents)}</span>}
+          </span>
+        )}
+        {trend?.changePercent != null && <ChangeChip percent={trend.changePercent} />}
         <span className="text-right">
           <span className={cn('block text-sm font-semibold tabular-nums', income ? 'text-success' : 'text-foreground')}>
             {income ? '+' : ''}

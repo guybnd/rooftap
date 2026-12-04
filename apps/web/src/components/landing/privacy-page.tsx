@@ -1,4 +1,4 @@
-import { LEGAL_CONTACT_EMAIL, LegalPage, type LegalSections } from "./legal-page";
+import { LEGAL_CONTACT_EMAIL, LEGAL_PUBLISHER, LegalPage, type LegalSections } from "./legal-page";
 
 // The privacy page. Facts only. Providers are listed by kind (AI, bank feeds,
 // chat apps...), never by name, so a new connector or region fits an existing
@@ -56,13 +56,14 @@ const SECTIONS: LegalSections = [
     "How long we keep it",
     [
       "We keep your data while your account is open.",
-      "When you ask us to delete your account, we delete it within 30 days. If you are the last member of your household, we delete the household's data too. Copies in backups expire on their normal schedule.",
+      "When you delete your account, we delete it at once. If other people share your household, the household and the things that you added stay with them. If you are the only member, we delete the household's data and files too. Copies in backups expire on their normal schedule, within 30 days.",
     ],
   ],
   [
     "Your choices",
     [
-      `You can ask for a copy of your data, ask us to correct it, or ask us to delete your account. Email ${LEGAL_CONTACT_EMAIL}.`,
+      "You can delete your account in the app: open Settings, then About, and tap Delete account. You can also delete it on the web at /delete-account.",
+      `You can ask for a copy of your data or ask us to correct it. Email ${LEGAL_CONTACT_EMAIL}.`,
       "If you think that we handled your data badly, tell us first. You can also complain to the Office of the Australian Information Commissioner, or to the data protection authority where you live.",
     ],
   ],
@@ -84,7 +85,7 @@ export function PrivacyPage({ homeHref = "/" }: { homeHref?: string }) {
   return (
     <LegalPage
       title="Privacy"
-      lede="This page covers the Rooftap app: the hosted service and the software that you run yourself. Last updated 9 November 2026."
+      lede={`This page covers the Rooftap app by ${LEGAL_PUBLISHER}: the hosted service and the software that you run yourself. Questions: ${LEGAL_CONTACT_EMAIL}. Last updated 5 December 2026.`}
       sections={SECTIONS}
       homeHref={homeHref}
     />

@@ -123,7 +123,11 @@ function NowCardFrame({
           </View>
         )}
       </Pressable>
-      {meta != null && <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1 pl-[54px]">{meta}</View>}
+      {meta != null && (
+        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1 pl-[54px]">
+          {typeof meta === 'string' || typeof meta === 'number' ? <Text className="text-data-fragment text-muted-foreground">{meta}</Text> : meta}
+        </View>
+      )}
       {progress && progress.total > 0 && (
         <View className="flex-row items-center gap-2.5 pl-[54px]">
           <SegmentMeter done={progress.done} total={progress.total} tone="success" className="flex-1" />

@@ -21,7 +21,7 @@ import {
   setupCostLine,
   type NewCostLine,
 } from '@homeup/core';
-import { deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, saveUserSettings, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
+import { COSTS_PANELS, useScreenPanels, type ScreenPanelsPrefs, deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, saveUserSettings, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -112,6 +112,9 @@ export default function CostsPage() {
   // marks then last until the page closes.
   const insightsOn = modules.isEnabled('money-insights');
   const canSaveMarks = modules.server('costs.insight-marks');
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useCallback((next: ScreenPanelsPrefs) => void persistSettings({ screen_panels: next }), [persistSettings]);
+  const panels = useScreenPanels('costs', COSTS_PANELS, userSettings?.screen_panels, canSavePanels ? savePanels : null);
   const saveMarks = useCallback((marks: CostInsightMarks) => void persistSettings({ money_insight_marks: marks }), [persistSettings]);
   const [insightMarks, updateMarks] = useInsightMarks(userSettings?.money_insight_marks, canSaveMarks ? saveMarks : null);
   // Assistant summaries (money-summary.ts) and recent spending (recent-spend.ts) are set in Costs settings.
@@ -269,6 +272,7 @@ export default function CostsPage() {
       ) : (
         <CostsOverview
           items={items}
+          panels={panels}
           goalCents={goalCents}
           onOpenSettings={settings.available ? settings : null}
           onOpenItem={openItem}

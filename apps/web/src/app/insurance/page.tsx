@@ -10,18 +10,22 @@
 // Native twin: apps/mobile/src/app/(tabs)/insurance/index.tsx.
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronRight, CircleAlert, Plus, Shield } from 'lucide-react';
+import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield } from 'lucide-react';
 import {
+  INSURANCE_PANELS,
   coverMap,
+  panelRows,
   policiesByRelevance,
   percentLabel,
-  personFirstName,
+  distinctFirstNames,
   policyMeta,
   policyRowMenu,
   premiumShort,
   renewalChange,
   useInsurance,
   useModules,
+  useSaveUserSettings,
+  useScreenPanels,
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
@@ -34,6 +38,8 @@ import { NowCard } from '@/components/ui/now-card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { OfflineHint } from '@/components/offline-hint';
+import { PanelsSheet } from '@/components/panels-sheet';
+import { createClient } from '@/lib/supabase/client';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
@@ -58,7 +64,7 @@ export default function InsurancePage() {
 }
 
 function InsuranceScreen() {
-  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles } = useDataCache();
+  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings, refresh } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
@@ -68,8 +74,12 @@ function InsuranceScreen() {
   const [editing, setEditing] = useState<Editing>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [gapsOpen, setGapsOpen] = useState(false);
+  const [panelsOpen, setPanelsOpen] = useState(false);
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useSaveUserSettings({ client: createClient, refresh });
+  const panels = useScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
 
-  const members = useMemo(() => groupMembers.map((m) => ({ id: m.user_id, name: personFirstName(memberLabel(m.user_id, memberProfiles)) })), [groupMembers, memberProfiles]);
+  const members = useMemo(() => distinctFirstNames(groupMembers.map((m) => ({ id: m.user_id, label: memberLabel(m.user_id, memberProfiles) }))), [groupMembers, memberProfiles]);
   const map = useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? 'Someone';
   // Tapping a policy opens it as an item card; swiping moves through the held policies, most relevant first.
@@ -112,6 +122,38 @@ function InsuranceScreen() {
       </section>
     ) : null;
 
+  const renderPanel = (id: string) => {
+    switch (id) {
+      case 'kpis':
+        return <KpiStrip api={api} map={map} />;
+      case 'timeline':
+        return <TimelineCard api={api} onOpen={openCard} />;
+      case 'outgoings':
+        return <OutgoingsCard api={api} />;
+      case 'map':
+        return (
+          <>
+            <CoverMapCard map={map} onOpen={openCard} onAdd={(kind) => addNew(kind)} />
+            <GapsRow api={api} onOpen={() => setGapsOpen(true)} />
+          </>
+        );
+      case 'spend':
+        return <SpendCard api={api} />;
+      case 'policies':
+        return wide ? (
+          <PolicyTable api={api} region={group.region} nameOf={nameOf} onOpen={openCard} />
+        ) : (
+          <ListGroup>
+            {api.rest.map((p) => (
+              <PolicyRow key={p.id} policy={p} api={api} region={group.region} onOpen={() => openCard(p)} onEdit={() => setEditing({ policy: p })} onCheck={() => setCheckingId(p.id)} />
+            ))}
+          </ListGroup>
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
       <HeroLede
@@ -122,6 +164,16 @@ function InsuranceScreen() {
         trailing={
           <>
             {!isOnline && <OfflineHint />}
+            {api.policies.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPanelsOpen(true)}
+                aria-label="Choose panels"
+                className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <LayoutDashboard className="h-5 w-5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => addNew()}
@@ -147,51 +199,37 @@ function InsuranceScreen() {
         </>
       ) : (
         <div className="space-y-4">
-          <KpiStrip api={api} map={map} />
-          <div className={cn('space-y-4', wide && 'lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0')}>
-            <div className="space-y-4">
-              {card && (
-                <NowCard
-                  key={card.policy.id}
-                  sectionId="insurance"
-                  Icon={KIND_ICON[card.policy.kind]}
-                  eyebrow={card.eyebrow}
-                  eyebrowTone={card.passed ? 'warning' : 'muted'}
-                  title={card.title}
-                  meta={card.detail}
-                  onOpen={() => openCard(card.policy)}
-                  footer={
-                    <div className="flex gap-2">
-                      <Button className="h-10 flex-1 rounded-full" onClick={() => setCheckingId(card.policy.id)}>
-                        Check prices
-                      </Button>
-                      <Button variant="secondary" className="h-10 flex-1 rounded-full" onClick={() => api.renew(card.policy)}>
-                        {card.renewLabel}
-                      </Button>
-                    </div>
-                  }
-                />
-              )}
-              <TimelineCard api={api} onOpen={openCard} />
-            </div>
-            <OutgoingsCard api={api} />
-          </div>
-          <div className={cn('space-y-4', wide && 'lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0')}>
-            <div className="space-y-4">
-              <CoverMapCard map={map} onOpen={openCard} onAdd={(kind) => addNew(kind)} />
-              <GapsRow api={api} onOpen={() => setGapsOpen(true)} />
-            </div>
-            <SpendCard api={api} />
-          </div>
-          {wide ? (
-            <PolicyTable api={api} region={group.region} nameOf={nameOf} onOpen={openCard} />
-          ) : (
-            <ListGroup>
-              {api.rest.map((p) => (
-                <PolicyRow key={p.id} policy={p} api={api} region={group.region} onOpen={() => openCard(p)} onEdit={() => setEditing({ policy: p })} onCheck={() => setCheckingId(p.id)} />
-              ))}
-            </ListGroup>
+          {card && (
+            <NowCard
+              key={card.policy.id}
+              sectionId="insurance"
+              Icon={KIND_ICON[card.policy.kind]}
+              eyebrow={card.eyebrow}
+              eyebrowTone={card.passed ? 'warning' : 'muted'}
+              title={card.title}
+              meta={card.detail}
+              onOpen={() => openCard(card.policy)}
+              footer={
+                <div className="flex gap-2">
+                  <Button className="h-10 flex-1 rounded-full" onClick={() => setCheckingId(card.policy.id)}>
+                    Check prices
+                  </Button>
+                  <Button variant="secondary" className="h-10 flex-1 rounded-full" onClick={() => api.renew(card.policy)}>
+                    {card.renewLabel}
+                  </Button>
+                </div>
+              }
+            />
           )}
+          {panelRows(panels.arranged).map((row) => (
+            <div key={row.map((p) => p.id).join('+')} className={cn('space-y-4', wide && row.length === 2 && 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0')}>
+              {row.map((p) => (
+                <div key={p.id} className="space-y-4">
+                  {renderPanel(p.id)}
+                </div>
+              ))}
+            </div>
+          ))}
           {history}
         </div>
       )}
@@ -232,6 +270,7 @@ function InsuranceScreen() {
         />
       )}
       {checking && <RenewalSheet open onOpenChange={(o) => !o && setCheckingId(null)} policy={checking} api={api} region={group.region} />}
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
       <GapsSheet
         open={gapsOpen}
         onOpenChange={setGapsOpen}

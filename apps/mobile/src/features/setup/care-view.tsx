@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, MoreHorizontal, Plus, Sparkles, Wrench } from 'lucide-react-native';
+import { Check, ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wrench } from 'lucide-react-native';
 import {
   Text,
   ActionMenu,
@@ -27,6 +27,14 @@ import {
   type ActionMenuItem,
 } from '@homeup/ui';
 import {
+  CARE_PANELS,
+  careKpis,
+  careWear,
+  careYearStrip,
+  personFirstName,
+  useModules,
+  useSaveUserSettings,
+  useScreenPanels,
   CARE_SNOOZE_OPTIONS,
   careDateLabel,
   careDue,
@@ -48,6 +56,10 @@ import {
 import { getStoreEnvironment } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 import { CareJobSheet } from './care-job-sheet';
+import { CareKpiGrid, CareYearStrip, WearBar } from './care-desk';
+import { PanelsSheet } from '@/components/panels-sheet';
+import { useDataCache } from '@/lib/data-cache';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 
 type Profiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type CareMode = 'due' | 'seasons' | 'rooms';
@@ -139,6 +151,19 @@ export function CareView({
   const insets = useSafeAreaInsets();
   const care = useCareJobs(groupId, currentUserId, region);
   const { jobs, loaded, southern } = care;
+  const { userSettings, refresh } = useDataCache();
+  const modules = useModules();
+  const [panelsOpen, setPanelsOpen] = React.useState(false);
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
+  const panels = useScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const careToday = todayISO();
+  const kpis = React.useMemo(() => careKpis(jobs, careToday), [jobs, careToday]);
+  const year = React.useMemo(() => careYearStrip(jobs, careToday), [jobs, careToday]);
+  const nameOf = (id: string | null) => {
+    const p = id ? memberProfiles[id] : undefined;
+    return personFirstName(p?.name || p?.email || 'Someone');
+  };
   const today = todayISO();
 
   const [mode, setModeState] = React.useState<CareMode>(() => {
@@ -312,69 +337,84 @@ export function CareView({
             <Plus size={16} className="text-primary-foreground" />
             <Text className="font-semibold text-primary-foreground">Add job</Text>
           </Button>
+          <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-11 items-center justify-center rounded-full">
+            <LayoutDashboard size={18} className="text-muted-foreground" />
+          </Pressable>
         </View>
-        <SegmentedControl options={MODES} value={mode} onChange={setMode} size="sm" accessibilityLabel="Show jobs" />
+        {panels.arranged
+          .filter((p) => p.shown)
+          .map((panel) =>
+            panel.id === 'kpis' ? (
+              <CareKpiGrid key="kpis" kpis={kpis} nameOf={nameOf} />
+            ) : panel.id === 'year' ? (
+              <CareYearStrip key="year" weeks={year.weeks} from={year.from} />
+            ) : (
+              <View key="jobs" className="gap-5">
+              <SegmentedControl options={MODES} value={mode} onChange={setMode} size="sm" accessibilityLabel="Show jobs" />
 
-        {overview.active === 0 && (
-          <Text className="rounded-3xl bg-card px-4 py-3 text-body text-muted-foreground">Nothing is scheduled. Add a job, or bring one back from the paused list.</Text>
-        )}
+              {overview.active === 0 && (
+                <Text className="rounded-3xl bg-card px-4 py-3 text-body text-muted-foreground">Nothing is scheduled. Add a job, or bring one back from the paused list.</Text>
+              )}
 
-        {mode === 'due' && (
-          <View className="gap-4">
-            {due.soon.length > 0 && (
-              <View className="gap-2">
-                <SectionLabel>Next 30 days</SectionLabel>
-                <ListGroup>{due.soon.map(row)}</ListGroup>
-              </View>
-            )}
-            {due.later.length > 0 && (
-              <View className="gap-2">
-                <SectionLabel>Later</SectionLabel>
-                <ListGroup>{due.later.map(row)}</ListGroup>
-              </View>
-            )}
-          </View>
-        )}
-
-        {mode === 'seasons' && (
-          <View className="gap-4">
-            {seasons.map((s) => {
-              const total = s.done + s.jobs.length;
-              return (
-                <View key={s.from} className="gap-2">
-                  <View className="flex-row items-baseline justify-between px-1">
-                    <Text className="font-heading text-base font-semibold text-foreground">
-                      {seasonLabel(s.season)}
-                      {s.current ? ', now' : ''}
-                    </Text>
-                    <Text className="text-xs text-muted-foreground">
-                      {s.months}
-                      {s.current && total > 0 ? ` · ${s.done} of ${total} done` : ''}
-                    </Text>
-                  </View>
-                  {s.current && total > 0 && <SegmentMeter done={s.done} total={total} className="px-1" />}
-                  {s.jobs.length > 0 ? <ListGroup>{s.jobs.map(row)}</ListGroup> : <Text className="px-1 text-body text-muted-foreground">Nothing due.</Text>}
+              {mode === 'due' && (
+                <View className="gap-4">
+                  {due.soon.length > 0 && (
+                    <View className="gap-2">
+                      <SectionLabel>Next 30 days</SectionLabel>
+                      <ListGroup>{due.soon.map(row)}</ListGroup>
+                    </View>
+                  )}
+                  {due.later.length > 0 && (
+                    <View className="gap-2">
+                      <SectionLabel>Later</SectionLabel>
+                      <ListGroup>{due.later.map(row)}</ListGroup>
+                    </View>
+                  )}
                 </View>
-              );
-            })}
-          </View>
-        )}
+              )}
 
-        {mode === 'rooms' && (
-          <View className="gap-4">
-            {rooms.map((r) => (
-              <View key={r.room} className="gap-2">
-                <View className="flex-row items-baseline justify-between px-1">
-                  <Text className="font-heading text-base font-semibold text-foreground">{r.room}</Text>
-                  <Text className={cn('text-xs', r.overdue > 0 ? 'text-destructive' : 'text-muted-foreground')}>
-                    {r.overdue > 0 ? `${r.overdue} overdue` : `${r.jobs.length} ${r.jobs.length === 1 ? 'job' : 'jobs'}`}
-                  </Text>
+              {mode === 'seasons' && (
+                <View className="gap-4">
+                  {seasons.map((s) => {
+                    const total = s.done + s.jobs.length;
+                    return (
+                      <View key={s.from} className="gap-2">
+                        <View className="flex-row items-baseline justify-between px-1">
+                          <Text className="font-heading text-base font-semibold text-foreground">
+                            {seasonLabel(s.season)}
+                            {s.current ? ', now' : ''}
+                          </Text>
+                          <Text className="text-xs text-muted-foreground">
+                            {s.months}
+                            {s.current && total > 0 ? ` · ${s.done} of ${total} done` : ''}
+                          </Text>
+                        </View>
+                        {s.current && total > 0 && <SegmentMeter done={s.done} total={total} className="px-1" />}
+                        {s.jobs.length > 0 ? <ListGroup>{s.jobs.map(row)}</ListGroup> : <Text className="px-1 text-body text-muted-foreground">Nothing due.</Text>}
+                      </View>
+                    );
+                  })}
                 </View>
-                <ListGroup>{r.jobs.map(row)}</ListGroup>
+              )}
+
+              {mode === 'rooms' && (
+                <View className="gap-4">
+                  {rooms.map((r) => (
+                    <View key={r.room} className="gap-2">
+                      <View className="flex-row items-baseline justify-between px-1">
+                        <Text className="font-heading text-base font-semibold text-foreground">{r.room}</Text>
+                        <Text className={cn('text-xs', r.overdue > 0 ? 'text-destructive' : 'text-muted-foreground')}>
+                          {r.overdue > 0 ? `${r.overdue} overdue` : `${r.jobs.length} ${r.jobs.length === 1 ? 'job' : 'jobs'}`}
+                        </Text>
+                      </View>
+                      <ListGroup>{r.jobs.map(row)}</ListGroup>
+                    </View>
+                  ))}
+                </View>
+              )}
               </View>
-            ))}
-          </View>
-        )}
+            ),
+          )}
 
         {paused.length > 0 && (
           <OffList title="Paused" open={showPaused} onToggle={() => setShowPaused((v) => !v)} jobs={paused} southern={southern} today={today} actionLabel="Resume" onAction={(j) => care.setState(j.id, 'active')} onOpen={setEditing} />
@@ -395,6 +435,7 @@ export function CareView({
         )}
       </ScrollView>
       {sheets}
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
     </>
   );
 }
@@ -418,6 +459,7 @@ function CareRow({
 }) {
   const moreRef = React.useRef<View>(null);
   const when = careDue(job, today);
+  const wear = careWear(job, today);
   const facts = [showRoom ? job.room : null, careEveryLabel(job, southern), job.remind ? null : 'no reminder'].filter(Boolean).join(' · ');
   return (
     <ListItem onPress={onOpen} accessibilityRole="button" accessibilityLabel={job.title}>
@@ -429,6 +471,7 @@ function CareRow({
           {when && facts ? ' · ' : ''}
           {facts}
         </Text>
+        {wear && <WearBar wear={wear} className="mt-1.5" />}
       </ListItemContent>
       <ListItemTrailing>
         <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel={`Done: ${job.title}`} className="min-h-11 justify-center rounded-lg px-2.5">

@@ -126,6 +126,12 @@ export function personFirstName(label: string): string {
   return label.trim().split(/[\s@]/)[0] || label;
 }
 
+/** First names for a list of people, keeping the full label where two would read the same ("Dev Tester", "Dev Partner"). */
+export function distinctFirstNames<T extends { id: string; label: string }>(people: readonly T[]): { id: string; name: string }[] {
+  const first = people.map((p) => personFirstName(p.label));
+  return people.map((p, i) => ({ id: p.id, name: first.filter((f) => f === first[i]).length > 1 ? p.label.trim() : first[i] }));
+}
+
 /** First letter of a person's name for a face with no photo. */
 export function personInitial(name: string | null | undefined): string {
   const trimmed = (name ?? '').trim();

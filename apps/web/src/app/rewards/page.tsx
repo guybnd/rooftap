@@ -6,10 +6,17 @@
 // Hero to the answer, best perk first (H1). The Perks tab lists what the
 // cards get you, ending soon first. Tapping a card opens it ready to scan.
 // Native twin: apps/mobile/src/app/(tabs)/rewards/index.tsx.
-import { useRef, useState } from 'react';
-import { Plus, Search, WalletCards } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { LayoutDashboard, Plus, Search, WalletCards } from 'lucide-react';
 import {
+  REWARDS_PANELS,
   REWARDS_TABS,
+  bestCardByShop,
+  rewardsKpis,
+  useModules,
+  useSaveUserSettings,
+  useScreenPanels,
+  walletItemStats,
   cardFaceColor,
   cardHolderLabel,
   cardTitle,
@@ -38,18 +45,26 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { OfflineHint } from '@/components/offline-hint';
 import { SectionSearchBar } from '@/components/section-search-bar';
-import { CardFace, MiniFace } from './card-face';
+import { MiniFace } from './card-face';
 import { CardSheet } from './card-sheet';
 import { CardFormSheet } from './card-form-sheet';
 import { SchemeSheet } from './scheme-sheet';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
+import { PanelsSheet } from '@/components/panels-sheet';
+import { createClient } from '@/lib/supabase/client';
+import { BestCardPanel, RewardsKpiStrip, WalletItem } from './wallet-desk';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
 export default function RewardsPage() {
-  const { group, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
+  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
+  const modules = useModules();
+  const [panelsOpen, setPanelsOpen] = useState(false);
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useSaveUserSettings({ client: createClient, refresh });
+  const panels = useScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
   const rewards = useRewards(group?.id, currentUserId);
@@ -63,6 +78,11 @@ export default function RewardsPage() {
   const [schemeId, setSchemeId] = useState<string | null>(null);
 
   const { cards, schemes, partners, perks } = rewards;
+  const kpis = useMemo(
+    () => rewardsKpis({ cards, schemes, perks, today, cardName: (c) => cardTitle(c, rewards.schemeOf(c)) }),
+    [cards, schemes, perks, today, rewards],
+  );
+  const bestRows = useMemo(() => bestCardByShop({ cards, schemes, partners, perks, today }), [cards, schemes, partners, perks, today]);
 
   const shown = shownId ? cards.find((c) => c.id === shownId) : undefined;
   const editingCard = editing?.id ? cards.find((c) => c.id === editing.id) : undefined;
@@ -89,6 +109,59 @@ export default function RewardsPage() {
     else setSchemeId(target.id);
   };
 
+  const bestColor = (row: { scheme: RewardScheme | null }) => cardFaceColor(row.scheme);
+  const openBest = (row: { scheme: RewardScheme | null }) => {
+    if (!row.scheme) return setEditing({ id: null });
+    const own = wallet.find((c) => c.scheme_id === row.scheme?.id && c.created_by === currentUserId) ?? wallet.find((c) => c.scheme_id === row.scheme?.id);
+    if (own) setShownId(own.id);
+    else setSchemeId(row.scheme.id);
+  };
+
+  // Hearth §13.7 "Desktop shell": the wallet lays out like cards spread on a table on a wide screen.
+  const walletGrid = (
+    <div className={cn('grid gap-2.5', wide && 'grid-cols-2 gap-4 xl:grid-cols-3')}>
+      {wallet.map((card) => {
+        const scheme = rewards.schemeOf(card);
+        const detail = walletCardDetail(card, scheme, partners, today);
+        return (
+          <WalletItem
+            key={card.id}
+            color={cardFaceColor(scheme, card.name)}
+            title={cardTitle(card, scheme)}
+            holder={holder(card)}
+            detail={detail || undefined}
+            stats={walletItemStats(scheme, partners, perks, today)}
+            onClick={() => setShownId(card.id)}
+            onContextMenu={(e) => {
+              faceMenuRef.current = {
+                title: cardTitle(card, scheme),
+                kind: 'Card',
+                actions: [
+                  { id: 'show', label: 'Show card', group: 'open', icon: 'open', run: () => setShownId(card.id) },
+                  { id: 'copy', label: 'Copy number', group: 'share', icon: 'copy', run: () => void navigator.clipboard?.writeText(card.number) },
+                  { id: 'edit', label: 'Edit card', group: 'edit', icon: 'edit', run: () => setEditing({ id: card.id }) },
+                  { id: 'stores', label: 'Edit stores and perks', group: 'edit', icon: 'edit', run: () => editStoresFor(card) },
+                  {
+                    id: 'delete',
+                    label: 'Delete',
+                    group: 'danger',
+                    icon: 'delete',
+                    danger: true,
+                    run: async () => {
+                      if (await dialog.confirm({ title: 'Delete this card?', destructive: true })) rewards.deleteCard(card.id);
+                    },
+                  },
+                ],
+              };
+              faceMenu.onContextMenu(e);
+            }}
+          />
+        );
+      })}
+      {wallet.length === 0 && <p className="px-1 py-6 text-center text-sm text-muted-foreground">No cards yet. Add one to show it at the till.</p>}
+    </div>
+  );
+
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
       <HeroLede
@@ -99,6 +172,16 @@ export default function RewardsPage() {
         trailing={
           <>
             {!isOnline && <OfflineHint />}
+            {cards.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPanelsOpen(true)}
+                aria-label="Choose panels"
+                className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <LayoutDashboard className="h-5 w-5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setEditing({ id: null })}
@@ -165,48 +248,22 @@ export default function RewardsPage() {
                   </>
                 )
               ) : query.trim().length === 1 ? null : (
-                // Hearth §13.7 "Desktop shell": card faces lay out like a wallet spread on a wide screen.
-                <div className={cn('grid gap-2.5', wide && 'grid-cols-2 gap-4 xl:grid-cols-3')}>
-                  {wallet.map((card) => {
-                    const scheme = rewards.schemeOf(card);
-                    const detail = walletCardDetail(card, scheme, partners, today);
+                <div className="space-y-4">
+                  {panels.arranged.filter((p) => p.shown).map((panel, i, all) => {
+                    if (panel.id === 'kpis') return <RewardsKpiStrip key="kpis" kpis={kpis} className={cn(wide && 'max-w-xl')} />;
+                    if (panel.id === 'best') {
+                      // Beside the wallet on a wide screen, when the two are next to each other.
+                      if (wide && all[i - 1]?.id === 'wallet') return null;
+                      return <BestCardPanel key="best" rows={bestRows} colorOf={bestColor} onOpen={openBest} className={cn(wide && 'max-w-xl')} />;
+                    }
+                    const beside = wide && all[i + 1]?.id === 'best';
                     return (
-                      <CardFace
-                        key={card.id}
-                        color={cardFaceColor(scheme, card.name)}
-                        title={cardTitle(card, scheme)}
-                        holder={holder(card)}
-                        detail={detail || undefined}
-                        onClick={() => setShownId(card.id)}
-                        onContextMenu={(e) => {
-                          faceMenuRef.current = {
-                            title: cardTitle(card, scheme),
-                            kind: 'Card',
-                            actions: [
-                              { id: 'show', label: 'Show card', group: 'open', icon: 'open', run: () => setShownId(card.id) },
-                              { id: 'copy', label: 'Copy number', group: 'share', icon: 'copy', run: () => void navigator.clipboard?.writeText(card.number) },
-                              { id: 'edit', label: 'Edit card', group: 'edit', icon: 'edit', run: () => setEditing({ id: card.id }) },
-                              { id: 'stores', label: 'Edit stores and perks', group: 'edit', icon: 'edit', run: () => editStoresFor(card) },
-                              {
-                                id: 'delete',
-                                label: 'Delete',
-                                group: 'danger',
-                                icon: 'delete',
-                                danger: true,
-                                run: async () => {
-                                  if (await dialog.confirm({ title: 'Delete this card?', destructive: true })) rewards.deleteCard(card.id);
-                                },
-                              },
-                            ],
-                          };
-                          faceMenu.onContextMenu(e);
-                        }}
-                      />
+                      <div key="wallet" className={cn(beside && 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]')}>
+                        {walletGrid}
+                        {beside && <BestCardPanel rows={bestRows} colorOf={bestColor} onOpen={openBest} />}
+                      </div>
                     );
                   })}
-                  {wallet.length === 0 && (
-                    <p className="px-1 py-6 text-center text-sm text-muted-foreground">No cards yet. Add one to show it at the till.</p>
-                  )}
                 </div>
               )}
             </>
@@ -227,6 +284,7 @@ export default function RewardsPage() {
       )}
 
       {faceMenu.menu}
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
 
       {shown && (
         <CardSheet

@@ -6,11 +6,18 @@
 // the wishlists. A gift kept from someone never reaches their device (the
 // database drops it), so on their own day a member sees only their wishlist.
 // Native twin: apps/mobile/src/app/(tabs)/occasions/index.tsx.
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { HelperButton } from '@/components/helper-button';
-import { ChevronDown, Gift, Plus } from 'lucide-react';
+import { ChevronDown, Gift, LayoutDashboard, Plus } from 'lucide-react';
 import {
+  OCCASIONS_PANELS,
   OCCASIONS_PREVIEW,
+  occasionPeople,
+  occasionsKpis,
+  occasionsRibbon,
+  personName,
+  useSaveUserSettings,
+  useScreenPanels,
   confirmRemoveIdea,
   formatMoney,
   giftIdeaRowMenu,
@@ -47,6 +54,9 @@ import { IdeaFormSheet } from './idea-form-sheet';
 import { OccasionFormSheet } from './occasion-form-sheet';
 import { WishFormSheet } from './wish-form-sheet';
 import { FirstSteps } from '@/components/first-steps';
+import { PanelsSheet } from '@/components/panels-sheet';
+import { createClient } from '@/lib/supabase/client';
+import { OccasionsKpiStrip, OccasionsRibbon, PeopleCards } from './occasions-desk';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -54,8 +64,12 @@ type MemberProfiles = Record<string, { email: string; name: string | null; avata
 type Previews = ReturnType<typeof useListPreviews>;
 
 export default function OccasionsPage() {
-  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
+  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
   const modules = useModules();
+  const [panelsOpen, setPanelsOpen] = useState(false);
+  const canSavePanels = modules.server('screen-panels');
+  const savePanels = useSaveUserSettings({ client: createClient, refresh });
+  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
   const features = { costs: modules.feature('occasions.costs'), shopper: modules.feature('occasions.shopper') };
   const api = useOccasions(group?.id, currentUserId, features);
   const wide = useWideLayout();
@@ -67,6 +81,20 @@ export default function OccasionsPage() {
   const [openIdea, setOpenIdea] = useState<string | null>(null);
   const closeIdea = useCallback(() => setOpenIdea(null), []);
   const previews = useListPreviews();
+  const kpis = useMemo(
+    () => occasionsKpis({ occasions: api.occasions, ideas: api.ideas, wishlist: api.wishlist, me: currentUserId, today }),
+    [api.occasions, api.ideas, api.wishlist, currentUserId, today],
+  );
+  const ribbon = useMemo(() => occasionsRibbon(api.occasions, today), [api.occasions, today]);
+  const people = useMemo(
+    () => occasionPeople({ occasions: api.occasions, ideas: api.ideas, wishlist: api.wishlist, me: currentUserId, profiles: memberProfiles, today }),
+    [api.occasions, api.ideas, api.wishlist, currentUserId, memberProfiles, today],
+  );
+
+  const openOccasion = (id: string) => {
+    setFocusId(id);
+    document.getElementById('occasions-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   if (cacheLoading || (!api.loaded && api.occasions.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (!group || !currentUserId) return <div className="p-6 text-muted-foreground">No group selected</div>;
@@ -89,6 +117,16 @@ export default function OccasionsPage() {
           <>
             {!isOnline && <OfflineHint />}
             <HelperButton module="occasions" />
+            {!empty && (
+              <button
+                type="button"
+                onClick={() => setPanelsOpen(true)}
+                aria-label="Choose panels"
+                className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <LayoutDashboard className="h-5 w-5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setEditingOccasion({ id: null })}
@@ -110,90 +148,114 @@ export default function OccasionsPage() {
           <FirstSteps moduleId="occasions" add={{ label: 'Add an occasion', onClick: () => setEditingOccasion({ id: null }) }} />
         </EmptyState>
       ) : (
-        <div className={cn(wide ? 'grid grid-cols-2 items-start gap-6' : 'space-y-5')}>
-          <div className="space-y-5">
-            {focus && (
-              <FocusBlock
-                occasion={focus}
-                api={api}
-                me={currentUserId}
-                profiles={memberProfiles}
-                onEditOccasion={() => setEditingOccasion({ id: focus.id })}
-                onAddIdea={() => setEditingIdea({ id: null, occasionId: focus.id })}
-                onOpenIdea={(idea) => setOpenIdea(idea.id)}
-                onEditIdea={(idea) => setEditingIdea({ id: idea.id, occasionId: idea.occasion_id })}
-                previews={previews}
-              />
+        <div className="space-y-5">
+          {panels.arranged
+            .filter((p) => p.shown)
+            .map((panel) =>
+              panel.id === 'kpis' ? (
+                <OccasionsKpiStrip key="kpis" kpis={kpis} nameOf={(o) => personName({ userId: o.person_id, name: o.person_name }, memberProfiles) ?? o.title} />
+              ) : panel.id === 'year' ? (
+                <OccasionsRibbon
+                  key="year"
+                  marks={ribbon.marks}
+                  months={ribbon.months}
+                  labelOf={(m) => personName({ userId: m.occasion.person_id, name: m.occasion.person_name }, memberProfiles) ?? m.occasion.title}
+                  onOpen={(m) => openOccasion(m.occasion.id)}
+                />
+              ) : panel.id === 'people' ? (
+                <PeopleCards key="people" people={people} onOpen={(p) => openOccasion(p.occasion.id)} />
+              ) : (
+                <div key="list" id="occasions-list" className="scroll-mt-4">
+                  <div className={cn(wide ? 'grid grid-cols-2 items-start gap-6' : 'space-y-5')}>
+                    <div className="space-y-5">
+                      {focus && (
+                        <FocusBlock
+                          occasion={focus}
+                          api={api}
+                          me={currentUserId}
+                          profiles={memberProfiles}
+                          onEditOccasion={() => setEditingOccasion({ id: focus.id })}
+                          onAddIdea={() => setEditingIdea({ id: null, occasionId: focus.id })}
+                          onOpenIdea={(idea) => setOpenIdea(idea.id)}
+                          onEditIdea={(idea) => setEditingIdea({ id: idea.id, occasionId: idea.occasion_id })}
+                          previews={previews}
+                        />
+                      )}
+
+                      {api.occasions.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className={MICRO}>Occasions</p>
+                          <ListGroup>
+                            {occasionRows.shown.map((o) => (
+                              <ListItem key={o.id} asChild className={cn('cursor-pointer hover:bg-muted/50', focus?.id === o.id && 'bg-muted/40')}>
+                                <button type="button" onClick={() => setFocusId(o.id)} className="text-left" aria-current={focus?.id === o.id ? 'true' : undefined}>
+                                  <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
+                                  <ListItemContent>
+                                    <ListItemTitle>
+                                      <span className="truncate">{occasionTitle(o, currentUserId)}</span>
+                                    </ListItemTitle>
+                                    <ListItemMeta>
+                                      <span className="truncate">{occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}</span>
+                                    </ListItemMeta>
+                                  </ListItemContent>
+                                  <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{occasionWhenLabel(o, today)}</span>
+                                </button>
+                              </ListItem>
+                            ))}
+                            <ShowAllRow rows={occasionRows} onToggle={() => previews.toggle('occasions')} />
+                          </ListGroup>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-5">
+                      <div className="space-y-1.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className={MICRO}>My wishlist</p>
+                          <span className="px-1 text-[11px] text-muted-foreground">Everyone can see this</span>
+                        </div>
+                        <ListGroup>
+                          {mineRows.shown.map((w) => (
+                            <ListItem key={w.id} asChild className="cursor-pointer hover:bg-muted/50">
+                              <button type="button" onClick={() => setEditingWish({ id: w.id })} className="text-left">
+                                <ListItemContent>
+                                  <ListItemTitle>
+                                    <span className="truncate">{w.title}</span>
+                                  </ListItemTitle>
+                                  {w.notes && (
+                                    <ListItemMeta>
+                                      <span className="truncate">{w.notes}</span>
+                                    </ListItemMeta>
+                                  )}
+                                </ListItemContent>
+                                {w.price_cents ? <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(w.price_cents)}</span> : null}
+                              </button>
+                            </ListItem>
+                          ))}
+                          <ShowAllRow rows={mineRows} onToggle={() => previews.toggle('mine')} />
+                          <ListItem asChild className="cursor-pointer hover:bg-muted/50">
+                            <button type="button" onClick={() => setEditingWish({ id: null })} className="text-left text-primary">
+                              <Plus className="size-[18px] shrink-0" />
+                              <ListItemContent className="self-center">
+                                <ListItemTitle>{mine.length ? 'Add to your wishlist' : 'Start your wishlist'}</ListItemTitle>
+                              </ListItemContent>
+                            </button>
+                          </ListItem>
+                        </ListGroup>
+                      </div>
+
+                      {othersLists.map(([userId, items]) => (
+                        <OtherWishlist key={userId} userId={userId} items={items} api={api} me={currentUserId} profiles={memberProfiles} previews={previews} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ),
             )}
-
-            {api.occasions.length > 0 && (
-              <div className="space-y-1.5">
-                <p className={MICRO}>Occasions</p>
-                <ListGroup>
-                  {occasionRows.shown.map((o) => (
-                    <ListItem key={o.id} asChild className={cn('cursor-pointer hover:bg-muted/50', focus?.id === o.id && 'bg-muted/40')}>
-                      <button type="button" onClick={() => setFocusId(o.id)} className="text-left" aria-current={focus?.id === o.id ? 'true' : undefined}>
-                        <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
-                        <ListItemContent>
-                          <ListItemTitle>
-                            <span className="truncate">{occasionTitle(o, currentUserId)}</span>
-                          </ListItemTitle>
-                          <ListItemMeta>
-                            <span className="truncate">{occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}</span>
-                          </ListItemMeta>
-                        </ListItemContent>
-                        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{occasionWhenLabel(o, today)}</span>
-                      </button>
-                    </ListItem>
-                  ))}
-                  <ShowAllRow rows={occasionRows} onToggle={() => previews.toggle('occasions')} />
-                </ListGroup>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-5">
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className={MICRO}>My wishlist</p>
-                <span className="px-1 text-[11px] text-muted-foreground">Everyone can see this</span>
-              </div>
-              <ListGroup>
-                {mineRows.shown.map((w) => (
-                  <ListItem key={w.id} asChild className="cursor-pointer hover:bg-muted/50">
-                    <button type="button" onClick={() => setEditingWish({ id: w.id })} className="text-left">
-                      <ListItemContent>
-                        <ListItemTitle>
-                          <span className="truncate">{w.title}</span>
-                        </ListItemTitle>
-                        {w.notes && (
-                          <ListItemMeta>
-                            <span className="truncate">{w.notes}</span>
-                          </ListItemMeta>
-                        )}
-                      </ListItemContent>
-                      {w.price_cents ? <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(w.price_cents)}</span> : null}
-                    </button>
-                  </ListItem>
-                ))}
-                <ShowAllRow rows={mineRows} onToggle={() => previews.toggle('mine')} />
-                <ListItem asChild className="cursor-pointer hover:bg-muted/50">
-                  <button type="button" onClick={() => setEditingWish({ id: null })} className="text-left text-primary">
-                    <Plus className="size-[18px] shrink-0" />
-                    <ListItemContent className="self-center">
-                      <ListItemTitle>{mine.length ? 'Add to your wishlist' : 'Start your wishlist'}</ListItemTitle>
-                    </ListItemContent>
-                  </button>
-                </ListItem>
-              </ListGroup>
-            </div>
-
-            {othersLists.map(([userId, items]) => (
-              <OtherWishlist key={userId} userId={userId} items={items} api={api} me={currentUserId} profiles={memberProfiles} previews={previews} />
-            ))}
-          </div>
         </div>
       )}
+
+      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
 
       {editingOccasion && (
         <OccasionFormSheet

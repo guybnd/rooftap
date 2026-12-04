@@ -1,4 +1,4 @@
-import { LEGAL_CONTACT_EMAIL, LegalPage, type LegalSections } from "./legal-page";
+import { LEGAL_CONTACT_EMAIL, LEGAL_PUBLISHER, LegalPage, type LegalSections } from "./legal-page";
 
 // The Terms of the hosted service. The software itself is under the Elastic
 // License 2.0; these terms do not cover a server that someone runs themselves.
@@ -58,7 +58,7 @@ const SECTIONS: LegalSections = [
   [
     "Closing your account",
     [
-      `You can stop using Rooftap at any time. To delete your account, email ${LEGAL_CONTACT_EMAIL}.`,
+      "You can stop using Rooftap at any time. To delete your account, open Settings, then About, and tap Delete account, or go to /delete-account on the web.",
       "We can suspend or close an account that breaks these terms. Unless the problem is serious, we tell you first.",
     ],
   ],
@@ -83,5 +83,5 @@ const SECTIONS: LegalSections = [
 ];
 
 export function TermsPage({ homeHref = "/" }: { homeHref?: string }) {
-  return <LegalPage title="Terms" lede="The terms of the hosted Rooftap service. Last updated 9 November 2026." sections={SECTIONS} homeHref={homeHref} />;
+  return <LegalPage title="Terms" lede={`The terms of the hosted Rooftap service, run by ${LEGAL_PUBLISHER}. Last updated 5 December 2026.`} sections={SECTIONS} homeHref={homeHref} />;
 }
