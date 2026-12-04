@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSessionUser } from "@/lib/supabase/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getR2Config, r2Delete, r2Key } from "@/lib/r2-storage";
+import { isDemoUser } from "@/lib/demo-account/reset";
 
 // Deletes the signed-in person's account (Play Store: in the app and on the
 // web page /delete-account). prepare_account_deletion hands each shared
@@ -19,6 +20,7 @@ const BUCKETS = ["documents", "cost-documents", "assistant-photos", "apartment-p
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  if (isDemoUser(user.id)) return NextResponse.json({ error: "The demo account can't be deleted" }, { status: 403 });
 
   const body = await request.json().catch(() => null);
   if (body?.confirm !== "delete") return NextResponse.json({ error: "Confirm the delete" }, { status: 400 });

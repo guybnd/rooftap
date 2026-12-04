@@ -42,6 +42,7 @@ import type {
   BinPlan,
   CareJob,
   CookSession,
+  InsurancePolicy,
 } from "@homeup/core";
 import type { AssistantScope, AssistantSettings, HomeAssistantStatus, HomeAssistantToolInfo } from "@homeup/core";
 
@@ -201,11 +202,14 @@ export const tasks: HouseholdTask[] = [
   task("t-lease", "Renew the lease or give notice", { due_date: day(21), template_key: `lease-reminder:${GROUP}:notice`, notes: `The lease ends on ${day(63)}; 42 days' notice.` }),
   task("t-warranty", "Renew Dishwasher warranty", { due_date: day(4), template_key: "doc-reminder:d-warranty:expiry", notes: "Check the dishwasher before the warranty ends." }),
   task("t-gym", "Gym membership contract ends", { due_date: day(7), template_key: "cost-reminder:c-gym:contract" }),
-  task("t-hosting", "Hosting Saturday", { due_date: day(SATURDAY), assigned_to: NOA, linked_checklist_id: "cl-hosting" }),
+  task("t-hosting", "Hosting Saturday", { due_date: day(SATURDAY), assigned_to: NOA, assignees: [NOA, AVA], linked_checklist_id: "cl-hosting" }),
   task("t-plumber", "Book the plumber", { due_date: day(3), assigned_to: AVA, priority: "high", notes: "Kitchen tap drips." }),
   task("t-sheets", "Change the bed sheets", { due_date: day(SATURDAY + 1), assigned_to: NOA, recurrence_days: 14 }),
   task("t-library", "Return the library books", { due_date: day(SATURDAY + 2), assigned_to: MIA }),
-  task("t-gutters", "Clean the gutters", { due_date: day(SATURDAY + 6), priority: "low", notes: "Before the storms." }),
+  task("t-gate", "Fix the side gate latch", { due_date: day(SATURDAY + 6), assigned_to: AVA, assignees: [AVA, MIA], priority: "low", notes: "It swings open in the wind." }),
+  // Just me: only Ava sees these.
+  task("t-dentist-call", "Call the dentist", { due_date: day(0), due_time: "12:30", assigned_to: AVA, private: true }),
+  task("t-noa-gift", "Order Noa's headphones", { due_date: day(2), assigned_to: AVA, private: true, notes: "Before the sale ends." }),
   task("t-vacuum", "Vacuum the lounge", { due_date: day(-1), assigned_to: MIA, done: true, completed_at: at(-1, "17:20"), recurrence_days: 7 }),
   task("t-water", "Pay the water bill", { due_date: day(-2), assigned_to: AVA, done: true, completed_at: at(-2, "08:45") }),
   task("t-sensor", "Replace hallway sensor battery", { due_date: day(SATURDAY), assigned_to: AVA, notes: "Added by your assistant: the sensor reported 8%." }),
@@ -695,6 +699,7 @@ const want = (id: string, title: string, extra: Partial<ShopperWant> = {}): Shop
   best_store: null,
   last_checked_at: at(0, "13:10"),
   bought_at: null,
+  hidden_from: [],
   created_by: AVA,
   ...extra,
 });
@@ -707,6 +712,8 @@ export const shopperWants: ShopperWant[] = [
   want("w-pizza", "Pizza oven", { status: "idea", last_checked_at: null }),
   want("w-rug", "Hallway runner", { status: "idea", last_checked_at: null, created_by: MIA }),
   want("w-tv", "Samsung 65\" QN85D Neo QLED", { best_cents: 189900, best_store: "The Good Guys", notes: "From Scout: best picture" }),
+  // Watched from Noa's gift idea (occasions.shopper), so it is kept from Noa too.
+  want("w-headphones", "Sony WH-1000XM5 headphones", { target_cents: 32900, best_cents: 34900, best_store: "JB Hi-Fi", need_by: day(16), hidden_from: [NOA] }),
   want("w-kettle", "Kettle", { status: "bought", best_cents: 8900, best_store: "Kmart", bought_at: at(-12, "10:00") }),
 ];
 
@@ -1243,6 +1250,69 @@ export const appointments: Appointment[] = [
 ];
 
 
+// ── Insurance ────────────────────────────────────────────────────────────────
+const policy = (id: string, title: string, kind: InsurancePolicy["kind"], extra: Partial<InsurancePolicy> = {}): InsurancePolicy => ({
+  ...base,
+  id,
+  title,
+  kind,
+  status: "active",
+  provider: null,
+  policy_number: null,
+  premium_cents: null,
+  premium_period: "year",
+  renewal_premium_cents: null,
+  excess_cents: null,
+  renews_on: null,
+  claims_phone: null,
+  document_id: null,
+  in_costs: true,
+  cost_item_id: null,
+  remind: true,
+  remind_days_before: 30,
+  private: false,
+  currency: null,
+  country: null,
+  costs_cents: null,
+  covered_user_ids: [],
+  covered_other: null,
+  starts_on: null,
+  required_by: null,
+  document_url: null,
+  quotes: [],
+  notes: null,
+  created_by: AVA,
+  ...extra,
+});
+
+/** Home and contents renews in 14 days with a dearer renewal letter; the household is comparing quotes. */
+export const insurancePolicies: InsurancePolicy[] = [
+  policy("ip-home", "Home and contents", "home_contents", {
+    status: "to_check",
+    provider: "NRMA",
+    policy_number: "HCP 204 118 553",
+    premium_cents: 4200,
+    premium_period: "month",
+    renewal_premium_cents: 4650,
+    excess_cents: 50000,
+    renews_on: day(14),
+    starts_on: day(-351),
+    claims_phone: "13 11 23",
+    document_id: "d-insurance",
+    cost_item_id: "c-insurance",
+    covered_user_ids: [AVA, NOA, MIA],
+    quotes: [
+      { provider: "Budget Direct", cents: 4100, on: day(-2), note: "Same excess" },
+      { provider: "AAMI", cents: 4380, on: day(-1), note: null },
+    ],
+    notes: "Renewal letter went up 11%.",
+  }),
+  policy("ip-car", "Car", "car", { provider: "Youi", premium_cents: 98000, excess_cents: 80000, renews_on: day(73), starts_on: day(-292), covered_user_ids: [AVA, NOA], notes: "Comprehensive, Mazda 3." }),
+  policy("ip-health", "Health", "health", { provider: "Bupa", premium_cents: 31200, premium_period: "month", excess_cents: 50000, renews_on: day(118), covered_user_ids: [AVA, NOA, MIA] }),
+  policy("ip-pet", "Pet", "pet", { provider: "Petsy", premium_cents: 3900, premium_period: "month", renews_on: day(41), covered_other: "Biscuit (dog)" }),
+  policy("ip-travel", "Travel, Japan trip", "travel", { provider: "Cover-More", premium_cents: 21400, in_costs: false, remind: false, renews_on: null, starts_on: day(52), covered_user_ids: [AVA, NOA], private: false }),
+];
+
 // ── Occasions, meals, bins, home care, cooking ───────────────────────────────
 const who = { created_by: AVA };
 /** Mia's birthday in 16 days, kept from Mia: Ava plans the gift and the party. */
@@ -1255,7 +1325,7 @@ const gift = (id: string, occasion_id: string, title: string, status: GiftIdea["
   ...base, ...who, id, occasion_id, for_user_id: null, for_name: null, title, status, price_cents: price, url: null, notes: null, wishlist_item_id: null, shopper_want_id: null, cost_item_id: null, hidden_from: [], ...extra,
 });
 export const giftIdeas: GiftIdea[] = [
-  gift("g-headphones", "oc-noa", "Noise-cancelling headphones", "watching", 32900, { for_user_id: NOA, hidden_from: [NOA] }),
+  gift("g-headphones", "oc-noa", "Noise-cancelling headphones", "watching", 32900, { for_user_id: NOA, hidden_from: [NOA], shopper_want_id: "w-headphones" }),
   gift("g-pottery", "oc-noa", "Pottery class for two", "booked", 9000, { for_user_id: NOA, hidden_from: [NOA] }),
   gift("g-cake", "oc-noa", "Order the cake", "idea", 6500, { for_user_id: NOA, hidden_from: [NOA] }),
   gift("g-mum-plant", "oc-mum", "Fiddle leaf fig", "bought", 6000, { for_name: "Mum", cost_item_id: "c-gift-mum" }),
@@ -1371,6 +1441,7 @@ export const HOUSEHOLD: Household = {
     bin_plans: {},
     bin_changes: {},
     care_jobs: byId(careJobs),
+    insurance_policies: byId(insurancePolicies),
     cook_sessions: {},
   },
   tables: {

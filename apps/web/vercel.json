@@ -17,6 +17,10 @@
     {
       "path": "/api/money/summaries",
       "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/demo/reset",
+      "schedule": "0 16 * * *"
     }
   ]
 }

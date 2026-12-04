@@ -60,6 +60,7 @@ const ShelfLife = lazy(() => import("../../src/app/groceries/shelf-life/page"));
 const Occasions = lazy(() => import("../../src/app/occasions/page"));
 const Bins = lazy(() => import("../../src/app/bins/page"));
 const Cook = lazy(() => import("../../src/app/recipes/cook/[id]/page"));
+const Insurance = lazy(() => import("../../src/app/insurance/page"));
 
 /** The to-do that Plan to buy writes for the robot vacuum, at the cheapest store. */
 const planToBuyTask = () =>
@@ -519,6 +520,7 @@ const LIVE_PAGES: ReadonlyArray<[path: string, page: LazyExoticComponent<Compone
   ["/rewards", Rewards],
   ["/occasions", Occasions],
   ["/bins", Bins],
+  ["/insurance", Insurance],
   ["/setup", Setup],
   ["/homesearch", HomeSearch],
   ["/appointments", Appointments],

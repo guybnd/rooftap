@@ -53,6 +53,7 @@ const ROUTES: Record<string, RouteRule> = {
 
   "account/delete": { auth: "session", module: null, why: "deleting your own account" },
   "auth/bypass": { auth: "public", module: null, why: "test login, 404 in production unless ALLOW_AUTH_BYPASS" },
+  "demo/reset": { auth: "cron", module: null, why: "resets the demo household, 404 unless the server has a demo account" },
 
   "calendar/calendars": { auth: "session", module: "google-calendar" },
   "calendar/connection": { auth: "session", module: "google-calendar" },
