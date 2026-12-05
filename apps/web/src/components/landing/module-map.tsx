@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MODULES, sectionHue } from "@homeup/core";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { MODULES, hueSwatch, sectionHue } from "@homeup/core";
 import { LayoutGrid } from "lucide-react";
 import { sectionIcons } from "@/lib/section-icons";
 import styles from "./landing.module.css";
@@ -32,6 +32,13 @@ type Layout = "wide" | "tall";
 
 const marks = MARKS as unknown as Record<string, Record<string, MarkRect>>;
 const pct = (n: number, of: number) => `${(n / of) * 100}%`;
+
+/** Each note on the board sits a little crooked, the same way every time. */
+const TILT = [-3, 2, -1.5, 3, -2.5, 1, 2.5, -1];
+const noteStyle = (id: MapModule, i: number) => ({
+  "--note": hueSwatch(sectionHue(mapSection(id)), "light").glow,
+  "--tilt": `${TILT[i % TILT.length]}deg`,
+});
 
 /** Each line bends a little to one side, the same way every time. */
 const BEND = MAP_LINKS.map((l, i) => (i % 2 ? 1 : -1) * (0.04 + ((l.a.length + l.b.length) % 4) * 0.012));
@@ -207,7 +214,7 @@ export function ModuleMap() {
               );
             })}
           </svg>
-          {MAP_MODULES.map((id) => {
+          {MAP_MODULES.map((id, i) => {
             const [x, y] = POS[id][layout];
             return (
               <button
@@ -217,7 +224,7 @@ export function ModuleMap() {
                 }}
                 type="button"
                 className={styles.mapNode}
-                style={{ left: pct(x, size.w), top: pct(y, size.h) }}
+                style={{ left: pct(x, size.w), top: pct(y, size.h), ...noteStyle(id, i) } as CSSProperties}
                 data-on={lit.modules.has(id) || undefined}
                 data-chosen={chosen === id || undefined}
                 aria-pressed={chosen === id}

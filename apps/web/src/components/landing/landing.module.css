@@ -2538,13 +2538,91 @@ button.liveHint:focus-visible {
   box-shadow: 2px 3px 0 var(--ink);
 }
 
-/* The connections map. */
+/* The connections map, as a pinboard: a dotted board in the section's
+   colour, one pinned note per tile in that tile's colour, red string
+   between them. Hover and tap work as before. */
+.mapBox {
+  position: relative;
+  padding: 30px 34px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle, color-mix(in oklab, var(--gc) 45%, #fff) 1.4px, transparent 1.6px) 0 0 / 16px 16px,
+    color-mix(in oklab, var(--gc) 26%, #fff);
+  box-shadow: 6px 7px 0 var(--pc);
+}
+.mapGlow,
+.mapLines g[data-on] .mapGlow {
+  stroke: transparent;
+}
+.mapLine,
+.mapLines g:not([data-on]) .mapLine {
+  stroke: #e3262f;
+  stroke-width: 2;
+  opacity: 0.55;
+  filter: drop-shadow(1px 2px 0 rgb(20 20 40 / 0.25));
+}
+.mapLines g[data-on] .mapLine {
+  stroke: #e3262f;
+  stroke-width: 3.4;
+  opacity: 1;
+}
 .mapNode {
+  height: auto;
+  gap: 6px;
+  padding: 8px 11px 7px 7px;
   border: 2px solid var(--ink);
-  background: #fff;
+  border-radius: 3px;
+  background: oklch(from var(--note) 0.92 0.09 h);
   color: var(--ink);
-  font-weight: 700;
-  box-shadow: 2px 3px 0 var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 1;
+  box-shadow: 3px 4px 0 var(--ink);
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+  transition:
+    transform var(--motion-fast, 150ms) ease,
+    box-shadow var(--motion-fast, 150ms) ease,
+    background-color var(--motion-fast, 150ms) ease;
+}
+.mapNode::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  z-index: 2;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ac);
+  box-shadow: 1px 2px 0 rgb(20 20 40 / 0.35);
+}
+.mapNode[data-on],
+.mapNode:hover {
+  z-index: 3;
+  opacity: 1;
+  transform: translate(-50%, -52%) scale(1.06);
+}
+.mapNode[data-chosen] {
+  z-index: 4;
+  border-color: var(--ink);
+  background: oklch(from var(--note) 0.84 0.15 h);
+  box-shadow: 4px 6px 0 var(--ink);
+}
+.map[data-layout="tall"] .mapNode {
+  height: auto;
+  padding: 6px 8px 5px 5px;
+  font-size: 11.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mapNode,
+  .mapNode[data-on],
+  .mapNode:hover {
+    transition: none;
+    transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+  }
 }
 .mapTile,
 .tile {
