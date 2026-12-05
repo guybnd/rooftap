@@ -375,6 +375,9 @@ export function createAssistantApi(call: AssistantCall, stream?: AssistantStream
         `/api/assistant/proposals/${encodeURIComponent(messageId)}`,
         { method: 'POST', body: picks ? { decision: 'pick', picks } : { decision } }
       ),
+    /** Reports a reply to the server's operator (POST answers 404 on servers from before reports). */
+    reportReply: (messageId: string, reason: string) =>
+      call<{ ok: true }>(`/api/assistant/messages/${encodeURIComponent(messageId)}/report`, { method: 'POST', body: { reason } }),
     /** `models` is missing on servers older than the AI providers settings; the apps then show free-text model fields. */
     settings: () => call<{ settings: AssistantSettings; isOwner: boolean; models?: AiModelChoices }>('/api/assistant/settings'),
     saveSettings: (patch: Partial<AssistantSettings>) =>

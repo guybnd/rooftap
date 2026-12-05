@@ -80,21 +80,29 @@ export async function openIssue(
 /** Saves feedback and, when the server is set up for it, opens a GitHub issue. */
 export async function submitFeedback(
   admin: SupabaseClient,
-  input: { userId: string; groupId: string | null; message: string }
+  input: {
+    userId: string;
+    groupId: string | null;
+    message: string;
+    source?: string;
+    /** What the GitHub issue says instead of the message, when the message holds household data. */
+    issueMessage?: string;
+  }
 ): Promise<{ id: string; issueUrl: string | null }> {
   const message = input.message.trim().slice(0, FEEDBACK_MAX);
   if (!message) throw new Error("Feedback is empty");
   const version = serverVersion();
   const { data, error } = await admin
     .from("app_feedback")
-    .insert({ user_id: input.userId, group_id: input.groupId, source: "assistant", message, server_version: version })
+    .insert({ user_id: input.userId, group_id: input.groupId, source: input.source ?? "assistant", message, server_version: version })
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "Feedback not saved");
   const id = (data as { id: string }).id;
   const gh = feedbackGithub();
   if (!gh) return { id, issueUrl: null };
-  const issueUrl = await openIssue(gh, feedbackIssueTitle(message), feedbackIssueBody(message, { version, id }));
+  const issueText = input.issueMessage ?? message;
+  const issueUrl = await openIssue(gh, feedbackIssueTitle(issueText), feedbackIssueBody(issueText, { version, id }));
   if (issueUrl) await admin.from("app_feedback").update({ issue_url: issueUrl }).eq("id", id);
   return { id, issueUrl };
 }

@@ -36,6 +36,8 @@ import {
   type ProposalState,
   type ReplySpan,
   isFreshReply,
+  reportReplyAndTell,
+  REPORT_REPLY_COPY,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -250,11 +252,26 @@ export function MessageBubble({
   const mine = user && (message.mine ?? true);
   // In the household thread members are named, and so is Rooftap, so a reply reads apart from the chat.
   const author = !showAuthor || mine || !user ? null : message.author;
+  // A saved reply from Rooftap can be reported (Google Play's rule for AI answers).
+  const reportable = !user && !message.id.startsWith('local-');
   const meta = (
     <p className="mt-1 px-1 text-[11px] text-muted-foreground tabular-nums">
       {timeAgo(message.created_at)}
       {message.channel === 'telegram' ? ' · Telegram' : ''}
       {showCost && message.cost_micros != null ? ` · ${formatMicros(message.cost_micros)}` : ''}
+      {reportable ? (
+        <>
+          {' · '}
+          <button
+            type="button"
+            onClick={() => void reportReplyAndTell(message.id, assistantApi.reportReply, toast)}
+            aria-label={REPORT_REPLY_COPY.title}
+            className="rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {REPORT_REPLY_COPY.action}
+          </button>
+        </>
+      ) : null}
     </p>
   );
   if (!user) {

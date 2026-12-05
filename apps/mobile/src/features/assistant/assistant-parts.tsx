@@ -63,6 +63,8 @@ import {
   type ProposalState,
   type ReplySpan,
   isFreshReply,
+  reportReplyAndTell,
+  REPORT_REPLY_COPY,
 } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useDataCache } from '@/lib/data-cache';
@@ -265,6 +267,23 @@ export function MessageBubble({
       {showCost && message.cost_micros != null ? ` · ${formatMicros(message.cost_micros)}` : ''}
     </Text>
   );
+  // A saved reply from Rooftap can be reported (Google Play's rule for AI answers).
+  const replyMeta = message.id.startsWith('local-') ? (
+    meta
+  ) : (
+    <View className="flex-row items-center">
+      {meta}
+      <Text className="mt-1 text-[11px] text-muted-foreground"> · </Text>
+      <Pressable
+        onPress={() => void reportReplyAndTell(message.id, assistantApi.reportReply, toast)}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel={REPORT_REPLY_COPY.title}
+      >
+        <Text className="mt-1 text-[11px] text-muted-foreground">{REPORT_REPLY_COPY.action}</Text>
+      </Pressable>
+    </View>
+  );
   if (!user) {
     // Rooftap's reply: its indigo tile and name, so a long answer never reads as loose text.
     // The rows and cards under the words take the chat's full width, centred in it like the brief's rows.
@@ -281,7 +300,7 @@ export function MessageBubble({
         {message.content ? <ReplyItems text={message.content} /> : null}
         <ProposalCard message={message} busy={busy} onDecide={(d, picks) => onDecide(message.id, d, picks)} />
         <ChatChanges changes={message.changes} shown={message.shown} fresh={fresh} />
-        {meta}
+        {replyMeta}
       </View>
     );
   }

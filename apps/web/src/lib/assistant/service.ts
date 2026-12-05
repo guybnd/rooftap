@@ -6,6 +6,7 @@ import {
   HOME_ASSISTANT_SCOPE,
   MODEL_PRICES,
   PLUS_ASSISTANT_ALLOWANCE_CENTS,
+  REPORT_REPLY_SOURCE,
   SUMMARY_SYSTEM_PROMPT,
   assistantAccess,
   buildAssistantSystemPrompt,
@@ -82,6 +83,7 @@ import { showItemsTool, suggestItemsTool, withShowRowsReminder } from "./show-it
 import { webTools } from "./web-tools";
 import { isUnread, markConversationRead, readStates } from "./reads";
 import { memberNames } from "@/lib/member-names";
+import { submitFeedback } from "@/lib/feedback";
 
 export { memberNames };
 
@@ -1353,3 +1355,33 @@ export async function decideProposal(
   return { ok: true, message: updated, outcome: outcomeRow ? toMessage(outcomeRow as MessageRow, names, ctx.userId) : null };
 }
 
+
+/**
+ * A member reports one of the Assistant's replies (Google Play's rule for AI
+ * answers). The reply and the reason land in the operator's Feedback inbox.
+ * A GitHub issue, on a server set up for one, says only that a report came
+ * in: the reply can hold household data.
+ */
+export async function reportReply(
+  ctx: AssistantContext,
+  messageId: string,
+  reason: string
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const { data } = await ctx.admin.from("assistant_messages").select("*").eq("id", messageId).eq("group_id", ctx.groupId).maybeSingle();
+  const row = data as MessageRow | null;
+  // Only a reply in a chat this person can open: the same check as reading it.
+  if (!row || row.role !== "assistant" || !(await findConversation(ctx, row.conversation_id))) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+  const why = reason.trim().slice(0, 500);
+  const reply = row.content.trim().slice(0, 1500);
+  const message = `Reported Assistant reply${why ? `: ${why}` : ""}\n\nThe reply (message ${row.id}):\n${reply}`;
+  await submitFeedback(ctx.admin, {
+    userId: ctx.userId,
+    groupId: ctx.groupId,
+    source: REPORT_REPLY_SOURCE,
+    message,
+    issueMessage: `Reported Assistant reply. The reply and the reason are in the Feedback inbox.`,
+  });
+  return { ok: true };
+}
