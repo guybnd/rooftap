@@ -2707,3 +2707,25 @@ html:not([data-layout="classic"]) .desk-classic {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
+
+/* Checklist scratch-off (Guy, Dec 5): a ticked item gets two rough marker
+   strokes drawn across it, one after the other in opposite directions
+   (Pop pen timing, core POP_PEN_*), stays in place for a moment, then
+   arrives in Completed. Mirrors packages/ui scratch-off.tsx. */
+.scratch-off { position: relative; display: inline-block; min-width: 0; }
+.scratch-off.is-done::before,
+.scratch-off.is-done::after {
+  content: ""; position: absolute; pointer-events: none;
+  background: currentColor; opacity: 0.85; border-radius: 3px;
+}
+.scratch-off.is-done::before { left: -3px; right: -3px; top: 40%; height: 3px; transform: rotate(-2.5deg); transform-origin: left; }
+.scratch-off.is-done::after { left: 2px; right: -2px; top: 58%; height: 2.5px; transform: rotate(1.8deg); transform-origin: right; }
+.scratch-off.is-fresh.is-done::before { animation: scratch-draw 170ms cubic-bezier(.25,.46,.45,.94) both; }
+.scratch-off.is-fresh.is-done::after { animation: scratch-draw-r 170ms cubic-bezier(.25,.46,.45,.94) 95ms both; }
+@keyframes scratch-draw { from { transform: rotate(-2.5deg) scaleX(0); } to { transform: rotate(-2.5deg) scaleX(1); } }
+@keyframes scratch-draw-r { from { transform: rotate(1.8deg) scaleX(0); } to { transform: rotate(1.8deg) scaleX(1); } }
+.scratch-arrive { animation: scratch-arrive 260ms ease-out both; }
+@keyframes scratch-arrive { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .scratch-off.is-done::before, .scratch-off.is-done::after, .scratch-arrive { animation: none; }
+}

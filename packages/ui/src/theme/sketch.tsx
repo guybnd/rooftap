@@ -80,6 +80,30 @@ export function usePopBoxFill(): string | null {
 const noSubscribe = () => () => {};
 const noBlock = () => null;
 
+/**
+ * Pop: a sticker that paints its own fill inside a box (a white row on a
+ * coloured tile). Rows that slide inside it cover their underlay with this
+ * fill, and `bright` marks it as a light fill that takes ink text at night.
+ */
+export function PopFillScope({ fill, bright, children }: { fill: string; bright: boolean; children?: React.ReactNode }) {
+  const group = React.useMemo<SketchGroup>(
+    () => ({
+      block: () => (bright ? fill : null),
+      fill: () => fill,
+      setFill: () => {},
+      setBlock: () => {},
+      subscribe: () => () => {},
+      register: () => () => {},
+    }),
+    [fill, bright]
+  );
+  return (
+    <SketchGroupContext.Provider value={group}>
+      <PopOnBlock on={bright}>{children}</PopOnBlock>
+    </SketchGroupContext.Provider>
+  );
+}
+
 /** LeadingTile's half: tell the nearest sketch box which section this row wears. */
 export function useRegisterSketchHue(hue: SectionHue): void {
   const group = React.useContext(SketchGroupContext);
@@ -215,6 +239,8 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean })
 
 /** Pop's comic card corners (core POP_CARD_CORNERS; RN takes one radius per corner). */
 export const POP_CORNERS: ViewStyle = corners([POP_CARD_CORNERS.h[0], POP_CARD_CORNERS.h[1], POP_CARD_CORNERS.h[2], POP_CARD_CORNERS.h[3]]);
+/** Vapor: the fill of a field, row or menu that sits on a bright block (ink text on it). */
+export const POP_ON_BLOCK_FILL = '#FFFFFF';
 /** Pop's field corners. */
 export const POP_FIELD_CORNERS: ViewStyle = corners([16, 20, 14, 22]);
 
@@ -318,7 +344,19 @@ export function useSketchSmall(): ViewStyle | undefined {
 export function useSketchControl(pressed = false, drop = true): ViewStyle | undefined {
   const material = useThemeMaterial();
   const page = usePopPage();
+  const onBlock = usePopBlock() !== null;
   if (!material.sketch) return undefined;
+  if (material.pop && page.night && onBlock) {
+    // Vapor: a dark field on a bright block hides its text (Guy, Dec 5): it
+    // goes white with ink text, as the chips on the block do.
+    return {
+      borderWidth: SKETCH_LINE,
+      borderColor: VAPOR.ink,
+      backgroundColor: POP_ON_BLOCK_FILL,
+      ...POP_FIELD_CORNERS,
+      boxShadow: `4px 5px 0px 0px ${VAPOR.ink}`,
+    };
+  }
   if (material.pop) {
     // Pop: fields wear a pale tint of the page's button colour and a hard ink drop.
     return {

@@ -131,3 +131,13 @@ describe('partitionDone', () => {
     expect(partitionDone([])).toEqual({ open: [], done: [] });
   });
 });
+
+describe('partitionDone with held items', () => {
+  it('keeps a just-ticked item with the open ones until its hold ends', () => {
+    const a = { id: 'a', is_done: false } as ChecklistTaskItem;
+    const b = { id: 'b', is_done: true, checked_at: '2026-12-05T10:00:00Z' } as ChecklistTaskItem;
+    const c = { id: 'c', is_done: false } as ChecklistTaskItem;
+    expect(partitionDone([a, b, c], new Set(['b'])).open.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(partitionDone([a, b, c]).done.map((i) => i.id)).toEqual(['b']);
+  });
+});

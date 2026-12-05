@@ -35,6 +35,7 @@ import {
   dollarsToCents,
   sortItems,
   partitionDone,
+  useScratchHold,
   type Checklist,
   type ChecklistSortMode,
   type ChecklistTaskItem,
@@ -94,7 +95,13 @@ export function ChecklistItemList({
   memberProfiles,
 }: ChecklistItemListProps) {
   const sortedItems = useMemo(() => sortItems(orderedItems, viewPrefs.sortMode), [orderedItems, viewPrefs.sortMode]);
-  const { open: openItems, done: doneItems } = useMemo(() => partitionDone(sortedItems), [sortedItems]);
+  // A ticked item is scratched off in its spot, then moves to Completed (core use-scratch-hold.ts).
+  const scratch = useScratchHold();
+  const { open: openItems, done: doneItems } = useMemo(() => partitionDone(sortedItems, scratch.held), [sortedItems, scratch.held]);
+  const toggle = (item: ChecklistTaskItem) => {
+    scratch.willToggle(item);
+    onToggle(item);
+  };
   const { done, total } = useMemo(() => completion(orderedItems), [orderedItems]);
 
   const [newLabel, setNewLabel] = useState('');
@@ -144,7 +151,7 @@ export function ChecklistItemList({
       title: item.label,
       kind: 'Checklist item',
       actions: [
-        { id: 'toggle', label: item.is_done ? 'Uncheck' : 'Check', group: 'state', icon: item.is_done ? 'undo' : 'done', run: () => onToggle(item) },
+        { id: 'toggle', label: item.is_done ? 'Uncheck' : 'Check', group: 'state', icon: item.is_done ? 'undo' : 'done', run: () => toggle(item) },
         onMove && manual && { id: 'up', label: 'Move up', group: 'edit', icon: 'move', disabled: idx <= 0, run: () => onMove(item, -1) },
         onMove && manual && { id: 'down', label: 'Move down', group: 'edit', icon: 'move', disabled: idx === orderedItems.length - 1, run: () => onMove(item, 1) },
         { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', run: () => onDelete(item) },
@@ -183,12 +190,13 @@ export function ChecklistItemList({
         className={cn(
           'flex min-h-[44px] items-start gap-3 px-3 py-2.5',
           variant === 'detail' && 'px-4',
-          item.is_done && 'opacity-[0.55]',
+          item.is_done && 'opacity-[0.7]',
+          scratch.fresh.has(item.id) && !scratch.held.has(item.id) && 'scratch-arrive',
         )}
       >
         <button
           type="button"
-          onClick={() => onToggle(item)}
+          onClick={() => toggle(item)}
           className={cn(
             'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors',
             item.is_done ? 'border-success bg-success text-success-foreground' : 'border-border hover:border-muted-foreground',
@@ -199,6 +207,7 @@ export function ChecklistItemList({
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
+            <span className={cn('scratch-off', item.is_done && 'is-done', scratch.fresh.has(item.id) && 'is-fresh')}>
             <EditableText
               value={item.label}
               onCommit={(v) => onRename(item, v)}
@@ -206,11 +215,12 @@ export function ChecklistItemList({
               triggerClassName={cn(
                 // Items wrap: a long item reads in full, also in a narrow week board column.
                 'min-w-0 text-sm [overflow-wrap:anywhere] transition-colors',
-                item.is_done ? 'text-muted-foreground line-through' : 'text-foreground hover:text-primary',
+                item.is_done ? 'text-foreground' : 'text-foreground hover:text-primary',
               )}
               inputClassName="min-w-0 flex-1 rounded border border-input bg-muted px-1.5 py-0.5 text-sm text-foreground"
               triggerTitle="Click to rename"
             />
+            </span>
             {checklist.type === 'shopping' && (
               <EditableText
                 value={centsToDollars(item.cost_cents)}

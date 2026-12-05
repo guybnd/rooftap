@@ -97,7 +97,6 @@ function popBarSegment(night: boolean, first: boolean, picked: boolean, accent: 
   } as const;
 }
 /** The pressed-in band: a plain View, since Android draws inset shadows unevenly. */
-const POP_PRESSED_BAND = { position: 'absolute', top: 0, left: 0, right: 0, height: 4, backgroundColor: 'rgba(0,0,0,0.28)' } as const;
 const POP_BAR_TEXT = { color: '#161616', fontWeight: '700' } as const;
 const POP_BAR_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '700' } as const;
 const POP_SEGMENT_TEXT_IDLE = { color: '#161616', fontWeight: '600', opacity: 0.8 } as const;
@@ -183,7 +182,6 @@ export function SegmentedControl<T extends string>({
                   : undefined
             }
           >
-            {bar && active && <View pointerEvents="none" style={POP_PRESSED_BAND} />}
             {opt.icon}
             {!iconOnly && (
               <Text

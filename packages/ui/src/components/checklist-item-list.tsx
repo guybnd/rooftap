@@ -28,6 +28,7 @@ import {
   formatPastDay,
   currencySymbol,
   VAPOR,
+  useScratchHold,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, tick } from '../lib/haptics';
@@ -37,6 +38,8 @@ import { Input } from './input';
 import { EditableText } from './editable-text';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from './list-item';
 import { SwipeActions, type SwipeConfig } from './swipe-actions';
+import { ScratchOff } from './scratch-off';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { popSticker, usePopInk, usePopPage, useSearchPill } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 
@@ -46,7 +49,7 @@ const POP_ADD_ROW = { backgroundColor: 'transparent', paddingHorizontal: 0 } as 
 // Pop (Guy, Dec 5): a box is a sticker in the page's button colour; ticked
 // fills lime with an ink check. Done rows stay readable (no fade).
 const POP_TICKED = '#C4F030';
-const POP_CHECK_BOX = { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center' } as const;
+const POP_CHECK_BOX = { width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' } as const;
 // The inline list (Now card, task rows) gets one ink frame so it reads as a list, not loose text.
 const POP_INLINE_FRAME = { borderWidth: 2, borderRadius: 16, overflow: 'hidden' } as const;
 
@@ -59,8 +62,16 @@ function usePopCheckbox(): ((done: boolean) => object) | undefined {
     if (!pop) return undefined;
     const open = page.night ? VAPOR.cyan : page.tints.buttonFill;
     return (done: boolean) => {
+      // A little sticker: outlined box with a hard drop; ticked, it is
+      // pressed in (no drop, moved onto it) and lime.
       const sticker = popSticker(done ? POP_TICKED : open, false, true, ink);
-      return { ...sticker, ...POP_CHECK_BOX, borderWidth: 2, boxShadow: `2px 2px 0px 0px ${ink}` };
+      return {
+        ...sticker,
+        ...POP_CHECK_BOX,
+        borderWidth: 2.5,
+        boxShadow: done ? 'none' : `2px 3px 0px 0px ${ink}`,
+        transform: done ? [{ translateX: 2 }, { translateY: 3 }] : [],
+      };
     };
   }, [pop, ink, page]);
 }
@@ -222,15 +233,22 @@ export function ChecklistItemList({
   autoFocusAdd,
 }: ChecklistItemListProps) {
   const sortedItems = React.useMemo(() => sortItems(orderedItems, viewPrefs.sortMode), [orderedItems, viewPrefs.sortMode]);
-  const { open: openItems, done: doneItems } = React.useMemo(() => partitionDone(sortedItems), [sortedItems]);
+  // A ticked item is scratched off in its spot, then moves to Completed (core use-scratch-hold.ts).
+  const scratch = useScratchHold();
+  const { open: openItems, done: doneItems } = React.useMemo(() => partitionDone(sortedItems, scratch.held), [sortedItems, scratch.held]);
+  const toggle = (item: ChecklistTaskItem) => {
+    scratch.willToggle(item);
+    onToggle(item);
+  };
   const { done, total } = React.useMemo(() => completion(orderedItems), [orderedItems]);
 
   const popBox = usePopCheckbox();
   const popInk = usePopInk();
   const renderItemRow = (item: ChecklistTaskItem) => (
+    <Animated.View key={item.id} layout={LinearTransition.duration(260)} entering={scratch.fresh.has(item.id) ? FadeIn.duration(220) : undefined}>
     <SwipeActions
       key={item.id}
-      onSwipeRight={() => onToggle(item)}
+      onSwipeRight={() => toggle(item)}
       onSwipeLeft={() => onDelete(item)}
       right={item.is_done ? UNCHECK_CFG : DONE_CFG}
       left={DELETE_CFG}
@@ -239,7 +257,7 @@ export function ChecklistItemList({
       <ListItem className={cn('min-h-[44px] px-3 py-2', item.is_done && !popBox && 'opacity-[0.55]')}>
         <ListItemLeading>
           <Pressable
-            onPress={() => onToggle(item)}
+            onPress={() => toggle(item)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: item.is_done }}
             accessibilityLabel={item.is_done ? 'Uncheck' : 'Check'}
@@ -258,9 +276,11 @@ export function ChecklistItemList({
               hasChanged={(next, prev) => next.trim() !== prev}
               triggerClassName="min-w-0 shrink"
             >
-              <Text numberOfLines={1} className={cn('text-sm', item.is_done ? (popBox ? 'text-foreground line-through' : 'text-muted-foreground line-through') : 'text-foreground')}>
-                {item.label}
-              </Text>
+              <ScratchOff done={item.is_done} animate={scratch.fresh.has(item.id)}>
+                <Text numberOfLines={1} className={cn('text-sm', item.is_done && !popBox ? 'text-muted-foreground' : 'text-foreground')}>
+                  {item.label}
+                </Text>
+              </ScratchOff>
             </EditableText>
             {checklist.type === 'shopping' && (
               <EditableText
@@ -285,6 +305,7 @@ export function ChecklistItemList({
         </ListItemContent>
       </ListItem>
     </SwipeActions>
+    </Animated.View>
   );
 
   // The add well sits right after the open items, above the Completed band,

@@ -8,9 +8,10 @@
 // always turns the page. Web twin: apps/web/src/app/costs/costs-glance.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
-import { CardBox, SegmentedControl, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { CardBox, PopOnBlock, SegmentedControl, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import {
   VAPOR,
+  vaporFill,
   DEFAULT_RECENT_SPEND,
   costCategoryFromUp,
   formatMoney,
@@ -134,6 +135,11 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
   const [width, setWidth] = React.useState(0);
   const [page, setPage] = React.useState(() => Math.max(0, Math.min(initial, pages.length - 1)));
   const tabsPop = useThemeMaterial().pop;
+  const dotsNight = !!usePopPage().night;
+  const dotsInk = usePopInk();
+  const dotsOnBlock = usePopBlock() !== null;
+  // Pop: ink dots (white on a night panel), the current one long.
+  const dotsPop = tabsPop ? (dotsNight && !dotsOnBlock ? '#FFFFFF' : dotsInk) : null;
   const scroller = React.useRef<ScrollView>(null);
   const at = Math.min(page, pages.length - 1);
   const shown = pages[at];
@@ -223,9 +229,13 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
         ) : null}
       </GlanceBox>
       <View className="flex-row justify-center gap-1.5" importantForAccessibility="no-hide-descendants">
-        {pages.map((p, n) => (
-          <View key={p.key} className={cn('h-1.5 w-1.5 rounded-full', n === at ? 'bg-foreground' : 'bg-muted')} />
-        ))}
+        {pages.map((p, n) =>
+          dotsPop ? (
+            <View key={p.key} style={{ height: 8, width: n === at ? 20 : 8, borderRadius: 4, borderWidth: 2, borderColor: dotsPop, backgroundColor: n === at ? dotsPop : 'transparent' }} />
+          ) : (
+            <View key={p.key} className={cn('h-1.5 w-1.5 rounded-full', n === at ? 'bg-foreground' : 'bg-muted')} />
+          )
+        )}
       </View>
     </View>
   );
@@ -294,8 +304,9 @@ function windowSticker(on: boolean, pressed: boolean, page: ReturnType<typeof us
     borderRadius: 14,
     paddingHorizontal: 10,
     backgroundColor: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.cyan : page.tints.buttonFill,
-    boxShadow: down ? `1px 1px 0px 0px ${ink}` : `3px 4px 0px 0px ${ink}`,
-    transform: down ? [{ translateX: 2 }, { translateY: 3 }] : [],
+    // Picked = pressed all the way in: no drop, moved onto where it was.
+    boxShadow: down ? 'none' : `3px 4px 0px 0px ${page.night ? VAPOR.pink : ink}`,
+    transform: down ? [{ translateX: 3 }, { translateY: 4 }] : [],
   };
 }
 
@@ -349,15 +360,17 @@ export function LatestPage({
                 className={cn('flex-1 gap-0.5 px-3 py-2.5', !pop && n > 0 && 'border-l border-border/60', !pop && on && 'bg-muted/50')}
                 style={pop ? windowSticker(on, false, page, ink) : undefined}
               >
+                <PopOnBlock on={pop && !!page.night}>
                 <Text className={cn(LABEL, on && 'text-foreground')}>{w.label}</Text>
                 <Text className="text-lg font-semibold text-foreground" style={TABULAR}>
                   {formatMoney(w.cents)}
                 </Text>
                 {verdict ? (
-                  <Text numberOfLines={1} className={cn('text-[11px]', VERDICT_TONE[w.verdict!])} style={TABULAR}>
+                  <Text numberOfLines={1} className={cn('text-[11px]', pop ? 'font-semibold text-foreground' : VERDICT_TONE[w.verdict!])} style={TABULAR}>
                     {verdict}
                   </Text>
                 ) : null}
+                </PopOnBlock>
               </Pressable>
             );
           })}
@@ -383,7 +396,7 @@ export function LatestPage({
             <Text className="border-t border-border/60 px-4 py-4 text-sm text-muted-foreground">{error ?? 'Reading payments'}</Text>
           )}
           <View className="flex-row items-center justify-between border-t border-border/60 px-4 py-2.5">
-            <Text className="text-xs text-muted-foreground" style={TABULAR}>
+            <Text className={cn('text-xs', pop ? 'font-semibold text-foreground' : 'text-muted-foreground')} style={TABULAR}>
               {[payments ? `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'}${day ? ` on ${recentDayLabel(day)}` : ''}` : null, skipBills ? 'Bills left out' : null].filter(Boolean).join(' · ')}
             </Text>
             {onSettings ? (
@@ -425,6 +438,9 @@ function RecentBars({
   const top = Math.max(1, ...bars.map((b) => b.cents), usualDay ?? 0);
   const { pop } = useThemeMaterial();
   const ink = usePopInk();
+  const night = !!usePopPage().night;
+  // Vapor: bars are bright blocks in the night palette, outlined in ink.
+  const barFill = (color: string) => (night ? vaporFill(color) : color);
   return (
     <View className="gap-1 px-4 pb-2 pt-3">
       <View style={{ height: BARS_HEIGHT }} className="flex-row items-end gap-[3px]">
@@ -443,7 +459,7 @@ function RecentBars({
               className="h-full flex-1 justify-end"
             >
               <View
-                className={cn('overflow-hidden rounded-[3px]', dim && 'opacity-35', !b.cents && 'bg-muted')}
+                className={cn('overflow-hidden rounded-[3px]', dim && (pop ? 'opacity-45' : 'opacity-35'), !b.cents && 'bg-muted')}
                 style={[{ height: Math.max(2, Math.round((b.cents / top) * BARS_HEIGHT)) }, pop && b.cents ? { borderWidth: 2, borderColor: ink, borderRadius: 4 } : null]}
               >
                 {b.segments
@@ -453,7 +469,7 @@ function RecentBars({
                     <View
                       key={seg.category ?? 'none'}
                       className={seg.category ? CATEGORY_BAR_FILL[seg.category] : 'bg-muted-foreground/60'}
-                      style={[{ flex: seg.cents }, pop ? { backgroundColor: CATEGORY_POP[seg.category ?? 'rest'], borderTopWidth: k ? 1.5 : 0, borderColor: ink } : null]}
+                      style={[{ flex: seg.cents }, pop ? { backgroundColor: barFill(CATEGORY_POP[seg.category ?? 'rest']), borderTopWidth: k ? 1.5 : 0, borderColor: ink } : null]}
                     />
                   ))}
               </View>

@@ -106,14 +106,15 @@ export function sortItems(
  * undo reaches for it. Done rows with no `checked_at` (ticked before it was
  * stamped) follow, in input order.
  */
-export function partitionDone(items: ChecklistTaskItem[]): {
+export function partitionDone(items: ChecklistTaskItem[], held?: ReadonlySet<string>): {
   open: ChecklistTaskItem[];
   done: ChecklistTaskItem[];
 } {
   const open: ChecklistTaskItem[] = [];
   const done: ChecklistTaskItem[] = [];
+  // `held`: just-ticked items that stay in their spot for a moment (use-scratch-hold.ts).
   for (const item of items) {
-    (item.is_done ? done : open).push(item);
+    (item.is_done && !held?.has(item.id) ? done : open).push(item);
   }
   // Array#sort is stable, so equal stamps keep their input order.
   done.sort(recentDesc);

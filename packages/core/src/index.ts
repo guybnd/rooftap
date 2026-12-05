@@ -228,6 +228,7 @@ export * from './data/stores';
 export * from './modules/checklists/use-checklist-toggle';
 export * from './modules/checklists/use-checklist-item-actions';
 export * from './modules/checklists/use-checklist-view-prefs';
+export * from './modules/checklists/use-scratch-hold';
 export * from './modules/checklists/use-add-checklist-to-task';
 export * from './data/use-entity-comments';
 export * from './modules/calendar/use-event-save';

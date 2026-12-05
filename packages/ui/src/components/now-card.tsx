@@ -27,7 +27,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
-import { popSticker, usePopInk, usePopPage, useSketchBox, useSketchHeading } from '../theme/sketch';
+import { usePopInk, usePopPage, useSketchBox, useSketchHeading } from '../theme/sketch';
 import { SegmentMeter } from './hero-lede';
 import { LeadingTile, type LeadingTileIcon } from './leading-tile';
 import { SlideToComplete } from './slide-to-complete';
@@ -64,6 +64,8 @@ export interface NowCardProps {
 }
 
 interface NowCardInternalProps extends NowCardProps {
+  /** Pop: the pager strip along the card's top edge (Guy picked B, Dec 5). */
+  strip?: { index: number; count: number; onPick: (at: number) => void };
   /** The pager's page-turn pan, claimed on the card's top only (never the slide track). */
   headGesture?: GestureType;
   /** Whether the body shows; only a card with a body opens. */
@@ -98,6 +100,7 @@ function NowCardFrame({
   headGesture,
   expanded = false,
   onToggleExpanded,
+  strip,
 }: NowCardInternalProps) {
   const material = useThemeMaterial();
   const sketch = useSketchBox();
@@ -169,9 +172,10 @@ function NowCardFrame({
   return (
     <View
       className={cn('gap-4 rounded-3xl border border-border/60 bg-card p-4', className)}
-      style={[{ boxShadow: material.cardShadow }, sketch.style]}
+      style={[{ boxShadow: material.cardShadow }, sketch.style, strip ? STRIP_CLIP : null]}
     >
       <sketch.Group>
+        {strip && <PagerStrip {...strip} />}
         {/* The whole card above the slider turns the page (Guy: only the
             title took a swipe); the slider keeps its own drag. */}
         <GestureDetector gesture={topGesture}>
@@ -188,6 +192,50 @@ function NowCardFrame({
         )}
         {!onComplete && footer != null && <View>{footer}</View>}
       </sketch.Group>
+    </View>
+  );
+}
+
+const STRIP_CLIP = { overflow: 'hidden' } as const;
+
+/**
+ * Pop pager (Guy picked B, Dec 5; BUILD-SPEC "Home Now card pager"): a 9 px
+ * strip inside the card's top edge, one segment per item split by ink
+ * lines, the current one in the accent. Each card draws its own place, so
+ * the strip turns with the swipe. Tapping a segment jumps to it.
+ */
+function PagerStrip({ index, count, onPick }: { index: number; count: number; onPick: (at: number) => void }) {
+  const page = usePopPage();
+  const ink = usePopInk();
+  const track = page.night ? VAPOR.lemon : '#FFFFFF';
+  const on = page.night ? VAPOR.pink : page.accent;
+  const shown = Math.min(count, 8);
+  return (
+    <View
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="Up next"
+      accessibilityValue={{ text: `item ${index + 1} of ${count}` }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'increment' && index < count - 1) onPick(index + 1);
+        if (e.nativeEvent.actionName === 'decrement' && index > 0) onPick(index - 1);
+      }}
+      style={{ flexDirection: 'row', height: 11.5, marginTop: -16, marginHorizontal: -16, marginBottom: -8, borderBottomWidth: 2.5, borderColor: ink }}
+    >
+      {Array.from({ length: shown }, (_, at) => {
+        // Past eight items the last segment stands for the rest.
+        const current = at === Math.min(index, shown - 1);
+        return (
+          <Pressable
+            key={at}
+            importantForAccessibility="no"
+            hitSlop={{ top: 4, bottom: 12 }}
+            onPress={() => !current && onPick(at)}
+            style={{ flex: 1, backgroundColor: current ? on : track, borderLeftWidth: at ? 2 : 0, borderColor: ink }}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -225,6 +273,7 @@ type Via = 'gesture' | 'button' | null;
 
 export function NowCardPager({ items, className }: NowCardPagerProps) {
   const reduceMotion = useStillMotion();
+  const popPager = useThemeMaterial().pop;
   const [width, setWidth] = React.useState(0);
   // Which item the person paged to (null follows the head), where it was, so
   // the card holds its place when that item leaves the queue, and how they got there.
@@ -385,6 +434,7 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
 
   if (count === 0) return null;
 
+  const pagerPop = popPager;
   const openId = expandedId !== null && expandedId === ids[index] ? expandedId : null;
 
   const renderCard = (item: NowCardPagerItem, at: number) => {
@@ -406,6 +456,7 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
         onComplete={item.onComplete ? () => celebrate(item, at) : undefined}
         footer={item.footer}
         headGesture={width > 0 ? pagePan(at) : undefined}
+        strip={pagerPop && count > 1 ? { index: at, count, onPick: (to) => celebratingId === null && goTo(to, 'button') } : undefined}
         // Content height only: no grow or flex-1. A grown card in a page
         // stretched by a taller neighbour drew a big empty gap above the
         // slider (Guy, Dec 5).
@@ -413,6 +464,17 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
     );
   };
 
+  // Pop (Guy picked B, Dec 5): the pager is a strip of segments along the
+  // card's top edge, one per card; no arrows or dots under it.
+  const controls = (
+    <PagerControls
+      index={index}
+      count={count}
+      disabled={celebratingId !== null}
+      onPrev={() => goTo(index - 1, 'button')}
+      onNext={() => goTo(index + 1, 'button')}
+    />
+  );
   return (
     <View className={cn('gap-2', className)}>
       <Animated.View onLayout={onLayout} style={[wrapperStyle, heightStyle]}>
@@ -439,15 +501,7 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
           </Animated.View>
         )}
       </Animated.View>
-      {count > 1 && (
-        <PagerControls
-          index={index}
-          count={count}
-          disabled={celebratingId !== null}
-          onPrev={() => goTo(index - 1, 'button')}
-          onNext={() => goTo(index + 1, 'button')}
-        />
-      )}
+      {count > 1 && !pagerPop && controls}
     </View>
   );
 }
@@ -468,56 +522,6 @@ function PagerControls({
 }) {
   const atStart = index === 0;
   const atEnd = index === count - 1;
-  // Pop (Guy, Dec 5: "really unclear what is pressable"): the arrows are
-  // stickers you press, the dots plain marks on the ground, the current one long.
-  const pop = useThemeMaterial().pop;
-  const page = usePopPage();
-  const ink = usePopInk();
-  if (pop) {
-    const fill = page.night ? VAPOR.cyan : page.tints.buttonFill;
-    const mark = page.night ? '#FFFFFF' : ink;
-    const arrow = (dir: 'prev' | 'next') => {
-      const off = disabled || (dir === 'prev' ? atStart : atEnd);
-      const Icon = dir === 'prev' ? ChevronLeft : ChevronRight;
-      return (
-        <Pressable
-          onPress={dir === 'prev' ? onPrev : onNext}
-          disabled={off}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={dir === 'prev' ? 'Previous item' : 'Next item'}
-          accessibilityState={{ disabled: off }}
-          style={[popSticker(fill, false, true, ink), { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }]}
-        >
-          <Icon size={18} strokeWidth={3} color={ink} />
-        </Pressable>
-      );
-    };
-    return (
-      <View className="flex-row items-center justify-center" style={{ columnGap: 14, paddingTop: 6 }}>
-        {arrow('prev')}
-        <View
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel="Up next"
-          accessibilityValue={{ text: `${index + 1} of ${count}` }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={(e) => {
-            if (disabled) return;
-            if (e.nativeEvent.actionName === 'increment') onNext();
-            if (e.nativeEvent.actionName === 'decrement') onPrev();
-          }}
-          className="flex-row items-center"
-          style={{ columnGap: 6 }}
-        >
-          {Array.from({ length: count }, (_, at) => (
-            <View key={at} style={{ height: 8, width: at === index ? 20 : 8, borderRadius: 4, backgroundColor: at === index ? mark : 'transparent', borderWidth: 2, borderColor: mark }} />
-          ))}
-        </View>
-        {arrow('next')}
-      </View>
-    );
-  }
   return (
     <View className="flex-row items-center justify-center gap-2">
       <Pressable

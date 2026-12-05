@@ -11,7 +11,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Plus, ShoppingCart, Star } from 'lucide-react-native';
-import { Text, Card, IngredientNameInput, LeadingTile, haptics, useSearchPill, useThemeMaterial, usePopInk } from '@homeup/ui';
+import { Text, Card, IngredientNameInput, LeadingTile, PopFillScope, haptics, useSearchPill, useThemeMaterial, usePopInk } from '@homeup/ui';
 import {
   countNeeded,
   findGroceryByName,
@@ -35,7 +35,7 @@ import { useGroceryArchive } from '@/features/groceries/use-grocery-archive';
 import { useSuggestDismiss } from '@/features/groceries/use-suggest-dismiss';
 import { useGroceryUndo } from '@/features/groceries/use-grocery-undo';
 import { GroceryItemFormSheet } from '@/features/groceries/grocery-item-form-sheet';
-import { useRows } from '@homeup/core';
+import { useRows, VAPOR } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const POP_TILE_GAP = { gap: 14 } as const;
@@ -157,12 +157,15 @@ export function GroceriesWidget({
   // Pop: rows and chips are white stickers with ink text (also on the
   // night tile, which is a bright block). The add row is one pill with its + inside, each item its own
   // sticker on the tile, chips are small outlined stickers.
-  const pop = useThemeMaterial().pop;
+  const { pop, scheme } = useThemeMaterial();
+  const popNight = pop && scheme === 'dark';
   const addPill = useSearchPill();
   const popInk = usePopInk();
   const popChip = { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: popInk, overflow: 'hidden' as const };
   const popRow = pop
-    ? { borderWidth: 2, borderColor: popInk, borderRadius: 16, overflow: 'hidden' as const, backgroundColor: '#FFFFFF', boxShadow: `3px 4px 0px 0px ${popInk}` }
+    ? // A white sticker standing off the tile; at night its drop is pink so it
+      // never reads as a doubled ink edge (Guy, Dec 5).
+      { borderWidth: 2, borderColor: popInk, borderRadius: 16, overflow: 'hidden' as const, backgroundColor: '#FFFFFF', boxShadow: `3px 4px 0px 0px ${popNight ? VAPOR.pink : popInk}` }
     : undefined;
   return (
     <Card>
@@ -226,6 +229,7 @@ export function GroceriesWidget({
           <View className="gap-1.5">
             {renderedItems.map((item) => (
               <View key={item.id} style={cardIds.has(item.id) ? popRow : HIDDEN}>
+                <PopFillScope fill="#FFFFFF" bright={popNight}>
                 <GroceryItemCard
                   item={item}
                   customAisles={customAisles}
@@ -236,6 +240,7 @@ export function GroceriesWidget({
                     setFormOpen(true);
                   }}
                 />
+                </PopFillScope>
               </View>
             ))}
           </View>
