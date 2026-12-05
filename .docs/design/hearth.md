@@ -262,7 +262,7 @@ Two pastel pairs, picked by Guy on 2026-10-22 from the pastel theme proposals. T
 
 ### 10.4 Marker sketch
 
-A hand-drawn pair: everything looks drawn in ink on paper and coloured in with markers. Guy approved it on 2026-12-05 ("ok this is pretty good lets build") from the tactile redesign pick page, with the reviewer rules below. It ships beside Ember. Ember stays the default. Theme ids `marker-day` and `marker-night`. Core `isSketchTheme()` gates it, so no screen names the id.
+A hand-drawn pair: everything looks drawn in ink on paper and coloured in with markers. Guy approved it on 2026-12-05 ("ok this is pretty good lets build") from the tactile redesign pick page, with the reviewer rules below. It ships beside Ember and Pop. Pop is the default by day (section 10.5). Theme ids `marker-day` and `marker-night`. Core `isSketchTheme()` gates it, so no screen names the id.
 
 This pair breaks several rules on purpose. The sign-off covers each break:
 
@@ -282,6 +282,27 @@ Do not bring back Permanent Marker capitals or a highlighter on small labels. Gu
 Web: the `[data-theme^="marker"]` block in `globals.css` keys on the shared components' `data-slot` and on the classes every card wears. The per-card hue rules come from `lib/section-hue-css.ts`.
 
 Phone: `packages/ui/src/theme/sketch.tsx` gives the shared components their sketch style (`useSketchBox`, `useSketchSmall`, `useSketchControl`). Each `LeadingTile` registers its hue with the nearest box, so the box knows its block colour. `Card`, `ListGroup`, `NowCard`, `StatTile`, `Button`, `Input`, `SegmentedControl`, `SectionSearchBar`, `HeroLede` and the tab bar use it. A screen's own hand-made box stays plain until it moves onto a shared component. `font-heading` reads the per-theme `--font-heading` var, so headings switch face with no screen change.
+
+### 10.5 Pop
+
+The comic-sticker day theme, and the default by day. Guy approved it on 2026-12-05 ("ok think we are done. this will be the new main theme, the day one") and confirmed the reading: Pop is the default day theme, and Ember and Marker sketch stay selectable. Theme id `pop-day`, family `pop`. Its own night is not designed yet, so at night the family wears Ember Night. Core `isPopTheme()` gates it, so no screen names the id. The phone also sets `material.sketch` under Pop, and each sketch helper then draws Pop's version.
+
+This theme breaks several rules on purpose. The sign-off covers each break:
+
+- **No glow and no grain (breaks 13.1).** The page ground takes a faint cool tint of the page's ground colour instead (`color-mix` of 9% into white). Never cream or tan.
+- **Ink outlines on every box (breaks H4).** Ink `#161616` at 2.5px on cards, stickers, fields, the tab bar and the top bar. Text and secondary text are ink. No grey text.
+- **Hard offset shadows, no blur.** Cards drop 5px by 6px. Stickers wear a 3px ring in their own colour, then a hard ink drop.
+- **Four colours per page (extends section 3).** Each page has its section hue as the page colour, one opposite accent, and a cool ground tint and button tint (core `POP_PAGES`, `popPage()`). The accent fills only the picked filter, the main button and the marker strokes. Home, Tasks, Groceries and Costs are Guy's picks. The other hues follow the same rule.
+- **Cards wear their tile's colour (extends H2).** A small card with one tile is filled in that tile's colour, with a halftone fade in one corner and a shadow in a deep shade of the hue. A list, or a card that mixes sections, is white with a shadow in the page colour.
+- **Blob tiles.** An organic blob per hue, a pale fill, a 2px ink outline and a small ink drop. Straight, never tilted.
+- **Stickers.** Buttons, filters, chips and round icon buttons are pills tinted in the page's button colour, never white. They sit straight and tilt about 4 degrees only while pressed. Reduced motion keeps them straight.
+- **Lettering (T1 deviation).** Archivo Black for the Hero number, headings and the small uppercase labels. Row titles at weight 650. Body text keeps Geist.
+- **Marker strokes.** Two or three crisp strokes, seeded per spot (core `popMarker()`), behind the Hero number (accent), section labels and Costs card titles (pale accent) and the picked bottom-bar tab (page colour). A stroke is bigger than its text and never leaks out of its card. In the bottom bar the lines pen in one at a time, left, right, left, 130ms each with a 95ms stagger.
+- **Bars and charts.** 10px bars with an ink outline, a flat accent fill and hatching for the rest. The Costs budget bar is 22px with a hard shadow. Chart columns are outlined, months to come are hatched, and this month has an accent cap.
+
+**No browns (Guy, 2026-12-05: "no ugly browns anywhere that reads old like a smoked in old house").** A deep shade of orange, gold or coral reads brown, so warm cards get a bright shadow, gold fills turn lemon, and glyphs on warm tiles are ink. The warning colour is bold ink text, with clean yellow `#FFE566` chips and `#FFCC00` dots. Check each new screen with the brown scanner (`/design/neo-brutalist/brown.js` in the project files).
+
+Web: the `[data-theme="pop-day"]` block in `globals.css`, plus the per-hue and per-page values from `lib/pop-css.ts`. Phone: `packages/ui/src/theme/sketch.tsx` (`usePopPage`, `popSticker`, Pop branches of `useSketchBox`, `useSketchSmall` and `useSketchControl`), `PopMarker`, `LeadingTile`, `SegmentedControl`, `Button`, `HeroLede`, the tab bar and the ground in `TabGround`.
 
 ## 11. Layout and component conventions
 

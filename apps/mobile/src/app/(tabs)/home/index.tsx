@@ -883,7 +883,7 @@ function HomeSectionBody() {
         onPress={heroItemOpenTarget(item) ? () => openHeroItem(item) : undefined}
       >
         <ListItemLeading className="mt-0">
-          <LeadingTile sectionId={tileSection} Icon={item.type === 'appointment' ? CalendarClock : sectionIconFor(tileSection)} />
+          <LeadingTile sectionId={tileSection} Icon={item.type === 'appointment' ? CalendarClock : sectionIconFor(tileSection)} keyword={item.done ? null : item.title} />
         </ListItemLeading>
         <ListItemContent>
           <ListItemTitle>{item.title}</ListItemTitle>

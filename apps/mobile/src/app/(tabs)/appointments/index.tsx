@@ -38,7 +38,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { CalendarDays, ChevronDown, Plus } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, groupFrameClass, type RowPos } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, groupFrameClass, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import {
   agents$,
   apartments$,
@@ -83,6 +83,7 @@ function appointmentRowSpacing(prev: AppointmentFlatRow | undefined, current: Ap
 }
 
 export default function AppointmentsSectionScreen() {
+  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const { group, currentUserId, userSettings, loading: cacheLoading } = useDataCache();
 
@@ -268,7 +269,7 @@ export default function AppointmentsSectionScreen() {
       if (!apt) return null;
       const date = new Date(row.appointment.scheduled_at);
       return (
-        <View className={cn(groupFrameClass(row.pos), 'min-h-[44px] flex-row items-center gap-3 px-4 py-2.5 opacity-60', spacing)}>
+        <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), 'min-h-[44px] flex-row items-center gap-3 px-4 py-2.5 opacity-60', spacing)}>
           <Text className="flex-1 text-body text-foreground" numberOfLines={1}>
             {apt.address}
           </Text>
@@ -281,7 +282,7 @@ export default function AppointmentsSectionScreen() {
     // upcoming
     const apt = apartmentById(row.appointment.apartment_id);
     return (
-      <View className={cn(groupFrameClass(row.pos), spacing)}>
+      <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
         <AppointmentRow
           appointment={row.appointment}
           apartment={apt}

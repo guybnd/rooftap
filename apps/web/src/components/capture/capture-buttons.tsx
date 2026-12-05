@@ -205,6 +205,7 @@ function CaptureFab({ dock = false }: { dock?: boolean }) {
       }}
       aria-label={canAsk ? (unread > 0 ? "Add (hold or swipe up to chat with Rooftap, new answer waiting)" : "Add (hold or swipe up to chat with Rooftap)") : "Add"}
       data-hue={sectionHue("assistant")}
+      data-slot="capture-fab"
       style={{
         transform: `${dock ? "" : "translateX(-50%) "}translateY(${lift}px) scale(${1 + 0.14 * charge - lift / 400})`,
         // The assistant's glow gathers round the + as the hold charges or the swipe climbs.
@@ -221,7 +222,7 @@ function CaptureFab({ dock = false }: { dock?: boolean }) {
         charge > 0 ? "duration-[560ms] ease-linear" : "duration-[var(--motion-fast)]"
       )}
     >
-      <RooftapMark className={dock ? "h-7 w-7" : "h-6 w-6"} />
+      <RooftapMark drop className={dock ? "h-7 w-7" : "h-6 w-6"} />
       {fan && <HoldChoices choices={choices} pick={pick} dock={dock} />}
       {/* A reply you haven't opened yet: the assistant's glow, in a small dose. */}
       {canAsk && unread > 0 && (

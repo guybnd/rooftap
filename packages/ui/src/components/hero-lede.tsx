@@ -8,7 +8,8 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import { HERO_ROLL_MS, MOTION_DURATIONS_MS, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
-import { SKETCH_MONEY_FACE } from '../theme/sketch';
+import { SKETCH_MONEY_FACE, usePopPage } from '../theme/sketch';
+import { PopMarker } from './pop-marker';
 import { ArriveView } from './arrive';
 
 const SWIFT_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -115,11 +116,14 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
   const material = useThemeMaterial();
   // Marker sketch: a highlighter stroke behind the number's lower half;
   // money keeps the straight heading face and no stroke (Hearth 10.4).
-  const money = material.sketch && isMoneyText(shown);
+  const page = usePopPage();
+  const money = material.sketch && !material.pop && isMoneyText(shown);
   const text = money ? [{ fontVariant: ['tabular-nums' as const] }, SKETCH_MONEY_FACE] : { fontVariant: ['tabular-nums' as const] };
   return (
     <View style={leaving ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
-      {material.sketch && !money && (
+      {/* Pop: three marker strokes in the page's accent, bigger than the number. */}
+      {material.pop && <PopMarker color={page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
+      {material.sketch && !material.pop && !money && (
         <View pointerEvents="none" style={{ position: 'absolute', left: -2, right: -2, top: '58%', bottom: '10%', backgroundColor: material.sketchHighlight }} />
       )}
       <Animated.Text accessibilityRole="header" className={className} style={[text, inStyle]}>

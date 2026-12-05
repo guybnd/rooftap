@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
-import { useSketchControl } from '../theme/sketch';
+import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 export interface SegmentOption<T extends string> {
@@ -43,6 +43,8 @@ export interface SegmentedControlProps<T extends string> {
 
 const SKETCH_PICKED = { backgroundColor: '#FFD24A', borderColor: 'transparent', boxShadow: 'none', borderRadius: 14 } as const;
 const SKETCH_PICKED_TEXT = { color: '#2B2233' } as const;
+const POP_ROW = { borderWidth: 0, backgroundColor: 'transparent', gap: 9, padding: 4, overflow: 'visible' } as const;
+const POP_SEGMENT_TEXT = { color: '#161616', fontWeight: '700' } as const;
 
 export function SegmentedControl<T extends string>({
   options,
@@ -58,10 +60,13 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   // Marker sketch: one outlined box, the picked segment a yellow pill.
   const sketch = useSketchControl();
-  const { sketch: isSketch } = useThemeMaterial();
+  const { sketch: isSketch, pop, still } = useThemeMaterial();
+  // Pop: loose stickers, the picked one filled with the page's accent.
+  const page = usePopPage();
+  const [pressing, setPressing] = React.useState<string | null>(null);
   return (
     <View
-      style={sketch}
+      style={pop ? POP_ROW : sketch}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
       className={cn(
@@ -83,6 +88,8 @@ export function SegmentedControl<T extends string>({
               if (!active) select();
               onChange(opt.value);
             }}
+            onPressIn={pop ? () => setPressing(opt.value) : undefined}
+            onPressOut={pop ? () => setPressing(null) : undefined}
             className={cn(
               'flex-row items-center justify-center gap-1.5 rounded-md',
               wrap || fitContent ? 'flex-none' : 'flex-1',
@@ -100,7 +107,13 @@ export function SegmentedControl<T extends string>({
                   // (HOUP-678).
                   'border-transparent shadow-none'
             )}
-            style={isSketch && active ? SKETCH_PICKED : undefined}
+            style={
+              pop
+                ? [popSticker(active ? page.accent : page.tints.buttonFill, pressing === opt.value, still), { paddingHorizontal: 12 }]
+                : isSketch && active
+                  ? SKETCH_PICKED
+                  : undefined
+            }
           >
             {opt.icon}
             {!iconOnly && (
@@ -111,7 +124,7 @@ export function SegmentedControl<T extends string>({
                   size === 'sm' ? 'text-xs' : 'text-sm',
                   active ? (tone === 'accent' ? 'text-primary' : 'text-foreground') : 'text-muted-foreground'
                 )}
-                style={isSketch && active ? SKETCH_PICKED_TEXT : undefined}
+                style={pop ? POP_SEGMENT_TEXT : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
               >
                 {opt.label}
               </Text>

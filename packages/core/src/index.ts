@@ -272,6 +272,8 @@ export * from './space-rearrange';
 export * from './theme-preference';
 export * from './dialog-store';
 export * from './section-hues';
+export * from './pop-theme';
+export * from './pop-keywords';
 export * from './modules/assistant/assistant-view';
 export * from './modules/assistant/assistant-usage';
 export * from './modules/assistant/assistant-telegram';

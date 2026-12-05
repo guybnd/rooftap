@@ -38,6 +38,21 @@ function Card({ className, size = 'default', style, children, ...props }: CardPr
   );
 }
 
+/**
+ * A bare card box for screens that style their own card (rounded-3xl,
+ * border, bg-card): it adds the theme's card shadow and, under Marker sketch
+ * and Pop, the outline, fill and hard shadow, with no padding of its own.
+ */
+function CardBox({ style, children, ...props }: ViewProps) {
+  const material = useThemeMaterial();
+  const sketch = useSketchBox();
+  return (
+    <View style={[{ boxShadow: material.cardShadow }, sketch.style, style]} {...props}>
+      <sketch.Group>{children}</sketch.Group>
+    </View>
+  );
+}
+
 function CardHeader({ className, ...props }: ViewProps) {
   return <View className={cn('flex flex-col gap-1 px-4', className)} {...props} />;
 }
@@ -67,4 +82,4 @@ function CardFooter({ className, ...props }: ViewProps) {
   );
 }
 
-export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent };
+export { Card, CardBox, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent };

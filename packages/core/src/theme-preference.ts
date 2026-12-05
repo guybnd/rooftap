@@ -9,7 +9,7 @@ import { THEME_IDS, type ThemeId } from './theme-colors';
 
 export type ColorScheme = 'light' | 'dark';
 
-export type ThemeFamilyId = 'ember' | 'sorbet' | 'lavender' | 'e-ink' | 'marker';
+export type ThemeFamilyId = 'pop' | 'ember' | 'sorbet' | 'lavender' | 'e-ink' | 'marker';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
@@ -23,6 +23,9 @@ export interface ThemeFamily {
 }
 
 export const THEME_FAMILIES: readonly ThemeFamily[] = [
+  // Pop (Dec 2026) is the default by day. Its own night is still being
+  // designed, so at night it wears Ember Night (Hearth section 10.5).
+  { id: 'pop', variants: { light: 'pop-day', dark: 'ember-night' } },
   { id: 'ember', variants: { light: 'ember-day', dark: 'ember-night' } },
   { id: 'sorbet', variants: { light: 'sorbet-day', dark: 'sorbet-night' } },
   { id: 'lavender', variants: { light: 'lavender-day', dark: 'lavender-night' } },
@@ -32,11 +35,11 @@ export const THEME_FAMILIES: readonly ThemeFamily[] = [
 
 export const THEME_MODES: readonly ThemeMode[] = ['auto', 'light', 'dark'];
 
-export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'ember:auto';
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'pop:auto';
 
 /** The theme the default preference resolves to for each device color scheme. */
 export const SYSTEM_THEME_IDS: Record<ColorScheme, ThemeId> = {
-  light: 'ember-day',
+  light: 'pop-day',
   dark: 'ember-night',
 };
 
@@ -48,7 +51,7 @@ export const SYSTEM_THEME_IDS: Record<ColorScheme, ThemeId> = {
 export const THEME_PREFERENCE_STORAGE_KEY = 'homeup-theme-pref';
 
 /** Themes whose ground is light (dark status-bar icons, no `.dark` class on web). */
-export const LIGHT_THEME_IDS: readonly ThemeId[] = ['ember-day', 'e-ink', 'sorbet-day', 'lavender-day', 'marker-day'];
+export const LIGHT_THEME_IDS: readonly ThemeId[] = ['ember-day', 'e-ink', 'sorbet-day', 'lavender-day', 'marker-day', 'pop-day'];
 
 /**
  * Themes for e-paper screens: flat (no glow, shadow or blur), greyscale
@@ -65,6 +68,14 @@ export const STILL_THEME_IDS: readonly ThemeId[] = ['e-ink'];
  */
 export const SKETCH_THEME_IDS: readonly ThemeId[] = ['marker-day', 'marker-night'];
 
+/**
+ * Comic-sticker themes (Pop): ink outlines, hard offset shadows, sticker
+ * buttons, blob tiles, page colours with an opposite accent, marker strokes
+ * and Archivo Black lettering (Hearth section 10.5). Both apps gate on
+ * isPopTheme rather than naming the id.
+ */
+export const POP_THEME_IDS: readonly ThemeId[] = ['pop-day'];
+
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === 'string' && (THEME_IDS as readonly string[]).includes(value);
 }
@@ -73,9 +84,16 @@ export function themeFamily(id: ThemeFamilyId): ThemeFamily {
   return THEME_FAMILIES.find((f) => f.id === id) ?? THEME_FAMILIES[0];
 }
 
-/** The family a theme id belongs to. */
+/**
+ * The family a theme id belongs to. Ember Night is Pop's night too; it
+ * belongs to Ember, whose own variants come first in this lookup.
+ */
 export function familyOfTheme(themeId: ThemeId): ThemeFamily {
-  return THEME_FAMILIES.find((f) => f.variants.light === themeId || f.variants.dark === themeId) ?? THEME_FAMILIES[0];
+  return (
+    THEME_FAMILIES.find((f) => f.variants.light === themeId && f.variants.dark !== themeId && f.id !== 'pop') ??
+    THEME_FAMILIES.find((f) => f.id !== 'pop' && (f.variants.light === themeId || f.variants.dark === themeId)) ??
+    themeFamily('pop')
+  );
 }
 
 /** True when the family's light and dark variants differ, so the mode switch means something. */
@@ -140,4 +158,8 @@ export function isStillTheme(themeId: ThemeId): boolean {
 
 export function isSketchTheme(themeId: ThemeId): boolean {
   return SKETCH_THEME_IDS.includes(themeId);
+}
+
+export function isPopTheme(themeId: ThemeId): boolean {
+  return POP_THEME_IDS.includes(themeId);
 }

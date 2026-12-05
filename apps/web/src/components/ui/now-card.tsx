@@ -115,7 +115,7 @@ function NowCardFrame({
     ) : null;
   const head = (
     <>
-      <LeadingTile sectionId={sectionId} Icon={Icon} />
+      <LeadingTile sectionId={sectionId} Icon={Icon} keyword={title} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
         <span className={cn("text-[10.5px] font-semibold uppercase tracking-[0.1em]", EYEBROW_TONE[eyebrowTone])}>{eyebrow}</span>
         <span className="line-clamp-2 font-heading text-2xl font-bold leading-tight tracking-[-0.02em] text-foreground">{title}</span>

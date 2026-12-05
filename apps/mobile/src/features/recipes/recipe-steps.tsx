@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Thermometer, Timer } from 'lucide-react-native';
-import { Text, PortalChip, cn } from '@homeup/ui';
+import { CardBox, Text, PortalChip, cn } from '@homeup/ui';
 import {
   formatTimerDuration,
   hasOriginalWording,
@@ -52,7 +52,7 @@ export function RecipeSteps({ steps, ingredients, onOpenIngredient, renderTimer,
           </Pressable>
         )}
       </View>
-      <View className="overflow-hidden rounded-3xl border border-border/60 bg-card">
+      <CardBox className="overflow-hidden rounded-3xl border border-border/60 bg-card">
         {steps.map((step, i) => {
           const used = stepIngredients(step, ingredients);
           const text = showOriginal && step.original ? step.original : step.text;
@@ -109,7 +109,7 @@ export function RecipeSteps({ steps, ingredients, onOpenIngredient, renderTimer,
             </View>
           );
         })}
-      </View>
+      </CardBox>
     </View>
   );
 }

@@ -10,9 +10,16 @@
 import * as React from 'react';
 import { Text as RNText, type TextProps } from 'react-native';
 import { cn } from '../lib/cn';
+import { useThemeMaterial } from '../theme/theme-provider';
 
-function Text({ className, ...props }: TextProps) {
-  return <RNText className={cn('font-sans', className)} {...props} />;
+// Pop (Hearth section 10.5): page titles on the Display step letter in
+// Archivo Black, like its headings. Other themes keep the preset's face.
+const POP_DISPLAY = { fontFamily: 'ArchivoBlack_400Regular' } as const;
+const isDisplay = (className: string | undefined) => !!className && /(^|\s)text-display(\s|$)/.test(className);
+
+function Text({ className, style, ...props }: TextProps) {
+  const { pop } = useThemeMaterial();
+  return <RNText className={cn('font-sans', className)} style={pop && isDisplay(className) ? [POP_DISPLAY, style] : style} {...props} />;
 }
 
 export { Text };

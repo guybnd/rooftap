@@ -75,7 +75,7 @@ import {
   setCachedSession,
   startSessionFetch,
 } from '@/features/groceries/session-fetch-freshness';
-import { groupFrameClass, type RowPos } from '@homeup/ui';
+import { groupFrameClass, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { GroceriesListHeader, GroceriesTripSummary, GroceriesCollapsedBar, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
@@ -132,6 +132,7 @@ function groceryRowSpacing(prev: GroceryRow | undefined, current: GroceryRow): s
 }
 
 export default function GroceriesSectionScreen() {
+  const popFrame = usePopGroupFrame();
   // HOUP-240: fires on every mount, including react-freeze re-mounting this
   // screen's subtree on unfreeze — the render itself, not the effects below,
   // is the first thing to attribute against the tab-press mark.
@@ -1026,7 +1027,7 @@ export default function GroceriesSectionScreen() {
         // it shares the card with its neighbours, styled per virtual-list.ts's
         // `SectionRow`'s `group-header` typography/tone.
         return (
-          <View className={cn(groupFrameClass(row.pos), spacing, 'flex-row items-center gap-1.5 px-3 py-2', row.recessed && 'bg-muted')}>
+          <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing, 'flex-row items-center gap-1.5 px-3 py-2', row.recessed && 'bg-muted')}>
             <Text className="cap-inscription text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
               {row.label}
             </Text>
@@ -1040,7 +1041,7 @@ export default function GroceriesSectionScreen() {
       }
       if (row.kind === 'item') {
         return (
-          <PopIn active={arrivals.ids.has(row.item.id)} className={cn(groupFrameClass(row.pos), spacing)}>
+          <PopIn active={arrivals.ids.has(row.item.id)} style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
             <GroceryItemCard
               item={row.item}
               customAisles={customAisles}

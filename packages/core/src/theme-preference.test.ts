@@ -4,6 +4,7 @@ import {
   familyHasModes,
   isLightTheme,
   isSketchTheme,
+  isPopTheme,
   isStillTheme,
   isThemePreference,
   parseThemePreference,
@@ -16,8 +17,8 @@ import { THEME_IDS } from './theme-colors';
 
 describe('theme preference', () => {
   it('follows the device by default', () => {
-    expect(parseThemePreference(null)).toBe('ember:auto');
-    expect(parseThemePreference('obsidian')).toBe('ember:auto');
+    expect(parseThemePreference(null)).toBe('pop:auto');
+    expect(parseThemePreference('obsidian')).toBe('pop:auto');
     expect(resolveThemePreference('ember:auto', 'dark')).toBe('ember-night');
     expect(resolveThemePreference('ember:auto', 'light')).toBe('ember-day');
     expect(resolveThemePreference('ember:auto', null)).toBe('ember-day');
@@ -33,11 +34,23 @@ describe('theme preference', () => {
     expect(familyHasModes('ember')).toBe(true);
   });
 
-  it('every theme id belongs to exactly one family', () => {
+  it('every theme id belongs to exactly one family besides Pop', () => {
     for (const id of THEME_IDS) {
-      const owners = THEME_FAMILIES.filter((f) => f.variants.light === id || f.variants.dark === id);
-      expect(owners, id).toHaveLength(1);
+      const owners = THEME_FAMILIES.filter((f) => f.id !== 'pop' && (f.variants.light === id || f.variants.dark === id));
+      expect(owners, id).toHaveLength(id === 'pop-day' ? 0 : 1);
     }
+  });
+
+  it('makes Pop the default by day and Ember Night its night', () => {
+    expect(resolveThemePreference('pop:auto', 'light')).toBe('pop-day');
+    expect(resolveThemePreference('pop:auto', 'dark')).toBe('ember-night');
+    expect(resolveThemePreference('pop:dark', 'light')).toBe('ember-night');
+    // A stored Ember Night still belongs to Ember; Pop Day to Pop.
+    expect(parseThemePreference('ember-night')).toBe('ember:dark');
+    expect(parseThemePreference('pop-day')).toBe('pop:light');
+    expect(isLightTheme('pop-day')).toBe(true);
+    expect(isPopTheme('pop-day')).toBe(true);
+    for (const id of THEME_IDS.filter((t) => t !== 'pop-day')) expect(isPopTheme(id), id).toBe(false);
   });
 
   it('round-trips a family and mode', () => {
@@ -51,7 +64,7 @@ describe('theme preference', () => {
   });
 
   it('reads values stored before the mode switch', () => {
-    expect(parseThemePreference('system')).toBe('ember:auto');
+    expect(parseThemePreference('system')).toBe('pop:auto');
     expect(parseThemePreference('ember-night')).toBe('ember:dark');
     expect(parseThemePreference('sorbet-day')).toBe('sorbet:light');
     expect(parseThemePreference('lavender-night')).toBe('lavender:dark');
@@ -59,8 +72,8 @@ describe('theme preference', () => {
   });
 
   it('falls back to the default for a stored Axis Mundi preference (retired theme)', () => {
-    expect(parseThemePreference('axis-mundi-day')).toBe('ember:auto');
-    expect(parseThemePreference('axis-mundi-night')).toBe('ember:auto');
+    expect(parseThemePreference('axis-mundi-day')).toBe('pop:auto');
+    expect(parseThemePreference('axis-mundi-night')).toBe('pop:auto');
   });
 
   it('knows which themes are light', () => {

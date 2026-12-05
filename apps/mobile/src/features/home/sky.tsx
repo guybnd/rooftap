@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Text, haptics, useThemeMaterial, cn } from '@homeup/ui';
+import { Text, haptics, useSketchSmall, useThemeMaterial, cn } from '@homeup/ui';
 import { hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
 import { iconAndLabelForCode } from './weather-icons';
 
@@ -44,6 +44,13 @@ export function useSkyRibbonOpen(): [boolean, () => void] {
   return [open, toggle];
 }
 
+/** Pop: the weather card is a white Pop card with the page-colour shadow; other themes keep the soft card. */
+function usePopSkyCard() {
+  const material = useThemeMaterial();
+  const small = useSketchSmall();
+  return material.pop ? small : undefined;
+}
+
 export function SkyBlock({
   weather,
   headline,
@@ -58,6 +65,7 @@ export function SkyBlock({
   /** False when the payload has no hourly series to show. */
   canExpand: boolean;
 }) {
+  const popCard = usePopSkyCard();
   const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
   const temp = Math.round(weather.tempC);
   const content = (
@@ -85,7 +93,7 @@ export function SkyBlock({
   const className = 'min-w-[124px] shrink-0 items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3';
   if (!canExpand) {
     return (
-      <View className={className} accessible accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}>
+      <View className={className} style={popCard} accessible accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}>
         {content}
       </View>
     );
@@ -98,6 +106,7 @@ export function SkyBlock({
       accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}
       accessibilityHint={open ? 'Hides the hourly forecast' : 'Shows the hourly forecast'}
       className={cn(className, 'active:bg-card')}
+      style={popCard}
     >
       {content}
     </Pressable>
@@ -296,10 +305,11 @@ function RibbonKey({ rain, rainColor }: { rain: boolean; rainColor: string }) {
  * it the block just vanished and the toggle looked broken.
  */
 export function SkyNote({ reason, onSetLocation }: { reason: 'noLocation' | 'unavailable'; onSetLocation: () => void }) {
+  const popCard = usePopSkyCard();
   const className = 'max-w-[150px] shrink-0 items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3';
   if (reason === 'unavailable') {
     return (
-      <View className={className} accessible accessibilityLabel="Weather couldn't load">
+      <View className={className} style={popCard} accessible accessibilityLabel="Weather couldn't load">
         <CloudOff size={20} className="text-muted-foreground" />
         <Text className="text-right text-caption text-muted-foreground">Weather couldn't load</Text>
       </View>
@@ -311,6 +321,7 @@ export function SkyNote({ reason, onSetLocation }: { reason: 'noLocation' | 'una
       accessibilityRole="button"
       accessibilityLabel="Add your home address to see weather"
       className={cn(className, 'active:bg-card')}
+      style={popCard}
     >
       <MapPin size={20} className="text-primary" />
       <Text className="text-right text-caption font-medium text-primary">Add your home address for weather</Text>

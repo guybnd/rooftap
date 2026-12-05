@@ -14,6 +14,7 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
+import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
 import { cn } from '@/lib/utils';
@@ -682,6 +683,7 @@ export function TaskRow({
           >
             {task.title}
           </EditableText>
+          {!isDoneVisual && <KeywordMark text={task.title} />}
         </ListItemTitle>
 
         <ListItemMeta>
@@ -1130,7 +1132,7 @@ export function HeroTaskRow({
       )}
     >
       <ListItemLeading>
-        <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} />
+        <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle className={cn(isDone && 'text-muted-foreground line-through')}>

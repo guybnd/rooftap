@@ -24,6 +24,7 @@ import {
   SegmentedControl,
   flattenGroups,
   groupFrameClass,
+  usePopGroupFrame,
   toast,
   type SectionRow,
 } from '@homeup/ui';
@@ -71,6 +72,7 @@ const TABS: { value: ShopperWantStatus; label: string }[] = [
 ];
 
 export default function ShopperScreen() {
+  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
@@ -268,7 +270,7 @@ export default function ShopperScreen() {
   const renderItem: ListRenderItem<SectionRow<ShopperRowSummary>> = ({ item: row }) => {
     if (row.kind === 'group-header') return null;
     return (
-      <View className={groupFrameClass(row.pos)}>
+      <View style={popFrame(row.pos)} className={groupFrameClass(row.pos)}>
         <WantRow row={row.item} currency={currency} onPress={() => router.push(`/shopper/${row.item.want.id}` as Href)} />
       </View>
     );

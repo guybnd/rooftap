@@ -550,6 +550,57 @@
     --card-shadow: 3px 4px 0 0 oklch(0.14 0.021 305.1);
   }
 
+  /* ========================================================================
+     Pop (Dec 2026, Hearth section 10.5): the comic-sticker day theme and the
+     default by day. White ground with a faint cool page tint, ink outlines
+     and text, hard offset shadows. The look is the `[data-theme="pop-day"]`
+     block after the base layer; page colours come from lib/section-hue-css.ts.
+     Its night is Ember Night. Mirrors core THEME_TOKENS["pop-day"].
+     ======================================================================== */
+  [data-theme="pop-day"] {
+    --background: oklch(0.981 0.01 181);
+    --foreground: oklch(0.2 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.2 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.2 0 0);
+    --primary: oklch(0.631 0.204 33.8);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.958 0.006 286);
+    --secondary-foreground: oklch(0.2 0 0);
+    --muted: oklch(0.958 0.006 286);
+    --muted-foreground: oklch(0.296 0.017 285);
+    --accent: oklch(0.958 0.006 286);
+    --accent-foreground: oklch(0.2 0 0);
+    --destructive: oklch(0.593 0.215 22);
+    --success: oklch(0.58 0.15 152);
+    --success-foreground: oklch(1 0 0);
+    --warning: oklch(0.2 0 0);
+    --warning-foreground: oklch(1 0 0);
+    --border: oklch(0.2 0 0);
+    --input: oklch(1 0 0);
+    --ring: oklch(0.631 0.204 33.8);
+    --axis: oklch(0.631 0.204 33.8);
+    --sidebar: oklch(1 0 0);
+    --sidebar-foreground: oklch(0.2 0 0);
+    --sidebar-primary: oklch(0.631 0.204 33.8);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.958 0.006 286);
+    --sidebar-accent-foreground: oklch(0.2 0 0);
+    --sidebar-border: oklch(0.2 0 0);
+    --sidebar-ring: oklch(0.631 0.204 33.8);
+    --radius: 1.25rem;
+    --noise-opacity: 0;
+    --noise-blend: multiply;
+    --texture-opacity: 0;
+    --body-texture: none;
+    --glass-bg: oklch(1 0 0 / 1);
+    --glass-border: oklch(0.2 0 0 / 1);
+    --glass-highlight: oklch(1 0 0 / 0);
+    --glass-shadow: oklch(0 0 0 / 0);
+    --card-shadow: 5px 6px 0 0 oklch(0.2 0 0);
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
@@ -857,6 +908,460 @@
   font-family: var(--font-heading);
   background: none;
   letter-spacing: -0.02em;
+}
+
+/* ==========================================================================
+   Pop (Hearth section 10.5, Guy's sign-off Dec 5 2026): the comic-sticker
+   day theme and the default by day. Ink #161616 outlines (2.5px) and text,
+   uneven comic radii, hard offset shadows with no blur, blob icon tiles,
+   sticker buttons (tinted pill, a ring in its own colour, a hard ink drop),
+   Archivo Black for the big number, headings and uppercase labels, marker
+   strokes behind them, and no glow or grain. Each page wears a page colour,
+   an opposite accent and cool ground and button tints (--pop-*, set per page
+   and per hue by lib/pop-css.ts from core pop-theme.ts). No brown, tan,
+   cream or amber anywhere: warm cards get bright shadows, gold goes lemon,
+   warning is bold ink. Keys on data-slot and on the classes shared
+   components already wear, so no screen checks the theme. Unlayered.
+   ========================================================================== */
+[data-theme="pop-day"] {
+  --pop-ink: #161616;
+  --pop-w: 2.5px;
+  --pop-font: var(--font-pop), var(--font-heading);
+  --pop-card-r: 22px 26px 20px 28px / 26px 20px 28px 22px;
+  --pop-drop: 3px 5px 0 3px rgb(22 22 22 / 0.9);
+  --warning: #161616;
+}
+[data-theme="pop-day"] .section-glow,
+[data-theme="pop-day"] .noise-overlay::after {
+  display: none;
+}
+
+/* Cards: ink outline, comic corners, a hard shadow. A small one-section
+   card is filled in its tile colour with a halftone fade in one corner;
+   lists and mixed cards are white with a page-colour shadow. */
+[data-theme="pop-day"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) {
+  position: relative;
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: var(--pop-card-r);
+  background-color: var(--pop-card-fill, #fff);
+  box-shadow: 5px 6px 0 0 var(--pop-card-shadow, var(--pop-page));
+}
+[data-theme="pop-day"] :is([data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]):has(.hue-tile)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: var(--pop-dots, radial-gradient(rgb(22 22 22 / 0.28) 1.1px, transparent 1.5px));
+  background-size: 6px 6px;
+  mask-image: linear-gradient(120deg, transparent 58%, #000 100%);
+}
+[data-theme="pop-day"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
+  border-color: var(--pop-ink);
+}
+[data-theme="pop-day"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]) {
+  background-color: color-mix(in oklab, var(--pop-card-shadow, var(--pop-page)) 16%, #fff);
+}
+
+/* Icon tiles: an organic blob per hue, pale fill, ink outline, small ink drop. */
+[data-theme="pop-day"] .hue-tile {
+  background-color: var(--pop-tile);
+  color: var(--pop-glyph);
+  border: 2px solid var(--pop-ink);
+  border-radius: var(--pop-blob);
+  box-shadow: 2px 2px 0 0 var(--pop-ink);
+}
+[data-theme="pop-day"] .hue-tile svg {
+  color: var(--pop-glyph);
+}
+
+/* Lettering: Archivo Black on the big number, headings and uppercase
+   labels; row titles a touch heavier; secondary text ink, never grey. */
+[data-theme="pop-day"] :is(.text-hero, .text-hero-section, [data-hero]) {
+  font-family: var(--pop-font);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+[data-theme="pop-day"] :is(h1, h2, h3, [class~="font-heading"]):not([class~="tabular-nums"], .text-hero, .text-hero-section) {
+  font-family: var(--pop-font);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+[data-theme="pop-day"] [data-slot="list-item"] [class~="font-medium"] {
+  font-weight: 650;
+}
+[data-theme="pop-day"] [class~="uppercase"][class*="tracking"] {
+  font-family: var(--pop-font);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--pop-ink);
+}
+
+/* Sticker buttons, filters, chips and selects: a tinted pill, a ring in the
+   button's own colour, then a hard ink drop. They sit straight and tilt
+   about 4 degrees only while pressed. */
+[data-theme="pop-day"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) {
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: 9999px;
+  background-color: var(--pop-btn);
+  box-shadow: 0 0 0 3px var(--pop-btn-rim), var(--pop-drop);
+}
+[data-theme="pop-day"] :is(button, a)[class~="bg-primary"] {
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: 9999px;
+  background-color: var(--pop-accent);
+  color: var(--pop-ink);
+  box-shadow: 0 0 0 3px var(--pop-accent), var(--pop-drop);
+  font-family: var(--pop-font);
+  font-weight: 400;
+}
+[data-theme="pop-day"] :is(button, a)[class~="bg-primary"] svg {
+  color: var(--pop-ink);
+}
+[data-theme="pop-day"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]) {
+  transition: transform var(--motion-fast) var(--motion-ease-out), box-shadow var(--motion-fast) var(--motion-ease-out);
+}
+[data-theme="pop-day"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]):active:not(:disabled) {
+  transform: translate(2px, 3px) rotate(-4deg);
+  box-shadow: 0 0 0 3px var(--pop-btn-rim), 1px 2px 0 3px rgb(22 22 22 / 0.9);
+}
+/* Fields and the add field: outlined, a paler tint, a hard drop. */
+[data-theme="pop-day"] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"], div[class~="rounded-xl"][class~="border-border"][class~="bg-card"]) {
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: 16px 20px 14px 22px / 20px 14px 22px 16px;
+  background-color: var(--pop-field);
+  box-shadow: 4px 5px 0 0 var(--pop-ink);
+}
+/* Segmented controls and filter rows: loose stickers, the picked one in the accent. */
+[data-theme="pop-day"] [data-slot="segmented"] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 9px;
+  padding: 4px;
+  overflow: visible;
+}
+[data-theme="pop-day"] [data-slot="segmented"] button {
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: 9999px;
+  background-color: var(--pop-btn);
+  color: var(--pop-ink);
+  box-shadow: 0 0 0 3px var(--pop-btn-rim), 2px 4px 0 3px rgb(22 22 22 / 0.85);
+  font-weight: 700;
+  padding-inline: 12px;
+}
+[data-theme="pop-day"] [data-slot="segmented"] button[aria-checked="true"] {
+  --pop-btn-rim: var(--pop-accent);
+  background-color: var(--pop-accent);
+  color: var(--pop-ink);
+}
+[data-theme="pop-day"] :is(input[type="checkbox"], [role="checkbox"]) {
+  border: 2px solid var(--pop-ink);
+  border-radius: 4px;
+}
+/* The roof (capture) button stays round: coral, white mark, ring and ink drop. */
+[data-theme="pop-day"] button[data-slot="capture-fab"] {
+  border-radius: 9999px;
+  border: var(--pop-w) solid var(--pop-ink);
+  background: #e8452c;
+  color: #fff;
+  box-shadow: 0 0 0 3px #e8452c, 0 5px 0 3px var(--pop-ink);
+}
+
+[data-theme="pop-day"] button[data-slot="capture-fab"] svg {
+  color: #fff;
+}
+/* Section glyphs: Phosphor Duotone under Pop, lucide elsewhere (lib/section-icons.ts). */
+.pop-glyph {
+  display: none;
+}
+[data-theme="pop-day"] .pop-glyph {
+  display: revert;
+}
+[data-theme="pop-day"] .lucide-glyph {
+  display: none;
+}
+/* Keyword pictures (core pop-keywords.ts): a keyword icon takes the tile's
+   glyph spot; on rows with no tile a small one sits after the title. */
+[data-theme="pop-day"] .hue-tile:has(.kw-glyph) .kw-base {
+  display: none;
+}
+[data-theme="pop-day"] .kw-mark {
+  color: var(--pop-kw, #c0123a);
+}
+
+/* The roof button's mark: white with a hard ink drop, under Pop only. */
+html:not([data-theme="pop-day"]) .rooftap-drop {
+  display: none;
+}
+
+/* Warning: bold ink text, clean yellow chips and dots. */
+[data-theme="pop-day"] [class~="text-warning"] {
+  color: var(--pop-ink);
+  font-weight: 750;
+}
+[data-theme="pop-day"] :is([class~="bg-warning/10"], [class~="bg-warning/15"], [class~="bg-warning/20"]) {
+  background-color: #ffe566;
+}
+[data-theme="pop-day"] [class~="bg-warning"] {
+  background-color: #ffcc00;
+  box-shadow: 0 0 0 1.5px var(--pop-ink);
+}
+[data-theme="pop-day"] :is([class~="border-warning"], [class~="border-warning/70"]) {
+  border-color: var(--pop-ink);
+}
+
+[data-theme="pop-day"] :is([class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
+  color: var(--pop-ink);
+}
+
+/* Bars: 10px, ink outline, flat accent fill, hatched remainder. */
+[data-theme="pop-day"] [class~="h-[3px]"] {
+  height: 10px;
+  border: 2px solid var(--pop-ink);
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, rgb(22 22 22 / 0.55) 0 1.5px, transparent 1.5px 5px), #fff;
+  box-sizing: border-box;
+}
+[data-theme="pop-day"] [class~="h-[3px]"] > * {
+  height: 100%;
+  border-radius: 0;
+  background: var(--pop-accent);
+  border-right: 2px solid var(--pop-ink);
+}
+/* Costs budget bar: 22px with a hard shadow and ink dividers. */
+[data-theme="pop-day"] div[class~="h-3"][class~="rounded-full"][class~="bg-muted"] {
+  height: 22px;
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: 7px;
+  background: repeating-linear-gradient(135deg, rgb(22 22 22 / 0.55) 0 1.5px, transparent 1.5px 5px), #fff;
+  box-shadow: 3px 4px 0 0 var(--pop-ink);
+  box-sizing: border-box;
+}
+[data-theme="pop-day"] div[class~="h-3"][class~="rounded-full"][class~="bg-muted"] > * {
+  border-radius: 0;
+}
+[data-theme="pop-day"] div[class~="h-3"] [class*="cat-idx-"] {
+  border-right: 2px solid var(--pop-ink);
+}
+[data-theme="pop-day"] [class*="cat-idx-"] {
+  filter: saturate(1.6);
+}
+/* Chart columns: ink outline, months to come hatched, this month capped in the accent. */
+[data-theme="pop-day"] span[class~="flex-col-reverse"][class~="rounded-[4px]"] {
+  border: 2px solid var(--pop-ink);
+  border-radius: 4px 4px 0 0;
+  box-shadow: 2px 0 0 0 var(--pop-ink);
+  box-sizing: border-box;
+}
+[data-theme="pop-day"] button:not([class~="opacity-45"]) > span[class~="flex-col-reverse"][class~="rounded-[4px]"] {
+  box-shadow: 3px 0 0 0 var(--pop-ink), 0 -7px 0 -2px var(--pop-accent);
+}
+[data-theme="pop-day"] span[class~="border-dashed"][class~="rounded-t-[4px]"] {
+  border: 2px dashed var(--pop-ink);
+  border-bottom: 0;
+  background: repeating-linear-gradient(135deg, rgb(22 22 22 / 0.55) 0 1.5px, transparent 1.5px 5px), #fff;
+  opacity: 0.6;
+}
+[data-theme="pop-day"] button[class~="opacity-45"] {
+  opacity: 1;
+}
+/* Sparklines and the weather curve. */
+[data-theme="pop-day"] svg polyline {
+  stroke: var(--pop-ink);
+  stroke-width: 2.6;
+  stroke-linejoin: miter;
+}
+[data-theme="pop-day"] svg polyline + circle {
+  fill: var(--pop-accent);
+  stroke: var(--pop-ink);
+  stroke-width: 1.6;
+}
+[data-theme="pop-day"] path[fill^="url(#ribbon"] {
+  fill: var(--pop-mk-label);
+  stroke: var(--pop-ink);
+  stroke-width: 2px;
+}
+
+/* Costs stat cards: a markered title in small capitals, a 30px number, a rule, the note in bold. */
+[data-theme="pop-day"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child {
+  font-family: var(--pop-font);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pop-ink);
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 8px;
+  margin-left: -6px;
+}
+[data-theme="pop-day"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:nth-child(2) {
+  font-size: 30px;
+  line-height: 1.05;
+  margin-top: 7px;
+  color: var(--pop-ink);
+}
+[data-theme="pop-day"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:nth-child(3) {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--pop-ink);
+  border-top: 2px solid var(--pop-ink);
+  padding-top: 6px;
+  margin-top: 8px;
+}
+
+/* Marker strokes: a few crisp lines behind the big number (accent), the
+   section labels and stat card titles (pale accent) and the picked bottom
+   bar tab (page colour). Bigger than the text, never out of its box. */
+[data-theme="pop-day"] :is(.text-hero, .text-hero-section, [data-hero], [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *)) {
+  position: relative;
+  isolation: isolate;
+}
+[data-theme="pop-day"] :is(.text-hero, .text-hero-section, [data-hero]) {
+  padding: 2px 10px;
+  margin-left: -10px;
+}
+[data-theme="pop-day"] :is(.text-hero, .text-hero-section, [data-hero])::before,
+[data-theme="pop-day"] :is([class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *))::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+[data-theme="pop-day"] :is(.text-hero, .text-hero-section, [data-hero])::before {
+  inset: 6% -4px 0 -4px;
+  background: var(--pop-mk-hero);
+  mask: var(--pop-mk-h0) center / 100% 100% no-repeat;
+  transform: rotate(-1.5deg);
+}
+[data-theme="pop-day"] [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *) {
+  display: inline-block;
+  width: fit-content;
+  padding: 4px 9px;
+  margin-left: -6px;
+}
+[data-theme="pop-day"] :is([class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *))::before {
+  inset: 0;
+  background: var(--pop-mk-label);
+  mask: var(--pop-mk-l0) center / 100% 100% no-repeat;
+  transform: rotate(-1deg);
+}
+[data-theme="pop-day"] :nth-child(4n + 2) > [class~="uppercase"][class*="tracking"]::before,
+[data-theme="pop-day"] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 2) > p:first-child::before {
+  mask-image: var(--pop-mk-l1);
+  transform: rotate(0.8deg);
+}
+[data-theme="pop-day"] :nth-child(4n + 3) > [class~="uppercase"][class*="tracking"]::before,
+[data-theme="pop-day"] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 3) > p:first-child::before {
+  mask-image: var(--pop-mk-l2);
+  transform: rotate(-0.4deg);
+}
+[data-theme="pop-day"] :nth-child(4n + 4) > [class~="uppercase"][class*="tracking"]::before,
+[data-theme="pop-day"] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 4) > p:first-child::before {
+  mask-image: var(--pop-mk-l3);
+  transform: rotate(1.2deg);
+}
+
+/* Section titles (h2 outside cards, "Upcoming"): one pale accent stroke under the lower part. */
+[data-theme="pop-day"] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *) {
+  position: relative;
+  isolation: isolate;
+}
+[data-theme="pop-day"] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 42% 0 0 0;
+  pointer-events: none;
+  background: var(--pop-mk-label);
+  mask: var(--pop-mk-l2) center / 100% 100% no-repeat;
+  transform: rotate(-1deg);
+}
+
+/* Phone bottom bar: a sticker bar with a hard shadow; the picked tab gets
+   three marker lines penned in one at a time, alternating direction. */
+[data-theme="pop-day"] [data-slot="tab-bar"] {
+  margin: 0 10px 10px;
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: 24px;
+  background-color: var(--pop-bar);
+  box-shadow: 4px 5px 0 0 var(--pop-ink);
+  backdrop-filter: none;
+  overflow: visible;
+}
+[data-theme="pop-day"] [data-slot="tab-bar"] [data-slot="tab-glide"] {
+  display: none;
+}
+[data-theme="pop-day"] [data-slot="tab-bar"] button[aria-current="page"],
+[data-theme="pop-day"] [data-slot="tab-bar"] button[aria-current="page"] * {
+  color: var(--pop-ink);
+  font-weight: 800;
+}
+[data-theme="pop-day"] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child {
+  isolation: isolate;
+}
+[data-theme="pop-day"] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1px 1px -1px 1px;
+  transform: rotate(-2deg);
+  background: var(--pop-mk-tab);
+  mask-image: var(--pop-mk-t0), var(--pop-mk-t1), var(--pop-mk-t2);
+  mask-repeat: no-repeat;
+  mask-position: left, right, left;
+  mask-size: 100% 100%, 100% 100%, 100% 100%;
+  animation: pop-pen 320ms linear both;
+}
+@keyframes pop-pen {
+  0% { mask-size: 0% 100%, 0% 100%, 0% 100%; }
+  29.7% { mask-size: 73% 100%, 0% 100%, 0% 100%; }
+  40.6% { mask-size: 100% 100%, 27% 100%, 0% 100%; }
+  59.4% { mask-size: 100% 100%, 73% 100%, 0% 100%; }
+  70.3% { mask-size: 100% 100%, 100% 100%, 27% 100%; }
+  100% { mask-size: 100% 100%, 100% 100%, 100% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="pop-day"] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child::before {
+    animation: none;
+  }
+  [data-theme="pop-day"] :is(button, a):active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Desktop top bar: every tile a straight sticker in its own colour; the open one larger, with its name. */
+[data-theme="pop-day"] header.desk-top {
+  border-bottom: var(--pop-w) solid var(--pop-ink);
+  background-color: #fff;
+  backdrop-filter: none;
+  overflow: visible;
+}
+[data-theme="pop-day"] .topbar-tabs {
+  gap: 7px;
+  align-items: center;
+}
+[data-theme="pop-day"] .topbar-tabs [data-slot="tab-glide"] {
+  display: none;
+}
+[data-theme="pop-day"] .topbar-tab {
+  height: 40px;
+  width: 42px;
+  padding-top: 6px;
+  border: var(--pop-w) solid var(--pop-ink);
+  border-radius: 14px;
+  background-color: var(--pop-st);
+  box-shadow: 0 0 0 2.5px var(--pop-st), 2px 3px 0 2.5px rgb(22 22 22 / 0.9);
+}
+[data-theme="pop-day"] .topbar-tab,
+[data-theme="pop-day"] .topbar-tab * {
+  color: var(--pop-ink);
+}
+[data-theme="pop-day"] .topbar-tab[aria-current="page"] {
+  height: 52px;
+  width: 58px;
+  background-color: var(--pop-st-open);
+  box-shadow: 0 0 0 2.5px var(--pop-st-open), 2px 3px 0 2.5px rgb(22 22 22 / 0.9);
 }
 
 [data-theme="e-ink"] .cat-idx-0, [data-theme="e-ink"] .cat-idx-1, [data-theme="e-ink"] .cat-idx-2,
@@ -1432,16 +1937,16 @@
   [data-theme="e-ink"] .timer-done-ring, [data-theme="e-ink"] .timer-done-pulse { animation: none; }
 
   /* Rooftap's tile while it works: the tap dot hops over the roof. */
-  .rooftap-working circle {
+  .rooftap-working .rooftap-dot {
     transform-box: fill-box;
     transform-origin: center bottom;
     animation: rooftap-hop 840ms cubic-bezier(0.33, 0, 0.67, 1) infinite;
   }
   @keyframes rooftap-hop {
-    50% { transform: translateY(-150%); }
+    50% { transform: translateY(-110%); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .rooftap-working circle { animation: none; }
+    .rooftap-working .rooftap-dot { animation: none; }
   }
   /* A helper's mark: its module icon hops under the roof while it works. */
   .helper-working .helper-mark-icon {

@@ -103,6 +103,10 @@ export interface ThemeTokens {
 // hard offset drops in the section hue, Shantell Sans lettering, no glow
 // (SKETCH_THEME_IDS; Hearth section 10.4). By day cream paper and plum ink,
 // by night "Punchy dark": a near-black desk, plum lists and bright blocks.
+// Pop (Dec 2026) is the comic-sticker day theme and the default by day:
+// white ground, ink #161616 outlines and text, hard offset shadows, sticker
+// buttons and per-page colours (pop-theme.ts; Hearth section 10.5). Its
+// night is Ember Night until its own night is picked. Warning is bold ink.
 export const THEME_IDS = [
   "ember-day",
   "ember-night",
@@ -113,6 +117,7 @@ export const THEME_IDS = [
   "lavender-night",
   "marker-day",
   "marker-night",
+  "pop-day",
 ] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -528,6 +533,53 @@ export const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
       glass: {
         bg: "oklch(0.274 0.042 304.6 / 1)",
         border: "oklch(0.14 0.021 305.1 / 1)",
+        highlight: "oklch(1 0 0 / 0)",
+        shadow: "oklch(0 0 0 / 0)",
+      },
+      texture: { kind: "none", opacity: 0 },
+    },
+  },
+  "pop-day": {
+    radius: "1.25rem",
+    colors: {
+      "background": "oklch(0.981 0.01 181)",
+      "foreground": "oklch(0.2 0 0)",
+      "card": "oklch(1 0 0)",
+      "card-foreground": "oklch(0.2 0 0)",
+      "popover": "oklch(1 0 0)",
+      "popover-foreground": "oklch(0.2 0 0)",
+      "primary": "oklch(0.631 0.204 33.8)",
+      "primary-foreground": "oklch(1 0 0)",
+      "secondary": "oklch(0.958 0.006 286)",
+      "secondary-foreground": "oklch(0.2 0 0)",
+      "muted": "oklch(0.958 0.006 286)",
+      "muted-foreground": "oklch(0.296 0.017 285)",
+      "accent": "oklch(0.958 0.006 286)",
+      "accent-foreground": "oklch(0.2 0 0)",
+      "destructive": "oklch(0.593 0.215 22)",
+      "success": "oklch(0.58 0.15 152)",
+      "success-foreground": "oklch(1 0 0)",
+      "warning": "oklch(0.2 0 0)",
+      "warning-foreground": "oklch(1 0 0)",
+      "border": "oklch(0.2 0 0)",
+      "input": "oklch(1 0 0)",
+      "ring": "oklch(0.631 0.204 33.8)",
+      "axis": "oklch(0.631 0.204 33.8)",
+      "sidebar": "oklch(1 0 0)",
+      "sidebar-foreground": "oklch(0.2 0 0)",
+      "sidebar-primary": "oklch(0.631 0.204 33.8)",
+      "sidebar-primary-foreground": "oklch(1 0 0)",
+      "sidebar-accent": "oklch(0.958 0.006 286)",
+      "sidebar-accent-foreground": "oklch(0.2 0 0)",
+      "sidebar-border": "oklch(0.2 0 0)",
+      "sidebar-ring": "oklch(0.631 0.204 33.8)",
+    },
+    material: {
+      // A hard ink drop, no blur: the comic sticker's printed shadow.
+      cardShadow: "5px 6px 0 0 oklch(0.2 0 0)",
+      glass: {
+        bg: "oklch(1 0 0 / 1)",
+        border: "oklch(0.2 0 0 / 1)",
         highlight: "oklch(1 0 0 / 0)",
         shadow: "oklch(0 0 0 / 0)",
       },

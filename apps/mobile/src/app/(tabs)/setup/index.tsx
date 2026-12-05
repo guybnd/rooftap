@@ -62,7 +62,7 @@ import { SetupItemSheet } from '@/features/setup/setup-item-sheet';
 import { QuickAddRow } from '@/features/setup/quick-add-row';
 import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { BulkActionsSheet } from '@/features/setup/bulk-actions-sheet';
-import { groupFrameClass, type RowPos } from '@homeup/ui';
+import { groupFrameClass, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { SetupListHeader, SetupBudgetFooter, money } from '@/features/setup/list-header';
 
 // HOUP-207: the browse-path flattened row union — one room produces a
@@ -86,6 +86,7 @@ function setupRowSpacing(prev: SetupRow | undefined, current: SetupRow): string 
 }
 
 export default function SetupSectionScreen() {
+  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const { group, currentUserId, memberProfiles, groupMembers, loading: cacheLoading } = useDataCache();
   const supabase = getCurrentSupabaseClient();
@@ -311,7 +312,7 @@ export default function SetupSectionScreen() {
       if (row.kind === 'item') {
         const roomItems = groupedByRoom.get(row.room) ?? [];
         return (
-          <View className={cn(groupFrameClass(row.pos), spacing)}>
+          <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
             <SetupItemCard
               item={row.item}
               stores={stores}

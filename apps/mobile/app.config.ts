@@ -36,7 +36,7 @@ const config: ExpoConfig = {
     // google-services plugin fails the build on a missing package.
     ...(IS_DEV || !HAS_GOOGLE_SERVICES ? {} : { googleServicesFile: './google-services.json' }),
     adaptiveIcon: {
-      backgroundColor: IS_DEV ? '#FCE3C2' : '#121016',
+      backgroundColor: IS_DEV ? '#FCE3C2' : '#F5EE22',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',

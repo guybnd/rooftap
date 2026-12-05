@@ -1,6 +1,6 @@
 // Hearth v2: Appearance lists theme families, and a Light / Dark / Auto
-// switch picks the variant (core theme-preference.ts). Ember is the default,
-// on Auto. Preference parsing and resolution live in @homeup/core so web and
+// switch picks the variant (core theme-preference.ts). Pop is the default,
+// on Auto (by night it wears Ember Night). Preference parsing and resolution live in @homeup/core so web and
 // native agree on it; this file is only display metadata.
 import { familyHasModes, preferenceFamily, preferenceMode, type ThemeFamilyId, type ThemeId, type ThemeMode, type ThemePreference } from "@homeup/core";
 
@@ -15,6 +15,12 @@ export interface ThemeMeta {
 }
 
 export const themes: ThemeMeta[] = [
+  {
+    id: "pop",
+    name: "Pop",
+    description: "Comic stickers in bold colour by day, Ember at night",
+    accent: ["#FF5A6E", "#FF7A5C"],
+  },
   {
     id: "ember",
     name: "Ember",

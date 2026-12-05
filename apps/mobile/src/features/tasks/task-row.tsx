@@ -38,6 +38,7 @@ import {
   EditableText,
   EntityComments,
   LeadingTile,
+  PopKeywordMark,
   ListItem,
   ListItemBody,
   ListItemContent,
@@ -392,6 +393,7 @@ export function TaskRow({
               {task.title}
             </Text>
           </EditableText>
+          {!task.done && <PopKeywordMark text={task.title} />}
         </ListItemTitle>
 
         <ListItemMeta>
@@ -725,7 +727,7 @@ export function HeroTaskRow({
   const rowContent = (
     <ListItem holdProgress={holdFill.progress} onPress={handlePress} className={cn('gap-3 py-2.5', isDone && 'opacity-[0.55]')}>
       <ListItemLeading className="mt-0">
-        <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} />
+        <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle className={cn(isDone && 'text-muted-foreground line-through')}>{item.title}</ListItemTitle>

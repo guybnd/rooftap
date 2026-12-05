@@ -863,7 +863,7 @@ function HeroRow({
       }
     >
       <ListItemLeading>
-        <LeadingTile sectionId={tileSection} Icon={Icon} />
+        <LeadingTile sectionId={tileSection} Icon={Icon} keyword={item.done ? null : item.title} />
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle>{item.title}</ListItemTitle>

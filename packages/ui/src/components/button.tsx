@@ -7,8 +7,10 @@ import * as React from 'react';
 import { Pressable, Text, type PressableProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
-import { SKETCH_LINE, SKETCH_PILL_CORNERS } from '../theme/sketch';
+import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopPage } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
+
+const POP_PRIMARY_TEXT = { ...POP_FACE, color: '#161616', fontWeight: '400' } as const;
 
 const buttonVariants = cva(
   'flex-row shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent active:translate-y-px disabled:opacity-50',
@@ -87,7 +89,13 @@ function Button({
   const material = useThemeMaterial();
   const [pressed, setPressed] = React.useState(false);
   const sketchKind = !material.sketch ? null : variant === 'default' ? 'primary' : variant === 'outline' || variant === 'secondary' ? 'quiet' : null;
-  const sketchStyle = sketchKind
+  const page = usePopPage();
+  // Pop (Hearth 10.5): stickers. The main button is filled with the page's
+  // accent and lettered in ink; quiet ones wear the page's button tint.
+  const popText = material.pop && sketchKind === 'primary' ? POP_PRIMARY_TEXT : undefined;
+  const sketchStyle = material.pop && sketchKind
+    ? popSticker(sketchKind === 'primary' ? page.accent : page.tints.buttonFill, pressed, material.still)
+    : sketchKind
     ? {
         borderWidth: SKETCH_LINE,
         borderColor: material.ink,
@@ -130,11 +138,15 @@ function Button({
         const kids = React.Children.toArray(children);
         const textCls = cn(buttonTextVariants({ variant, size }), textClassName);
         if (kids.length > 0 && kids.every((k) => typeof k === 'string' || typeof k === 'number')) {
-          return <Text className={textCls}>{kids.join('')}</Text>;
+          return (
+            <Text className={textCls} style={popText}>
+              {kids.join('')}
+            </Text>
+          );
         }
         return kids.map((child, i) =>
           typeof child === 'string' || typeof child === 'number' ? (
-            <Text key={i} className={textCls}>{child}</Text>
+            <Text key={i} className={textCls} style={popText}>{child}</Text>
           ) : (
             child
           )

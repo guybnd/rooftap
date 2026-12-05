@@ -23,6 +23,7 @@ import {
 } from '@expo-google-fonts/bricolage-grotesque';
 import { Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { Fredoka_700Bold } from '@expo-google-fonts/fredoka';
+import { ArchivoBlack_400Regular } from '@expo-google-fonts/archivo-black/400Regular';
 import { ShantellSans_700Bold } from '@expo-google-fonts/shantell-sans/700Bold';
 import { ShantellSans_800ExtraBold } from '@expo-google-fonts/shantell-sans/800ExtraBold';
 import { Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
@@ -142,6 +143,8 @@ export default function RootLayout() {
     // Marker sketch's headings and Hero number (theme-vars.ts).
     ShantellSans_700Bold,
     ShantellSans_800ExtraBold,
+    // Pop's big number, headings and labels (theme-vars.ts), the default by day.
+    ArchivoBlack_400Regular,
   });
 
   return (

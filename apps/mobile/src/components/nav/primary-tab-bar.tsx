@@ -31,7 +31,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MoreHorizontal } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SKETCH_LINE, Text, cn, haptics, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { PopMarker, SKETCH_LINE, Text, cn, haptics, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   assignTabSlot,
@@ -43,6 +43,10 @@ import {
   recordRecentSection,
   reorderVisibleSections,
   sectionHueSwatch,
+  sectionHue,
+  popPage,
+  popTints as corePopTints,
+  POP_INK,
   splitTabBar,
   useAssistantUnread,
   useModules,
@@ -99,12 +103,15 @@ function TabFace({
   active,
   hue,
   badge,
+  popMark,
 }: {
   Icon: React.ComponentType<{ size?: number; color?: string; className?: string }> | undefined;
   label: string;
   active: boolean;
   hue: SectionHueSwatch | undefined;
   badge: number | null;
+  /** Pop: the picked tab's marker colour (the page colour), penned in behind its glyph. */
+  popMark?: string;
 }) {
   const reduceMotion = useStillMotion();
   const pop = useSharedValue(1);
@@ -123,6 +130,7 @@ function TabFace({
   return (
     <>
       <View className="relative h-7 w-12 items-center justify-center">
+        {active && popMark && <PopMarker color={popMark} seed={5} lines={3} tight={false} inset={{ top: -1, bottom: -1, left: 1, right: 1 }} tilt={-2} penIn />}
         <Animated.View style={popStyle}>
           {Icon && (hue ? <Icon size={20} color={hue.glyph} /> : <Icon size={20} className="text-muted-foreground" />)}
         </Animated.View>
@@ -130,13 +138,15 @@ function TabFace({
       </View>
       <Text
         className={cn('text-[10px] leading-none', active ? 'font-semibold' : 'font-medium text-muted-foreground')}
-        style={active && hue ? { color: hue.glyph } : undefined}
+        style={active && popMark ? POP_TAB_LABEL : active && hue ? { color: hue.glyph } : undefined}
       >
         {label}
       </Text>
     </>
   );
 }
+
+const POP_TAB_LABEL = { color: '#161616', fontWeight: '800' } as const;
 
 type Slot = Pick<LayoutRectangle, 'x' | 'y' | 'width' | 'height'>;
 
@@ -253,6 +263,7 @@ export function PrimaryTabBar() {
         }
       : null;
   const glideHue = sectionHueSwatch(activeOverflow?.id ?? currentSectionId, scheme).tile;
+  const popTints = tabBarMaterial.pop ? corePopTints(popPage(sectionHue(currentSectionId))) : null;
 
   const renderTab = (section: Section) => {
     const active = section.id === currentSectionId;
@@ -297,6 +308,7 @@ export function PrimaryTabBar() {
           active={active}
           hue={sectionHueSwatch(section.id, scheme)}
           badge={showBadge ? overdueCount : null}
+          popMark={popTints?.markTab}
         />
       </Pressable>
     );
@@ -305,12 +317,25 @@ export function PrimaryTabBar() {
   // Marker sketch (Hearth 10.4): the bar floats as one outlined box with an
   // ink drop, and the gliding pebble steps aside.
   const sketch = tabBarMaterial.sketch;
+  // Pop (Hearth 10.5): a sticker bar tinted in the page's button colour.
+  const popStyle = popTints
+    ? {
+        marginHorizontal: 10,
+        marginBottom: insets.bottom + 8,
+        borderWidth: SKETCH_LINE,
+        borderColor: POP_INK,
+        backgroundColor: popTints.barFill,
+        borderRadius: 24,
+        boxShadow: `4px 5px 0px 0px ${POP_INK}`,
+      }
+    : null;
   return (
     <>
       <View
         className="relative z-30 shrink-0 flex-row items-stretch border-t border-border/60 bg-background/95"
         style={
-          sketch
+          popStyle ??
+          (sketch
             ? {
                 marginHorizontal: 10,
                 marginBottom: insets.bottom + 8,
@@ -323,7 +348,7 @@ export function PrimaryTabBar() {
                 borderBottomLeftRadius: 12,
                 boxShadow: `5px 6px 0px 0px ${tabBarMaterial.ink}`,
               }
-            : { paddingBottom: insets.bottom }
+            : { paddingBottom: insets.bottom })
         }
       >
         {!sketch && <TabGlide target={glideTarget} color={glideHue} />}
@@ -362,6 +387,7 @@ export function PrimaryTabBar() {
                 active={moreActive}
                 hue={activeOverflow ? sectionHueSwatch(activeOverflow.id, scheme) : undefined}
                 badge={moreHasOverdueBadge ? overdueCount : null}
+                popMark={popTints?.markTab}
               />
             </Pressable>
           )}

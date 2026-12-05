@@ -25,6 +25,9 @@ import {
   glowBlendTo,
   glowLayerAlpha,
   sectionHueSwatch,
+  sectionHue,
+  popPage,
+  popTints,
   useNavShiftMs,
   type GlowBlendState,
 } from '@homeup/core';
@@ -182,8 +185,10 @@ export function TabGround({ sectionId, driftX = GLOW_DRIFT_REST, children }: Tab
     []
   );
   const glow = sectionId in borrowed ? borrowed[sectionId] : sectionId;
+  // Pop (Hearth 10.5): no glow; the ground takes a faint cool tint of the page's ground colour.
+  const popGround = material.pop ? { backgroundColor: popTints(popPage(sectionHue(glow ?? 'home'))).ground } : undefined;
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" style={popGround}>
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {material.sectionGlow && <GlowBlend section={glow} driftX={driftX} />}
       <GroundContext.Provider value={ground}>{children}</GroundContext.Provider>

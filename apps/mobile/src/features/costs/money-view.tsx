@@ -19,6 +19,7 @@ import { Pressable, View } from 'react-native';
 import { ArrowRight, ChevronLeft, ChevronRight, EyeOff } from 'lucide-react-native';
 import {
   BottomSheet,
+  CardBox,
   HeroLede,
   Input,
   SearchablePicker,
@@ -183,7 +184,7 @@ export function MoneyView({
       />
 
       {accounts.length > 0 && (
-        <View className="rounded-3xl border border-border/60 bg-card px-4">
+        <CardBox className="rounded-3xl border border-border/60 bg-card px-4">
           {accounts.map((a, i) => (
             <View key={a.id} className={cn('min-h-12 flex-row items-center gap-3 py-2', i > 0 && 'border-t border-border/60')}>
               <Text numberOfLines={1} className="min-w-0 flex-1 text-sm text-foreground">
@@ -196,7 +197,7 @@ export function MoneyView({
               </Text>
             </View>
           ))}
-        </View>
+        </CardBox>
       )}
 
       <View className="flex-row items-center gap-1">
@@ -266,7 +267,7 @@ export function MoneyView({
               +{formatMoney(income.totalCents, AUD)}
             </Text>
           </View>
-          <View className="rounded-3xl border border-border/60 bg-card px-4">
+          <CardBox className="rounded-3xl border border-border/60 bg-card px-4">
             {income.sources.slice(0, 6).map((src, i) => (
               <View key={src.label} className={cn('min-h-12 flex-row items-center gap-3 py-2', i > 0 && 'border-t border-border/60')}>
                 <Text numberOfLines={1} className="min-w-0 flex-1 text-sm text-foreground">
@@ -278,7 +279,7 @@ export function MoneyView({
                 </Text>
               </View>
             ))}
-          </View>
+          </CardBox>
         </View>
       ) : null}
 
@@ -299,7 +300,7 @@ export function MoneyView({
           {query || category || direction !== 'all' ? 'Nothing matches.' : showHidden ? 'Nothing hidden.' : `No transactions in ${monthName}.`}
         </Text>
       ) : (
-        <View className="overflow-hidden rounded-3xl border border-border/60 bg-card">
+        <CardBox className="overflow-hidden rounded-3xl border border-border/60 bg-card">
           {groupByDay(shown).map((g) => (
             <View key={g.label}>
               <Text className="px-4 pb-1 pt-3 text-xs text-muted-foreground">{g.label}</Text>
@@ -319,7 +320,7 @@ export function MoneyView({
               ))}
             </View>
           ))}
-        </View>
+        </CardBox>
       )}
       {!showHidden && rows && rows.length > 0 ? (
         <Text className="text-center text-xs text-muted-foreground">

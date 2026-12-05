@@ -121,7 +121,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
-import { DropIn, flattenGroups, groupFrameClass, rowSpacingClassName, type SectionRow, type SectionTone } from '@homeup/ui';
+import { DropIn, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
@@ -369,6 +369,7 @@ function TasksListHeader({
 }
 
 export default function TasksSectionScreen() {
+  const popFrame = usePopGroupFrame();
   // HOUP-240: fires on every mount, including react-freeze re-mounting this
   // screen's subtree on unfreeze.
   perfMark('tasks:render');
@@ -775,7 +776,7 @@ export default function TasksSectionScreen() {
       }
       const task = item.item;
       return (
-        <DropIn id={task.id} when={newTaskIds.includes(task.id)} className={cn(groupFrameClass(item.pos), spacing)}>
+        <DropIn id={task.id} when={newTaskIds.includes(task.id)} style={popFrame(item.pos)} className={cn(groupFrameClass(item.pos), spacing)}>
           <TaskRow
             task={task}
             groupMembers={groupMembers}

@@ -1,9 +1,9 @@
 "use client";
 
 import { PanelLeft, PanelTop, Palette } from "lucide-react";
-import { setNavSpeed, useNavSpeed, type NavSpeed } from "@homeup/core";
+import { preferenceFamily, setNavSpeed, setPopKeywords, useNavSpeed, usePopKeywords, type NavSpeed } from "@homeup/core";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel } from "@/components/settings-panel";
+import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { setDesktopLayout, useDesktopLayout } from "@/lib/desktop-layout";
 import { useTheme } from "@/components/theme-provider";
 import { themePreferenceLabel } from "@/lib/themes";
@@ -17,9 +17,20 @@ export function AppearanceSettings() {
   const layout = useDesktopLayout();
   const speed = useNavSpeed();
   const { preference } = useTheme();
+  const keywords = usePopKeywords();
   return (
     <SettingsPanel icon={Palette} title="Appearance" summary={themePreferenceLabel(preference)}>
       <ThemeSwitcher />
+      {preferenceFamily(preference) === "pop" && (
+        <SettingsInset>
+          <SettingsSwitchRow
+            title="Pictures for familiar things"
+            description="A row about the dentist, the bins or a birthday shows a matching picture."
+            checked={keywords}
+            onChange={setPopKeywords}
+          />
+        </SettingsInset>
+      )}
       {/* Hearth §13 "Desktop shell": per browser, and only on wide screens (phones keep the tab bar). */}
       <div className="hidden space-y-2 md:block">
         <SettingsLabel>Layout on wide screens</SettingsLabel>

@@ -17,6 +17,7 @@
 // ground for whenever this root's section is on screen.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
+import { popPage, popTints, sectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { BackgroundTexture } from './background-texture';
@@ -43,8 +44,11 @@ export function ScreenBackground({ className, children, sectionId, ...props }: S
       </View>
     );
   }
+  // Pop: the ground takes a faint cool tint of the page's ground colour.
+  const popSection = sectionId ?? owner;
+  const popGround = material.pop && popSection ? { backgroundColor: popTints(popPage(sectionHue(popSection))).ground } : undefined;
   return (
-    <View className={cn('flex-1 bg-background', className)} {...props}>
+    <View className={cn('flex-1 bg-background', className)} {...props} style={[popGround, props.style]}>
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {sectionId !== null && <SectionGlow sectionId={sectionId} />}
       {children}

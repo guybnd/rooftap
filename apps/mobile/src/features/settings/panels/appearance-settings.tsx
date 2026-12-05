@@ -11,9 +11,11 @@ import {
   preferenceFamily,
   preferenceMode,
   setNavSpeed,
+  setPopKeywords,
   themeFamily,
   themePreference,
   useNavSpeed,
+  usePopKeywords,
   type NavSpeed,
   type ThemeFamilyId,
   type ThemeId,
@@ -50,6 +52,7 @@ export function AppearanceSettings() {
   const { preference, setPreference } = useAppTheme();
   const family = preferenceFamily(preference);
   const mode = preferenceMode(preference);
+  const keywords = usePopKeywords();
 
   return (
     <SettingsPanel icon={Palette} title="Appearance" summary={themePreferenceLabel(preference)}>
@@ -79,6 +82,16 @@ export function AppearanceSettings() {
           />
         ))}
       </SettingsInset>
+      {family === 'pop' && (
+        <SettingsInset>
+          <SettingsSwitchRow
+            title="Pictures for familiar things"
+            description="A row about the dentist, the bins or a birthday shows a matching picture."
+            checked={keywords}
+            onChange={setPopKeywords}
+          />
+        </SettingsInset>
+      )}
     </SettingsPanel>
   );
 }

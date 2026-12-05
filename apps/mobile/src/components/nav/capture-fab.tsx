@@ -20,6 +20,8 @@ import Animated, {
 import { ASK_HOLD_MS, askHoldZipperMs, holdChoiceAt, sectionHueSwatch, type ChatChoice } from '@homeup/core';
 import { LeadingTile, Text, cn, haptics, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import { RooftapMark, RooftapTile } from '@/components/brand/rooftap-mark';
+
+const POP_FAB = { backgroundColor: '#E8452C', borderWidth: 2.5, borderColor: '#161616', boxShadow: '0px 0px 0px 3px #E8452C, 0px 5px 0px 3px #161616' } as const;
 import { SpectrumOutline } from '@/components/brand/spectrum-outline';
 import { sectionIconFor } from '@/lib/section-icons';
 
@@ -199,6 +201,7 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
     return { opacity: 0.85 * p, transform: [{ scale: 1 + 0.45 * p }] };
   });
 
+  const material = useThemeMaterial();
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
@@ -221,8 +224,9 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
             style={[{ backgroundColor: hue.glow }, glowStyle]}
           />
         )}
-        <View className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', !flat && 'shadow-lg')}>
-          <RooftapMark size={26} className="text-primary-foreground" />
+        {/* Pop: a coral sticker with an ink outline, a ring in its own colour and a hard ink drop; the white mark drops in ink too. */}
+        <View className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', !flat && !material.pop && 'shadow-lg')} style={material.pop ? POP_FAB : undefined}>
+          <RooftapMark size={26} drop={material.pop} className="text-primary-foreground" />
         </View>
         {unread && (
           <View

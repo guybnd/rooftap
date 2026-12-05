@@ -34,6 +34,7 @@ import {
   cn,
   flattenGroups,
   groupFrameClass,
+  usePopGroupFrame,
   toast,
   type SectionRow,
 } from '@homeup/ui';
@@ -73,6 +74,7 @@ import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 
 export default function RecipesSectionScreen() {
+  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, isOnline, loading: cacheLoading, memberProfiles, groupMembers } = useDataCache();
@@ -591,7 +593,7 @@ export default function RecipesSectionScreen() {
   const renderItem: ListRenderItem<SectionRow<Recipe>> = ({ item: row }) => {
     if (row.kind === 'group-header') return null;
     return (
-      <View className={groupFrameClass(row.pos)}>
+      <View style={popFrame(row.pos)} className={groupFrameClass(row.pos)}>
         <RecipeRow
           recipe={row.item}
           ingredients={ingredientsByRecipe.get(row.item.id) ?? []}

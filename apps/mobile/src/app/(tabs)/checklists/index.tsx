@@ -29,6 +29,7 @@ import {
   cn,
   flattenGroups,
   groupFrameClass,
+  usePopGroupFrame,
   rowSpacingClassName,
   type SectionRow,
 } from '@homeup/ui';
@@ -52,6 +53,7 @@ import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 
 export default function ChecklistsSectionScreen() {
+  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, loading: cacheLoading } = useDataCache();
@@ -176,7 +178,7 @@ export default function ChecklistsSectionScreen() {
     }
     const list = row.item;
     return (
-      <View className={cn(groupFrameClass(row.pos), spacing)}>
+      <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
         <ChecklistRow
           list={list}
           items={itemsByList.get(list.id) ?? []}

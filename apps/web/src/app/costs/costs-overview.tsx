@@ -498,7 +498,7 @@ function Hero({
       <p className={LABEL}>{month.when === 'future' ? `Expected in ${name}` : `Spent in ${name}`}</p>
       <button type="button" aria-label="Change the monthly goal" disabled={!onEditGoal} onClick={onEditGoal ?? undefined} className="flex items-baseline gap-2 text-left">
         <Cheer play={cheer}>
-          <span className="text-5xl font-extrabold tabular-nums tracking-tight text-foreground">
+          <span data-hero="" className="text-5xl font-extrabold tabular-nums tracking-tight text-foreground">
             {formatMoney(month.when === 'future' ? month.expectedCents : month.paidCents)}
           </span>
         </Cheer>

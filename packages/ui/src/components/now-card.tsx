@@ -113,7 +113,7 @@ function NowCardFrame({
         accessibilityState={opensInPlace ? { expanded } : undefined}
         className="flex-row items-center gap-3 active:opacity-80"
       >
-        <LeadingTile sectionId={sectionId} Icon={Icon} size="lg" />
+        <LeadingTile sectionId={sectionId} Icon={Icon} size="lg" keyword={title} />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className={cn('text-micro-label uppercase', EYEBROW_TONE[eyebrowTone])}>{eyebrow}</Text>
           <Text numberOfLines={2} className="text-display text-foreground" style={headingFace}>

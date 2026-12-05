@@ -1,21 +1,29 @@
-// The Rooftap mark (core ROOFTAP_MARK). RooftapMark draws it in one colour,
-// currentColor, so a text-* class sets it. RooftapTile is the app icon in
-// small: the spectrum roof and coral tap dot on the icon's dark tile, which
-// is how Rooftap shows up in its own chat. Web twin:
+// The Rooftap mark, "Chunky roof" (core ROOFTAP_MARK, ROOFTAP_CHUNKY).
+// RooftapMark draws it in one colour, currentColor, so a text-* class sets
+// it; `drop` adds the hard ink drop the roof (+) button wears under Pop.
+// RooftapTile is the app icon in small: the coral roof outlined in ink, the
+// ink dot with its lime centre, on the yellow tile. It is how Rooftap shows
+// up in its own chat. Web twin:
 // apps/web/src/components/brand/rooftap-mark.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { cssInterop } from 'nativewind';
-import { HELPER_MARK, ROOFTAP_MARK, ROOFTAP_SPECTRUM, ROOFTAP_TILE, hueSwatch, sectionHue } from '@homeup/core';
+import { HELPER_MARK, ROOFTAP_CHUNKY, ROOFTAP_INK, ROOFTAP_MARK, ROOFTAP_MARK_DROP, ROOFTAP_SPECTRUM, ROOFTAP_TILE, hueSwatch, sectionHue } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '@homeup/ui';
 
 cssInterop(Svg, { className: { target: 'style', nativeStyleToProp: { color: true } } });
 
-export function RooftapMark({ size = 24, className }: { size?: number; className?: string }) {
+export function RooftapMark({ size = 24, className, drop = false }: { size?: number; className?: string; drop?: boolean }) {
   return (
-    <Svg width={size} height={size} viewBox={ROOFTAP_MARK.viewBox} className={className} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={size} height={size} viewBox={ROOFTAP_MARK.viewBox} className={className} style={{ overflow: 'visible' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {drop && (
+        <G transform={`translate(${ROOFTAP_MARK_DROP.dx} ${ROOFTAP_MARK_DROP.dy})`}>
+          <Path d={ROOFTAP_MARK.roof} fill="none" stroke={ROOFTAP_INK} strokeWidth={ROOFTAP_MARK.roofStroke} strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx={ROOFTAP_MARK.dot.cx} cy={ROOFTAP_MARK.dot.cy} r={ROOFTAP_MARK.dot.r} fill={ROOFTAP_INK} />
+        </G>
+      )}
       <Path d={ROOFTAP_MARK.roof} fill="none" stroke="currentColor" strokeWidth={ROOFTAP_MARK.roofStroke} strokeLinecap="round" strokeLinejoin="round" />
       <Circle cx={ROOFTAP_MARK.dot.cx} cy={ROOFTAP_MARK.dot.cy} r={ROOFTAP_MARK.dot.r} fill="currentColor" />
     </Svg>
@@ -36,9 +44,10 @@ export function RooftapGlyph({ size = 24, color, className }: { size?: number; c
   );
 }
 
-const TILE = { sm: { box: 28, radius: 9, mark: 20 }, md: { box: 36, radius: 11, mark: 26 }, xl: { box: 56, radius: 17, mark: 40 } } as const;
-// The viewBox, so the dot can be placed as a view over the roof.
-const VB = { x: 172, y: 163, size: 680 };
+const TILE = { sm: { box: 28, radius: 9, mark: 22 }, md: { box: 36, radius: 11, mark: 28 }, xl: { box: 56, radius: 17, mark: 44 } } as const;
+const C = ROOFTAP_CHUNKY;
+// The chunky viewBox, so the dot can be placed as a view over the roof.
+const [VBX, VBY, VBS] = C.viewBox.split(' ').map(Number);
 
 /**
  * Rooftap's avatar: the app icon in small. `working` makes the tap dot hop
@@ -47,38 +56,26 @@ const VB = { x: 172, y: 163, size: 680 };
  */
 export function RooftapTile({ size = 'md', working = false }: { size?: keyof typeof TILE; working?: boolean }) {
   const t = TILE[size];
-  const id = React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const still = useStillMotion();
-  const scale = t.mark / VB.size;
-  const dot = ROOFTAP_MARK.dot.r * 2 * scale;
+  const scale = t.mark / VBS;
+  const dot = C.dot.r * 2 * scale;
+  const eye = C.eye * 2 * scale;
   const inset = (t.box - t.mark) / 2;
-  const hop = useSharedValue(0);
-  React.useEffect(() => {
-    if (!working || still) {
-      cancelAnimation(hop);
-      hop.value = withTiming(0, { duration: 150 });
-      return;
-    }
-    const up = Easing.bezier(0.33, 0, 0.67, 1);
-    hop.value = withRepeat(withSequence(withTiming(1, { duration: 420, easing: up }), withTiming(0, { duration: 420, easing: Easing.bezier(0.33, 0, 0.2, 1) })), -1);
-    return () => cancelAnimation(hop);
-  }, [working, still, hop]);
-  const dotStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -hop.value * t.mark * 0.42 }] }));
+  const hop = useHop(working);
+  const dotStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -hop.value * t.mark * 0.3 }] }));
+  const round = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: t.box, height: t.box, borderRadius: t.radius, backgroundColor: ROOFTAP_TILE }}
+      style={{ width: t.box, height: t.box, borderRadius: t.radius, backgroundColor: ROOFTAP_TILE, borderWidth: 1.5, borderColor: ROOFTAP_INK }}
     >
-      <Svg width={t.mark} height={t.mark} viewBox={ROOFTAP_MARK.viewBox} style={{ position: 'absolute', left: inset, top: inset }}>
-        <Defs>
-          <LinearGradient id={`roof${id}`} gradientUnits="userSpaceOnUse" x1="232" y1="0" x2="792" y2="0">
-            {ROOFTAP_SPECTRUM.map((c, i) => (
-              <Stop key={c} offset={i / (ROOFTAP_SPECTRUM.length - 1)} stopColor={c} />
-            ))}
-          </LinearGradient>
-        </Defs>
-        <Path d={ROOFTAP_MARK.roof} fill="none" stroke={`url(#roof${id})`} strokeWidth={ROOFTAP_MARK.roofStroke} strokeLinecap="round" strokeLinejoin="round" />
+      <Svg width={t.mark} height={t.mark} viewBox={C.viewBox} style={{ position: 'absolute', left: inset - 1.5, top: inset - 1.5 }}>
+        <G transform={`translate(${C.shadow.dx} ${C.shadow.dy})`}>
+          <Path d={C.roof} {...round} stroke={ROOFTAP_INK} strokeWidth={C.outline} />
+          <Circle cx={C.dot.cx} cy={C.dot.cy} r={C.dot.r} fill={ROOFTAP_INK} />
+        </G>
+        <Path d={C.roof} {...round} stroke={ROOFTAP_INK} strokeWidth={C.outline} />
+        <Path d={C.roof} {...round} stroke={C.roofColor} strokeWidth={C.fill} />
       </Svg>
       <Animated.View
         style={[
@@ -87,13 +84,17 @@ export function RooftapTile({ size = 'md', working = false }: { size?: keyof typ
             width: dot,
             height: dot,
             borderRadius: dot / 2,
-            backgroundColor: ROOFTAP_SPECTRUM[0],
-            left: inset + (ROOFTAP_MARK.dot.cx - VB.x) * scale - dot / 2,
-            top: inset + (ROOFTAP_MARK.dot.cy - VB.y) * scale - dot / 2,
+            backgroundColor: ROOFTAP_INK,
+            alignItems: 'center',
+            justifyContent: 'center',
+            left: inset - 1.5 + (C.dot.cx - VBX) * scale - dot / 2,
+            top: inset - 1.5 + (C.dot.cy - VBY) * scale - dot / 2,
           },
           dotStyle,
         ]}
-      />
+      >
+        <View style={{ width: eye, height: eye, borderRadius: eye / 2, backgroundColor: C.dotColor }} />
+      </Animated.View>
     </View>
   );
 }
@@ -136,7 +137,6 @@ export function HelperMark({
   size?: number;
   working?: boolean;
 }) {
-  const id = React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const material = useThemeMaterial();
   const color = hueSwatch(sectionHue(helper), material.scheme).glyph;
   const hop = useHop(working);
@@ -145,14 +145,9 @@ export function HelperMark({
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox={HELPER_MARK.viewBox} style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Defs>
-          <LinearGradient id={`hroof${id}`} gradientUnits="userSpaceOnUse" x1={HELPER_MARK.roofX[0]} y1="0" x2={HELPER_MARK.roofX[1]} y2="0">
-            {ROOFTAP_SPECTRUM.map((c, i) => (
-              <Stop key={c} offset={i / (ROOFTAP_SPECTRUM.length - 1)} stopColor={c} />
-            ))}
-          </LinearGradient>
-        </Defs>
-        <Path d={HELPER_MARK.roof} fill="none" stroke={`url(#hroof${id})`} strokeWidth={HELPER_MARK.roofStroke} strokeLinecap="round" strokeLinejoin="round" />
+        {/* The Chunky roof's colours: a coral roof outlined in ink. */}
+        <Path d={HELPER_MARK.roof} fill="none" stroke={ROOFTAP_INK} strokeWidth={HELPER_MARK.roofStroke + 6} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={HELPER_MARK.roof} fill="none" stroke={C.roofColor} strokeWidth={HELPER_MARK.roofStroke} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
       <Animated.View style={[{ position: 'absolute', left: size * HELPER_MARK.icon.x, top: size * HELPER_MARK.icon.y }, iconStyle]}>
         <Icon size={icon} color={color} strokeWidth={2.4} />

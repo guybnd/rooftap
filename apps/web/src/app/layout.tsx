@@ -6,7 +6,7 @@ import "./globals.css";
 // run on every route, including ~offline and share-target — import for its
 // side effect only, here, not per-route.
 import "@/lib/legend/environment";
-import { Geist, Geist_Mono, Bricolage_Grotesque, Fraunces, Fredoka, Shantell_Sans } from "next/font/google";
+import { Geist, Geist_Mono, Bricolage_Grotesque, Fraunces, Fredoka, Shantell_Sans, Archivo_Black } from "next/font/google";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_THEME_PREFERENCE,
@@ -63,6 +63,15 @@ const shantell = Shantell_Sans({
   variable: "--font-marker",
   display: "swap",
   preload: false,
+});
+
+// Pop's lettering (the big number, headings, uppercase labels). Pop is the
+// default by day, so this one preloads.
+const archivoBlack = Archivo_Black({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-pop",
+  display: "swap",
 });
 
 // Hearth v2: paints the right theme before first paint (no flash). Mirrors
@@ -122,7 +131,8 @@ export default function RootLayout({
         bricolage.variable,
         fredoka.variable,
         fraunces.variable,
-        shantell.variable
+        shantell.variable,
+        archivoBlack.variable
       )}
       suppressHydrationWarning
     >

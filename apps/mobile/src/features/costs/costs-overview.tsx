@@ -13,7 +13,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List, type LucideIcon } from 'lucide-react-native';
-import { AddButton, BottomSheet, Cheer, CheerGlow, SwipeActions, Text, cn, haptics, toast } from '@homeup/ui';
+import { AddButton, BottomSheet, CardBox, Cheer, CheerGlow, SwipeActions, Text, cn, haptics, PopHeroMark, toast } from '@homeup/ui';
 import {
   CADENCE_LABEL,
   bankDayLabel,
@@ -317,7 +317,7 @@ export function CostsOverview(props: CostsOverviewProps) {
               <Text className={LABEL}>Categories</Text>
               <Text className={LABEL}>{month.when === 'past' ? 'Paid' : 'Paid · to come'}</Text>
             </View>
-            <View className={CARD}>
+            <CardBox className={CARD}>
               {month.categories.filter((c) => !focus || costCategoryKey(c.category) === focus).map((c, n) => (
                 <CategoryRow
                   key={c.category ?? 'none'}
@@ -337,14 +337,14 @@ export function CostsOverview(props: CostsOverviewProps) {
                   onAdd={c.category ? () => onAdd(c.category as CostCategory) : undefined}
                 />
               ))}
-            </View>
+            </CardBox>
           </View>
         )}
 
         {month.income ? (
           <View className="gap-2">
             <Text className={cn(LABEL, 'px-1')}>Money in · not counted in costs</Text>
-            <View className={CARD}>
+            <CardBox className={CARD}>
               <CategoryRow
                 c={month.income}
                 divided={false}
@@ -361,7 +361,7 @@ export function CostsOverview(props: CostsOverviewProps) {
                 onAdd={() => onAdd('income')}
                 income
               />
-            </View>
+            </CardBox>
           </View>
         ) : null}
         </>
@@ -458,9 +458,11 @@ function Hero({
       <Text className={LABEL}>{month.when === 'future' ? `Expected in ${name}` : `Spent in ${name}`}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Change the monthly goal" disabled={!onEditGoal} onPress={onEditGoal ?? undefined} className="flex-row items-baseline gap-2">
         <Cheer play={cheer}>
-          <Text className="text-hero-section text-foreground" style={TABULAR}>
-            {formatMoney(month.when === 'future' ? month.expectedCents : month.paidCents)}
-          </Text>
+          <PopHeroMark>
+            <Text className="text-hero-section text-foreground" style={TABULAR}>
+              {formatMoney(month.when === 'future' ? month.expectedCents : month.paidCents)}
+            </Text>
+          </PopHeroMark>
         </Cheer>
         <Text className="text-title text-muted-foreground" style={TABULAR}>
           {goalCents ? `of ${formatMoney(goalCents)}` : 'Set a goal'}

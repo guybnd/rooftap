@@ -18,6 +18,7 @@ import {
   type GlowAuraLayer,
   type SectionHueSwatch,
 } from "@homeup/core";
+import { popCss } from "./pop-css";
 
 function declarations(swatch: SectionHueSwatch): string {
   return `--hue-tile:${swatch.tile};--hue-glyph:${swatch.glyph};--hue-glow:${swatch.glow}`;
@@ -101,5 +102,6 @@ export function sectionHueCss(): string {
     }
   }
   rules.push(...sketchRules(hues));
+  rules.push(popCss(hues));
   return rules.join("");
 }

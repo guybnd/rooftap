@@ -15,8 +15,9 @@ export interface ThemeMeta {
 }
 
 // Hearth v2: Appearance lists theme families, and a Light / Dark / Auto
-// switch picks the variant (core theme-preference.ts). Ember on Auto is the default.
+// switch picks the variant (core theme-preference.ts). Pop on Auto is the default (Ember Night at night).
 export const themeMeta: ThemeMeta[] = [
+  { id: 'pop', name: 'Pop', description: 'Comic stickers in bold colour by day, Ember at night', accent: ['#FF5A6E', '#FF7A5C'] },
   { id: 'ember', name: 'Ember', description: 'Warm paper and ink, one coral accent', accent: ['#C8462A', '#FF7A5C'] },
   { id: 'sorbet', name: 'Sorbet', description: 'Gummy pastels and a mango accent', accent: ['#F28A2E', '#FFA33E'] },
   { id: 'lavender', name: 'Lavender', description: 'Lilac mist and plum dusk, a violet accent', accent: ['#7B57C8', '#CAACFF'] },

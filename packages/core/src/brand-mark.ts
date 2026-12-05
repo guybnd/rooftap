@@ -1,13 +1,48 @@
-// The Rooftap mark (the open roof chevron and its tap dot), as geometry both
-// apps draw in one colour: the + button wears it in the button's own
-// foreground. The full-colour app icon (the spectrum roof on its dark tile)
-// stays an asset. Square viewBox, cropped to the mark from the 1024 icon.
+// The Rooftap mark, "Chunky roof" (Guy's pick, Dec 5 2026): a thick roof
+// and its tap dot. Both apps draw it from here, on one 1024 square.
+//
+// ROOFTAP_MARK is the one-colour mark: the + (roof) button wears it white
+// with a hard ink drop (ROOFTAP_MARK_DROP), and glyphs wear it in
+// currentColor. ROOFTAP_CHUNKY is the full-colour mark of the app icon: a
+// coral roof outlined in ink over a hard ink shadow, an ink dot with a lime
+// centre, on a yellow tile. The launcher icons are assets drawn from the
+// same shapes (apps/mobile/assets/images/brand/).
 export const ROOFTAP_MARK = {
-  viewBox: '172 163 680 680',
-  roof: 'M232 560 L512 300 L792 560',
-  roofStroke: 104,
-  dot: { cx: 512, cy: 690, r: 86 },
+  viewBox: '192 262 640 640',
+  roof: 'M276 614 L512 379 L748 614',
+  roofStroke: 154,
+  dot: { cx: 512, cy: 778, r: 77 },
 } as const;
+
+/** The hard ink drop under the roof button's white mark, in ROOFTAP_MARK units. */
+export const ROOFTAP_MARK_DROP = { dx: 31, dy: 41 } as const;
+
+/** Ink: outlines and hard shadows (Pop's ink). */
+export const ROOFTAP_INK = '#161616';
+
+export const ROOFTAP_CHUNKY = {
+  viewBox: '96 200 832 832',
+  roof: 'M246 614 L512 348 L778 614',
+  /** The ink outline under the roof, and the coral roof inside it. */
+  outline: 276,
+  fill: 164,
+  dot: { cx: 512, cy: 809, r: 118 },
+  /** The lime centre of the dot. */
+  eye: 67,
+  shadow: { dx: 41, dy: 51 },
+  roofColor: '#FF5A6E',
+  dotColor: '#C4F030',
+} as const;
+
+/**
+ * The colours the app used to run through its roof, left to right: coral,
+ * sun, mint, sky, lilac, rose. The mark no longer wears them; the
+ * Assistant's living edge and the first-run glow still do.
+ */
+export const ROOFTAP_SPECTRUM = ['#FF7A5C', '#FFC93D', '#5FE0B0', '#7CB8FF', '#9C8BFF', '#FF7AB8'] as const;
+
+/** The app icon's yellow tile, the ground the Chunky roof sits on. */
+export const ROOFTAP_TILE = '#F5EE22';
 
 /**
  * A module helper's mark ("Under the roof"): the spectrum roof over the
@@ -21,12 +56,6 @@ export const HELPER_MARK = {
   roofX: [14, 86],
   icon: { x: 0.3, y: 0.48, size: 0.4 },
 } as const;
-
-/** The app icon's roof colours, left to right (public/icon.svg): coral, sun, mint, sky, lilac, rose. */
-export const ROOFTAP_SPECTRUM = ['#FF7A5C', '#FFC93D', '#5FE0B0', '#7CB8FF', '#9C8BFF', '#FF7AB8'] as const;
-
-/** The app icon's dark tile, the ground the spectrum mark sits on. */
-export const ROOFTAP_TILE = '#121016';
 
 /**
  * The spectrum ring around the Assistant's chat (Hearth §13, "Living edge"):
