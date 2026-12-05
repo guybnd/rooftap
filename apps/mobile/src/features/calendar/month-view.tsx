@@ -81,8 +81,11 @@ export function MonthView({ month, selectedDay, appointments, groupEvents, calen
             >
               <View
                 className={cn(
-                  'h-5 w-5 items-center justify-center self-center rounded-full',
-                  isToday && !selected && 'border border-border'
+                  'h-5 w-5 items-center justify-center self-center rounded-full border',
+                  // Both sides set a CSS variable (border-border, shadow-none), so
+                  // moving the pick onto or off today never makes NativeWind
+                  // remount the ring (HOUP-678).
+                  isToday && !selected ? 'border-border' : 'border-transparent shadow-none'
                 )}
               >
                 <Text

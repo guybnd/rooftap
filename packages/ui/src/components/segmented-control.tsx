@@ -86,7 +86,10 @@ export function SegmentedControl<T extends string>({
                 ? tone === 'accent'
                   ? 'border-primary/40 bg-primary/15'
                   : 'bg-background shadow-sm border-border'
-                : 'border-transparent'
+                : // shadow-none sets the same CSS variable as shadow-sm, so a
+                  // segment's first pick doesn't make NativeWind remount it
+                  // (HOUP-678).
+                  'border-transparent shadow-none'
             )}
           >
             {opt.icon}

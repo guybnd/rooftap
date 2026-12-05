@@ -1,0 +1,91 @@
+diff --git a/node_modules/react-native-css-interop/dist/runtime/native/render-component.js b/node_modules/react-native-css-interop/dist/runtime/native/render-component.js
+index eba25ec..74f142e 100644
+--- a/node_modules/react-native-css-interop/dist/runtime/native/render-component.js
++++ b/node_modules/react-native-css-interop/dist/runtime/native/render-component.js
+@@ -118,7 +118,14 @@ function createAnimatedComponent(Component) {
+     return AnimatedComponent;
+ }
+ function printUpgradeWarning(warning, originalProps) {
+-    console.log(`CssInterop upgrade warning.\n\n${warning}.\n\nThis warning was caused by a component with the props:\n${stringify(originalProps)}\n\nIf adding or removing sibling components caused this warning you should add a unique "key" prop to your components. https://react.dev/learn/rendering-lists#keeping-list-items-in-order-with-key\n`);
++    let printed;
++    try {
++        printed = stringify(originalProps);
++    }
++    catch {
++        printed = "[props could not be printed]";
++    }
++    console.log(`CssInterop upgrade warning.\n\n${warning}.\n\nThis warning was caused by a component with the props:\n${printed}\n\nIf adding or removing sibling components caused this warning you should add a unique "key" prop to your components. https://react.dev/learn/rendering-lists#keeping-list-items-in-order-with-key\n`);
+ }
+ function stringify(object) {
+     const seen = new WeakSet();
+@@ -129,9 +136,22 @@ function stringify(object) {
+         if (seen.has(value)) {
+             return "[Circular]";
+         }
++        // Rooftap patch: a React element's _owner is a fiber, and walking it
++        // reaches context defaults whose getters throw (expo-router's
++        // "Couldn't find a navigation context"), crashing a dev screen.
++        if ("$$typeof" in value) {
++            return "[React element]";
++        }
+         seen.add(value);
+         const newValue = Array.isArray(value) ? [] : {};
+-        for (const entry of Object.entries(value)) {
++        let entries;
++        try {
++            entries = Object.entries(value);
++        }
++        catch {
++            entries = [];
++        }
++        for (const entry of entries) {
+             newValue[entry[0]] = replace(entry[0], entry[1]);
+         }
+         seen.delete(value);
+diff --git a/node_modules/react-native-css-interop/src/runtime/native/render-component.tsx b/node_modules/react-native-css-interop/src/runtime/native/render-component.tsx
+index cfb9a9e..84c2d8d 100644
+--- a/node_modules/react-native-css-interop/src/runtime/native/render-component.tsx
++++ b/node_modules/react-native-css-interop/src/runtime/native/render-component.tsx
+@@ -229,8 +229,14 @@ function printUpgradeWarning(
+   warning: string,
+   originalProps: Record<string, any> | null | undefined,
+ ) {
++  let printed: string;
++  try {
++    printed = stringify(originalProps);
++  } catch {
++    printed = "[props could not be printed]";
++  }
+   console.log(
+-    `CssInterop upgrade warning.\n\n${warning}.\n\nThis warning was caused by a component with the props:\n${stringify(originalProps)}\n\nIf adding or removing sibling components caused this warning you should add a unique "key" prop to your components. https://react.dev/learn/rendering-lists#keeping-list-items-in-order-with-key\n`,
++    `CssInterop upgrade warning.\n\n${warning}.\n\nThis warning was caused by a component with the props:\n${printed}\n\nIf adding or removing sibling components caused this warning you should add a unique "key" prop to your components. https://react.dev/learn/rendering-lists#keeping-list-items-in-order-with-key\n`,
+   );
+ }
+ 
+@@ -247,11 +253,25 @@ function stringify(object: any) {
+         return "[Circular]";
+       }
+ 
++      // Rooftap patch: a React element's _owner is a fiber, and walking it
++      // reaches context defaults whose getters throw (expo-router's
++      // "Couldn't find a navigation context"), crashing a dev screen.
++      if ("$$typeof" in value) {
++        return "[React element]";
++      }
++
+       seen.add(value);
+ 
+       const newValue: any = Array.isArray(value) ? [] : {};
+ 
+-      for (const entry of Object.entries(value)) {
++      let entries: [string, any][];
++      try {
++        entries = Object.entries(value);
++      } catch {
++        entries = [];
++      }
++
++      for (const entry of entries) {
+         newValue[entry[0]] = replace(entry[0], entry[1]);
+       }
+ 
