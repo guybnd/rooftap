@@ -56,7 +56,7 @@ export interface PulseTileProps extends ViewProps {
 }
 
 export function PulseTile({ label, Icon, value, meter, tone = 'neutral', className, onPress, selected, section, style, ...props }: PulseTileProps) {
-  const pop = usePopSmallCard(section, !!selected);
+  const pop = usePopSmallCard(section, !!selected, !!onPress);
   const material = useThemeMaterial();
   // Vapor: the tile is a bright block, so its text is ink.
   const content = (
@@ -77,6 +77,7 @@ export function PulseTile({ label, Icon, value, meter, tone = 'neutral', classNa
           value={meter.value}
           total={meter.total}
           fillClassName={TONE_FILL_CLASS[tone]}
+          status={tone === 'success' ? 'fine' : undefined}
           className="h-[3px]"
         />
       )}

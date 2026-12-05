@@ -7,9 +7,9 @@ import * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { POP_PEN_LINE_MS, POP_PEN_STAGGER_MS, VAPOR_HERO_BANDS, popMarker } from '@homeup/core';
+import { POP_LABEL_STROKE, POP_PEN_LINE_MS, POP_PEN_STAGGER_MS, VAPOR, popMarker } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
-import { VAPOR_BLOCK_TEXT, usePopPage } from '../theme/sketch';
+import { usePopPage } from '../theme/sketch';
 
 export interface PopMarkerProps {
   /** One colour, or one per line (Vapor's hard bands, drawn opaque). */
@@ -23,14 +23,19 @@ export interface PopMarkerProps {
   tilt?: number;
   /** Pen the lines in one at a time, alternating direction (the bottom bar's picked tab). */
   penIn?: boolean;
+  /** A label: one solid organic stroke (audit pick "tags" D), not bands. */
+  solid?: boolean;
 }
 
 function lineColor(color: string | readonly string[], i: number): string {
   return typeof color === 'string' ? color : color[Math.min(i, color.length - 1)];
 }
 
-export function PopMarker({ color, seed, lines = 2, tight = true, inset = { top: 0, right: 0, bottom: 0, left: 0 }, tilt = -1, penIn = false }: PopMarkerProps) {
-  const mark = React.useMemo(() => popMarker(seed, lines, 40, tight), [seed, lines, tight]);
+export function PopMarker({ color, seed, lines = 2, tight = true, inset = { top: 0, right: 0, bottom: 0, left: 0 }, tilt = -1, penIn = false, solid = false }: PopMarkerProps) {
+  const mark = React.useMemo(
+    () => (solid ? { viewBox: POP_LABEL_STROKE.viewBox, paths: [POP_LABEL_STROKE.path] } : popMarker(seed, lines, 40, tight)),
+    [seed, lines, tight, solid]
+  );
   const still = useStillMotion();
   const box: ViewStyle = { position: 'absolute', ...inset, transform: [{ rotate: `${tilt}deg` }] };
   if (!penIn || still) {
@@ -76,6 +81,10 @@ function PenLine({ index, d, viewBox, color }: { index: number; d: string; viewB
   );
 }
 
+/** Inside a night PopHeroMark: the hero Text paints the glow (text.tsx). */
+export const PopHeroGlowContext = React.createContext(false);
+export const POP_HERO_GLOW = { color: VAPOR.lemon, textShadowColor: VAPOR.pink, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 } as const;
+
 /**
  * A hero number that isn't a HeroLede (the Costs month total): under Pop it
  * gets the same accent marker behind it; other themes render it as is.
@@ -84,9 +93,12 @@ export function PopHeroMark({ children, seed = 5 }: { children: React.ReactNode;
   const material = useThemeMaterial();
   const page = usePopPage();
   if (!material.pop) return <>{children}</>;
+  // Night: no marker block (audit pick "hero" B); the number glows yellow
+  // with a hard pink drop, through PopHeroGlow for its Text.
+  if (page.night) return <PopHeroGlowContext.Provider value>{children}</PopHeroGlowContext.Provider>;
   return (
-    <View style={page.night ? VAPOR_BLOCK_TEXT : undefined}>
-      <PopMarker color={page.night ? VAPOR_HERO_BANDS : page.tints.markHero} seed={seed} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />
+    <View>
+      <PopMarker color={page.tints.markHero} seed={seed} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />
       {children}
     </View>
   );

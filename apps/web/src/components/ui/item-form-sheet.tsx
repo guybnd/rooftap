@@ -162,7 +162,7 @@ export function ItemFormSheet({
           </div>
 
           {/* Sticky footer */}
-          <div className="flex shrink-0 items-center gap-2 border-t border-border bg-muted/40 px-4 py-3">
+          <div data-slot="form-footer" className="flex shrink-0 items-center gap-2 border-t border-border bg-muted/40 px-4 py-3">
             {onDelete && (
               <Button
                 type="button"
@@ -174,8 +174,8 @@ export function ItemFormSheet({
                 {deleteLabel}
               </Button>
             )}
-            <div className="ml-auto flex items-center gap-2">
-              <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            <div data-slot="form-actions" className="ml-auto flex items-center gap-2">
+              <Button type="button" variant="outline" data-role="cancel" onClick={onClose} disabled={saving}>
                 Cancel
               </Button>
               <Button type="submit" disabled={!canSubmit || saving}>

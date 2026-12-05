@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  methodMeta,
+  methodMeta, recipeGlyph,
   recipeHaveCount,
   canBeMade,
   recipeCuisines,
@@ -115,7 +115,7 @@ export function RecipeRow({
         {/* The method glyph is the recipe's own content glyph (Hearth
             tenants), like a grocery's produce glyph. */}
         <ListItemLeading className="h-9 w-9 rounded-xl bg-muted text-lg">
-          {meta.emoji}
+          {recipeGlyph(recipe.title, recipe.method)}
         </ListItemLeading>
         <ListItemContent>
           <ListItemTitle>

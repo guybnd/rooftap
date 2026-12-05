@@ -39,7 +39,7 @@ import { useRows, VAPOR } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const POP_TILE_GAP = { gap: 14 } as const;
-const POP_NIGHT_FIELD = { backgroundColor: '#FFFFFF', boxShadow: `3px 4px 0px 0px ${VAPOR.ink}` } as const;
+const POP_NIGHT_FIELD = { backgroundColor: '#FFFFFF', boxShadow: 'none' } as const;
 const HIDDEN = { display: 'none' } as const;
 
 export function GroceriesWidget({

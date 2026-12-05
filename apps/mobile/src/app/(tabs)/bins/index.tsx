@@ -13,6 +13,7 @@ import {
   Button,
   EmptyState,
   HeroLede,
+  LeadingTile,
   ListGroup,
   ListItem,
   ListItemContent,
@@ -120,7 +121,26 @@ export default function BinsScreen() {
         {streams.length > 0 && <HeroLede value={lede.value} label={collection ? 'next collection' : undefined} caption={lede.caption} />}
 
         {streams.length === 0 ? (
-          <EmptyState icon={Trash2} title="No bin days yet" description="Get a nudge the night before each collection.">
+          <EmptyState
+            icon={Trash2}
+            title="No bin days yet"
+            description="Get a nudge the night before each collection."
+            example={
+              <ListGroup>
+                <ListItem className="gap-3 py-2.5">
+                  <ListItemLeading>
+                    <LeadingTile Icon={Trash2} />
+                  </ListItemLeading>
+                  <ListItemContent>
+                    <ListItemTitle>Recycling</ListItemTitle>
+                    <ListItemMeta>
+                      <Text className="text-caption text-muted-foreground">Out Tuesday night</Text>
+                    </ListItemMeta>
+                  </ListItemContent>
+                </ListItem>
+              </ListGroup>
+            }
+          >
             <Button onPress={openSetup}>
               <Pencil size={16} className="text-primary-foreground" />
               <Text className="text-sm font-medium text-primary-foreground">Set up bin night</Text>

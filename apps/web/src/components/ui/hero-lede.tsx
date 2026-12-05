@@ -163,6 +163,7 @@ export function SegmentMeter({
       aria-valuemax={total}
       aria-valuenow={done}
       aria-label={`${done} of ${total} done`}
+      data-slot="segment-meter"
       className={cn("flex max-w-sm gap-1.5", className)}
     >
       {Array.from({ length: count }, (_, i) => (

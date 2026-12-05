@@ -77,6 +77,7 @@ import {
   usePopIconChip,
   useSketchBox,
   useThemeMaterial,
+  Avatar as UiAvatar,
   usePopInk,
 } from '@homeup/ui';
 import {
@@ -177,6 +178,9 @@ function memberLabel(userId: string | null, profiles: MemberProfiles): string {
 }
 
 function PersonAvatar({ userId, profiles, size = 18 }: { userId: string | null; profiles: MemberProfiles; size?: number }) {
+  // Pop (audit picks hometop and rowmarks A): the one avatar style rows use.
+  const { pop } = useThemeMaterial();
+  if (pop) return <UiAvatar userId={userId} profiles={profiles} size={Math.max(size, 22)} />;
   const avatarUrl = userId ? profiles[userId]?.avatar ?? null : null;
   const label = memberLabel(userId, profiles);
   if (avatarUrl) {
@@ -446,6 +450,7 @@ function HomeSectionBody() {
     [tasks, appointmentsList, apartmentsList, homeEvents, eventsVisible, currentUserId, todayISOStr, householdVisible, viewingsVisible, costsVisible, documentsVisible, careVisible, taskChecklistsVisible, checklistByTaskId, moduleAgenda.items]
   );
 
+  const popTop = material.pop;
   const todayLabel = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
   // HOUP-222: web parity (apps/web/src/app/home/summary-hero.tsx) — count/
@@ -1069,6 +1074,10 @@ function HomeSectionBody() {
           <View className="flex-row items-center justify-between gap-3">
             <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
             <View className="min-w-0 shrink flex-row items-center gap-2">
+              {/* Pop (audit pick hometop A): the weather is a small square sticker here, so the Hero leads. */}
+              {popTop && sky && (
+                <SkyBlock compact weather={sky} headline={skyLine} open={ribbonOpen} onToggle={toggleRibbon} canExpand={ribbon.length > 0} />
+              )}
               <Pressable
                 onPress={() => setCustomizeOpen(true)}
                 accessibilityRole="button"
@@ -1095,12 +1104,12 @@ function HomeSectionBody() {
                     <HeroLede
                       size="home"
                       value={progress.left}
-                      label={`of ${progress.total} left today`}
+                      label="to do today"
                       meter={{ done: progress.done, total: progress.total }}
                     />
                   ))}
               </View>
-              {sky && (
+              {sky && !popTop && (
                 <SkyBlock weather={sky} headline={skyLine} open={ribbonOpen} onToggle={toggleRibbon} canExpand={ribbon.length > 0} />
               )}
               {skyNote && <SkyNote reason={skyNote} onSetLocation={() => router.push('/settings/house')} />}

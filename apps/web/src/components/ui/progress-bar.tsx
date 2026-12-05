@@ -4,6 +4,7 @@
 // have" bar; reusable by any "N of M" progress surface. No shared bar existed
 // before (every prior bar was bespoke inline markup).
 
+import { popStatusOfClass, type PopStatus } from "@homeup/core";
 import { cn } from "@/lib/utils";
 
 interface ProgressBarProps {
@@ -18,6 +19,8 @@ interface ProgressBarProps {
   /** Track background class. */
   trackClassName?: string;
   className?: string;
+  /** Pop: what the fill means (fine, low, over). A status fill keeps one colour day and night. */
+  status?: PopStatus;
 }
 
 export function ProgressBar({
@@ -27,7 +30,9 @@ export function ProgressBar({
   fillClassName = "bg-success",
   trackClassName = "bg-muted",
   className,
+  status,
 }: ProgressBarProps) {
+  const popStatus = status ?? popStatusOfClass(fillClassName) ?? undefined;
   const share = (n: number) => (total > 0 ? Math.round((Math.max(0, Math.min(n, total)) / total) * 100) : 0);
   const pct = share(value);
   const ahead = expected != null ? Math.max(0, share(expected) - pct) : 0;
@@ -41,10 +46,11 @@ export function ProgressBar({
     >
       <div
         className={cn("h-full shrink-0 rounded-full transition-all", fillClassName)}
+        data-status={popStatus}
         style={{ width: `${pct}%` }}
       />
       {ahead > 0 ? (
-        <div className={cn("h-full shrink-0 rounded-r-full opacity-30 transition-all", fillClassName)} style={{ width: `${ahead}%` }} />
+        <div className={cn("h-full shrink-0 rounded-r-full opacity-30 transition-all", fillClassName)} data-status={popStatus} style={{ width: `${ahead}%` }} />
       ) : null}
     </div>
   );

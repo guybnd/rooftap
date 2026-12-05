@@ -7,9 +7,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
-  computeCalendarOverlapLayout,
-  computeEventOverlapLayout,
-  computeOverlapLayout,
+  computeDayOverlapLayout,
   getEventsForDay,
   isEventStartDay,
   formatHourLabel,
@@ -73,12 +71,16 @@ export function WeekView({
         ...dayCalendar.filter((ev) => ev.is_all_day).map((ev) => ({ kind: 'calendar' as const, ev })),
         ...dayEvents.filter((ev) => ev.is_all_day || !isEventStartDay(ev, day)).map((ev) => ({ kind: 'event' as const, ev })),
       ],
-      events: computeEventOverlapLayout(dayEvents.filter((ev) => !ev.is_all_day && isEventStartDay(ev, day))),
-      calendar: computeCalendarOverlapLayout(dayCalendar.filter((ev) => !ev.is_all_day)),
-      viewings: computeOverlapLayout(
-        appointments.filter((a) => isSameLocalDay(new Date(a.scheduled_at), day)),
-        durationMinutes
-      ),
+      // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
+      ...(() => {
+        const l = computeDayOverlapLayout({
+          appointments: appointments.filter((a) => isSameLocalDay(new Date(a.scheduled_at), day)),
+          durationMinutes,
+          calendar: dayCalendar.filter((ev) => !ev.is_all_day),
+          events: dayEvents.filter((ev) => !ev.is_all_day && isEventStartDay(ev, day)),
+        });
+        return { events: l.events, calendar: l.calendar, viewings: l.appointments };
+      })(),
     };
   });
   const hasAllDay = columns.some((c) => c.allDay.length > 0);

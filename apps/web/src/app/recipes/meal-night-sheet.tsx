@@ -16,7 +16,7 @@ import {
   MEAL_ROLE_LABEL,
   MEAL_ROLES,
   mealNightLabel,
-  methodMeta,
+  methodMeta, recipeGlyph,
   recipeMinutes,
   type MealPick,
   type MealRole,
@@ -213,7 +213,7 @@ export function MealNightSheet({
                 return (
                   <ListItem key={r.id} asChild className="cursor-pointer items-center rounded-lg text-left hover:bg-muted/50">
                     <button type="button" onClick={() => tapRecipe(r.id)} aria-pressed={on}>
-                      <ListItemLeading className="h-8 w-8 rounded-xl bg-muted text-base">{methodMeta(r.method).emoji}</ListItemLeading>
+                      <ListItemLeading className="h-8 w-8 rounded-xl bg-muted text-base">{recipeGlyph(r.title, r.method)}</ListItemLeading>
                       <ListItemContent>
                         <ListItemTitle className={on ? 'font-semibold' : undefined}>
                           <span className="truncate">{r.title}</span>

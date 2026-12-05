@@ -59,6 +59,44 @@ export function methodMeta(method: RecipeMethod | null | undefined): RecipeMetho
   return (method && RECIPE_METHOD_META[method]) || RECIPE_METHOD_META.other;
 }
 
+/**
+ * A dish glyph from the recipe's title, before the method's (audit bugs A:
+ * a baked Lasagne drew a cupcake, a Green curry drew a frying pan that reads
+ * as a magnifying glass). First matching keyword wins; else the method glyph,
+ * with the cooking pan swapped for a plate.
+ */
+const DISH_GLYPHS: ReadonlyArray<readonly [readonly string[], string]> = [
+  [['lasagne', 'lasagna', 'pasta', 'spaghetti', 'penne', 'carbonara', 'bolognese', 'mac and cheese', 'gnocchi'], '🍝'],
+  [['curry', 'dal', 'dhal', 'korma', 'masala', 'vindaloo', 'tikka'], '🍛'],
+  [['ramen', 'noodle', 'pho', 'laksa', 'pad thai', 'udon'], '🍜'],
+  [['pizza'], '🍕'],
+  [['burger'], '🍔'],
+  [['taco', 'burrito', 'fajita', 'quesadilla', 'nachos'], '🌮'],
+  [['soup', 'stew', 'chowder', 'broth', 'chili', 'chilli'], '🍲'],
+  [['salad', 'slaw'], '🥗'],
+  [['sushi'], '🍣'],
+  [['rice', 'risotto', 'paella', 'fried rice'], '🍚'],
+  [['pancake', 'crepe', 'waffle'], '🥞'],
+  [['bread', 'loaf', 'focaccia', 'scone'], '🍞'],
+  [['cake', 'cupcake', 'muffin', 'brownie'], '🧁'],
+  [['cookie', 'biscuit'], '🍪'],
+  [['pie', 'tart', 'quiche'], '🥧'],
+  [['chicken', 'roast chook'], '🍗'],
+  [['steak', 'beef', 'lamb', 'pork', 'roast'], '🥩'],
+  [['fish', 'salmon', 'tuna', 'prawn', 'shrimp'], '🐟'],
+  [['egg', 'omelette', 'frittata', 'shakshuka'], '🥚'],
+  [['sandwich', 'toastie', 'wrap'], '🥪'],
+];
+
+export function recipeGlyph(title: string | null | undefined, method: RecipeMethod | null | undefined): string {
+  const lower = (title ?? '').toLowerCase();
+  for (const [words, glyph] of DISH_GLYPHS) {
+    if (words.some((w) => new RegExp(`\\b${w}(e?s)?\\b`).test(lower))) return glyph;
+  }
+  const meta = methodMeta(method);
+  return meta.method === 'cooking' ? '🍽️' : meta.emoji;
+}
+
 // ── Units (decision 7) ──────────────────────────────────────────────────────────
 // A bounded cooking-unit list for the recipe form's Unit dropdown. This is a
 // FORM-LEVEL constraint only — the DB column stays `unit text null`, so the set

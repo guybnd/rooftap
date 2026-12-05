@@ -27,6 +27,7 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { Hop } from '@/components/ui/hop';
@@ -85,7 +86,24 @@ export default function BinsPage() {
       />}
 
       {streams.length === 0 ? (
-        <EmptyState icon={Trash2} title="No bin days yet" description="Get a nudge the night before each collection.">
+        <EmptyState
+          icon={Trash2}
+          title="No bin days yet"
+          description="Get a nudge the night before each collection."
+          example={
+            <ListGroup>
+              <ListItem>
+                <ListItemLeading>
+                  <LeadingTile Icon={Trash2} />
+                </ListItemLeading>
+                <ListItemContent>
+                  <ListItemTitle>Recycling</ListItemTitle>
+                  <ListItemMeta>Out Tuesday night</ListItemMeta>
+                </ListItemContent>
+              </ListItem>
+            </ListGroup>
+          }
+        >
           <Button onClick={() => setSetupOpen(true)}>
             <Pencil className="h-4 w-4" />
             Set up bin night

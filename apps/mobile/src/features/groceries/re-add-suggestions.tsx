@@ -11,7 +11,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus, Star } from 'lucide-react-native';
 import Animated from 'react-native-reanimated';
-import { BottomSheet, Button, HoldFillOverlay, ListGroup, ListItem, ListItemTitle, Text, haptics, useHoldFill, usePopOut, usePopKeywordGlyph, usePopPage, usePopInk, useThemeMaterial } from '@homeup/ui';
+import { BottomSheet, Button, HoldFillOverlay, ListGroup, ListItem, ListItemTitle, Text, haptics, useHoldFill, usePopOut, usePopKeywordGlyph, usePopPage, usePopInk, useThemeMaterial, usePopGhostSticker, cn } from '@homeup/ui';
 import {
   RE_ADD_CHIP_CAP,
   GROCERY_DISMISS_ACTIONS,
@@ -55,6 +55,7 @@ export function ReAddSuggestions({
   const [reviewing, setReviewing] = React.useState(false);
   // Pop: "Show more" and "Full review" are quiet stickers, not bare text.
   const popFooter = useThemeMaterial().pop;
+  const ghost = usePopGhostSticker();
   const [showAllLow, setShowAllLow] = React.useState(false);
   const [menuTarget, setMenuTarget] = React.useState<SuggestReAddItem | null>(null);
   React.useEffect(() => {
@@ -85,8 +86,8 @@ export function ReAddSuggestions({
           </Text>
           <View className="flex-1" />
           {runningLow.length >= 2 && (
-            <Pressable onPress={confirmAddAll} accessibilityRole="button" hitSlop={8} className="min-h-9 justify-center px-1.5">
-              <Text className="text-sm font-medium text-primary">Add all</Text>
+            <Pressable onPress={confirmAddAll} accessibilityRole="button" hitSlop={8} className="min-h-9 justify-center px-1.5" style={ghost}>
+              <Text className={cn('text-sm font-medium', ghost ? 'text-foreground' : 'text-primary')}>Add all</Text>
             </Pressable>
           )}
           <Pressable
@@ -95,8 +96,9 @@ export function ReAddSuggestions({
             accessibilityState={{ expanded: reviewing }}
             hitSlop={8}
             className="min-h-9 justify-center px-1.5"
+            style={ghost}
           >
-            <Text className="text-sm font-medium text-primary">{reviewing ? 'Done' : 'Review'}</Text>
+            <Text className={cn('text-sm font-medium', ghost ? 'text-foreground' : 'text-primary')}>{reviewing ? 'Done' : 'Review'}</Text>
           </Pressable>
         </View>
       ) : (

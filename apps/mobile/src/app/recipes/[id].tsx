@@ -39,7 +39,7 @@ import {
   useStoreHelpers,
   useStoreLoaded,
   useModules,
-  methodMeta,
+  methodMeta, recipeGlyph,
   matchIngredientToGrocery,
   ingredientMatchKey,
   recipeHaveCount,
@@ -293,7 +293,7 @@ export default function RecipeDetailScreen() {
           </Pressable>
           {/* The recipe's own glyph (content), in the same tile its row wears. */}
           <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
-            <Text className="text-lg">{meta.emoji}</Text>
+            <Text className="text-lg">{recipeGlyph(recipe.title, recipe.method)}</Text>
           </View>
           <Text numberOfLines={2} className="min-w-0 flex-1 font-heading text-display font-bold text-foreground">
             {recipe.title}

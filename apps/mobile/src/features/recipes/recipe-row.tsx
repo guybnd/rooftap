@@ -11,7 +11,7 @@ import {
   ListItemTitle,
   ListItemMeta, MeterTrack, useMeterFill } from '@homeup/ui';
 import {
-  methodMeta,
+  methodMeta, recipeGlyph,
   recipeHaveCount,
   canBeMade,
   recipeCuisines,
@@ -67,7 +67,7 @@ export function RecipeRow({
     <ListItem onPress={onPress}>
       {/* The method glyph is the recipe's own content glyph (Hearth tenants). */}
       <ListItemLeading className="h-9 w-9 rounded-xl bg-muted">
-        <Text className="text-lg">{meta.emoji}</Text>
+        <Text className="text-lg">{recipeGlyph(recipe.title, recipe.method)}</Text>
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle>{recipe.title}</ListItemTitle>

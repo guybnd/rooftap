@@ -2,10 +2,22 @@ import { describe, expect, it } from "vitest";
 import { dateIn, daysBetween, demoUuid, toDbValue } from "./seed-rows";
 import { demoConfig, isDemoUser, DEMO_USER_IDS } from "./reset";
 import { demoPdf } from "./demo-pdf";
+import { recipeSteps, recipeTimerCount } from "@homeup/core";
+import { recipes } from "../../../landing-static/demo/fixtures";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("demo account seed rows", () => {
+  it("gives every demo recipe steps with timers", () => {
+    // A recipe with no steps hides cook mode and looks unfinished to someone trying the demo.
+    for (const r of recipes) {
+      const steps = recipeSteps(r);
+      expect(steps.length, r.title).toBeGreaterThan(2);
+      expect(recipeTimerCount(steps), r.title).toBeGreaterThan(0);
+    }
+  });
+
+
   it("gives each fixture id the same uuid every time", () => {
     expect(demoUuid("t-bins")).toMatch(UUID);
     expect(demoUuid("t-bins")).toBe(demoUuid("t-bins"));

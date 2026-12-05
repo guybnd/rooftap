@@ -833,6 +833,7 @@ function GroceryItemCardInner({
                       'h-full rounded-full',
                       fw.overdue ? 'bg-destructive' : fw.fraction >= 2 / 3 ? 'bg-warning' : 'bg-success'
                     )}
+                    data-status={fw.overdue ? 'over' : fw.fraction >= 2 / 3 ? 'low' : 'fine'}
                     style={{ width: `${(1 - fw.fraction) * 100}%` }}
                   />
                 </div>

@@ -109,11 +109,11 @@ function Button({
         ? { color: VAPOR.ink }
         : undefined;
   const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? POP_ON_BLOCK_FILL : page.tints.buttonFill;
-  // Pop, disabled: a flat muted sticker that keeps its crisp ink outline
-  // (no fade, no drop), so it reads as off rather than broken.
+  // Pop, disabled (audit pick offsys A): a dashed outline, no fill, no
+  // shadow, so it reads as off and never as a muddy fill at night.
   const popOff = material.pop && sketchKind && props.disabled;
   const sketchStyle = popOff
-    ? { ...popSticker(night ? VAPOR.panel : '#C9CCD6', false, true, night ? VAPOR.ink : undefined), boxShadow: 'none', transform: [], opacity: 1 }
+    ? { ...popSticker('transparent', false, true, night ? VAPOR.sub : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
     : material.pop && sketchKind
     ? popSticker(popFill, pressed, material.still, night ? VAPOR.ink : undefined)
     : sketchKind

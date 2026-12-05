@@ -3,7 +3,7 @@
 // text (4.5:1), by day and by night, for every section hue. A new colour in
 // pop-theme.ts that breaks a pair fails here before it reaches a phone.
 import { describe, expect, it } from 'vitest';
-import { POP_INK, POP_PAGES, VAPOR, popPage, popTile, popTints } from './pop-theme';
+import { POP_INK, POP_PAGES, POP_STATUS, VAPOR, popCalm, popDeepShade, popPage, popTile, popTints } from './pop-theme';
 import type { NamedHue } from './section-hues';
 
 function luminance(hex: string): number {
@@ -21,6 +21,8 @@ function contrast(a: string, b: string): number {
 }
 
 const AA = 4.5;
+/** Rule 5 and audit pick nightlow A: icons, outlines, shadows and meter tracks need 3:1. */
+const SHAPE = 3;
 const HUES = Object.keys(POP_PAGES) as NamedHue[];
 const BLOCKS = [VAPOR.pink, VAPOR.lemon, VAPOR.mint, VAPOR.cyan, VAPOR.lavender];
 
@@ -55,5 +57,38 @@ describe('Pop contrast (WCAG AA)', () => {
     for (const fill of [tile.cardFill, tile.sticker, tints.buttonFill, tints.fieldFill, tints.markHero, tints.markLabel, tints.ground]) {
       expect(contrast(POP_INK, fill), `${hue} ink on ${fill}`).toBeGreaterThanOrEqual(AA);
     }
+  });
+
+  it.each(HUES)('Vapor %s: calm blocks still carry ink text', (hue) => {
+    const tile = popTile(hue, true);
+    expect(contrast(VAPOR.ink, popCalm(tile.cardFill)), `${hue} ink on calm fill`).toBeGreaterThanOrEqual(AA);
+  });
+
+  it.each(HUES)('Pop %s: a card shadow stands out from the ground (3:1)', (hue) => {
+    for (const night of [false, true]) {
+      const tile = popTile(hue, night);
+      const ground = night ? VAPOR.ground : popTints(popPage(hue, false)).ground;
+      // A shadow needs to separate from either the card or the ground.
+      const sep = Math.max(contrast(tile.cardShadow, ground), contrast(tile.cardShadow, tile.cardFill));
+      expect(sep, `${hue} ${night ? 'night' : 'day'} shadow ${tile.cardShadow}`).toBeGreaterThanOrEqual(SHAPE);
+    }
+  });
+
+  it('Pop: deep shade of any block is darker than the block (3:1)', () => {
+    for (const fill of [...BLOCKS, ...HUES.map((h) => popTile(h, false).cardFill)]) {
+      expect(contrast(popDeepShade(fill), fill), `shade of ${fill}`).toBeGreaterThanOrEqual(SHAPE);
+    }
+  });
+
+  it('Pop: status meter fills show on day and night tracks (3:1 against the ink edge)', () => {
+    for (const fill of Object.values(POP_STATUS)) {
+      expect(contrast(POP_INK, fill), `day ${fill}`).toBeGreaterThanOrEqual(SHAPE);
+      expect(contrast(VAPOR.panel, fill), `night track ${fill}`).toBeGreaterThanOrEqual(SHAPE);
+    }
+  });
+
+  it('Vapor: cyan outlines and sub text read at night (3:1)', () => {
+    expect(contrast(VAPOR.cyan, VAPOR.ground)).toBeGreaterThanOrEqual(SHAPE);
+    expect(contrast(VAPOR.sub, VAPOR.panel)).toBeGreaterThanOrEqual(SHAPE);
   });
 });

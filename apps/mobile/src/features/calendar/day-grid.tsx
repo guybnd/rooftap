@@ -19,9 +19,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Building2 } from 'lucide-react-native';
 import {
-  computeCalendarOverlapLayout,
-  computeEventOverlapLayout,
-  computeOverlapLayout,
+  computeDayOverlapLayout,
   isEventStartDay,
   formatClockTime,
   formatHourLabel,
@@ -31,7 +29,12 @@ import {
   type GoogleCalendarEventWithAttribution,
   type GroupEvent,
 } from '@homeup/core';
-import { Text, cn, haptics } from '@homeup/ui';
+import { PopOnBlock, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
+
+// Audit pick nightlow A: at night an event is a filled block with ink text,
+// not purple on purple.
+const NIGHT_EVENT_BLOCK = { backgroundColor: '#C09AFF', borderWidth: 2, borderColor: '#1A0B3A' } as const;
+const NIGHT_CAL_BLOCK = { backgroundColor: '#45DCFC', borderWidth: 2, borderColor: '#1A0B3A' } as const;
 
 /** Mirrors apps/web/src/app/calendar/page.tsx's getCalendarEventClasses. H2: a
     suggestion is a nudge (dashed amber edge: it isn't yours yet); a shared
@@ -168,9 +171,13 @@ export function DayGrid({
   // All-day items render in AllDayBand above the scrolling grid (so they stay
   // in view when the grid opens on the afternoon), never at its midnight edge.
   const timedEvents = groupEvents.filter((ev) => !ev.is_all_day && isEventStartDay(ev, day));
-  const appointmentLayout = computeOverlapLayout(appointments, durationMinutes);
-  const eventLayout = computeEventOverlapLayout(timedEvents);
-  const calendarLayout = computeCalendarOverlapLayout(calendarEvents);
+  // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
+  const themeMaterial = useThemeMaterial();
+  const nightBlock = themeMaterial.pop && themeMaterial.scheme === 'dark';
+  const dayLayout = computeDayOverlapLayout({ appointments, durationMinutes, calendar: calendarEvents, events: timedEvents });
+  const appointmentLayout = dayLayout.appointments;
+  const eventLayout = dayLayout.events;
+  const calendarLayout = dayLayout.calendar;
 
   const now = new Date();
   const isToday = isSameLocalDay(day, now);
@@ -225,14 +232,16 @@ export function DayGrid({
               onPress={() => onPressCalendarEvent?.(ev)}
               accessibilityRole="button"
               className={`absolute z-10 overflow-hidden rounded-md px-1.5 py-1 ${calendarEventClasses(ev)}`}
-              style={{ top, height, left: `${col * widthPercent}%`, width: `${widthPercent}%` }}
+              style={[{ top, height, left: `${col * widthPercent}%`, width: `${widthPercent}%` }, nightBlock && NIGHT_CAL_BLOCK]}
             >
+              <PopOnBlock on={nightBlock}>
               <BlockText
                 time={formatClockTime(new Date(ev.starts_at))}
                 title={ev.title || 'Untitled event'}
                 height={height}
                 textClassName={calendarEventTextClasses(ev)}
               />
+              </PopOnBlock>
             </Pressable>
           );
         })}
@@ -247,8 +256,9 @@ export function DayGrid({
               onPress={() => onPressEvent(ev)}
               accessibilityRole="button"
               className={cn('absolute z-10 overflow-hidden rounded-md px-1.5 py-1', groupEventClasses(ev.category))}
-              style={{ top, height, left: `${col * widthPercent}%`, width: `${widthPercent}%` }}
+              style={[{ top, height, left: `${col * widthPercent}%`, width: `${widthPercent}%` }, nightBlock && NIGHT_EVENT_BLOCK]}
             >
+              <PopOnBlock on={nightBlock}>
               <BlockText
                 time={formatClockTime(new Date(ev.starts_at))}
                 title={ev.title}
@@ -256,6 +266,7 @@ export function DayGrid({
                 height={height}
                 textClassName="text-foreground"
               />
+              </PopOnBlock>
             </Pressable>
           );
         })}

@@ -30,7 +30,7 @@ import {
   MEAL_ROLE_LABEL,
   MEAL_ROLES,
   mealNightLabel,
-  methodMeta,
+  methodMeta, recipeGlyph,
   recipeMinutes,
   type MealPick,
   type MealRole,
@@ -220,7 +220,7 @@ export function MealNightSheet({
                 className="items-center"
               >
                 <ListItemLeading className="h-8 w-8 items-center justify-center rounded-xl bg-muted">
-                  <Text className="text-base">{methodMeta(r.method).emoji}</Text>
+                  <Text className="text-base">{recipeGlyph(r.title, r.method)}</Text>
                 </ListItemLeading>
                 <ListItemContent>
                   <ListItemTitle className={on ? 'font-semibold' : undefined}>{r.title}</ListItemTitle>

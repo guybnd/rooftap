@@ -27,6 +27,7 @@ export function EmptyState({
   secondaryAction,
   sectionId,
   children,
+  example,
   className,
 }: {
   icon: ComponentType<{ className?: string }>;
@@ -38,19 +39,26 @@ export function EmptyState({
   sectionId?: string;
   /** First steps under the words (the app's "Try" group); the state then takes no CTA of its own. */
   children?: ReactNode;
+  /** Pop (audit pick empty A): a faded example of what will appear, shown under the Pop theme only. */
+  example?: ReactNode;
   className?: string;
 }) {
   const pathname = usePathname();
   const section = sectionId ?? getSectionByPath(pathname ?? "/").id;
   if (children) {
     return (
-      <div className={cn("space-y-4 pt-2", className)}>
+      <div data-slot="empty-try" className={cn("space-y-4 pt-2", className)}>
         <div className="space-y-2 px-0.5">
           <LeadingTile sectionId={section} Icon={Icon} size="lg" />
           <h2 className="font-heading text-2xl font-bold leading-tight text-foreground">{title}</h2>
           <p className="max-w-prose text-sm leading-snug text-muted-foreground">{description}</p>
         </div>
         {children}
+        {example != null && (
+          <div data-slot="empty-example" aria-hidden inert className="hidden">
+            {example}
+          </div>
+        )}
       </div>
     );
   }

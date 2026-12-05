@@ -119,6 +119,8 @@ function NowCardFrame({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
         <span className={cn("text-[10.5px] font-semibold uppercase tracking-[0.1em]", EYEBROW_TONE[eyebrowTone])}>{eyebrow}</span>
         <span className="line-clamp-2 font-heading text-2xl font-bold leading-tight tracking-[-0.02em] text-foreground">{title}</span>
+        {/* Audit pick nowgap A: row one is icon, title and time; row two the slider. */}
+        {meta != null && <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{meta}</span>}
       </span>
     </>
   );
@@ -126,7 +128,7 @@ function NowCardFrame({
     <section
       aria-label="Up next"
       inert={hidden || undefined}
-      className={cn("flex flex-col gap-4 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] md:p-5", className)}
+      className={cn("pop-main flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] md:p-5", className)}
     >
       <div {...headProps} className={cn("flex flex-col gap-2", headProps?.className)}>
         <div className="flex items-center gap-3">
@@ -157,7 +159,6 @@ function NowCardFrame({
         </div>
         {tick}
         </div>
-        {meta != null && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[54px]">{meta}</div>}
         {progress && progress.total > 0 && (
           <div className="flex items-center gap-2.5 pl-[54px]">
             <SegmentMeter done={progress.done} total={progress.total} tone="success" className="flex-1" />
@@ -204,7 +205,7 @@ export function NowCardPager({
   items,
   className,
   finishAs,
-  fitActive = false,
+  fitActive = true,
 }: {
   items: NowCardPagerItem[];
   className?: string;
@@ -213,7 +214,7 @@ export function NowCardPager({
    * The strip takes the height of the card on show, not the tallest card in
    * the queue, so a one-line card has no empty block under it (desktop Home's
    * Today band). Off, every card keeps the tallest height and nothing below
-   * moves as you page.
+   * moves as you page. On by default (audit pick nowgap A).
    */
   fitActive?: boolean;
 }) {

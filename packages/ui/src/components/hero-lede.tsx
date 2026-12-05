@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { HERO_ROLL_MS, MOTION_DURATIONS_MS, VAPOR, VAPOR_HERO_BANDS, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
+import { HERO_ROLL_MS, MOTION_DURATIONS_MS, VAPOR, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -55,7 +55,7 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
               </Text>
             )}
             {caption != null && (
-              <Text numberOfLines={1} className="text-caption text-muted-foreground">
+              <Text numberOfLines={2} className="text-caption text-muted-foreground">
                 {caption}
               </Text>
             )}
@@ -123,12 +123,14 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
   const text = money
     ? [{ fontVariant: ['tabular-nums' as const] }, SKETCH_MONEY_FACE]
     : material.pop && page.night
-      ? { fontVariant: ['tabular-nums' as const], color: VAPOR.ink }
+      ? // Audit pick "hero" B (Dec 5): no marker block at night; the number
+        // itself glows yellow with a hard pink drop.
+        { fontVariant: ['tabular-nums' as const], color: VAPOR.lemon, textShadowColor: VAPOR.pink, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 }
       : { fontVariant: ['tabular-nums' as const] };
   return (
     <View style={leaving ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {/* Pop: three marker strokes in the page's accent, bigger than the number. */}
-      {material.pop && <PopMarker color={page.night ? VAPOR_HERO_BANDS : page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
+      {material.pop && !page.night && <PopMarker color={page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
       {material.sketch && !material.pop && !money && (
         <View pointerEvents="none" style={{ position: 'absolute', left: -2, right: -2, top: '58%', bottom: '10%', backgroundColor: material.sketchHighlight }} />
       )}
@@ -163,9 +165,36 @@ export interface SegmentMeterProps extends ViewProps {
  * empty ones stay visible as a faint track with clear gaps between them, so
  * the meter reads as segments from the first item, not as one line.
  */
+const POP_METER_DONE = { backgroundColor: '#C4F030' } as const;
+
 export function SegmentMeter({ done, total, max = 10, tone = 'primary', className, ...props }: SegmentMeterProps) {
   const { count, filled } = meterSegments(done, total, max);
+  const popFill = useMeterFill();
   if (count === 0) return null;
+  // Pop (audit pick hometop A): one thin outlined track split by ink lines,
+  // not a row of separate hatched pills that read as buttons.
+  if (popFill) {
+    return (
+      <MeterTrack
+        accessibilityRole="progressbar"
+        accessibilityLabel={`${done} of ${total} done`}
+        accessibilityValue={{ min: 0, max: total, now: done }}
+        className={cn('h-[3px] flex-row', className)}
+        {...props}
+      >
+        {Array.from({ length: count }, (_, i) => (
+          <View
+            key={i}
+            style={[
+              { flex: 1, height: '100%' },
+              i < filled ? [popFill, tone === 'success' ? POP_METER_DONE : null, { borderRightWidth: 0 }] : null,
+              i < count - 1 ? { borderRightWidth: 2, borderColor: popFill.borderColor } : null,
+            ]}
+          />
+        ))}
+      </MeterTrack>
+    );
+  }
   return (
     <View
       accessibilityRole="progressbar"
@@ -187,7 +216,6 @@ export function SegmentMeter({ done, total, max = 10, tone = 'primary', classNam
  * its value, so only a change animates, and Reanimated's default
  * ReduceMotion.System makes both instant under reduced motion.
  */
-const POP_METER_DONE = { backgroundColor: '#C4F030' } as const;
 
 function MeterSegment({ filled, tone }: { filled: boolean; tone: 'primary' | 'success' }) {
   const fill = useSharedValue(filled ? 1 : 0);

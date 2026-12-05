@@ -62,9 +62,7 @@ import {
   appointments$,
   useStoreHelpers,
   useReconnectSync,
-  computeOverlapLayout,
-  computeEventOverlapLayout,
-  computeCalendarOverlapLayout,
+  computeDayOverlapLayout,
   getEventsForDay as getEventsForDayCore,
   isEventStartDay,
   pickAgentColor,
@@ -883,16 +881,20 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
   const renderDayColumn = (day: Date, dayIndex: number, isMobile: boolean) => {
     const isToday = new Date().toDateString() === day.toDateString();
     const dayAppointments = getAppointmentsForDay(day);
-    const layout = computeOverlapLayout(dayAppointments, durationMinutes);
     const slotH = isMobile ? MOBILE_SLOT_HEIGHT : DESKTOP_SLOT_HEIGHT;
 
     const dayCalendarEvents = calendarConnected ? getCalendarEventsForDay(day) : [];
-    const calendarLayout = computeCalendarOverlapLayout(dayCalendarEvents);
-
     const dayGroupEvents = getEventsForDay(day);
-    const groupEventLayout = computeEventOverlapLayout(
-      dayGroupEvents.filter((ev) => isEventStartDay(ev, day))
-    );
+    // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
+    const dayLayout = computeDayOverlapLayout({
+      appointments: dayAppointments,
+      durationMinutes,
+      calendar: dayCalendarEvents,
+      events: dayGroupEvents.filter((ev) => isEventStartDay(ev, day)),
+    });
+    const layout = dayLayout.appointments;
+    const calendarLayout = dayLayout.calendar;
+    const groupEventLayout = dayLayout.events;
     const now = new Date();
     const nowTop = (now.getHours() + now.getMinutes() / 60 - START_HOUR) * slotH;
 
@@ -962,6 +964,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
               }}
               onContextMenu={(e) => openBlockMenu(e, googleEventMenu(ev))}
               onPointerDown={(e) => e.stopPropagation()}
+              data-cal-block="calendar"
               className={`absolute z-[15] px-1.5 py-1 rounded-md transition-colors cursor-pointer overflow-hidden ${getCalendarEventClasses(ev)}`}
               style={{
                 top,
@@ -993,6 +996,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
               // The category tints the block's fill and border; its text stays
               // foreground so it reads on both grounds (core's text-*-800 is
               // a day-ground colour and vanished on night).
+              data-cal-block="event"
               className={cn(
                 "absolute z-[18] px-1.5 py-1 rounded-md border transition-colors cursor-pointer overflow-hidden",
                 eventCategoryClasses(ev.category),

@@ -423,7 +423,7 @@ export default function RecipesPage() {
               onClick={() => setToTryOnly((v) => !v)}
               className={cn(CHIP, toTryOnly ? CHIP_ON : CHIP_OFF)}
             >
-              To try <span className="tabular-nums">{toTry.length}</span>
+              To try <span className="ml-1 tabular-nums">{toTry.length}</span>
             </button>
           )}
           {groceriesLinked && (

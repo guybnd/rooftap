@@ -28,7 +28,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
 import * as SecureStore from 'expo-secure-store';
-import { AlarmClock, Check, ChevronRight, ListTodo, MessageSquare, Repeat, RotateCcw, Sparkles } from 'lucide-react-native';
+import { AlarmClock, Check, ChevronRight, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles } from 'lucide-react-native';
 import {
   Text,
   AssigneePicker,
@@ -58,6 +58,7 @@ import {
   type PortalChipDef,
   type SwipeConfig,
   usePopRoundCheck,
+  useThemeMaterial,
 } from '@homeup/ui';
 import {
   completion,
@@ -342,6 +343,7 @@ export function TaskRow({
   }
 
   const roundCheck = usePopRoundCheck();
+  const popLock = useThemeMaterial().pop;
   const openQuickMenu = (mode: QuickMenuMode = 'main') => {
     haptics.commit();
     setQuickMenuMode(mode);
@@ -398,6 +400,7 @@ export function TaskRow({
             </Text>
           </EditableText>
           {!task.done && <PopKeywordMark text={task.title} />}
+          {task.private && popLock ? <Lock size={13} strokeWidth={2.5} className="ml-1 text-foreground" accessibilityLabel="Just me" /> : null}
         </ListItemTitle>
 
         <ListItemMeta>

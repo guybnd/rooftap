@@ -11,6 +11,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Button } from './button';
 import { LeadingTile } from './leading-tile';
 import { cn } from '../lib/cn';
+import { useThemeMaterial } from '../theme/theme-provider';
 
 export interface EmptyStateAction {
   label: string;
@@ -37,9 +38,31 @@ export interface EmptyStateProps extends Omit<ViewProps, 'children'> {
    * like the Ask sheet's greeting, and takes no CTA of its own.
    */
   children?: React.ReactNode;
+  /** Pop (audit pick empty A): a faded example of what will appear, under the action. */
+  example?: React.ReactNode;
 }
 
-export function EmptyState({ icon: Icon, title, description, action, secondaryAction, sectionId, children, className, ...props }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, action, secondaryAction, sectionId, children, example, className, ...props }: EmptyStateProps) {
+  const { pop } = useThemeMaterial();
+  // Pop (audit pick empty A): centred, a big sticker of the page icon, one
+  // line, the action, and a faded example row, so the page never looks unfinished.
+  if (pop && children) {
+    return (
+      <View className={cn('items-center gap-4 px-4 py-10', className)} {...props}>
+        <LeadingTile sectionId={sectionId} Icon={Icon} size="xl" />
+        <View className="items-center gap-1">
+          <Text className="font-heading text-title font-semibold text-foreground">{title}</Text>
+          <Text className="max-w-[280px] text-center text-body text-muted-foreground">{description}</Text>
+        </View>
+        <View className="items-center gap-2">{children}</View>
+        {example != null && (
+          <View className="w-full" style={{ opacity: 0.4 }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {example}
+          </View>
+        )}
+      </View>
+    );
+  }
   if (children) {
     return (
       <View className={cn('gap-4 pt-2', className)} {...props}>

@@ -128,6 +128,44 @@ export function computeCalendarOverlapLayout(
   return computeTimedEventOverlapLayout(dayEvents, startHour, endHour);
 }
 
+/**
+ * One packing for every kind of timed block in a day column (audit bugs A:
+ * a 7:00 calendar event and a 7:15 viewing were packed apart and drew on top
+ * of each other). Same inputs as the three helpers above; each output keeps
+ * its helper's shape, but columns are shared across kinds.
+ */
+export function computeDayOverlapLayout(input: {
+  appointments: Appointment[];
+  durationMinutes: number;
+  calendar: GoogleCalendarEventWithAttribution[];
+  events: GroupEvent[];
+  startHour?: number;
+  endHour?: number;
+}) {
+  const { startHour = 0, endHour = 24 } = input;
+  const apps = computeOverlapLayout(input.appointments, input.durationMinutes, startHour, endHour);
+  const cal = computeCalendarOverlapLayout(input.calendar, startHour, endHour);
+  const evs = computeEventOverlapLayout(input.events, startHour, endHour);
+  type Tagged =
+    | { kind: 'app'; e: (typeof apps)[number] }
+    | { kind: 'cal'; e: (typeof cal)[number] }
+    | { kind: 'ev'; e: (typeof evs)[number] };
+  const all: TimedItem<Tagged>[] = [
+    ...apps.map((e) => ({ item: { kind: 'app' as const, e }, start: e.start, end: e.end })),
+    ...cal.map((e) => ({ item: { kind: 'cal' as const, e }, start: e.start, end: e.end })),
+    ...evs.map((e) => ({ item: { kind: 'ev' as const, e }, start: e.start, end: e.end })),
+  ];
+  const packed = packIntervals(all, endHour - startHour);
+  const out = { appointments: [] as typeof apps, calendar: [] as typeof cal, events: [] as typeof evs };
+  for (const p of packed) {
+    const t = p.item;
+    if (t.kind === 'app') out.appointments.push({ ...t.e, col: p.col, totalCols: p.totalCols });
+    else if (t.kind === 'cal') out.calendar.push({ ...t.e, col: p.col, totalCols: p.totalCols });
+    else out.events.push({ ...t.e, col: p.col, totalCols: p.totalCols });
+  }
+  return out;
+}
+
 /** Calendar-day (not timestamp) bounds an event spans — [startDay, endDay]
  *  inclusive. A null/same-day ends_at collapses to a single-day range. */
 export function getEventDayBounds(ev: { starts_at: string; ends_at: string | null }): { startDay: Date; endDay: Date } {

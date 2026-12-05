@@ -20,7 +20,7 @@ import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStore
 import { dialog } from '@homeup/core';
 import type { GroceryItem, Recipe, RecipeIngredient, RecipeShoppingLine } from '@homeup/core';
 import {
-  methodMeta,
+  methodMeta, recipeGlyph,
   matchIngredientToGrocery,
   ingredientMatchKey,
   recipeHaveCount,
@@ -284,7 +284,7 @@ export default function RecipeDetailPage() {
         </Link>
         {/* The recipe's own glyph (content), in the same tile its row wears. */}
         <span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-lg">
-          {meta.emoji}
+          {recipeGlyph(recipe.title, recipe.method)}
         </span>
         {/* Wraps to a second line rather than truncating beside the actions. */}
         <h1 ref={titleRef} className="line-clamp-2 min-w-0 flex-1 text-2xl font-bold leading-tight text-foreground">

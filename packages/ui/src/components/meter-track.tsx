@@ -4,7 +4,7 @@
 // and (through useMeterFill) a fill in the page colour with an ink edge.
 import * as React from 'react';
 import { View, type ViewProps, type ViewStyle } from 'react-native';
-import { POP_INK, VAPOR } from '@homeup/core';
+import { POP_INK, POP_STATUS, VAPOR, type PopStatus } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
 
@@ -34,6 +34,12 @@ export function useMeterFill(): ViewStyle | undefined {
     borderColor: page.night ? VAPOR.ink : POP_INK,
     borderRadius: 0,
   };
+}
+
+/** Pop: a status meter's fill (teal, yellow or red, same day and night), else undefined. */
+export function usePopStatusFill(status: PopStatus): ViewStyle | undefined {
+  const fill = useMeterFill();
+  return fill && { ...fill, backgroundColor: POP_STATUS[status] };
 }
 
 export function MeterTrack({ style, children, ...props }: ViewProps) {

@@ -293,7 +293,7 @@ function Lede(props: { items: WidgetTaskSnapshotItem[]; today: string; summary: 
               <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <MarkedNumber value={String(progress.left)} palette={palette} />
                 <TextWidget
-                  text={`of ${progress.total} left today`}
+                  text="to do today"
                   style={{ fontSize: 14.5, color: palette.text as Hex, marginLeft: 8 }}
                 />
               </FlexWidget>

@@ -975,7 +975,7 @@
   --pop-w: 2.5px;
   --pop-font: var(--font-pop), var(--font-heading);
   --pop-card-r: 22px 26px 20px 28px / 26px 20px 28px 22px;
-  --pop-drop: 3px 5px 0 3px rgb(22 22 22 / 0.9);
+  --pop-drop: 3px 4px 0 0 rgb(22 22 22 / 0.9);
   --pop-hatch-line: rgb(22 22 22 / 0.55);
   --pop-hatch-bg: #fff;
   --pop-btn-text: var(--pop-ink);
@@ -1055,14 +1055,14 @@
   border-radius: 9999px;
   background-color: var(--pop-btn);
   color: var(--pop-btn-text);
-  box-shadow: 0 0 0 3px var(--pop-btn-rim), var(--pop-drop);
+  box-shadow: var(--pop-drop);
 }
 [data-theme^="pop-"] :is(button, a)[class~="bg-primary"] {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 9999px;
   background-color: var(--pop-accent);
   color: var(--pop-ink);
-  box-shadow: 0 0 0 3px var(--pop-accent), var(--pop-drop);
+  box-shadow: var(--pop-drop);
   font-family: var(--pop-font);
   font-weight: 400;
 }
@@ -1074,7 +1074,7 @@
 }
 [data-theme^="pop-"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]):active:not(:disabled) {
   transform: translate(2px, 3px) rotate(-4deg);
-  box-shadow: 0 0 0 3px var(--pop-btn-rim), 1px 2px 0 3px rgb(22 22 22 / 0.9);
+  box-shadow: 1px 2px 0 0 rgb(22 22 22 / 0.9);
 }
 /* Fields and the add field: outlined, a paler tint, a hard drop. */
 [data-theme^="pop-"] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"], div[class~="rounded-xl"][class~="border-border"][class~="bg-card"]) {
@@ -1111,7 +1111,7 @@
   border-width: var(--pop-w);
   background-color: var(--pop-accent);
   color: var(--pop-ink);
-  box-shadow: 0 0 0 3px var(--pop-accent), 2px 4px 0 3px rgb(22 22 22 / 0.85);
+  box-shadow: 3px 4px 0 0 rgb(22 22 22 / 0.85);
   font-weight: 700;
   opacity: 1;
 }
@@ -1137,7 +1137,7 @@
   z-index: 2;
   background: var(--pop-accent);
   font-weight: 700;
-  box-shadow: 0 0 0 3px var(--pop-accent), 2px 4px 0 3px rgb(22 22 22 / 0.85);
+  box-shadow: 3px 4px 0 0 rgb(22 22 22 / 0.85);
 }
 [data-theme^="pop-"] :is(input[type="checkbox"], [role="checkbox"]) {
   border: 2px solid var(--pop-ink);
@@ -1452,7 +1452,7 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   margin-left: -6px;
 }
 [data-theme^="pop-"] :is([class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *))::before {
-  inset: 0;
+  inset: -1px -3px;
   background: var(--pop-mk-label);
   mask: var(--pop-mk-l0) center / 100% 100% no-repeat;
   transform: rotate(-1deg);
@@ -1583,7 +1583,7 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
    Quiet stickers cyan, the picked one pink, the main action lemon. */
 [data-theme="pop-night"] {
   --pop-ink: #1a0b3a;
-  --pop-drop: 3px 5px 0 3px #1a0b3a;
+  --pop-drop: 3px 4px 0 0 #1a0b3a;
   --pop-hatch-line: rgb(255 255 255 / 0.32);
   --pop-hatch-bg: #1a0b3a;
   --pop-warn-text: oklch(0.93 0.15 105);
@@ -1629,7 +1629,7 @@ html[data-theme="pop-night"] body {
 }
 [data-theme="pop-night"] :is(button, a)[class~="bg-primary"] {
   background-color: oklch(0.93 0.15 105);
-  box-shadow: 0 0 0 3px oklch(0.93 0.15 105), var(--pop-drop);
+  box-shadow: var(--pop-drop);
 }
 [data-theme="pop-night"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) * {
   color: var(--pop-btn-text);
@@ -2742,4 +2742,233 @@ html:not([data-layout="classic"]) .desk-classic {
 @keyframes scratch-arrive { from { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) {
   .scratch-off.is-done::before, .scratch-off.is-done::after, .scratch-arrive { animation: none; }
+}
+
+/* Design audit picks (Dec 5).
+   sel C: the picked segment keeps its colour and gains a tick and bold type. */
+[data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] { font-weight: 800; }
+[data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"]::before {
+  content: "\2713";
+  margin-right: 5px;
+  font-weight: 900;
+}
+/* press A: a field lies flat; only what you tap casts a shadow. */
+[data-theme^="pop-"] :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) { box-shadow: none !important; }
+/* hero B: at night the hero number has no marker block; it glows yellow with a hard pink drop. */
+[data-theme="pop-night"] :is(.text-hero, .text-hero-section, [data-hero])::before { display: none; }
+[data-theme="pop-night"] :is(.text-hero, .text-hero-section, [data-hero]) {
+  color: #F7ED6C;
+  text-shadow: 3px 3px 0 #FF7FC0;
+}
+/* links A: small coral text links read as errors. Inline links are ink and underlined;
+   red stays for overdue and errors. */
+[data-theme^="pop-"] :is(a, button):is([class~="text-primary"], [class*="text-primary/"]):not([class*="bg-"]) {
+  color: var(--foreground) !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+
+/* Audit pick meters A: a status fill means the same in both themes.
+   Fine = teal, running low = yellow, over or expired = red. */
+[data-theme^="pop-"] [data-status="fine"] { background: #14c2b0 !important; }
+[data-theme^="pop-"] [data-status="low"] { background: #f5ee22 !important; }
+[data-theme^="pop-"] [data-status="over"] { background: #ff4d5e !important; }
+
+/* Audit pick bugs A: a flex label with a count ("Expiring soon 3") keeps its
+   gap. The label rule above made it inline-block, which drops the flex gap. */
+[data-theme^="pop-"] [class~="flex"][class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *) {
+  display: inline-flex;
+}
+
+/* Audit bugs A: at night a primary pill is a lemon sticker with ink text, so
+   "1 to OK" no longer vanishes on a cyan block. */
+[data-theme="pop-night"] [data-slot="pill"][data-variant="primary"] {
+  background: #f7ed6c;
+  color: #1a0b3a;
+  border: 1.5px solid #1a0b3a;
+}
+
+/* Audit pick rowmarks A: one avatar style. A circle in the person's colour,
+   ink outline, ink initial. Unassigned is a dashed ink circle. */
+[data-theme^="pop-"] [data-avatar] {
+  border: 2px solid var(--pop-ink);
+  box-sizing: border-box;
+}
+[data-theme^="pop-"] span[data-avatar] {
+  background: var(--pop-person, #fff);
+  color: #1a0b3a;
+  font-family: var(--font-pop);
+  font-weight: 400;
+}
+[data-theme^="pop-"] [data-unassigned] {
+  border: 2px dashed var(--pop-ink);
+  background: transparent;
+}
+[data-theme^="pop-"] [data-unassigned] svg {
+  color: var(--pop-ink);
+}
+
+/* Audit pick offsys A: a disabled button is a dashed outline with no fill and
+   no shadow (it went muddy brown at night). */
+[data-theme^="pop-"] button[data-slot="button"]:disabled {
+  background: transparent !important;
+  border: 2px dashed var(--pop-ink) !important;
+  box-shadow: none !important;
+  color: var(--foreground) !important;
+  opacity: 0.75;
+}
+[data-theme="pop-night"] button[data-slot="button"]:disabled {
+  border-color: #eadcff !important;
+}
+
+/* Audit pick type A: meta lines are 13px under Pop, never the faintest 12px.
+   Uppercase labels keep their own step. */
+[data-theme^="pop-"] :is([class~="text-caption"], [class~="text-xs"]):not([class~="uppercase"]) {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Audit pick empty A: under Pop an empty page is centred, with a big sticker
+   of the page icon, one line, the action and a faded example row. */
+[data-theme^="pop-"] [data-slot="empty-try"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-block: 40px;
+}
+[data-theme^="pop-"] [data-slot="empty-try"] > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+[data-theme^="pop-"] [data-slot="empty-example"] {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  opacity: 0.4;
+  pointer-events: none;
+  text-align: left;
+}
+
+/* Audit pick sheets A: one sheet anatomy. A plain sheet with a 3px ink top
+   edge, no grey footer band, Save as a full-width sticker in the page colour,
+   Cancel as plain text. */
+[data-theme^="pop-"] [data-slot="item-form-sheet"] {
+  border-top: 3px solid var(--pop-ink);
+}
+[data-theme^="pop-"] [data-slot="form-footer"] {
+  background: transparent;
+  border-top: 0;
+}
+[data-theme^="pop-"] [data-slot="form-actions"] {
+  flex: 1;
+  margin-left: 0;
+}
+[data-theme^="pop-"] [data-slot="form-actions"] > button[type="submit"] {
+  flex: 1;
+}
+[data-theme^="pop-"] [data-slot="form-actions"] > button[data-role="cancel"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  text-decoration: underline;
+}
+
+/* Audit pick topbar C: the desktop top bar's stickers grow to about 60px and
+   each carries its short name under the icon, so a space is found by name. */
+[data-theme^="pop-"] .topbar-tab {
+  height: 54px;
+  width: 60px;
+  padding-top: 7px;
+}
+[data-theme^="pop-"] .topbar-tab[aria-current="page"] {
+  height: 58px;
+  width: 64px;
+}
+[data-theme^="pop-"] .topbar-tab .topbar-name {
+  display: block;
+  margin-top: 5px;
+  max-width: 54px;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+/* Audit pick desk A: marker strokes stop at the word, never a swoosh across
+   the whole page. */
+[data-theme^="pop-"] :is(.text-hero, .text-hero-section, [data-hero]) {
+  width: fit-content;
+  max-width: 100%;
+}
+/* A stretched (flex-1) label still gets a stroke only as wide as its word. */
+[data-theme^="pop-"] [class~="uppercase"][class*="tracking"][class~="flex-1"] {
+  flex: 0 1 auto;
+  margin-right: auto;
+}
+
+/* Audit pick hometop A: the Home meter is one thin outlined track split by
+   ink lines, not a row of hatched pills that read as buttons. */
+[data-theme^="pop-"] [data-slot="segment-meter"] {
+  gap: 0;
+  height: 12px;
+  border: 2px solid var(--pop-ink);
+  border-radius: 3px;
+  overflow: hidden;
+  background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
+  box-sizing: border-box;
+}
+[data-theme^="pop-"] [data-slot="segment-meter"] > span {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+[data-theme^="pop-"] [data-slot="segment-meter"] > span + span {
+  border-left: 2px solid var(--pop-ink);
+}
+[data-theme^="pop-"] [data-slot="segment-meter"] > span > span {
+  border-radius: 0;
+}
+
+/* Audit pick links A: a small action on a line (Add all, Review) is an
+   outline sticker with no shadow, in ink, never coral text. */
+[data-theme^="pop-"] button[data-ghost] {
+  border: 2px solid var(--pop-ink) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--foreground) !important;
+  padding-inline: 10px;
+  margin-left: 6px;
+  min-height: 30px;
+  text-decoration: none;
+}
+[data-theme="pop-night"] button[data-ghost] {
+  border-color: #eadcff !important;
+}
+
+/* Audit pick nightlow A: at night a calendar event is a filled block with ink
+   text, not purple on purple. */
+[data-theme="pop-night"] [data-cal-block] {
+  background: #c09aff !important;
+  border: 2px solid #1a0b3a !important;
+  color: #1a0b3a !important;
+}
+[data-theme="pop-night"] [data-cal-block="calendar"] {
+  background: #45dcfc !important;
+}
+[data-theme="pop-night"] [data-cal-block] * {
+  color: #1a0b3a !important;
+}
+
+/* Audit pick hometop A: under Pop the weather is a small square sticker on
+   the date row, and the big weather card beside the Hero steps aside. */
+[data-theme^="pop-"] .pop-sky-mini {
+  display: flex;
+  border: var(--pop-w) solid var(--pop-ink);
+  box-shadow: 2px 3px 0 0 var(--pop-ink);
+}
+[data-theme^="pop-"] .pop-sky {
+  display: none;
 }

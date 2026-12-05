@@ -12,7 +12,7 @@
 import * as React from 'react';
 import type { ViewStyle } from 'react-native';
 import { vars } from 'nativewind';
-import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue } from '@homeup/core';
+import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popCalm, popDeepShade, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue } from '@homeup/core';
 import { useSectionId } from '../components/section-glow';
 import { useThemeMaterial } from './theme-provider';
 import { PopOnBlock } from './pop-ink';
@@ -116,7 +116,7 @@ export function useRegisterSketchHue(hue: SectionHue): void {
  * `style` is undefined off the sketch themes; wrap children in `Group`
  * either way (it renders them as they are when there is nothing to collect).
  */
-export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
+export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
   const rowSticker = !!opts?.rowSticker;
   // An unframed group (a ListGroup with no border) draws no box of its own:
   // its rows keep the block and fill of the box around it.
@@ -185,9 +185,12 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean })
   const distinctPop = [...new Set(hues.values())];
   // A Home row sticker is always white (a purple panel at night), whatever its tile.
   const singlePop = material.pop && hues.size === 1 && !rowSticker ? popTile(distinctPop[0], popNight) : null;
-  const blockFill = inherit ? parentBlock : popNight && singlePop ? singlePop.cardFill : null;
+  // Vapor: the screen's main card (opts.main) keeps its full colour; every
+  // other block is 15% calmer, so one card leads (audit pick, Dec 5).
+  const nightFill = singlePop ? (opts?.main ? singlePop.cardFill : popCalm(singlePop.cardFill)) : null;
+  const blockFill = inherit ? parentBlock : popNight && nightFill ? nightFill : null;
   React.useEffect(() => group.setBlock(blockFill), [group, blockFill]);
-  const ownFill = material.pop ? (singlePop ? singlePop.cardFill : popNight ? VAPOR.panel : '#FFFFFF') : null;
+  const ownFill = material.pop ? (singlePop ? (popNight ? nightFill! : singlePop.cardFill) : popNight ? VAPOR.panel : '#FFFFFF') : null;
   const boxFill = inherit && material.pop ? (parentFill ?? ownFill) : ownFill;
   React.useEffect(() => group.setFill(boxFill), [group, boxFill]);
   if (!material.sketch) return { style: undefined, Group };
@@ -206,7 +209,8 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean })
           borderColor: popNight ? VAPOR.ink : POP_INK,
           borderRadius: 16,
           backgroundColor: popNight ? VAPOR.panel : '#FFFFFF',
-          boxShadow: `3px 4px 0px 0px ${popNight ? VAPOR.pink : page.page}`,
+          // A shadow is its own colour or ink (audit pick, Dec 5).
+          boxShadow: popNight ? 'none' : `3px 4px 0px 0px ${POP_INK}`,
           overflow: 'hidden',
         },
         Group,
@@ -216,8 +220,14 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean })
       borderWidth: SKETCH_LINE,
       borderColor: popNight ? VAPOR.ink : POP_INK,
       ...POP_CORNERS,
-      backgroundColor: singlePop ? singlePop.cardFill : popNight ? VAPOR.panel : '#FFFFFF',
-      boxShadow: `${popNight ? '6px 7px' : '5px 6px'} 0px 0px ${singlePop ? singlePop.cardShadow : popNight ? VAPOR.pink : page.page}`,
+      backgroundColor: ownFill ?? '#FFFFFF',
+      // A block drops a deep shade of its own fill; a white list an ink
+      // drop; a night panel lies flat (audit pick, Dec 5: no other hues).
+      boxShadow: singlePop
+        ? `${popNight ? '6px 7px' : '5px 6px'} 0px 0px ${popNight ? popDeepShade(nightFill!, VAPOR.ink) : singlePop.cardShadow}`
+        : popNight
+          ? 'none'
+          : `5px 6px 0px 0px ${POP_INK}`,
     };
     // vars() returns an opaque object NativeWind looks up by identity: it must
     // ride as its own entry, never spread (a spread silently drops it).
@@ -288,7 +298,8 @@ export function usePopGroupFrame(): (pos: 'first' | 'middle' | 'last' | 'only') 
     (pos) => {
       if (!material.pop) return undefined;
       const end = pos === 'last' || pos === 'only';
-      const color = page.night ? VAPOR.pink : page.page;
+      if (page.night) return undefined;
+      const color = POP_INK;
       // Each row's edge drops 2px so it bridges the 2px divider under it,
       // which left notches where rows join (emulator audit, Dec 5).
       return { boxShadow: end ? `5px 6px 0px 0px ${color}` : `5px 2px 0px 0px ${color}` };
@@ -358,17 +369,18 @@ export function useSketchControl(pressed = false, drop = true): ViewStyle | unde
       borderColor: VAPOR.ink,
       backgroundColor: POP_ON_BLOCK_FILL,
       ...POP_FIELD_CORNERS,
-      boxShadow: `4px 5px 0px 0px ${VAPOR.ink}`,
+      boxShadow: 'none',
     };
   }
   if (material.pop) {
-    // Pop: fields wear a pale tint of the page's button colour and a hard ink drop.
+    // Pop: fields wear a pale tint of the page's button colour, outlined and flat.
     return {
       borderWidth: SKETCH_LINE,
       borderColor: page.night ? VAPOR.ink : POP_INK,
       backgroundColor: page.tints.fieldFill,
       ...POP_FIELD_CORNERS,
-      boxShadow: `4px 5px 0px 0px ${page.night ? VAPOR.pink : POP_INK}`,
+      // Shadow means press (audit pick, Dec 5): a field lies flat.
+      boxShadow: 'none',
     };
   }
   return {
@@ -387,7 +399,7 @@ export function useSketchControl(pressed = false, drop = true): ViewStyle | unde
  * the drop turns the page accent. At night it is a Vapor block with ink text.
  * Undefined off Pop.
  */
-export function usePopSmallCard(section: string | undefined, selected = false): ViewStyle | undefined {
+export function usePopSmallCard(section: string | undefined, selected = false, pressable = true): ViewStyle | undefined {
   const material = useThemeMaterial();
   const page = usePopPage();
   const sectionId = useSectionId();
@@ -397,8 +409,10 @@ export function usePopSmallCard(section: string | undefined, selected = false): 
     borderWidth: SKETCH_LINE,
     borderColor: page.night ? VAPOR.ink : POP_INK,
     borderRadius: 16,
-    backgroundColor: tile.cardFill,
-    boxShadow: `${selected ? '5px 6px' : '4px 5px'} 0px 0px ${selected ? page.accent : tile.cardShadow}`,
+    // Night: calmer than the screen's main card (audit pick "night blocks" D).
+    backgroundColor: page.night ? popCalm(tile.cardFill) : tile.cardFill,
+    // Shadow means press (audit pick, Dec 5): an info tile lies flat.
+    boxShadow: pressable ? `${selected ? '5px 6px' : '4px 5px'} 0px 0px ${selected ? page.accent : tile.cardShadow}` : 'none',
   };
   // vars() is opaque (looked up by identity): its own entry, never spread.
   return (page.night ? [card, VAPOR_BLOCK_TEXT] : card) as ViewStyle;
@@ -473,4 +487,16 @@ export function usePopRoundCheck(): ((done: boolean) => { box: ViewStyle; check:
     box: { width: 22, height: 22, borderRadius: 11, borderWidth: 2.5, borderColor: done ? ink : line, backgroundColor: done ? '#C4F030' : 'transparent' },
     check: ink,
   });
+}
+
+/**
+ * Pop (audit pick links A): a small action on a line ("Add all", "Review")
+ * is an outline sticker with no shadow, never coral text that reads as a
+ * warning. Undefined off Pop.
+ */
+export function usePopGhostSticker(): ViewStyle | undefined {
+  const material = useThemeMaterial();
+  if (!material.pop) return undefined;
+  const night = material.scheme === 'dark';
+  return { borderWidth: 2, borderColor: night ? VAPOR.sub : POP_INK, borderRadius: 999, paddingHorizontal: 10, minHeight: 30, backgroundColor: 'transparent' };
 }

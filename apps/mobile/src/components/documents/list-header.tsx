@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, Plus, X } from 'lucide-react-native';
+import { ArrowUpDown, ChevronDown, Plus, X } from 'lucide-react-native';
 import { Text, Button, HeroLede, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
 import { FolderPath, NewFolderButton } from '@/components/documents/folder-ui';
 import { docTypeLabel, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';
@@ -147,6 +147,8 @@ export function DocumentsListHeader({
           {/* H5: the expiry filter is a recessed segmented track (one border
               level, H4); sort is a compact control beside it that opens a
               BottomSheet picker. */}
+          {/* Audit pick nav C: one row. The expiry bar stays; every type sits
+              behind one Type chip, and sort is a round icon. */}
           <View className="flex-row items-center gap-2">
             <SegmentedControl
               options={EXPIRY_OPTIONS}
@@ -156,43 +158,49 @@ export function DocumentsListHeader({
               accessibilityLabel="Filter by expiry"
               className="min-h-11 flex-1"
             />
+            <FilterChip
+              active={categoryFilters.size > 0}
+              expanded={typesOpen}
+              onPress={onToggleTypes}
+              accessibilityLabel={categoryFilters.size > 0 ? `Type, ${categoryFilters.size} picked` : 'Type'}
+            >
+              <Text className={chipText(categoryFilters.size > 0)}>
+                {categoryFilters.size > 0 ? `Type ${categoryFilters.size}` : 'Type'}
+              </Text>
+              <ChevronDown
+                size={14}
+                className={categoryFilters.size > 0 ? 'text-primary-foreground' : 'text-muted-foreground'}
+                style={typesOpen ? { transform: [{ rotate: '180deg' }] } : undefined}
+              />
+            </FilterChip>
             <Pressable
               onPress={onOpenSort}
               accessibilityRole="button"
               accessibilityLabel={`Sort documents, ${sortLabel}`}
-              className="min-h-11 flex-row items-center gap-1 rounded-lg bg-muted/40 px-3"
+              hitSlop={4}
+              className="h-10 w-10 items-center justify-center rounded-full border border-border bg-card"
             >
-              <Text className="text-xs font-medium text-foreground">{sortLabel}</Text>
-              <ChevronDown size={14} className="text-muted-foreground" />
+              <ArrowUpDown size={16} className="text-foreground" />
             </Pressable>
           </View>
 
-          {/* Quick presets, then every type behind "More types" (H: chrome
-              shrinks). Wrapping, not a scroller, so no chip clips at an edge. */}
-          <View className="flex-row flex-wrap items-center gap-x-1.5 gap-y-3">
-            {PRESETS.map((p) => {
-              const active = sameSet(categoryFilters, p.types);
-              return (
-                <FilterChip key={p.label} active={active} onPress={() => onSelectPreset(p.types, active)}>
-                  <Text className={chipText(active)}>{p.label}</Text>
-                </FilterChip>
-              );
-            })}
-            <FilterChip active={false} expanded={typesOpen} onPress={onToggleTypes} accessibilityLabel="More types">
-              <Text className={chipText(false)}>More types</Text>
-              <ChevronDown
-                size={14}
-                className="text-muted-foreground"
-                style={typesOpen ? { transform: [{ rotate: '180deg' }] } : undefined}
-              />
-            </FilterChip>
-            {(categoryFilters.size > 0 || tagFilters.length > 0) && (
-              <Pressable onPress={onClearFilters} hitSlop={8} accessibilityRole="button" className="min-h-8 justify-center px-2">
-                <Text className="text-xs font-medium text-primary">Clear</Text>
-              </Pressable>
-            )}
-          </View>
-
+          {typesOpen && (
+            <View className="flex-row flex-wrap gap-x-1.5 gap-y-3">
+              {PRESETS.map((p) => {
+                const active = sameSet(categoryFilters, p.types);
+                return (
+                  <FilterChip key={p.label} active={active} onPress={() => onSelectPreset(p.types, active)}>
+                    <Text className={chipText(active)}>{p.label}</Text>
+                  </FilterChip>
+                );
+              })}
+              {(categoryFilters.size > 0 || tagFilters.length > 0) && (
+                <Pressable onPress={onClearFilters} hitSlop={8} accessibilityRole="button" className="min-h-8 justify-center px-2">
+                  <Text className="text-xs font-medium text-primary">Clear</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           {typesOpen && (
             <View className="flex-row flex-wrap gap-x-1.5 gap-y-3">
               {TYPE_FILTERS.map((t) => {

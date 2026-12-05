@@ -103,7 +103,8 @@ function NowCardFrame({
   strip,
 }: NowCardInternalProps) {
   const material = useThemeMaterial();
-  const sketch = useSketchBox();
+  // The Now card is Home's main card: at night it keeps its full colour.
+  const sketch = useSketchBox({ main: true });
   const headingFace = useSketchHeading();
   const opensInPlace = body != null && !!onToggleExpanded;
   const onPress = opensInPlace ? onToggleExpanded : onOpen;
@@ -147,6 +148,12 @@ function NowCardFrame({
           <Text numberOfLines={2} className="text-display text-foreground" style={headingFace}>
             {title}
           </Text>
+          {/* Audit pick nowgap A: row one is icon, title and time; row two the slider. */}
+          {meta != null && (
+            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+              {typeof meta === 'string' || typeof meta === 'number' ? <Text className="text-data-fragment text-muted-foreground">{meta}</Text> : meta}
+            </View>
+          )}
         </View>
         {opensInPlace && (
           <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
@@ -154,11 +161,6 @@ function NowCardFrame({
           </View>
         )}
       </View>
-      {meta != null && (
-        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1 pl-[54px]">
-          {typeof meta === 'string' || typeof meta === 'number' ? <Text className="text-data-fragment text-muted-foreground">{meta}</Text> : meta}
-        </View>
-      )}
       {progress && progress.total > 0 && (
         <View className="flex-row items-center gap-2.5 pl-[54px]">
           <SegmentMeter done={progress.done} total={progress.total} tone="success" className="flex-1" />
@@ -171,7 +173,7 @@ function NowCardFrame({
   );
   return (
     <View
-      className={cn('gap-4 rounded-3xl border border-border/60 bg-card p-4', className)}
+      className={cn('gap-3 rounded-3xl border border-border/60 bg-card p-4', className)}
       style={[{ boxShadow: material.cardShadow }, sketch.style, strip ? STRIP_CLIP : null]}
     >
       <sketch.Group>

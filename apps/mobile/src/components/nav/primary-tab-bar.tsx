@@ -367,6 +367,26 @@ export function PrimaryTabBar() {
           {leftTabs.map(renderTab)}
         </View>
         <View className="relative w-16 shrink-0">
+          {/* Pop (audit pick tabbar B): the bar dips in a notch under the roof
+              button, so the button sits in a cut-out of the page ground. The
+              circle's top half is clipped away above the bar's edge. */}
+          {popTints && (
+            <View pointerEvents="none" style={{ position: 'absolute', top: -SKETCH_LINE, left: -2, width: 68, height: 40, overflow: 'hidden' }}>
+              <View
+                style={{
+                  position: 'absolute',
+                  top: -28 + SKETCH_LINE,
+                  left: 0,
+                  width: 68,
+                  height: 68,
+                  borderRadius: 34,
+                  backgroundColor: popNight ? VAPOR.ground : popTints.ground,
+                  borderWidth: SKETCH_LINE,
+                  borderColor: popNight ? VAPOR.ink : POP_INK,
+                }}
+              />
+            </View>
+          )}
           <CaptureFab
             onPress={() => { haptics.commit(); openCapture(); }}
             onAsk={canAsk ? () => openAssistantPopup() || openRoute('/assistant/new?kind=quick') : undefined}

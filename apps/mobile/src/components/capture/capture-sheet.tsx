@@ -419,7 +419,7 @@ export function CaptureSheet() {
         <View className="gap-2.5 border-b border-border bg-muted/40 px-4 pb-3" style={popBand}>
           <View>
             <View className="self-start px-1">
-              {capMaterial.pop && <PopMarker color={capPage.night ? VAPOR.pink : capPage.tints.markLabel} seed={21} lines={2} />}
+              {capMaterial.pop && <PopMarker color={capPage.night ? VAPOR.pink : capPage.tints.markLabel} seed={21} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />}
               <Text className="font-heading text-title font-medium text-foreground">Capture</Text>
             </View>
             <Text className="text-caption text-muted-foreground">{canAsk ? 'Add, find or ask' : 'Add or find'}</Text>

@@ -2,7 +2,9 @@
 import * as React from 'react';
 import { Platform, Text, View, type TextProps, type ViewProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { VAPOR } from '@homeup/core';
 import { cn } from '../lib/cn';
+import { useThemeMaterial } from '../theme/theme-provider';
 
 const pillVariants = cva('w-fit shrink-0 flex-row items-center gap-1 rounded-full border px-2', {
   variants: {
@@ -48,11 +50,19 @@ export interface PillProps extends ViewProps, VariantProps<typeof pillVariants> 
   textClassName?: TextProps['className'];
 }
 
-function Pill({ className, textClassName, variant = 'default', size = 'default', children, ...props }: PillProps) {
+// Vapor (audit bugs A): a tinted primary pill vanished on a cyan block ("1 to
+// OK" on Assistant). At night a primary pill is a lemon sticker with ink text,
+// which reads on bright blocks and on dark panels alike.
+const VAPOR_PILL = { backgroundColor: VAPOR.lemon, borderColor: VAPOR.ink, borderWidth: 1.5 } as const;
+const VAPOR_PILL_TEXT = { color: VAPOR.ink } as const;
+
+function Pill({ className, textClassName, variant = 'default', size = 'default', children, style, ...props }: PillProps) {
+  const { pop, scheme } = useThemeMaterial();
+  const vapor = pop && scheme === 'dark' && variant === 'primary';
   return (
-    <View className={cn(pillVariants({ variant, size }), className)} {...props}>
+    <View className={cn(pillVariants({ variant, size }), className)} style={vapor ? [style, VAPOR_PILL] : style} {...props}>
       {typeof children === 'string' || typeof children === 'number' ? (
-        <Text className={cn(pillTextVariants({ variant, size }), textClassName)} style={pillTextStyle}>
+        <Text className={cn(pillTextVariants({ variant, size }), textClassName)} style={vapor ? [pillTextStyle, VAPOR_PILL_TEXT] : pillTextStyle}>
           {children}
         </Text>
       ) : (

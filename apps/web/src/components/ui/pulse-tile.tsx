@@ -49,6 +49,7 @@ export function PulseTile({ label, value, meter, tone = 'neutral', className }: 
           value={meter.value}
           total={meter.total}
           fillClassName={TONE_FILL_CLASS[tone]}
+          status={tone === 'success' ? 'fine' : undefined}
           className="h-[3px]"
         />
       )}

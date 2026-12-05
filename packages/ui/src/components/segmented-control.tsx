@@ -3,6 +3,7 @@
 // accessibility props; hover states are dropped (no pointer on touch).
 import * as React from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { Check } from 'lucide-react-native';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
@@ -97,8 +98,11 @@ function popBarSegment(night: boolean, first: boolean, picked: boolean, accent: 
   } as const;
 }
 /** The pressed-in band: a plain View, since Android draws inset shadows unevenly. */
-const POP_BAR_TEXT = { color: '#161616', fontWeight: '700' } as const;
-const POP_BAR_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '700' } as const;
+const POP_BAR_TEXT = { color: '#161616', fontWeight: '600' } as const;
+const POP_BAR_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '600' } as const;
+// Audit pick "selected" C (Dec 5): the pick keeps its colour and gains a
+// tick and bold type, so it reads as on in both themes.
+const POP_PICKED_WEIGHT = { fontWeight: '800' } as const;
 const POP_SEGMENT_TEXT_IDLE = { color: '#161616', fontWeight: '600', opacity: 0.8 } as const;
 const POP_SEGMENT_TEXT_IDLE_NIGHT = { color: VAPOR.sub, fontWeight: '600' } as const;
 const POP_SEGMENT_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '700' } as const;
@@ -182,6 +186,7 @@ export function SegmentedControl<T extends string>({
                   : undefined
             }
           >
+            {pop && active && !opt.icon && <Check size={size === 'sm' ? 12 : 14} strokeWidth={3.5} color={night ? VAPOR.ink : '#161616'} />}
             {opt.icon}
             {!iconOnly && (
               <Text
@@ -191,7 +196,7 @@ export function SegmentedControl<T extends string>({
                   size === 'sm' ? 'text-xs' : 'text-sm',
                   active ? (tone === 'accent' ? 'text-primary' : 'text-foreground') : 'text-muted-foreground'
                 )}
-                style={bar ? (night ? POP_BAR_TEXT_NIGHT : POP_BAR_TEXT) : pop ? (active ? (page.night ? POP_SEGMENT_TEXT_NIGHT : POP_SEGMENT_TEXT) : page.night ? POP_SEGMENT_TEXT_IDLE_NIGHT : POP_SEGMENT_TEXT_IDLE) : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
+                style={bar ? [night ? POP_BAR_TEXT_NIGHT : POP_BAR_TEXT, active && POP_PICKED_WEIGHT] : pop ? (active ? (page.night ? POP_SEGMENT_TEXT_NIGHT : POP_SEGMENT_TEXT) : page.night ? POP_SEGMENT_TEXT_IDLE_NIGHT : POP_SEGMENT_TEXT_IDLE) : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
               >
                 {opt.label}
               </Text>

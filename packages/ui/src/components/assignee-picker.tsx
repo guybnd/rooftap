@@ -7,7 +7,8 @@
 import * as React from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { Check, Lock, Search, UserPlus } from 'lucide-react-native';
-import type { GroupMember } from '@homeup/core';
+import { POP_INK, VAPOR, popPersonColour, type GroupMember } from '@homeup/core';
+import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { BottomSheet } from './bottom-sheet';
@@ -38,9 +39,44 @@ function memberAvatar(userId: string | null, profiles: MemberProfiles): string |
   return profiles[userId]?.avatar ?? null;
 }
 
+/**
+ * Pop (audit pick rowmarks A): one avatar style everywhere. A circle in the
+ * person's colour with an ink outline and their initial; a photo keeps the
+ * ink outline. Unassigned is a dashed ink circle (PopUnassigned).
+ */
+function usePopAvatarInk(): string | null {
+  const { pop, scheme } = useThemeMaterial();
+  return pop ? (scheme === 'dark' ? VAPOR.ink : POP_INK) : null;
+}
+
+export function PopUnassigned({ size = 24 }: { size?: number }) {
+  const ink = usePopAvatarInk();
+  return (
+    <View
+      style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderStyle: 'dashed', borderColor: ink ?? undefined }}
+      className={cn('items-center justify-center', !ink && 'border-warning/60')}
+    >
+      <UserPlus size={size * 0.48} color={ink ?? undefined} className={ink ? undefined : 'text-warning'} />
+    </View>
+  );
+}
+
 export function Avatar({ userId, profiles, size = 24, ringed = false }: { userId: string | null; profiles: MemberProfiles; size?: number; ringed?: boolean }) {
   const avatarUrl = memberAvatar(userId, profiles);
   const label = memberLabel(userId, profiles);
+  const ink = usePopAvatarInk();
+
+  if (ink) {
+    const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: ink } as const;
+    if (avatarUrl) return <Image source={{ uri: avatarUrl }} style={ring} />;
+    return (
+      <View style={[ring, { backgroundColor: userId ? popPersonColour(userId) : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }]}>
+        <Text style={{ fontSize: size * 0.44, lineHeight: size * 0.5, includeFontPadding: false, fontFamily: 'ArchivoBlack_400Regular', color: ink }}>
+          {label.charAt(0).toUpperCase()}
+        </Text>
+      </View>
+    );
+  }
 
   if (avatarUrl) {
     return (
@@ -127,6 +163,7 @@ export function AssigneePicker({
 
   const former = isFormerMember(value, memberProfiles);
   const mine = !!currentUserId && value === currentUserId;
+  const popMarks = !!usePopAvatarInk();
 
   const q = query.trim().toLowerCase();
   const filteredMembers = q ? groupMembers.filter((m) => matchesQuery(m, memberProfiles, q)) : groupMembers;
@@ -147,14 +184,19 @@ export function AssigneePicker({
         accessibilityLabel={isPrivate ? 'Just me' : value ? `Assigned to ${memberLabel(value, memberProfiles)}` : 'Unassigned'}
         className="flex-row items-center gap-1.5 disabled:opacity-50"
       >
-        {isPrivate ? (
+        {/* Pop: a private item shows its owner's face; the lock sits by the title (rowmarks A). */}
+        {isPrivate && popMarks && (value || currentUserId) ? (
+          <Avatar userId={value || currentUserId || null} profiles={memberProfiles} size={24} />
+        ) : isPrivate ? (
           <View className="h-[22px] w-[22px] items-center justify-center rounded-full border border-primary bg-muted">
             <Lock size={11} className="text-foreground" />
           </View>
         ) : people && people.length > 1 ? (
           <AvatarStack ids={people} profiles={memberProfiles} size={22} max={2} />
         ) : value ? (
-          <Avatar userId={value} profiles={memberProfiles} size={22} ringed={mine} />
+          <Avatar userId={value} profiles={memberProfiles} size={popMarks ? 24 : 22} ringed={mine} />
+        ) : popMarks ? (
+          <PopUnassigned size={24} />
         ) : (
           <View className="h-[22px] w-[22px] items-center justify-center rounded-full border border-dashed border-warning/60">
             <UserPlus size={11} className="text-warning" />

@@ -8,6 +8,45 @@ Each change people would notice gets a `whats-new/` entry (see `whats-new/README
 
 ## Unreleased
 
+## 1.5.0 (2026-12-06)
+
+This release ships a new APK for the Pop home screen widget, the new Rooftap mark on the home screen and a fix for a storage library on some phones. It installs over 1.4.0.
+
+- A bold new look. Rooftap now wears Pop by day: bold colours for each page, sticker buttons and marker strokes on the big numbers. At night it turns to Vapor, dark purple with bright blocks. You can switch back to Ember in Appearance.
+- Pop gets its own night look. At night, Pop now turns dark purple with bright neon cards and stickers, in place of the Ember night look. Lists stay calm purple panels, so they are easy to read in the dark.
+- The home screen widget in Pop. In the Pop look the home screen widget now wears comic stickers. You get the number on a marker stroke, bold headings and outlined chips, with the purple grid at night. It needs the new app version.
+- A new Rooftap mark. Rooftap has a new mark: a chunky coral roof on a yellow tile. You see it on the add button, in the Assistant and on the web tab. The phone's home screen icon changes with the next app update from the store.
+- Marker sketch, a new look. A hand-drawn theme: ink outlines, boxes coloured in with each tile's marker, and a bold dark mode. Pick it in Settings under Appearance, on the web or the phone.
+- Ticked items get scratched off. When you tick a checklist item, a marker scratches it off where it is. A few seconds later it moves down to Completed. Untick it before then and it stays.
+- Edit recipe steps right on the recipe. Tap a step to change it, hold one to move it, and swipe left to delete it. Add steps at the bottom, paste a whole method at once, and tap a time in a step to make it a timer.
+- Costs reads like a dashboard. Costs now opens with your usual month, bills due soon, the category that moved most and your subscriptions. Each category shows its trend. Pick and order the panels from the More menu.
+- Insurance shows what your cover costs and where the gaps are. Insurance now leads with a year on cover. It shows the monthly cost, price changes, total excess, what cheaper quotes save, a 12-month timeline, and a map of who and what is covered.
+- Occasions shows the year and each person. Occasions now shows the year on one line, a card for each person with their budget and gifts so far, and what still has no gift.
+- Rewards shows what each card gets you. Each card in the wallet now shows its best perk, its live perks and the kinds of shop it works at. A new list names the best card for each kind of shop.
+- Report an Assistant reply. If a reply from Rooftap is wrong or not OK, tap Report under it. You can say what was wrong, and the people who run your server see it.
+- The Assistant gets event days right. The Assistant now reads calendar events in your own time zone. Before, it could put an afternoon event in the morning or on the day before. Events it adds for you also land at the time you said.
+- Just me to-dos leave other phones. When you make a to-do Just me, it now goes away for the rest of your household too. Before, their app kept showing it.
+- Helpers moved out of page headers. Hold the round button at the bottom on Groceries, Tasks, Costs, Recipes or Occasions and let go to open that page's helper. Its count of things to look at is in the page's More menu.
+- Clearer pick-one switches. Switches such as To buy or All items are now one joined bar. The option you picked is filled in and looks pressed down.
+- Easier to read at night. At night, text on bright cards is dark and clear. Buttons, the Groceries add field, task ticks and checklist bars show up well.
+- Checklist rows have a menu and a drag handle. Right-click or hold an item to move or delete it. In your own order, drag the handle at the end of the row. The arrows and bin on every row are gone.
+- Category changes compare with real months. The change next to each category now compares with months your bank data covers. Before, months from before you linked your bank counted as usual, so a category could show a huge rise.
+- Demo sign-in works again. The public demo account now signs in with the password on the website.
+- Home cards on a wide screen keep their edges. On a wide screen, Groceries and other cards with a set height now scroll inside their own frame, and Upcoming shows every day in full.
+- Helper chats stay open when you switch. Switching between helpers in the chat pop-up no longer makes the chat disappear on its own.
+- New icons and pictures in Pop. Pop draws its tiles with new two-tone icons. A to-do about the dentist, the bins or a birthday now shows a matching picture. You can turn the pictures off in Appearance.
+- Tidier Pop screens. Pages no longer scroll under the clock. Times use the normal font. The Home groceries tile has sticker rows and buttons, and the To buy switch looks pressed in.
+- Pop, finished off. Bars, charts, fields, chips and cards now all wear the Pop look, the Home weather shows as temperature stickers, and familiar things like eggs, bills and subscriptions get their own pictures.
+- A cleaner Pop look. Shadows now match their card, and only things you can tap have one. The picked option shows a tick. Meters show teal, yellow or red for how things stand. At night the big number glows and cards are calmer.
+- Quieter rows and tiles. Rows only show a priority when it is High or Low, and no longer repeat what their icon says. Number tiles with nothing to report and flat trend lines stay hidden.
+- Recipes always show where the steps go. A recipe with only ingredients now shows a Steps card with an Add steps button. Add the method and each step gets its own timers and cook mode.
+- One add button and one tab switch everywhere. Every page adds with the same "+ Add" button, and every tab switch looks the same. Bin night's empty page and Home's weather line also say less.
+- Bot API key and MCP server moved to Linked. Settings keeps them with your other links now. "What you get" is now "Which notifications", and "Section preferences" is now "Tile preferences".
+- Care jobs show how close each one is. Each care job has a bar that fills as it gets closer to due. Care now also shows how many jobs you kept on time, who did them and a year of upkeep.
+- Helpers open on today's brief. When you come back to a helper after a break, its chat now opens on today's brief. Older answers wait behind Show earlier, so last month's numbers no longer greet you.
+- Tap a policy to see its card. Tap a policy to see its price, excess, renewal and quotes on one card. Swipe to the next policy. The ones that need a look come first.
+- Choose the panels on Insurance. Tap the panels button on Insurance to turn charts on or off and change their order. Your choice is yours alone and follows you to every device.
+
 ## 1.4.0 (2026-11-30)
 
 This release ships a new APK with the latest Expo patch updates. It installs over 1.3.0.

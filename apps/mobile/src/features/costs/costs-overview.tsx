@@ -35,6 +35,7 @@ import {
   lineMeta,
   lineRanks,
   monthBar,
+  foldBarCategories,
   monthLongName,
   monthShortName,
   goalStatus,
@@ -146,6 +147,8 @@ export function CostsOverview(props: CostsOverviewProps) {
   const choices = useCostCategoryChoices();
   const kpis = React.useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
   const trends = React.useMemo(() => categoryTrends(months, month), [months, month]);
+  // Pop (audit pick charts B): the two categories the chart names; the budget bar uses the same three colours.
+  const keptCats = React.useMemo(() => foldBarCategories(months.map((m) => monthBar(m, null, new Map()))).kept, [months]);
 
 
   // An insight's "Show the category": this month, with that category open.
@@ -275,7 +278,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         <Waiting />
       ) : (
         <>
-        <Hero month={month} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={(k) => { haptics.select(); toggleFocus(k); }} />
+        <Hero month={month} kept={keptCats} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={(k) => { haptics.select(); toggleFocus(k); }} />
         {props.panels.arranged.filter((p) => p.shown).map((p) => (
           <React.Fragment key={p.id}>
             {p.id === 'kpis' ? (
@@ -439,12 +442,15 @@ const SCOPES = [
 
 function Hero({
   month,
+  kept,
   goalCents,
   onEditGoal,
   focus,
   onFocus,
 }: {
   month: CostMonth;
+  /** Pop (audit pick charts B): the chart's two named categories; the rest share one white fill. */
+  kept: (CostCategory | null)[];
   goalCents: number | null;
   onEditGoal: (() => void) | null;
   focus: string | null;
@@ -452,6 +458,7 @@ function Hero({
 }) {
   const segments = month.categories.filter((c) => c.paidCents > 0);
   const popMeter = usePopMeter();
+  const popFill = (c: CostCategory | null) => (kept.includes(c) ? CATEGORY_POP[c ?? 'rest'] : '#FFFFFF');
   const name = monthLongName(month.month);
   const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%` as const;
@@ -490,7 +497,7 @@ function Hero({
                 hitSlop={{ top: 12, bottom: 12 }}
                 onPress={() => onFocus(key)}
                 className={cn('h-full', fillOf(c.category), focus && focus !== key && 'opacity-30')}
-                style={[{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }, popMeter && { backgroundColor: CATEGORY_POP[c.category ?? 'rest'], borderRightWidth: 2, borderColor: '#161616' }]}
+                style={[{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }, popMeter && { backgroundColor: popFill(c.category), borderRightWidth: 2, borderColor: '#161616' }]}
               />
             );
           })}
@@ -544,6 +551,9 @@ function MonthChart({
   const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => b.paid + b.toCome), 1);
   const h = (v: number) => Math.round((v / max) * CHART_HEIGHT);
   const pickedBar = bars[months.findIndex((m) => m.month === picked)];
+  // Pop (audit pick charts B): at most three colours, named in a legend.
+  const folded = pop && !focus ? foldBarCategories(bars) : null;
+  const foldColour = (k: CostCategory | null | 'rest') => (k === 'rest' ? '#FFFFFF' : CATEGORY_POP[k ?? 'rest']);
   const focusLabel = focus ? costCategoryLabel(focus === 'none' ? null : (focus as CostCategory)) : null;
   return (
     <View accessibilityLabel="Costs by month" className="gap-1">
@@ -581,13 +591,20 @@ function MonthChart({
                 className={cn('flex-col-reverse overflow-hidden', bar.toCome > 0 ? 'rounded-b-[3px]' : 'rounded-[4px]')}
                 style={pop && bar.paid > 0 ? { borderWidth: 2, borderColor: ink, borderRadius: 4 } : undefined}
               >
-                {bar.segments.map((seg) => (
-                  <View
-                    key={seg.key}
-                    className={cn(fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')}
-                    style={[{ height: Math.max(1, h(seg.cents)) }, pop && { backgroundColor: CATEGORY_POP[seg.category ?? 'rest'] }]}
-                  />
-                ))}
+                {folded
+                  ? folded.bars[i].map((seg, j) => (
+                      <View
+                        key={seg.category ?? 'none'}
+                        style={[{ height: Math.max(1, h(seg.cents)), backgroundColor: foldColour(seg.category) }, j > 0 && { borderBottomWidth: 2, borderColor: ink }]}
+                      />
+                    ))
+                  : bar.segments.map((seg) => (
+                      <View
+                        key={seg.key}
+                        className={cn(fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')}
+                        style={[{ height: Math.max(1, h(seg.cents)) }, pop && { backgroundColor: CATEGORY_POP[seg.category ?? 'rest'] }]}
+                      />
+                    ))}
               </View>
             </Pressable>
           );
@@ -600,6 +617,16 @@ function MonthChart({
           </Text>
         ))}
       </View>
+      {folded && folded.kept.length > 0 ? (
+        <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1 pt-1" accessibilityLabel="Chart legend">
+          {[...folded.kept, 'rest' as const].map((k) => (
+            <View key={k ?? 'none'} className="flex-row items-center gap-1.5">
+              <View style={{ width: 12, height: 12, borderRadius: 3, borderWidth: 2, borderColor: ink, backgroundColor: foldColour(k) }} />
+              <Text className="text-caption text-foreground">{k === 'rest' ? 'Everything else' : costCategoryLabel(k)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -181,8 +181,13 @@ export function TopBar({
                   )}
                   {!showBadge && <PromptBadge count={waiting} className="-right-2.5 -top-1" />}
                 </span>
-                {current && (
+                {current ? (
                   <span aria-hidden className="topbar-label pointer-events-none absolute left-1/2 top-[30px] whitespace-nowrap text-[11px] font-semibold leading-none">
+                    {section.shortLabel}
+                  </span>
+                ) : (
+                  // Pop (audit pick topbar C): every sticker names its space. Hidden in other themes.
+                  <span aria-hidden className="topbar-name pointer-events-none hidden whitespace-nowrap text-[10.5px] font-semibold leading-none">
                     {section.shortLabel}
                   </span>
                 )}

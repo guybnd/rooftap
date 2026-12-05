@@ -232,7 +232,7 @@ export function SummaryHero({
     <HeroLede
       size="home"
       value={progress.left}
-      label={`of ${progress.total} left today`}
+      label="to do today"
       meter={{ done: progress.done, total: progress.total }}
     />
   );
@@ -302,7 +302,7 @@ export function SummaryHero({
       </div>
     ) : null;
   const nowNode =
-    !lens && nowCards.length > 0 ? <NowCardPager items={nowCards} finishAs={wide ? 'button' : 'slide'} fitActive={band} /> : null;
+    !lens && nowCards.length > 0 ? <NowCardPager items={nowCards} finishAs={wide ? 'button' : 'slide'} fitActive /> : null;
   const aside = wide && (ribbonNode || nowNode || (band && beside));
   const bandCols = band && aside;
 
@@ -323,6 +323,9 @@ export function SummaryHero({
             {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
           </p>
           <div className="flex shrink-0 items-center gap-2">
+            {sky && (
+              <SkyBlock compact weather={sky} headline={headline} open={ribbonOpen} onToggle={toggleRibbon} canExpand={!wide && ribbon.length > 0} />
+            )}
             <button
               type="button"
               onClick={() => setSheetOpen(true)}

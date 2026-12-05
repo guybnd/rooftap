@@ -11,9 +11,10 @@
 //   - HeroItem + buildHeroItems (converge tasks/reminders/appointments for the
 //     Today hero AND the urgent banner — one derivation, two consumers)
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
+import { popPersonColour } from '@homeup/core';
 import {
   pad2,
   currentHHMM,
@@ -69,6 +70,7 @@ export function AvatarBubble({
         alt={name}
         title={name}
         referrerPolicy="no-referrer"
+        data-avatar=""
         className="rounded-full object-cover shrink-0"
         style={{ width: size, height: size }}
       />
@@ -77,8 +79,9 @@ export function AvatarBubble({
   return (
     <span
       title={name}
+      data-avatar=""
       className="rounded-full bg-muted flex items-center justify-center font-bold text-foreground uppercase shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
+      style={{ width: size, height: size, fontSize: size * 0.42, ...(userId ? { '--pop-person': popPersonColour(userId) } : null) } as CSSProperties}
     >
       {name.charAt(0)}
     </span>

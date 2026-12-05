@@ -1,6 +1,7 @@
 // HOUP-68: native port of apps/web/src/components/ui/progress-bar.tsx
 // (H3: ~3px local meter).
 import { View } from 'react-native';
+import { POP_STATUS, popStatusOfClass, type PopStatus } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 
@@ -16,6 +17,8 @@ export interface ProgressBarProps {
   /** Track background class. */
   trackClassName?: string;
   className?: string;
+  /** Pop: what the fill means (fine, low, over). A status fill keeps one colour day and night. */
+  status?: PopStatus;
 }
 
 export function ProgressBar({
@@ -25,6 +28,7 @@ export function ProgressBar({
   fillClassName = 'bg-success',
   trackClassName = 'bg-muted',
   className,
+  status,
 }: ProgressBarProps) {
   const share = (n: number) => (total > 0 ? Math.round((Math.max(0, Math.min(n, total)) / total) * 100) : 0);
   const pct = share(value);
@@ -32,7 +36,11 @@ export function ProgressBar({
   // Pop: the fill takes the page colour only when the caller kept the
   // default tone; a status tone (over budget, category) keeps its colour.
   const popFill = useMeterFill();
-  const fillStyle = fillClassName === 'bg-success' ? popFill : popFill && { borderRightWidth: 2, borderColor: popFill.borderColor, borderRadius: 0 };
+  // Audit pick meters A: a status meter is teal, yellow or red in both themes.
+  const popStatus = status ?? popStatusOfClass(fillClassName);
+  const fillStyle = popFill && popStatus
+    ? { ...popFill, backgroundColor: POP_STATUS[popStatus] }
+    : fillClassName === 'bg-success' ? popFill : popFill && { borderRightWidth: 2, borderColor: popFill.borderColor, borderRadius: 0 };
   return (
     <MeterTrack
       accessibilityRole="progressbar"

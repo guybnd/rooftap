@@ -57,6 +57,7 @@ export function SkyBlock({
   open,
   onToggle,
   canExpand,
+  compact = false,
 }: {
   weather: WeatherData;
   headline: string;
@@ -64,10 +65,41 @@ export function SkyBlock({
   onToggle: () => void;
   /** False when the payload has no hourly series to show. */
   canExpand: boolean;
+  /** Pop (audit pick hometop A): a small square sticker on the date row, icon over temperature. */
+  compact?: boolean;
 }) {
   const popCard = usePopSkyCard();
   const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
   const temp = Math.round(weather.tempC);
+  if (compact) {
+    const body = (
+      <>
+        <Icon size={16} className="text-foreground" />
+        <Text className="font-heading text-foreground" style={{ fontSize: 15, lineHeight: 17, fontVariant: ['tabular-nums'] }}>
+          {temp}°
+        </Text>
+      </>
+    );
+    const box = 'h-12 w-12 items-center justify-center gap-0.5 rounded-[14px] bg-card/70';
+    return canExpand ? (
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}
+        accessibilityHint={open ? 'Hides the hourly forecast' : 'Shows the hourly forecast'}
+        hitSlop={4}
+        className={box}
+        style={popCard}
+      >
+        {body}
+      </Pressable>
+    ) : (
+      <View className={box} style={popCard} accessible accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}>
+        {body}
+      </View>
+    );
+  }
   const content = (
     <>
       <View className="flex-row items-center gap-2">
@@ -166,7 +198,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
           </View>
         ) : (
           <View className="self-start px-1.5">
-            <PopMarker color={page.night ? VAPOR.pink : page.accent} seed={12} lines={2} />
+            <PopMarker color={page.night ? VAPOR.pink : page.accent} seed={12} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />
             <Text className="text-[12px] font-bold" style={{ color: ink }}>Next 12 hours</Text>
           </View>
         )}

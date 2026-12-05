@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { UserPlus, Check, Lock } from 'lucide-react';
-import type { GroupMember } from '@homeup/core';
+import { popPersonColour, type GroupMember } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel, memberAvatar, isFormerMember } from './member-label';
 
@@ -27,6 +27,7 @@ export function Avatar({
         src={avatar}
         alt={name}
         referrerPolicy="no-referrer"
+        data-avatar=""
         className="rounded-full object-cover"
         style={{ width: size, height: size }}
       />
@@ -34,8 +35,9 @@ export function Avatar({
   }
   return (
     <span
+      data-avatar=""
       className="rounded-full bg-muted flex items-center justify-center font-bold text-muted-foreground uppercase"
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
+      style={{ width: size, height: size, fontSize: size * 0.42, '--pop-person': popPersonColour(userId) } as CSSProperties}
     >
       {name.charAt(0)}
     </span>
@@ -171,7 +173,7 @@ export function AssigneePicker({
             <Avatar userId={value} profiles={memberProfiles} size={22} />
           </span>
         ) : (
-          <span className="h-[22px] w-[22px] rounded-full border border-dashed border-warning/70 bg-warning/10 flex items-center justify-center">
+          <span data-unassigned="" className="h-[22px] w-[22px] rounded-full border border-dashed border-warning/70 bg-warning/10 flex items-center justify-center">
             <UserPlus className="h-3 w-3 text-warning" />
           </span>
         )}

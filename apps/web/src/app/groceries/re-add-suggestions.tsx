@@ -125,11 +125,11 @@ export function ReAddSuggestions({ runningLow, onAdd, onAddAll, onSnooze, dismis
           <span className="text-xs tabular-nums text-muted-foreground/70">{runningLow.length}</span>
           <div className="-my-2 ml-auto flex items-center">
             {runningLow.length >= 2 && (
-              <button onClick={confirmAddAll} className={GROUP_VERB_CLASS}>
+              <button onClick={confirmAddAll} data-ghost="" className={GROUP_VERB_CLASS}>
                 Add all
               </button>
             )}
-            <button onClick={() => setReviewing((v) => !v)} aria-expanded={reviewing} className={GROUP_VERB_CLASS}>
+            <button onClick={() => setReviewing((v) => !v)} aria-expanded={reviewing} data-ghost="" className={GROUP_VERB_CLASS}>
               {reviewing ? 'Done' : 'Review'}
             </button>
           </div>
@@ -148,6 +148,7 @@ export function ReAddSuggestions({ runningLow, onAdd, onAddAll, onSnooze, dismis
         {runningLow.length >= 2 && (
           <button
             onClick={confirmAddAll}
+            data-ghost=""
             className="min-h-[36px] rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
           >
             Add all {runningLow.length}

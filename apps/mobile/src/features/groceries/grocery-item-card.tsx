@@ -41,7 +41,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  GroceryGlyph, MeterTrack } from '@homeup/ui';
+  GroceryGlyph, MeterTrack, usePopStatusFill } from '@homeup/ui';
 import {
   getAisleColor,
   getGroceryEmoji,
@@ -187,6 +187,7 @@ export function GroceryItemCard({
 
   const effectiveShelfLifeDays = item.shelf_life_days ?? resolvedShelfLifeDays ?? null;
   const fw = have ? freshnessWindow(item.status_changed_at, effectiveShelfLifeDays) : null;
+  const freshFill = usePopStatusFill(fw?.overdue ? 'over' : fw && fw.fraction >= 2 / 3 ? 'low' : 'fine');
 
   const statusRel = timeAgo(item.status_changed_at);
   const statusShort = statusRel ? statusRel.replace(/ ago$/, '') : null;
@@ -359,7 +360,7 @@ export function GroceryItemCard({
                   'h-full rounded-full',
                   fw.overdue ? 'bg-destructive' : fw.fraction >= 2 / 3 ? 'bg-warning' : 'bg-success'
                 )}
-                style={{ width: `${Math.round((1 - fw.fraction) * 100)}%` }}
+                style={[{ width: `${Math.round((1 - fw.fraction) * 100)}%` }, freshFill]}
               />
             </MeterTrack>
             <Text

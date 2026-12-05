@@ -44,7 +44,7 @@ function centsText(cents: number | null): string {
 function BudgetMeter({ spentMicros, budgetCents, warnAtPercent }: { spentMicros: number; budgetCents: number | null; warnAtPercent: number }) {
   if (budgetCents === null) return null;
   const tone = checkBudget(microsToCents(spentMicros), budgetCents, 'warn', warnAtPercent).status;
-  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={METER_TONE[tone]} />;
+  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={METER_TONE[tone]} status={tone === 'ok' ? 'fine' : undefined} />;
 }
 
 function NumberRow({

@@ -35,6 +35,8 @@ import {
   lineMeta,
   lineRanks,
   monthBar,
+  foldBarCategories,
+  isPopTheme,
   monthLongName,
   monthShortName,
   goalStatus,
@@ -68,6 +70,7 @@ import {
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { upBankApi } from '@/lib/up-bank-client';
 import { cn } from '@/lib/utils';
+import { useTheme } from '@/components/theme-provider';
 import { CategoryGlyph } from './category-glyph';
 import { ChangeChip, CostKpiStrip, Spark } from './cost-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
@@ -170,6 +173,8 @@ export function CostsOverview(props: CostsOverviewProps) {
   const choices = useCostCategoryChoices();
   const kpis = useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
   const trends = useMemo(() => categoryTrends(months, month), [months, month]);
+  // Pop (audit pick charts B): the two categories the chart names; the budget bar uses the same three colours.
+  const keptCats = useMemo(() => foldBarCategories(months.map((m) => monthBar(m, null, new Map()))).kept, [months]);
   const panels = props.panels;
 
 
@@ -273,14 +278,14 @@ export function CostsOverview(props: CostsOverviewProps) {
 
   const summary = (
     <div className="space-y-5">
-      <Hero month={month} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={toggleFocus} />
+      <Hero month={month} kept={keptCats} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={toggleFocus} />
       {panels.arranged.filter((p) => p.shown).map((p) => (
         <Fragment key={p.id}>
           {p.id === 'kpis' ? (
             month.categories.length > 0 && <CostKpiStrip kpis={kpis} current={month.when === 'current'} />
           ) : p.id === 'chart' ? (
             <MonthChart months={months} picked={month.month} goalCents={goalCents} onPick={setPicked} focus={focus} onClearFocus={() => setFocus(null)} />
-          ) : p.id === 'glance' ? (
+          ) : p.id === 'glance' && !wide ? (
         <CostsGlanceCard
           items={items}
           goalCents={goalCents}
@@ -403,7 +408,24 @@ export function CostsOverview(props: CostsOverviewProps) {
       ) : wide ? (
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start gap-8">
           <div className="sticky top-4">{summary}</div>
-          {categories}
+          {/* Audit pick desk A: Worth a look sits under the categories, so the right column is not left empty. */}
+          <div className="space-y-5">
+            {categories}
+            {panels.arranged.some((p) => p.id === 'glance' && p.shown) && (
+              <CostsGlanceCard
+                items={items}
+                goalCents={goalCents}
+                current={month.when === 'current'}
+                recentPrefs={props.recentPrefs}
+                insights={props.insights ?? null}
+                onOpenPayments={() => onOpenPayments?.()}
+                onMovePayment={quickMove ? pickPayment : null}
+                onSettings={onOpenSettings?.open ?? null}
+                onOpenItem={onOpenItem}
+                onOpenCategory={(c) => openCategory(c)}
+              />
+            )}
+          </div>
         </div>
       ) : (
         <>
@@ -473,18 +495,23 @@ const SCOPES = [
 
 function Hero({
   month,
+  kept,
   goalCents,
   onEditGoal,
   focus,
   onFocus,
 }: {
   month: CostMonth;
+  /** Pop (audit pick charts B): the chart's two named categories; the rest share one white fill. */
+  kept: (CostCategory | null)[];
   goalCents: number | null;
   onEditGoal: (() => void) | null;
   focus: string | null;
   onFocus: (key: string) => void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
+  const { theme } = useTheme();
+  const foldBar = isPopTheme(theme);
   const segments = month.categories.filter((c) => c.paidCents > 0);
   const name = monthLongName(month.month);
   const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
@@ -521,7 +548,7 @@ function Hero({
                 title={label}
                 onMouseEnter={() => setHover(label)}
                 onClick={() => onFocus(key)}
-                className={cn('h-full transition-opacity', fillOf(c.category), focus && focus !== key && 'opacity-30')}
+                className={cn('h-full transition-opacity', foldBar && !kept.includes(c.category) ? 'bg-white' : fillOf(c.category), focus && focus !== key && 'opacity-30')}
                 style={{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }}
               />
             );
@@ -572,6 +599,11 @@ function MonthChart({
   const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => b.paid + b.toCome), 1);
   const h = (v: number) => Math.round((v / max) * CHART_HEIGHT);
   const focusLabel = focus ? costCategoryLabel(focus === 'none' ? null : (focus as CostCategory)) : null;
+  // Pop (audit pick charts B): at most three colours, named in a legend.
+  const { theme } = useTheme();
+  const folded = isPopTheme(theme) && !focus ? foldBarCategories(bars) : null;
+  const foldFill = (k: CostCategory | null | 'rest') => (k === 'rest' ? 'bg-white' : fillOf(k));
+  const foldLabel = (k: CostCategory | null | 'rest') => (k === 'rest' ? 'Everything else' : costCategoryLabel(k));
   return (
     <div role="group" aria-label="Costs by month" className="space-y-1">
       <div className="flex min-h-5 items-center justify-between gap-2 text-xs tabular-nums">
@@ -606,7 +638,20 @@ function MonthChart({
                 />
               ) : null}
               <span className={cn('flex flex-col-reverse overflow-hidden', bar.toCome > 0 ? 'rounded-b-[3px]' : 'rounded-[4px]')}>
-                {bar.segments.map((seg) => (
+                {folded
+                  ? folded.bars[i].map((seg) => (
+                      <span
+                        key={seg.category ?? 'none'}
+                        data-fold=""
+                        className={cn('block', foldFill(seg.category))}
+                        style={{ height: Math.max(1, h(seg.cents)) }}
+                        onMouseEnter={(e) => {
+                          e.stopPropagation();
+                          setHover(`${name} · ${foldLabel(seg.category)} ${formatMoney(seg.cents)}`);
+                        }}
+                      />
+                    ))
+                  : bar.segments.map((seg) => (
                   <span
                     key={seg.key}
                     className={cn('block', fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')}
@@ -629,6 +674,16 @@ function MonthChart({
           </span>
         ))}
       </div>
+      {folded && folded.kept.length > 0 ? (
+        <div aria-label="Chart legend" className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-foreground">
+          {[...folded.kept, 'rest' as const].map((k) => (
+            <span key={k ?? 'none'} className="inline-flex items-center gap-1.5">
+              <span data-fold="" className={cn('inline-block size-3 rounded-[3px] border-2 border-[var(--pop-ink)]', foldFill(k))} />
+              {foldLabel(k)}
+            </span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

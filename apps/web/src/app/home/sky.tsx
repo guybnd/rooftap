@@ -51,6 +51,7 @@ export function SkyBlock({
   open,
   onToggle,
   canExpand,
+  compact = false,
 }: {
   weather: WeatherData;
   headline: string;
@@ -58,9 +59,36 @@ export function SkyBlock({
   onToggle: () => void;
   /** False when the payload has no hourly series to show. */
   canExpand: boolean;
+  /** Pop (audit pick hometop A): a small square sticker on the date row. Shown under Pop only (globals.css). */
+  compact?: boolean;
 }) {
   const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
   const temp = Math.round(weather.tempC);
+  if (compact) {
+    const body = (
+      <>
+        <Icon className="size-4 text-foreground" aria-hidden />
+        <span className="font-heading text-[15px] font-semibold leading-none tabular-nums text-foreground">{temp}°</span>
+      </>
+    );
+    const box = 'pop-sky-mini hidden size-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[14px] bg-card/70';
+    return canExpand ? (
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls="home-day-ribbon"
+        aria-label={`${temp} degrees, ${label}. ${headline}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
+        className={box}
+      >
+        {body}
+      </button>
+    ) : (
+      <div role="group" aria-label={`${temp} degrees, ${label}. ${headline}`} className={box}>
+        {body}
+      </div>
+    );
+  }
   const content = (
     <>
       <span className="flex items-center gap-2">

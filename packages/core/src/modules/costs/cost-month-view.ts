@@ -210,3 +210,29 @@ export function goalTone(month: CostMonth, goalCents: number | null, today: Date
   if (tones.includes('success')) return 'success';
   return 'neutral';
 }
+
+/**
+ * Pop chart (audit pick charts B): at most three colours. The two biggest
+ * categories across the shown bars keep their own colour, everything else
+ * folds into one "Everything else" segment. Returns the kept categories and
+ * each bar's folded segments (biggest first, then the rest).
+ */
+export function foldBarCategories(
+  bars: { segments: BarSegment[] }[],
+  keep = 2
+): { kept: (CostCategory | null)[]; bars: { category: CostCategory | null | 'rest'; cents: number }[][] } {
+  const totals = new Map<CostCategory | null, number>();
+  for (const b of bars) for (const s of b.segments) totals.set(s.category, (totals.get(s.category) ?? 0) + s.cents);
+  const kept = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, keep).map(([c]) => c);
+  return {
+    kept,
+    bars: bars.map((b) => {
+      const sums = new Map<CostCategory | null | 'rest', number>();
+      for (const s of b.segments) {
+        const k = kept.includes(s.category) ? s.category : 'rest';
+        sums.set(k, (sums.get(k) ?? 0) + s.cents);
+      }
+      return [...kept, 'rest' as const].filter((k) => (sums.get(k) ?? 0) > 0).map((k) => ({ category: k, cents: sums.get(k)! }));
+    }),
+  };
+}

@@ -71,6 +71,27 @@ export function isWarmHue(color: string): boolean {
   return c > 0.04 && h >= 20 && h <= 115;
 }
 
+/**
+ * A block's hard shadow (Guy's audit pick, Dec 5: "a deeper shade of its own
+ * fill, or ink"): never another hue. Warm fills (yellow, orange, gold) take
+ * ink, as their deep shades read as brown; near-neutral fills take ink too.
+ */
+export function popDeepShade(fill: string, ink: string = POP_INK): string {
+  const { l, c, h } = oklchOf(fill);
+  if (c < 0.04 || isWarmHue(fill)) return ink;
+  return hex(Math.min(0.5, Math.max(0.3, l - 0.34)), Math.min(c * 0.9, 0.18), h);
+}
+
+/**
+ * Vapor: the calmer version of a bright block (Guy's audit pick "night
+ * blocks" D): every block but the screen's main card keeps its colour at
+ * 85% saturation, so one card leads.
+ */
+export function popCalm(fill: string): string {
+  const { l, c, h } = oklchOf(fill);
+  return hex(l, c * 0.85, h);
+}
+
 /** A page set for any hue; a module's own colour gets one worked out the same way. */
 export function popPage(hue: SectionHue, night = false): PopPage {
   if (night) {
@@ -109,18 +130,20 @@ export function popTile(hue: SectionHue, night = false): PopTile {
   const base = baseOf(hue);
   if (night) {
     // Vapor: solid blocks in one of five night colours, ink glyphs, and a
-    // hard shadow in the opposite colour.
+    // hard shadow in a deep shade of the block (audit pick, Dec 5).
     const name = vaporName(base);
     const fill = VAPOR[name];
-    return { cardFill: fill, cardShadow: VAPOR[VAPOR_OPPOSITE[name]], tile: fill, glyph: VAPOR.ink, sticker: fill, stickerOpen: fill };
+    return { cardFill: fill, cardShadow: popDeepShade(fill, VAPOR.ink), tile: fill, glyph: VAPOR.ink, sticker: fill, stickerOpen: fill };
   }
   const { h } = oklchOf(base);
   const warm = isWarmHue(base);
   // Gold panels go lemon: a little toward green so they never look amber.
   const gold = warm && h >= 60;
+  const cardFill = gold ? hex(0.93, 0.13, h + 14) : hex(0.86, 0.1, h);
   return {
-    cardFill: gold ? hex(0.93, 0.13, h + 14) : hex(0.86, 0.1, h),
-    cardShadow: warm ? hex(0.76, 0.18, h) : hex(0.5, 0.15, h),
+    cardFill,
+    // A deep shade of its own fill, ink on warm fills (audit pick, Dec 5).
+    cardShadow: popDeepShade(cardFill),
     tile: gold ? hex(0.93, 0.12, h + 14) : hex(0.9, 0.08, h),
     glyph: warm ? POP_INK : hex(0.36, 0.13, h),
     sticker: gold ? hex(0.92, 0.12, h + 14) : hex(0.88, 0.09, h),
@@ -270,6 +293,21 @@ export function popMarkerSvg(marker: PopMarker, fill = '#000', opacity = 0.86): 
 }
 
 /** The bottom bar's pen-in: each line takes this long, the next starting this much later, alternating direction. */
+/**
+ * A label's marker (audit pick "tags" D, Guy's idea, Dec 5): one thick
+ * organic stroke behind the whole label, no bands or gaps. viewBox 0 0 100 40,
+ * stretched to the label (preserveAspectRatio none).
+ */
+export const POP_LABEL_STROKE = {
+  viewBox: '0 0 100 40',
+  path: 'M3 5 C18 2 34 6 52 3 C70 1 86 5 98 3 L100 9 L98 21 L100 33 C84 38 66 34 50 37 C32 39 16 35 1 37 L3 26 L0 14 Z',
+} as const;
+
+/** That stroke as a mask SVG (the web's label masks). */
+export function popLabelStrokeSvg(fill = '#000'): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${POP_LABEL_STROKE.viewBox}" preserveAspectRatio="none"><path d="${POP_LABEL_STROKE.path}" fill="${fill}"/></svg>`;
+}
+
 export const POP_PEN_LINE_MS = 130;
 export const POP_PEN_STAGGER_MS = 95;
 
@@ -280,6 +318,33 @@ export const POP_PEN_STAGGER_MS = 95;
 // Ink outlines and hard shadows stay. No brown, tan or amber.
 
 export type VaporName = 'pink' | 'lemon' | 'mint' | 'cyan' | 'lavender';
+
+/**
+ * Pop meter status colours (audit pick meters A): the same in day and night.
+ * fine = teal, low = yellow, over or expired = red. Progress meters keep the
+ * page colour instead.
+ */
+export const POP_STATUS = { fine: '#14C2B0', low: '#F5EE22', over: '#FF4D5E' } as const;
+export type PopStatus = keyof typeof POP_STATUS;
+
+/** Map a theme fill class (bg-success, bg-warning, bg-destructive) to a Pop status. */
+export function popStatusOfClass(fillClass: string | undefined): PopStatus | null {
+  if (!fillClass) return null;
+  if (/(^|\s)bg-destructive(\s|$)/.test(fillClass)) return 'over';
+  if (/(^|\s)bg-warning(\s|$)/.test(fillClass)) return 'low';
+  return null;
+}
+
+/**
+ * Pop person colour (audit pick rowmarks A): one stable colour per person,
+ * the same in day and night, from the five Vapor blocks (all carry ink text).
+ */
+export function popPersonColour(userId: string): string {
+  const colours = ['#FF7FC0', '#F7ED6C', '#35F3B5', '#45DCFC', '#C09AFF'];
+  let h = 0;
+  for (let i = 0; i < userId.length; i++) h = (h * 31 + userId.charCodeAt(i)) >>> 0;
+  return colours[h % colours.length];
+}
 
 export const VAPOR = {
   pink: '#FF7FC0',

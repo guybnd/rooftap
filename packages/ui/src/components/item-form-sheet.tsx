@@ -34,6 +34,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '../lib/cn';
 import { commit } from '../lib/haptics';
 import { useKeyboardOffset } from '../hooks/use-keyboard-offset';
+import { useThemeMaterial } from '../theme/theme-provider';
 import { Button } from './button';
 import { BottomSheet } from './bottom-sheet';
 import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
@@ -111,6 +112,7 @@ export const ItemFormSheet = React.forwardRef<ScrollView, ItemFormSheetProps>(fu
     maxHeight: Math.max(BODY_MIN_HEIGHT, windowHeight * BODY_REST_HEIGHT_FRACTION - keyboardOffset.value),
   }));
 
+  const popSheet = useThemeMaterial().pop;
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
   const submit = React.useCallback(() => {
     if (!canSubmit || saving) return;
@@ -170,22 +172,39 @@ export const ItemFormSheet = React.forwardRef<ScrollView, ItemFormSheetProps>(fu
           {children}
         </BottomSheetScrollView>
 
-        {/* Sticky footer */}
-        <View className="flex-row items-center gap-2 border-t border-border bg-muted/40 px-4 py-3">
-          {onDelete && (
-            <Button variant="destructive" size="sm" onPress={requestDelete} disabled={saving}>
-              {deleteLabel}
-            </Button>
-          )}
-          <View className="ml-auto flex-row items-center gap-2">
-            <Button variant="outline" onPress={close} disabled={saving}>
+        {/* Sticky footer. Pop (audit pick sheets A): Save leads as a
+            full-width sticker in the page colour; Cancel is plain text. */}
+        {popSheet ? (
+          <View className="flex-row items-center gap-3 px-4 py-3">
+            {onDelete && (
+              <Button variant="destructive" size="sm" onPress={requestDelete} disabled={saving}>
+                {deleteLabel}
+              </Button>
+            )}
+            <Button variant="ghost" onPress={close} disabled={saving}>
               Cancel
             </Button>
-            <Button onPress={submit} disabled={!canSubmit || saving}>
+            <Button onPress={submit} disabled={!canSubmit || saving} className="flex-1">
               {saving ? 'Saving…' : submitLabel}
             </Button>
           </View>
-        </View>
+        ) : (
+          <View className="flex-row items-center gap-2 border-t border-border bg-muted/40 px-4 py-3">
+            {onDelete && (
+              <Button variant="destructive" size="sm" onPress={requestDelete} disabled={saving}>
+                {deleteLabel}
+              </Button>
+            )}
+            <View className="ml-auto flex-row items-center gap-2">
+              <Button variant="outline" onPress={close} disabled={saving}>
+                Cancel
+              </Button>
+              <Button onPress={submit} disabled={!canSubmit || saving}>
+                {saving ? 'Saving…' : submitLabel}
+              </Button>
+            </View>
+          </View>
+        )}
       </View>
 
       {/* Close — absolutely positioned so it never steals the first field's

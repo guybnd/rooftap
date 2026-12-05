@@ -21,6 +21,9 @@ import {
   popBlobIndex,
   popMarker,
   popMarkerSvg,
+  popLabelStrokeSvg,
+  popCalm,
+  popDeepShade,
   popPage,
   popTile,
   popTints,
@@ -60,7 +63,9 @@ const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(sv
 /** Mask shapes: four label strokes (two lines, tight), three hero strokes, and the tab's three lines one per mask for the pen-in. */
 export function popMarkerMasks(): string {
   const vars: string[] = [];
-  [3, 11, 19, 27].forEach((seed, i) => vars.push(`--pop-mk-l${i}:${svgUrl(popMarkerSvg(popMarker(seed, 2, 40, true)))}`));
+  // Labels: one solid organic stroke (audit pick "tags" D); the four slots
+  // stay so the per-position tilts keep a little variety.
+  [0, 1, 2, 3].forEach((i) => vars.push(`--pop-mk-l${i}:${svgUrl(popLabelStrokeSvg())}`));
   [5, 13, 21].forEach((seed, i) => vars.push(`--pop-mk-h${i}:${svgUrl(popMarkerSvg(popMarker(seed, 3, 60)))}`));
   const tab = popMarker(5, 3);
   tab.paths.forEach((d, i) => vars.push(`--pop-mk-t${i}:${svgUrl(popMarkerSvg({ viewBox: tab.viewBox, paths: [d] }))}`));
@@ -85,15 +90,15 @@ export function popCss(hues: readonly SectionHue[]): string {
     // A card whose tiles are all this section's: its fill and shadow.
     rules.push(`${day(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow}}`);
   }
-  // Mixed cards and lists come after, so they win: white, page-colour shadow.
+  // Mixed cards and lists come after, so they win: white, ink shadow.
   for (const hue of hues) {
-    rules.push(`${day(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}{--pop-card-fill:#fff;--pop-card-shadow:var(--pop-page);--pop-dots:none}`);
+    rules.push(`${day(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}{--pop-card-fill:#fff;--pop-card-shadow:#161616;--pop-dots:none}`);
   }
-  for (const b of big) rules.push(`${day(`& ${POP_CARD}${b}`)}{--pop-card-fill:#fff;--pop-card-shadow:var(--pop-page);--pop-dots:none}`);
+  for (const b of big) rules.push(`${day(`& ${POP_CARD}${b}`)}{--pop-card-fill:#fff;--pop-card-shadow:#161616;--pop-dots:none}`);
 
   // Night (Vapor): a small one-section card is a bright block with ink text,
-  // an ink tile and a shadow in the opposite colour. Lists and mixed cards
-  // are purple panels with white text and a pink shadow.
+  // an ink tile and a shadow in a deep shade of itself. Lists and mixed
+  // cards are flat purple panels with white text.
   const block = (fill: string, shadow: string) =>
     [
       `--pop-card-fill:${fill}`,
@@ -113,7 +118,8 @@ export function popCss(hues: readonly SectionHue[]): string {
     ].join(";");
   const panel = [
     `--pop-card-fill:${VAPOR.panel}`,
-    `--pop-card-shadow:${VAPOR.pink}`,
+    // A night panel lies flat: a shadow is its own colour or ink (audit pick, Dec 5).
+    `--pop-card-shadow:transparent`,
     `--foreground:${VAPOR.text}`,
     `--card-foreground:${VAPOR.text}`,
     `--muted-foreground:${VAPOR.sub}`,
@@ -133,7 +139,11 @@ export function popCss(hues: readonly SectionHue[]): string {
     const tile = popTile(hue, true);
     rules.push(`${night(`& [data-hue="${hue}"],&[data-hue="${hue}"]`)}{--pop-tile:${tile.tile};--pop-glyph:${tile.glyph};--pop-st:${tile.sticker};--pop-st-open:${tile.stickerOpen}}`);
     rules.push(`${night(`&:has(.section-glow[data-hue="${hue}"])`)}{${pageVars(popPage(hue, true))}}`);
-    rules.push(`${night(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{${block(tile.cardFill, tile.cardShadow)}}`);
+    // Every block is 15% calmer but the screen's main card (.pop-main), which
+    // keeps its full colour (audit pick "night blocks" D).
+    const calm = popCalm(tile.cardFill);
+    rules.push(`${night(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{${block(calm, popDeepShade(calm, VAPOR.ink))}}`);
+    rules.push(`${night(`& ${POP_CARD}.pop-main:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow}}`);
   }
   for (const hue of hues) {
     rules.push(`${night(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}{${panel}}`);

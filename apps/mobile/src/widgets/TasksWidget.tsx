@@ -143,7 +143,7 @@ function Lede(props: { items: WidgetTaskSnapshotItem[]; today: string; summary: 
                   style={{ fontSize: 40, fontWeight: '800', color: palette.foreground, letterSpacing: -1.6 }}
                 />
                 <TextWidget
-                  text={`of ${progress.total} left today`}
+                  text="to do today"
                   style={{ fontSize: 14, fontWeight: '600', color: palette.muted, marginLeft: 6, marginBottom: 7 }}
                 />
               </FlexWidget>

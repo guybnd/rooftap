@@ -34,6 +34,7 @@ function Pill({
   return (
     <span
       data-slot="pill"
+      data-variant={variant ?? undefined}
       className={cn(pillVariants({ variant, size, className }))}
       {...props}
     />

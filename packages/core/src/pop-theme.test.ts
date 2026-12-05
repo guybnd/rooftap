@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { oklch } from 'culori';
 import { SECTION_HUE_IDS } from './section-hues';
-import { POP_PAGES, VAPOR, isWarmHue, popMarker, popMarkerSvg, popPage, popTile, popTints, vaporName } from './pop-theme';
+import { POP_PAGES, VAPOR, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popTile, popTints, vaporName } from './pop-theme';
 
 const HEX = /^#[0-9A-F]{6}$/;
 const lightness = (hex: string) => oklch(hex)?.l ?? 0;
@@ -23,10 +23,14 @@ describe('Pop theme', () => {
     }
   });
 
-  it('never draws brown: warm hues get bright shadows and ink glyphs, cool tints', () => {
+  it('never draws brown: warm hues get ink shadows and ink glyphs, cool tints', () => {
+    // Audit pick shadow A: a shadow is a deep shade of its own fill, or ink
+    // where a deep shade would go brown (warm or neutral fills).
     for (const hue of SECTION_HUE_IDS) {
       const tile = popTile(hue);
-      if (tile.glyph === '#161616') expect(lightness(tile.cardShadow), hue).toBeGreaterThan(0.7);
+      if (isWarmHue(tile.cardFill)) expect(tile.cardShadow, hue).toBe('#161616');
+      else expect(isWarmHue(tile.cardShadow) && tile.cardShadow !== '#161616', hue).toBe(false);
+      expect(lightness(tile.cardShadow), hue).toBeLessThan(lightness(tile.cardFill));
     }
     expect(popTile('sun').glyph).toBe('#161616');
     expect(popTile('peach').glyph).toBe('#161616');
@@ -64,7 +68,7 @@ describe('Vapor (Pop night)', () => {
     expect(isWarmHue(t.markLabel) && oklch(t.markLabel)!.h! > 40).toBe(false);
     const tile = popTile('mint', true);
     expect(tile.cardFill).toBe(VAPOR.mint);
-    expect(tile.cardShadow).toBe(VAPOR.lavender);
+    expect(tile.cardShadow).toBe(popDeepShade(VAPOR.mint, VAPOR.ink));
     expect(tile.glyph).toBe(VAPOR.ink);
   });
 });

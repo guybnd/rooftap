@@ -112,7 +112,7 @@ export function BudgetSpace({
             )}
             {!month ? null : budgetCents != null ? (
               // Solid: paid so far. Faint: what is still to come this month.
-              <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={TONE_FILL[tone]} className="h-[3px]" />
+              <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={TONE_FILL[tone]} status={tone === 'success' ? 'fine' : undefined} className="h-[3px]" />
             ) : (
               <Text className="text-caption text-muted-foreground">Set a monthly budget in Costs to track spend against it.</Text>
             )}

@@ -71,6 +71,7 @@ import { cn } from '../lib/cn';
 import { tick } from '../lib/haptics';
 import { useKeyboardOffset } from '../hooks/use-keyboard-offset';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { POP_INK, VAPOR } from '@homeup/core';
 
 // HOUP-247: shares the live inner-scroll offset (and the scroller's own
 // native gesture) between `BottomSheet`'s whole-surface dismiss pan and
@@ -369,6 +370,11 @@ function SheetBody({
             style={[
               sheetStyle,
               { backgroundColor: material.glassBg, borderTopColor: material.glassBorder, boxShadow: material.cardShadow },
+              // Pop (audit pick sheets A): one sheet anatomy, a plain sheet
+              // with a 3px ink top edge (white by day, the panel at night).
+              material.pop
+                ? { backgroundColor: material.scheme === 'dark' ? VAPOR.panel : '#FFFFFF', borderTopWidth: 3, borderTopColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK, boxShadow: 'none' }
+                : null,
               style,
             ]}
             className={cn('absolute inset-x-0 bottom-0 max-h-[88%] rounded-t-2xl border-t', className)}
@@ -377,7 +383,11 @@ function SheetBody({
             <Animated.View style={[{ flexShrink: 1 }, keyboardCapStyle]}>
               {showHandle && (
                 <View className={cn('items-center py-3', handleClassName)}>
-                  <View className={cn('h-1.5 w-12 rounded-full bg-foreground/20', handleIndicatorClassName)} />
+                  <View
+                    className={cn('h-1.5 w-12 rounded-full bg-foreground/20', handleIndicatorClassName)}
+                    // Pop: the grabber is a small sticker.
+                    style={material.pop ? { height: 9, width: 44, borderWidth: 2, borderColor: material.scheme === 'dark' ? VAPOR.sub : POP_INK, backgroundColor: material.scheme === 'dark' ? VAPOR.cyan : '#FFFFFF' } : undefined}
+                  />
                 </View>
               )}
               <View style={{ flexShrink: 1, paddingBottom: insets.bottom }}>

@@ -10,9 +10,9 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { PopOnBlockContext } from '../theme/pop-ink';
 import { VAPOR } from '@homeup/core';
 
-// Pop: room inside the pill so text never touches the outline, and a drop
-// small enough to stay inside the row's padding.
-const POP_FIELD: TextStyle = { paddingHorizontal: 14, minHeight: 40, boxShadow: '3px 4px 0px 0px #161616' };
+// Pop: room inside the pill so text never touches the outline; flat (a
+// shadow means press, audit pick Dec 5).
+const POP_FIELD: TextStyle = { paddingHorizontal: 14, minHeight: 40 };
 
 const INK_TEXT: TextStyle = { color: VAPOR.ink };
 
