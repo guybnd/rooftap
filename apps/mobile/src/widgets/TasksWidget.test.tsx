@@ -25,7 +25,7 @@ vi.mock('react-native-android-widget', async () => ({
 
 import { buildWidgetTree } from '../../../../node_modules/react-native-android-widget/src/api/build-widget-tree';
 import { tasksWidgetRepresentation } from './TasksWidget';
-import { POP_WIDGET_HEADING_FONT, weatherGlyph } from './PopWidget';
+import { POP_WIDGET_HEADING_FONT, budgetChipText, weatherGlyph } from './PopWidget';
 
 const today = new Date().toISOString().slice(0, 10);
 const row = (over: Partial<WidgetTaskSnapshotItem>): WidgetTaskSnapshotItem =>
@@ -154,6 +154,13 @@ describe('the Pop widget', () => {
 
   it('leaves the other themes on the Hearth widget', () => {
     expect(trees('ember:auto').light).not.toContain(POP_WIDGET_HEADING_FONT);
+  });
+
+  it('keeps the budget chip short enough for one line', () => {
+    const b = (spent: number, total: number) => ({ spentCents: spent * 100, budgetCents: total * 100, tone: 'success' as const, currencySymbol: '$' });
+    expect(budgetChipText(b(806, 9000))).toBe('$806 of $9,000');
+    expect(budgetChipText(b(3781, 4200))).toBe('$419 left');
+    expect(budgetChipText(b(4500, 4200))).toBe('$300 over');
   });
 
   it('picks a weather icon for each condition', () => {

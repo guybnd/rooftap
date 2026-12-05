@@ -571,14 +571,25 @@ function SpaceChip(props: {
     <Sticker fill={fill} shadow={stickerShadow(fill, palette)} outline={palette.ink} radius={18} padding={{ h: 10, v: 6 }} marginRight={8} clickUri={uri}>
       <SvgWidget svg={glyphSvg(glyph, POP_INK, 16)} style={{ width: 16, height: 16 }} />
       <TextWidget text={text} maxLines={1} truncate="END" style={{ fontSize: 13, fontWeight: '700', color: POP_INK, marginLeft: 6 }} />
-      {/* The bar only when the amounts are short, so the chip stays on one line at 3 columns. */}
-      {meter !== undefined && text.length <= 14 && (
+      {meter !== undefined && (
         <FlexWidget style={{ height: 9, width: 34, borderRadius: 5, borderWidth: 2, borderColor: POP_INK, marginLeft: 7 }}>
           <FlexWidget style={{ height: 5, width: Math.max(2, Math.round(meter * 30)), backgroundColor: POP_INK }} />
         </FlexWidget>
       )}
     </Sticker>
   );
+}
+
+/**
+ * The budget chip's words. "$806 of $9,000" when it is short; long amounts
+ * (which cut off on a 3-column widget) say what is left instead, and the
+ * bar still shows how much is spent.
+ */
+export function budgetChipText(budget: NonNullable<WidgetSummary['budget']>): string {
+  const full = `${money(budget.spentCents, budget.currencySymbol)} of ${money(budget.budgetCents, budget.currencySymbol)}`;
+  if (full.length <= 14) return full;
+  const left = budget.budgetCents - budget.spentCents;
+  return left >= 0 ? `${money(left, budget.currencySymbol)} left` : `${money(-left, budget.currencySymbol)} over`;
 }
 
 export function PopTasksWidget(props: TasksWidgetProps & { night: boolean }) {
@@ -654,7 +665,7 @@ export function PopTasksWidget(props: TasksWidgetProps & { night: boolean }) {
               {budget && (
                 <SpaceChip
                   glyph="wallet"
-                  text={`${money(budget.spentCents, budget.currencySymbol)} of ${money(budget.budgetCents, budget.currencySymbol)}`}
+                  text={budgetChipText(budget)}
                   fill={palette.budget}
                   uri={OPEN_COSTS_URI}
                   palette={palette}
