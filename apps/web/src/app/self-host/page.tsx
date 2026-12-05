@@ -8,7 +8,7 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: "Self-host · Rooftap",
   description: DESCRIPTION,
-  openGraph: { type: "website", siteName: "Rooftap", title: "Self-host Rooftap", description: DESCRIPTION, images: [{ url: "/landing/og.png", width: 1200, height: 630 }] },
+  openGraph: { type: "website", siteName: "Rooftap", title: "Self-host Rooftap", description: DESCRIPTION, images: [{ url: "/landing/og-pop.png", width: 1200, height: 630 }] },
 };
 
 export default function SelfHost() {

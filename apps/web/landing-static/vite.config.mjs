@@ -4,7 +4,7 @@
 // Set VITE_SIGN_IN_URL to the hosted app's /login to show the Sign in buttons,
 // and VITE_SITE_URL to the site's address (with a trailing slash) for the
 // canonical and link-preview tags. The build prerenders every page
-// (entry-server.tsx, prerender.mjs). public/landing/og.png is the preview image.
+// (entry-server.tsx, prerender.mjs). public/landing/og-pop.png is the preview image. Chat apps cache it by URL, so a new picture gets a new file name.
 import { copyFileSync, cpSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/postcss";

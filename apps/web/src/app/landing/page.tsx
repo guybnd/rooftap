@@ -15,9 +15,9 @@ export const metadata: Metadata = {
     siteName: "Rooftap",
     title: "Rooftap · Everything under one roof",
     description: DESCRIPTION,
-    images: [{ url: "/landing/og.png", width: 1200, height: 630, alt: "Rooftap: Your home, your server. The Home and Groceries screens of the app." }],
+    images: [{ url: "/landing/og-pop.png", width: 1200, height: 630, alt: "Rooftap: Everything under one roof. The Home screen of the app." }],
   },
-  twitter: { card: "summary_large_image", title: "Rooftap · Everything under one roof", description: DESCRIPTION, images: ["/landing/og.png"] },
+  twitter: { card: "summary_large_image", title: "Rooftap · Everything under one roof", description: DESCRIPTION, images: ["/landing/og-pop.png"] },
 };
 
 export default function Landing() {
