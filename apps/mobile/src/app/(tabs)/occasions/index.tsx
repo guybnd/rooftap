@@ -4,13 +4,12 @@
 // the wishlists. A gift kept from someone never reaches their device (the
 // database drops it), so on their own day a member sees only their wishlist.
 // Web twin: apps/web/src/app/occasions/page.tsx.
-import { HelperButton } from '@/components/helper-button';
 import * as React from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronDown, Gift, LayoutDashboard, Plus, WifiOff } from 'lucide-react-native';
 import {
-  Button,
+  AddButton,
   EmptyState,
   HeroLede,
   LeadingTile,
@@ -163,16 +162,12 @@ export default function OccasionsScreen() {
                 <Text className="text-xs text-muted-foreground">Offline</Text>
               </View>
             )}
-            <HelperButton module="occasions" />
             {!empty && (
               <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-9 items-center justify-center rounded-full">
                 <LayoutDashboard size={18} className="text-muted-foreground" />
               </Pressable>
             )}
-            <Button size="sm" onPress={() => occasionSheet.show({ id: null })}>
-              <Plus size={14} className="text-primary-foreground" />
-              <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-            </Button>
+            <AddButton onPress={() => occasionSheet.show({ id: null })} accessibilityLabel="Add an occasion" />
           </View>
         </View>
         <HeroLede value={lede.value} label={lede.label} caption={lede.caption} />

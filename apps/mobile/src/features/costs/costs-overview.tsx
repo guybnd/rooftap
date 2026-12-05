@@ -12,9 +12,8 @@
 // Web twin: apps/web/src/app/costs/costs-overview.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { HelperButton } from '@/components/helper-button';
 import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List, type LucideIcon } from 'lucide-react-native';
-import { BottomSheet, Cheer, CheerGlow, SwipeActions, Text, cn, haptics, toast } from '@homeup/ui';
+import { AddButton, BottomSheet, Cheer, CheerGlow, SwipeActions, Text, cn, haptics, toast } from '@homeup/ui';
 import {
   CADENCE_LABEL,
   bankDayLabel,
@@ -72,6 +71,7 @@ import { ChangeChip, CostKpiGrid } from './cost-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { ToSortCard } from './to-sort-card';
 import { useOpenRoute } from '@/lib/tab-routes';
+import { useHelperEntry } from '@/components/helper-button';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const LABEL = 'text-micro-label uppercase text-muted-foreground';
@@ -133,6 +133,8 @@ export function CostsOverview(props: CostsOverviewProps) {
   const [rowSheet, setRowSheet] = React.useState<CostRowSheetState | null>(null);
   const [pick, setPick] = React.useState<CategoryPick | null>(null);
   const [moreOpen, setMoreOpen] = React.useState(false);
+  // The Money helper lives in More, with its count (no badge in the head).
+  const helper = useHelperEntry('costs');
   const [panelsOpen, setPanelsOpen] = React.useState(false);
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
@@ -253,15 +255,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         ) : (
           <Text className={cn(LABEL, 'flex-1')}>Costs</Text>
         )}
-        <HelperButton module="costs" />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add a cost"
-          onPress={() => onAdd()}
-          className="h-10 w-10 items-center justify-center rounded-full"
-        >
-          <Plus size={20} className="text-primary" />
-        </Pressable>
+        <AddButton onPress={() => onAdd()} accessibilityLabel="Add a cost" />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="More"
@@ -415,7 +409,10 @@ export function CostsOverview(props: CostsOverviewProps) {
             {props.canSummarise ? (
               <MenuRow Icon={Sparkles} label={`Summarise ${name}`} divided={!!onOpenPayments} onPress={() => { setMoreOpen(false); ask(costsSummaryAsk(name)); }} />
             ) : null}
-            <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise} onPress={() => { setMoreOpen(false); ask(`Help me make sense of my costs in ${name}.`); }} />
+            {helper ? (
+              <MenuRow Icon={MessageSquare} label={helper.label} value={helper.detail ?? undefined} divided={!!onOpenPayments || !!props.canSummarise} onPress={() => { setMoreOpen(false); helper.open(); }} />
+            ) : null}
+            <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise || !!helper} onPress={() => { setMoreOpen(false); ask(`Help me make sense of my costs in ${name}.`); }} />
             <MenuRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." divided onPress={() => { setMoreOpen(false); setPanelsOpen(true); }} />
           </View>
           {onOpenSettings ? (

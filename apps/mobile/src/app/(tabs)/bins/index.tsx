@@ -47,7 +47,6 @@ import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { BinLidMark, BinLids } from '@/features/bins/bin-lids';
 import { BinSetupSheet } from '@/features/bins/setup-sheet';
-import { FirstSteps } from '@/components/first-steps';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -118,15 +117,15 @@ export default function BinsScreen() {
             )}
           </View>
         </View>
-        <HeroLede value={lede.value} label={collection ? 'next collection' : undefined} caption={lede.caption} />
+        {/* Empty: one heading, one line, one button, no Hero saying it first. */}
+        {streams.length > 0 && <HeroLede value={lede.value} label={collection ? 'next collection' : undefined} caption={lede.caption} />}
 
         {streams.length === 0 ? (
-          <EmptyState
-            icon={Trash2}
-            title="No bin days yet"
-            description="Tell Rooftap which bins go out on which day, or let it read your council's calendar. You get a nudge the night before."
-          >
-            <FirstSteps moduleId="bins" add={{ label: 'Set up bin night', onPress: openSetup, icon: Pencil }} />
+          <EmptyState icon={Trash2} title="No bin days yet" description="Get a nudge the night before each collection.">
+            <Button onPress={openSetup}>
+              <Pencil size={16} className="text-primary-foreground" />
+              <Text className="text-sm font-medium text-primary-foreground">Set up bin night</Text>
+            </Button>
           </EmptyState>
         ) : (
           <>

@@ -37,7 +37,7 @@ function Panel({ title, aside, children, className }: { title: string; aside?: R
 }
 
 
-/** Five headline numbers: per month, price change, worst-case excess, cover, what quotes would save. */
+/** Up to five headline numbers (a tile with nothing yet is left out): per month, price change, worst-case excess, cover, what quotes would save. */
 export function KpiStrip({ api, map }: { api: InsuranceApi; map: CoverMap }) {
   const { perMonth, priceChange, excess, excessPolicies, couldSave, cheaperQuotes } = api.kpis;
   const [month, ...otherMonth] = perMonth;
@@ -47,20 +47,26 @@ export function KpiStrip({ api, map }: { api: InsuranceApi; map: CoverMap }) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       <StatTile label="Per month" value={month ? formatMoneyIn(month.cents, month.currency) : 'None'} sub={moneyList(otherMonth)} caption="on average" />
-      <StatTile
+      {priceChange && (
+        <StatTile
         label="Price change"
         value={priceChange ? percentLabel(priceChange.percent) : 'None yet'}
         tone={priceChange && priceChange.percent > 0 ? 'up' : priceChange && priceChange.percent < 0 ? 'down' : undefined}
         caption={priceChange ? `from ${priceChange.letters === 1 ? '1 renewal letter' : `${priceChange.letters} renewal letters`}` : 'add the price from a renewal letter'}
       />
-      <StatTile label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : 'add excesses to see it'} />
-      <StatTile
+      )}
+      {ex && (
+        <StatTile label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : 'add excesses to see it'} />
+      )}
+      {save && (
+        <StatTile
         label="Could save"
         value={save ? formatMoneyIn(save.cents, save.currency) : 'None yet'}
         sub={save ? (otherSave.length ? `/yr · ${moneyList(otherSave)}` : '/yr') : null}
         tone={save ? 'down' : undefined}
         caption={cheaperQuotes ? `${cheaperQuotes === 1 ? '1 cheaper quote' : `${cheaperQuotes} cheaper quotes`}` : 'log quotes when you compare'}
       />
+      )}
       <StatTile label="Cover" value={cover.value} caption={cover.caption} className="col-span-2 md:col-span-1">
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={map.total} aria-valuenow={map.filled} aria-label="Cover filled">
           <div className="h-full rounded-full bg-foreground" style={{ width: `${map.total ? (map.filled / map.total) * 100 : 0}%` }} />

@@ -19,10 +19,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { use$ } from '@legendapp/state/react';
 import { useRouter, type Href } from 'expo-router';
-import { Plus, ListChecks } from 'lucide-react-native';
+import { ListChecks } from 'lucide-react-native';
 import {
+  AddButton,
   Text,
-  Button,
   EmptyState,
   HeroLede,
   ScreenBackground,
@@ -145,10 +145,7 @@ export default function ChecklistsSectionScreen() {
           section screen head). Rows never restate it. */}
       <View className="flex-row items-center justify-between gap-3">
         <Text className="text-micro-label uppercase text-muted-foreground">Checklists</Text>
-        <Button size="sm" onPress={() => router.push('/checklists/new' as Href)}>
-          <Plus size={14} className="text-primary-foreground" />
-          <Text className="text-sm font-medium text-primary-foreground">New</Text>
-        </Button>
+        <AddButton onPress={() => router.push('/checklists/new' as Href)} accessibilityLabel="New checklist" />
       </View>
       <HeroLede
         value={active.length}

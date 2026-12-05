@@ -507,3 +507,15 @@ export function createWriteGate<T>(
     },
   };
 }
+
+/**
+ * The source word a row shows next to its icon, or null when the word only
+ * repeats what the leading icon already says ("Task", "Reminder", "Event").
+ * A checklist, Home care, a place or a calendar name still tells you something.
+ */
+const ICON_REPEATS = new Set(['Task', 'Reminder', 'Event']);
+export function rowSourceLabel(item: Pick<HeroItem, 'sourceLabel'>): string | null {
+  const label = item.sourceLabel?.trim();
+  if (!label || ICON_REPEATS.has(label)) return null;
+  return label;
+}

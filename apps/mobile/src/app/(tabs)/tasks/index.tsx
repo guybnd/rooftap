@@ -29,7 +29,6 @@
 // measure()'s page-relative delta into a content-relative scroll target, a
 // non-issue once the target is addressed by flattened-data index instead of a
 // live-measured ref.
-import { HelperButton } from '@/components/helper-button';
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
@@ -125,6 +124,7 @@ import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
 import { DropIn, flattenGroups, groupFrameClass, rowSpacingClassName, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
+import { useHelperEntry } from '@/components/helper-button';
 
 // FLUX-193 parity: the move-in countdown is one-time info once you've moved
 // in — dismissible, persisted per move-in date (a new date re-shows it).
@@ -250,7 +250,6 @@ function TasksListHeader({
               <Search size={16} className={searchOpen || search ? 'text-primary' : 'text-muted-foreground'} />
             </Pressable>
           )}
-          <HelperButton module="household" />
           {/* Overflow — occasional actions (refresh, generate) live here, not the primary row */}
           <Pressable
             onPress={onOpenActionSheet}
@@ -464,6 +463,8 @@ export default function TasksSectionScreen() {
     router.setParams({ add: undefined });
   }, [addRequested, router]);
   const [actionSheetOpen, setActionSheetOpen] = React.useState(false);
+  // The Tasks helper lives in More, with its count (no badge in the head).
+  const helper = useHelperEntry('household');
   const settings = useModuleSettingsSheet('household');
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [isSyncingDates, setIsSyncingDates] = React.useState(false);
@@ -943,6 +944,7 @@ export default function TasksSectionScreen() {
         isGenerating={isGenerating}
         movingActive={movingActive}
         settings={settings.available ? settings : null}
+        helper={helper}
       />
       {settings.sheet}
     </ScreenBackground>

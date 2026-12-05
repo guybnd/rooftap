@@ -79,7 +79,6 @@ export function CostsViewSwitch({ value, onChange }: { value: CostsView; onChang
           { value: 'plan', label: 'Plan' },
           { value: 'money', label: 'Money' },
         ]}
-        tone="accent"
       />
       {/* Household (joint, shared) or Mine (personal accounts) for the Up card and Money. */}
       {scope ? (

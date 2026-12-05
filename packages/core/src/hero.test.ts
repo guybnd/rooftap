@@ -7,6 +7,7 @@ import {
   createWriteGate,
   HERO_MODULE_FEATURES,
   isHeroModuleAvailable,
+  rowSourceLabel,
   type HeroItem,
 } from "./hero";
 import { ALL_MODULE_IDS, type ModuleId } from "./modules";
@@ -587,5 +588,20 @@ describe('buildHeroItems: household events', () => {
     const mine = ev('m', new Date(2026, 9, 19, 9, 0), { private: true, created_by: 'me' });
     const theirs = ev('t', new Date(2026, 9, 19, 9, 0), { private: true, created_by: 'them' });
     expect(buildHeroItems({ ...base, groupEvents: [mine, theirs], viewerId: 'me' }).map((i) => i.id)).toEqual(['m']);
+  });
+});
+
+describe("rowSourceLabel", () => {
+  it("drops a word the row's icon already says", () => {
+    expect(rowSourceLabel({ sourceLabel: "Task" })).toBeNull();
+    expect(rowSourceLabel({ sourceLabel: "Reminder" })).toBeNull();
+    expect(rowSourceLabel({ sourceLabel: "Event" })).toBeNull();
+    expect(rowSourceLabel({ sourceLabel: "" })).toBeNull();
+  });
+
+  it("keeps a source that adds something", () => {
+    expect(rowSourceLabel({ sourceLabel: "Checklist" })).toBe("Checklist");
+    expect(rowSourceLabel({ sourceLabel: "Lighthouse Bar" })).toBe("Lighthouse Bar");
+    expect(rowSourceLabel({ sourceLabel: "Home care" })).toBe("Home care");
   });
 });

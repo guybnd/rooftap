@@ -40,6 +40,6 @@ export default defineConfig({
     outDir: here("./dist"),
     emptyOutDir: true,
     assetsDir: "assets",
-    rollupOptions: { input: { index: here("./index.html"), "self-host": here("./self-host.html"), privacy: here("./privacy.html") } },
+    rollupOptions: { input: { index: here("./index.html"), "self-host": here("./self-host.html"), tiles: here("./tiles.html"), privacy: here("./privacy.html") } },
   },
 });

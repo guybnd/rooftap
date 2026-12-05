@@ -94,6 +94,7 @@ import { useEventForecast } from "@/lib/use-event-forecast";
 import { useLegTravel } from "@/lib/use-event-travel";
 import { calendarApi } from "@/lib/calendar-client";
 import { useRows } from '@homeup/core';
+import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 
 // Full 24h grid — was 7am-9pm, which silently dropped events starting outside
 // that window from the Day/Week grid entirely (FLUX-1562).
@@ -833,6 +834,9 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
     calendarDayCount(day, { appointments, groupEvents, calendarEvents: calendarConnected ? calendarEvents : [] });
   const todayCount = countForDay(new Date());
   const mobileDayCount = countForDay(mobileDay);
+  // The how-to-add line shows on a first visit or an empty week, not every time.
+  const firstVisit = useFirstUseHint('calendar-add');
+  const showAddHint = firstVisit || days.every((d) => countForDay(d) === 0);
 
   // All-day items for a day: Google all-day events, all-day group events, and
   // the later days of a multi-day event (its timed block stays on its start
@@ -1114,11 +1118,13 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
         <div>
           <HeroLede value={mobileDayCount} label={heroDayLabel(mobileDay)} className="md:hidden" />
           <HeroLede value={todayCount} label="on today" className="hidden md:flex" />
+          {showAddHint && (
           <p className="text-muted-foreground text-sm mt-1 hidden md:block">
             <span className="pointer-fine:hidden">Long-press</span>
             <span className="hidden pointer-fine:inline">Double-click or right-click</span>
             {" "}a time slot to add {calendarAddPhrase({ tasks: showTasks, viewings: showViewings })}
           </p>
+          )}
         </div>
         {/* Desktop: week navigation */}
         <div className="hidden md:flex items-center gap-1 bg-muted/50 p-1 rounded-xl">

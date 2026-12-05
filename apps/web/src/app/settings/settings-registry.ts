@@ -55,16 +55,18 @@ export interface SettingsTab {
 // HOUP-616: Settings opens on these tabs (ids and labels in core
 // settings-layout.ts). The phone lists the same panels per tab in
 // apps/mobile/src/features/settings/settings-registry.ts.
+// Bot API key and MCP server sit with the other links (Linked), not with
+// Appearance under You (cynical review, Dec 5).
 const TAB_PANELS: Record<SettingsTabId, Pick<SettingsTab, "fold" | "panels">> = {
   you: {
     fold: true,
-    panels: [AppearanceSettings, NotificationsSettings, NotificationKinds, NavigationSettings, SectionPreferences, PatSettings, McpSettings],
+    panels: [AppearanceSettings, NotificationsSettings, NotificationKinds, NavigationSettings, SectionPreferences],
   },
   house: { fold: false, panels: [GroupManager, UsersManager, HomeProfileSettings] },
   tiles: { fold: false, panels: [ModulesSettings] },
   connected: {
     fold: true,
-    panels: [...CONNECTORS.map((c) => CONNECTOR_PANELS[c.panel]), HouseholdAiKeys, AiProvidersSettings, ApiKeysSettings, FeedbackInbox],
+    panels: [...CONNECTORS.map((c) => CONNECTOR_PANELS[c.panel]), HouseholdAiKeys, AiProvidersSettings, ApiKeysSettings, PatSettings, McpSettings, FeedbackInbox],
   },
   about: { fold: false, panels: [VersionSettings, WhatsNewHistory, CrashReportsSettings, DeleteAccountSettings] },
 };

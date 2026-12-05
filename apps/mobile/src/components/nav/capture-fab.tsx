@@ -5,7 +5,7 @@
 // swipe up from it, or hold it and the slide's zipper ramps up under the
 // thumb into the pop that opens the chat. With module helpers on (`choices`),
 // the hold grows a short list of chats instead (core holdChoices): the helper
-// for this screen first, Ask Rooftap next to the +; slide up to one and let
+// for this screen next to the + (Ask Rooftap above it); slide up to one and let
 // go. Web twin: MobileCaptureFab.
 import * as React from 'react';
 import { View } from 'react-native';
@@ -240,7 +240,7 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
 /**
  * The hold's list of chats, rising above the +: the row under the finger is
  * filled and wears the Rooftap spectrum, so it is plain which one letting go
- * opens. Ask Rooftap sits next to the +.
+ * opens. This screen's helper, or Ask Rooftap, sits next to the +.
  */
 function HoldChoices({ choices, pick }: { choices: ChatChoice[]; pick: number }) {
   const { cardShadow } = useThemeMaterial();

@@ -147,6 +147,10 @@ export function ApartmentCard({ apartment, agent, agents: linkedAgents, commentC
 
   const [archiving, setArchiving] = useState(false);
   const [commentOpen, setCommentOpen] = useState(false);
+  // Ten empty stars on every unscored card were noise: the stars show once a
+  // place has a score, or when you choose to rate it.
+  const [rateOpen, setRateOpen] = useState(false);
+  const scored = (apartment.preliminaryScores?.length ?? 0) > 0;
   const [commentText, setCommentText] = useState("");
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const commentInputRef = useRef<HTMLInputElement>(null);
@@ -478,7 +482,13 @@ export function ApartmentCard({ apartment, agent, agents: linkedAgents, commentC
           {/* Footer: your rating, triage + viewing state, then actions */}
           <div className="px-4 pb-3 pt-0 space-y-2">
             <div className="border-t border-border/40 pt-2.5" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-              <PreliminaryScoreInput apartmentId={apartment.id} scores={apartment.preliminaryScores ?? []} />
+              {scored || rateOpen ? (
+                <PreliminaryScoreInput apartmentId={apartment.id} scores={apartment.preliminaryScores ?? []} />
+              ) : (
+                <button type="button" onClick={() => setRateOpen(true)} className="text-xs font-medium text-muted-foreground hover:text-foreground">
+                  Rate it
+                </button>
+              )}
             </div>
             {commentOpen && (
               <form

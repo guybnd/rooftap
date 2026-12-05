@@ -20,6 +20,7 @@ import type { RibbonHour } from '@homeup/core';
 import { SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { iconAndLabelForCode, type WeatherData } from './use-weather';
+import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 
 /** Whether the day ribbon is open on this device. Starts collapsed. */
 export function useSkyRibbonOpen(): [boolean, () => void] {
@@ -272,6 +273,8 @@ function HourReadout({ hour }: { hour: RibbonHour }) {
 }
 
 function RibbonKey({ rain }: { rain: boolean }) {
+  // The "point at an hour" line shows on a first look only (no standing instructions).
+  const showHint = useFirstUseHint('sky-hours');
   return (
     <>
       <span aria-hidden className="h-0.5 w-3 rounded-full bg-foreground/55" />
@@ -282,8 +285,12 @@ function RibbonKey({ rain }: { rain: boolean }) {
           <span className="font-sans">Chance of rain</span>
         </>
       )}
-      <span className="ml-auto font-sans pointer-coarse:hidden">Point at an hour for details</span>
-      <span className="ml-auto hidden font-sans pointer-coarse:inline">Tap an hour for details</span>
+      {showHint && (
+        <>
+          <span className="ml-auto font-sans pointer-coarse:hidden">Point at an hour for details</span>
+          <span className="ml-auto hidden font-sans pointer-coarse:inline">Tap an hour for details</span>
+        </>
+      )}
     </>
   );
 }

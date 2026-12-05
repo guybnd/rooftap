@@ -48,6 +48,7 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/join/") ||
     request.nextUrl.pathname.startsWith("/api/invite/account") ||
     request.nextUrl.pathname === "/self-host" ||
+    request.nextUrl.pathname === "/tiles" ||
     request.nextUrl.pathname.startsWith("/api/auth/bypass") ||
     request.nextUrl.pathname.startsWith("/api/setup/status") ||
     request.nextUrl.pathname.startsWith("/api/setup/first-user") ||

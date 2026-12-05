@@ -13,7 +13,6 @@
 // surfaced via a small resume strip; Discard soft-deletes the draft + photo.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HelperButton } from '@/components/helper-button';
 import { toast } from 'sonner';
 import { Plus, ChefHat, Camera, ImagePlus, Loader2 } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
@@ -351,7 +350,6 @@ export default function RecipesPage() {
         />
         <div className="flex flex-wrap items-center gap-1.5">
           {!isOnline && <OfflineHint />}
-          <HelperButton module="recipes" />
           <button
             type="button"
             onClick={() => cameraInputRef.current?.click()}

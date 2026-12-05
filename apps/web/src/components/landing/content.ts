@@ -262,7 +262,7 @@ export const ASSISTANT_FACTS: ReadonlyArray<[string, string]> = [
 export const HOUSEHOLD_FAQ: ReadonlyArray<[question: string, answer: string]> = [
   ["What does it cost?", "Nothing while Rooftap is in beta. Paid plans come later."],
   ["Who sees what we add?", "The people in your household. You can keep some things to yourself."],
-  ["How does my partner join?", "They make an account. Then you invite them by email from Settings."],
+  ["How does my partner join?", "Send them an invite link from Settings, or let them scan the QR code. They join your household in one tap."],
   ["Which phones?", "A native Android app, and the web app on any phone or computer. On an iPhone, open the web app in Safari, tap Share, then Add to Home Screen. It then opens like an app and sends notifications (iOS 16.4 or later)."],
   ["Does it work offline?", "The Android app reads without a connection and syncs your changes when it is back online."],
   ["Do I need a Google account?", "No. Google sign-in and Google Calendar sync are optional."],

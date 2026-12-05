@@ -1,7 +1,7 @@
 "use client";
 
 import { CameraScreen, ChatScreen, HomeScreen, LockScreen, type ChatLine } from "./cards";
-import type { Feature, Mark, PlayEvent, Screen, Slot, Spot, Story, Target } from "./story-player";
+import type { Feature, Mark, PlayEvent, Screen, Slot, Spot, Step, Story, Target } from "./story-player";
 
 // The stories, one module each, told on the module's real screens. Every
 // link between modules named here exists in the app (packages/core
@@ -27,7 +27,7 @@ export const HOME_STORY: Story = {
   label: "The Home screen: the day's count, the weather, the next item, and the Upcoming feed that every tile fills",
   steps: [
     {
-      title: "Full-featured dashboard",
+      title: "The day on one screen",
       features: [
         point("Today count.", "Tasks left today, for you and for the household, with a meter.", at("a", m("home", "count"))),
         point("Weather.", "Current conditions from Open-Meteo, the hour the rain starts, and a tip.", at("a", m("home", "weather"))),
@@ -101,7 +101,7 @@ export const GROCERIES_STORY: Story = {
   label: "Groceries: aisles or one list, a swipe to get an item, shelf life, the rewards card, and the trip that lands in Costs",
   steps: [
     {
-      title: "Intuitive UI",
+      title: "Your aisles, in your store's order",
       features: [
         play("Aisle sort.", "Items group by aisle, in the order you set for your store. One list shows every item in one list.", [
           { at: 300, tap: m("groceries-aisles", "oneList") },
@@ -123,7 +123,7 @@ export const GROCERIES_STORY: Story = {
       a: "groceries-aisles",
     },
     {
-      title: "Smart grocery recommendations",
+      title: "It notices what is running low",
       features: [
         play("Shelf life.", "Each item learns how long it lasts in your house from its buy and got dates. The meter shows the days left.", [
           { at: 200, highlight: at("a", m("groceries-aisles", "onions"), true) },
@@ -140,7 +140,7 @@ export const GROCERIES_STORY: Story = {
       a: "groceries-aisles",
     },
     {
-      title: "End-to-end groceries flow",
+      title: "From the list to the till",
       features: [
         fact("Running total.", "The items in the trolley and their sum, while you shop."),
         play("Rewards cards.", "Any barcode or QR code, for the household or just you. One tap at the checkout.", [
@@ -152,7 +152,7 @@ export const GROCERIES_STORY: Story = {
       a: "groceries-shopping",
     },
     {
-      title: "One-tap cost logging",
+      title: "The trip lands in Costs",
       features: [
         play("Done.", "Done confirms the total and the receipt, and writes the trip to Costs as one line with its total and date.", [
           { at: 300, tap: m("groceries-shopping", "done") },
@@ -177,7 +177,7 @@ export const CALENDAR_STORY: Story = {
   label: "Calendar: dated tasks and checklists in the agenda, an event from a link, and the push that says when to leave",
   steps: [
     {
-      title: "Centralized agenda",
+      title: "Every date in one agenda",
       features: [
         play("Dated tasks and checklists.", "A task or a checklist with a date is on the calendar. No second entry.", [
           { at: 200, highlight: at("a", m("calendar", "hosting")) },
@@ -194,7 +194,7 @@ export const CALENDAR_STORY: Story = {
       a: "calendar",
     },
     {
-      title: "Smart parsing for event tracking",
+      title: "Paste a link, get an event",
       features: [
         play("Fill from a link.", "Paste an event page, a ticket photo or an .ics file. Title, time, place and price are read into the form.", [
           { at: 300, tap: m("calendar-event", "fill") },
@@ -213,7 +213,7 @@ export const CALENDAR_STORY: Story = {
       b: "calendar-no-jazz",
     },
     {
-      title: "Smart calendar notifications",
+      title: "It tells you when to leave",
       features: [
         play("Leave-by push.", "Sent one hour before the computed leave time, from the travel time and the forecast at the venue.", [{ at: 400, pop: "b" }]),
         fact("Day-before reminder.", "Includes the forecast for the event."),
@@ -238,7 +238,7 @@ export const RECIPES_STORY: Story = {
   label: "Recipes: a cookbook page scanned into a recipe, its missing ingredients added to Groceries, a week of dinners, and cook mode with timers",
   steps: [
     {
-      title: "Easy recipe management",
+      title: "Scan a page, keep the recipe",
       features: [
         play("Can make now.", "A filter for the recipes whose ingredients are all in the house.", [
           { at: 200, highlight: at("b", m("recipes", "canMake")) },
@@ -259,7 +259,7 @@ export const RECIPES_STORY: Story = {
       b: "recipes",
     },
     {
-      title: "Convert recipes to groceries",
+      title: "Missing ingredients go on the list",
       features: [
         play("Add missing.", "One tap puts the 2 missing ingredients on the grocery list.", [
           { at: 300, tap: m("recipe-lasagne", "addMissing") },
@@ -332,7 +332,7 @@ export const MCP_STORY: Story = {
   label: "AI assistants over MCP: a chat that reads the groceries, and a sensor battery that becomes a grocery item and a to-do",
   steps: [
     {
-      title: "Two-way MCP for your agents",
+      title: "Your own AI reads and writes over MCP",
       features: [
         play("Reads your data.", "Rooftap exposes its tiles as MCP tools. The assistant called get_grocery_items and answered from the real list and the recipes.", [
           { at: 300, show: { a: chat(chat1, "The assistant is typing", true) } },
@@ -631,7 +631,7 @@ export const COSTS_STORY: Story = {
   label: "Costs: the month against a goal, a bar per month, Worth a look, the categories, and lines from other tiles",
   steps: [
     {
-      title: "Robust cost tracking",
+      title: "The month against your goal",
       features: [
         point("Spent and goal.", "$3,056 of a $4,200 goal this month.", at("a", m("costs", "spent"))),
         point("On track.", "Under goal so far, and where the month ends with what is still to come.", at("a", m("costs", "status"))),
@@ -652,7 +652,7 @@ export const DOCUMENTS_STORY: Story = {
   label: "Documents: a warranty that adds a dated reminder, and a contract that is a cost and a reminder",
   steps: [
     {
-      title: "Smart document storage",
+      title: "A warranty reminds you before it ends",
       features: [
         play("Typed forms.", "Warranty, insurance, vehicle and lease, each with its own fields and dates.", [
           { at: 200, highlight: at("a", m("documents", "warranty"), true) },
@@ -699,7 +699,7 @@ export const CHECKLISTS_STORY: Story = {
   label: "Checklists: a dated list that becomes a to-do in Tasks, and a shopping list that logs its items in Costs",
   steps: [
     {
-      title: "Modular checklists: costs or to-dos",
+      title: "A dated list becomes a to-do",
       features: [
         play("Date on dashboard.", "A dated checklist is a task in Tasks that day, on the calendar and in Upcoming.", [
           { at: 300, tap: m("checklist-hosting", "date") },
@@ -715,7 +715,7 @@ export const CHECKLISTS_STORY: Story = {
       b: "tasks-plain",
     },
     {
-      title: "Cost-incurring checklists",
+      title: "A shopping list logs what it cost",
       features: [
         play("Log checked items in Costs.", "With the switch on, each ticked item writes a cost line with its price.", [
           { at: 200, highlight: at("a", m("checklist-hosting", "logCosts"), true) },
@@ -810,7 +810,7 @@ export const NATIVE_STORY: Story = {
   label: "The Android app: the Skylight widget on the home screen, the share sheet, notifications, offline reads and haptics",
   steps: [
     {
-      title: "Native app features",
+      title: "A widget, the share sheet and offline reads",
       features: [
         fact("Skylight widget.", "Upcoming by day on the Android home screen, with the day's count, the weather, and a tap to add."),
         fact("Share sheet.", "A link or a photo shared from any app goes to the tile you pick."),
@@ -826,3 +826,46 @@ export const NATIVE_STORY: Story = {
 
 /** Every module on one stage, a chip each: Home first, the Android app last. */
 export const STORIES: readonly Story[] = [HOME_STORY, CAPTURE_STORY, GROCERIES_STORY, CALENDAR_STORY, RECIPES_STORY, SHOPPER_STORY, OCCASIONS_STORY, REWARDS_STORY, ASSISTANT_STORY, MCP_STORY, COSTS_STORY, DOCUMENTS_STORY, CHECKLISTS_STORY, HOUSE_STORY, NATIVE_STORY];
+
+/**
+ * The household page's tiles: every story but the ones for people who run a
+ * server (MCP) or that only work in Australia today (Shopper's price sources).
+ * They play on the Tiles page.
+ */
+export const HOUSEHOLD_STORIES: readonly Story[] = STORIES.filter((s) => s !== MCP_STORY && s !== SHOPPER_STORY);
+
+/** One step of a story, by its title (a chain reuses a tile's own step). */
+function stepOf(story: Story, title: string): Step {
+  const step = story.steps.find((st) => st.title === title);
+  if (!step) throw new Error(`No step "${title}" in ${story.id}`);
+  return step;
+}
+
+/**
+ * The front page's three chains (Guy's pick, Dec 5): one thing you do, and
+ * what it does in the other tiles, start to end. Each reuses the tiles' own
+ * steps, so the screens and marks stay the ones the shoot measured.
+ */
+export const CHAIN_STORIES: readonly Story[] = [
+  {
+    id: "chain-dinner",
+    room: "recipes",
+    name: "Dinner to list to budget",
+    label: "A planned dinner puts its missing ingredients on the grocery list, and the shopping trip lands in Costs",
+    steps: [stepOf(RECIPES_STORY, "Missing ingredients go on the list"), stepOf(GROCERIES_STORY, "The trip lands in Costs")],
+  },
+  {
+    id: "chain-warranty",
+    room: "documents",
+    name: "A warranty that reminds you",
+    label: "A warranty's expiry date becomes a reminder in Tasks, and a contract becomes a cost line",
+    steps: [stepOf(DOCUMENTS_STORY, "A warranty reminds you before it ends"), stepOf(DOCUMENTS_STORY, "Expiry dates and costs become reminders")],
+  },
+  {
+    id: "chain-birthday",
+    room: "occasions",
+    name: "A birthday kept secret",
+    label: "Gift plans for a birthday, kept from the person they are for, with the gift in the budget",
+    steps: [stepOf(OCCASIONS_STORY, "Keep it a surprise")],
+  },
+];

@@ -54,8 +54,9 @@ export function HeroLede({
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3", className)}>
         <h1 className="contents">
           <HeroValue value={value} className={cn("row-span-2 self-center", size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])} />
+          {/* A short label ("to buy") wraps to a second line before it is ever cut to "to…". */}
           {label != null && (
-            <span className={cn("col-start-2 truncate font-heading text-base font-semibold leading-tight text-muted-foreground", caption == null && "row-span-2")}>
+            <span className={cn("col-start-2 line-clamp-2 font-heading text-base font-semibold leading-tight text-muted-foreground", caption == null && "row-span-2")}>
               {label}
             </span>
           )}

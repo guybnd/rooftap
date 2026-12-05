@@ -11,7 +11,7 @@
 // (components/assistant-chat-popup.tsx): swipe up from it, or hold it and the
 // slide's zipper ramps up into the pop that opens the chat. With a module
 // helper on, the hold grows a short list of chats instead (core holdChoices):
-// the helper for this page first, then Ask Rooftap next to the +; slide up
+// the other helpers, Ask Rooftap, then this page's helper next to the +; slide up
 // to one and let go. A tap still opens the sheet.
 // Native twin: apps/mobile/src/components/nav/capture-fab.tsx.
 
@@ -240,7 +240,7 @@ const PICK_SPECTRUM = `linear-gradient(90deg, ${ROOFTAP_SPECTRUM.join(", ")})`;
 /**
  * The hold's list of chats, rising above the +: one row per chat, the one
  * under the finger filled and wearing the Rooftap spectrum, so it is plain
- * which one letting go opens. Ask Rooftap sits next to the +.
+ * which one letting go opens. This page's helper, or Ask Rooftap, sits next to the +.
  */
 function HoldChoices({ choices, pick, dock }: { choices: ChatChoice[]; pick: number; dock: boolean }) {
   return (

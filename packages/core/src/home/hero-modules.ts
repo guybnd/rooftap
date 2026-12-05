@@ -303,11 +303,16 @@ export interface HeroTip {
   glyph: HeroTipGlyph;
 }
 
-/** One tips-group module's line for this weather, or null when it has nothing to say. */
-export function heroTip(key: string, weather: WeatherData | null, now: Date): HeroTip | null {
+/**
+ * One tips-group module's line for this weather, or null when it has nothing to say.
+ * `skyShown`: the weather block is on screen. It already shows the temperature
+ * and the rain headline, so the weather tip would only say it again.
+ */
+export function heroTip(key: string, weather: WeatherData | null, now: Date, opts: { skyShown?: boolean } = {}): HeroTip | null {
   if (!weather) return null;
   switch (key) {
     case 'tipRain': {
+      if (opts.skyShown) return null;
       const rec = weatherRecommendation({
         weatherCode: weather.weatherCode,
         tempC: weather.tempC,
@@ -345,7 +350,7 @@ export function heroTips(
   for (const m of HERO_MODULES) {
     if (tips.length >= cap) break;
     if (m.group !== 'tips' || !isOn(m.key)) continue;
-    const tip = heroTip(m.key, weather, now);
+    const tip = heroTip(m.key, weather, now, { skyShown: isOn('weather') });
     if (tip) tips.push(tip);
   }
   return tips;

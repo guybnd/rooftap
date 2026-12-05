@@ -84,9 +84,10 @@ export function NewFolderButton({ onCreate }: { onCreate: (name: string) => void
 /** A section label over the folder grid or a files card: label + count (Hearth §6 group header). */
 export function DocumentsSectionLabel({ label, count }: { label: string; count: number }) {
   return (
-    <h2 className={cn('mb-2 flex items-baseline gap-2 px-1 text-muted-foreground', LABEL)}>
+    // The app's one group label: small capitals, as on Costs and Groceries (Guy kept them, Dec 5).
+    <h2 className="mb-2 flex items-baseline gap-2 px-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
       {label}
-      <span className="tabular-nums text-muted-foreground/60">{count}</span>
+      <span className="text-[11px] normal-case tracking-normal tabular-nums text-muted-foreground/60">{count}</span>
     </h2>
   );
 }

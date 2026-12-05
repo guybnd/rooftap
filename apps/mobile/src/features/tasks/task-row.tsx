@@ -62,6 +62,7 @@ import {
   daysBetweenISO,
   feedRowWhen,
   heroItemSectionId,
+  rowSourceLabel,
   parseReminderKey,
   todayISO,
   useAddChecklistToTask,
@@ -424,7 +425,10 @@ export function TaskRow({
               <Text className="text-caption text-muted-foreground">{repeatValueLabel(task)}</Text>
             </View>
           )}
-          <Text className={`text-caption font-medium ${PRIORITY_META[priority]}`}>{PRIORITY_LABEL[priority]}</Text>
+          {/* Medium is the default, so the row only names High or Low. */}
+          {priority !== 'medium' ? (
+            <Text className={`text-caption font-medium ${PRIORITY_META[priority]}`}>{PRIORITY_LABEL[priority]}</Text>
+          ) : null}
           {reminderOrigin ? (
             <Pressable onPress={() => router.push(reminderOrigin.route)} className="flex-row items-center gap-1">
               <ChevronRight size={11} className="text-muted-foreground" />
@@ -738,7 +742,7 @@ export function HeroTaskRow({
                   {when.kind === 'overdue' ? when.text : formatTime(when.time)}
                 </Text>
               )}
-              <Text className="text-caption text-muted-foreground">{item.sourceLabel}</Text>
+              {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
               {checklistsOn && item.completionLabel && (
                 <View className="flex-row items-center gap-1.5">
                   <Text className="text-data-fragment text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
@@ -749,7 +753,9 @@ export function HeroTaskRow({
                   )}
                 </View>
               )}
-              <Text className={cn('text-caption font-medium', PRIORITY_META[priority])}>{PRIORITY_LABEL[priority]}</Text>
+              {priority !== 'medium' ? (
+                <Text className={cn('text-caption font-medium', PRIORITY_META[priority])}>{PRIORITY_LABEL[priority]}</Text>
+              ) : null}
             </>
           )}
         </ListItemMeta>

@@ -204,7 +204,8 @@ describe("today's lines", () => {
 });
 
 describe('smart tips', () => {
-  const allOn = () => true;
+  // The weather block off, so the weather tip has something to add.
+  const allOn = (k: string) => k !== 'weather';
 
   it('shows the first two qualifying tips in registry order', () => {
     const w = weather({
@@ -247,9 +248,11 @@ describe('smart tips', () => {
   it('gives each tip its line and glyph', () => {
     expect(heroTip('tipRain', weather({ weatherCode: 61 }), NOON)).toEqual({
       key: 'tipRain',
-      text: 'Rain expected, bring an umbrella',
+      text: 'Rain today',
       glyph: 'rain',
     });
+    // The weather block already says it: no second weather line.
+    expect(heroTip('tipRain', weather({ weatherCode: 61 }), NOON, { skyShown: true })).toBeNull();
     expect(heroTip('tipUv', weather({ uvIndexMax: 9 }), NOON)).toEqual({ key: 'tipUv', text: 'UV is high, wear sunscreen', glyph: 'uv' });
     expect(heroTip('tipSunset', weather({ sunset: `${DATE}T19:42` }), NOON)).toEqual({
       key: 'tipSunset',

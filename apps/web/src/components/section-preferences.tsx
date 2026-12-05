@@ -68,7 +68,7 @@ export function SectionPreferences() {
   const hasChanged = selectedDefault !== settings.defaultSection;
 
   return (
-    <SettingsPanel icon={SlidersHorizontal} title="Section preferences">
+    <SettingsPanel icon={SlidersHorizontal} title="Tile preferences">
       <div className="space-y-1.5">
         <SettingsLabel id="default-section-label">Open on launch</SettingsLabel>
         {/* The app's own pick-one list (E3: selection = accent check), the

@@ -91,11 +91,16 @@ describe('getting in and out', () => {
   });
 
   it('puts the screen helper first and Ask Rooftap next to the + when holding', () => {
+    // On a helper's screen its helper sits next to the +: letting go opens it.
     const choices = holdChoices('/groceries', on);
-    expect(choices[0].label).toBe('Groceries helper');
-    expect(choices[choices.length - 1].label).toBe('Ask Rooftap');
+    expect(choices[choices.length - 1].label).toBe('Groceries helper');
+    expect(choices[choices.length - 2].label).toBe('Ask Rooftap');
     expect(choices).toHaveLength(MODULE_HELPERS.length + 1);
-    expect(holdChoices('/costs', on)[0].label).toBe('Money helper');
+    const costs = holdChoices('/costs', on);
+    expect(costs[costs.length - 1].label).toBe('Money helper');
+    // Off a helper's screen, Ask Rooftap stays next to the +.
+    const home = holdChoices('/', on);
+    expect(home[home.length - 1].label).toBe('Ask Rooftap');
     expect(holdChoiceAt(0, 2)).toBe(1);
     expect(holdChoiceAt(-HOLD_CHOICE_PX, 2)).toBe(0);
     expect(holdChoiceAt(-HOLD_CHOICE_PX * 5, 2)).toBe(0);

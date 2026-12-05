@@ -7,7 +7,6 @@
 // database drops it), so on their own day a member sees only their wishlist.
 // Native twin: apps/mobile/src/app/(tabs)/occasions/index.tsx.
 import { useCallback, useMemo, useState } from 'react';
-import { HelperButton } from '@/components/helper-button';
 import { ChevronDown, Gift, LayoutDashboard, Plus } from 'lucide-react';
 import {
   OCCASIONS_PANELS,
@@ -57,6 +56,7 @@ import { FirstSteps } from '@/components/first-steps';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { createClient } from '@/lib/supabase/client';
 import { OccasionsKpiStrip, OccasionsRibbon, PeopleCards } from './occasions-desk';
+import { AddButton } from '@/components/ui/add-button';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -116,7 +116,6 @@ export default function OccasionsPage() {
         trailing={
           <>
             {!isOnline && <OfflineHint />}
-            <HelperButton module="occasions" />
             {!empty && (
               <button
                 type="button"
@@ -127,14 +126,7 @@ export default function OccasionsPage() {
                 <LayoutDashboard className="h-5 w-5" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setEditingOccasion({ id: null })}
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-medium text-primary-foreground hover:bg-primary/80"
-            >
-              <Plus className="h-4 w-4" />
-              Add
-            </button>
+            <AddButton onClick={() => setEditingOccasion({ id: null })} ariaLabel="Add an occasion" />
           </>
         }
       />

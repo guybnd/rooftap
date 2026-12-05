@@ -60,6 +60,7 @@ import { DocumentCard, DOC_TABLE_COLUMNS } from './document-card';
 import { DOC_DRAG_TYPE, FolderTableRow, FolderTree, type ExplorerView } from '@/components/documents/folder-tree';
 import { DocumentInspector } from '@/components/documents/document-inspector';
 import { FirstSteps } from '@/components/first-steps';
+import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 const EXPIRY_OPTIONS: SegmentOption<'all' | 'soon' | 'expired'>[] = [
   { value: 'all', label: 'All' },
   { value: 'soon', label: 'Expiring' },
@@ -110,6 +111,8 @@ type MoveTarget = { kind: 'document' | 'folder'; id: string; from: string | null
 function DocumentsView() {
   const { group, memberProfiles, loading: cacheLoading } = useDataCache();
   const groupId = group?.id ?? null;
+  // The drag-and-drop how-to shows on a first visit; the empty states keep their own.
+  const showDropHint = useFirstUseHint('documents-drop');
 
   // FLUX-150 slice 7: native `documents`-table rows come from the Legend
   // store (offline-first); the legacy cost_documents/grocery-receipt merge
@@ -1021,9 +1024,11 @@ function DocumentsView() {
               ))}
               {tableDocs.map((d) => renderCard(d))}
             </ListGroup>
-            <p className="px-3 pt-3 text-xs text-muted-foreground">
-              Drop files here to add them{openFolder && explorerView === 'folder' ? ` to ${openFolder.name}` : ''}. Drag a file onto a folder to move it.
-            </p>
+            {showDropHint && (
+              <p className="px-3 pt-3 text-xs text-muted-foreground">
+                Drop files here to add them{openFolder && explorerView === 'folder' ? ` to ${openFolder.name}` : ''}. Drag a file onto a folder to move it.
+              </p>
+            )}
           </div>
         )}
 

@@ -13,14 +13,20 @@
 // trailing `done / total` + "Open full checklist" line renders (inline only —
 // detail already shows that in its own header card above this list).
 //
-// Manual-sort move arrows (web only — mobile's reorder is a separate
-// detail-only mode) stay an opt-in `onMove` prop: the detail screen passes it,
-// the inline panel omits it, so reordering stays a detail-only affordance on
-// both platforms without needing a second mode here.
+// Rows carry no resting buttons (cynical review, Dec 5): delete and Move
+// up/down live in the row menu (right-click, or hold on touch), and in manual
+// sort a quiet drag handle reorders, like Groceries. Reordering stays an
+// opt-in (`onMove`/`onReorder`): the detail screen passes them, the inline
+// panel omits them.
 
-import { useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { useMemo, useRef, useState, type ClipboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Check, ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, GripVertical, Plus } from 'lucide-react';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { useRowContextMenu } from '@/components/ui/row-context-menu';
+import { useLongPress } from '@/hooks/use-long-press';
 import {
   completion,
   findDuplicateLabel,
@@ -61,8 +67,10 @@ export interface ChecklistItemListProps {
   onRename: (item: ChecklistTaskItem, label: string) => void;
   onReprice: (item: ChecklistTaskItem, dollars: string) => void;
   onDelete: (item: ChecklistTaskItem) => void;
-  /** Manual-sort reorder arrows — detail screen only; omit to hide them. */
+  /** Manual-sort Move up/down in the row menu — detail screen only; omit to hide them. */
   onMove?: (item: ChecklistTaskItem, dir: -1 | 1) => void;
+  /** Manual-sort drag to a new place in `orderedItems` — detail screen only; omit to hide the handle. */
+  onReorder?: (item: ChecklistTaskItem, toIndex: number) => void;
   /** Open the full checklist detail page — inline variant only. */
   openFullHref?: string;
   /** Focus the add well's label input once, on mount (quick-menu create flow). */
@@ -80,6 +88,7 @@ export function ChecklistItemList({
   onReprice,
   onDelete,
   onMove,
+  onReorder,
   openFullHref,
   autoFocusAdd,
   memberProfiles,
@@ -123,14 +132,54 @@ export function ChecklistItemList({
     commitLabels(labels);
   };
 
+  // The row menu (Hearth §13.7): one menu for the list, filled from the row
+  // that opened it. Right-click with a mouse, hold on touch.
+  const menuItemRef = useRef<ChecklistTaskItem | null>(null);
+  const manual = viewPrefs.sortMode === 'manual';
+  const rowMenu = useRowContextMenu(() => {
+    const item = menuItemRef.current;
+    if (!item) return null;
+    const idx = orderedItems.findIndex((i) => i.id === item.id);
+    return {
+      title: item.label,
+      kind: 'Checklist item',
+      actions: [
+        { id: 'toggle', label: item.is_done ? 'Uncheck' : 'Check', group: 'state', icon: item.is_done ? 'undo' : 'done', run: () => onToggle(item) },
+        onMove && manual && { id: 'up', label: 'Move up', group: 'edit', icon: 'move', disabled: idx <= 0, run: () => onMove(item, -1) },
+        onMove && manual && { id: 'down', label: 'Move down', group: 'edit', icon: 'move', disabled: idx === orderedItems.length - 1, run: () => onMove(item, 1) },
+        { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', run: () => onDelete(item) },
+      ],
+    };
+  });
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+  const draggable = !!onReorder && manual;
+  const onDragEnd = (e: DragEndEvent) => {
+    if (!onReorder || !e.over || e.active.id === e.over.id) return;
+    const item = orderedItems.find((i) => i.id === e.active.id);
+    const to = orderedItems.findIndex((i) => i.id === e.over!.id);
+    if (item && to >= 0) onReorder(item, to);
+  };
+
   // H4: rows are flush with hairline dividers (via the parent's `divide-y`,
   // see `rowListClass` below). `detail` groups them in one soft card;
   // `inline` leaves them borderless inside the task row's own card.
   const renderRow = (item: ChecklistTaskItem) => {
-    const orderedIdx = orderedItems.findIndex((i) => i.id === item.id);
     return (
-      <div
+      <ItemRowShell
         key={item.id}
+        id={item.id}
+        draggable={draggable && !item.is_done}
+        onMenu={(x, y) => {
+          menuItemRef.current = item;
+          return rowMenu.openAt(x, y);
+        }}
+        onContextMenu={(e) => {
+          menuItemRef.current = item;
+          rowMenu.onContextMenu(e);
+        }}
         className={cn(
           'flex min-h-[44px] items-start gap-3 px-3 py-2.5',
           variant === 'detail' && 'px-4',
@@ -185,39 +234,7 @@ export function ChecklistItemList({
             </div>
           )}
         </div>
-        <div className="-my-1.5 flex shrink-0 items-center">
-          {onMove && viewPrefs.sortMode === 'manual' && (
-            <>
-              <button
-                type="button"
-                onClick={() => onMove(item, -1)}
-                disabled={orderedIdx === 0}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground/60 hover:bg-muted hover:text-foreground disabled:opacity-30"
-                aria-label="Move up"
-              >
-                <ChevronUp className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onMove(item, 1)}
-                disabled={orderedIdx === orderedItems.length - 1}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground/60 hover:bg-muted hover:text-foreground disabled:opacity-30"
-                aria-label="Move down"
-              >
-                <ChevronDown className="h-4 w-4" />
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => onDelete(item)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground/60 hover:bg-muted hover:text-destructive"
-            aria-label="Delete item"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      </ItemRowShell>
     );
   };
 
@@ -297,7 +314,10 @@ export function ChecklistItemList({
   const bandDone = viewPrefs.completedToBottom && doneItems.length > 0;
 
   return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <SortableContext items={sortedItems.map((i) => i.id)} strategy={verticalListSortingStrategy}>
     <div className={cn('space-y-2', variant === 'inline' && 'space-y-1.5')}>
+      {rowMenu.menu}
       {orderedItems.length > 0 && (
         <div className="space-y-2">
           {viewPrefs.completedToBottom ? (
@@ -339,6 +359,65 @@ export function ChecklistItemList({
             </Link>
           )}
         </div>
+      )}
+    </div>
+    </SortableContext>
+    </DndContext>
+  );
+}
+
+/**
+ * One item row's frame: the row menu on right-click or hold, and in manual
+ * sort a drag handle at the end (the only resting control on the row).
+ */
+function ItemRowShell({
+  id,
+  draggable,
+  onMenu,
+  onContextMenu,
+  className,
+  children,
+}: {
+  id: string;
+  draggable: boolean;
+  onMenu: (x: number, y: number) => boolean;
+  onContextMenu: (e: ReactMouseEvent) => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !draggable });
+  const at = useRef({ x: 0, y: 0 });
+  const { handlers, consumeClick } = useLongPress(() => onMenu(at.current.x, at.current.y));
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      className={cn(className, 'select-none [-webkit-touch-callout:none]')}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse') return;
+        at.current = { x: e.clientX, y: e.clientY };
+        handlers.onPointerDown(e);
+      }}
+      // A hold that opened the menu must not also start a rename on release.
+      onClickCapture={(e) => {
+        if (consumeClick()) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onContextMenu={onContextMenu}
+    >
+      {children}
+      {draggable && (
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label="Drag to reorder"
+          className="-my-1.5 inline-flex h-8 w-6 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
       )}
     </div>
   );

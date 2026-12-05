@@ -58,6 +58,8 @@ export interface HeroModuleContext {
   lens?: HomeLensKey | null;
   /** Opens or closes a shortcut's lens. Omitted, lens shortcuts link to their page. */
   onLens?: (key: HomeLensKey) => void;
+  /** The weather block is showing, so the weather tip stays quiet (core heroTip). */
+  skyShown?: boolean;
 }
 
 /** A lens shortcut's tap: filter Home in place when the page offers it, else open the section. */
@@ -179,7 +181,7 @@ const TIP_ICON: Record<HeroTipGlyph, LucideIcon> = {
 /** A tips-group module's render: core heroTip's line with this app's icon. */
 function renderTip(key: string): NonNullable<HeroModule['render']> {
   return function renderTipRow(ctx) {
-    const tip = heroTip(key, ctx.weather, ctx.now);
+    const tip = heroTip(key, ctx.weather, ctx.now, { skyShown: ctx.skyShown });
     if (!tip) return null;
     return <TipRow Icon={TIP_ICON[tip.glyph]}>{tip.text}</TipRow>;
   };

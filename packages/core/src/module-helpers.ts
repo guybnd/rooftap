@@ -251,15 +251,17 @@ export function chatChoices(isEnabled: (id: ModuleId) => boolean): ChatChoice[] 
 }
 
 /**
- * What holding + offers, top to bottom: the helper for the screen you are on,
- * the other helpers, then Ask Rooftap next to the +, so letting go without
- * sliding asks Rooftap as before. Just Ask Rooftap when no helper is on.
+ * What holding + offers, top to bottom: the other helpers, Ask Rooftap, then
+ * the helper for the screen you are on next to the +, so letting go without
+ * sliding opens this page's helper (cynical review, Dec 5: the helper left the
+ * page headers, so the hold is its way in). Off a helper's screen, Ask Rooftap
+ * sits next to the + as before. Just Ask Rooftap when no helper is on.
  */
 export function holdChoices(path: string | null | undefined, isEnabled: (id: ModuleId) => boolean): ChatChoice[] {
   const here = helperForPath(path, isEnabled);
-  const helpers = MODULE_HELPERS.filter((h) => helperAvailable(h.id, isEnabled));
-  const ordered = here ? [here, ...helpers.filter((h) => h.id !== here.id)] : helpers;
-  return [...ordered.map((h) => ({ helper: h.id, label: h.label })), { helper: null, label: 'Ask Rooftap' }];
+  const others = MODULE_HELPERS.filter((h) => helperAvailable(h.id, isEnabled) && h.id !== here?.id).map((h) => ({ helper: h.id, label: h.label }));
+  const ask: ChatChoice = { helper: null, label: 'Ask Rooftap' };
+  return here ? [...others, ask, { helper: here.id, label: here.label }] : [...others, ask];
 }
 
 /** The height of one row of the hold menu, in px: sliding up this far moves to the next. */

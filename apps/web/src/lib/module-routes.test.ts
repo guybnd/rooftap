@@ -26,6 +26,8 @@ const EXPECTED: Record<string, string | null> = {
   terms: null,
   // the self-host page the landing page links to
   "self-host": null,
+  // the Tiles page the landing page links to
+  tiles: null,
   // (auth) group
   login: null,
   logout: null,

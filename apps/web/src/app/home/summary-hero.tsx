@@ -39,6 +39,7 @@ import {
   useCurrentCostMonth,
   isModuleShown,
   nowCardTiming,
+  rowSourceLabel,
   unassignedCount,
   whosOnHookBuckets,
   type HeroModuleGroup,
@@ -172,6 +173,7 @@ export function SummaryHero({
     lens,
     // Tapping the open lens's shortcut again returns to Today.
     onLens: (key) => onLensChange(lens === key ? null : key),
+    skyShown: isOn('weather') && weather != null,
   };
   const modulesIn = (group: HeroModuleGroup) =>
     HERO_MODULES.filter((m) => m.group === group && isOn(m.key));
@@ -271,7 +273,7 @@ export function SummaryHero({
             </span>
           )}
           {item.module && <ModuleRowTrailing moduleId={item.module.id} detail={item.module.detail} />}
-          <span className="text-xs text-muted-foreground">{item.sourceLabel}</span>
+          {rowSourceLabel(item) && <span className="text-xs text-muted-foreground">{rowSourceLabel(item)}</span>}
         </>
       ),
       progress: checklist ? completion(checklistItems) : null,

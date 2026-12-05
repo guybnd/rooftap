@@ -4,20 +4,14 @@ import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import { sectionHue } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { SectionTile } from "./cards";
-import { APK_URL, COMPARE, EINK_FACTS, HERO_FACTS, HERO_TILES, HOUSEHOLD_FAQ, LAYOUT_FACTS, WEB_APP_URL } from "./content";
+import { APK_URL, COMPARE, HERO_FACTS, HERO_TILES, HOUSEHOLD_FAQ, WEB_APP_URL } from "./content";
 import { HeroPhone } from "./hero-phone";
 import { ModuleMap } from "./module-map";
-import { DESKTOP_ALT, EINK_ALT, EINK_H, EINK_W, SCREEN_ALT, desktopScreenSrc, einkScreenSrc, screenSrc } from "./screens";
 import { Faq, LandingShell, SectionHead } from "./shell";
 import styles from "./landing.module.css";
-import { ASSISTANT_STORY, MCP_STORY, SHOPPER_STORY, STORIES } from "./stories";
+import { ASSISTANT_STORY, CHAIN_STORIES, HOUSEHOLD_STORIES } from "./stories";
 import { StoryPlayer, storyAnchor } from "./story-player";
 
-/**
- * The household page's tiles: every story but the ones for people who run a
- * server (MCP) or that only work in Australia today (Shopper's price sources).
- */
-const HOUSEHOLD_STORIES = STORIES.filter((s) => s !== MCP_STORY && s !== SHOPPER_STORY);
 
 /** Closes the Tiles menu once a tile is picked. */
 function closeMenuOnPick(e: MouseEvent<HTMLDetailsElement>) {
@@ -25,7 +19,7 @@ function closeMenuOnPick(e: MouseEvent<HTMLDetailsElement>) {
 }
 
 /** The top bar's Tiles menu: a jump to each tile's story. */
-function TilesMenu() {
+function TilesMenu({ tilesHref }: { tilesHref: string }) {
   // A tap anywhere outside the open menu closes it.
   const menuRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -41,7 +35,7 @@ function TilesMenu() {
       <summary className={styles.navLink}>Tiles</summary>
       <div className={styles.navMenuList}>
         {HOUSEHOLD_STORIES.map((story) => (
-          <a key={story.id} href={`#${storyAnchor(story)}`}>
+          <a key={story.id} href={`${tilesHref}#${storyAnchor(story)}`}>
             <SectionTile sectionId={story.room} small />
             {story.name}
           </a>
@@ -60,9 +54,12 @@ export function LandingPage({
   signInHref = "/login",
   privacyHref = "/privacy",
   selfHostHref = "/self-host",
+  tilesHref = "/tiles",
   termsHref = null,
   demoHref = null,
 }: {
+  /** The page with every tile's story, the layouts and the E-Ink wall. */
+  tilesHref?: string;
   signInHref?: string | null;
   privacyHref?: string;
   /** The hosted service's Terms. The static site has none, so it leaves this out. */
@@ -75,15 +72,15 @@ export function LandingPage({
   return (
     <LandingShell
       signInHref={signInHref}
-      navStart={<TilesMenu />}
+      navStart={<TilesMenu tilesHref={tilesHref} />}
       nav={[
-        { label: "Assistant", href: `#${storyAnchor(ASSISTANT_STORY)}` },
+        { label: "Assistant", href: `${tilesHref}#${storyAnchor(ASSISTANT_STORY)}` },
         { label: "Price", href: "#price" },
         { label: "FAQ", href: "#faq" },
         { label: "Self-host", href: selfHostHref },
       ]}
       footerLinks={[
-        { label: "Tiles", href: "#modules" },
+        { label: "Tiles", href: tilesHref },
         { label: "Price", href: "#price" },
         { label: "FAQ", href: "#faq" },
         { label: "Run your own server", href: selfHostHref },
@@ -143,8 +140,8 @@ export function LandingPage({
         <div className={styles.wrap}>
           <SectionHead
             id="fits"
-            title="Dynamic and interconnected"
-            lede="Most actions do more than one thing. Plan to buy a TV and you get a to-do and a line in the budget. Finish a shopping trip and its total goes to Costs. You do not have to update each tile by hand. Hover or tap a line to see what it does."
+            title="One thing you do updates the rest"
+            lede="Plan to buy a TV and you get a to-do and a line in the budget. Finish a shopping trip and its total goes to Costs. You do not update each tile by hand. Hover or tap a line to see what it does."
           />
         </div>
         {/* The map takes more of a wide screen than the text above it. */}
@@ -153,68 +150,22 @@ export function LandingPage({
         </div>
       </section>
 
-      <div id="modules">
-        <StoryPlayer stories={HOUSEHOLD_STORIES} eager />
+      {/* Three chains, start to end (Guy's pick q6 B, Dec 5). Every tile's
+          own story is on the Tiles page. */}
+      <div id="stories">
+        <StoryPlayer stories={CHAIN_STORIES} eager />
       </div>
-
-      <section id="layouts" className={styles.section} aria-labelledby="layouts-title">
-        <div className={styles.wrap}>
-          <SectionHead id="layouts" title="One app, laid out for the screen" lede="The same household and the same data on every phone in the house and on the computer. The layout changes with the width of the screen." />
-          <div className={styles.layouts}>
-            <div className={styles.layoutsShots}>
-              <div className={styles.browser}>
-                <div className={styles.browserBar} aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-                <div className={styles.browserScreen}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={desktopScreenSrc("home")} alt={DESKTOP_ALT.home} width={1440} height={900} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
-                </div>
-              </div>
-              <div className={cn(styles.phone, styles.layoutsPhone)}>
-                <div className={styles.phoneScreen}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={screenSrc("home")} alt={SCREEN_ALT.home} width={390} height={844} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
-                </div>
-              </div>
-            </div>
-            <ul className={styles.layoutsList}>
-              {LAYOUT_FACTS.map((f) => (
-                <li key={f.title}>
-                  <b>{f.title}.</b> {f.text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section id="e-ink" className={styles.section} aria-labelledby="e-ink-title">
-        <div className={styles.wrap}>
-          <div className={styles.einkFrame}>
-            <div className={styles.einkMat}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={einkScreenSrc("home")} alt={EINK_ALT} width={EINK_W} height={EINK_H} loading="lazy" decoding="async" />
-            </div>
-          </div>
-          <div className={styles.einkCopy}>
-            <SectionHead id="e-ink" title="Leave it on the wall" lede="Put Rooftap on an e-paper tablet or frame by the door. The household's day stays on screen, sharp and still." />
-            <ul className={styles.layoutsList}>
-              {EINK_FACTS.map((f) => (
-                <li key={f.title}>
-                  <b>{f.title}.</b> {f.text}
-                </li>
-              ))}
-            </ul>
-          </div>
+      <section className={styles.section} aria-label="Every tile">
+        <div className={cn(styles.wrap, styles.tilesLink)}>
+          <a href={tilesHref} className={styles.buttonAlt}>
+            See what each tile does
+          </a>
         </div>
       </section>
 
       <section id="compare" className={styles.section} aria-labelledby="compare-title">
         <div className={styles.wrap}>
-          <SectionHead id="compare" title="One app, not eight" />
+          <SectionHead id="compare" title="One app, not twelve" />
           <div className={styles.compareWrap}>
             <table className={styles.compare}>
               <thead>

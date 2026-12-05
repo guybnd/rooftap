@@ -38,7 +38,6 @@ import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { BinSetupSheet } from './setup-sheet';
-import { FirstSteps } from '@/components/first-steps';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -61,7 +60,8 @@ export default function BinsPage() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
-      <HeroLede
+      {/* Empty: one heading, one line, one button (the EmptyState below), no Hero saying it first. */}
+      {streams.length > 0 && <HeroLede
         layout="inline"
         value={lede.value}
         label={collection ? 'next collection' : undefined}
@@ -82,15 +82,14 @@ export default function BinsPage() {
             )}
           </>
         }
-      />
+      />}
 
       {streams.length === 0 ? (
-        <EmptyState
-          icon={Trash2}
-          title="No bin days yet"
-          description="Tell Rooftap which bins go out on which day, or let it read your council's calendar. You get a nudge the night before."
-        >
-          <FirstSteps moduleId="bins" add={{ label: 'Set up bin night', onClick: () => setSetupOpen(true), icon: Pencil }} />
+        <EmptyState icon={Trash2} title="No bin days yet" description="Get a nudge the night before each collection.">
+          <Button onClick={() => setSetupOpen(true)}>
+            <Pencil className="h-4 w-4" />
+            Set up bin night
+          </Button>
         </EmptyState>
       ) : (
         <div className={cn(wide ? 'grid grid-cols-2 items-start gap-5' : 'space-y-4')}>

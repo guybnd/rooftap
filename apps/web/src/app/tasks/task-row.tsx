@@ -13,7 +13,7 @@
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { feedRowWhen, heroItemSectionId, parseReminderKey, useEntityCommentCount, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
+import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
 import { cn } from '@/lib/utils';
@@ -729,10 +729,13 @@ export function TaskRow({
               Moving
             </span>
           ) : null}
-          {/* Hearth §6: priority is a tinted meta word, never a filled pill. */}
-          <span className={cn('font-medium', PRIORITY_META[priority])}>
-            {PRIORITY_LABEL[priority]}
-          </span>
+          {/* Hearth §6: priority is a tinted meta word, never a filled pill.
+              Medium is the default, so the row only names High or Low. */}
+          {priority !== 'medium' && (
+            <span className={cn('font-medium', PRIORITY_META[priority])}>
+              {PRIORITY_LABEL[priority]}
+            </span>
+          )}
         </ListItemMeta>
 
         {/* Portal line (Hearth PC): comments + (when linked) the checklist are
@@ -1107,6 +1110,10 @@ export function HeroTaskRow({
   // Hearth v2 (Feed): the day header names the day, so the row only adds a
   // time or how late it is (core feedRowWhen).
   const when = feedRowWhen(item, todayISO());
+  // The icon already says "Task", "Reminder" or "Event"; the row only names a source that adds something.
+  const source = rowSourceLabel(item);
+  const showCompletion = checklistsOn && !!item.completionLabel;
+  const hasLeadMeta = !!when || !!source || showCompletion;
 
   const row = (
     <ListItem
@@ -1139,22 +1146,22 @@ export function HeroTaskRow({
                   <span className={when.kind === 'overdue' ? 'text-destructive' : 'font-mono tabular-nums'}>
                     {when.kind === 'overdue' ? when.text : formatTime12h(when.time)}
                   </span>
-                  <span>·</span>
+                  {(source || showCompletion) && <span>·</span>}
                 </>
               )}
-              <span>{item.sourceLabel}</span>
-              {checklistsOn && item.completionLabel && (
+              {source && <span>{source}</span>}
+              {showCompletion && (
                 <>
-                  <span>·</span>
+                  {source && <span>·</span>}
                   <span className="font-mono tabular-nums">{item.completionLabel}</span>
                   {item.completionRatio && item.completionRatio.total > 0 && (
                     <ChecklistMeter done={item.completionRatio.done} total={item.completionRatio.total} />
                   )}
                 </>
               )}
-              {item.task && (
+              {item.task && (item.task.priority ?? 'medium') !== 'medium' && (
                 <>
-                  <span>·</span>
+                  {hasLeadMeta && <span>·</span>}
                   <span className={cn('font-medium', PRIORITY_META[item.task.priority ?? 'medium'])}>
                     {PRIORITY_LABEL[item.task.priority ?? 'medium']}
                   </span>

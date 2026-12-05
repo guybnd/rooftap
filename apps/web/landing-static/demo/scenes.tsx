@@ -124,7 +124,7 @@ export const SCENES: Scene[] = [
     id: "home",
     path: "/home",
     page: Home,
-    marks: { count: ["text=left today", 2], weather: ["text=Rain from", 1], now: ["text=Bins out >> visible=true", 4], upcoming: ["text=Upcoming", 3], roof: ROOF },
+    marks: { count: ["text=left today", 2], weather: ["text=/^Rain at/ >> visible=true", 1], now: ["text=Bins out >> visible=true", 4], upcoming: ["text=Upcoming", 3], roof: ROOF },
   },
   // Capture: the + opens one sheet for every module; what's typed searches them all.
   {

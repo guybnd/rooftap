@@ -8,10 +8,9 @@
 // route (relabelled "Apartment Checklist" in the nav).
 
 import { useMemo } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
-import { Plus, ListChecks } from 'lucide-react';
+import { ListChecks } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
 import { dialog, checklists$, checklistItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem } from '@homeup/core';
@@ -27,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useRows } from '@homeup/core';
+import { AddButton } from '@/components/ui/add-button';
 
 export default function ChecklistsPage() {
   const router = useRouter();
@@ -114,13 +114,7 @@ export default function ChecklistsPage() {
           label="active"
           caption={completed.length > 0 ? `${completed.length} done` : undefined}
         />
-        <Link
-          href="/checklists/new"
-          className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          <Plus className="h-4 w-4" />
-          New checklist
-        </Link>
+        <AddButton href="/checklists/new" ariaLabel="New checklist" />
       </div>
 
       {lists.length === 0 ? (

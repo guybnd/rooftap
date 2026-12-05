@@ -17,6 +17,8 @@ export function Spark({ values, className, tone }: { values: number[]; className
   const w = 96;
   const h = 20;
   const min = Math.min(...values);
+  // A flat line says nothing: no change, no chart.
+  if (Math.max(...values) === min) return null;
   const span = Math.max(...values) - min || 1;
   const pts = values.map((v, i) => [2 + (i * (w - 4)) / (values.length - 1), h - 3 - ((v - min) / span) * (h - 6)] as const);
   const [lx, ly] = pts[pts.length - 1];
@@ -34,6 +36,7 @@ export function ChangeChip({ percent }: { percent: number }) {
   return <span className={cn('rounded-md px-1.5 text-[11px] font-semibold tabular-nums', percent > 0 ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success')}>{changeLabel(percent)}</span>;
 }
 
+// A tile with nothing to say (None, $0, 0) is left out, not shown empty.
 export function CostKpiStrip({ kpis, current }: { kpis: CostKpis; current: boolean }) {
   const { forecastCents, usualCents, usualSeries, bills, billsCents, mover, subscriptionsYearCents, subscriptions } = kpis;
   return (
@@ -41,15 +44,15 @@ export function CostKpiStrip({ kpis, current }: { kpis: CostKpis; current: boole
       <StatTile label="Usual month" value={usualCents == null ? 'Not yet' : formatMoney(usualCents)} caption={usualCents == null ? 'after 3 full months' : `${formatMoney(forecastCents)} with what's to come`}>
         {usualSeries.length > 2 && <Spark values={usualSeries} className="mt-1" />}
       </StatTile>
-      <StatTile
-        label="Bills, next 14 days"
-        value={current ? formatMoney(billsCents) : 'None'}
-        caption={!current ? 'for this month only' : bills.length ? `${bills.length === 1 ? '1 bill' : `${bills.length} bills`} · ${bills[0].item.name} first` : 'nothing due'}
-      />
-      <StatTile label="Biggest mover" value={mover ? costCategoryLabel(mover.category) : 'None'} caption={mover ? `${changeLabel(mover.percent)} on usual` : 'all near usual'}>
-        {mover && <Spark values={mover.series} tone={mover.percent > 0 ? 'up' : 'down'} className="mt-1" />}
-      </StatTile>
-      <StatTile label="Subscriptions" value={formatMoney(subscriptionsYearCents)} caption={subscriptions ? `a year for ${subscriptions}` : 'none added'} />
+      {current && bills.length > 0 && (
+        <StatTile label="Bills, next 14 days" value={formatMoney(billsCents)} caption={`${bills.length === 1 ? '1 bill' : `${bills.length} bills`} · ${bills[0].item.name} first`} />
+      )}
+      {mover && (
+        <StatTile label="Biggest mover" value={costCategoryLabel(mover.category)} caption={`${changeLabel(mover.percent)} on usual`}>
+          <Spark values={mover.series} tone={mover.percent > 0 ? 'up' : 'down'} className="mt-1" />
+        </StatTile>
+      )}
+      {subscriptions > 0 && <StatTile label="Subscriptions" value={formatMoney(subscriptionsYearCents)} caption={`a year for ${subscriptions}`} />}
     </div>
   );
 }

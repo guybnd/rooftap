@@ -2316,3 +2316,9 @@ button.liveHint:focus-visible {
 .heroCtaMain.ctaOne {
   grid-template-columns: minmax(220px, max-content);
 }
+
+/* The front page's link to the Tiles page, under the three chains. */
+.tilesLink {
+  display: flex;
+  justify-content: center;
+}

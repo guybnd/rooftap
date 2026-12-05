@@ -70,7 +70,7 @@ import {
   Settings as SettingsIcon,
 } from 'lucide-react';
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
-import { HelperButton } from '@/components/helper-button';
+import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { GroceryItemCard, GroceryItemCardStandalone } from './grocery-item-card';
@@ -96,6 +96,7 @@ import { useGroceryUndo } from './use-grocery-undo';
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
 import { prefersStillMotion } from "@/lib/still-motion";
+import { AddButton } from '@/components/ui/add-button';
 
 const SHOPPING_TOOLTIP_KEY = 'homeup_shopping_tooltip_dismissed';
 
@@ -253,6 +254,8 @@ export default function GroceriesPage() {
   const twoAisleColumns = useMediaQuery('(min-width: 1280px)');
   const [collapsedAisles, setCollapsedAisles] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
+  // The Groceries helper lives in More, with its count (no badge in the head).
+  const helper = useHelperEntry('groceries');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkSaving, setIsBulkSaving] = useState(false);
 
@@ -1222,7 +1225,6 @@ export default function GroceriesPage() {
             <SegmentedControl
               ariaLabel="Show"
               size="sm"
-              tone="accent"
               wrap
               className="w-fit flex-shrink-0"
               options={[
@@ -1260,7 +1262,6 @@ export default function GroceriesPage() {
           caption={heroCaption}
           trailing={
             <>
-              <HelperButton module="groceries" />
               <button onClick={() => setCardsOpen(true)} aria-label="Rewards cards" title="Rewards cards" className={iconButtonClass}>
                 <WalletCards className="h-4 w-4" />
               </button>
@@ -1283,6 +1284,7 @@ export default function GroceriesPage() {
                 >
                   {(close) => (
                     <>
+                      <HelperMenuItem entry={helper} close={close} />
                       {items.length > 0 && (
                         <MenuItem icon={<CheckSquare className="h-4 w-4" />} onClick={() => { enterSelectMode(); close(); }}>
                           Select
@@ -1314,13 +1316,7 @@ export default function GroceriesPage() {
                   )}
                 </PopMenu>
               )}
-              <button
-                onClick={openAdd}
-                className="flex h-11 flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                <Plus className="h-4 w-4" />
-                Add
-              </button>
+              <AddButton onClick={openAdd} />
             </>
           }
         />
@@ -1389,7 +1385,6 @@ export default function GroceriesPage() {
           <SegmentedControl
             ariaLabel="Show"
             size="sm"
-            tone="accent"
             wrap
             className="w-fit"
             options={[

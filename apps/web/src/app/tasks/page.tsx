@@ -1,7 +1,7 @@
 'use client';
 
 import { HeroLede } from '@/components/ui/hero-lede';
-import { HelperButton } from '@/components/helper-button';
+import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { use$ } from '@legendapp/state/react';
@@ -49,6 +49,7 @@ import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { DropIn } from '@/components/ui/drop-in';
 import { useRows } from '@homeup/core';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 
 // FLUX-60: Household tasks & reminders — generic recurring tasks + moving template
 // FLUX-64: Mobile-first UX pass — overflow menus, pill filters, group-by, undo toasts
@@ -108,6 +109,8 @@ export default function TasksPage() {
   const [whoFilter, setWhoFilter] = useState<TaskWhoFilter>('all');
   const [search, setSearch] = useState('');
   const [groupBy, setGroupBy] = useState<GroupBy>('date');
+  // The helper lives in More, with its count (no badge in the head).
+  const helper = useHelperEntry('household');
   // Tasks added via quick-add this session — surfaced at the top so a freshly
   // added task is immediately visible/editable instead of sinking into a bucket
   // further down the list. Each pin self-expires after PIN_MS so the task then
@@ -403,7 +406,6 @@ export default function TasksPage() {
           }
         />
         <div className="flex items-center gap-2">
-          <HelperButton module="household" />
           {tasks.length > 0 && (
             <button
               onClick={() => setSearchOpen((v) => !v)}
@@ -426,6 +428,7 @@ export default function TasksPage() {
           >
             {(close) => (
               <>
+                <HelperMenuItem entry={helper} close={close} />
                 <MenuItem
                   icon={<RotateCw className="h-3.5 w-3.5" />}
                   onClick={() => {
@@ -519,35 +522,27 @@ export default function TasksPage() {
 
       {/* Filters + grouping */}
       <div className="flex items-center gap-2 flex-wrap">
-        {/* All / Mine / Private (Just me to-dos) */}
-        <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-          {TASK_WHO_FILTERS.map((o) => (
-            <button
-              key={o.value}
-              onClick={() => setWhoFilter(o.value)}
-              aria-pressed={whoFilter === o.value}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${whoFilter === o.value ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'}`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Group-by segmented control */}
-        <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-          <button
-            onClick={() => setGroupBy('date')}
-            className={`flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${groupBy === 'date' ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            <CalendarDays className="h-3.5 w-3.5" /> Date
-          </button>
-          <button
-            onClick={() => setGroupBy('person')}
-            className={`flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${groupBy === 'person' ? 'bg-background text-foreground shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            <Users className="h-3.5 w-3.5" /> Person
-          </button>
-        </div>
+        {/* All / Mine / Private (Just me to-dos), then the grouping: the one
+            shared tab switch, so it looks the same on every page. */}
+        <SegmentedControl
+          options={TASK_WHO_FILTERS.map((o) => ({ value: o.value, label: o.label }))}
+          value={whoFilter}
+          onChange={setWhoFilter}
+          size="sm"
+          ariaLabel="Whose to-dos"
+          className="inline-flex p-0.5"
+        />
+        <SegmentedControl
+          options={[
+            { value: 'date' as const, label: 'Date', icon: <CalendarDays className="h-3.5 w-3.5" /> },
+            { value: 'person' as const, label: 'Person', icon: <Users className="h-3.5 w-3.5" /> },
+          ]}
+          value={groupBy}
+          onChange={setGroupBy}
+          size="sm"
+          ariaLabel="Group by"
+          className="inline-flex p-0.5"
+        />
 
         {/* Completed toggle chip */}
         <button

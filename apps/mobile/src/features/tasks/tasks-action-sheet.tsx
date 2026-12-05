@@ -6,7 +6,7 @@
 // same substitution task-quick-menu.tsx already makes for the per-row menu.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { RotateCw, Settings, Sparkles } from 'lucide-react-native';
+import { MessageSquare, RotateCw, Settings, Sparkles } from 'lucide-react-native';
 import { Text, BottomSheet } from '@homeup/ui';
 
 function ActionRow({
@@ -44,14 +44,26 @@ export interface TasksActionSheetProps {
   movingActive: boolean;
   /** "Tasks & Reminders settings" (module-settings.ts), or null when there is nothing to set. */
   settings: { label: string; open: () => void } | null;
+  /** This screen's helper (useHelperEntry), or null while helpers are off. */
+  helper?: { menuLabel: string; open: () => void } | null;
 }
 
-export function TasksActionSheet({ open, onOpenChange, onRefresh, onGenerate, isGenerating, movingActive, settings }: TasksActionSheetProps) {
+export function TasksActionSheet({ open, onOpenChange, onRefresh, onGenerate, isGenerating, movingActive, settings, helper }: TasksActionSheetProps) {
   const close = () => onOpenChange(false);
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange}>
       <View className="gap-1 px-3 pb-2">
+        {helper && (
+          <ActionRow
+            icon={<MessageSquare size={16} className="text-muted-foreground" />}
+            label={helper.menuLabel}
+            onPress={() => {
+              close();
+              helper.open();
+            }}
+          />
+        )}
         <ActionRow
           icon={<RotateCw size={16} className="text-muted-foreground" />}
           label="Refresh"

@@ -135,7 +135,8 @@ export function NewFolderButton({ onPress }: { onPress: () => void }) {
 export function DocumentsSectionLabel({ label, count, first }: { label: string; count: number; first: boolean }) {
   return (
     <View accessibilityRole="header" className={cn('flex-row items-baseline gap-2 px-1 pb-2', first ? 'pt-4' : 'pt-7')}>
-      <Text className="text-caption font-medium text-muted-foreground">{label}</Text>
+      {/* The app's one group label: small capitals, as on Costs and Groceries (Guy kept them, Dec 5). */}
+      <Text className="text-micro-label uppercase text-muted-foreground">{label}</Text>
       <Text className="text-caption text-muted-foreground/60" style={{ fontVariant: ['tabular-nums'] }}>
         {count}
       </Text>

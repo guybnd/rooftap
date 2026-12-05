@@ -112,6 +112,7 @@ import {
   ALL_CLEAR_MOMENT_STORAGE_KEY,
   earnedAllClear,
   feedRowWhen,
+  rowSourceLabel,
   groupFeedItems,
   heroItemOpenTarget,
   heroItemSectionId,
@@ -895,7 +896,7 @@ function HomeSectionBody() {
                 {when.kind === 'overdue' ? when.text : formatTime12h(when.time)}
               </Text>
             )}
-            <Text className="text-caption text-muted-foreground">{item.sourceLabel}</Text>
+            {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
             {item.module && <ModuleRowTrailing moduleId={item.module.id} detail={item.module.detail} />}
           </ListItemMeta>
         </ListItemContent>
@@ -1002,7 +1003,7 @@ function HomeSectionBody() {
               {countdown && countdown !== 'now' ? ` · ${countdown}` : ''}
             </Text>
           )}
-          <Text className="text-caption text-muted-foreground">{item.sourceLabel}</Text>
+          {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
           {item.module && <ModuleRowTrailing moduleId={item.module.id} detail={item.module.detail} />}
         </>
       ),

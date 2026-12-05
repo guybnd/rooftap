@@ -43,20 +43,26 @@ export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
   return (
     <View className="flex-row flex-wrap gap-3">
       <StatTile label="Per month" value={month ? formatMoneyIn(month.cents, month.currency) : 'None'} sub={moneyList(otherMonth)} />
-      <StatTile
+      {priceChange && (
+        <StatTile
         label="Price change"
         value={priceChange ? percentLabel(priceChange.percent) : 'None yet'}
         tone={priceChange && priceChange.percent > 0 ? 'up' : priceChange && priceChange.percent < 0 ? 'down' : undefined}
         caption={priceChange ? `from ${priceChange.letters === 1 ? '1 renewal letter' : `${priceChange.letters} renewal letters`}` : 'add a renewal letter price'}
       />
-      <StatTile label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : null} />
-      <StatTile
+      )}
+      {ex && (
+        <StatTile label="Excess if all claim" value={ex ? formatMoneyIn(ex.cents, ex.currency) : 'None set'} sub={moneyList(otherEx)} caption={excessPolicies ? `across ${excessPolicies === 1 ? '1 policy' : `${excessPolicies} policies`}` : null} />
+      )}
+      {save && (
+        <StatTile
         label="Could save"
         value={save ? formatMoneyIn(save.cents, save.currency) : 'None yet'}
         sub={otherSave.length ? moneyList(otherSave) : null}
         tone={save ? 'down' : undefined}
         caption={cheaperQuotes ? `a year, ${cheaperQuotes === 1 ? '1 cheaper quote' : `${cheaperQuotes} cheaper quotes`}` : 'log quotes when you compare'}
       />
+      )}
       <View className="w-full rounded-2xl bg-card px-3.5 py-3">
         <View className="flex-row items-baseline gap-2">
           <Text className="text-xs text-muted-foreground">Cover</Text>

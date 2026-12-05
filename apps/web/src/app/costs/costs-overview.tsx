@@ -16,7 +16,7 @@
 import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { HelperButton } from '@/components/helper-button';
+import { useHelperEntry } from '@/components/helper-button';
 import { ChevronDown, ChevronRight, FileText, Landmark, LayoutDashboard, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import {
   CADENCE_LABEL,
@@ -80,6 +80,7 @@ import { CategoryPickerSheet, type CategoryPick } from './category-picker';
 import { CostRowShell, CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
 import { commit, success } from '@/lib/haptics';
 import { Cheer, CheerGlow } from '@/components/ui/cheer-burst';
+import { AddButton } from '@/components/ui/add-button';
 
 const LABEL = 'text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground';
 const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[var(--card-shadow)]';
@@ -161,6 +162,8 @@ export function CostsOverview(props: CostsOverviewProps) {
   const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
   const [pick, setPick] = useState<CategoryPick | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The Money helper lives in More, with its count (no badge in the head).
+  const helper = useHelperEntry('costs');
   const [panelsOpen, setPanelsOpen] = useState(false);
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
@@ -384,16 +387,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         ) : (
           <span className={cn(LABEL, 'flex-1')}>Costs</span>
         )}
-        <HelperButton module="costs" />
-        <button
-          type="button"
-          aria-label="Add a cost"
-          title="Add a cost"
-          onClick={() => onAdd()}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
+        <AddButton onClick={() => onAdd()} ariaLabel="Add a cost" className="h-9" />
         <button
           type="button"
           aria-label="More"
@@ -456,7 +450,8 @@ export function CostsOverview(props: CostsOverviewProps) {
           <div className="overflow-hidden rounded-2xl bg-muted/40">
             {onOpenPayments ? <MenuRow Icon={List} label="All payments" hint="Every payment as a list, to search and move." onClick={() => { setMoreOpen(false); onOpenPayments(); }} /> : null}
             {props.canSummarise ? <MenuRow Icon={Sparkles} label={`Summarise ${name}`} divided={!!onOpenPayments} onClick={() => ask(costsSummaryAsk(name))} /> : null}
-            <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise} onClick={() => ask(`Help me make sense of my costs in ${name}.`)} />
+            {helper ? <MenuRow Icon={MessageSquare} label={helper.label} value={helper.detail ?? undefined} divided={!!onOpenPayments || !!props.canSummarise} onClick={() => { setMoreOpen(false); helper.open(); }} /> : null}
+            <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise || !!helper} onClick={() => ask(`Help me make sense of my costs in ${name}.`)} />
             <MenuRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." divided onClick={() => { setMoreOpen(false); setPanelsOpen(true); }} />
           </div>
           {onOpenSettings ? (

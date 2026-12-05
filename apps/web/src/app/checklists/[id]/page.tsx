@@ -184,6 +184,19 @@ export default function ChecklistDetailPage() {
     patchItem(swap.id, { order: item.order } as Partial<ChecklistTaskItem>);
   };
 
+  // Drag to a new place: renumber only the rows whose place changed.
+  const reorder = (item: ChecklistTaskItem, toIndex: number) => {
+    const from = orderedItems.findIndex((i) => i.id === item.id);
+    if (from < 0 || from === toIndex) return;
+    const next = [...orderedItems];
+    next.splice(from, 1);
+    next.splice(toIndex, 0, item);
+    const orders = orderedItems.map((i) => i.order);
+    next.forEach((row, idx) => {
+      if (row.order !== orders[idx]) patchItem(row.id, { order: orders[idx] } as Partial<ChecklistTaskItem>);
+    });
+  };
+
   // HOUP-245: undo pill on delete — the soft-delete commits immediately (already
   // filtered everywhere via !item.deleted), so the pill only needs to track what
   // to restore. No tick-off "linger" tracker on this page: checked items already
@@ -666,6 +679,7 @@ export default function ChecklistDetailPage() {
         onReprice={actions.repriceItem}
         onDelete={deleteItem}
         onMove={move}
+        onReorder={reorder}
         memberProfiles={memberProfiles}
       />
 

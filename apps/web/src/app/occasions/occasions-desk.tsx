@@ -16,16 +16,18 @@ export function OccasionsKpiStrip({ kpis, nameOf }: { kpis: OccasionsKpis; nameO
   const over = budgetCents != null && spentCents > budgetCents;
   return (
     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-      <StatTile label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />
-      <StatTile label="Gifts this month" value={formatMoney(spentCents)} tone={over ? 'up' : undefined} caption={budgetCents != null ? `of ${formatMoney(budgetCents)} budget` : 'no budget set'}>
+      {soon > 0 && <StatTile label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
+      {(spentCents > 0 || budgetCents != null) && (
+        <StatTile label="Gifts this month" value={formatMoney(spentCents)} tone={over ? 'up' : undefined} caption={budgetCents != null ? `of ${formatMoney(budgetCents)} budget` : 'no budget set'}>
         {budgetCents ? (
           <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-foreground/10">
             <span className={cn('block h-full rounded-full', over ? 'bg-warning' : 'bg-foreground/55')} style={{ width: `${Math.min(100, (spentCents / budgetCents) * 100)}%` }} />
           </span>
         ) : null}
       </StatTile>
-      <StatTile label="Still no gift" value={String(noGift.length)} caption={noGift.length ? noGift.slice(0, 3).map(nameOf).join(', ') : 'all sorted'} />
-      <StatTile label="Wishlist items" value={String(openWishes)} caption={openWishes ? 'nobody has taken yet' : 'none open'} />
+      )}
+      {noGift.length > 0 && <StatTile label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
+      {openWishes > 0 && <StatTile label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
     </div>
   );
 }

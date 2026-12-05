@@ -23,8 +23,9 @@ export function OccasionsKpiGrid({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf
   const { soon, thisMonth, spentCents, budgetCents, noGift, openWishes } = kpis;
   return (
     <View className="flex-row flex-wrap gap-2.5">
-      <StatTile label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />
-      <StatTile
+      {soon > 0 && <StatTile label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
+      {(spentCents > 0 || budgetCents != null) && (
+        <StatTile
         label="Gifts this month"
         value={formatMoney(spentCents)}
         tone={budgetCents != null && spentCents > budgetCents ? 'up' : undefined}
@@ -32,8 +33,9 @@ export function OccasionsKpiGrid({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf
       >
         {budgetCents ? <Meter value={spentCents} max={budgetCents} /> : null}
       </StatTile>
-      <StatTile label="Still no gift" value={String(noGift.length)} caption={noGift.length ? noGift.slice(0, 3).map(nameOf).join(', ') : 'all sorted'} />
-      <StatTile label="Wishlist items" value={String(openWishes)} caption={openWishes ? 'nobody has taken yet' : 'none open'} />
+      )}
+      {noGift.length > 0 && <StatTile label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
+      {openWishes > 0 && <StatTile label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
     </View>
   );
 }

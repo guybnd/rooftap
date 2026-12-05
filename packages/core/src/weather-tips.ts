@@ -113,12 +113,12 @@ export function weatherRecommendation({
   tempC: number;
   rainLaterLabel: string | null;
 }): { text: string; kind: WeatherTipKind } | null {
-  if (RAIN_CODES.has(weatherCode)) return { text: 'Rain expected, bring an umbrella', kind: 'rain' };
-  if (SNOW_CODES.has(weatherCode)) return { text: 'Cold and snowy, grab a jacket', kind: 'snow' };
-  if (rainLaterLabel) return { text: `Clear now. Rain from ${rainLaterLabel}, grab an umbrella`, kind: 'rain' };
-  // Sunscreen advice lives in `tipUv` (reads actual UV, not a temp proxy) — this keeps only the hydration half.
-  if (tempC >= 28) return { text: 'Hot today, stay hydrated', kind: 'hot' };
-  if (tempC <= 5) return { text: 'Cold today, grab a jacket', kind: 'cold' };
+  // Plain facts, no small talk ("grab an umbrella"): people know what rain means.
+  if (RAIN_CODES.has(weatherCode)) return { text: 'Rain today', kind: 'rain' };
+  if (SNOW_CODES.has(weatherCode)) return { text: 'Snow today', kind: 'snow' };
+  if (rainLaterLabel) return { text: `Dry now, rain from ${rainLaterLabel}`, kind: 'rain' };
+  if (tempC >= 28) return { text: 'Hot today', kind: 'hot' };
+  if (tempC <= 5) return { text: 'Cold today', kind: 'cold' };
   return null;
 }
 

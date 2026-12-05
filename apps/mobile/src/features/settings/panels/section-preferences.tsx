@@ -74,7 +74,7 @@ export function SectionPreferences() {
   };
 
   return (
-    <SettingsPanel icon={SlidersHorizontal} title="Section preferences">
+    <SettingsPanel icon={SlidersHorizontal} title="Tile preferences">
       <View className="gap-1.5">
         <SettingsLabel>Open on launch</SettingsLabel>
         {/* H4: the panel owns the one border level; this list is an inset fill. */}

@@ -81,6 +81,7 @@ import {
   mapsDirectionsUrl,
   compareHeroItems,
   feedRowWhen,
+  rowSourceLabel,
   filterHeroFeed,
   groupFeedItems,
   weekBoardColumns,
@@ -845,6 +846,7 @@ function HeroRow({
   const tileSection = heroItemSectionId(item);
   const Icon = item.type === 'appointment' ? CalendarClock : sectionIconFor(tileSection);
   const when = feedRowWhen(item, todayISO());
+  const source = rowSourceLabel(item);
 
   const row = (hold?: EventHold) => (
     <ListItem
@@ -871,10 +873,10 @@ function HeroRow({
               <span className={when.kind === 'overdue' ? 'text-destructive' : 'font-mono tabular-nums'}>
                 {when.kind === 'overdue' ? when.text : formatTime12h(when.time)}
               </span>
-              <span>·</span>
+              {source && <span>·</span>}
             </>
           )}
-          <span>{item.sourceLabel}</span>
+          {source && <span>{source}</span>}
         </ListItemMeta>
       </ListItemContent>
       <ListItemTrailing>

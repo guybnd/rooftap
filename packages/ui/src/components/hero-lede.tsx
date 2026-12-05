@@ -47,7 +47,7 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
           <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
           <View className="min-w-0 flex-1 gap-0.5">
             {label != null && (
-              <Text numberOfLines={1} className="text-title text-muted-foreground">
+              <Text numberOfLines={2} className="text-title text-muted-foreground">
                 {label}
               </Text>
             )}

@@ -205,6 +205,9 @@ export function ApartmentCard({
   const [photoUrls, setPhotoUrls] = React.useState<string[]>([]);
   const [archiving, setArchiving] = React.useState(false);
   const [commentOpen, setCommentOpen] = React.useState(false);
+  // Stars show once a place has a score, or when you choose to rate it.
+  const [rateOpen, setRateOpen] = React.useState(false);
+  const scored = (apartment.preliminaryScores?.length ?? 0) > 0;
   const [commentText, setCommentText] = React.useState('');
   const [commentSubmitting, setCommentSubmitting] = React.useState(false);
 
@@ -475,7 +478,13 @@ export function ApartmentCard({
 
         {/* Your preliminary score */}
         <View className="gap-2 border-t border-border/40 px-4 pt-2.5">
-          <PreliminaryScoreInput apartmentId={apartment.id} scores={apartment.preliminaryScores ?? []} />
+          {scored || rateOpen ? (
+            <PreliminaryScoreInput apartmentId={apartment.id} scores={apartment.preliminaryScores ?? []} />
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => setRateOpen(true)} hitSlop={8} className="self-start py-1">
+              <Text className="text-xs font-medium text-muted-foreground">Rate it</Text>
+            </Pressable>
+          )}
         </View>
 
         {/* Inline comment composer */}
