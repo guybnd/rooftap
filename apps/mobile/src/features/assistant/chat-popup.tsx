@@ -80,7 +80,6 @@ interface PopupContent {
   key: number;
   pace: AssistantEdgePace;
   onSwipe?: (step: 1 | -1) => void;
-  scrollY: SharedValue<number>;
   header: React.ReactNode;
   body: React.ReactNode;
 }
@@ -91,6 +90,9 @@ export function AssistantChatPopup() {
   const on = modules.isEnabled('assistant') && !!group?.id;
   const { state, minimize, dismissBack, fresh, remember } = useAssistantPopupState(on);
   const slot = usePopupSlot<PopupContent>();
+  // How far the chat (or the chats list) is scrolled: a drag down anywhere closes the card only from the top.
+  // The card's, not each chat's, so the card's gestures never change between hops.
+  const scrollY = useSharedValue(0);
   // A chat reached by a hop (the card was already open) leaves the keyboard
   // down, so the next chip tap hops instead of only closing the keyboard.
   const wasOpen = React.useRef(false);
@@ -113,6 +115,7 @@ export function AssistantChatPopup() {
       key={state.key}
       slotKey={state.key}
       slot={slot}
+      scrollY={scrollY}
       open={state.open}
       hopped={landed.current.hop}
       target={state.target}
@@ -124,32 +127,15 @@ export function AssistantChatPopup() {
       onFresh={fresh}
       onConversation={remember}
     />
-    <PopupCard slot={slot} open={state.open} onMinimize={minimize} />
+    <PopupSurface slot={slot} scrollY={scrollY} open={state.open} onMinimize={minimize} />
     </>
-  );
-}
-
-function PopupCard({ slot, open, onMinimize }: { slot: PopupSlot<PopupContent>; open: boolean; onMinimize: () => void }) {
-  const content = usePopupSlotValue(slot);
-  React.useEffect(() => perfMark('helper:card-shows', String(content?.key)), [content?.key]);
-  const idle = useSharedValue(0);
-  return (
-    <PopupSurface
-      open={open}
-      pace={content?.pace ?? 'rest'}
-      onMinimize={onMinimize}
-      onSwipe={content?.onSwipe}
-      scrollY={content?.scrollY ?? idle}
-      header={content?.header ?? null}
-    >
-      {content?.body ?? null}
-    </PopupSurface>
   );
 }
 
 function PopupThread({
   slotKey,
   slot,
+  scrollY,
   open,
   hopped,
   target,
@@ -163,6 +149,7 @@ function PopupThread({
 }: {
   slotKey: number;
   slot: PopupSlot<PopupContent>;
+  scrollY: SharedValue<number>;
   open: boolean;
   /** Reached by a hop from another chat, with the card already open. */
   hopped: boolean;
@@ -231,8 +218,6 @@ function PopupThread({
 
   // The header's chats button swaps the thread for the list of chats; picking one opens it here.
   const [showChats, setShowChats] = React.useState(false);
-  // How far the chat (or the chats list) is scrolled: a drag down anywhere closes the card only from the top.
-  const scrollY = useSharedValue(0);
   const onScrollY = React.useCallback((y: number) => {
     scrollY.value = y;
   }, [scrollY]);
@@ -354,7 +339,7 @@ function PopupThread({
   const pace: AssistantEdgePace = thread.thinking ? 'thinking' : listening ? 'listening' : 'rest';
   const onSwipe = !showChats && choices.length > 1 ? hop : undefined;
   React.useLayoutEffect(() => {
-    slot.set({ key: slotKey, pace, onSwipe, scrollY, header, body });
+    slot.set({ key: slotKey, pace, onSwipe, header, body });
   });
 
   return backToChat;
@@ -772,26 +757,40 @@ function PopupChats({
  * Modal window, so like BottomSheet it needs its own gesture root, sizes
  * itself to the app frame and lifts over the keyboard (use-keyboard-offset).
  */
-function PopupSurface({
+/** The chat's header, body and edge, each drawn from the slot on its own, so a hop or a new message never redraws the card. */
+function SlotHeader({ slot }: { slot: PopupSlot<PopupContent> }) {
+  return <>{usePopupSlotValue(slot)?.header ?? null}</>;
+}
+function SlotBody({ slot }: { slot: PopupSlot<PopupContent> }) {
+  const content = usePopupSlotValue(slot);
+  React.useEffect(() => perfMark('helper:card-shows', String(content?.key)), [content?.key]);
+  return <>{content?.body ?? null}</>;
+}
+function SlotEdge({ slot, active, fill }: { slot: PopupSlot<PopupContent>; active: boolean; fill: string }) {
+  const pace = usePopupSlotValue(slot)?.pace ?? 'rest';
+  return <SpectrumEdge pace={pace} active={active} radius={28} fill={fill} />;
+}
+
+/*
+ * The card renders again only when it opens or closes (or the frame, theme or
+ * motion setting changes), never on a hop or a message: what changes inside
+ * comes from the slot through SlotHeader, SlotBody and SlotEdge. Each render
+ * of an animated view hands React its animated style again, and on a phone a
+ * render landing right after a hop could leave the card at its closed values
+ * (gone, though its window still took taps).
+ */
+const PopupSurface = React.memo(function PopupSurface({
+  slot,
   open,
-  pace,
   onMinimize,
-  onSwipe,
   scrollY,
-  header,
-  children,
 }: {
+  /** What the thread on show hands the card: its header, body, edge pace and sideways swipe. */
+  slot: PopupSlot<PopupContent>;
   open: boolean;
-  /** A sideways swipe on the header: the next (1) or previous (-1) chat. */
-  onSwipe?: (step: 1 | -1) => void;
   /** How far the body is scrolled; a drag down on the body closes the card only from the top. */
   scrollY: SharedValue<number>;
-  /** How busy Rooftap is: the spectrum edge turns faster while it works. */
-  pace: AssistantEdgePace;
   onMinimize: () => void;
-  /** The title row; it drags down to minimise along with the handle. */
-  header: React.ReactNode;
-  children: React.ReactNode;
 }) {
   const frame = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
@@ -852,11 +851,9 @@ function PopupSurface({
       else drag.value = withTiming(0, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
     });
 
-  // Sideways on the header hops to the next or previous chat, like turning a page.
-  const hasSwipe = !!onSwipe;
-  const swipe = React.useCallback((step: 1 | -1) => onSwipe?.(step), [onSwipe]);
+  // Sideways on the header hops to the next or previous chat, like turning a page (when the chat on show offers one).
+  const swipe = React.useCallback((step: 1 | -1) => slot.get()?.onSwipe?.(step), [slot]);
   const headerSwipe = Gesture.Pan()
-    .enabled(hasSwipe)
     .activeOffsetX([-24, 24])
     .failOffsetY([-14, 14])
     .onEnd((event) => {
@@ -944,17 +941,19 @@ function PopupSurface({
           className="overflow-hidden rounded-[28px]"
         >
           {/* Hearth §13 "Living edge": the Rooftap spectrum round the card, turning faster while Rooftap works. */}
-          <SpectrumEdge pace={pace} active={visible} radius={28} fill={material.glassBg} />
+          <SlotEdge slot={slot} active={visible} fill={material.glassBg} />
           <GestureDetector gesture={headerGesture}>
             <View className="border-b border-border">
               <View className="items-center pb-1 pt-2.5">
                 <View className="h-1.5 w-10 rounded-full bg-foreground/20" />
               </View>
-              {header}
+              <SlotHeader slot={slot} />
             </View>
           </GestureDetector>
           <GestureDetector gesture={bodyDrag}>
-            <View className="flex-1">{children}</View>
+            <View className="flex-1">
+              <SlotBody slot={slot} />
+            </View>
           </GestureDetector>
           {/* Hidden until the animated style lands: a Modal's first frame can draw before it does. */}
           <Animated.View pointerEvents="none" className="absolute inset-0 bg-primary" style={[{ opacity: 0 }, fabTintStyle]} />
@@ -962,4 +961,4 @@ function PopupSurface({
       </GestureHandlerRootView>
     </Modal>
   );
-}
+});
