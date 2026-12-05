@@ -11,7 +11,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus, Star } from 'lucide-react-native';
 import Animated from 'react-native-reanimated';
-import { BottomSheet, Button, HoldFillOverlay, ListGroup, ListItem, ListItemTitle, Text, haptics, useHoldFill, usePopOut } from '@homeup/ui';
+import { BottomSheet, Button, HoldFillOverlay, ListGroup, ListItem, ListItemTitle, Text, haptics, useHoldFill, usePopOut, usePopKeywordGlyph, usePopPage, usePopInk, useThemeMaterial } from '@homeup/ui';
 import {
   RE_ADD_CHIP_CAP,
   GROCERY_DISMISS_ACTIONS,
@@ -192,6 +192,11 @@ const LONG_PRESS_MS = 500;
 function ReAddChip({ item, onAdd, onLongPress }: { item: SuggestReAddItem; onAdd: () => void; onLongPress: () => void }) {
   const holdFill = useHoldFill(LONG_PRESS_MS);
   const popOut = usePopOut();
+  // Pop: the chip's keyword picture (eggs, butter, bread) stands in for the + glyph.
+  const Keyword = usePopKeywordGlyph(item.name);
+  const page = usePopPage();
+  const { pop } = useThemeMaterial();
+  const ink = usePopInk();
   return (
     <Animated.View style={popOut.style}>
       <Pressable
@@ -211,11 +216,13 @@ function ReAddChip({ item, onAdd, onLongPress }: { item: SuggestReAddItem; onAdd
         accessibilityLabel={`Need ${item.name} again, ${item.daysOverdue} days past shelf life`}
         accessibilityHint="Long-press to snooze or stop suggesting"
         className={CHIP_CLASS}
+        style={pop ? { backgroundColor: page.tints.buttonFill, borderWidth: 2, borderColor: ink } : undefined}
       >
         <HoldFillOverlay progress={holdFill.progress} />
-        {item.is_essential ? <Star size={12} className="fill-current text-warning" /> : <Plus size={12} className="text-primary" />}
-        <Text className="text-sm text-foreground">{item.name}</Text>
-        <Text className="font-mono text-[11.5px] text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+        {item.is_essential && !Keyword ? <Star size={12} className="fill-current text-warning" /> : null}
+        {Keyword ? <Keyword size={16} color={page.tints.keywordMark} /> : !item.is_essential ? <Plus size={12} className="text-primary" /> : null}
+        <Text className="text-sm text-foreground" style={pop ? { color: ink, fontWeight: '600' } : undefined}>{item.name}</Text>
+        <Text className="font-mono text-[11.5px] text-muted-foreground" style={pop ? { fontVariant: ['tabular-nums'], color: ink, opacity: 0.7 } : { fontVariant: ['tabular-nums'] }}>
           {item.daysOverdue}d
         </Text>
       </Pressable>

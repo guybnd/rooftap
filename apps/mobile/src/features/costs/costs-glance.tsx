@@ -7,8 +7,8 @@
 // a hold moves it to another category. Rows don't swipe here, so a swipe
 // always turns the page. Web twin: apps/web/src/app/costs/costs-glance.tsx.
 import * as React from 'react';
-import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { Text, cn, haptics } from '@homeup/ui';
+import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps } from 'react-native';
+import { CardBox, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import {
   DEFAULT_RECENT_SPEND,
   costCategoryFromUp,
@@ -30,12 +30,17 @@ import {
   type RecentSpendState,
   type SpendingTransaction,
 } from '@homeup/core';
-import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
+import { CATEGORY_BAR_FILL, CATEGORY_POP, CategoryChip } from './cost-card';
 import { CostInsightsCard, type CostInsightsCardProps } from './cost-insights';
 import { upBankApi } from './up-bank-api';
 
 const LABEL = 'text-micro-label uppercase text-muted-foreground';
 const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
+
+/** The glance's box: bare on Home's Space, else a card (outlined with a hard drop under Pop). */
+function GlanceBox({ bare, ...props }: ViewProps & { bare?: boolean }) {
+  return bare ? <View className={BARE} {...props} /> : <CardBox className={CARD} {...props} />;
+}
 /** Inside another card: a rule above instead of a frame. */
 const BARE = 'overflow-hidden border-y border-border/60';
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -136,7 +141,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
     return (
       <View className="gap-2">
         <Text className={cn(LABEL, bare ? 'px-4' : 'px-1')}>{pages[0].label}</Text>
-        <View className={bare ? BARE : CARD}>{pages[0].node}</View>
+        <GlanceBox bare={bare}>{pages[0].node}</GlanceBox>
       </View>
     );
   }
@@ -179,7 +184,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
           </Pressable>
         ))}
       </View>
-      <View className={bare ? BARE : CARD} onLayout={onLayout}>
+      <GlanceBox bare={bare} onLayout={onLayout}>
         {width ? (
           <ScrollView
             ref={scroller}
@@ -196,7 +201,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
             ))}
           </ScrollView>
         ) : null}
-      </View>
+      </GlanceBox>
       <View className="flex-row justify-center gap-1.5" importantForAccessibility="no-hide-descendants">
         {pages.map((p, n) => (
           <View key={p.key} className={cn('h-1.5 w-1.5 rounded-full', n === at ? 'bg-foreground' : 'bg-muted')} />
@@ -284,10 +289,13 @@ export function LatestPage({
   skipBills: boolean;
 }) {
   const { windows, open, toggle, bars, payments, day, pickDay, error } = recent;
+  const { pop } = useThemeMaterial();
+  const page = usePopPage();
+  const ink = usePopInk();
   return (
     <View>
       {windows.length ? (
-        <View className="flex-row border-b border-border/60" accessibilityRole="tablist">
+        <View className="flex-row border-b border-border/60" accessibilityRole="tablist" style={pop ? { borderBottomWidth: 2, borderColor: ink } : undefined}>
           {windows.map((w, n) => {
             const verdict = recentVerdictText(w);
             const on = open === w.days;
@@ -302,6 +310,7 @@ export function LatestPage({
                   toggle(w.days);
                 }}
                 className={cn('flex-1 gap-0.5 px-3 py-2.5', n > 0 && 'border-l border-border/60', on && 'bg-muted/50')}
+                style={pop ? [n > 0 && { borderLeftWidth: 2, borderColor: ink }, on && { backgroundColor: page.tints.buttonFill }] : undefined}
               >
                 <Text className={cn(LABEL, on && 'text-foreground')}>{w.label}</Text>
                 <Text className="text-lg font-semibold text-foreground" style={TABULAR}>
@@ -377,6 +386,8 @@ function RecentBars({
   // A usual day: the usual stretch spread over its days.
   const usualDay = usualCents != null ? usualCents / days : null;
   const top = Math.max(1, ...bars.map((b) => b.cents), usualDay ?? 0);
+  const { pop } = useThemeMaterial();
+  const ink = usePopInk();
   return (
     <View className="gap-1 px-4 pb-2 pt-3">
       <View style={{ height: BARS_HEIGHT }} className="flex-row items-end gap-[3px]">
@@ -396,13 +407,17 @@ function RecentBars({
             >
               <View
                 className={cn('overflow-hidden rounded-[3px]', dim && 'opacity-35', !b.cents && 'bg-muted')}
-                style={{ height: Math.max(2, Math.round((b.cents / top) * BARS_HEIGHT)) }}
+                style={[{ height: Math.max(2, Math.round((b.cents / top) * BARS_HEIGHT)) }, pop && b.cents ? { borderWidth: 2, borderColor: ink, borderRadius: 4 } : null]}
               >
                 {b.segments
                   .slice()
                   .reverse()
-                  .map((seg) => (
-                    <View key={seg.category ?? 'none'} className={seg.category ? CATEGORY_BAR_FILL[seg.category] : 'bg-muted-foreground/60'} style={{ flex: seg.cents }} />
+                  .map((seg, k) => (
+                    <View
+                      key={seg.category ?? 'none'}
+                      className={seg.category ? CATEGORY_BAR_FILL[seg.category] : 'bg-muted-foreground/60'}
+                      style={[{ flex: seg.cents }, pop ? { backgroundColor: CATEGORY_POP[seg.category ?? 'rest'], borderTopWidth: k ? 1.5 : 0, borderColor: ink } : null]}
+                    />
                   ))}
               </View>
             </Pressable>

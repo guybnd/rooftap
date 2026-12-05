@@ -6,7 +6,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { ListTodo, Repeat, ShoppingCart, type LucideIcon } from 'lucide-react-native';
 import { daysBetweenISO, dueDayLabel, todayISO, type ChecklistType } from '@homeup/core';
-import { cn } from '@homeup/ui';
+import { cn, MeterTrack, useMeterFill } from '@homeup/ui';
 
 const TYPE_ICON: Record<ChecklistType, LucideIcon> = {
   plain: ListTodo,
@@ -52,13 +52,14 @@ export const SCHEDULED_TONE_CLASS: Record<ScheduledTone, string> = {
 /** H3: progress scoped to the row it measures, ~52px x 3px, never edge to edge. */
 export function InlineMeter({ done, total, className }: { done: number; total: number; className?: string }) {
   const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((done / total) * 100))) : 0;
+  const fill = useMeterFill();
   return (
-    <View
+    <MeterTrack
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: total, now: done }}
       className={cn('h-[3px] w-[52px] shrink-0 overflow-hidden rounded-full bg-muted', className)}
     >
-      <View className="h-full rounded-full bg-success" style={{ width: `${pct}%` }} />
-    </View>
+      <View className="h-full rounded-full bg-success" style={[{ width: `${pct}%` }, fill]} />
+    </MeterTrack>
   );
 }

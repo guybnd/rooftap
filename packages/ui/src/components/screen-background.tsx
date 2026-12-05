@@ -46,7 +46,7 @@ export function ScreenBackground({ className, children, sectionId, ...props }: S
   }
   // Pop: the ground takes a faint cool tint of the page's ground colour.
   const popSection = sectionId ?? owner;
-  const popGround = material.pop && popSection ? { backgroundColor: popTints(popPage(sectionHue(popSection))).ground } : undefined;
+  const popGround = material.pop && popSection ? { backgroundColor: popTints(popPage(sectionHue(popSection), material.scheme === 'dark')).ground } : undefined;
   return (
     <View className={cn('flex-1 bg-background', className)} {...props} style={[popGround, props.style]}>
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />

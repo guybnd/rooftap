@@ -13,7 +13,12 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List, type LucideIcon } from 'lucide-react-native';
-import { AddButton, BottomSheet, CardBox, Cheer, CheerGlow, SwipeActions, Text, cn, haptics, PopHeroMark, toast } from '@homeup/ui';
+import { AddButton, BottomSheet, CardBox, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
+
+// Pop: the month bar is the thick one (the mock's Costs bar).
+const POP_COST_BAR = { height: 20 } as const;
+// Pop: a cost line wears its own picture, so it steps in less far.
+const POP_LINE = { paddingLeft: 30 } as const;
 import {
   CADENCE_LABEL,
   bankDayLabel,
@@ -61,7 +66,7 @@ import {
 } from '@homeup/core';
 import { CategoryPickerSheet, type CategoryPick } from './category-picker';
 import { CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
-import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
+import { CATEGORY_BAR_FILL, CATEGORY_POP, CategoryChip } from './cost-card';
 import { TransactionSheet } from './money-view';
 import { upBankApi } from './up-bank-api';
 import type { CostInsightsCardProps } from './cost-insights';
@@ -446,6 +451,7 @@ function Hero({
   onFocus: (key: string) => void;
 }) {
   const segments = month.categories.filter((c) => c.paidCents > 0);
+  const popMeter = usePopMeter();
   const name = monthLongName(month.month);
   const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%` as const;
@@ -468,7 +474,7 @@ function Hero({
           {goalCents ? `of ${formatMoney(goalCents)}` : 'Set a goal'}
         </Text>
       </Pressable>
-      <View className="h-3 rounded-full bg-muted">
+      <MeterTrack className="h-3 rounded-full bg-muted" style={popMeter ? POP_COST_BAR : undefined}>
         {month.toComeCents > 0 ? (
           <View className="absolute bottom-0 left-0 top-0 rounded-full border border-dashed border-foreground/50 bg-foreground/10" style={{ width: pct(month.expectedCents) }} />
         ) : null}
@@ -484,14 +490,14 @@ function Hero({
                 hitSlop={{ top: 12, bottom: 12 }}
                 onPress={() => onFocus(key)}
                 className={cn('h-full', fillOf(c.category), focus && focus !== key && 'opacity-30')}
-                style={{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }}
+                style={[{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }, popMeter && { backgroundColor: CATEGORY_POP[c.category ?? 'rest'], borderRightWidth: 2, borderColor: '#161616' }]}
               />
             );
           })}
         </View>
         <CheerGlow play={cheer} className="rounded-full" />
         {goalCents ? <View pointerEvents="none" className="absolute -bottom-1 -top-1 w-0.5 rounded bg-foreground" style={{ left: pct(goalCents) }} /> : null}
-      </View>
+      </MeterTrack>
       <GoalStatusLines lines={status} />
       {flow ? (
         <View className="flex-row gap-2 pt-1">
@@ -532,6 +538,8 @@ function MonthChart({
   onClearFocus: () => void;
 }) {
   const ranks = React.useMemo(() => lineRanks(months, focus), [months, focus]);
+  const { pop } = useThemeMaterial();
+  const ink = usePopInk();
   const bars = months.map((m) => monthBar(m, focus, ranks));
   const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => b.paid + b.toCome), 1);
   const h = (v: number) => Math.round((v / max) * CHART_HEIGHT);
@@ -569,9 +577,16 @@ function MonthChart({
                   style={{ height: Math.max(2, h(bar.toCome)) }}
                 />
               ) : null}
-              <View className={cn('flex-col-reverse overflow-hidden', bar.toCome > 0 ? 'rounded-b-[3px]' : 'rounded-[4px]')}>
+              <View
+                className={cn('flex-col-reverse overflow-hidden', bar.toCome > 0 ? 'rounded-b-[3px]' : 'rounded-[4px]')}
+                style={pop && bar.paid > 0 ? { borderWidth: 2, borderColor: ink, borderRadius: 4 } : undefined}
+              >
                 {bar.segments.map((seg) => (
-                  <View key={seg.key} className={cn(fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')} style={{ height: Math.max(1, h(seg.cents)) }} />
+                  <View
+                    key={seg.key}
+                    className={cn(fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')}
+                    style={[{ height: Math.max(1, h(seg.cents)) }, pop && { backgroundColor: CATEGORY_POP[seg.category ?? 'rest'] }]}
+                  />
                 ))}
               </View>
             </Pressable>
@@ -632,6 +647,7 @@ function CategoryRow({
   /** Its usual month and change (cost-dashboard.ts). */
   trend?: CategoryTrend;
 }) {
+  const rowRule = usePopRowRule();
   const payments = c.lines.filter((l) => l.kind === 'shop').reduce((s, l) => s + l.count, 0);
   const shops = c.lines.filter((l) => l.kind === 'shop').length;
   const due = c.lines.filter((l) => l.kind === 'recurring' && l.toComeCents > 0 && l.paidCents === 0);
@@ -643,7 +659,7 @@ function CategoryRow({
     .filter(Boolean)
     .join(' · ');
   return (
-    <View className={cn(divided && 'border-t border-border/60')}>
+    <View className={cn(divided && 'border-t border-border/60')} style={divided ? rowRule : undefined}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: isOpen }}
@@ -692,7 +708,7 @@ function CategoryRow({
             />
           ))}
           {onAdd ? (
-            <Pressable accessibilityRole="button" onPress={onAdd} className="ml-14 mr-4 min-h-11 flex-row items-center gap-2 border-t border-border/60">
+            <Pressable accessibilityRole="button" onPress={onAdd} className="ml-14 mr-4 min-h-11 flex-row items-center gap-2 border-t border-border/60" style={rowRule}>
               <Plus size={14} className="text-muted-foreground" />
               <Text className="text-sm text-muted-foreground">{income ? 'Add income' : 'Add a cost'}</Text>
             </Pressable>
@@ -722,7 +738,9 @@ function LineRow({
   away: 'hide' | 'archive' | null;
   onAway: () => void;
 }) {
+  const rowRule = usePopRowRule();
   const ghost = l.kind === 'usual' || l.kind === 'target' || (l.paidCents === 0 && l.toComeCents > 0);
+  const { pop } = useThemeMaterial();
   const meta = lineMeta(l, name);
   const SourceIcon = l.source === 'up' ? Landmark : l.source === 'csv' ? FileText : l.source === 'manual' ? PenLine : null;
   const pressable = l.kind !== 'usual';
@@ -735,8 +753,10 @@ function LineRow({
       disabled={!pressable}
       onPress={onPress}
       className="bg-card pl-14 pr-4"
+      style={pop ? POP_LINE : undefined}
     >
-      <View className={cn('min-h-[52px] flex-row items-center gap-3 py-2', divided && 'border-t border-border/60')}>
+      <View className={cn('min-h-[52px] flex-row items-center gap-3 py-2', divided && 'border-t border-border/60')} style={divided ? rowRule : undefined}>
+      {pop ? <CategoryChip category={l.item?.category ?? null} keyword={l.name} /> : null}
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-center gap-1.5">
           <Text numberOfLines={1} className={cn('min-w-0 shrink text-sm font-medium', ghost ? 'italic text-muted-foreground' : 'text-foreground')}>
@@ -807,6 +827,7 @@ function ShopSheet({
   /** Opens the category picker for the whole shop; null when it can't move. */
   onMove: (() => void) | null;
 }) {
+  const rowRule = usePopRowRule();
   const { rows, error, openId, setOpenId, apply, madeCost, refresh, open: t } = useShopPayments(upBankApi, line, month);
   const now = new Date();
 
@@ -840,7 +861,7 @@ function ShopSheet({
           ) : (
             <View className="rounded-2xl bg-muted/30 px-3">
               {rows.map((r, i) => (
-                <Pressable key={r.id} accessibilityRole="button" onPress={() => setOpenId(r.id)} className={cn('min-h-12 flex-row items-center gap-3 py-2', i > 0 && 'border-t border-border/60')}>
+                <Pressable key={r.id} accessibilityRole="button" onPress={() => setOpenId(r.id)} className={cn('min-h-12 flex-row items-center gap-3 py-2', i > 0 && 'border-t border-border/60')} style={i > 0 ? rowRule : undefined}>
                   <View className="min-w-0 flex-1">
                     <Text className="text-sm text-foreground">{bankDayLabel(r.occurredAt, now)}</Text>
                     <Text numberOfLines={1} className="text-xs text-muted-foreground">
@@ -880,8 +901,9 @@ function ShopSheet({
 
 /** What "Summarise <month>" asks the assistant. */
 function MenuRow({ Icon, label, hint, value, divided, onPress }: { Icon: LucideIcon; label: string; hint?: string; value?: string; divided?: boolean; onPress: () => void }) {
+  const rowRule = usePopRowRule();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} className={cn('min-h-12 flex-row items-center gap-3 px-3 py-2', divided && 'border-t border-border/60')}>
+    <Pressable accessibilityRole="button" onPress={onPress} className={cn('min-h-12 flex-row items-center gap-3 px-3 py-2', divided && 'border-t border-border/60')} style={divided ? rowRule : undefined}>
       <Icon size={16} className="text-muted-foreground" />
       <View className="min-w-0 flex-1">
         <Text className="text-body text-foreground">{label}</Text>

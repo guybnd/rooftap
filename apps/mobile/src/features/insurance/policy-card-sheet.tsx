@@ -8,7 +8,7 @@ import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ChevronLeft, ChevronRight, Pencil, Phone } from 'lucide-react-native';
-import { BottomSheet, BottomSheetScrollView, Button, LeadingTile, Text, haptics } from '@homeup/ui';
+import { BottomSheet, BottomSheetScrollView, Button, LeadingTile, Text, haptics, MeterTrack } from '@homeup/ui';
 import { countryName, formatMoneyIn, policyCard, type InsurancePolicy } from '@homeup/core';
 import { KIND_ICON } from './kind-icon';
 
@@ -133,12 +133,12 @@ export function PolicyCardSheet({
                   <Text numberOfLines={1} className="w-28 text-xs text-foreground">
                     {q.current ? `${q.provider} (now)` : q.provider}
                   </Text>
-                  <View className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <MeterTrack className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                     <View
                       className={`h-full rounded-full ${q.best ? 'bg-success' : q.current ? 'bg-foreground' : 'bg-foreground/40'}`}
                       style={{ width: `${card.peakCents ? (q.yearlyCents / card.peakCents) * 100 : 0}%` }}
                     />
-                  </View>
+                  </MeterTrack>
                   <Text className={`w-20 text-right text-xs font-semibold ${q.best ? 'text-success' : 'text-foreground'}`} style={{ fontVariant: ['tabular-nums'] }}>
                     {formatMoneyIn(q.yearlyCents, card.currency)}
                   </Text>

@@ -20,8 +20,7 @@ import {
   Switch,
   Text,
   cn,
-  useKeyboardOffset,
-} from '@homeup/ui';
+  useKeyboardOffset, MeterTrack } from '@homeup/ui';
 import {
   GIFT_IDEA_STATUSES,
   JOINT_ACCOUNT_GIFT_WARNING,
@@ -109,10 +108,10 @@ export function IdeaCard({
                 <Text className="text-[13px] font-semibold text-foreground">Gift budget</Text>
                 <Text className={cn('text-[13px] tabular-nums', view.meter.over ? 'text-destructive' : 'text-muted-foreground')}>{view.meter.label}</Text>
               </View>
-              <View className="h-2 flex-row overflow-hidden rounded-full bg-muted">
+              <MeterTrack className="h-2 flex-row overflow-hidden rounded-full bg-muted">
                 <View className="bg-foreground" style={{ width: `${view.meter.boughtShare * 100}%` }} />
                 <View className="bg-foreground/40" style={{ width: `${view.meter.ideaShare * 100}%` }} />
-              </View>
+              </MeterTrack>
               {view.meter.legend.length > 0 && (
                 <View className="flex-row gap-3.5">
                   {view.meter.legend.map((l) => (

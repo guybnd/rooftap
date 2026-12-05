@@ -11,7 +11,8 @@
 // theme's plum card. Corners come in four uneven shapes, picked per box.
 import * as React from 'react';
 import type { ViewStyle } from 'react-native';
-import { POP_CARD_CORNERS, POP_INK, hueSwatch, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue } from '@homeup/core';
+import { vars } from 'nativewind';
+import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue } from '@homeup/core';
 import { useSectionId } from '../components/section-glow';
 import { useThemeMaterial } from './theme-provider';
 
@@ -47,9 +48,36 @@ export const SKETCH_PILL_CORNERS: ViewStyle = corners([22, 12, 20, 14]);
 
 interface SketchGroup {
   register: (key: string, hue: SectionHue) => () => void;
+  /** Vapor (Pop night): the bright block colour this box is filled with, or null for a panel. */
+  block: () => string | null;
+  setBlock: (fill: string | null) => void;
+  /** Pop: the fill this box is painted with (rows that slide cover the underlay with it). */
+  fill: () => string | null;
+  setFill: (fill: string | null) => void;
+  subscribe: (listener: () => void) => () => void;
 }
 
 const SketchGroupContext = React.createContext<SketchGroup | null>(null);
+
+/**
+ * Vapor (Pop night): the bright block the nearest box is filled with, or
+ * null. A tile inside a block turns ink with its glyph in the block colour.
+ */
+export function usePopBlock(): string | null {
+  const group = React.useContext(SketchGroupContext);
+  return React.useSyncExternalStore(
+    group?.subscribe ?? noSubscribe,
+    group?.block ?? noBlock,
+    group?.block ?? noBlock
+  );
+}
+/** Pop: the fill of the nearest box, or null off Pop or outside one. */
+export function usePopBoxFill(): string | null {
+  const group = React.useContext(SketchGroupContext);
+  return React.useSyncExternalStore(group?.subscribe ?? noSubscribe, group?.fill ?? noBlock, group?.fill ?? noBlock);
+}
+const noSubscribe = () => () => {};
+const noBlock = () => null;
 
 /** LeadingTile's half: tell the nearest sketch box which section this row wears. */
 export function useRegisterSketchHue(hue: SectionHue): void {
@@ -63,13 +91,35 @@ export function useRegisterSketchHue(hue: SectionHue): void {
  * `style` is undefined off the sketch themes; wrap children in `Group`
  * either way (it renders them as they are when there is nothing to collect).
  */
-export function useSketchBox(): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
+export function useSketchBox(opts?: { rowSticker?: boolean }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
+  const rowSticker = !!opts?.rowSticker;
   const material = useThemeMaterial();
   const pageSection = useSectionId();
   const seed = React.useId();
   const [hues, setHues] = React.useState<ReadonlyMap<string, SectionHue>>(() => new Map());
-  const group = React.useMemo<SketchGroup>(
-    () => ({
+  const group = React.useMemo<SketchGroup>(() => {
+    let block: string | null = null;
+    let fill: string | null = null;
+    const listeners = new Set<() => void>();
+    return {
+      block: () => block,
+      fill: () => fill,
+      setFill: (next) => {
+        if (next === fill) return;
+        fill = next;
+        listeners.forEach((l) => l());
+      },
+      setBlock: (fill) => {
+        if (fill === block) return;
+        block = fill;
+        listeners.forEach((l) => l());
+      },
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
       register: (key, hue) => {
         setHues((m) => {
           if (m.get(key) === hue) return m;
@@ -85,9 +135,8 @@ export function useSketchBox(): { style: ViewStyle | undefined; Group: React.Com
             return next;
           });
       },
-    }),
-    []
-  );
+    };
+  }, []);
   const Group = React.useMemo(
     () =>
       function SketchGroupProvider({ children }: { children?: React.ReactNode }) {
@@ -95,20 +144,44 @@ export function useSketchBox(): { style: ViewStyle | undefined; Group: React.Com
       },
     [group]
   );
+  const popNight = material.pop && material.scheme === 'dark';
+  const distinctPop = [...new Set(hues.values())];
+  // A Home row sticker is always white (a purple panel at night), whatever its tile.
+  const singlePop = material.pop && hues.size === 1 && !rowSticker ? popTile(distinctPop[0], popNight) : null;
+  const blockFill = popNight && singlePop ? singlePop.cardFill : null;
+  React.useEffect(() => group.setBlock(blockFill), [group, blockFill]);
+  const boxFill = material.pop ? (singlePop ? singlePop.cardFill : popNight ? VAPOR.panel : '#FFFFFF') : null;
+  React.useEffect(() => group.setFill(boxFill), [group, boxFill]);
   if (!material.sketch) return { style: undefined, Group };
   if (material.pop) {
     // Pop: one tile, one section: the card wears its tile colour. A list or
-    // a mixed card is white with the page colour's shadow.
-    const distinctPop = [...new Set(hues.values())];
-    const single = hues.size === 1 ? popTile(distinctPop[0]) : null;
-    const page = popPage(sectionHue(pageSection ?? 'home'));
+    // a mixed card is white with the page colour's shadow. Vapor (night): a
+    // one-section card is a bright block with ink text; lists are purple
+    // panels with white text and a pink shadow.
+    const page = popPage(sectionHue(pageSection ?? 'home'), popNight);
+    if (rowSticker) {
+      // Home feed (Guy picked "Row stickers", Dec 5): each row its own
+      // sticker, 2px ink outline, 16px corners, a 3x4 drop in the page colour.
+      return {
+        style: {
+          borderWidth: 2,
+          borderColor: popNight ? VAPOR.ink : POP_INK,
+          borderRadius: 16,
+          backgroundColor: popNight ? VAPOR.panel : '#FFFFFF',
+          boxShadow: `3px 4px 0px 0px ${popNight ? VAPOR.pink : page.page}`,
+          overflow: 'hidden',
+        },
+        Group,
+      };
+    }
     return {
       style: {
         borderWidth: SKETCH_LINE,
-        borderColor: POP_INK,
+        borderColor: popNight ? VAPOR.ink : POP_INK,
         ...POP_CORNERS,
-        backgroundColor: single ? single.cardFill : '#FFFFFF',
-        boxShadow: `5px 6px 0px 0px ${single ? single.cardShadow : page.page}`,
+        backgroundColor: singlePop ? singlePop.cardFill : popNight ? VAPOR.panel : '#FFFFFF',
+        boxShadow: `${popNight ? '6px 7px' : '5px 6px'} 0px 0px ${singlePop ? singlePop.cardShadow : popNight ? VAPOR.pink : page.page}`,
+        ...(blockFill ? VAPOR_BLOCK_TEXT : null),
       },
       Group,
     };
@@ -135,10 +208,32 @@ export const POP_FIELD_CORNERS: ViewStyle = corners([16, 20, 14, 22]);
 /** The page set and tints for the screen's section under Pop (core pop-theme.ts). */
 export function usePopPage(): PopPage & { tints: PopTints } {
   const section = useSectionId();
+  const material = useThemeMaterial();
+  const night = material.pop && material.scheme === 'dark';
   return React.useMemo(() => {
-    const page = popPage(sectionHue(section ?? 'home'));
+    const page = popPage(sectionHue(section ?? 'home'), night);
     return { ...page, tints: popTints(page) };
-  }, [section]);
+  }, [section, night]);
+}
+
+/** Vapor (Pop night): text on a bright block is ink, its secondary text deep violet. */
+export const VAPOR_BLOCK_TEXT = vars({
+  '--color-foreground': '26 11 58',
+  '--color-card-foreground': '26 11 58',
+  '--color-muted-foreground': '59 36 102',
+  '--color-warning': '26 11 58',
+  // Coloured text (eyebrows such as OVERDUE, links, "can make now") would
+  // vanish on a bright block: it goes ink too, the colour stays in the chip.
+  '--color-primary': '26 11 58',
+  '--color-destructive': '26 11 58',
+  '--color-success': '26 11 58',
+  '--color-accent-foreground': '26 11 58',
+}) as ViewStyle;
+
+/** Pop's ink for this scheme: near-black by day, deep violet at night. */
+export function usePopInk(): string {
+  const material = useThemeMaterial();
+  return material.pop && material.scheme === 'dark' ? VAPOR.ink : POP_INK;
 }
 
 /**
@@ -154,9 +249,10 @@ export function usePopGroupFrame(): (pos: 'first' | 'middle' | 'last' | 'only') 
     (pos) => {
       if (!material.pop) return undefined;
       const end = pos === 'last' || pos === 'only';
-      return { boxShadow: end ? `5px 6px 0px 0px ${page.page}` : `5px 0px 0px 0px ${page.page}` };
+      const color = page.night ? VAPOR.pink : page.page;
+      return { boxShadow: end ? `5px 6px 0px 0px ${color}` : `5px 0px 0px 0px ${color}` };
     },
-    [material.pop, page.page]
+    [material.pop, page.page, page.night]
   );
 }
 
@@ -168,14 +264,15 @@ export const POP_FACE = { fontFamily: 'ArchivoBlack_400Regular' } as const;
  * colour and a hard ink drop. While pressed it tilts about 4 degrees and the
  * drop shortens (still motion keeps it straight).
  */
-export function popSticker(fill: string, pressed: boolean, still = false): ViewStyle {
+export function popSticker(fill: string, pressed: boolean, still = false, ink: string = POP_INK): ViewStyle {
+  const drop = ink === POP_INK ? 'rgba(22, 22, 22, 0.9)' : ink;
   return {
     borderWidth: SKETCH_LINE,
-    borderColor: POP_INK,
+    borderColor: ink,
     borderRadius: 999,
     backgroundColor: fill,
-    boxShadow: pressed ? `0px 0px 0px 3px ${fill}, 1px 2px 0px 3px rgba(22, 22, 22, 0.9)` : `0px 0px 0px 3px ${fill}, 3px 5px 0px 3px rgba(22, 22, 22, 0.9)`,
-    transform: pressed ? (still ? [{ translateY: 2 }] : [{ translateX: 2 }, { translateY: 3 }, { rotate: '-4deg' }]) : undefined,
+    boxShadow: pressed ? `0px 0px 0px 3px ${fill}, 1px 2px 0px 3px ${drop}` : `0px 0px 0px 3px ${fill}, 3px 5px 0px 3px ${drop}`,
+    transform: pressed ? (still ? [{ translateY: 2 }] : [{ translateX: 2 }, { translateY: 3 }, { rotate: '-4deg' }]) : [],
   };
 }
 
@@ -195,6 +292,7 @@ export function useSketchSmall(): ViewStyle | undefined {
   const material = useThemeMaterial();
   const page = usePopPage();
   if (!material.sketch) return undefined;
+  if (material.pop && page.night) return { borderWidth: SKETCH_LINE, borderColor: VAPOR.ink, ...POP_CORNERS, backgroundColor: VAPOR.panel, boxShadow: `6px 7px 0px 0px ${VAPOR.pink}` };
   if (material.pop) return { borderWidth: SKETCH_LINE, borderColor: POP_INK, ...POP_CORNERS, backgroundColor: '#FFFFFF', boxShadow: `5px 6px 0px 0px ${page.page}` };
   return { borderWidth: SKETCH_LINE, borderColor: material.ink, ...SKETCH_SMALL_CORNERS, boxShadow: `3px 4px 0px 0px ${material.ink}` };
 }
@@ -212,10 +310,10 @@ export function useSketchControl(pressed = false, drop = true): ViewStyle | unde
     // Pop: fields wear a pale tint of the page's button colour and a hard ink drop.
     return {
       borderWidth: SKETCH_LINE,
-      borderColor: POP_INK,
+      borderColor: page.night ? VAPOR.ink : POP_INK,
       backgroundColor: page.tints.fieldFill,
       ...POP_FIELD_CORNERS,
-      boxShadow: `4px 5px 0px 0px ${POP_INK}`,
+      boxShadow: `4px 5px 0px 0px ${page.night ? VAPOR.pink : POP_INK}`,
     };
   }
   return {
@@ -224,6 +322,82 @@ export function useSketchControl(pressed = false, drop = true): ViewStyle | unde
     backgroundColor: material.sketchSurface,
     ...SKETCH_PILL_CORNERS,
     boxShadow: drop && !pressed ? `3px 4px 0px 0px ${material.ink}` : 'none',
-    transform: drop && pressed ? [{ translateX: 3 }, { translateY: 4 }] : undefined,
+    transform: drop && pressed ? [{ translateX: 3 }, { translateY: 4 }] : [],
   };
+}
+
+/**
+ * Pop: a small summary card (Home shortcut, KPI tile) is a flat panel in its
+ * section's tile colour, ink outline, hard drop in a deeper shade. Picked,
+ * the drop turns the page accent. At night it is a Vapor block with ink text.
+ * Undefined off Pop.
+ */
+export function usePopSmallCard(section: string | undefined, selected = false): ViewStyle | undefined {
+  const material = useThemeMaterial();
+  const page = usePopPage();
+  const sectionId = useSectionId();
+  if (!material.pop) return undefined;
+  const tile = popTile(sectionHue(section ?? sectionId ?? 'home'), page.night);
+  return {
+    borderWidth: SKETCH_LINE,
+    borderColor: page.night ? VAPOR.ink : POP_INK,
+    borderRadius: 16,
+    backgroundColor: tile.cardFill,
+    boxShadow: `${selected ? '5px 6px' : '4px 5px'} 0px 0px ${selected ? page.accent : tile.cardShadow}`,
+    // Spread, not nested: NativeWind only reads CSS variables from the
+    // top level of a style (a nested array left text white on the tile).
+    ...(page.night ? VAPOR_BLOCK_TEXT : null),
+  } as ViewStyle;
+}
+
+/** Pop: a small round icon chip (a tip's glyph): ink ring on the section's tile colour, a small hard drop. Undefined off Pop. */
+export function usePopIconChip(section?: string): ViewStyle | undefined {
+  const material = useThemeMaterial();
+  const page = usePopPage();
+  const sectionId = useSectionId();
+  if (!material.pop) return undefined;
+  const ink = page.night ? VAPOR.ink : POP_INK;
+  const tile = popTile(sectionHue(section ?? sectionId ?? 'home'), page.night);
+  return { borderWidth: 2, borderColor: ink, borderRadius: 999, backgroundColor: tile.tile, boxShadow: `2px 3px 0px 0px ${ink}` };
+}
+
+/**
+ * A search or add row that holds its own icon and a bare Input: under the
+ * sketch themes the whole row is the field (outline, fill, drop) with the
+ * icon inside and room on both ends. Undefined off the sketch themes.
+ */
+export function useSearchPill(): ViewStyle | undefined {
+  const control = useSketchControl(false, true);
+  if (!control) return undefined;
+  return { ...control, paddingHorizontal: 14, minHeight: 44, boxShadow: control.boxShadow === 'none' ? 'none' : String(control.boxShadow).replace(/^\d+px \d+px/, '3px 4px') };
+}
+
+/**
+ * Pop chart colours: columns and bars are outlined in ink and filled in the
+ * page colour (strong), its button tint (soft) or the page accent (the one
+ * that matters now). Null off Pop, so charts keep their own classes.
+ */
+export function usePopChart(): { ink: string; strong: string; soft: string; accent: string; column: (fill: string) => ViewStyle } | null {
+  const material = useThemeMaterial();
+  const page = usePopPage();
+  if (!material.pop) return null;
+  const ink = page.night ? VAPOR.ink : POP_INK;
+  const strong = page.night ? VAPOR.cyan : page.page;
+  return {
+    ink,
+    strong,
+    soft: page.night ? VAPOR.lavender : page.tints.buttonFill,
+    accent: page.night ? VAPOR.pink : page.accent,
+    column: (fill) => ({ backgroundColor: fill, borderWidth: 2, borderColor: ink, borderRadius: 4 }),
+  };
+}
+
+/**
+ * Pop: the rule between rows drawn by hand (a `border-t` on a row): 2px ink
+ * by day, deep violet at night, like ListGroup's dividers. Undefined off Pop.
+ */
+export function usePopRowRule(): ViewStyle | undefined {
+  const material = useThemeMaterial();
+  if (!material.pop) return undefined;
+  return { borderTopWidth: 2, borderColor: material.scheme === 'dark' ? '#43236B' : POP_INK };
 }

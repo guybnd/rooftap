@@ -41,8 +41,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  GroceryGlyph,
-} from '@homeup/ui';
+  GroceryGlyph, MeterTrack } from '@homeup/ui';
 import {
   getAisleColor,
   getGroceryEmoji,
@@ -354,7 +353,7 @@ export function GroceryItemCard({
             {/* H3 deviation, approved in HOUP-285 grooming: this freshness
                 meter stretches full-width (not the usual ~52px local meter).
                 Scoped to this meter only — H3 still applies elsewhere. */}
-            <View className="h-[3px] flex-1 overflow-hidden rounded-full bg-muted/40">
+            <MeterTrack className="h-[3px] flex-1 overflow-hidden rounded-full bg-muted/40">
               <View
                 className={cn(
                   'h-full rounded-full',
@@ -362,7 +361,7 @@ export function GroceryItemCard({
                 )}
                 style={{ width: `${Math.round((1 - fw.fraction) * 100)}%` }}
               />
-            </View>
+            </MeterTrack>
             <Text
               className={cn(
                 'shrink-0 text-caption',

@@ -28,7 +28,9 @@ import { ArrowRight, Check } from 'lucide-react-native';
 import { MOTION_DURATIONS_MS, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { pop as popHaptic, zipper } from '../lib/haptics';
-import { useStillMotion } from '../theme/theme-provider';
+import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { usePopInk, usePopPage } from '../theme/sketch';
+import { VAPOR } from '@homeup/core';
 
 const THUMB = 48;
 const INSET = 4;
@@ -128,6 +130,11 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
   }));
 
   const onLayout = (e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width);
+  // Pop: an outlined sticker track, the fill in the page's button tint and
+  // the knob in the page accent with an ink arrow.
+  const { pop: popTheme } = useThemeMaterial();
+  const page = usePopPage();
+  const ink = usePopInk();
 
   return (
     <View className={cn('relative', className)} {...props}>
@@ -142,20 +149,23 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
           if (e.nativeEvent.actionName === 'activate' && !disabled && !finished) finishFromAction();
         }}
         className={cn('relative h-14 justify-center overflow-hidden rounded-full bg-muted', disabled && 'opacity-50')}
+        style={popTheme ? { borderWidth: 2.5, borderColor: ink, backgroundColor: page.night ? VAPOR.panel : '#FFFFFF' } : undefined}
       >
-        <Animated.View style={fillStyle} className="absolute bottom-0 left-0 top-0 rounded-full bg-primary/15" />
+        <Animated.View style={[fillStyle, popTheme && { backgroundColor: page.tints.buttonFill }]} className="absolute bottom-0 left-0 top-0 rounded-full bg-primary/15" />
         <Animated.View style={labelStyle} className="absolute inset-0 items-center justify-center pl-10">
-          <Text className="text-body font-semibold text-muted-foreground">{finished ? 'Done' : label}</Text>
+          <Text className="text-body font-semibold text-muted-foreground" style={popTheme ? { color: page.night ? '#FFFFFF' : ink, fontWeight: '700' } : undefined}>
+            {finished ? 'Done' : label}
+          </Text>
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View
-            style={[{ width: THUMB, height: THUMB, marginLeft: INSET }, thumbStyle]}
+            style={[{ width: THUMB, height: THUMB, marginLeft: INSET }, thumbStyle, popTheme && { backgroundColor: page.night ? VAPOR.lemon : page.accent, borderWidth: 2.5, borderColor: ink }]}
             className="items-center justify-center rounded-full bg-primary"
           >
             {finished ? (
-              <Check size={22} className="text-primary-foreground" strokeWidth={2.6} />
+              <Check size={22} className="text-primary-foreground" color={popTheme ? ink : undefined} strokeWidth={2.6} />
             ) : (
-              <ArrowRight size={22} className="text-primary-foreground" strokeWidth={2.4} />
+              <ArrowRight size={22} className="text-primary-foreground" color={popTheme ? ink : undefined} strokeWidth={2.4} />
             )}
           </Animated.View>
         </GestureDetector>

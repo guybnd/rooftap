@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { oklch } from 'culori';
 import { SECTION_HUE_IDS } from './section-hues';
-import { POP_PAGES, isWarmHue, popMarker, popMarkerSvg, popPage, popTile, popTints } from './pop-theme';
+import { POP_PAGES, VAPOR, isWarmHue, popMarker, popMarkerSvg, popPage, popTile, popTints, vaporName } from './pop-theme';
 
 const HEX = /^#[0-9A-F]{6}$/;
 const lightness = (hex: string) => oklch(hex)?.l ?? 0;
@@ -42,5 +42,29 @@ describe('Pop theme', () => {
     expect(a.paths).toHaveLength(3);
     expect(popMarker(6, 3)).not.toEqual(a);
     expect(popMarkerSvg(a)).toContain('preserveAspectRatio="none"');
+  });
+});
+
+describe('Vapor (Pop night)', () => {
+  it('maps hues to the five night colours', () => {
+    expect(vaporName('#FF5A6E')).toBe('pink');
+    expect(vaporName('#FFC21F')).toBe('lemon');
+    expect(vaporName('#22C46A')).toBe('mint');
+    expect(vaporName('#3B9CFF')).toBe('cyan');
+    expect(vaporName('#8B6CF6')).toBe('lavender');
+    expect(vaporName('#808080')).toBe('cyan');
+  });
+  it('paints night pages, tints and tiles from the five colours', () => {
+    const page = popPage('sun', true);
+    expect(page.night).toBe(true);
+    const t = popTints(page);
+    expect(t.ground).toBe(VAPOR.ground);
+    expect(t.buttonFill).toBe(VAPOR.cyan);
+    // Lemon pages get a pink label stroke, never a deep yellow.
+    expect(isWarmHue(t.markLabel) && oklch(t.markLabel)!.h! > 40).toBe(false);
+    const tile = popTile('mint', true);
+    expect(tile.cardFill).toBe(VAPOR.mint);
+    expect(tile.cardShadow).toBe(VAPOR.lavender);
+    expect(tile.glyph).toBe(VAPOR.ink);
   });
 });

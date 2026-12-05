@@ -5,8 +5,9 @@
 import * as React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { HERO_ROLL_MS, MOTION_DURATIONS_MS, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
+import { HERO_ROLL_MS, MOTION_DURATIONS_MS, VAPOR, VAPOR_HERO_BANDS, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
 import { cn } from '../lib/cn';
+import { MeterTrack } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { SKETCH_MONEY_FACE, usePopPage } from '../theme/sketch';
 import { PopMarker } from './pop-marker';
@@ -118,11 +119,16 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
   // money keeps the straight heading face and no stroke (Hearth 10.4).
   const page = usePopPage();
   const money = material.sketch && !material.pop && isMoneyText(shown);
-  const text = money ? [{ fontVariant: ['tabular-nums' as const] }, SKETCH_MONEY_FACE] : { fontVariant: ['tabular-nums' as const] };
+  // Vapor (night): ink on the bright marker bands.
+  const text = money
+    ? [{ fontVariant: ['tabular-nums' as const] }, SKETCH_MONEY_FACE]
+    : material.pop && page.night
+      ? { fontVariant: ['tabular-nums' as const], color: VAPOR.ink }
+      : { fontVariant: ['tabular-nums' as const] };
   return (
     <View style={leaving ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {/* Pop: three marker strokes in the page's accent, bigger than the number. */}
-      {material.pop && <PopMarker color={page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
+      {material.pop && <PopMarker color={page.night ? VAPOR_HERO_BANDS : page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
       {material.sketch && !material.pop && !money && (
         <View pointerEvents="none" style={{ position: 'absolute', left: -2, right: -2, top: '58%', bottom: '10%', backgroundColor: material.sketchHighlight }} />
       )}
@@ -191,8 +197,8 @@ function MeterSegment({ filled, tone }: { filled: boolean; tone: 'primary' | 'su
   }, [filled, fill]);
   const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value }] }));
   return (
-    <View className="h-[3px] flex-1 overflow-hidden rounded-full bg-foreground/15">
+    <MeterTrack className="h-[3px] flex-1 overflow-hidden rounded-full bg-foreground/15">
       <Animated.View style={[{ transformOrigin: 'left' }, fillStyle]} className={cn('absolute inset-0 rounded-full', tone === 'success' ? 'bg-success' : 'bg-primary')} />
-    </View>
+    </MeterTrack>
   );
 }

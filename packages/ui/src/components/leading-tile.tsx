@@ -4,10 +4,10 @@
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import { POP_BLOBS, POP_INK, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue } from '@homeup/core';
+import { POP_BLOBS, POP_INK, VAPOR, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
-import { SKETCH_LINE, usePopPage, useRegisterSketchHue } from '../theme/sketch';
+import { SKETCH_LINE, usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
 import { useSectionId } from './section-glow';
 
 export type LeadingTileIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
@@ -63,14 +63,20 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, classN
   useRegisterSketchHue(tileHue);
   // Pop: an organic blob per hue, pale fill, ink outline, a small ink drop,
   // and a deep glyph (ink on warm hues). Straight, never tilted.
-  const pop = material.pop ? popTile(tileHue) : null;
+  // Vapor (night): a tile in its night colour with an ink glyph; inside a
+  // bright block it turns ink with its glyph in the block colour.
+  const night = material.pop && material.scheme === 'dark';
+  const block = usePopBlock();
+  const popBase = material.pop ? popTile(tileHue, night) : null;
+  const pop = popBase && night && block ? { ...popBase, tile: VAPOR.ink, glyph: block } : popBase;
+  const ink = night ? VAPOR.ink : POP_INK;
   const sketch = pop
     ? {
         backgroundColor: pop.tile,
         borderWidth: 2,
-        borderColor: POP_INK,
+        borderColor: ink,
         ...blobCorners(popBlobIndex(tileHue), dims.box),
-        boxShadow: `2px 2px 0px 0px ${POP_INK}`,
+        boxShadow: `2px 2px 0px 0px ${ink}`,
       }
     : material.sketch
     ? {

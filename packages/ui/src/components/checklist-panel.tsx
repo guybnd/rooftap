@@ -30,19 +30,21 @@ import {
 import { dismissToast, toast } from '../lib/toast-store';
 import { celebrate, remove, select, tick } from '../lib/haptics';
 import { ChecklistItemList } from './checklist-item-list';
+import { MeterTrack, useMeterFill } from './meter-track';
 
 // FLUX-270/H3 parity: a checklist's live progress, scoped inline to the row it
 // measures (~52px x ~3px) — never edge-to-edge. Success-hued per the color-roles table.
 export function ChecklistMeter({ done, total }: { done: number; total: number }) {
   const pct = Math.max(0, Math.min(100, Math.round((done / total) * 100)));
+  const fill = useMeterFill();
   return (
-    <View
+    <MeterTrack
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: pct }}
       className="h-[3px] w-[52px] shrink-0 overflow-hidden rounded-full bg-muted"
     >
-      <View className="h-full rounded-full bg-success" style={{ width: `${pct}%` }} />
-    </View>
+      <View className="h-full rounded-full bg-success" style={[{ width: `${pct}%` }, fill]} />
+    </MeterTrack>
   );
 }
 

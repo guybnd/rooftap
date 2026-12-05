@@ -12,6 +12,7 @@ import type { PickerOption } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { Input } from './input';
+import { useSearchPill } from '../theme/sketch';
 import { BottomSheet } from './bottom-sheet';
 import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
 
@@ -55,6 +56,7 @@ export function SearchablePicker({
 }: SearchablePickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const searchPill = useSearchPill();
 
   const selected = useMemo(() => options.find((o) => o.value === value) ?? null, [options, value]);
 
@@ -123,7 +125,8 @@ export function SearchablePicker({
         }}
         className="max-h-[75%]"
       >
-        <View className="flex-row items-center gap-2 border-b border-border px-4 pb-3">
+        <View className="border-b border-border px-4 pb-3">
+          <View className="flex-row items-center gap-2" style={searchPill}>
           <Search size={16} className="shrink-0 text-muted-foreground" />
           <Input
             value={query}
@@ -132,6 +135,7 @@ export function SearchablePicker({
             autoFocus
             className="h-8 flex-1 border-0 px-0"
           />
+          </View>
         </View>
 
         <BottomSheetScrollView className="max-h-96 px-2 py-1">

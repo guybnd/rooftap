@@ -79,6 +79,9 @@ export interface ListGroupProps extends ViewProps {
  * surface" the design language treats interchangeably with a card (H4).
  */
 const NIGHT_SKETCH_DIVIDER = { backgroundColor: 'rgba(255, 255, 255, 0.22)' };
+// Pop (Guy, Dec 5: "like today but maybe slightly thicker lines"): 2px ink rules between rows.
+const POP_DIVIDER = { height: 2, backgroundColor: '#161616' };
+const POP_DIVIDER_NIGHT = { height: 2, backgroundColor: '#43236B' };
 
 function ListGroup({ className, style, children, bordered = true, ...props }: ListGroupProps) {
   const items = React.Children.toArray(children);
@@ -96,7 +99,7 @@ function ListGroup({ className, style, children, bordered = true, ...props }: Li
       <sketch.Group>
         {items.map((child, index) => (
           <React.Fragment key={index}>
-            {index > 0 && <View className="h-px bg-border" style={nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
+            {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
             {child}
           </React.Fragment>
         ))}

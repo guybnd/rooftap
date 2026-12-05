@@ -15,6 +15,7 @@ import { type ComponentType, type ReactNode } from 'react';
 import { Pressable, Text, View, type PressableProps, type ViewProps } from 'react-native';
 import { cn } from '../lib/cn';
 import { ProgressBar } from './progress-bar';
+import { usePopSmallCard } from '../theme/sketch';
 
 export type PulseTileIcon = ComponentType<{ size?: number; className?: string }>;
 
@@ -48,9 +49,12 @@ export interface PulseTileProps extends ViewProps {
   onPress?: PressableProps['onPress'];
   /** Hearth v2: a shortcut whose lens is open on Home wears a coral ring (interactive state, H2). */
   selected?: boolean;
+  /** Pop: the section whose tile colour this card wears (defaults to the screen's). */
+  section?: string;
 }
 
-export function PulseTile({ label, Icon, value, meter, tone = 'neutral', className, onPress, selected, ...props }: PulseTileProps) {
+export function PulseTile({ label, Icon, value, meter, tone = 'neutral', className, onPress, selected, section, style, ...props }: PulseTileProps) {
+  const pop = usePopSmallCard(section, !!selected);
   const content = (
     <>
       <View className="flex-row items-center gap-1">
@@ -89,6 +93,7 @@ export function PulseTile({ label, Icon, value, meter, tone = 'neutral', classNa
           selected !== undefined && 'border-[1.5px]',
           selected ? 'border-primary' : selected === false && 'border-transparent',
         )}
+        style={[style, pop]}
         {...props}
       >
         {content}
@@ -97,7 +102,7 @@ export function PulseTile({ label, Icon, value, meter, tone = 'neutral', classNa
   }
 
   return (
-    <View className={cn('min-h-11 flex-col gap-1 rounded-lg bg-muted/40 px-3 py-2.5', className)} {...props}>
+    <View className={cn('min-h-11 flex-col gap-1 rounded-lg bg-muted/40 px-3 py-2.5', className)} style={[style, pop]} {...props}>
       {content}
     </View>
   );

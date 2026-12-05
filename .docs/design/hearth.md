@@ -285,7 +285,7 @@ Phone: `packages/ui/src/theme/sketch.tsx` gives the shared components their sket
 
 ### 10.5 Pop
 
-The comic-sticker day theme, and the default by day. Guy approved it on 2026-12-05 ("ok think we are done. this will be the new main theme, the day one") and confirmed the reading: Pop is the default day theme, and Ember and Marker sketch stay selectable. Theme id `pop-day`, family `pop`. Its own night is not designed yet, so at night the family wears Ember Night. Core `isPopTheme()` gates it, so no screen names the id. The phone also sets `material.sketch` under Pop, and each sketch helper then draws Pop's version.
+The comic-sticker day theme, and the default by day. Guy approved it on 2026-12-05 ("ok think we are done. this will be the new main theme, the day one") and confirmed the reading: Pop is the default day theme, and Ember and Marker sketch stay selectable. Theme ids `pop-day` and `pop-night`, family `pop`. Its night is Vapor (below). Core `isPopTheme()` gates it, so no screen names the id. The phone also sets `material.sketch` under Pop, and each sketch helper then draws Pop's version.
 
 This theme breaks several rules on purpose. The sign-off covers each break:
 
@@ -304,6 +304,14 @@ This theme breaks several rules on purpose. The sign-off covers each break:
 
 Web: the `[data-theme="pop-day"]` block in `globals.css`, plus the per-hue and per-page values from `lib/pop-css.ts`. Phone: `packages/ui/src/theme/sketch.tsx` (`usePopPage`, `popSticker`, Pop branches of `useSketchBox`, `useSketchSmall` and `useSketchControl`), `PopMarker`, `LeadingTile`, `SegmentedControl`, `Button`, `HeroLede`, the tab bar and the ground in `TabGround`.
 
+
+**Vapor, Pop's night** (`pop-night`, Guy picked it on 2026-12-05 after seven rounds). It keeps the day's shapes: solid blocks, thick outlines, hard shadows, sticker buttons and marker strokes.
+- The ground is dark purple with a faint cyan grid. Lists, long cards, fields and the bars are purple panels with white text and a pink hard shadow.
+- Five night colours at one strength: pink, lemon, mint, cyan and lavender. Each section hue maps to the nearest one (core `vaporName()`).
+- A small one-section card is a bright block in its night colour with ink text. Its shadow is the opposite colour, and a tile inside it is ink with its glyph in the block colour.
+- Quiet stickers are cyan, the picked one is pink, and the main action is lemon. A quiet button inside a block is ink with white text. The roof button is pink with an ink mark.
+- The big number is ink on a marker of three hard bands: lemon, a lemon and pink mix, and pink. Section labels are white on a deep stroke of the page colour, and pink on lemon pages.
+- Rejected on the way, so do not drift back: muted or pastel dark, thin coloured outlines on dark cards, glow, near-black with bright cards, and pale lists at night.
 ## 11. Layout and component conventions
 
 - **Page padding:** `p-4 sm:p-8`. **Content widths:** `max-w-7xl` dashboard, `max-w-3xl` forms/settings, `max-w-2xl` detail views.

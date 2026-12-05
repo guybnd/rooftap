@@ -3,7 +3,7 @@
 // left in the done hue, and the track carries what is still needed. Renders
 // nothing when empty.
 import { View } from 'react-native';
-import { cn } from '@homeup/ui';
+import { cn, MeterTrack } from '@homeup/ui';
 import { STATUS_FILL } from './setup-status';
 
 interface SegmentedBarProps {
@@ -16,12 +16,12 @@ export function SegmentedBar({ counts, className }: SegmentedBarProps) {
   const total = done + (counts.needed ?? 0);
   if (total === 0) return null;
   return (
-    <View
+    <MeterTrack
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: total, now: done }}
       className={cn('h-[3px] flex-row overflow-hidden rounded-full', STATUS_FILL.needed, className)}
     >
       {done > 0 && <View className={cn('h-full rounded-full', STATUS_FILL.installed)} style={{ width: `${(done / total) * 100}%` }} />}
-    </View>
+    </MeterTrack>
   );
 }

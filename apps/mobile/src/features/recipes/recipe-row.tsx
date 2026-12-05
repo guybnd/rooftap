@@ -9,8 +9,7 @@ import {
   ListItemLeading,
   ListItemContent,
   ListItemTitle,
-  ListItemMeta,
-} from '@homeup/ui';
+  ListItemMeta, MeterTrack, useMeterFill } from '@homeup/ui';
 import {
   methodMeta,
   recipeHaveCount,
@@ -24,14 +23,15 @@ import {
 /** H3: ingredients-you-have progress, scoped to the row (~52px x 3px). */
 function HaveMeter({ have, total }: { have: number; total: number }) {
   const pct = total > 0 ? Math.round((Math.min(have, total) / total) * 100) : 0;
+  const fill = useMeterFill();
   return (
-    <View
+    <MeterTrack
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: total, now: have }}
       className="h-[3px] w-[52px] overflow-hidden rounded-full bg-muted"
     >
-      <View className="h-full rounded-full bg-success" style={{ width: `${pct}%` }} />
-    </View>
+      <View className="h-full rounded-full bg-success" style={[{ width: `${pct}%` }, fill]} />
+    </MeterTrack>
   );
 }
 

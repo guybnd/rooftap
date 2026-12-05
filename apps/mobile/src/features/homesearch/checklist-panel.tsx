@@ -34,8 +34,7 @@ import {
   SwipeActions,
   cn,
   type PickerOption,
-  haptics,
-} from '@homeup/ui';
+  haptics, MeterTrack } from '@homeup/ui';
 import {
   apartmentChecklistItems$,
   useReconnectSync,
@@ -228,7 +227,7 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
                         </ListItemMeta>
                       </ListItemContent>
                       <ListItemTrailing>
-                        <View className="h-[3px] w-8 overflow-hidden rounded-full bg-muted/60">
+                        <MeterTrack className="h-[3px] w-8 overflow-hidden rounded-full bg-muted/60">
                           <View
                             className={cn(
                               'h-full rounded-full',
@@ -236,7 +235,7 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
                             )}
                             style={{ width: `${(item.weight / 10) * 100}%` }}
                           />
-                        </View>
+                        </MeterTrack>
                       </ListItemTrailing>
                     </ListItem>
                   </SwipeActions>

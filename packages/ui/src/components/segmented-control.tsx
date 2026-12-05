@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
+import { VAPOR } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 export interface SegmentOption<T extends string> {
@@ -45,6 +46,54 @@ const SKETCH_PICKED = { backgroundColor: '#FFD24A', borderColor: 'transparent', 
 const SKETCH_PICKED_TEXT = { color: '#2B2233' } as const;
 const POP_ROW = { borderWidth: 0, backgroundColor: 'transparent', gap: 9, padding: 4, overflow: 'visible' } as const;
 const POP_SEGMENT_TEXT = { color: '#161616', fontWeight: '700' } as const;
+const POP_PICKED = { paddingHorizontal: 12, zIndex: 2, elevation: 2 } as const;
+const POP_FLAT_PRESSED = { transform: [{ translateY: 1 }] } as const;
+function popFlat(night: boolean) {
+  return {
+    paddingHorizontal: 12,
+    borderWidth: 2,
+    borderRadius: 999,
+    borderColor: night ? VAPOR.sub : '#161616',
+    backgroundColor: night ? 'transparent' : 'rgba(255,255,255,0.75)',
+    boxShadow: 'none',
+    zIndex: 1,
+  } as const;
+}
+// Pick-one toggle (Guy's pick A): one joined sticker split by ink lines, the
+// picked segment filled with the accent and pressed in. Rows of five or more
+// options keep the loose stickers above.
+function popBar(night: boolean, tint: string) {
+  const ink = night ? VAPOR.ink : '#161616';
+  return {
+    borderWidth: 2.5,
+    borderColor: ink,
+    borderRadius: 999,
+    overflow: 'hidden',
+    padding: 0,
+    gap: 0,
+    backgroundColor: night ? VAPOR.cyan : tint,
+    boxShadow: `3px 4px 0 0 ${ink}`,
+  } as const;
+}
+function popBarSegment(night: boolean, first: boolean, picked: boolean, accent: string) {
+  return {
+    borderWidth: 0,
+    borderLeftWidth: first ? 0 : 2.5,
+    borderColor: night ? VAPOR.ink : '#161616',
+    borderRadius: 0,
+    paddingHorizontal: 10,
+    paddingTop: picked ? 12 : 9,
+    paddingBottom: picked ? 6 : 9,
+    backgroundColor: picked ? (night ? VAPOR.pink : accent) : 'transparent',
+    boxShadow: picked ? 'inset 0 4px 0 0 rgba(0,0,0,0.28)' : 'none',
+    transform: [],
+  } as const;
+}
+const POP_BAR_TEXT = { color: '#161616', fontWeight: '700' } as const;
+const POP_BAR_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '700' } as const;
+const POP_SEGMENT_TEXT_IDLE = { color: '#161616', fontWeight: '600', opacity: 0.8 } as const;
+const POP_SEGMENT_TEXT_IDLE_NIGHT = { color: VAPOR.sub, fontWeight: '600' } as const;
+const POP_SEGMENT_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '700' } as const;
 
 export function SegmentedControl<T extends string>({
   options,
@@ -64,9 +113,11 @@ export function SegmentedControl<T extends string>({
   // Pop: loose stickers, the picked one filled with the page's accent.
   const page = usePopPage();
   const [pressing, setPressing] = React.useState<string | null>(null);
+  const bar = pop && options.length <= 4;
+  const night = !!page.night;
   return (
     <View
-      style={pop ? POP_ROW : sketch}
+      style={bar ? popBar(night, page.tints.buttonFill) : pop ? POP_ROW : sketch}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
       className={cn(
@@ -76,7 +127,7 @@ export function SegmentedControl<T extends string>({
         className
       )}
     >
-      {options.map((opt) => {
+      {options.map((opt, i) => {
         const active = opt.value === value;
         return (
           <Pressable
@@ -88,8 +139,8 @@ export function SegmentedControl<T extends string>({
               if (!active) select();
               onChange(opt.value);
             }}
-            onPressIn={pop ? () => setPressing(opt.value) : undefined}
-            onPressOut={pop ? () => setPressing(null) : undefined}
+            onPressIn={pop && !bar ? () => setPressing(opt.value) : undefined}
+            onPressOut={pop && !bar ? () => setPressing(null) : undefined}
             className={cn(
               'flex-row items-center justify-center gap-1.5 rounded-md',
               wrap || fitContent ? 'flex-none' : 'flex-1',
@@ -108,8 +159,16 @@ export function SegmentedControl<T extends string>({
                   'border-transparent shadow-none'
             )}
             style={
-              pop
-                ? [popSticker(active ? page.accent : page.tints.buttonFill, pressing === opt.value, still), { paddingHorizontal: 12 }]
+              bar
+                ? popBarSegment(night, i === 0, active, page.accent)
+                : pop
+                ? active
+                  ? // The picked one is the only full sticker (accent fill, rim,
+                    // hard drop) and paints above its neighbours, so a later
+                    // sibling's rim never covers it.
+                    [popSticker(page.accent, pressing === opt.value, still, page.night ? VAPOR.ink : undefined), POP_PICKED]
+                  : // The rest lie flat: outline only, no rim or drop.
+                    [popFlat(!!page.night), pressing === opt.value && POP_FLAT_PRESSED]
                 : isSketch && active
                   ? SKETCH_PICKED
                   : undefined
@@ -124,7 +183,7 @@ export function SegmentedControl<T extends string>({
                   size === 'sm' ? 'text-xs' : 'text-sm',
                   active ? (tone === 'accent' ? 'text-primary' : 'text-foreground') : 'text-muted-foreground'
                 )}
-                style={pop ? POP_SEGMENT_TEXT : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
+                style={bar ? (night ? POP_BAR_TEXT_NIGHT : POP_BAR_TEXT) : pop ? (active ? (page.night ? POP_SEGMENT_TEXT_NIGHT : POP_SEGMENT_TEXT) : page.night ? POP_SEGMENT_TEXT_IDLE_NIGHT : POP_SEGMENT_TEXT_IDLE) : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
               >
                 {opt.label}
               </Text>

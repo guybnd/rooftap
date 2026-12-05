@@ -6,6 +6,11 @@ import * as React from 'react';
 import { TextInput, type TextInputProps, type TextStyle } from 'react-native';
 import { cn } from '../lib/cn';
 import { useSketchControl } from '../theme/sketch';
+import { useThemeMaterial } from '../theme/theme-provider';
+
+// Pop: room inside the pill so text never touches the outline, and a drop
+// small enough to stay inside the row's padding.
+const POP_FIELD: TextStyle = { paddingHorizontal: 14, minHeight: 40, boxShadow: '3px 4px 0px 0px #161616' };
 
 export interface InputProps extends TextInputProps {
   className?: string;
@@ -16,7 +21,12 @@ export interface InputProps extends TextInputProps {
 
 function Input({ className, ref, style, ...props }: InputProps) {
   // Marker sketch: an outlined field on the quiet surface, no drop.
-  const sketch = useSketchControl(false, false) as TextStyle | undefined;
+  const control = useSketchControl(false, false) as TextStyle | undefined;
+  const { pop } = useThemeMaterial();
+  // A field set bare inside its own row (a search row with its icon, an add
+  // row) leaves the outline to that row: `border-0` marks it.
+  const bare = /(^|\s)border-0(\s|$)/.test(className ?? '');
+  const sketch = bare ? undefined : control && pop ? [control, POP_FIELD] : control;
   return (
     <TextInput
       ref={ref}

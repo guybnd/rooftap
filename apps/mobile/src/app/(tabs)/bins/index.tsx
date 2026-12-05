@@ -24,8 +24,7 @@ import {
   Text,
   cn,
   toast,
-  Hop,
-} from '@homeup/ui';
+  Hop, CardBox } from '@homeup/ui';
 import {
   BIN_DAY_LETTERS,
   binCadenceLabel,
@@ -165,7 +164,7 @@ export default function BinsScreen() {
 
             <View className="gap-1.5">
               <MicroLabel>Next two weeks</MicroLabel>
-              <View className="gap-1 rounded-3xl bg-card p-2">
+              <CardBox className="gap-1 rounded-3xl bg-card p-2">
                 {stripDays.map((week, w) => (
                   <View key={w} className="flex-row gap-1">
                     {week.map(({ date, collection: day }) => (
@@ -185,7 +184,7 @@ export default function BinsScreen() {
                     ))}
                   </View>
                 ))}
-              </View>
+              </CardBox>
             </View>
 
             <View className="gap-1.5">

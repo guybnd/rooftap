@@ -205,6 +205,11 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
   const stride = width + PAGE_GAP;
 
   const offset = useSharedValue(0);
+  // Each card keeps its own content height (Guy: a short card in a pager of
+  // tall ones read as a big empty box), and the pager eases to the height of
+  // the card in view. -1 = not measured yet, so the first frame is natural.
+  const [heights, setHeights] = React.useState<Record<string, number>>({});
+  const pagerHeight = useSharedValue(-1);
   const fade = useSharedValue(1);
   const shift = useSharedValue(0);
   // One stable box for the timers and the finish still owed, so unmount can flush it.
@@ -322,6 +327,12 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
 
   const wrapperStyle = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ translateX: shift.value }] }));
   const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
+  const heightStyle = useAnimatedStyle(() => (pagerHeight.value > 0 ? { height: pagerHeight.value } : {}));
+  const inView = heights[ids[index]];
+  React.useEffect(() => {
+    if (!inView) return;
+    pagerHeight.value = pagerHeight.value > 0 ? withTiming(inView, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT }) : inView;
+  }, [inView, pagerHeight]);
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
@@ -359,17 +370,21 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
 
   return (
     <View className={cn('gap-2', className)}>
-      <Animated.View onLayout={onLayout} style={wrapperStyle}>
+      <Animated.View onLayout={onLayout} style={[wrapperStyle, heightStyle]}>
         {width === 0 ? (
           renderCard(items[index], index)
         ) : (
           // An open card grows alone; its neighbours keep their own height
           // rather than stretching to match it.
-          <Animated.View style={[{ flexDirection: 'row', gap: PAGE_GAP, alignItems: openId ? 'flex-start' : 'stretch' }, stripStyle]}>
+          <Animated.View style={[{ flexDirection: 'row', gap: PAGE_GAP, alignItems: 'flex-start' }, stripStyle]}>
             {items.map((item, at) => (
               <View
                 key={item.id}
                 style={{ width }}
+                onLayout={(e) => {
+                  const h = Math.round(e.nativeEvent.layout.height);
+                  setHeights((prev) => (prev[item.id] === h ? prev : { ...prev, [item.id]: h }));
+                }}
                 accessibilityElementsHidden={at !== index}
                 importantForAccessibility={at === index ? 'auto' : 'no-hide-descendants'}
               >

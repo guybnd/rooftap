@@ -66,6 +66,41 @@ import { UserGearIcon as PhUserGear } from 'phosphor-react-native/src/icons/User
 import { WalletIcon as PhWallet } from 'phosphor-react-native/src/icons/Wallet';
 import { WrenchIcon as PhWrench } from 'phosphor-react-native/src/icons/Wrench';
 import { ToothIcon as PhTooth } from 'phosphor-react-native/src/icons/Tooth';
+import { SpotifyLogoIcon as PhSpotifyLogo } from 'phosphor-react-native/src/icons/SpotifyLogo';
+import { GooglePlayLogoIcon as PhGooglePlayLogo } from 'phosphor-react-native/src/icons/GooglePlayLogo';
+import { NewspaperIcon as PhNewspaper } from 'phosphor-react-native/src/icons/Newspaper';
+import { CloudIcon as PhCloud } from 'phosphor-react-native/src/icons/Cloud';
+import { TelevisionIcon as PhTelevision } from 'phosphor-react-native/src/icons/Television';
+import { MusicNotesIcon as PhMusicNotes } from 'phosphor-react-native/src/icons/MusicNotes';
+import { WifiHighIcon as PhWifiHigh } from 'phosphor-react-native/src/icons/WifiHigh';
+import { PhoneIcon as PhPhone } from 'phosphor-react-native/src/icons/Phone';
+import { LightningIcon as PhLightning } from 'phosphor-react-native/src/icons/Lightning';
+import { FlameIcon as PhFlame } from 'phosphor-react-native/src/icons/Flame';
+import { DropIcon as PhDrop } from 'phosphor-react-native/src/icons/Drop';
+import { GasPumpIcon as PhGasPump } from 'phosphor-react-native/src/icons/GasPump';
+import { TrainIcon as PhTrain } from 'phosphor-react-native/src/icons/Train';
+import { AirplaneIcon as PhAirplane } from 'phosphor-react-native/src/icons/Airplane';
+import { FilmSlateIcon as PhFilmSlate } from 'phosphor-react-native/src/icons/FilmSlate';
+import { PillIcon as PhPill } from 'phosphor-react-native/src/icons/Pill';
+import { BabyIcon as PhBaby } from 'phosphor-react-native/src/icons/Baby';
+import { EggIcon as PhEgg } from 'phosphor-react-native/src/icons/Egg';
+import { CowIcon as PhCow } from 'phosphor-react-native/src/icons/Cow';
+import { CheeseIcon as PhCheese } from 'phosphor-react-native/src/icons/Cheese';
+import { BreadIcon as PhBread } from 'phosphor-react-native/src/icons/Bread';
+import { CarrotIcon as PhCarrot } from 'phosphor-react-native/src/icons/Carrot';
+import { OrangeIcon as PhOrange } from 'phosphor-react-native/src/icons/Orange';
+import { AvocadoIcon as PhAvocado } from 'phosphor-react-native/src/icons/Avocado';
+import { PepperIcon as PhPepper } from 'phosphor-react-native/src/icons/Pepper';
+import { FishIcon as PhFish } from 'phosphor-react-native/src/icons/Fish';
+import { ShrimpIcon as PhShrimp } from 'phosphor-react-native/src/icons/Shrimp';
+import { GrainsIcon as PhGrains } from 'phosphor-react-native/src/icons/Grains';
+import { CookieIcon as PhCookie } from 'phosphor-react-native/src/icons/Cookie';
+import { WineIcon as PhWine } from 'phosphor-react-native/src/icons/Wine';
+import { BeerBottleIcon as PhBeerBottle } from 'phosphor-react-native/src/icons/BeerBottle';
+import { ToiletPaperIcon as PhToiletPaper } from 'phosphor-react-native/src/icons/ToiletPaper';
+import { SprayBottleIcon as PhSprayBottle } from 'phosphor-react-native/src/icons/SprayBottle';
+import { DogIcon as PhDog } from 'phosphor-react-native/src/icons/Dog';
+import { CatIcon as PhCat } from 'phosphor-react-native/src/icons/Cat';
 import { PawPrintIcon as PhPawPrint } from 'phosphor-react-native/src/icons/PawPrint';
 import { PlantIcon as PhPlant } from 'phosphor-react-native/src/icons/Plant';
 import { BedIcon as PhBed } from 'phosphor-react-native/src/icons/Bed';
@@ -204,6 +239,41 @@ const KEYWORD_ICONS: Record<PopKeywordIcon, PhosphorIcon> = {
   Confetti: PhConfetti,
   Car: PhCar,
   Scissors: PhScissors,
+  SpotifyLogo: PhSpotifyLogo,
+  GooglePlayLogo: PhGooglePlayLogo,
+  Newspaper: PhNewspaper,
+  Cloud: PhCloud,
+  Television: PhTelevision,
+  MusicNotes: PhMusicNotes,
+  WifiHigh: PhWifiHigh,
+  Phone: PhPhone,
+  Lightning: PhLightning,
+  Flame: PhFlame,
+  Drop: PhDrop,
+  GasPump: PhGasPump,
+  Train: PhTrain,
+  Airplane: PhAirplane,
+  FilmSlate: PhFilmSlate,
+  Pill: PhPill,
+  Baby: PhBaby,
+  Egg: PhEgg,
+  Cow: PhCow,
+  Cheese: PhCheese,
+  Bread: PhBread,
+  Carrot: PhCarrot,
+  Orange: PhOrange,
+  Avocado: PhAvocado,
+  Pepper: PhPepper,
+  Fish: PhFish,
+  Shrimp: PhShrimp,
+  Grains: PhGrains,
+  Cookie: PhCookie,
+  Wine: PhWine,
+  BeerBottle: PhBeerBottle,
+  ToiletPaper: PhToiletPaper,
+  SprayBottle: PhSprayBottle,
+  Dog: PhDog,
+  Cat: PhCat,
 };
 // (lucide's Map icon shadows the Map global here, so a plain record.)
 const keywordGlyphs: Partial<Record<PopKeywordIcon, LeadingTileIcon>> = {};

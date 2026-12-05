@@ -44,6 +44,27 @@ export function RooftapGlyph({ size = 24, color, className }: { size?: number; c
   );
 }
 
+/**
+ * The Chunky roof alone, in the app icon's colours: the coral roof outlined
+ * in ink with its hard ink drop, and the ink dot with its lime centre. The
+ * Pop roof (+) button sets it on the yellow tile colour.
+ */
+export function RooftapChunkyMark({ size = 28 }: { size?: number }) {
+  const round = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  return (
+    <Svg width={size} height={size} viewBox={C.viewBox} style={{ overflow: 'visible' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <G transform={`translate(${C.shadow.dx} ${C.shadow.dy})`}>
+        <Path d={C.roof} {...round} stroke={ROOFTAP_INK} strokeWidth={C.outline} />
+        <Circle cx={C.dot.cx} cy={C.dot.cy} r={C.dot.r} fill={ROOFTAP_INK} />
+      </G>
+      <Path d={C.roof} {...round} stroke={ROOFTAP_INK} strokeWidth={C.outline} />
+      <Path d={C.roof} {...round} stroke={C.roofColor} strokeWidth={C.fill} />
+      <Circle cx={C.dot.cx} cy={C.dot.cy} r={C.dot.r} fill={ROOFTAP_INK} />
+      <Circle cx={C.dot.cx} cy={C.dot.cy} r={C.eye} fill={C.dotColor} />
+    </Svg>
+  );
+}
+
 const TILE = { sm: { box: 28, radius: 9, mark: 22 }, md: { box: 36, radius: 11, mark: 28 }, xl: { box: 56, radius: 17, mark: 44 } } as const;
 const C = ROOFTAP_CHUNKY;
 // The chunky viewBox, so the dot can be placed as a view over the roof.

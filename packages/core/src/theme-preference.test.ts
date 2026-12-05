@@ -34,23 +34,24 @@ describe('theme preference', () => {
     expect(familyHasModes('ember')).toBe(true);
   });
 
-  it('every theme id belongs to exactly one family besides Pop', () => {
+  it('every theme id belongs to exactly one family', () => {
     for (const id of THEME_IDS) {
-      const owners = THEME_FAMILIES.filter((f) => f.id !== 'pop' && (f.variants.light === id || f.variants.dark === id));
-      expect(owners, id).toHaveLength(id === 'pop-day' ? 0 : 1);
+      const owners = THEME_FAMILIES.filter((f) => f.variants.light === id || f.variants.dark === id);
+      expect(owners, id).toHaveLength(1);
     }
   });
 
-  it('makes Pop the default by day and Ember Night its night', () => {
+  it('makes Pop the default, with Vapor as its night', () => {
     expect(resolveThemePreference('pop:auto', 'light')).toBe('pop-day');
-    expect(resolveThemePreference('pop:auto', 'dark')).toBe('ember-night');
-    expect(resolveThemePreference('pop:dark', 'light')).toBe('ember-night');
-    // A stored Ember Night still belongs to Ember; Pop Day to Pop.
+    expect(resolveThemePreference('pop:auto', 'dark')).toBe('pop-night');
+    expect(resolveThemePreference('pop:dark', 'light')).toBe('pop-night');
     expect(parseThemePreference('ember-night')).toBe('ember:dark');
     expect(parseThemePreference('pop-day')).toBe('pop:light');
+    expect(parseThemePreference('pop-night')).toBe('pop:dark');
     expect(isLightTheme('pop-day')).toBe(true);
-    expect(isPopTheme('pop-day')).toBe(true);
-    for (const id of THEME_IDS.filter((t) => t !== 'pop-day')) expect(isPopTheme(id), id).toBe(false);
+    expect(isLightTheme('pop-night')).toBe(false);
+    for (const id of ['pop-day', 'pop-night'] as const) expect(isPopTheme(id)).toBe(true);
+    for (const id of THEME_IDS.filter((t) => !t.startsWith('pop-'))) expect(isPopTheme(id), id).toBe(false);
   });
 
   it('round-trips a family and mode', () => {

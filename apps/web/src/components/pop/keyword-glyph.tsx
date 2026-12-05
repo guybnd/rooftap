@@ -7,6 +7,7 @@ import {
   BankIcon, BarbellIcon, BatteryFullIcon, BedIcon, BooksIcon, CakeIcon, CarIcon, CoffeeIcon,
   ConfettiIcon, HeadphonesIcon, KeyIcon, PawPrintIcon, PlantIcon, ScissorsIcon, ShieldCheckIcon,
   StudentIcon, ToothIcon, TrashIcon, type Icon,
+  SpotifyLogoIcon, GooglePlayLogoIcon, NewspaperIcon, CloudIcon, TelevisionIcon, MusicNotesIcon, WifiHighIcon, PhoneIcon, LightningIcon, FlameIcon, DropIcon, GasPumpIcon, TrainIcon, AirplaneIcon, FilmSlateIcon, PillIcon, BabyIcon, EggIcon, CowIcon, CheeseIcon, BreadIcon, CarrotIcon, OrangeIcon, AvocadoIcon, PepperIcon, FishIcon, ShrimpIcon, GrainsIcon, CookieIcon, WineIcon, BeerBottleIcon, ToiletPaperIcon, SprayBottleIcon, DogIcon, CatIcon,
 } from "@phosphor-icons/react";
 import { popKeywordIcon, usePopKeywords, type PopKeywordIcon } from "@homeup/core";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ const ICONS: Record<PopKeywordIcon, Icon> = {
   Cake: CakeIcon, Car: CarIcon, Coffee: CoffeeIcon, Confetti: ConfettiIcon, Headphones: HeadphonesIcon,
   Key: KeyIcon, PawPrint: PawPrintIcon, Plant: PlantIcon, Scissors: ScissorsIcon,
   ShieldCheck: ShieldCheckIcon, Student: StudentIcon, Tooth: ToothIcon, Trash: TrashIcon,
+  SpotifyLogo: SpotifyLogoIcon, GooglePlayLogo: GooglePlayLogoIcon, Newspaper: NewspaperIcon, Cloud: CloudIcon, Television: TelevisionIcon, MusicNotes: MusicNotesIcon, WifiHigh: WifiHighIcon, Phone: PhoneIcon, Lightning: LightningIcon, Flame: FlameIcon, Drop: DropIcon, GasPump: GasPumpIcon, Train: TrainIcon, Airplane: AirplaneIcon, FilmSlate: FilmSlateIcon, Pill: PillIcon, Baby: BabyIcon, Egg: EggIcon, Cow: CowIcon, Cheese: CheeseIcon, Bread: BreadIcon, Carrot: CarrotIcon, Orange: OrangeIcon, Avocado: AvocadoIcon, Pepper: PepperIcon, Fish: FishIcon, Shrimp: ShrimpIcon, Grains: GrainsIcon, Cookie: CookieIcon, Wine: WineIcon, BeerBottle: BeerBottleIcon, ToiletPaper: ToiletPaperIcon, SprayBottle: SprayBottleIcon, Dog: DogIcon, Cat: CatIcon,
 };
 
 /** The keyword icon inside a leading tile, standing in for the section glyph. */

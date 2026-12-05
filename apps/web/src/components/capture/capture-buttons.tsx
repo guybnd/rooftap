@@ -222,7 +222,9 @@ function CaptureFab({ dock = false }: { dock?: boolean }) {
         charge > 0 ? "duration-[560ms] ease-linear" : "duration-[var(--motion-fast)]"
       )}
     >
-      <RooftapMark drop className={dock ? "h-7 w-7" : "h-6 w-6"} />
+      <RooftapMark drop className={cn("lucide-glyph", dock ? "h-7 w-7" : "h-6 w-6")} />
+      {/* Pop: the app icon's own Chunky roof on its yellow tile. */}
+      <RooftapMark spectrum className={cn("pop-glyph", dock ? "h-9 w-9" : "h-8 w-8")} />
       {fan && <HoldChoices choices={choices} pick={pick} dock={dock} />}
       {/* A reply you haven't opened yet: the assistant's glow, in a small dose. */}
       {canAsk && unread > 0 && (

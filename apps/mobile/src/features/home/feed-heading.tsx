@@ -16,6 +16,10 @@ import {
   ListItemTrailing,
   Text,
   haptics,
+  popSticker,
+  usePopInk,
+  usePopPage,
+  useThemeMaterial,
 } from '@homeup/ui';
 import { HERO_RANGES, HERO_RANGE_LABEL, type HeroRange, type HeroTypeFilter } from '@homeup/core';
 
@@ -106,6 +110,9 @@ export function FeedControls({
 }) {
   const [rangeOpen, setRangeOpen] = React.useState(false);
   const [filterOpen, setFilterOpen] = React.useState(false);
+  const material = useThemeMaterial();
+  const page = usePopPage();
+  const ink = usePopInk();
 
   return (
     <>
@@ -137,8 +144,10 @@ export function FeedControls({
             accessibilityRole="button"
             accessibilityLabel={filtered ? 'Filters, on' : 'Filters'}
             className="h-11 w-11 items-center justify-center rounded-full bg-card/70 active:bg-card"
+            // Pop: a round sticker in the page's button tint.
+            style={material.pop ? popSticker(page.tints.buttonFill, false, true, ink) : undefined}
           >
-            <SlidersHorizontal size={16} className="text-muted-foreground" />
+            <SlidersHorizontal size={16} className="text-muted-foreground" color={material.pop ? ink : undefined} />
             {filtered && <View className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-background bg-primary" />}
           </Pressable>
         }

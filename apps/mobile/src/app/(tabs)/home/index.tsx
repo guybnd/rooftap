@@ -74,6 +74,10 @@ import {
   AvatarStack,
   type ActionMenuAnchor,
   type NowCardPagerItem,
+  usePopIconChip,
+  useSketchBox,
+  useThemeMaterial,
+  usePopInk,
 } from '@homeup/ui';
 import {
   HOME_LENS_META,
@@ -274,6 +278,17 @@ function DividedRows({ children }: { children: React.ReactNode }) {
 }
 
 const HIDDEN = { display: 'none' } as const;
+const ROW_STICKER_GAP = { gap: 9 } as const;
+
+/** Pop, Home feed: one row as its own sticker (sketch useSketchBox rowSticker). */
+function RowSticker({ children }: { children: React.ReactNode }) {
+  const box = useSketchBox({ rowSticker: true });
+  return (
+    <View className="px-4" style={box.style}>
+      <box.Group>{children}</box.Group>
+    </View>
+  );
+}
 
 // The bank overview wraps Home so the Budget figures follow real payments and
 // the Budget space can show the latest ones. Opening Home reads Up once.
@@ -289,6 +304,7 @@ export default function HomeSectionScreen() {
 }
 
 function HomeSectionBody() {
+  const material = useThemeMaterial();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const openRoute = useOpenRoute();
@@ -496,6 +512,8 @@ function HomeSectionBody() {
   };
 
   // The first two tips that are on and qualify, in registry order (core heroTips).
+  const tipChip = usePopIconChip();
+  const popInk = usePopInk();
   const tips = heroTips(weather, now, heroOn).map((tip) => ({ ...tip, Icon: TIP_ICON[tip.glyph] }));
 
   // ── HOUP-150: interactive Today hero — range/type/mine controls and
@@ -651,6 +669,7 @@ function HomeSectionBody() {
             <PulseTile
               {...lensTap('budgetPulse')}
               label="Budget"
+              section="costs"
               tone={budgetPulseTone}
               value={
                 // Before the bank's payments are in no figure shows: one without them jumps once they land.
@@ -676,6 +695,7 @@ function HomeSectionBody() {
             <PulseTile
               {...lensTap('billsDue')}
               label="Bills"
+              section="costs"
               value={`${nextBill.discountEnding ? 'Discount ends ' : ''}${daysUntilLabel(nextBill.days)}${soonestBills.length > 1 ? ` · +${soonestBills.length - 1}` : ''}`}
               className={shortcutClass}
             />
@@ -689,6 +709,7 @@ function HomeSectionBody() {
             <PulseTile
               {...lensTap('shoppingList')}
               label="Groceries"
+              section="groceries"
               Icon={ShoppingCart}
               value={`${groceryToBuyCount} to buy`}
               className={shortcutClass}
@@ -703,6 +724,7 @@ function HomeSectionBody() {
             <PulseTile
               {...lensTap('shopperWatch')}
               label="Shopper"
+              section="shopper"
               Icon={ShoppingBag}
               value={shopperShortcut}
               className={shortcutClass}
@@ -717,6 +739,7 @@ function HomeSectionBody() {
             <PulseTile
               onPress={() => router.push('/setup')}
               label="Setup"
+              section="setup"
               value={`${setup.done}/${setup.total}`}
               meter={{ value: setup.done, total: setup.total }}
               className={shortcutClass}
@@ -728,7 +751,7 @@ function HomeSectionBody() {
       ? {
           key: 'countdown',
           node: (
-            <PulseTile label="Countdown" value={`${countdownDisplayValue.label} · ${countdownDisplayValue.when}`} className={shortcutClass} />
+            <PulseTile label="Countdown" section="occasions" value={`${countdownDisplayValue.label} · ${countdownDisplayValue.when}`} className={shortcutClass} />
           ),
         }
       : null,
@@ -1116,8 +1139,8 @@ function HomeSectionBody() {
           )}
           {tips.map((tip) => (
             <View key={tip.key} className="flex-row items-center gap-2.5">
-              <View className="h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-muted">
-                <tip.Icon size={15} className="text-foreground" />
+              <View className="h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-muted" style={tipChip}>
+                <tip.Icon size={15} className="text-foreground" color={tipChip ? popInk : undefined} />
               </View>
               <Text className="min-w-0 flex-1 text-body text-foreground">{tip.text}</Text>
             </View>
@@ -1215,11 +1238,20 @@ function HomeSectionBody() {
                       trailing={<DayMoreButton label={feedGroup.label} onOpen={(anchor) => setAddOn({ anchor, date: feedGroup.key })} />}
                     />
                   )}
-                  <Card className="gap-0 rounded-3xl py-0">
-                    <View className="px-4">
-                      <DividedRows>{feedGroup.items.map(renderHeroRow)}</DividedRows>
+                  {material.pop ? (
+                    // Pop: each row is its own sticker (Guy, Dec 5: "C only for home dashboard").
+                    <View style={ROW_STICKER_GAP}>
+                      {feedGroup.items.map((item, k) => (
+                        <RowSticker key={k}>{renderHeroRow(item)}</RowSticker>
+                      ))}
                     </View>
-                  </Card>
+                  ) : (
+                    <Card className="gap-0 rounded-3xl py-0">
+                      <View className="px-4">
+                        <DividedRows>{feedGroup.items.map(renderHeroRow)}</DividedRows>
+                      </View>
+                    </Card>
+                  )}
                 </View>
               ))
             )}

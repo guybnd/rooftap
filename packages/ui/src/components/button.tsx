@@ -7,7 +7,8 @@ import * as React from 'react';
 import { Pressable, Text, type PressableProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
-import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopPage } from '../theme/sketch';
+import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
+import { VAPOR } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 const POP_PRIMARY_TEXT = { ...POP_FACE, color: '#161616', fontWeight: '400' } as const;
@@ -92,9 +93,27 @@ function Button({
   const page = usePopPage();
   // Pop (Hearth 10.5): stickers. The main button is filled with the page's
   // accent and lettered in ink; quiet ones wear the page's button tint.
-  const popText = material.pop && sketchKind === 'primary' ? POP_PRIMARY_TEXT : undefined;
-  const sketchStyle = material.pop && sketchKind
-    ? popSticker(sketchKind === 'primary' ? page.accent : page.tints.buttonFill, pressed, material.still)
+  // Vapor (night): the main button lemon, quiet ones cyan, both lettered in
+  // ink; inside a bright block a quiet button is ink with white text.
+  const block = usePopBlock();
+  const night = !!page.night;
+  const nightQuietInBlock = night && sketchKind === 'quiet' && !!block;
+  const popText =
+    material.pop && sketchKind === 'primary'
+      ? night
+        ? { ...POP_PRIMARY_TEXT, color: VAPOR.ink }
+        : POP_PRIMARY_TEXT
+      : material.pop && night && sketchKind === 'quiet'
+        ? { color: nightQuietInBlock ? '#FFFFFF' : VAPOR.ink }
+        : undefined;
+  const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? VAPOR.ink : page.tints.buttonFill;
+  // Pop, disabled: a flat muted sticker that keeps its crisp ink outline
+  // (no fade, no drop), so it reads as off rather than broken.
+  const popOff = material.pop && sketchKind && props.disabled;
+  const sketchStyle = popOff
+    ? { ...popSticker(night ? VAPOR.panel : '#C9CCD6', false, true, night ? VAPOR.ink : undefined), boxShadow: 'none', transform: [], opacity: 1 }
+    : material.pop && sketchKind
+    ? popSticker(popFill, pressed, material.still, night ? VAPOR.ink : undefined)
     : sketchKind
     ? {
         borderWidth: SKETCH_LINE,

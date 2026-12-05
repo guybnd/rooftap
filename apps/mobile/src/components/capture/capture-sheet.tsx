@@ -52,7 +52,10 @@ import {
   cn,
   toast,
   useThemeMaterial,
+  usePopPage,
+  PopMarker,
 } from '@homeup/ui';
+import { VAPOR } from '@homeup/core';
 import {
   checklists$,
   costItems$,
@@ -392,6 +395,13 @@ export function CaptureSheet() {
   ];
   const enabledActions = launcherActions.filter((a) => enabledSectionIds.has(a.section));
   const launcherCols = launcherColumns(enabledActions.length);
+  // Pop: the grid's rules match the lists' 2px ink rules.
+  const capMaterial = useThemeMaterial();
+  const capPage = usePopPage();
+  const popBand = capMaterial.pop
+    ? { backgroundColor: capPage.tints.ground, borderBottomWidth: 2, borderColor: capMaterial.scheme === 'dark' ? '#43236B' : '#161616' }
+    : undefined;
+  const cellRule = capMaterial.pop ? { borderLeftWidth: 2, borderColor: capMaterial.scheme === 'dark' ? '#43236B' : '#161616' } : undefined;
 
   // Add-as chips, gated the same way (only offer types whose section is enabled).
   const addAsChips = [
@@ -406,9 +416,12 @@ export function CaptureSheet() {
         {/* The Ask sheet's look (Hearth §13 "Ask sheet"): the field sits on a
             tinted band under the handle, and everything below is one group
             with hairlines, so the sheet keeps a single border level (H4). */}
-        <View className="gap-2.5 border-b border-border bg-muted/40 px-4 pb-3">
+        <View className="gap-2.5 border-b border-border bg-muted/40 px-4 pb-3" style={popBand}>
           <View>
-            <Text className="font-heading text-title font-medium text-foreground">Capture</Text>
+            <View className="self-start px-1">
+              {capMaterial.pop && <PopMarker color={capPage.night ? VAPOR.pink : capPage.tints.markLabel} seed={21} lines={2} />}
+              <Text className="font-heading text-title font-medium text-foreground">Capture</Text>
+            </View>
             <Text className="text-caption text-muted-foreground">{canAsk ? 'Add, find or ask' : 'Add or find'}</Text>
           </View>
           <SectionSearchBar
@@ -544,19 +557,21 @@ export function CaptureSheet() {
                           accessibilityRole="button"
                           accessibilityLabel={a.label}
                           className={cn(
-                            'flex-1 items-center gap-1.5 px-1 py-3 active:bg-muted/60',
+                            'items-center gap-1.5 px-1 py-3 active:bg-muted/60',
                             ci > 0 && 'border-l border-border',
                             disabled && 'opacity-40'
                           )}
+                          // A fixed share, not flex-1: a two-line label ("Viewing
+                          // checklist") widened its cell and the columns drifted.
+                          style={[{ width: `${100 / launcherCols}%` }, ci > 0 && cellRule]}
                         >
                           <LeadingTile sectionId={a.section} Icon={a.icon} size="md" />
                           <Text numberOfLines={2} className="text-center text-xs font-medium leading-tight text-foreground">{a.label}</Text>
                         </Pressable>
                       );
                     })}
-                    {Array.from({ length: launcherCols - row.length }, (_, i) => (
-                      <View key={`pad${i}`} className="flex-1 border-l border-border" />
-                    ))}
+                    {/* The last row's gap stays open: one rule closes the last cell, no empty boxes. */}
+                    {row.length < launcherCols && <View className="border-l border-border" style={cellRule} />}
                   </View>
                 ))}
               </ListGroup>

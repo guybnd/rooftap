@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
-import { Text, cn, StatTile } from '@homeup/ui';
+import { Text, cn, StatTile, useThemeMaterial, usePopInk } from '@homeup/ui';
 import { changeLabel, costCategoryLabel, formatMoney, type CostKpis } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -31,10 +31,16 @@ export function Spark({ values, color }: { values: number[]; color: string }) {
 
 /** "+18%" in a small chip: amber when up, green when down. */
 export function ChangeChip({ percent }: { percent: number }) {
+  const { pop } = useThemeMaterial();
+  const ink = usePopInk();
   if (percent === 0) return null;
+  // Pop: a small sticker, lemon when up and mint when down, inked text.
   return (
-    <View className={cn('rounded-md px-1.5', percent > 0 ? 'bg-warning/15' : 'bg-success/15')}>
-      <Text className={cn('text-[11px] font-semibold', percent > 0 ? 'text-warning' : 'text-success')} style={TABULAR}>
+    <View
+      className={cn('rounded-md px-1.5', percent > 0 ? 'bg-warning/15' : 'bg-success/15')}
+      style={pop ? { borderWidth: 2, borderColor: ink, borderRadius: 999, paddingHorizontal: 7, backgroundColor: percent > 0 ? '#F7EC5C' : '#8EF0B4' } : undefined}
+    >
+      <Text className={cn('text-[11px] font-semibold', percent > 0 ? 'text-warning' : 'text-success')} style={pop ? [TABULAR, { color: ink, fontWeight: '800' }] : TABULAR}>
         {changeLabel(percent)}
       </Text>
     </View>

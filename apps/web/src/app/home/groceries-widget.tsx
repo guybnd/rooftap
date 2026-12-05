@@ -204,7 +204,7 @@ export function GroceriesWidget({
     <HubTile
       onActivate={activate}
       ariaLabel="Groceries"
-      className="lg:col-span-2"
+      className="pop-list lg:col-span-2"
     >
       <TileHeader
         sectionId="groceries"

@@ -17,11 +17,14 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { ASK_HOLD_MS, askHoldZipperMs, holdChoiceAt, sectionHueSwatch, type ChatChoice } from '@homeup/core';
-import { LeadingTile, Text, cn, haptics, useThemeMaterial, useStillMotion } from '@homeup/ui';
-import { RooftapMark, RooftapTile } from '@/components/brand/rooftap-mark';
+import { ASK_HOLD_MS, askHoldZipperMs, holdChoiceAt, ROOFTAP_TILE, sectionHueSwatch, type ChatChoice } from '@homeup/core';
+import { LeadingTile, Text, cn, haptics, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
+import { RooftapChunkyMark, RooftapMark, RooftapTile } from '@/components/brand/rooftap-mark';
 
-const POP_FAB = { backgroundColor: '#E8452C', borderWidth: 2.5, borderColor: '#161616', boxShadow: '0px 0px 0px 3px #E8452C, 0px 5px 0px 3px #161616' } as const;
+// Pop: the app icon as a sticker: the Chunky roof on its yellow tile, ink outline, hard ink drop.
+const POP_FAB = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#161616', boxShadow: '3px 5px 0px 0px #161616' } as const;
+/** Vapor (Pop night): a pink sticker with an ink mark. */
+const POP_FAB_NIGHT = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#1A0B3A', boxShadow: '3px 5px 0px 0px #FF7FC0' } as const;
 import { SpectrumOutline } from '@/components/brand/spectrum-outline';
 import { sectionIconFor } from '@/lib/section-icons';
 
@@ -217,7 +220,7 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
         style={fabStyle}
         className={cn('absolute -top-5 left-1/2 z-30 -ml-6 h-12 w-12 items-center justify-center', className)}
       >
-        {onAsk && (
+        {onAsk && !material.pop && (
           <Animated.View
             pointerEvents="none"
             className="absolute inset-0 rounded-full"
@@ -225,8 +228,8 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
           />
         )}
         {/* Pop: a coral sticker with an ink outline, a ring in its own colour and a hard ink drop; the white mark drops in ink too. */}
-        <View className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', !flat && !material.pop && 'shadow-lg')} style={material.pop ? POP_FAB : undefined}>
-          <RooftapMark size={26} drop={material.pop} className="text-primary-foreground" />
+        <View className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', !flat && !material.pop && 'shadow-lg')} style={material.pop ? (material.scheme === 'dark' ? POP_FAB_NIGHT : POP_FAB) : undefined}>
+          {material.pop ? <RooftapChunkyMark size={30} /> : <RooftapMark size={26} className="text-primary-foreground" />}
         </View>
         {unread && (
           <View
@@ -247,16 +250,23 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
  * opens. This screen's helper, or Ask Rooftap, sits next to the +.
  */
 function HoldChoices({ choices, pick }: { choices: ChatChoice[]; pick: number }) {
-  const { cardShadow } = useThemeMaterial();
+  const { cardShadow, pop } = useThemeMaterial();
+  const page = usePopPage();
+  const ink = usePopInk();
   return (
     <View
       pointerEvents="none"
       className="absolute w-56 gap-1 rounded-2xl border border-border bg-popover p-1.5"
-      style={{ bottom: 60, left: 24 - 112, boxShadow: cardShadow }}
+      style={[{ bottom: 60, left: 24 - 112, boxShadow: cardShadow }, pop && { borderWidth: 2.5, borderColor: ink, boxShadow: `5px 6px 0px 0px ${ink}` }]}
     >
       {choices.map((c, i) => (
-        <View key={c.helper ?? 'rooftap'} className={cn('h-11 flex-row items-center gap-2.5 rounded-xl px-2.5', i === pick && 'bg-muted')}>
-          {i === pick ? <SpectrumOutline radius={11} /> : null}
+        <View
+          key={c.helper ?? 'rooftap'}
+          className={cn('h-11 flex-row items-center gap-2.5 rounded-xl px-2.5', i === pick && 'bg-muted')}
+          // Pop: no spectrum gradient; the picked row is an outlined sticker with a hard drop in the page accent.
+          style={pop && i === pick ? { borderWidth: 2.5, borderColor: ink, backgroundColor: page.tints.buttonFill, boxShadow: `3px 4px 0px 0px ${page.accent}` } : undefined}
+        >
+          {i === pick && !pop ? <SpectrumOutline radius={11} /> : null}
           {c.helper ? <LeadingTile sectionId={c.helper} Icon={sectionIconFor(c.helper)} size="sm" /> : <RooftapTile size="sm" />}
           <Text className={cn('text-sm font-medium', i === pick ? 'text-foreground' : 'text-muted-foreground')}>{c.label}</Text>
         </View>

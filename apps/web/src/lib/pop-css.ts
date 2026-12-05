@@ -15,7 +15,9 @@
 import {
   POP_BLOBS,
   POP_PAGES,
-  POP_THEME_IDS,
+  VAPOR,
+  VAPOR_OPPOSITE,
+  vaporName,
   popBlobIndex,
   popMarker,
   popMarkerSvg,
@@ -26,8 +28,10 @@ import {
   type SectionHue,
 } from "@homeup/core";
 
-const POP = POP_THEME_IDS.map((t) => `[data-theme="${t}"]`);
-const each = (sel: string) => POP.map((p) => sel.replaceAll("&", p)).join(",");
+const DAY = '[data-theme="pop-day"]';
+const NIGHT = '[data-theme="pop-night"]';
+const day = (sel: string) => sel.replaceAll("&", DAY);
+const night = (sel: string) => sel.replaceAll("&", NIGHT);
 
 /** The boxes Pop draws as cards. Keep in step with globals.css. */
 export const POP_CARD = ':is([data-slot="list-group"],[data-slot="card"],[class~="bg-card"][class~="rounded-3xl"],[class~="bg-card"][class~="rounded-2xl"])';
@@ -36,6 +40,7 @@ function pageVars(page: PopPage): string {
   const t = popTints(page);
   return [
     `--pop-page:${page.page}`,
+    `--pop-opp:${page.night ? VAPOR[VAPOR_OPPOSITE[vaporName(page.page)]] : page.accent}`,
     `--pop-accent:${page.accent}`,
     `--pop-bg:${t.ground}`,
     `--pop-btn:${t.buttonFill}`,
@@ -64,22 +69,75 @@ export function popMarkerMasks(): string {
 
 export function popCss(hues: readonly SectionHue[]): string {
   const rules: string[] = [];
-  rules.push(`${each("&")}{${pageVars(POP_PAGES.coral)};${popMarkerMasks()}}`);
+  const both = `${DAY},${NIGHT}`;
+  rules.push(`${both}{${popMarkerMasks()}}`);
+  rules.push(`${DAY}{${pageVars(POP_PAGES.coral)}}`);
+  rules.push(`${NIGHT}{${pageVars(popPage("coral", true))}}`);
+  const big = [`.pop-list:has(.hue-tile[data-hue])`, `:has(*+* .hue-tile[data-hue])`, `:has(*+* [data-slot="list-item"])`, `:has(li~li)`, `:has(input:not([type="checkbox"]))`];
+
+  // Day: pale tiles, cards in the tile colour, lists white with a page-colour shadow.
   for (const hue of hues) {
     const tile = popTile(hue);
     const blob = POP_BLOBS[popBlobIndex(hue)];
-    rules.push(
-      `${each(`& [data-hue="${hue}"],&[data-hue="${hue}"]`)}{--pop-tile:${tile.tile};--pop-glyph:${tile.glyph};--pop-st:${tile.sticker};--pop-st-open:${tile.stickerOpen};--pop-blob:${blob}}`
-    );
-    rules.push(`${each(`&:has(.section-glow[data-hue="${hue}"])`)}{${pageVars(popPage(hue))}}`);
+    rules.push(`${day(`& [data-hue="${hue}"],&[data-hue="${hue}"]`)},${night(`& [data-hue="${hue}"],&[data-hue="${hue}"]`)}{--pop-blob:${blob}}`);
+    rules.push(`${day(`& [data-hue="${hue}"],&[data-hue="${hue}"]`)}{--pop-tile:${tile.tile};--pop-glyph:${tile.glyph};--pop-st:${tile.sticker};--pop-st-open:${tile.stickerOpen}}`);
+    rules.push(`${day(`&:has(.section-glow[data-hue="${hue}"])`)}{${pageVars(popPage(hue))}}`);
     // A card whose tiles are all this section's: its fill and shadow.
-    rules.push(`${each(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow}}`);
+    rules.push(`${day(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow}}`);
   }
   // Mixed cards and lists come after, so they win: white, page-colour shadow.
   for (const hue of hues) {
-    rules.push(`${each(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}{--pop-card-fill:#fff;--pop-card-shadow:var(--pop-page);--pop-dots:none}`);
+    rules.push(`${day(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}{--pop-card-fill:#fff;--pop-card-shadow:var(--pop-page);--pop-dots:none}`);
   }
-  const big = [`:has(*+* .hue-tile[data-hue])`, `:has(*+* [data-slot="list-item"])`, `:has(li~li)`, `:has(input:not([type="checkbox"]))`];
-  for (const b of big) rules.push(`${each(`& ${POP_CARD}${b}`)}{--pop-card-fill:#fff;--pop-card-shadow:var(--pop-page);--pop-dots:none}`);
+  for (const b of big) rules.push(`${day(`& ${POP_CARD}${b}`)}{--pop-card-fill:#fff;--pop-card-shadow:var(--pop-page);--pop-dots:none}`);
+
+  // Night (Vapor): a small one-section card is a bright block with ink text,
+  // an ink tile and a shadow in the opposite colour. Lists and mixed cards
+  // are purple panels with white text and a pink shadow.
+  const block = (fill: string, shadow: string) =>
+    [
+      `--pop-card-fill:${fill}`,
+      `--pop-card-shadow:${shadow}`,
+      `--foreground:${VAPOR.ink}`,
+      `--card-foreground:${VAPOR.ink}`,
+      `--muted-foreground:${VAPOR.inkSoft}`,
+      `--pop-tile-in:${VAPOR.ink}`,
+      `--pop-glyph-in:${fill}`,
+      `--pop-btn:${VAPOR.ink}`,
+      `--pop-btn-rim:${VAPOR.ink}`,
+      `--pop-btn-text:#fff`,
+      `--pop-warn-text:${VAPOR.ink}`,
+      `--pop-rule:${VAPOR.ink}`,
+      `--pop-muted-in:rgb(26 11 58 / 0.14)`,
+      `color:${VAPOR.ink}`,
+    ].join(";");
+  const panel = [
+    `--pop-card-fill:${VAPOR.panel}`,
+    `--pop-card-shadow:${VAPOR.pink}`,
+    `--foreground:${VAPOR.text}`,
+    `--card-foreground:${VAPOR.text}`,
+    `--muted-foreground:${VAPOR.sub}`,
+    `--pop-tile-in:initial`,
+    `--pop-glyph-in:initial`,
+    `--pop-btn:${VAPOR.cyan}`,
+    `--pop-btn-rim:${VAPOR.cyan}`,
+    `--pop-btn-text:${VAPOR.ink}`,
+    `--pop-warn-text:${VAPOR.lemon}`,
+    `--pop-rule:${VAPOR.divider}`,
+    `--pop-muted-in:${VAPOR.divider}`,
+    `--pop-dots:none`,
+    `color:${VAPOR.text}`,
+  ].join(";");
+  rules.push(`${night(`& ${POP_CARD}`)}{${panel}}`);
+  for (const hue of hues) {
+    const tile = popTile(hue, true);
+    rules.push(`${night(`& [data-hue="${hue}"],&[data-hue="${hue}"]`)}{--pop-tile:${tile.tile};--pop-glyph:${tile.glyph};--pop-st:${tile.sticker};--pop-st-open:${tile.stickerOpen}}`);
+    rules.push(`${night(`&:has(.section-glow[data-hue="${hue}"])`)}{${pageVars(popPage(hue, true))}}`);
+    rules.push(`${night(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{${block(tile.cardFill, tile.cardShadow)}}`);
+  }
+  for (const hue of hues) {
+    rules.push(`${night(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}{${panel}}`);
+  }
+  for (const b of big) rules.push(`${night(`& ${POP_CARD}${b}`)}{${panel}}`);
   return rules.join("");
 }

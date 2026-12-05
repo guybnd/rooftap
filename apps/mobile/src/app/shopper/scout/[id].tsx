@@ -30,8 +30,7 @@ import {
   ListItemTrailing,
   ScreenBackground,
   Text,
-  toast,
-} from '@homeup/ui';
+  toast, CardBox } from '@homeup/ui';
 import {
   archiveScoutRun,
   deleteScoutRun,
@@ -210,7 +209,7 @@ export default function ScoutRunScreen() {
         {showComposer && (
           <View className="gap-2 px-4 pt-2" style={{ paddingBottom: insets.bottom + 12 }}>
             {about ? (
-              <View className="flex-row items-center gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2">
+              <CardBox className="flex-row items-center gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2">
                 <MessageCircle size={16} className="text-muted-foreground" />
                 <Text numberOfLines={1} className="min-w-0 flex-1 text-sm text-foreground">
                   {scoutPickAskLabel(about)}
@@ -218,7 +217,7 @@ export default function ScoutRunScreen() {
                 <Pressable onPress={() => setAbout(null)} accessibilityRole="button" accessibilityLabel="Stop asking about this pick" hitSlop={8}>
                   <X size={16} className="text-muted-foreground" />
                 </Pressable>
-              </View>
+              </CardBox>
             ) : (
               !pending &&
               suggestions.length > 0 && (

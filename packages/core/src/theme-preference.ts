@@ -23,9 +23,8 @@ export interface ThemeFamily {
 }
 
 export const THEME_FAMILIES: readonly ThemeFamily[] = [
-  // Pop (Dec 2026) is the default by day. Its own night is still being
-  // designed, so at night it wears Ember Night (Hearth section 10.5).
-  { id: 'pop', variants: { light: 'pop-day', dark: 'ember-night' } },
+  // Pop (Dec 2026) is the default: comic stickers by day, Vapor at night (Hearth section 10.5).
+  { id: 'pop', variants: { light: 'pop-day', dark: 'pop-night' } },
   { id: 'ember', variants: { light: 'ember-day', dark: 'ember-night' } },
   { id: 'sorbet', variants: { light: 'sorbet-day', dark: 'sorbet-night' } },
   { id: 'lavender', variants: { light: 'lavender-day', dark: 'lavender-night' } },
@@ -40,7 +39,7 @@ export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'pop:auto';
 /** The theme the default preference resolves to for each device color scheme. */
 export const SYSTEM_THEME_IDS: Record<ColorScheme, ThemeId> = {
   light: 'pop-day',
-  dark: 'ember-night',
+  dark: 'pop-night',
 };
 
 /**
@@ -74,7 +73,7 @@ export const SKETCH_THEME_IDS: readonly ThemeId[] = ['marker-day', 'marker-night
  * and Archivo Black lettering (Hearth section 10.5). Both apps gate on
  * isPopTheme rather than naming the id.
  */
-export const POP_THEME_IDS: readonly ThemeId[] = ['pop-day'];
+export const POP_THEME_IDS: readonly ThemeId[] = ['pop-day', 'pop-night'];
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === 'string' && (THEME_IDS as readonly string[]).includes(value);
@@ -84,16 +83,9 @@ export function themeFamily(id: ThemeFamilyId): ThemeFamily {
   return THEME_FAMILIES.find((f) => f.id === id) ?? THEME_FAMILIES[0];
 }
 
-/**
- * The family a theme id belongs to. Ember Night is Pop's night too; it
- * belongs to Ember, whose own variants come first in this lookup.
- */
+/** The family a theme id belongs to. */
 export function familyOfTheme(themeId: ThemeId): ThemeFamily {
-  return (
-    THEME_FAMILIES.find((f) => f.variants.light === themeId && f.variants.dark !== themeId && f.id !== 'pop') ??
-    THEME_FAMILIES.find((f) => f.id !== 'pop' && (f.variants.light === themeId || f.variants.dark === themeId)) ??
-    themeFamily('pop')
-  );
+  return THEME_FAMILIES.find((f) => f.variants.light === themeId || f.variants.dark === themeId) ?? THEME_FAMILIES[0];
 }
 
 /** True when the family's light and dark variants differ, so the mode switch means something. */

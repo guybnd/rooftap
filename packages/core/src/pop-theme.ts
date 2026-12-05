@@ -7,7 +7,7 @@
 // Rule from Guy: no brown, tan, cream or amber anywhere. A deep shade of a
 // warm hue (orange, gold, coral) reads brown, so warm hues get bright
 // shadows and ink glyphs, and gold fills turn lemon.
-import { clampChroma, formatHex, oklch as toOklch } from 'culori';
+import { clampChroma, formatHex, hsl as toHsl, oklch as toOklch } from 'culori';
 import { SECTION_HUES, isCustomHue, type NamedHue, type SectionHue } from './section-hues';
 
 /** Pop's ink: outlines, text and hard shadows. */
@@ -29,6 +29,8 @@ export interface PopPage {
   ground: string;
   /** The cool colour sticker buttons are tinted with. */
   button: string;
+  /** Set on Vapor (night) page sets: popTints then paints the night values. */
+  night?: boolean;
 }
 
 /**
@@ -70,7 +72,11 @@ export function isWarmHue(color: string): boolean {
 }
 
 /** A page set for any hue; a module's own colour gets one worked out the same way. */
-export function popPage(hue: SectionHue): PopPage {
+export function popPage(hue: SectionHue, night = false): PopPage {
+  if (night) {
+    const fill = vaporFill(isCustomHue(hue) ? hue : POP_PAGES[hue].page);
+    return { page: fill, accent: VAPOR.pink, ground: VAPOR.ground, button: VAPOR.cyan, night: true };
+  }
   if (!isCustomHue(hue)) return POP_PAGES[hue];
   const { l, c, h } = oklchOf(hue);
   const page = hex(Math.max(l, 0.66), Math.max(c, 0.14), h);
@@ -99,8 +105,15 @@ export interface PopTile {
 }
 
 /** A hue's card, tile and sticker colours under Pop. */
-export function popTile(hue: SectionHue): PopTile {
+export function popTile(hue: SectionHue, night = false): PopTile {
   const base = baseOf(hue);
+  if (night) {
+    // Vapor: solid blocks in one of five night colours, ink glyphs, and a
+    // hard shadow in the opposite colour.
+    const name = vaporName(base);
+    const fill = VAPOR[name];
+    return { cardFill: fill, cardShadow: VAPOR[VAPOR_OPPOSITE[name]], tile: fill, glyph: VAPOR.ink, sticker: fill, stickerOpen: fill };
+  }
   const { h } = oklchOf(base);
   const warm = isWarmHue(base);
   // Gold panels go lemon: a little toward green so they never look amber.
@@ -149,6 +162,22 @@ function mix(a: string, b: string, t: number): string {
 }
 
 export function popTints(page: PopPage): PopTints {
+  if (page.night) {
+    const p = oklchOf(page.page);
+    // Section labels and the picked tab: a deep stroke of the page colour,
+    // pink on lemon pages (a deep yellow goes brown).
+    const deepHue = vaporName(page.page) === 'lemon' ? oklchOf(VAPOR.pink).h : p.h;
+    return {
+      ground: VAPOR.ground,
+      buttonFill: VAPOR.cyan,
+      fieldFill: VAPOR.panel,
+      barFill: VAPOR.panel,
+      markHero: VAPOR.lemon,
+      markLabel: hex(0.45, 0.16, deepHue),
+      markTab: hex(0.45, 0.16, deepHue),
+      keywordMark: VAPOR.cyan,
+    };
+  }
   const b = oklchOf(page.button);
   const a = oklchOf(page.accent);
   const p = oklchOf(page.page);
@@ -243,3 +272,64 @@ export function popMarkerSvg(marker: PopMarker, fill = '#000', opacity = 0.86): 
 /** The bottom bar's pen-in: each line takes this long, the next starting this much later, alternating direction. */
 export const POP_PEN_LINE_MS = 130;
 export const POP_PEN_STAGGER_MS = 95;
+
+
+// ── Vapor: Pop's night (Guy picked Dec 5) ───────────────────────────────────
+// A dark purple ground with a faint cyan grid, purple panels for lists, and
+// five bright night colours at one strength for blocks, tiles and stickers.
+// Ink outlines and hard shadows stay. No brown, tan or amber.
+
+export type VaporName = 'pink' | 'lemon' | 'mint' | 'cyan' | 'lavender';
+
+export const VAPOR = {
+  pink: '#FF7FC0',
+  lemon: '#F7ED6C',
+  mint: '#35F3B5',
+  cyan: '#45DCFC',
+  lavender: '#C09AFF',
+  /** The page ground. */
+  ground: '#1A0034',
+  /** The faint grid on the ground (cyan, about 12%). */
+  grid: 'rgba(90, 205, 245, 0.12)',
+  /** Lists, long cards, the bottom bar and fields. */
+  panel: '#300D55',
+  /** Dividers inside panels. */
+  divider: '#43236B',
+  /** Outlines and text on bright blocks. */
+  ink: '#1A0B3A',
+  /** Text on the ground and on panels. */
+  text: '#FFFFFF',
+  /** Secondary text on the ground and on panels. */
+  sub: '#EADCFF',
+  /** Secondary text on bright blocks. */
+  inkSoft: '#3B2466',
+} as const;
+
+/** Each night colour's hard-shadow partner. */
+export const VAPOR_OPPOSITE: Record<VaporName, VaporName> = {
+  pink: 'cyan',
+  cyan: 'pink',
+  lemon: 'pink',
+  mint: 'lavender',
+  lavender: 'mint',
+};
+
+/** The night colour a hue maps to: reds and oranges pink, yellows lemon, greens mint, blues cyan, violets lavender. */
+export function vaporName(color: string): VaporName {
+  const o = toHsl(color);
+  if (!o || (o.s ?? 0) < 0.08 || o.h === undefined) return 'cyan';
+  const h = o.h;
+  if (h < 38 || h >= 320) return 'pink';
+  if (h < 80) return 'lemon';
+  if (h < 170) return 'mint';
+  if (h < 250) return 'cyan';
+  return 'lavender';
+}
+
+/** A hue's night colour. */
+export function vaporFill(color: string): string {
+  return VAPOR[vaporName(color)];
+}
+
+/** The big number's night marker: three hard bands, top to bottom. */
+export const VAPOR_HERO_BANDS: readonly [string, string, string] = [VAPOR.lemon, mix(VAPOR.lemon, VAPOR.pink, 0.5), VAPOR.pink];

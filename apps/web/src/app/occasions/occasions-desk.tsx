@@ -102,7 +102,7 @@ export function PeopleCards({ people, onOpen, className }: { people: PersonCard[
               {!p.own && (
                 <span className="flex flex-wrap gap-1">
                   {p.gifts.slice(0, 3).map((g, i) => (
-                    <span key={i} className={cn('max-w-full truncate rounded-md px-1.5 py-0.5 text-[11px]', g.status === 'bought' || g.status === 'booked' ? 'bg-success/15 font-medium text-success' : 'bg-muted text-muted-foreground')}>
+                    <span key={i} data-done={g.status === 'bought' || g.status === 'booked' ? '' : undefined} className={cn('pop-gift max-w-full truncate rounded-md px-1.5 py-0.5 text-[11px]', g.status === 'bought' || g.status === 'booked' ? 'bg-success/15 font-medium text-success' : 'bg-muted text-muted-foreground')}>
                       {g.title}, {GIFT_WORD[g.status]}
                     </span>
                   ))}

@@ -33,8 +33,7 @@ import {
   ListItemLeading,
   ListItemTitle,
   ListItemTrailing,
-  cn,
-} from '@homeup/ui';
+  cn, MeterTrack } from '@homeup/ui';
 import {
   apartmentChecklistResponses$,
   calculateScore,
@@ -255,12 +254,12 @@ export function ChecklistScoring({ apartmentId, items }: ChecklistScoringProps) 
 /** H3: a local meter, ~52px inline and 3px tall. */
 function LocalMeter({ percent, fillClassName }: { percent: number; fillClassName: string }) {
   return (
-    <View className="h-[3px] w-[52px] overflow-hidden rounded-full bg-muted">
+    <MeterTrack className="h-[3px] w-[52px] overflow-hidden rounded-full bg-muted">
       <View
         className={cn('h-full rounded-full', fillClassName)}
         style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
       />
-    </View>
+    </MeterTrack>
   );
 }
 

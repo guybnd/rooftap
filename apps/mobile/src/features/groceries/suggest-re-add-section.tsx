@@ -12,7 +12,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react-native';
-import { Text, Button, Card, GroceryGlyph } from '@homeup/ui';
+import { Text, Button, Card, GroceryGlyph, CardBox } from '@homeup/ui';
 import { GROCERY_SUGGEST_CAP, getGroceryEmoji, type GroceryDismissAction, type SuggestReAddItem } from '@homeup/core';
 import { SnoozeSheet } from './snooze-sheet';
 import { DismissSheet } from './dismiss-sheet';
@@ -46,7 +46,7 @@ export function SuggestReAddSection({ items, onAdd, onSnooze, dismissAction, onD
   if (items.length === 0) return null;
 
   const renderRow = (item: SuggestReAddItem) => (
-    <View key={item.id} className="flex-row items-center gap-2 rounded-xl bg-card px-3 py-2.5">
+    <CardBox key={item.id} className="flex-row items-center gap-2 rounded-xl bg-card px-3 py-2.5">
       <GroceryGlyph emoji={getGroceryEmoji(item.name, item.aisle)} size={20} />
       <View className="min-w-0 flex-1">
         <Text numberOfLines={1} className="text-sm font-medium text-foreground">
@@ -75,7 +75,7 @@ export function SuggestReAddSection({ items, onAdd, onSnooze, dismissAction, onD
           <X size={16} className="text-muted-foreground" />
         </Button>
       </View>
-    </View>
+    </CardBox>
   );
 
   const sheets = (

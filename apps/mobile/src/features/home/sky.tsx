@@ -13,8 +13,8 @@ import { Pressable, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Text, haptics, useSketchSmall, useThemeMaterial, cn } from '@homeup/ui';
-import { hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
+import { POP_FACE, PopMarker, Text, haptics, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
+import { VAPOR, hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
 import { iconAndLabelForCode } from './weather-icons';
 
 /** Whether the day ribbon is open on this device. Starts collapsed. */
@@ -125,6 +125,110 @@ const TEMP_BOTTOM = 20;
 const RAIN_MAX = CHART_H - 6;
 
 export function DayRibbon({ hours }: { hours: RibbonHour[] }) {
+  const material = useThemeMaterial();
+  if (material.pop) return <StickerRibbon hours={hours} />;
+  return <LineRibbon hours={hours} />;
+}
+
+const STICKER_ROW_H = 92;
+const STICKER_H = 34;
+
+/**
+ * Pop (Guy picked "Sticker chips", Dec 5): six temperature stickers, one
+ * every second hour from Now, each set higher or lower by its temperature
+ * and joined by a dotted ink line, so the row still reads as a curve. Now
+ * is the page accent and tilts; rainy hours are pale blue; the rest wear
+ * the page's tint. Tap a sticker for that hour.
+ */
+function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
+  const page = usePopPage();
+  const ink = usePopInk();
+  const [width, setWidth] = React.useState(0);
+  const [picked, setPicked] = React.useState<number | null>(null);
+  const shown = hours.filter((_, i) => i % 2 === 0).slice(0, 6);
+  const col = shown.length > 0 ? width / shown.length : 0;
+  const temps = shown.map((h) => h.tempC).filter((t): t is number => t !== null);
+  const lo = Math.min(...temps);
+  const hi = Math.max(...temps);
+  const top = (t: number | null) => (t === null || hi === lo ? (STICKER_ROW_H - STICKER_H) / 2 : (1 - (t - lo) / (hi - lo)) * (STICKER_ROW_H - STICKER_H - 4) + 2);
+  const centers = shown.map((h, i): [number, number] => [(i + 0.5) * col, top(h.tempC) + STICKER_H / 2]);
+  const at = picked != null ? shown[picked] : null;
+  const fill = (h: RibbonHour) =>
+    page.night
+      ? h.isNow ? VAPOR.pink : h.rainLikely ? VAPOR.lavender : VAPOR.cyan
+      : h.isNow ? page.accent : h.rainLikely ? '#BFE3FF' : page.tints.buttonFill;
+  return (
+    <View>
+      <View className="mb-2 h-5 flex-row items-center justify-between" accessibilityLiveRegion="polite">
+        {at ? (
+          <View className="flex-row items-center gap-1.5">
+            <HourReadout hour={at} rainColor={ink} />
+          </View>
+        ) : (
+          <View className="self-start px-1.5">
+            <PopMarker color={page.night ? VAPOR.pink : page.accent} seed={12} lines={2} />
+            <Text className="text-[12px] font-bold" style={{ color: ink }}>Next 12 hours</Text>
+          </View>
+        )}
+        <Text className="text-[11px] text-muted-foreground">Tap a sticker for the hour</Text>
+      </View>
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessible accessibilityLabel={describeDayRibbon(hours)} style={{ height: STICKER_ROW_H }}>
+        {width > 0 && centers.length > 1 && (
+          <Svg width={width} height={STICKER_ROW_H} style={{ position: 'absolute' }}>
+            <Path d={centers.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={page.night ? '#EADCFF' : ink} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" fill="none" />
+          </Svg>
+        )}
+        {width > 0 &&
+          shown.map((h, i) => {
+            const condition = h.weatherCode !== null ? iconAndLabelForCode(h.weatherCode) : null;
+            const Icon = condition?.Icon;
+            return (
+              <Pressable
+                key={h.key}
+                onPress={() => {
+                  haptics.tick();
+                  setPicked((p) => (p === i ? null : i));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={hourSentence(h)}
+                accessibilityState={{ selected: picked === i }}
+                hitSlop={6}
+                style={{
+                  position: 'absolute',
+                  top: top(h.tempC),
+                  left: (i + 0.5) * col - Math.min(col - 6, 62) / 2,
+                  width: Math.min(col - 6, 62),
+                  height: STICKER_H,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 3,
+                  borderWidth: 2,
+                  borderColor: ink,
+                  borderRadius: 999,
+                  backgroundColor: fill(h),
+                  boxShadow: `${picked === i ? '1px 1px' : '2px 3px'} 0px 0px ${ink}`,
+                  transform: h.isNow ? [{ rotate: '-5deg' }] : picked === i ? [{ translateY: 2 }] : [],
+                }}
+              >
+                {Icon ? <Icon size={13} color={ink} strokeWidth={2.4} /> : null}
+                <Text style={[POP_FACE, { fontSize: 13, color: ink }]}>{h.tempC === null ? '–' : `${h.tempC}°`}</Text>
+              </Pressable>
+            );
+          })}
+      </View>
+      <View className="mt-1 flex-row">
+        {shown.map((h) => (
+          <Text key={h.key} className="flex-1 text-center text-[11px] font-bold" style={{ color: page.night ? '#FFFFFF' : ink }}>
+            {h.dayStart ?? h.label}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function LineRibbon({ hours }: { hours: RibbonHour[] }) {
   const material = useThemeMaterial();
   const hue = hueSwatch('sky', material.scheme);
   const dark = hueSchemeTone(material.scheme) === 'dark';

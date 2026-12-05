@@ -7,12 +7,13 @@ import * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { POP_PEN_LINE_MS, POP_PEN_STAGGER_MS, popMarker } from '@homeup/core';
+import { POP_PEN_LINE_MS, POP_PEN_STAGGER_MS, VAPOR_HERO_BANDS, popMarker } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
-import { usePopPage } from '../theme/sketch';
+import { VAPOR_BLOCK_TEXT, usePopPage } from '../theme/sketch';
 
 export interface PopMarkerProps {
-  color: string;
+  /** One colour, or one per line (Vapor's hard bands, drawn opaque). */
+  color: string | readonly string[];
   seed: number;
   lines?: 2 | 3;
   tight?: boolean;
@@ -24,6 +25,10 @@ export interface PopMarkerProps {
   penIn?: boolean;
 }
 
+function lineColor(color: string | readonly string[], i: number): string {
+  return typeof color === 'string' ? color : color[Math.min(i, color.length - 1)];
+}
+
 export function PopMarker({ color, seed, lines = 2, tight = true, inset = { top: 0, right: 0, bottom: 0, left: 0 }, tilt = -1, penIn = false }: PopMarkerProps) {
   const mark = React.useMemo(() => popMarker(seed, lines, 40, tight), [seed, lines, tight]);
   const still = useStillMotion();
@@ -33,7 +38,7 @@ export function PopMarker({ color, seed, lines = 2, tight = true, inset = { top:
       <View pointerEvents="none" style={box}>
         <Svg width="100%" height="100%" viewBox={mark.viewBox} preserveAspectRatio="none">
           {mark.paths.map((d, i) => (
-            <Path key={i} d={d} fill={color} fillOpacity={0.86} />
+            <Path key={i} d={d} fill={lineColor(color, i)} fillOpacity={typeof color === 'string' ? 0.86 : 1} />
           ))}
         </Svg>
       </View>
@@ -42,7 +47,7 @@ export function PopMarker({ color, seed, lines = 2, tight = true, inset = { top:
   return (
     <View pointerEvents="none" style={box}>
       {mark.paths.map((d, i) => (
-        <PenLine key={i} index={i} d={d} viewBox={mark.viewBox} color={color} />
+        <PenLine key={i} index={i} d={d} viewBox={mark.viewBox} color={lineColor(color, i)} />
       ))}
     </View>
   );
@@ -80,8 +85,8 @@ export function PopHeroMark({ children, seed = 5 }: { children: React.ReactNode;
   const page = usePopPage();
   if (!material.pop) return <>{children}</>;
   return (
-    <View>
-      <PopMarker color={page.tints.markHero} seed={seed} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />
+    <View style={page.night ? VAPOR_BLOCK_TEXT : undefined}>
+      <PopMarker color={page.night ? VAPOR_HERO_BANDS : page.tints.markHero} seed={seed} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />
       {children}
     </View>
   );

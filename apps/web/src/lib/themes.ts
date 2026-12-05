@@ -18,7 +18,7 @@ export const themes: ThemeMeta[] = [
   {
     id: "pop",
     name: "Pop",
-    description: "Comic stickers in bold colour by day, Ember at night",
+    description: "Comic stickers in bold colour by day, neon Vapor at night",
     accent: ["#FF5A6E", "#FF7A5C"],
   },
   {

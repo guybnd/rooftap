@@ -13,7 +13,14 @@ import { deviceKeyValue } from './data/store-environment';
 export type PopKeywordIcon =
   | 'Tooth' | 'Trash' | 'Plant' | 'Bed' | 'Books' | 'BatteryFull' | 'Headphones' | 'Bank'
   | 'Coffee' | 'Cake' | 'Key' | 'Barbell' | 'Student' | 'PawPrint' | 'ShieldCheck' | 'Confetti'
-  | 'Car' | 'Scissors';
+  | 'Car' | 'Scissors'
+  // Bills and subscriptions (cost lines)
+  | 'SpotifyLogo' | 'GooglePlayLogo' | 'Newspaper' | 'Cloud' | 'Television' | 'MusicNotes' | 'WifiHigh'
+  | 'Phone' | 'Lightning' | 'Flame' | 'Drop' | 'GasPump' | 'Train' | 'Airplane' | 'FilmSlate'
+  // Shopping (grocery rows and chips)
+  | 'Pill' | 'Baby' | 'Egg' | 'Cow' | 'Cheese' | 'Bread' | 'Carrot' | 'Orange' | 'Avocado' | 'Pepper'
+  | 'Fish' | 'Shrimp' | 'Grains' | 'Cookie' | 'Wine' | 'BeerBottle' | 'ToiletPaper' | 'SprayBottle'
+  | 'Dog' | 'Cat';
 
 /** Each icon with the whole words that call it, first match wins. */
 export const POP_KEYWORDS: readonly { icon: PopKeywordIcon; words: readonly string[] }[] = [
@@ -35,6 +42,41 @@ export const POP_KEYWORDS: readonly { icon: PopKeywordIcon; words: readonly stri
   { icon: 'Confetti', words: ['party', 'hosting'] },
   { icon: 'Car', words: ['car service', 'rego', 'car wash'] },
   { icon: 'Scissors', words: ['haircut', 'hairdresser', 'barber'] },
+  { icon: 'SpotifyLogo', words: ['spotify'] },
+  { icon: 'GooglePlayLogo', words: ['google play'] },
+  { icon: 'Newspaper', words: ['new york times', 'nyt', 'newspaper', 'the guardian', 'news'] },
+  { icon: 'Cloud', words: ['google one', 'icloud', 'dropbox', 'onedrive', 'cloud storage'] },
+  { icon: 'Television', words: ['netflix', 'disney+', 'disney plus', 'youtube premium', 'foxtel', 'kayo', 'hbo', 'prime video', 'tv licence'] },
+  { icon: 'MusicNotes', words: ['apple music', 'music', 'tidal'] },
+  { icon: 'WifiHigh', words: ['internet', 'wifi', 'wi-fi', 'nbn', 'broadband'] },
+  { icon: 'Phone', words: ['phone bill', 'phone plan', 'mobile plan'] },
+  { icon: 'Lightning', words: ['electricity', 'power bill'] },
+  { icon: 'Flame', words: ['gas bill'] },
+  { icon: 'Drop', words: ['water bill'] },
+  { icon: 'GasPump', words: ['fuel', 'petrol', 'diesel'] },
+  { icon: 'Train', words: ['train ticket', 'opal', 'myki'] },
+  { icon: 'Airplane', words: ['flight', 'flights', 'airfare'] },
+  { icon: 'FilmSlate', words: ['cinema', 'movies', 'movie night'] },
+  { icon: 'Pill', words: ['vitamins', 'medicine', 'panadol', 'pharmacy', 'chemist'] },
+  { icon: 'Baby', words: ['nappies', 'diapers', 'wipes', 'formula'] },
+  { icon: 'Egg', words: ['eggs', 'egg'] },
+  { icon: 'Cow', words: ['milk', 'yoghurt', 'yogurt', 'cream'] },
+  { icon: 'Cheese', words: ['cheese', 'butter'] },
+  { icon: 'Bread', words: ['bread', 'loaf', 'bagels', 'wraps', 'rolls', 'toast'] },
+  { icon: 'Carrot', words: ['carrot', 'carrots', 'vegetables', 'veggies', 'onion', 'onions', 'garlic', 'potato', 'potatoes', 'broccoli', 'spinach', 'lettuce', 'zucchini', 'tomatoes', 'tomato', 'cucumber'] },
+  { icon: 'Orange', words: ['fruit', 'orange', 'oranges', 'apple', 'apples', 'banana', 'bananas', 'lemons', 'lemon', 'grapes', 'berries'] },
+  { icon: 'Avocado', words: ['avocado', 'avocados'] },
+  { icon: 'Pepper', words: ['capsicum', 'chilli', 'chillies'] },
+  { icon: 'Fish', words: ['fish', 'salmon', 'tuna'] },
+  { icon: 'Shrimp', words: ['prawns', 'shrimp'] },
+  { icon: 'Grains', words: ['rice', 'pasta', 'flour', 'oats', 'cereal', 'noodles'] },
+  { icon: 'Cookie', words: ['biscuits', 'cookies', 'snacks', 'chips', 'crackers', 'chocolate'] },
+  { icon: 'Wine', words: ['wine'] },
+  { icon: 'BeerBottle', words: ['beer'] },
+  { icon: 'ToiletPaper', words: ['toilet paper', 'paper towels', 'tissues', 'loo roll'] },
+  { icon: 'SprayBottle', words: ['detergent', 'dishwashing liquid', 'dishwasher tablets', 'bleach', 'cleaner', 'laundry powder', 'soap'] },
+  { icon: 'Dog', words: ['dog food'] },
+  { icon: 'Cat', words: ['cat food', 'kitty litter', 'cat litter'] },
 ];
 
 const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

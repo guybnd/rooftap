@@ -25,7 +25,9 @@ import {
   type GroceryDismissAction,
   type SuggestReAddItem,
 } from '@homeup/core';
-import { dialog } from '@homeup/core';
+import { dialog, popKeywordIcon } from '@homeup/core';
+import { cn } from '@/lib/utils';
+import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { PopMenu, MenuDivider, MenuItem, MenuLabel } from '../setup/pop-menu';
 import { HOLD_FILL_DELAY_MS, useLongPress } from '@/hooks/use-long-press';
 import { HoldFillOverlay } from '@/components/ui/hold-fill-overlay';
@@ -234,10 +236,12 @@ function RunningLowChip({
           <HoldFillOverlay progress={progress} />
           <span className="relative z-10 inline-flex items-center gap-1">
             {item.is_essential ? (
-              <Star className="h-3 w-3 fill-warning text-warning" />
+              <Star className={cn("h-3 w-3 fill-warning text-warning", popKeywordIcon(item.name) && "lucide-glyph")} />
             ) : (
-              <Plus className="h-3 w-3 text-primary" />
+              <Plus className={cn("h-3 w-3 text-primary", popKeywordIcon(item.name) && "lucide-glyph")} />
             )}
+            {/* Pop: the item's keyword picture (eggs, butter, bread) stands in for the glyph. */}
+            <KeywordMark text={item.name} className="size-4" />
             {item.name}
             <span className="font-mono text-[11.5px] tabular-nums text-muted-foreground">{item.daysOverdue}d</span>
           </span>

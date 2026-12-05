@@ -23,7 +23,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react-native';
-import { BottomSheet, LeadingTile, Text, cn, haptics, toast } from '@homeup/ui';
+import { BottomSheet, LeadingTile, Text, cn, haptics, toast, MeterTrack, CardBox } from '@homeup/ui';
 import {
   COST_INSIGHT_GROUPS,
   formatMoney,
@@ -232,15 +232,15 @@ function SubscriptionReview({
   };
   return (
     <View className="gap-2">
-      <View
+      <MeterTrack
         className="h-1 overflow-hidden rounded-full bg-muted"
         accessibilityRole="progressbar"
         accessibilityLabel="Subscriptions decided"
         accessibilityValue={{ min: 0, max: subscriptions.length, now: decided }}
       >
         <View className="h-full rounded-full bg-success" style={{ width: `${(decided / Math.max(1, subscriptions.length)) * 100}%` }} />
-      </View>
-      <View className="overflow-hidden rounded-xl bg-card">
+      </MeterTrack>
+      <CardBox className="overflow-hidden rounded-xl bg-card">
         {subscriptions.map((s, n) => {
           const choice = s.kept ? 'keep' : s.cancelling ? 'cancel' : null;
           return (
@@ -266,7 +266,7 @@ function SubscriptionReview({
             </View>
           );
         })}
-      </View>
+      </CardBox>
     </View>
   );
 }

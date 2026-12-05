@@ -69,8 +69,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  type PickerOption,
-} from '@homeup/ui';
+  type PickerOption, usePopInk, usePopKeywordGlyph } from '@homeup/ui';
 import {
   CADENCE_LABEL,
   CATEGORY_META,
@@ -151,6 +150,26 @@ export const CATEGORY_BAR_FILL: Record<CostCategory | 'rest', string> = {
   rest: 'bg-foreground/45',
 };
 
+/** Pop: each category's strong colour (blocks, chart columns, sticker chips). No brown, no amber. */
+export const CATEGORY_POP: Record<CostCategory | 'rest', string> = {
+  rent: '#4D8DFF',
+  utilities: '#F7E64A',
+  internet: '#29C9F0',
+  insurance: '#9B7BFF',
+  subscription: '#FF6FB5',
+  grocery_estimate: '#8BD94A',
+  moving: '#FF7A45',
+  purchase: '#E05CF0',
+  outing: '#4FB8FF',
+  transport: '#6C74F5',
+  health: '#2DD4B4',
+  pets: '#3DD68C',
+  family: '#FF8FA3',
+  other: '#B4B9CC',
+  income: '#2FBF5F',
+  rest: '#6B6F80',
+};
+
 const CATEGORY_TILE: Record<'light' | 'dark', Record<CostCategory, { tile: string; glyph: string; title: string }>> = {
   light: {
     rent: { tile: 'bg-blue-300/20', glyph: 'text-blue-700', title: 'text-blue-600' },
@@ -217,12 +236,21 @@ const CATEGORY_ICON: Record<CostCategory, LucideIcon> = {
   income: ArrowDownLeft,
 };
 
-export function CategoryChip({ category }: { category: CostCategory }) {
-  const Icon = CATEGORY_ICON[category] ?? MoreHorizontal;
-  const tint = categoryTint(useThemeMaterial().scheme, category);
+export function CategoryChip({ category, keyword }: { category: CostCategory | null; keyword?: string }) {
+  const Base = (category && CATEGORY_ICON[category]) ?? MoreHorizontal;
+  const material = useThemeMaterial();
+  const tint = category ? categoryTint(material.scheme, category) : null;
+  const ink = usePopInk();
+  // Pop: a round sticker blob, ink outline and a small hard drop; a line
+  // whose name calls a keyword picture (Spotify, gym, rent) wears that.
+  const Keyword = usePopKeywordGlyph(keyword);
+  const Icon = Keyword ?? Base;
   return (
-    <View className={cn('h-7 w-7 items-center justify-center rounded-[9px]', tint?.tile ?? 'bg-muted')}>
-      <Icon size={15} className={tint?.glyph ?? 'text-muted-foreground'} />
+    <View
+      className={cn('h-7 w-7 items-center justify-center rounded-[9px]', tint?.tile ?? 'bg-muted')}
+      style={material.pop ? { borderWidth: 2, borderColor: ink, borderRadius: 999, width: 32, height: 32, boxShadow: `2px 3px 0px 0px ${ink}`, backgroundColor: CATEGORY_POP[category ?? 'other'] } : undefined}
+    >
+      <Icon size={material.pop ? 17 : 15} className={tint?.glyph ?? 'text-muted-foreground'} color={material.pop ? ink : undefined} />
     </View>
   );
 }

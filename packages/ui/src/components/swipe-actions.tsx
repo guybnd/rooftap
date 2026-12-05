@@ -14,6 +14,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
+import { usePopBoxFill, usePopInk } from '../theme/sketch';
+
+const POP_SWIPE_GO = '#8EF0B4';
+const POP_SWIPE_STOP = '#FF7FC0';
 
 export interface SwipeConfig {
   /** Background tint class shown while dragging below the trigger threshold. */
@@ -147,6 +151,11 @@ export function SwipeActions({
 
   const underlayStyle = useAnimatedStyle(() => ({ opacity: offset.value !== 0 ? 1 : 0 }));
 
+  // Pop: the sliding row covers the underlay with its box's own fill (the
+  // row is otherwise see-through and the action showed under its icon), and
+  // the underlay is an outlined sticker block.
+  const boxFill = usePopBoxFill();
+  const popInk = usePopInk();
   const iconTone = entry && React.isValidElement(entry.cfg.icon)
     ? (entry.cfg.icon.props as { className?: string }).className
     : undefined;
@@ -155,7 +164,19 @@ export function SwipeActions({
     <View className={cn('relative overflow-hidden rounded-2xl', className)} {...props}>
       {entry && (
         <Animated.View
-          style={underlayStyle}
+          style={[
+            underlayStyle,
+            boxFill
+              ? {
+                  borderWidth: 2,
+                  borderColor: popInk,
+                  borderRadius: 16,
+                  // Pop: a bright sticker block, mint to finish, pink to remove.
+                  backgroundColor: entry.positive ? POP_SWIPE_GO : POP_SWIPE_STOP,
+                  opacity: active ? 1 : 0.85,
+                }
+              : null,
+          ]}
           className={cn(
             'absolute inset-0 flex-row items-center rounded-2xl',
             active ? entry.cfg.activeBg : entry.cfg.bg,
@@ -178,6 +199,7 @@ export function SwipeActions({
                   active ? 'text-white' : iconTone,
                   active ? 'opacity-100' : 'opacity-70'
                 )}
+                style={boxFill ? { color: popInk, opacity: 1, fontWeight: '800', paddingRight: 2 } : undefined}
               >
                 {entry.cfg.label}
               </Text>
@@ -186,7 +208,7 @@ export function SwipeActions({
         </Animated.View>
       )}
       <GestureDetector gesture={composedGesture}>
-        <Animated.View style={cardStyle}>{children}</Animated.View>
+        <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill } : null]}>{children}</Animated.View>
       </GestureDetector>
     </View>
   );

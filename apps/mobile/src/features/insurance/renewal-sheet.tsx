@@ -18,8 +18,7 @@ import {
   ListItemTitle,
   ListItemTrailing,
   Text,
-  cn,
-} from '@homeup/ui';
+  cn, CardBox } from '@homeup/ui';
 import {
   compareSites,
   policyMoney,
@@ -94,7 +93,7 @@ export function RenewalSheet({
         </View>
 
         {checks.length > 0 && (
-          <View className="gap-2 rounded-2xl bg-card p-4">
+          <CardBox className="gap-2 rounded-2xl bg-card p-4">
             <Text className="font-heading text-sm font-semibold text-foreground">Before you renew</Text>
             {checks.map((c) => (
               <View key={c} className="flex-row gap-2">
@@ -102,7 +101,7 @@ export function RenewalSheet({
                 <Text className="min-w-0 flex-1 text-sm text-muted-foreground">{c}</Text>
               </View>
             ))}
-          </View>
+          </CardBox>
         )}
 
         {(sites.length > 0 || !!policy.claims_phone) && (

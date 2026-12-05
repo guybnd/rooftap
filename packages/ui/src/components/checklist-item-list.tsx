@@ -36,6 +36,11 @@ import { Input } from './input';
 import { EditableText } from './editable-text';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from './list-item';
 import { SwipeActions, type SwipeConfig } from './swipe-actions';
+import { usePopInk, useSearchPill } from '../theme/sketch';
+import { useThemeMaterial } from '../theme/theme-provider';
+
+// Pop: the add row sits on the card itself; the field is its own pill.
+const POP_ADD_ROW = { backgroundColor: 'transparent', paddingHorizontal: 0 } as const;
 
 const DONE_CFG: SwipeConfig = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Check size={18} className="text-success-foreground" />, label: 'Done' };
 const UNCHECK_CFG: SwipeConfig = { bg: 'bg-muted-foreground/15', activeBg: 'bg-muted-foreground', icon: <RotateCcw size={18} className="text-background" />, label: 'Uncheck' };
@@ -107,6 +112,9 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
     commitLabels([newLabel]);
   };
 
+  const addPill = useSearchPill();
+  const addInk = usePopInk();
+  const addPop = useThemeMaterial().pop;
   const onLabelChange = (value: string) => {
     if (/[\r\n]/.test(value)) {
       const labels = splitPastedIntoField({ current: '', pasted: value });
@@ -118,7 +126,8 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
 
   return (
     <View className="gap-1.5">
-      <View className="flex-row items-center gap-2 rounded-lg bg-muted/30 px-3 py-2">
+      <View className="flex-row items-center gap-2 rounded-lg bg-muted/30 px-3 py-2" style={addPill ? POP_ADD_ROW : undefined}>
+        <View className="min-w-0 flex-1 justify-center" style={addPill}>
         <Input
           ref={labelInputRef}
           value={newLabel}
@@ -131,6 +140,7 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
           textAlignVertical="center"
           className="min-w-0 flex-1 border-0 bg-transparent px-0"
         />
+        </View>
         {checklist.type === 'shopping' && (
           <Input
             value={newCost}
@@ -143,7 +153,7 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
           />
         )}
         <Button size="sm" onPress={() => addItem()} disabled={!newLabel.trim() || !!duplicate}>
-          <Plus size={14} className="text-primary-foreground" />
+          {addPop ? <Plus size={16} strokeWidth={3} color={addInk} /> : <Plus size={14} className="text-primary-foreground" />}
         </Button>
       </View>
       {duplicate && (

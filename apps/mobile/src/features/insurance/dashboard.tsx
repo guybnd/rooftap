@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
-import { Text, cn, StatTile } from '@homeup/ui';
+import { Text, cn, StatTile, MeterTrack, CardBox, usePopChart, useMeterFill } from '@homeup/ui';
 import {
   coverSummary,
   formatMoneyIn,
@@ -22,19 +22,23 @@ import {
 
 function Panel({ title, aside, children }: { title: string; aside?: string | null; children: React.ReactNode }) {
   return (
-    <View className="rounded-2xl bg-card p-4" accessibilityLabel={title}>
+    <CardBox className="rounded-2xl bg-card p-4" accessibilityLabel={title}>
       <View className="mb-3 flex-row items-baseline gap-2">
         <Text className="font-heading text-base font-semibold text-foreground">{title}</Text>
         {aside ? <Text className="ml-auto text-xs text-muted-foreground">{aside}</Text> : null}
       </View>
       {children}
-    </View>
+    </CardBox>
   );
 }
 
 
 /** Four headline numbers and the cover meter, two to a row. */
+// Pop: the timeline rows are chunky outlined bars.
+const POP_TIMELINE = { height: 18, borderRadius: 6 } as const;
+
 export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
+  const meterFill = useMeterFill();
   const { perMonth, priceChange, excess, excessPolicies, couldSave, cheaperQuotes } = api.kpis;
   const [month, ...otherMonth] = perMonth;
   const [save, ...otherSave] = couldSave;
@@ -63,7 +67,7 @@ export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
         caption={cheaperQuotes ? `a year, ${cheaperQuotes === 1 ? '1 cheaper quote' : `${cheaperQuotes} cheaper quotes`}` : 'log quotes when you compare'}
       />
       )}
-      <View className="w-full rounded-2xl bg-card px-3.5 py-3">
+      <CardBox className="w-full rounded-2xl bg-card px-3.5 py-3">
         <View className="flex-row items-baseline gap-2">
           <Text className="text-xs text-muted-foreground">Cover</Text>
           <Text className="font-heading text-lg font-semibold tabular-nums text-foreground">{cover.value}</Text>
@@ -71,10 +75,10 @@ export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
             {cover.caption}
           </Text>
         </View>
-        <View className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" accessibilityLabel={`Cover filled: ${cover.value}`}>
-          <View className="h-full rounded-full bg-foreground" style={{ width: `${map.total ? (map.filled / map.total) * 100 : 0}%` }} />
-        </View>
-      </View>
+        <MeterTrack className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" accessibilityLabel={`Cover filled: ${cover.value}`}>
+          <View className="h-full rounded-full bg-foreground" style={[{ width: `${map.total ? (map.filled / map.total) * 100 : 0}%` }, meterFill]} />
+        </MeterTrack>
+      </CardBox>
     </View>
   );
 }
@@ -83,6 +87,7 @@ export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
 export function OutgoingsCard({ api }: { api: InsuranceApi }) {
   const { months, usualCents, peakCents } = api.outgoings;
   const home = api.home;
+  const chart = usePopChart();
   return (
     <Panel title="What leaves each month" aside={home}>
       <View className="h-28 flex-row items-end gap-1">
@@ -91,7 +96,10 @@ export function OutgoingsCard({ api }: { api: InsuranceApi }) {
           const spike = m.cents > usualCents;
           return (
             <View key={m.month} className="flex-1 items-center justify-end gap-1" accessible accessibilityLabel={`${m.name}: ${formatMoneyIn(m.cents, home)}`}>
-              <View className={cn('w-full rounded-[4px]', m.next ? 'bg-foreground' : spike ? 'bg-foreground/55' : 'bg-foreground/20')} style={{ height: h }} />
+              <View
+                className={cn('w-full rounded-[4px]', m.next ? 'bg-foreground' : spike ? 'bg-foreground/55' : 'bg-foreground/20')}
+                style={[{ height: h }, chart?.column(m.next ? chart.accent : spike ? chart.strong : chart.soft)]}
+              />
               <Text className={cn('text-[10px] text-muted-foreground', m.next && 'font-semibold text-foreground')}>{m.initial}</Text>
             </View>
           );
@@ -195,6 +203,7 @@ export function CoverMapCard({ map, onOpen, onAdd }: { map: CoverMap; onOpen: (p
 
 /** Each policy's term across the next 12 months, its renewal marked. */
 export function TimelineCard({ api, onOpen }: { api: InsuranceApi; onOpen: (p: InsurancePolicy) => void }) {
+  const chart = usePopChart();
   if (!api.timeline.length) return null;
   return (
     <Panel title="Next 12 months" aside="term and renewal">
@@ -214,16 +223,30 @@ export function TimelineCard({ api, onOpen }: { api: InsuranceApi; onOpen: (p: I
             <Text numberOfLines={1} className="w-[76px] pr-1 text-xs text-foreground">
               {r.policy.title}
             </Text>
-            <View className="h-4 flex-1 rounded-[5px] bg-muted">
-              <View className="absolute inset-y-0 left-0 rounded-[5px] bg-foreground/20" style={{ width: `${r.endPct}%` }} />
+            <View className="flex-1">
+            <MeterTrack className="h-4 flex-1 rounded-[5px] bg-muted" style={chart ? POP_TIMELINE : undefined}>
+              <View className="absolute inset-y-0 left-0 rounded-[5px] bg-foreground/20" style={[{ width: `${r.endPct}%` }, chart && { backgroundColor: r.next ? chart.accent : chart.soft, borderRadius: 0, borderRightWidth: 2, borderColor: chart.ink }]} />
               {r.markPct != null ? <View className={cn('absolute -bottom-0.5 -top-0.5 w-[3px] rounded-sm', r.next ? 'bg-foreground' : 'bg-foreground/60')} style={{ left: `${r.markPct}%` }} /> : null}
+              {!chart && (
+                <Text
+                  numberOfLines={1}
+                  className="absolute top-0 text-[10px] font-medium leading-4 text-foreground"
+                  style={r.markPct != null && r.markPct > 70 ? { right: `${100 - r.markPct + 2}%` } : { left: `${(r.markPct ?? 40) + 2}%` }}
+                >
+                  {r.label}
+                </Text>
+              )}
+            </MeterTrack>
+            {/* Pop: the hatched bar would clip and hide the date, so it sits under the bar. */}
+            {chart && (
               <Text
                 numberOfLines={1}
-                className="absolute top-0 text-[10px] font-medium leading-4 text-foreground"
-                style={r.markPct != null && r.markPct > 70 ? { right: `${100 - r.markPct + 2}%` } : { left: `${(r.markPct ?? 40) + 2}%` }}
+                className="mt-0.5 text-[10px] font-semibold text-foreground"
+                style={r.markPct != null && r.markPct > 60 ? { alignSelf: 'flex-end' } : { marginLeft: `${Math.max(0, (r.markPct ?? 0) - 2)}%` }}
               >
                 {r.label}
               </Text>
+            )}
             </View>
           </Pressable>
         ))}
@@ -234,6 +257,7 @@ export function TimelineCard({ api, onOpen }: { api: InsuranceApi; onOpen: (p: I
 
 /** A year of premiums per kind of cover, per currency. */
 export function SpendCard({ api }: { api: InsuranceApi }) {
+  const meterFill = useMeterFill();
   if (!api.spend.length) return null;
   return (
     <Panel title="Where it goes" aside="a year">
@@ -244,9 +268,9 @@ export function SpendCard({ api }: { api: InsuranceApi }) {
               <Text numberOfLines={1} className="w-24 text-xs text-muted-foreground">
                 {k.label}
               </Text>
-              <View className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                <View className="h-full rounded-full bg-foreground/70" style={{ width: `${g.peakCents ? (k.cents / g.peakCents) * 100 : 0}%` }} />
-              </View>
+              <MeterTrack className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                <View className="h-full rounded-full bg-foreground/70" style={[{ width: `${g.peakCents ? (k.cents / g.peakCents) * 100 : 0}%` }, meterFill]} />
+              </MeterTrack>
               <Text className="w-20 text-right text-xs font-semibold tabular-nums text-foreground">{formatMoneyIn(k.cents, g.currency)}</Text>
             </View>
           )),

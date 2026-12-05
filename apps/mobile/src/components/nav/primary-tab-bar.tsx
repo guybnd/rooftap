@@ -47,6 +47,7 @@ import {
   popPage,
   popTints as corePopTints,
   POP_INK,
+  VAPOR,
   splitTabBar,
   useAssistantUnread,
   useModules,
@@ -114,6 +115,8 @@ function TabFace({
   popMark?: string;
 }) {
   const reduceMotion = useStillMotion();
+  const faceMaterial = useThemeMaterial();
+  const vaporNight = faceMaterial.pop && faceMaterial.scheme === 'dark';
   const pop = useSharedValue(1);
   const wasActive = React.useRef(active);
   React.useEffect(() => {
@@ -138,7 +141,7 @@ function TabFace({
       </View>
       <Text
         className={cn('text-[10px] leading-none', active ? 'font-semibold' : 'font-medium text-muted-foreground')}
-        style={active && popMark ? POP_TAB_LABEL : active && hue ? { color: hue.glyph } : undefined}
+        style={active && popMark ? (vaporNight ? POP_TAB_LABEL_NIGHT : POP_TAB_LABEL) : active && hue ? { color: hue.glyph } : hue === VAPOR_TAB_HUE ? { color: VAPOR.sub } : undefined}
       >
         {label}
       </Text>
@@ -147,6 +150,9 @@ function TabFace({
 }
 
 const POP_TAB_LABEL = { color: '#161616', fontWeight: '800' } as const;
+const POP_TAB_LABEL_NIGHT = { color: '#FFFFFF', fontWeight: '800' } as const;
+/** Vapor: every tab's icon white on the purple bar. */
+const VAPOR_TAB_HUE = { tile: VAPOR.panel, glyph: '#FFFFFF', glow: VAPOR.pink };
 
 type Slot = Pick<LayoutRectangle, 'x' | 'y' | 'width' | 'height'>;
 
@@ -263,7 +269,9 @@ export function PrimaryTabBar() {
         }
       : null;
   const glideHue = sectionHueSwatch(activeOverflow?.id ?? currentSectionId, scheme).tile;
-  const popTints = tabBarMaterial.pop ? corePopTints(popPage(sectionHue(currentSectionId))) : null;
+  // Vapor (Pop night): a purple panel bar with a pink drop, white icons and labels.
+  const popNight = tabBarMaterial.pop && tabBarMaterial.scheme === 'dark';
+  const popTints = tabBarMaterial.pop ? corePopTints(popPage(sectionHue(currentSectionId), popNight)) : null;
 
   const renderTab = (section: Section) => {
     const active = section.id === currentSectionId;
@@ -306,7 +314,7 @@ export function PrimaryTabBar() {
           Icon={Icon}
           label={section.shortLabel}
           active={active}
-          hue={sectionHueSwatch(section.id, scheme)}
+          hue={popNight ? VAPOR_TAB_HUE : sectionHueSwatch(section.id, scheme)}
           badge={showBadge ? overdueCount : null}
           popMark={popTints?.markTab}
         />
@@ -323,10 +331,10 @@ export function PrimaryTabBar() {
         marginHorizontal: 10,
         marginBottom: insets.bottom + 8,
         borderWidth: SKETCH_LINE,
-        borderColor: POP_INK,
+        borderColor: popNight ? VAPOR.ink : POP_INK,
         backgroundColor: popTints.barFill,
         borderRadius: 24,
-        boxShadow: `4px 5px 0px 0px ${POP_INK}`,
+        boxShadow: `4px 5px 0px 0px ${popNight ? VAPOR.pink : POP_INK}`,
       }
     : null;
   return (

@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/app/setup/care/care-desk.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { StatTile, Text, cn } from '@homeup/ui';
+import { StatTile, Text, cn, MeterTrack, CardBox } from '@homeup/ui';
 import { monthShort, type CareKpis, type CareWear } from '@homeup/core';
 
 const WEAR_FILL = { ok: 'bg-foreground/55', soon: 'bg-warning', overdue: 'bg-destructive' } as const;
@@ -13,14 +13,14 @@ const WEAR_FILL = { ok: 'bg-foreground/55', soon: 'bg-warning', overdue: 'bg-des
 /** A thin bar: how far a job is through its interval. */
 export function WearBar({ wear, className }: { wear: CareWear; className?: string }) {
   return (
-    <View
+    <MeterTrack
       accessibilityRole="progressbar"
       accessibilityLabel="Wear"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(wear.worn * 100) }}
       className={cn('h-[3px] w-full max-w-40 overflow-hidden rounded-full bg-foreground/10', className)}
     >
       <View className={cn('h-full rounded-full', WEAR_FILL[wear.tone])} style={{ width: `${Math.max(4, wear.worn * 100)}%` }} />
-    </View>
+    </MeterTrack>
   );
 }
 
@@ -47,7 +47,7 @@ export function CareYearStrip({ weeks, from }: { weeks: number[]; from: string }
   return (
     <View className="gap-1.5">
       <Text className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">A year of upkeep</Text>
-      <View className="rounded-2xl bg-card px-4 py-3">
+      <CardBox className="rounded-2xl bg-card px-4 py-3">
         <View className="flex-row gap-px" accessibilityLabel={`${weeks.reduce((a, b) => a + b, 0)} jobs done in the last 52 weeks`}>
           {weeks.map((n, i) => (
             <View key={i} className="h-3.5 flex-1 rounded-[2px] bg-foreground" style={{ opacity: n === 0 ? 0.08 : 0.25 + (0.65 * n) / most }} />
@@ -60,7 +60,7 @@ export function CareYearStrip({ weeks, from }: { weeks: number[]; from: string }
           <Text className="text-[11px] text-muted-foreground">jobs done each week</Text>
           <Text className="text-[11px] text-muted-foreground">now</Text>
         </View>
-      </View>
+      </CardBox>
     </View>
   );
 }

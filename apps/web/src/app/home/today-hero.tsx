@@ -549,7 +549,7 @@ export function TodayHero({
                 }
               />
               {quickLine(feedGroup.key, feedGroup.label)}
-              <ListGroup>
+              <ListGroup className="pop-row-stickers">
                 {feedGroup.items.map((item) => (
                   <HeroRow key={item.id} item={item} {...rowProps} />
                 ))}
@@ -663,7 +663,7 @@ function BoardColumn({
       </header>
       {quickLine}
       {column.items.length > 0 ? (
-        <ListGroup>{children}</ListGroup>
+        <ListGroup className="pop-row-stickers">{children}</ListGroup>
       ) : (
         !quickLine && <p className="px-1 py-3 text-sm text-muted-foreground/70">Nothing on</p>
       )}

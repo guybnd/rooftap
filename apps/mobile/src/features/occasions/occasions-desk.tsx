@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/app/occasions/occasions-desk.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { StatTile, Text, cn } from '@homeup/ui';
+import { StatTile, Text, cn, MeterTrack, CardBox, useThemeMaterial } from '@homeup/ui';
 import { formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark } from '@homeup/core';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
@@ -13,9 +13,9 @@ const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-
 function Meter({ value, max }: { value: number; max: number }) {
   const over = value > max;
   return (
-    <View className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-foreground/10">
+    <MeterTrack className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-foreground/10">
       <View className={cn('h-full rounded-full', over ? 'bg-warning' : 'bg-foreground/55')} style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
-    </View>
+    </MeterTrack>
   );
 }
 
@@ -46,7 +46,7 @@ export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: Rib
   return (
     <View className="gap-1.5">
       <Text className={MICRO}>The year</Text>
-      <View className="overflow-hidden rounded-2xl bg-card">
+      <CardBox className="overflow-hidden rounded-2xl bg-card">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 30, paddingBottom: 12 }}>
           <View style={{ width }}>
             <View className="h-6 justify-center">
@@ -79,14 +79,19 @@ export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: Rib
             </View>
           </View>
         </ScrollView>
-      </View>
+      </CardBox>
     </View>
   );
 }
 
+/** Pop: gift chips are small ink-outlined stickers, readable on any card colour. */
+const GIFT_POP = { borderWidth: 2, borderColor: '#1A0B3A', borderRadius: 999, backgroundColor: '#FFFFFF' } as const;
+const GIFT_POP_DONE = { ...GIFT_POP, backgroundColor: '#8EF0B4' } as const;
+const GIFT_POP_TEXT = { color: '#1A0B3A' } as const;
 const GIFT_WORD = { bought: 'bought', booked: 'booked', watching: 'watching', idea: 'idea' } as const;
 
 export function PeopleCards({ people, onOpen }: { people: PersonCard[]; onOpen: (p: PersonCard) => void }) {
+  const giftPop = useThemeMaterial().pop;
   if (people.length === 0) return null;
   return (
     <View className="gap-1.5">
@@ -115,8 +120,8 @@ export function PeopleCards({ people, onOpen }: { people: PersonCard[]; onOpen: 
               {p.gifts.slice(0, 3).map((g, i) => {
                 const settled = g.status === 'bought' || g.status === 'booked';
                 return (
-                  <View key={i} className={cn('max-w-full rounded-md px-1.5 py-0.5', settled ? 'bg-success/15' : 'bg-muted')}>
-                    <Text numberOfLines={1} className={cn('text-[11px]', settled ? 'font-medium text-success' : 'text-muted-foreground')}>
+                  <View key={i} className={cn('max-w-full rounded-md px-1.5 py-0.5', settled ? 'bg-success/15' : 'bg-muted')} style={giftPop ? (settled ? GIFT_POP_DONE : GIFT_POP) : undefined}>
+                    <Text numberOfLines={1} className={cn('text-[11px]', settled ? 'font-medium text-success' : 'text-muted-foreground')} style={giftPop ? GIFT_POP_TEXT : undefined}>
                       {g.title}, {GIFT_WORD[g.status]}
                     </Text>
                   </View>

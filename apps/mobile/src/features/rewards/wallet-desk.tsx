@@ -4,7 +4,7 @@
 // rewards-dashboard.ts. Web twin: apps/web/src/app/rewards/wallet-desk.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { StatTile, Text, cn } from '@homeup/ui';
+import { StatTile, Text, cn, CardBox } from '@homeup/ui';
 import { endsInLabel, perkAtStore, type BestForShop, type RewardsKpis, type WalletItemStats } from '@homeup/core';
 import { CardFace, MiniFace } from './card-face';
 
@@ -46,7 +46,7 @@ export function WalletItem({
     ['Shops', stats.shops.length ? stats.shops.slice(0, 3).join(', ') + (stats.shops.length > 3 ? ` +${stats.shops.length - 3}` : '') : 'no kinds set'],
   ];
   return (
-    <View className="overflow-hidden rounded-[20px] bg-card">
+    <CardBox className="overflow-hidden rounded-[20px] bg-card">
       <CardFace color={color} title={title} holder={holder} detail={detail} onPress={onPress} />
       <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="button" accessibilityLabel={`${title} details`} className="px-4 pb-3 pt-2 active:bg-muted/40">
         {lines.map(([label, value]) => (
@@ -63,7 +63,7 @@ export function WalletItem({
           </View>
         )}
       </Pressable>
-    </View>
+    </CardBox>
   );
 }
 
@@ -72,7 +72,7 @@ export function BestCardPanel({ rows, colorOf, onOpen }: { rows: BestForShop[]; 
   return (
     <View className="gap-1.5">
       <Text className="px-1 text-micro-label uppercase text-muted-foreground">Best card for each shop</Text>
-      <View className="overflow-hidden rounded-2xl bg-card">
+      <CardBox className="overflow-hidden rounded-2xl bg-card">
         {rows.length === 0 && <Text className="px-4 py-3 text-sm text-muted-foreground">Set a kind of shop on a card&apos;s stores to see this.</Text>}
         {rows.map((r, i) => (
           <Pressable
@@ -101,7 +101,7 @@ export function BestCardPanel({ rows, colorOf, onOpen }: { rows: BestForShop[]; 
             )}
           </Pressable>
         ))}
-      </View>
+      </CardBox>
     </View>
   );
 }

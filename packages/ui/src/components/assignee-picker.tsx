@@ -12,6 +12,7 @@ import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { BottomSheet } from './bottom-sheet';
 import { Input } from './input';
+import { useSearchPill } from '../theme/sketch';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -122,6 +123,7 @@ export function AssigneePicker({
 }: AssigneePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
+  const searchPill = useSearchPill();
 
   const former = isFormerMember(value, memberProfiles);
   const mine = !!currentUserId && value === currentUserId;
@@ -173,7 +175,8 @@ export function AssigneePicker({
         }}
         className="max-h-[70%]"
       >
-        <View className="flex-row items-center gap-2 border-b border-border px-4 pb-3">
+        <View className="border-b border-border px-4 pb-3">
+          <View className="flex-row items-center gap-2" style={searchPill}>
           <Search size={16} className="shrink-0 text-muted-foreground" />
           <Input
             value={query}
@@ -182,6 +185,7 @@ export function AssigneePicker({
             autoFocus
             className="h-8 flex-1 border-0 px-0"
           />
+          </View>
         </View>
 
         <ScrollView className="max-h-96 px-2 py-1" contentContainerClassName="gap-0.5">
