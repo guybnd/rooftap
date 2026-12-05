@@ -42,6 +42,7 @@ export * from './modules/rewards/loyalty-cards';
 export * from './modules/recipes/recipes';
 export * from './modules/recipes/scan-match';
 export * from './modules/recipes/steps';
+export * from './modules/recipes/step-edit';
 export * from './modules/recipes/cook';
 export * from './modules/recipes/use-cooks';
 export * from './modules/meals/meal-plan';
@@ -256,6 +257,7 @@ export * from './modules/insurance/use-policy-form';
 // new-module:module-hooks (scripts/new-module.mjs adds above this line)
 export * from './modules/recipes/use-recipe-match';
 export * from './modules/recipes/use-new-recipe';
+export * from './modules/recipes/use-step-editor';
 export * from './hooks/use-reply-items';
 
 // hooks/use-debounce + hooks/use-fuzzy-search are deliberately NOT exported

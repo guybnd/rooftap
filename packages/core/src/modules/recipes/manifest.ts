@@ -22,7 +22,7 @@ export const recipesModule = defineModule({
     hue: 'peach',
   },
   tables: {
-    recipes: { reach: { tools: ['get_recipes', 'save_recipe', 'add_recipe_to_groceries', 'get_meal_plan'] }, sync: ['recipes'] },
+    recipes: { reach: { tools: ['get_recipes', 'save_recipe', 'set_recipe_steps', 'add_recipe_to_groceries', 'get_meal_plan'] }, sync: ['recipes'] },
     recipe_ingredients: { reach: { tools: ['get_recipes', 'save_recipe', 'add_recipe_to_groceries'] }, sync: ['recipes'] },
     recipe_staples: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'] },
     ingredient_aliases: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'] },
@@ -35,6 +35,7 @@ export const recipesModule = defineModule({
     { name: 'get_running_cooks', kind: 'read' },
     { name: 'start_timer', kind: 'write' },
     { name: 'save_recipe', kind: 'write' },
+    { name: 'set_recipe_steps', kind: 'write' },
   ],
   slots: ['search'],
   helper: {

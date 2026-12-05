@@ -14,7 +14,7 @@
 // Reused by HOUP-95 (Groceries in-aisle reorder) — keep this list-agnostic;
 // no Setup/Groceries specifics belong here.
 import * as React from 'react';
-import { type LayoutChangeEvent } from 'react-native';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { ListGroup } from './list-item';
@@ -34,23 +34,32 @@ export interface ReorderableListProps<T> {
   /** Passed to ListGroup: false drops its card border and shadow, for a list
    *  that sits as an inset fill inside a panel that owns the border (H4). */
   bordered?: boolean;
+  /** 'plain' renders the rows bare, for a list that sits inside a card the screen draws. */
+  container?: 'group' | 'plain';
 }
 
-export function ReorderableList<T>({ data, keyExtractor, renderItem, onReorder, disabled, className, bordered }: ReorderableListProps<T>) {
+export function ReorderableList<T>({ data, keyExtractor, renderItem, onReorder, disabled, className, bordered, container = 'group' }: ReorderableListProps<T>) {
   const idsRef = React.useRef<string[]>([]);
   idsRef.current = data.map(keyExtractor);
 
   const rowHeight = useSharedValue(0);
+  // Each row's own height, so rows of different heights (wrapped text) still
+  // drop where the finger is. rowHeight stays the fallback for a row not yet laid out.
+  const heights = useSharedValue<number[]>([]);
   const draggedIndex = useSharedValue(-1);
   const targetIndex = useSharedValue(-1);
   const translateY = useSharedValue(0);
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
 
   const onRowLayout = React.useCallback(
-    (e: LayoutChangeEvent) => {
-      if (rowHeight.value === 0) rowHeight.value = e.nativeEvent.layout.height;
+    (index: number, e: LayoutChangeEvent) => {
+      const h = e.nativeEvent.layout.height;
+      if (rowHeight.value === 0) rowHeight.value = h;
+      const next = [...heights.value];
+      next[index] = h;
+      heights.value = next;
     },
-    [rowHeight]
+    [rowHeight, heights]
   );
 
   const handleDrop = React.useCallback(
@@ -64,9 +73,7 @@ export function ReorderableList<T>({ data, keyExtractor, renderItem, onReorder, 
     [onReorder]
   );
 
-  return (
-    <ListGroup className={className} bordered={bordered}>
-      {data.map((item, index) => {
+  const rows = data.map((item, index) => {
         const id = keyExtractor(item);
         return (
           <ReorderableRow
@@ -75,10 +82,11 @@ export function ReorderableList<T>({ data, keyExtractor, renderItem, onReorder, 
             total={data.length}
             disabled={!!disabled}
             rowHeight={rowHeight}
+            heights={heights}
             draggedIndex={draggedIndex}
             targetIndex={targetIndex}
             translateY={translateY}
-            onLayout={onRowLayout}
+            onLayout={(e) => onRowLayout(index, e)}
             onDragStart={() => setDraggingId(id)}
             onDragEnd={() => setDraggingId(null)}
             onDrop={handleDrop}
@@ -86,7 +94,11 @@ export function ReorderableList<T>({ data, keyExtractor, renderItem, onReorder, 
             {renderItem(item, draggingId === id)}
           </ReorderableRow>
         );
-      })}
+      });
+  if (container === 'plain') return <View className={className}>{rows}</View>;
+  return (
+    <ListGroup className={className} bordered={bordered}>
+      {rows}
     </ListGroup>
   );
 }
@@ -96,6 +108,7 @@ interface ReorderableRowProps {
   total: number;
   disabled: boolean;
   rowHeight: SharedValue<number>;
+  heights: SharedValue<number[]>;
   draggedIndex: SharedValue<number>;
   targetIndex: SharedValue<number>;
   translateY: SharedValue<number>;
@@ -111,6 +124,7 @@ function ReorderableRow({
   total,
   disabled,
   rowHeight,
+  heights,
   draggedIndex,
   targetIndex,
   translateY,
@@ -133,9 +147,26 @@ function ReorderableRow({
     .onUpdate((event) => {
       'worklet';
       translateY.value = event.translationY;
-      const height = rowHeight.value || 1;
-      const rawTarget = index + Math.round(event.translationY / height);
-      const clamped = Math.max(0, Math.min(total - 1, rawTarget));
+      const hs = heights.value;
+      const fallback = rowHeight.value || 1;
+      // Walk past each neighbour once the row has crossed its middle.
+      let clamped = index;
+      let passed = 0;
+      if (event.translationY > 0) {
+        for (let k = index + 1; k < total; k++) {
+          const h = hs[k] || fallback;
+          if (event.translationY > passed + h / 2) clamped = k;
+          else break;
+          passed += h;
+        }
+      } else {
+        for (let k = index - 1; k >= 0; k--) {
+          const h = hs[k] || fallback;
+          if (-event.translationY > passed + h / 2) clamped = k;
+          else break;
+          passed += h;
+        }
+      }
       if (clamped !== targetIndex.value) {
         targetIndex.value = clamped;
         runOnJS(tick)();
@@ -166,8 +197,9 @@ function ReorderableRow({
     const t = targetIndex.value;
     let shift = 0;
     if (d !== -1 && t !== -1 && d !== t) {
-      if (d < t && index > d && index <= t) shift = -rowHeight.value;
-      else if (d > t && index >= t && index < d) shift = rowHeight.value;
+      const moved = heights.value[d] || rowHeight.value;
+      if (d < t && index > d && index <= t) shift = -moved;
+      else if (d > t && index >= t && index < d) shift = moved;
     }
     return {
       transform: [{ translateY: withTiming(shift, { duration: SHIFT_DURATION_MS }) }],

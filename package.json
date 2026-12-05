@@ -26,5 +26,8 @@
   "devDependencies": {
     "patch-package": "^8.0.1",
     "turbo": "^2.5.4"
+  },
+  "overrides": {
+    "expo-sqlite": "~57.0.7"
   }
 }

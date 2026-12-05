@@ -227,12 +227,14 @@ function DeskCell({
 
   return (
     <div className="relative h-full px-2.5" style={{ paddingBottom: DESK_GAP_PX }}>
-      {/* Fitting: the content sets the height. Pinned: it fills the cell and scrolls. */}
-      <div className={cn('relative', !fit && 'scroll-quiet h-full overflow-y-auto overflow-x-hidden overscroll-contain rounded-3xl')}>
+      {/* Fitting: the content sets the height. Pinned: the module fills the
+          cell and scrolls inside its own frame (globals.css .desk-pinned), so
+          its border and shadow stay whole instead of being cut off mid-row. */}
+      <div className={cn('relative', !fit && 'h-full')}>
         <div
           ref={contentRef}
           data-desk-content
-          className={cn(!fit && 'flex min-h-full flex-col [&>*]:flex-1', arranging && 'pointer-events-none select-none')} inert={arranging || undefined}>
+          className={cn(!fit && 'desk-pinned flex h-full flex-col', arranging && 'pointer-events-none select-none')} inert={arranging || undefined}>
           {children}
         </div>
       </div>

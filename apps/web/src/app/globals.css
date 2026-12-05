@@ -2475,6 +2475,20 @@ html:not([data-layout="classic"]) .desk-classic {
   scrollbar-color: transparent transparent;
 }
 
+/* A module with a height set by hand scrolls inside itself, not inside a
+   clipping box around it: the card's own border, radius and shadow stay
+   whole, so its bottom edge never looks cut off (desk-home.tsx). */
+.desk-pinned > * {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.desk-pinned > *:not(:hover) {
+  scrollbar-color: transparent transparent;
+}
+
 /* ── Home grid (Hearth §13.7, Guy 2026-10-22) ─────────────────────────────
    app/home/desk-home.tsx lays Home's modules on react-grid-layout. These are
    the few rules the grid needs (its own stylesheet is not loaded), themed:

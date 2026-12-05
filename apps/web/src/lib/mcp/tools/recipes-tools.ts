@@ -31,6 +31,8 @@ import {
   buildRecipe,
   buildRecipeIngredient,
   instructionsFromSteps,
+  methodFields,
+  newStep,
   type RecipeMethod,
 } from "@homeup/core";
 import { basic, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
@@ -174,6 +176,33 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ingredients: ingredients.length,
         ...(recipe.to_try ? { to_try: true } : {}),
         link: itemLink("recipe", recipe.id),
+      });
+    },
+    null,
+  );
+
+  tool(
+    "set_recipe_steps",
+    {
+      description:
+        "Recipes: replace a saved recipe's method with these steps, one per entry, in order. Use it to add steps to a recipe that has none, or to change, split, reorder or remove steps: read the current steps with get_recipe_steps first and send the whole new list. Timers are found in each step's text (\"simmer for 10 minutes\"), so write times out in the text.",
+      inputSchema: {
+        recipe_id: z.string(),
+        steps: z.array(z.string().min(1).max(2000)).max(100),
+      },
+    },
+    async ({ recipe_id, steps }) => {
+      const recipe = await liveRecipe(recipe_id);
+      if (!recipe) return fail("Recipe not found");
+      const next = steps.map(newStep).filter((s) => s.text);
+      await db.update("recipes", recipe_id, methodFields(next, true));
+      return ok({
+        ok: true,
+        id: recipe_id,
+        title: recipe.title,
+        steps: next.length,
+        timers: next.reduce((n, s) => n + s.timers.length, 0),
+        link: itemLink("recipe", recipe_id),
       });
     },
     null,

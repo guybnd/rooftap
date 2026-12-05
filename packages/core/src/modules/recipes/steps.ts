@@ -115,14 +115,24 @@ function labelFor(text: string): string {
   return word[0].toUpperCase() + word.slice(1).toLowerCase();
 }
 
+/** A time written in a step's text, with where it sits ("10 minutes" at 11-21). */
+export interface StepDuration {
+  start: number;
+  end: number;
+  seconds: number;
+  /** The timer's name: the first real word of the clause the time sits in. */
+  label: string;
+}
+
 /**
- * Timers written in a step's text ("simmer for 10 minutes"). A range takes
- * its low end, so the timer rings at the first time worth checking. Ignores
- * anything under 30 seconds or over a day, which is rarely a timer.
+ * Every time written in a step's text, in order. A range takes its low end,
+ * so a timer rings at the first time worth checking. Ignores anything under
+ * 30 seconds or over a day, which is rarely a timer. Each one is named after
+ * the cooking word nearest before it, so "cook for 50 minutes, check from 40
+ * minutes" gives Cook and Check, not Cook twice.
  */
-export function detectTimers(text: string): RecipeStepTimer[] {
-  const out: RecipeStepTimer[] = [];
-  const label = labelFor(text);
+export function findDurations(text: string): StepDuration[] {
+  const out: StepDuration[] = [];
   for (const m of text.matchAll(DURATION_RE)) {
     const key = unitKey(m[3]);
     if (!key) continue;
@@ -132,9 +142,38 @@ export function detectTimers(text: string): RecipeStepTimer[] {
     if (m[4] && m[5] && key === 'h') seconds += Number(m[4]) * 60;
     seconds = Math.round(seconds);
     if (seconds < 30 || seconds > MAX_TIMER_SECONDS) continue;
-    out.push({ label, seconds });
+    const start = m.index ?? 0;
+    out.push({ start, end: start + m[0].length, seconds, label: timerLabelAt(text, start) });
   }
   return out;
+}
+
+// Words a timer is usually named after. The one nearest before a time wins:
+// "brown the mince, then add the passata and simmer for 20 minutes" is Simmer.
+const TIMED_VERBS = new Set(
+  (
+    'bake boil braise brew brown caramelise caramelize check chill cook cool cure dry ferment freeze fry grill heat ' +
+    'infuse knead leave marinate microwave mix poach preheat proof prove reduce refrigerate rest rise roast saute sauté ' +
+    'sear set simmer smoke soak stand steam steep stir toast wait warm whisk beat blend blanch broil char melt'
+  ).split(' '),
+);
+
+function timerLabelAt(text: string, start: number): string {
+  const before = text.slice(0, start);
+  const words = [...before.matchAll(/[A-Za-zÀ-ÿ'-]+/g)];
+  for (let k = words.length - 1; k >= 0; k--) {
+    const w = words[k][0].toLowerCase();
+    if (TIMED_VERBS.has(w)) return w[0].toUpperCase() + w.slice(1);
+  }
+  // No known verb: the first word of the time's own clause, else of the step.
+  const clauseStart = Math.max(before.lastIndexOf(','), before.lastIndexOf(';'), before.lastIndexOf('. ')) + 1;
+  const own = labelFor(before.slice(clauseStart));
+  return own !== 'Timer' ? own : labelFor(text);
+}
+
+/** Timers written in a step's text ("simmer for 10 minutes"). */
+export function detectTimers(text: string): RecipeStepTimer[] {
+  return findDurations(text).map(({ label, seconds }) => ({ label, seconds }));
 }
 
 // ── Reading a recipe's steps ─────────────────────────────────────────────────

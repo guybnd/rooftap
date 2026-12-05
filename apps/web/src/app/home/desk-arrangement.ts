@@ -34,9 +34,10 @@ export const DESK_ARRANGEMENT_STORAGE_KEY = "homeup-desktop-home-grid-v2";
  * Heights are placeholders until the content is measured.
  */
 export const DEFAULT_DESK_ITEMS: DeskItem[] = [
-  // Left lane: the day, then the week board at a set height (it scrolls inside).
+  // Left lane: the day, then the week board at its full height. A set
+  // height cut its day columns off mid-row (Guy, 2026-12-05).
   { i: "summary", x: 0, y: 0, w: 8, h: 80, fit: true },
-  { i: "board", x: 0, y: 80, w: 8, h: 170, fit: false },
+  { i: "board", x: 0, y: 80, w: 8, h: 170, fit: true },
   // Under the board, two half-width columns of the smaller spaces.
   { i: "shopper", x: 0, y: 250, w: 4, h: 45, fit: true },
   { i: "assistant", x: 0, y: 295, w: 4, h: 30, fit: true },

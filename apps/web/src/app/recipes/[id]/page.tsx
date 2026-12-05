@@ -33,6 +33,8 @@ import {
   groceryStatusPatch,
   recipeCuisines,
   recipeSteps,
+  methodFields,
+  useStepEditor,
   stepTimerStates,
   useCookClock,
   useCooks,
@@ -130,12 +132,32 @@ export default function RecipeDetailPage() {
   // Recipes v2: on a narrow screen ingredients and steps are two tabs; wide
   // screens show both side by side.
   const [pane, setPane] = useState<'ingredients' | 'steps'>('ingredients');
-  const steps = useMemo(() => (recipe ? recipeSteps(recipe) : []), [recipe]);
+  // Keyed on the method fields: a saved edit changes the row in place, so the
+  // recipe object itself can stay the same.
+  const methodText = recipe?.instructions;
+  const methodSteps = recipe?.steps;
+  const steps = useMemo(
+    () => (recipe ? recipeSteps({ instructions: methodText ?? null, steps: methodSteps }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [!!recipe, methodText, methodSteps],
+  );
   // Recipes v2 R2: this recipe's running cook, if any, and a clock that ticks
   // while it has timers.
   const cooks = useCooks(group?.id, currentUserId);
   const cook = cooks.cookForRecipe(recipeId);
   const now = useCookClock(!!cook && cook.session.timers.length > 0);
+  // Steps are edited right on the Steps tab; each change saves at once.
+  const withStepsColumn = modules.server('recipes.steps');
+  const stepEditor = useStepEditor(
+    steps,
+    (next) => {
+      if (!recipe) return;
+      patchRecipe(recipe.id, methodFields(next, withStepsColumn));
+      // The first steps of a recipe: stay on them once the tabs appear.
+      if (steps.length === 0 && next.length > 0) setPane('steps');
+    },
+    { undo: (message, onUndo) => toast(message, { action: { label: 'Undo', onClick: onUndo } }) },
+  );
   const startCooking = () => {
     cooks.start(recipeId);
     setPane('steps');
@@ -428,7 +450,8 @@ export default function RecipeDetailPage() {
       <RecipeSteps
           steps={steps}
           ingredients={ingredients}
-          onAddSteps={() => setIsEditOpen(true)}
+          editor={stepEditor}
+          cooking={!!cook}
           onOpenIngredient={(ing) => openQuickEditor(ing, false)}
           currentStep={cook?.step ?? null}
           renderTimer={

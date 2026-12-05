@@ -57,7 +57,15 @@ export default function CookModeScreen() {
     return r && !r.deleted ? r : null;
   });
   const allIngredients = useRows(ings$, (i) => i.recipe_id === recipeId);
-  const steps = React.useMemo(() => (recipe ? recipeSteps(recipe) : []), [recipe]);
+  // Keyed on the method fields: a saved edit changes the row in place, so the
+  // recipe object itself can stay the same.
+  const methodText = recipe?.instructions;
+  const methodSteps = recipe?.steps;
+  const steps = React.useMemo(
+    () => (recipe ? recipeSteps({ instructions: methodText ?? null, steps: methodSteps }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [!!recipe, methodText, methodSteps],
+  );
 
   const cooks = useCooks(group?.id, currentUserId);
   const cook = cooks.cookForRecipe(recipeId);

@@ -164,6 +164,19 @@ describe("checklist, recipe and setup tools", () => {
     expect((await run(tables, "save_recipe", args)).res.isError).toBe(true);
   });
 
+  it("replaces a recipe's steps, finding their timers", async () => {
+    const tables: Record<string, Row[]> = {};
+    const { body: saved } = await run(tables, "save_recipe", { title: "Potatoes", ingredients: [{ name: "600 g potatoes" }] });
+    const { body } = await run(tables, "set_recipe_steps", { recipe_id: saved.id, steps: ["Boil the potatoes for 15 minutes", " ", "Drain"] });
+    expect(body).toMatchObject({ ok: true, steps: 2, timers: 1 });
+    expect(tables.recipes[0].instructions).toBe("Boil the potatoes for 15 minutes\nDrain");
+    expect(tables.recipes[0].steps).toEqual([
+      { text: "Boil the potatoes for 15 minutes", timers: [{ label: "Boil", seconds: 900 }], ingredientIds: [] },
+      { text: "Drain", timers: [], ingredientIds: [] },
+    ]);
+    expect((await run(tables, "set_recipe_steps", { recipe_id: "nope", steps: ["x"] })).res.isError).toBe(true);
+  });
+
   it("saves a recipe onto the To try list, with a link to it", async () => {
     const tables: Record<string, Row[]> = {};
     const { body } = await run(tables, "save_recipe", { title: "Cabbage salad", ingredients: [{ name: "1 cabbage" }], to_try: true });
