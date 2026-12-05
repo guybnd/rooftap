@@ -11,12 +11,11 @@ import * as React from 'react';
 import { FlexWidget, ListWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import {
   THEME_TOKENS,
-  WIDGET_SNAPSHOT_VERSION,
   DEFAULT_THEME_PREFERENCE,
   formatTime12h,
-  getSection,
   meterSegments,
   oklchToHex,
+  isPopTheme,
   resolveThemePreference,
   sectionHueSwatch,
   themeHueScheme,
@@ -33,7 +32,19 @@ import {
   type WidgetSummary,
   type WidgetTaskSnapshotItem,
 } from '@homeup/core';
-import { WIDGET_GLYPHS, type WidgetGlyph } from './widget-glyphs';
+import { type WidgetGlyph } from './widget-glyphs';
+import { PopTasksWidget } from './PopWidget';
+import {
+  OPEN_COSTS_URI,
+  OPEN_GROCERIES_URI,
+  OPEN_HOME_URI,
+  OPEN_TASKS_ADD_URI,
+  glyphSvg,
+  money,
+  openUri,
+  rowGlyph,
+  toggleTaskData,
+} from './widget-parts';
 
 type Hex = `#${string}`;
 
@@ -84,42 +95,6 @@ function paletteForTheme(themeId: ThemeId): Palette {
     palettes.set(themeId, palette);
   }
   return palette;
-}
-
-const OPEN_HOME_URI = 'mobile://home';
-const OPEN_TASKS_ADD_URI = 'mobile://tasks?add=1';
-const OPEN_GROCERIES_URI = 'mobile://groceries';
-const OPEN_COSTS_URI = 'mobile://costs';
-
-function openUri(path: string | null): string {
-  return path ? `mobile:/${path.startsWith('/') ? path : `/${path}`}` : OPEN_HOME_URI;
-}
-
-function glyphSvg(glyph: WidgetGlyph, color: string, size: number): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${WIDGET_GLYPHS[glyph]}</svg>`;
-}
-
-/** The row's glyph, as Home's feed picks it (task-row.tsx heroRowIcon, home's appointment rows). */
-function rowGlyph(item: WidgetTaskSnapshotItem): WidgetGlyph {
-  if (item.done) return 'check';
-  if (item.type === 'appointment') return 'calendar-clock';
-  switch (item.section) {
-    case 'household':
-      return item.type === 'reminder' ? 'alarm-clock' : 'list-todo';
-    case 'calendar':
-      return 'calendar-days';
-    case 'costs':
-      return 'wallet';
-    case 'documents':
-      return 'folder-open';
-    case 'checklists':
-      return 'list-todo';
-    default: {
-      // Another module's row (bin night): its section's own glyph, when the widget carries it.
-      const iconId = getSection(item.section)?.iconId;
-      return iconId && iconId in WIDGET_GLYPHS ? (iconId as WidgetGlyph) : 'layout-grid';
-    }
-  }
 }
 
 /** Hearth v2 leading tile (13.0): the section's tile hue holding its glyph. Identity only, never its own tap target. */
@@ -252,16 +227,6 @@ function DayHeader(props: { label: string; earlier: boolean; first: boolean; pal
       />
     </FlexWidget>
   );
-}
-
-/** A tick's payload: the row's id and the state the widget drew it in (widgetTaskHandler's stale-render guard). */
-function toggleTaskData(item: WidgetTaskSnapshotItem) {
-  return {
-    id: item.id,
-    snapshotVersion: WIDGET_SNAPSHOT_VERSION,
-    snapshotDone: item.done,
-    snapshotSourceUpdatedAt: item.sourceUpdatedAt,
-  };
 }
 
 /** After a tick from the widget: which task it changed, and a tap to reverse it. */
@@ -452,8 +417,6 @@ function SpaceChip(props: {
   );
 }
 
-const money = (cents: number, symbol = '$') => symbol + Math.round(cents / 100).toLocaleString('en-US');
-
 export interface TasksWidgetProps {
   items: WidgetTaskSnapshotItem[];
   groceries: WidgetGrocerySnapshotItem[];
@@ -464,6 +427,8 @@ export interface TasksWidgetProps {
 
 export function TasksWidget(props: TasksWidgetProps) {
   const { items, summary, themeId = 'ember-day' } = props;
+  // Pop by day and Vapor by night get the sticker widget (Guy's pick B, Dec 5).
+  if (isPopTheme(themeId)) return <PopTasksWidget {...props} night={themeId === 'pop-night'} />;
   const palette = paletteForTheme(themeId);
   const today = todayISO();
   const sections = widgetSections(summary, items.length);

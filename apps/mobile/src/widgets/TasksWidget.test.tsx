@@ -20,10 +20,12 @@ vi.mock('react-native-android-widget', async () => ({
   ...(await import('../../../../node_modules/react-native-android-widget/src/widgets/TextWidget')),
   ...(await import('../../../../node_modules/react-native-android-widget/src/widgets/ListWidget')),
   ...(await import('../../../../node_modules/react-native-android-widget/src/widgets/SvgWidget')),
+  ...(await import('../../../../node_modules/react-native-android-widget/src/widgets/OverlapWidget')),
 }));
 
 import { buildWidgetTree } from '../../../../node_modules/react-native-android-widget/src/api/build-widget-tree';
 import { tasksWidgetRepresentation } from './TasksWidget';
+import { POP_WIDGET_HEADING_FONT, weatherGlyph } from './PopWidget';
 
 const today = new Date().toISOString().slice(0, 10);
 const row = (over: Partial<WidgetTaskSnapshotItem>): WidgetTaskSnapshotItem =>
@@ -115,5 +117,49 @@ describe('the Undo line', () => {
   });
   it('is gone once the undo window has passed', () => {
     expect(tree(ticked('2000-01-01T00:00:00.000Z'))).not.toContain('Finished Take out the bins');
+  });
+});
+
+describe('the Pop widget', () => {
+  const trees = (pref: Parameters<typeof tasksWidgetRepresentation>[1]) => {
+    const { light, dark } = tasksWidgetRepresentation(cases[0][1], pref) as { light: React.JSX.Element; dark: React.JSX.Element };
+    return { light: JSON.stringify(buildWidgetTree(light)), dark: JSON.stringify(buildWidgetTree(dark)) };
+  };
+
+  it.each(cases)('builds for %s', (_, props) => {
+    const { light, dark } = tasksWidgetRepresentation(props, 'pop:auto') as { light: React.JSX.Element; dark: React.JSX.Element };
+    expect(() => buildWidgetTree(light)).not.toThrow();
+    expect(() => buildWidgetTree(dark)).not.toThrow();
+  });
+
+  it('letters headings in the bundled Archivo Black, day and night', () => {
+    const { light, dark } = trees('pop:auto');
+    expect(light).toContain(POP_WIDGET_HEADING_FONT);
+    expect(dark).toContain(POP_WIDGET_HEADING_FONT);
+    // Day: pale mint ground, coral shadow. Night: Vapor purple with the grid.
+    expect(light).toContain('#F1FAF7');
+    expect(light).toContain('#FF5A6E');
+    expect(dark).toContain('#1A0034');
+    expect(dark).not.toBe(light);
+  });
+
+  it('keeps one tick per task and the add button', () => {
+    const json = JSON.stringify(
+      buildWidgetTree((tasksWidgetRepresentation({ items: [row({})], groceries: [], summary }, 'pop:light') as { light: React.JSX.Element }).light),
+    );
+    expect(json.match(/"clickAction":"TOGGLE_TASK"/g)).toHaveLength(1);
+    expect(json).toContain('mobile://tasks?add=1');
+    expect(json).toContain('mobile://tasks?focus=task-1');
+  });
+
+  it('leaves the other themes on the Hearth widget', () => {
+    expect(trees('ember:auto').light).not.toContain(POP_WIDGET_HEADING_FONT);
+  });
+
+  it('picks a weather icon for each condition', () => {
+    expect(weatherGlyph('clear')).toBe('sun');
+    expect(weatherGlyph('showers')).toBe('rain');
+    expect(weatherGlyph('snow-showers')).toBe('snow');
+    expect(weatherGlyph('foggy')).toBe('cloud');
   });
 });

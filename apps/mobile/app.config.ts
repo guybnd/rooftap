@@ -15,7 +15,7 @@ const HAS_GOOGLE_SERVICES = existsSync(join(__dirname, 'google-services.json'));
 const config: ExpoConfig = {
   name: IS_DEV ? 'Rooftap Dev' : 'Rooftap',
   slug: 'mobile',
-  version: '1.4.0',
+  version: '1.5.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'mobile',
@@ -73,7 +73,7 @@ const config: ExpoConfig = {
   ...(IS_DEV
     ? {}
     : {
-        runtimeVersion: '57.9',
+        runtimeVersion: '57.10',
         updates: {
           url: 'https://u.expo.dev/4a9e9340-0bd0-451a-bfbf-593a88495d82',
           checkAutomatically: 'ON_LOAD',
@@ -141,6 +141,9 @@ const config: ExpoConfig = {
     [
       'react-native-android-widget',
       {
+        // Pop's widget letters its headings in Archivo Black; the plugin copies
+        // the file into the APK's assets/fonts (runtimeVersion 57.10).
+        fonts: [require.resolve('@expo-google-fonts/archivo-black/400Regular/ArchivoBlack_400Regular.ttf')],
         widgets: [
           {
             name: 'TodaysTasks',
@@ -156,7 +159,7 @@ const config: ExpoConfig = {
             maxResizeWidth: '400dp',
             maxResizeHeight: '400dp',
             description: 'Your day from Rooftap at a glance. Works offline.',
-            previewImage: './assets/images/icon.png',
+            previewImage: './assets/images/widget-preview-pop.png',
             updatePeriodMillis: 1800000,
           },
         ],
