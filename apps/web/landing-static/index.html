@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rooftap · Everything under one roof</title>
     <meta name="description" content="One shared app for the tasks, groceries, costs, calendar, recipes, documents and checklists of a household. Free during the beta. A web app for every phone and computer, an Android app, and it installs on iPhone." />
-    <meta name="theme-color" content="#121016" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="./icon.svg" />
     <link rel="canonical" href="%VITE_SITE_URL%" />
     <meta property="og:type" content="website" />
@@ -25,12 +25,11 @@
       html { --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif; --font-mono: "Geist Mono Variable", ui-monospace, monospace; --font-heading: "Bricolage Grotesque Variable", var(--font-sans); }
     </style>
     <script>
-      // The landing page is always presented in Ember Night.
-      document.documentElement.setAttribute("data-theme", "ember-night");
-      document.documentElement.classList.add("dark");
+      // The site is always presented in the Pop day look.
+      document.documentElement.setAttribute("data-theme", "ember");
     </script>
   </head>
-  <body class="antialiased noise-overlay">
+  <body class="antialiased">
     <div id="root"><!--app--></div>
     <script type="module" src="./main.tsx"></script>
   </body>

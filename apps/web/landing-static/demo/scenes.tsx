@@ -146,7 +146,7 @@ export const SCENES: Scene[] = [
     path: "/home",
     page: Home,
     actions: [{ click: ROOF }, { wait: 600 }, { fill: CAPTURE_FIELD, value: QUOTE }, { wait: 700 }, { click: "button:has-text('To-do') >> visible=true" }, { wait: 800 }],
-    marks: { task: "input[value='Compare insurance quotes']", due: "text=Due date" },
+    marks: { task: "input[value='Compare insurance quotes']", due: "button:has-text('Today') >> visible=true" },
   },
   {
     id: "home-upcoming",
@@ -229,8 +229,8 @@ export const SCENES: Scene[] = [
 
   // 6. Costs.
   { id: "costs", path: "/costs", page: Costs, marks: { spent: ["text=/of \\$4,200/", 1], status: ["text=Under goal so far.", 1], chart: ["text=/^Jan$/", 2], worth: ["text=Worth a look >> visible=true", 1], categories: "text=/paid · to come/i" } },
-  { id: "costs-groceries", path: "/costs", page: Costs, actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=4 costs >> visible=true" }, { wait: 600 }], marks: { trip: "text=/^\\$64$/ >> visible=true" } },
-  { id: "costs-groceries-before", path: "/costs", page: Costs, prepare: () => seed({ cost_items: costItems.filter((c) => c.id !== "c-trip-0") }), actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=3 costs >> visible=true" }, { wait: 600 }] },
+  { id: "costs-groceries", path: "/costs", page: Costs, actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^\\d+ costs$/ >> visible=true" }, { wait: 600 }], marks: { trip: "text=/^\\$64$/ >> visible=true" } },
+  { id: "costs-groceries-before", path: "/costs", page: Costs, prepare: () => seed({ cost_items: costItems.filter((c) => c.id !== "c-trip-0") }), actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^\\d+ costs$/ >> visible=true" }, { wait: 600 }] },
 
   // 7. Documents.
   { id: "documents", path: "/documents", page: Documents, marks: { warranty: "text=Dishwasher warranty >> visible=true", gym: "text=Gym membership contract >> visible=true" } },
@@ -409,14 +409,14 @@ export const SCENES: Scene[] = [
     actions: [{ scroll: 2000 }, { wait: 400 }],
     marks: { recipe: ["text=Add a recipe's ingredients to Groceries", 3], task: ["text=Add \"Pick up the chairs\" to Tasks", 3] },
   },
-  // Settings > Assistant, scrolled to the Home Assistant panel.
+  // Settings > Assistant, Connections tab, the Home Assistant panel open.
   {
     id: "assistant-home-assistant",
     path: "/settings/assistant",
     params: { key: "assistant" },
     page: Settings,
-    actions: [{ click: "text=Home Assistant >> visible=true" }, { wait: 300 }],
-    marks: { panel: ["text=Home Assistant >> visible=true", 3], connected: "text=/^Connected to/", trust: ["text=What it may do >> nth=1", 1], tools: "text=Tools the assistant may use" },
+    actions: [{ click: "button:has-text('Connections')" }, { wait: 400 }, { click: "text=Home Assistant >> visible=true" }, { wait: 300 }],
+    marks: { panel: ["text=Home Assistant >> visible=true", 3], connected: "text=/^Connected to/", trust: ["text=What it may do >> visible=true", 1], tools: "text=Tools the assistant may use" },
   },
   {
     id: "assistant-settings",
@@ -491,7 +491,7 @@ export const SCENES: Scene[] = [
     marks: { places: "text=/2.1 km/", from: "text=/started from where you are/", added: ["text=Add \"Aircon filter\" to Groceries", 3] },
   },
   // The module map's frames for the new modules.
-  { id: "map-calendar-bins", path: "/calendar", page: Calendar, prepare: withBins, actions: [{ click: `text=/^${tuesday.getDate()}$/` }, { wait: 300 }, { click: "text=Agenda" }, { wait: 500 }], marks: { bins: "text=/Rubbish/ >> visible=true" } },
+  { id: "map-calendar-bins", path: "/calendar", page: Calendar, prepare: withBins, actions: [{ click: `text=/^${tuesday.getDate()}$/ >> visible=true` }, { wait: 300 }, { click: "text=Agenda" }, { wait: 500 }], marks: { bins: "text=/Rubbish/ >> visible=true" } },
   { id: "map-calendar-occasion", path: "/calendar", page: Calendar, actions: [{ tap: [360, 178] }, { wait: 400 }, { click: `text=/^${mumsDay.getDate()}$/` }, { wait: 300 }, { click: "text=Agenda" }, { wait: 500 }], marks: { birthday: "text=Mum's birthday >> visible=true" } },
   { id: "map-costs-jazz", path: "/costs", page: Costs, actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^Going out$/ >> visible=true" }, { wait: 600 }], marks: { jazz: "text=Jazz at the Lighthouse >> visible=true" } },
   { id: "map-costs-gift", path: "/costs", page: Costs, prepare: () => seed({ cost_items: [...costItems, giftCost] }), actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^Purchase/ >> visible=true" }, { wait: 600 }], marks: { gift: "text=/^Gift$/ >> visible=true" } },

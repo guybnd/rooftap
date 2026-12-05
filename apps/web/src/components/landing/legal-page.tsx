@@ -13,7 +13,7 @@ export const LEGAL_PUBLISHER = "Rooftap Home";
 
 export function LegalPage({ title, lede, sections, homeHref = "/" }: { title: string; lede: string; sections: LegalSections; homeHref?: string }) {
   return (
-    <div className={cn(styles.page, "dark")} data-theme="ember-night" data-hue="coral">
+    <div className={styles.page} data-theme="ember" data-hue="coral">
       <header className={styles.nav}>
         <div className={cn(styles.wrap, styles.navInner)}>
           <a href={homeHref} className={styles.wordmark}>

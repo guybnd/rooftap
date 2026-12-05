@@ -11,7 +11,7 @@ export function mountHues() {
 }
 
 /** The live demo, built into ./demo by build:landing-static. */
-export const DEMO_HREF = "./demo/?live=1&theme=ember-night";
+export const DEMO_HREF = "./demo/?live=1&theme=pop-day";
 
 const signIn = (): string | null => import.meta.env.VITE_SIGN_IN_URL || null;
 

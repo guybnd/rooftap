@@ -10,7 +10,7 @@ export const TESTER_GROUP_URL = process.env.ROOFTAP_TESTER_GROUP_URL || "https:/
 
 export function TestersPage() {
   return (
-    <div className={cn(styles.page, "dark")} data-theme="ember-night" data-hue="coral">
+    <div className={styles.page} data-theme="ember" data-hue="coral">
       <header className={styles.nav}>
         <div className={cn(styles.wrap, styles.navInner)}>
           <Link href="/" className={styles.wordmark}>

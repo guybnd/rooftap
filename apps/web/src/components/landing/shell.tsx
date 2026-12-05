@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { RooftapIcon } from "./brand";
 import styles from "./landing.module.css";
 import { SignIn, SignInHref } from "./sign-in";
 
@@ -37,8 +38,8 @@ export interface ShellLink {
 }
 
 /**
- * The frame both public pages share: the top bar, the footer, and the Ember
- * Night theme the site is always shown in.
+ * The frame both public pages share: the top bar, the footer, and the Pop
+ * day look the site is always shown in.
  */
 export function LandingShell({
   signInHref,
@@ -60,12 +61,13 @@ export function LandingShell({
 }) {
   return (
     <SignInHref.Provider value={signInHref}>
-      {/* Always Ember Night: the page is presented at night whatever the device's theme. */}
-      <div className={cn(styles.page, "dark")} data-theme="ember-night" data-hue="coral">
+      {/* Always the Pop day look, whatever the device scheme (Guy, Dec 5). */}
+      <div className={styles.page} data-theme="ember" data-hue="coral">
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${NO_SCRIPT_CSS}</style>` }} />
         <header className={styles.nav}>
           <div className={cn(styles.wrap, styles.navInner)}>
             <a href="#top" className={styles.wordmark}>
+              <RooftapIcon className={styles.wordmarkIcon} />
               Rooftap
             </a>
             <nav className={styles.navLinks} aria-label="Page">
@@ -107,7 +109,7 @@ export function SectionHead({ id, title, lede }: { id: string; title: string; le
   return (
     <div className={styles.sectionHead}>
       <h2 id={`${id}-title`} className={cn(styles.display, styles.sectionTitle)}>
-        {title}
+        <span className={styles.mark}>{title}</span>
       </h2>
       {lede && <p className={styles.sectionLede}>{lede}</p>}
     </div>

@@ -223,7 +223,9 @@ async function main() {
   const { server, port } = await serve();
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, colorScheme: "dark", isMobile: !desktop, hasTouch: !desktop, locale: "en-AU", timezoneId: "Australia/Melbourne" });
+  // A light scheme, so the app opens in its default day theme (Pop), as the
+  // site does.
+  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: SCALE, colorScheme: "light", isMobile: !desktop, hasTouch: !desktop, locale: "en-AU", timezoneId: "Australia/Melbourne" });
   // Every shot is taken on this week's Monday at 2 PM in the household's time
   // zone, so the weather, the countdowns and how many days are left before
   // Saturday (and so where each row sits, which the marks record) are the same
@@ -231,6 +233,11 @@ async function main() {
   const zone = "Australia/Melbourne";
   const today = new Date(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date()) + "T12:00:00Z");
   today.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+  // Keep the whole Monday-to-Saturday week in one month: Costs shows one
+  // month, and the Saturday event's ticket must be in it.
+  const saturday = new Date(today);
+  saturday.setUTCDate(saturday.getUTCDate() + 5);
+  if (saturday.getUTCMonth() !== today.getUTCMonth()) today.setUTCDate(today.getUTCDate() - 7);
   const monday = today.toISOString().slice(0, 10);
   const offset = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" }).formatToParts(today).find((p) => p.type === "timeZoneName").value.replace("GMT", "") || "+00:00";
   await context.clock.setFixedTime(new Date(`${monday}T14:00:00${offset}`));

@@ -292,20 +292,23 @@ export const APK_URL = `${REPO_URL}/releases`;
 
 export const LICENCE_URL = "https://www.elastic.co/licensing/elastic-license";
 
-/** One household's jobs: the separate app each one usually needs, and what Rooftap does instead. */
-export const COMPARE: ReadonlyArray<[job: string, separate: string, homeup: string]> = [
-  ["Shopping list", "A list app", "Groceries, sorted by aisle. The trip logs itself in Costs."],
-  ["Chores", "A to-do app", "Tasks with repeats, names and comments."],
-  ["Family calendar", "A calendar app", "Calendar, with dated tasks and checklists in it. Two-way Google sync."],
-  ["Budget", "A spreadsheet", "Costs, filled by grocery trips, event tickets and contracts."],
-  ["Warranties and leases", "A drive folder", "Documents that remind you before they expire."],
-  ["Recipes", "A notes app", "Recipes that know what is in the house and fill the list."],
-  ["Meal planning", "A meal planner app", "A week of dinners in Recipes, with the missing ingredients on the list."],
-  ["Gift plans", "A notes app", "Occasions, with gift ideas, a budget and wishlists."],
-  ["Upkeep", "Notes on the fridge", "Bin night and Home care, with reminders."],
-  ["Price tracking", "A price tracker site", "Shopper, with a deal rating and a price history on your server."],
-  ["Loyalty cards", "A wallet app", "Rewards, with the stores each card works at and the perks that end soon."],
-  ["An AI for the house", "A chatbot with no access", "The Assistant, with your tasks, calendar, budget, list and Home Assistant. In the app or on Telegram."],
+/**
+ * One household's jobs: the separate app each one usually needs, what Rooftap
+ * does instead, and the tile whose icon leads the row.
+ */
+export const COMPARE: ReadonlyArray<[job: string, separate: string, homeup: string, section: string]> = [
+  ["Shopping list", "A list app", "Groceries, sorted by aisle. The trip logs itself in Costs.", "groceries"],
+  ["Chores", "A to-do app", "Tasks with repeats, names and comments.", "household"],
+  ["Family calendar", "A calendar app", "Calendar, with dated tasks and checklists in it. Two-way Google sync.", "calendar"],
+  ["Budget", "A spreadsheet", "Costs, filled by grocery trips, event tickets and contracts.", "costs"],
+  ["Warranties and leases", "A drive folder", "Documents that remind you before they expire.", "documents"],
+  ["Recipes", "A notes app", "Recipes that know what is in the house and fill the list.", "recipes"],
+  ["Meal planning", "A meal planner app", "A week of dinners in Recipes, with the missing ingredients on the list.", "recipes"],
+  ["Gift plans", "A notes app", "Occasions, with gift ideas, a budget and wishlists.", "occasions"],
+  ["Upkeep", "Notes on the fridge", "Bin night and Home care, with reminders.", "bins"],
+  ["Price tracking", "A price tracker site", "Shopper, with a deal rating and a price history on your server.", "shopper"],
+  ["Loyalty cards", "A wallet app", "Rewards, with the stores each card works at and the perks that end soon.", "rewards"],
+  ["An AI for the house", "A chatbot with no access", "The Assistant, with your tasks, calendar, budget, list and Home Assistant. In the app or on Telegram.", "assistant"],
 ];
 
 /** The E-Ink theme on an always-on screen. */

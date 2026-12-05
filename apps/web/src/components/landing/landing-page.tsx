@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import { sectionHue } from "@homeup/core";
 import { cn } from "@/lib/utils";
+import { HeroDoodles, RooftapIcon } from "./brand";
 import { SectionTile } from "./cards";
 import { APK_URL, COMPARE, HERO_FACTS, HERO_TILES, HOUSEHOLD_FAQ, WEB_APP_URL } from "./content";
 import { HeroPhone } from "./hero-phone";
@@ -90,20 +91,28 @@ export function LandingPage({
       footerLine="One shared app for everyone under your roof."
     >
       <section id="top" className={styles.hero} aria-labelledby="hero-title">
+        <HeroDoodles />
         <div className={cn(styles.wrap, styles.heroInner)}>
           <div className={styles.heroText}>
+            <RooftapIcon className={styles.heroIcon} />
             <h1 id="hero-title" className={cn(styles.display, styles.heroTitle)}>
-              Everything under one roof.
+              Everything under <span className={cn(styles.mark, styles.markHero)}>one roof</span>.
             </h1>
             <p className={styles.sectionLede}>Share it with the people you live with. Turn on the tiles you need.</p>
-            <ul className={styles.heroChips} aria-label="Tiles">
-              {HERO_TILES.map(([label, section]) => (
-                <li key={label} data-hue={sectionHue(section)}>
-                  {label}
-                </li>
+            {/* The tiles roll past in one row, so the live demo still fits on
+                a phone. The second copy makes the loop seamless. */}
+            <div className={styles.heroTicker}>
+              {[false, true].map((copy) => (
+                <ul key={String(copy)} className={styles.heroChips} aria-label={copy ? undefined : "Tiles"} aria-hidden={copy || undefined}>
+                  {HERO_TILES.map(([label, section]) => (
+                    <li key={label} data-hue={sectionHue(section)}>
+                      <SectionTile sectionId={section} small />
+                      {label}
+                    </li>
+                  ))}
+                </ul>
               ))}
-              <li className={styles.heroChipMore}>and more</li>
-            </ul>
+            </div>
             <div className={styles.heroCtas}>
               <div className={cn(styles.heroCtaMain, styles.ctaOne)}>
                 <a href={WEB_APP_URL} className={styles.button}>
@@ -176,9 +185,14 @@ export function LandingPage({
                 </tr>
               </thead>
               <tbody>
-                {COMPARE.map(([job, separate, homeup]) => (
+                {COMPARE.map(([job, separate, homeup, section]) => (
                   <tr key={job}>
-                    <th scope="row">{job}</th>
+                    <th scope="row">
+                      <span className={styles.compareJob}>
+                        <SectionTile sectionId={section} small />
+                        {job}
+                      </span>
+                    </th>
                     <td>{separate}</td>
                     <td>{homeup}</td>
                   </tr>

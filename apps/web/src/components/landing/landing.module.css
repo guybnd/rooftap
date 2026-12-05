@@ -2322,3 +2322,492 @@ button.liveHint:focus-visible {
   display: flex;
   justify-content: center;
 }
+
+
+/* ---------- Pop (the app's day theme, Dec 5 2026) ----------
+   The site wears the app's default day look: a white ground with a faint
+   cool tint, ink outlines, hard offset shadows, sticker buttons and
+   Archivo Black titles with marker strokes behind them. Each section takes
+   one page's colour pair from the app (page colour, its opposite accent, a
+   cool ground tint), in turn, so scrolling feels like moving through the
+   app. Pop has no grain and no glow, and nothing brown. */
+.page {
+  --ink: #161616;
+  --ink-2: #2c2c36;
+  --pop-font: var(--font-pop, "Archivo Black"), var(--font-heading), sans-serif;
+  --pop-radius: 22px 26px 20px 28px / 26px 20px 28px 22px;
+  --mark-home-hero: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2039.1'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23c4f030'%20d%3D'M4.8%201.2Q49.2%201.1%2093.7%200.8Q94.9%207.4%2090.4%2014.0Q48.2%2014.3%206.0%2014.3Q4.6%207.7%204.8%201.2Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23c4f030'%20d%3D'M8.5%2012.1Q52.2%2011.9%2095.8%2011.5Q97.0%2018.1%2092.8%2024.7Q51.4%2025.3%2010.0%2025.3Q8.6%2018.7%208.5%2012.1Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23c4f030'%20d%3D'M10.8%2023.7Q54.2%2023.5%2097.7%2021.9Q98.9%2028.9%2095.9%2035.8Q55.1%2036.9%2014.3%2037.6Q12.9%2030.7%2010.8%2023.7Z'%2F%3E%3C%2Fsvg%3E");
+  --mark-home: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2047.5'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23d6f57a'%20d%3D'M1.8%20-0.4Q50.7%201.2%2099.6%202.4Q100.8%2012.2%2097.6%2022.0Q51.0%2020.9%204.4%2019.3Q3.0%209.5%201.8%20-0.4Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23d6f57a'%20d%3D'M3.0%2023.6Q52.3%2023.6%20101.6%2024.5Q102.8%2035.5%2098.6%2046.4Q51.9%2046.2%205.2%2045.6Q3.8%2034.6%203.0%2023.6Z'%2F%3E%3C%2Fsvg%3E");
+  --mark-tasks-hero: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2049.8'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23f5ee22'%20d%3D'M3.4%202.4Q51.0%201.2%2098.6%20-0.4Q99.8%206.6%2096.9%2013.7Q51.0%2014.7%205.0%2016.5Q3.6%209.5%203.4%202.4Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23f5ee22'%20d%3D'M9.3%2018.0Q53.7%2016.9%2098.2%2015.3Q99.4%2022.6%2095.1%2029.9Q53.5%2030.8%2011.9%2032.6Q10.5%2025.3%209.3%2018.0Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23f5ee22'%20d%3D'M3.0%2032.8Q49.2%2033.1%2095.4%2033.6Q96.6%2040.7%2093.3%2047.8Q48.9%2047.2%204.5%2047.1Q3.1%2040.0%203.0%2032.8Z'%2F%3E%3C%2Fsvg%3E");
+  --mark-tasks: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2045.0'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23f7f07a'%20d%3D'M3.1%201.8Q51.4%201.3%2099.7%200.2Q100.9%208.9%2096.2%2017.5Q50.8%2018.0%205.4%2019.0Q4.0%2010.4%203.1%201.8Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23f7f07a'%20d%3D'M3.4%2023.3Q52.2%2023.6%20100.9%2022.7Q102.1%2032.1%2097.8%2041.6Q51.9%2041.3%206.0%2042.1Q4.6%2032.7%203.4%2023.3Z'%2F%3E%3C%2Fsvg%3E");
+  --mark-groceries-hero: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2051.2'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23ff4fa3'%20d%3D'M2.1%200.5Q48.8%201.2%2095.5%201.5Q96.7%209.1%2092.9%2016.6Q48.5%2016.4%204.0%2015.6Q2.6%208.0%202.1%200.5Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23ff4fa3'%20d%3D'M10.0%2016.4Q51.3%2017.6%2092.5%2018.0Q93.7%2024.4%2089.4%2030.9Q50.4%2030.3%2011.4%2029.3Q10.0%2022.8%2010.0%2016.4Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23ff4fa3'%20d%3D'M4.1%2035.8Q48.6%2034.7%2093.1%2032.7Q94.3%2040.0%2090.8%2047.3Q48.5%2048.2%206.1%2050.4Q4.7%2043.1%204.1%2035.8Z'%2F%3E%3C%2Fsvg%3E");
+  --mark-groceries: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2040.0'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23ff9ccb'%20d%3D'M1.3%200.7Q50.6%201.4%2099.8%201.3Q101.0%2011.8%2097.3%2022.2Q50.3%2022.4%203.4%2021.6Q2.0%2011.2%201.3%200.7Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23ff9ccb'%20d%3D'M0.8%2018.2Q50.5%2017.6%20100.2%2016.2Q101.4%2027.3%2096.9%2038.3Q50.4%2039.3%203.8%2040.2Q2.4%2029.2%200.8%2018.2Z'%2F%3E%3C%2Fsvg%3E");
+  --mark-costs-hero: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2043.2'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%237a5cff'%20d%3D'M9.7%201.8Q51.1%201.3%2092.4%200.2Q93.6%206.1%2088.9%2012.1Q50.5%2012.6%2012.0%2013.6Q10.6%207.7%209.7%201.8Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%237a5cff'%20d%3D'M10.7%2016.3Q52.8%2016.7%2094.9%2015.8Q96.1%2022.3%2091.7%2028.7Q52.5%2028.5%2013.3%2029.2Q11.9%2022.8%2010.7%2016.3Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%237a5cff'%20d%3D'M5.2%2027.7Q52.0%2027.0%2098.9%2027.2Q100.1%2033.9%2096.3%2040.7Q52.0%2041.2%207.8%2041.2Q6.4%2034.4%205.2%2027.7Z'%2F%3E%3C%2Fsvg%3E");
+  --mark-costs: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%20-1%20104%2049.1'%20preserveAspectRatio%3D'none'%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23b9a8ff'%20d%3D'M2.6%20-0.4Q51.2%201.5%2099.9%202.4Q101.1%2012.7%2098.3%2022.9Q51.4%2021.5%204.5%2020.1Q3.1%209.9%202.6%20-0.4Z'%2F%3E%3Cpath%20style%3D'mix-blend-mode%3Amultiply'%20fill%3D'%23b9a8ff'%20d%3D'M1.2%2024.0Q50.4%2025.8%2099.5%2027.1Q100.7%2037.6%2096.1%2048.1Q50.3%2046.0%204.5%2045.1Q3.1%2034.5%201.2%2024.0Z'%2F%3E%3C%2Fsvg%3E");
+  /* Home: coral, lime, a teal ground. */
+  --pc: #ff5a6e;
+  --ac: #c4f030;
+  --gc: #12c4a4;
+  --bc: #ff5a6e;
+  --mark: var(--mark-home);
+  --mark-hero: var(--mark-home-hero);
+  --background: #fff;
+  --foreground: var(--ink);
+  --border: var(--ink);
+  background: #fff;
+  color: var(--ink);
+}
+.page.page {
+  --muted-foreground: var(--ink-2);
+}
+/* The page colours, in turn down the page. */
+.page > main > :nth-child(4n + 2) {
+  --pc: #8b6cf6;
+  --ac: #f5ee22;
+  --gc: #8b6cf6;
+  --bc: #8b6cf6;
+  --mark: var(--mark-tasks);
+  --mark-hero: var(--mark-tasks-hero);
+}
+.page > main > :nth-child(4n + 3) {
+  --pc: #22c46a;
+  --ac: #ff4fa3;
+  --gc: #22c46a;
+  --bc: #22c46a;
+  --mark: var(--mark-groceries);
+  --mark-hero: var(--mark-groceries-hero);
+}
+.page > main > :nth-child(4n) {
+  --pc: #ffc21f;
+  --ac: #7a5cff;
+  --gc: #7a5cff;
+  --bc: #7a5cff;
+  --mark: var(--mark-costs);
+  --mark-hero: var(--mark-costs-hero);
+}
+.page > main > * {
+  background: color-mix(in oklab, var(--gc) 9%, #fff);
+}
+
+.display,
+.wordmark {
+  font-family: var(--pop-font);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.sectionLede,
+.captionBody,
+.features,
+.mapCardText {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+/* A marker stroke behind a title: two or three uneven lines, bigger than
+   the text, never past its box. */
+.mark {
+  padding: 0 0.14em;
+  background: var(--mark) center / 100% 100% no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.markHero {
+  background-image: var(--mark-hero);
+}
+
+/* Top bar. */
+.nav {
+  background: #fff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 2.5px solid var(--ink);
+}
+.navLink,
+.navMenu > summary {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Sticker buttons: pill, ink outline, a ring in their own colour, a hard
+   ink shadow. The main button is filled with the accent. They sit
+   straight and tilt only while pressed. */
+.button,
+.buttonAlt,
+.ghost {
+  --sticker: var(--ac);
+  height: 50px;
+  padding: 0 26px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--sticker);
+  box-shadow: 0 0 0 3px var(--sticker), 3px 5px 0 3px var(--ink);
+  transition: transform 120ms ease;
+}
+.buttonAlt,
+.ghost {
+  --sticker: oklch(from var(--bc) 0.92 0.07 h);
+}
+.button:active,
+.buttonAlt:active,
+.ghost:active {
+  transform: rotate(-4deg) translateY(2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .button:active,
+  .buttonAlt:active,
+  .ghost:active {
+    transform: translateY(2px);
+  }
+}
+.heroCtaLink {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration-thickness: 2.5px;
+  text-decoration-color: var(--pc);
+  text-underline-offset: 5px;
+}
+.heroFacts {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* Hero: no glow, the section's tint instead. */
+.hero,
+.selfHostSection {
+  background: color-mix(in oklab, var(--gc) 9%, #fff);
+}
+.heroChips li {
+  border: 2px solid var(--ink);
+  background: oklch(from var(--hue-tile) 0.9 0.08 h);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 2px 3px 0 var(--ink);
+}
+.heroChips li.heroChipMore {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink);
+}
+
+/* Phones and browser frames: an ink body and a hard shadow in the page
+   colour. */
+.phone {
+  background: var(--ink);
+  box-shadow: 0 0 0 2.5px var(--ink), 8px 10px 0 2.5px var(--pc);
+}
+.phoneScreen {
+  background: #fff;
+}
+.browser {
+  border: 2.5px solid var(--ink);
+  box-shadow: 8px 10px 0 var(--pc);
+}
+.deviceSwitch {
+  border: 2.5px solid var(--ink);
+  background: #fff;
+  box-shadow: 3px 4px 0 var(--ink);
+}
+.deviceOption {
+  color: var(--ink);
+  font-weight: 700;
+}
+.deviceOn {
+  background: var(--ac);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.liveHint,
+.fullButton {
+  border: 2.5px solid var(--ink);
+  background: oklch(from var(--bc) 0.92 0.07 h);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 2px 3px 0 var(--ink);
+}
+
+/* The connections map. */
+.mapNode {
+  border: 2px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 2px 3px 0 var(--ink);
+}
+.mapTile,
+.tile {
+  border: 2px solid var(--ink);
+  border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
+}
+.mapCard {
+  padding: 20px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--pop-radius);
+  background: #fff;
+  box-shadow: 5px 6px 0 var(--pc);
+}
+.mapChip {
+  color: var(--ink);
+  font-weight: 800;
+}
+.crop {
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 5px 0 var(--ink);
+}
+.mapHint {
+  color: var(--ink-2);
+}
+
+/* Story stages. */
+.stage {
+  background: color-mix(in oklab, var(--gc) 9%, #fff);
+}
+.stage::before,
+.stage::after,
+.stageCanvas {
+  display: none;
+}
+.chip {
+  border: 2.5px solid var(--ink);
+  background: oklch(from var(--bc) 0.92 0.07 h);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 2px 3px 0 var(--ink);
+}
+.chipOn {
+  background: var(--ac);
+}
+.stepTab {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.stepTabOn {
+  color: var(--ink);
+  background: var(--ac);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.featureIdx {
+  color: var(--ink);
+  font-family: var(--pop-font);
+}
+.features b {
+  color: var(--ink);
+}
+.featureOn {
+  background: #fff;
+  box-shadow: 0 0 0 2.5px var(--ink), 3px 4px 0 2.5px var(--pc);
+}
+.line {
+  background: var(--ink);
+}
+
+/* Table, questions and cards: comic panels. */
+.compareWrap {
+  border: 2.5px solid var(--ink);
+  border-radius: var(--pop-radius);
+  background: #fff;
+  box-shadow: 5px 6px 0 var(--pc);
+  overflow: hidden;
+}
+.compare th,
+.compare td {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.compare thead th {
+  font-family: var(--pop-font);
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  background: oklch(from var(--pc) 0.9 0.09 h);
+}
+.compare td:last-child {
+  font-weight: 700;
+}
+.compare th:first-child {
+  padding-left: 20px;
+}
+.faq > div {
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--pop-radius);
+  background: #fff;
+  box-shadow: 4px 5px 0 var(--pc);
+}
+.faq dt {
+  font-weight: 800;
+  color: var(--ink);
+}
+.faq dd {
+  color: var(--ink-2);
+}
+.hostStep {
+  border: 2.5px solid var(--ink);
+  border-radius: var(--pop-radius);
+  background: #fff;
+  box-shadow: 4px 5px 0 var(--pc);
+}
+.hostStepNum {
+  font-family: var(--pop-font);
+  color: var(--ink);
+  background: var(--ac);
+  border: 2px solid var(--ink);
+}
+.code {
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Footer: ink. */
+.footer {
+  background: var(--ink);
+  color: #fff;
+  border-top: 2.5px solid var(--ink);
+}
+.footer .wordmark,
+.footer p,
+.footerLinks a {
+  color: #fff;
+}
+
+/* No brown: deep shades of warm hues read brown, so glyphs on warm tiles
+   are ink, and yellow-green chips lean toward lemon. */
+.page :is([data-hue="coral"], [data-hue="sun"], [data-hue="peach"], [data-hue="olive"]) {
+  --hue-glyph: var(--ink);
+}
+.heroChips li:is([data-hue="sun"], [data-hue="olive"]) {
+  background: oklch(from var(--hue-tile) 0.93 0.13 calc(h + 14));
+}
+.einkFrame {
+  background: #e4e5e8;
+  border: 2.5px solid var(--ink);
+  box-shadow: 8px 10px 0 var(--pc);
+}
+/* The camera scene: a cool dark table and a white page, never brown. */
+.camera {
+  background: radial-gradient(80% 60% at 50% 40%, #33405a, #11151c 70%);
+}
+.paper {
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+}
+
+/* The app icon in the top bar and on the hero. */
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.wordmarkIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--ink), 2px 3px 0 2px var(--ink);
+}
+.heroIcon {
+  width: clamp(64px, 7vw, 92px);
+  height: auto;
+  border-radius: 22%;
+  box-shadow: 0 0 0 2.5px var(--ink), 5px 6px 0 2.5px var(--ink);
+  transform: rotate(-6deg);
+}
+
+/* Marker doodles behind the hero. */
+.hero {
+  isolation: isolate;
+  overflow: hidden;
+}
+.doodles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The tiles roll past in one row. */
+.heroTicker {
+  display: flex;
+  width: 100%;
+  max-width: 600px;
+  overflow: hidden;
+  padding-block: 4px 8px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 48px), transparent);
+}
+.heroTicker .heroChips {
+  flex: none;
+  flex-wrap: nowrap;
+  max-width: none;
+  padding-right: 8px;
+  animation: heroTick 48s linear infinite;
+}
+.heroTicker:hover .heroChips {
+  animation-play-state: paused;
+}
+.heroTicker .heroChips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 5px 6px;
+  white-space: nowrap;
+}
+.heroTicker .heroChips .tile {
+  border-width: 1.5px;
+  background: #fff;
+}
+@keyframes heroTick {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heroTicker {
+    overflow-x: auto;
+  }
+  .heroTicker .heroChips {
+    animation: none;
+  }
+  .heroTicker .heroChips[aria-hidden] {
+    display: none;
+  }
+}
+
+/* The comparison table leads each row with its tile. */
+.compareJob {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The rings on phone screens and map crops: ink with an accent edge, no glow. */
+.highlight,
+.cropRing {
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--ac);
+}
+/* On a phone the live demo comes first: no hero icon (the top bar has
+   it) and no fact line. The phone gets its own doodles. */
+.doodlesPhone {
+  display: none;
+}
+@media (max-width: 700px) {
+  .heroIcon,
+  .heroFacts,
+  .doodlesWide {
+    display: none;
+  }
+  .doodlesPhone {
+    display: block;
+  }
+  .hero {
+    padding-top: 92px;
+  }
+}

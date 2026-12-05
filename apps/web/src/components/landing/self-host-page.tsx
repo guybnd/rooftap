@@ -49,7 +49,7 @@ export function SelfHostPage({
         <div className={cn(styles.wrap, styles.heroInner)}>
           <div className={styles.heroText}>
             <h1 id="hero-title" className={cn(styles.display, styles.heroTitle)}>
-              Put it under your own roof.
+              Put it under <span className={cn(styles.mark, styles.markHero)}>your own roof</span>.
             </h1>
             <p className={styles.sectionLede}>Every tile for one household in one Postgres database, in Docker on a machine you own. Free to self-host.</p>
             <div className={styles.heroCtas}>

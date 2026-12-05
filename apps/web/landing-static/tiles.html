@@ -6,18 +6,17 @@
     <title>Tiles · Rooftap</title>
     <meta name="description" content="What each Rooftap tile does, played on the real app." />
     <link rel="canonical" href="%VITE_SITE_URL%tiles.html" />
-    <meta name="theme-color" content="#121016" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="./icon.svg" />
     <style>
       html { --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif; --font-mono: "Geist Mono Variable", ui-monospace, monospace; --font-heading: "Bricolage Grotesque Variable", var(--font-sans); }
     </style>
     <script>
-      // The landing page is always presented in Ember Night.
-      document.documentElement.setAttribute("data-theme", "ember-night");
-      document.documentElement.classList.add("dark");
+      // The site is always presented in the Pop day look.
+      document.documentElement.setAttribute("data-theme", "ember");
     </script>
   </head>
-  <body class="antialiased noise-overlay">
+  <body class="antialiased">
     <div id="root"><!--app--></div>
     <script type="module" src="./tiles.tsx"></script>
   </body>

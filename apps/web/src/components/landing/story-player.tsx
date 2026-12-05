@@ -393,6 +393,13 @@ function linePath(from: PxRect, to: PxRect, within: PxRect, startX?: number): st
 }
 
 /**
+ * Whether three.js draws the coloured light behind the phones. Off since the
+ * site moved to Pop (Dec 5 2026), which has no glow: the page then never
+ * loads three.js.
+ */
+const STAGE_LIGHT = false;
+
+/**
  * One sticky stage that a tall scroll run plays through every story: the
  * scroll picks the story, its steps play their features in turn, and between
  * stories the room's colour moves first and the next phones flip in. three.js
@@ -502,7 +509,7 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
       (entries) => {
         near = entries[0]?.isIntersecting ?? false;
         setVisible(near);
-        if (near && !started) {
+        if (near && !started && STAGE_LIGHT) {
           started = true;
           void start().catch(() => {});
         }
@@ -690,7 +697,11 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
             {flat.map(({ story: st, step: s }, i) => (
               <div key={i} className={cn(styles.caption, i === active && styles.captionOn)} aria-hidden={i !== active}>
                 {s.lead}
-                {s.title && <h2 className={cn(styles.display, styles.captionTitle)}>{s.title}</h2>}
+                {s.title && (
+                  <h2 className={cn(styles.display, styles.captionTitle)}>
+                    <span className={styles.mark}>{s.title}</span>
+                  </h2>
+                )}
                 <ol className={styles.features}>
                   {s.features.map((f, j) => {
                     const on = i === active;
