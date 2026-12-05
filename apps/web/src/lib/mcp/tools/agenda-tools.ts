@@ -23,6 +23,8 @@ import {
   occasionTitle,
 } from "@homeup/core";
 import { householdCostMonth } from "@/lib/cost-month-server";
+import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
+import { zonedInstant } from "../event-times";
 import { basic, compact, names, ok, toolRegistrar, who, type HouseholdTool, type HouseholdToolContext, type Row } from "../tool-kit";
 import { type ToolData } from "../tool-data";
 import { binData } from "./bins-tools";
@@ -41,7 +43,7 @@ export function agendaTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_agenda",
     {
       description:
-        'What\'s due across the household in the next days, in one answer: open to-dos due (and overdue ones), calendar events, bills from Costs with their usual amount, bin nights (night_of is the evening they go out), Home care jobs due, the planned dinners, and birthdays and other occasions. Use it for "what\'s due this week" and "what\'s on today". Parts whose module is off are left out. Amounts in cents.',
+        'What\'s due across the household in the next days, in one answer: open to-dos due (and overdue ones), calendar events, bills from Costs with their usual amount, bin nights (night_of is the evening they go out), Home care jobs due, the planned dinners, and birthdays and other occasions. Use it for "what\'s due this week" and "what\'s on today". Parts whose module is off are left out. Amounts in cents. Dates are the person\'s local days. An event\'s starts_at is UTC: say its local_date, weekday and local_start, which are in the person\'s time zone.',
       inputSchema: {
         days: z.number().int().positive().max(31).optional().describe("How many days ahead, today included; 7 when left out."),
       },
@@ -49,9 +51,12 @@ export function agendaTools(ctx: HouseholdToolContext): HouseholdTool[] {
     async ({ days }) => {
       const span = days ?? 7;
       const costsOn = enabled.has("costs");
-      const cost = costsOn ? await householdCostMonth(admin, userId, groupId) : null;
-      // The person's today: Costs already works it out from their time zone.
-      const today = cost ? toISODate(cost.today) : new Date().toISOString().slice(0, 10);
+      const [cost, timeZone] = await Promise.all([
+        costsOn ? householdCostMonth(admin, userId, groupId) : null,
+        personTimeZone(admin, userId),
+      ]);
+      // The person's today, in their time zone (not the server's UTC).
+      const today = todayIn(timeZone);
       const last = addDaysISO(today, span - 1);
       const out: Record<string, unknown> = { from: today, to: last };
       if (enabled.has("household")) {
@@ -69,10 +74,11 @@ export function agendaTools(ctx: HouseholdToolContext): HouseholdTool[] {
       if (enabled.has("calendar")) {
         const events = await db.rows<GroupEvent>("events", (q) =>
           q
-            .gte("starts_at", new Date(Date.now() - 12 * 3600_000).toISOString())
-            .lte("starts_at", new Date(Date.now() + (span + 1) * 86_400_000).toISOString()),
+            // The person's days: from their midnight today to the midnight after the last day.
+            .gte("starts_at", zonedInstant(today, "00:00", timeZone).toISOString())
+            .lt("starts_at", zonedInstant(addDaysISO(last, 1), "00:00", timeZone).toISOString()),
         );
-        out.events = events.sort((a, b) => compareStrings(a.starts_at, b.starts_at)).map(eventRow);
+        out.events = events.sort((a, b) => compareStrings(a.starts_at, b.starts_at)).map((e) => eventRow(e, timeZone));
       }
       if (cost) {
         out.bills = billsDue(cost.items, cost.links, cost.today, span - 1).map((b) => ({

@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { MAX_EVENT_REMINDER_DAYS, assigneePatch, assigneesOf, type GroupEvent, type EventCategory } from "@homeup/core";
+import { MAX_EVENT_REMINDER_DAYS, assigneePatch, assigneesOf, compareStrings, type GroupEvent, type EventCategory } from "@homeup/core";
+import { personTimeZone } from "@/lib/meal-plan-server";
 import { basic, DETAIL, fail, notAllMembers, ok, PEOPLE, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { eventInstant, localEventTimes } from "../event-times";
 
 // Native calendar events. A private event is its creator's (tool-data.ts).
 // The Google Calendar overlay and appointments are not touched.
@@ -16,11 +18,25 @@ const EVENT_CATEGORIES: [EventCategory, ...EventCategory[]] = [
   "work",
 ];
 const EVENT_BASIC = ["id", "title", "category", "starts_at", "ends_at", "is_all_day", "location", "notes"] as const;
-/** An event row for the Assistant, with everyone it is for. */
-export const eventRow = (e: GroupEvent) => ({ ...basic(e, EVENT_BASIC), assignee_user_ids: assigneesOf(e) });
+/**
+ * An event row for the Assistant, with everyone it is for. starts_at and
+ * ends_at stay UTC (update_event takes them back); local_date, weekday,
+ * local_start and local_end are the same times in the person's zone.
+ */
+export const eventRow = (e: GroupEvent, timeZone: string) => ({
+  ...basic(e, EVENT_BASIC),
+  ...localEventTimes(e, timeZone),
+  assignee_user_ids: assigneesOf(e),
+});
+
+/** What the event tools say about times, so the model reads and writes the person's clock. */
+const LOCAL_TIMES_NOTE =
+  " starts_at and ends_at are UTC: when you tell the person a day or time, use local_date, weekday, local_start and local_end, which are in their time zone.";
+const WRITE_TIME =
+  "The person's local time, YYYY-MM-DDTHH:MM with no offset (it is read in their time zone), or YYYY-MM-DD for an all-day event.";
 
 export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
-  const { userId } = ctx;
+  const { userId, admin } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
 
   const peopleSchema = PEOPLE;
@@ -42,7 +58,8 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
   tool(
     "get_upcoming_calendar_events",
     {
-      description: "Upcoming native Rooftap calendar events visible to the authenticated user (excludes the Google Calendar overlay).",
+      description:
+        "Upcoming native Rooftap calendar events visible to the authenticated user (excludes the Google Calendar overlay)." + LOCAL_TIMES_NOTE,
       inputSchema: {
         days: z.number().int().positive().max(90).optional(),
         detail: DETAIL,
@@ -54,7 +71,10 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const events = await db.rows<GroupEvent>("events", (q) =>
         q.gte("starts_at", now.toISOString()).lte("starts_at", until.toISOString()),
       );
-      const shaped = detail === "full" ? events : events.map(eventRow);
+      const timeZone = await personTimeZone(admin, userId);
+      const shaped = events
+        .sort((a, b) => compareStrings(a.starts_at, b.starts_at))
+        .map((e) => (detail === "full" ? { ...e, ...localEventTimes(e, timeZone) } : eventRow(e, timeZone)));
       return ok(shaped);
     },
   );
@@ -66,8 +86,8 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
         "Create a new native Rooftap calendar event, attributed to the authenticated user. Does not touch the Google Calendar overlay or appointments.",
       inputSchema: {
         title: z.string().min(1),
-        starts_at: z.string(),
-        ends_at: z.string().optional(),
+        starts_at: z.string().describe(WRITE_TIME),
+        ends_at: z.string().optional().describe(WRITE_TIME),
         category: z.enum(EVENT_CATEGORIES).optional(),
         is_all_day: z.boolean().optional(),
         location: z.string().optional(),
@@ -93,14 +113,15 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
     }) => {
       if (await notAMember(assigned_to)) return fail("That person is not in this household");
       if (await notAllMembers(db, assignee_user_ids)) return fail("Someone in assignee_user_ids is not in this household");
+      const timeZone = await personTimeZone(admin, userId);
       const row: Record<string, unknown> = {
         id: crypto.randomUUID(),
         group_id: groupId,
         created_by: userId,
         title,
         category: category ?? "general",
-        starts_at,
-        ends_at: ends_at ?? null,
+        starts_at: eventInstant(starts_at, timeZone),
+        ends_at: ends_at ? eventInstant(ends_at, timeZone) : null,
         is_all_day: is_all_day ?? false,
         location: location ?? null,
         notes: notes ?? null,
@@ -110,7 +131,7 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
         deleted: false,
       };
       await db.insert("events", row);
-      return ok(row);
+      return ok({ ...row, ...localEventTimes(row as unknown as GroupEvent, timeZone) });
     },
     null,
   );
@@ -123,8 +144,8 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
       inputSchema: {
         event_id: z.string(),
         title: z.string().min(1).optional(),
-        starts_at: z.string().optional(),
-        ends_at: z.string().nullable().optional(),
+        starts_at: z.string().optional().describe(WRITE_TIME),
+        ends_at: z.string().nullable().optional().describe(WRITE_TIME),
         category: z.enum(EVENT_CATEGORIES).optional(),
         is_all_day: z.boolean().optional(),
         location: z.string().nullable().optional(),
@@ -147,6 +168,11 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
       else if (patch.assigned_to !== undefined) Object.assign(updates, assigneePatch(patch.assigned_to ? [patch.assigned_to] : [], true));
       for (const key of ["title", "starts_at", "ends_at", "category", "is_all_day", "location", "notes", "private"] as const) {
         if (patch[key] !== undefined) updates[key] = patch[key];
+      }
+      if (patch.starts_at || patch.ends_at) {
+        const timeZone = await personTimeZone(admin, userId);
+        if (patch.starts_at) updates.starts_at = eventInstant(patch.starts_at, timeZone);
+        if (patch.ends_at) updates.ends_at = eventInstant(patch.ends_at, timeZone);
       }
       if (Object.keys(updates).length > 0) {
         await db.update("events", event_id, updates);
