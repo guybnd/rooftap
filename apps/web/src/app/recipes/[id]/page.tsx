@@ -424,10 +424,11 @@ export default function RecipeDetailPage() {
 
       {(wide || pane === 'steps' || steps.length === 0) && (
       <div className={cn('space-y-4', wide && 'sticky top-4')}>
-      {steps.length > 0 && (
-        <RecipeSteps
+      {/* Always shown: with no steps it says what adding the method unlocks. */}
+      <RecipeSteps
           steps={steps}
           ingredients={ingredients}
+          onAddSteps={() => setIsEditOpen(true)}
           onOpenIngredient={(ing) => openQuickEditor(ing, false)}
           currentStep={cook?.step ?? null}
           renderTimer={
@@ -453,7 +454,6 @@ export default function RecipeDetailPage() {
               : undefined
           }
         />
-      )}
 
       {/* Source photo (FLUX-202) */}
       {recipe.source_type === 'photo' && (

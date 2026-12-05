@@ -6,7 +6,7 @@
 // timers. "Show original" swaps the tidy text for the book's own wording.
 
 import { useState } from 'react';
-import { Thermometer, Timer } from 'lucide-react';
+import { ChefHat, Plus, Thermometer, Timer } from 'lucide-react';
 import {
   formatTimerDuration,
   hasOriginalWording,
@@ -27,14 +27,46 @@ export interface RecipeStepsProps {
   renderTimer?: (timer: RecipeStepTimer, stepIndex: number, timerIndex: number) => React.ReactNode;
   /** The step a running cook is on, tinted so it is easy to find. */
   currentStep?: number | null;
+  /** Opens the editor at the Steps; with no steps the section invites adding them. */
+  onAddSteps?: () => void;
 }
 
-export function RecipeSteps({ steps, ingredients, onOpenIngredient, renderTimer, currentStep }: RecipeStepsProps) {
+export function RecipeSteps({ steps, ingredients, onOpenIngredient, renderTimer, currentStep, onAddSteps }: RecipeStepsProps) {
   const [showOriginal, setShowOriginal] = useState(false);
   const canShowOriginal = hasOriginalWording(steps);
 
+  // A recipe saved with ingredients only still shows where its method goes,
+  // and what adding one unlocks (timers, cook mode), so it never reads as a
+  // shopping list with nothing else to it.
   if (steps.length === 0) {
-    return <p className="px-1 text-sm text-muted-foreground">No steps yet. Edit the recipe to add some.</p>;
+    return (
+      <div className="space-y-2">
+        <h2 className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Steps</h2>
+        <div className="flex flex-col items-start gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)]">
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+              <ChefHat className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-medium text-foreground">No steps yet</p>
+              <p className="text-sm text-muted-foreground">
+                Add the method and each step gets its own timers, plus a cook mode that walks you through it.
+              </p>
+            </div>
+          </div>
+          {onAddSteps && (
+            <button
+              type="button"
+              onClick={onAddSteps}
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted px-4 text-sm font-medium text-foreground hover:bg-accent"
+            >
+              <Plus className="h-4 w-4" />
+              Add steps
+            </button>
+          )}
+        </div>
+      </div>
+    );
   }
 
   return (

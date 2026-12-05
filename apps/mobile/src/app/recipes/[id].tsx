@@ -430,10 +430,12 @@ export default function RecipeDetailScreen() {
         </View>
         )}
 
-        {pane === 'steps' && steps.length > 0 && (
+        {/* With no steps the section still shows, saying what adding the method unlocks. */}
+        {(pane === 'steps' || steps.length === 0) && (
           <RecipeSteps
             steps={steps}
             ingredients={ingredients}
+            onAddSteps={() => setIsEditOpen(true)}
             onOpenIngredient={(ing) => openQuickEditor(ing)}
             currentStep={cook?.step ?? null}
             renderTimer={
