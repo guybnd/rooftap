@@ -25,29 +25,31 @@ export interface DeskItem {
   fit: boolean;
 }
 
-// v2: Guy's arrangement became the default (2026-10-22), so older saves start over on it.
-export const DESK_ARRANGEMENT_STORAGE_KEY = "homeup-desktop-home-grid-v2";
+// v3: the Today band layout became the default (Guy's pick B, 2026-12-05),
+// so older saves start over on it.
+export const DESK_ARRANGEMENT_STORAGE_KEY = "homeup-desktop-home-grid-v3";
 
 /**
- * Two lanes to start: the summary, the week board and the spaces that read
- * well wide on the left; Groceries leads the right lane in a long slot.
- * Heights are placeholders until the content is measured.
+ * Guy's pick B (2026-12-05): the Today band across the top, the week board
+ * (three days side by side) on the left, Groceries, Budget and Bills in a
+ * right rail, and the small spaces under the board. Heights are
+ * placeholders until the content is measured.
  */
 export const DEFAULT_DESK_ITEMS: DeskItem[] = [
-  // Left lane: the day, then the week board at its full height. A set
-  // height cut its day columns off mid-row (Guy, 2026-12-05).
-  { i: "summary", x: 0, y: 0, w: 8, h: 80, fit: true },
-  { i: "board", x: 0, y: 80, w: 8, h: 170, fit: true },
-  // Under the board, two half-width columns of the smaller spaces.
-  { i: "shopper", x: 0, y: 250, w: 4, h: 45, fit: true },
-  { i: "assistant", x: 0, y: 295, w: 4, h: 30, fit: true },
-  { i: "setup", x: 4, y: 250, w: 4, h: 35, fit: true },
-  { i: "search", x: 4, y: 285, w: 4, h: 40, fit: true },
-  // Right lane: the lists you check most. Groceries keeps a set height and
-  // scrolls its whole list inside.
-  { i: "groceries", x: 8, y: 0, w: 4, h: 150, fit: false },
-  { i: "budget", x: 8, y: 140, w: 4, h: 85, fit: true },
-  { i: "bills", x: 8, y: 225, w: 4, h: 85, fit: true },
+  { i: "summary", x: 0, y: 0, w: 12, h: 70, fit: true },
+  // Left: the week board at its full height (a set height cut its days off).
+  { i: "board", x: 0, y: 70, w: 8, h: 250, fit: true },
+  // Right rail: the lists you check most. Groceries keeps a set height and
+  // scrolls inside its own frame.
+  { i: "groceries", x: 8, y: 70, w: 4, h: 150, fit: false },
+  { i: "budget", x: 8, y: 220, w: 4, h: 85, fit: true },
+  { i: "bills", x: 8, y: 305, w: 4, h: 60, fit: true },
+  // The small spaces, two by two under the board. A row across the full
+  // width would split: the grid lifts each one into the lane above it.
+  { i: "shopper", x: 0, y: 320, w: 4, h: 40, fit: true },
+  { i: "setup", x: 4, y: 320, w: 4, h: 35, fit: true },
+  { i: "search", x: 0, y: 360, w: 4, h: 40, fit: true },
+  { i: "assistant", x: 4, y: 360, w: 4, h: 30, fit: true },
 ];
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));

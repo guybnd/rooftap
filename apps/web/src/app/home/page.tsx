@@ -560,7 +560,9 @@ function HomeHub() {
         // on a grid you can rearrange and resize (desk-home.tsx).
         <DeskHome
           modules={{
-            summary: { label: 'Today', node: (
+            // At full width the summary is the Today band (summary-hero.tsx `band`),
+            // with Tonight under the Now card; narrower, Tonight sits below.
+            summary: { label: 'Today', node: (cols: number) => (
             <div className="space-y-4">
             <SummaryHero
                 lat={group.home_lat ?? null}
@@ -583,9 +585,11 @@ function HomeHub() {
                 lens={lens}
                 onLensChange={setLens}
                 wide={wide}
+                band={cols >= 10}
+                beside={cols >= 10 ? <TonightMeal groupId={group.id} /> : undefined}
               />
               <FirstWeek groupId={group.id} groupCreatedAt={group.created_at} memberCount={groupMembers.length} hasCost={costItemsList.length > 0} />
-              <TonightMeal groupId={group.id} />
+              {cols < 10 && <TonightMeal groupId={group.id} />}
             </div>
             ) },
             board: { label: 'Upcoming', node: agendaVisible ? (cols: number) => (

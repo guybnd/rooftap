@@ -674,7 +674,9 @@ function BoardColumn({
 // Hearth v2 (heading menu): the feed's title line. The title is the surface's section heading, so it reads at heading size.
 export function FeedHeading({ title, trailing }: { title: ReactNode; trailing?: ReactNode }) {
   return (
-    <div className="flex min-h-[44px] items-center justify-between gap-3 px-1">
+    // Wraps rather than squeezing the title to one letter when the day strip
+    // doesn't fit beside it (a narrow desktop window).
+    <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
       <div className="flex min-w-0 items-center">{title}</div>
       {trailing}
     </div>

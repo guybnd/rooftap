@@ -21,7 +21,7 @@
 // and turning the page folds it too. `progress` gives such a card its own
 // segmented meter under the meta line (H3: the meter sits with its list).
 
-import { useCallback, useEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { MOTION_DURATIONS_MS, MOTION_EASE, nowQueueIndex } from "@homeup/core";
 import { cn } from "@/lib/utils";
@@ -204,10 +204,18 @@ export function NowCardPager({
   items,
   className,
   finishAs,
+  fitActive = false,
 }: {
   items: NowCardPagerItem[];
   className?: string;
   finishAs?: NowCardProps["finishAs"];
+  /**
+   * The strip takes the height of the card on show, not the tallest card in
+   * the queue, so a one-line card has no empty block under it (desktop Home's
+   * Today band). Off, every card keeps the tallest height and nothing below
+   * moves as you page.
+   */
+  fitActive?: boolean;
 }) {
   // Which item the person paged to (null follows the head) and where it was,
   // so the card holds its place when that item leaves the queue.
@@ -227,6 +235,8 @@ export function NowCardPager({
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [activeHeight, setActiveHeight] = useState<number | null>(null);
   const swipe = useRef<Swipe | null>(null);
   const swallowClick = useRef(false);
   // One stable box for the timers and the finish still owed, so unmount can flush it.
@@ -364,6 +374,18 @@ export function NowCardPager({
     },
   };
 
+  // fitActive: follow the shown card's height, also as it opens or reflows.
+  useLayoutEffect(() => {
+    if (!fitActive) return;
+    const el = slideRefs.current[index];
+    if (!el) return;
+    const read = () => setActiveHeight(el.offsetHeight);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fitActive, index, idsKey]);
+
   if (count === 0) return null;
 
   const openId = expandedId !== null && expandedId === ids[index] ? expandedId : null;
@@ -373,12 +395,16 @@ export function NowCardPager({
       {/* The clip reaches a gutter past the card so its shadow isn't cut;
           PAGE_GAP is wider, so the neighbours stay out of sight at rest. */}
       <div ref={viewportRef} className="-mx-4 -my-4 overflow-hidden px-4 py-4">
-        <div ref={wrapperRef}>
+        <div
+          ref={wrapperRef}
+          className={cn(fitActive && "transition-[height] duration-[var(--motion-base)] ease-[var(--motion-ease-out)]")}
+          style={fitActive && activeHeight !== null ? { height: activeHeight } : undefined}
+        >
           <div
             className={cn(
               // An open card grows alone; its neighbours keep their own height.
               "flex",
-              openId ? "items-start" : "items-stretch",
+              openId || fitActive ? "items-start" : "items-stretch",
               glide && drag === null && "transition-transform duration-[var(--motion-base)] ease-[var(--motion-ease-out)]"
             )}
             style={{ gap: PAGE_GAP, transform: `translateX(calc(${-index} * (100% + ${PAGE_GAP}px) + ${drag ?? 0}px))` }}
@@ -387,7 +413,13 @@ export function NowCardPager({
             }}
           >
             {items.map((item, at) => (
-              <div key={item.id} className="flex w-full shrink-0">
+              <div
+                key={item.id}
+                ref={(el) => {
+                  slideRefs.current[at] = el;
+                }}
+                className="flex w-full shrink-0"
+              >
                 <NowCardFrame
                   sectionId={item.sectionId}
                   Icon={item.Icon}

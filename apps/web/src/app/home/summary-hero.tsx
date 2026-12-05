@@ -109,6 +109,8 @@ export function SummaryHero({
   lens,
   onLensChange,
   wide = false,
+  band = false,
+  beside,
 }: {
   lat: number | null;
   lng: number | null;
@@ -143,6 +145,13 @@ export function SummaryHero({
    * over the Now card on the right, finished with a button, not a slide.
    */
   wide?: boolean;
+  /**
+   * Desktop Home's Today band (Guy's pick B, 2026-12-05): with the whole
+   * width, the lede, the day ribbon and the Now card sit in three columns,
+   * the Now card as tall as its own content, with `beside` (Tonight) under it.
+   */
+  band?: boolean;
+  beside?: ReactNode;
 }) {
   const { data: weather, error: weatherError } = useWeather(lat, lng);
   const { config, setModule, countdown, setCountdown, flushCountdown } = useHeroModuleConfig();
@@ -293,15 +302,22 @@ export function SummaryHero({
       </div>
     ) : null;
   const nowNode =
-    !lens && nowCards.length > 0 ? <NowCardPager items={nowCards} finishAs={wide ? 'button' : 'slide'} /> : null;
-  const aside = wide && (ribbonNode || nowNode);
+    !lens && nowCards.length > 0 ? <NowCardPager items={nowCards} finishAs={wide ? 'button' : 'slide'} fitActive={band} /> : null;
+  const aside = wide && (ribbonNode || nowNode || (band && beside));
+  const bandCols = band && aside;
 
   return (
     <>
       {/* Hearth v2 (Pulse): no card around the lede; it sits on the ground
           under the coral glow. */}
-      <div className={cn(aside && 'grid grid-cols-12 items-start gap-x-10 gap-y-4')}>
-      <section className={cn('relative flex flex-col gap-3 px-1 pt-1', aside && 'col-span-5')} aria-label="Today summary">
+      <div
+        className={cn(
+          aside && !bandCols && 'grid grid-cols-12 items-start gap-x-10 gap-y-4',
+          bandCols && 'grid items-start gap-x-8 gap-y-4',
+          bandCols && (ribbonNode ? 'grid-cols-[minmax(280px,0.8fr)_minmax(0,1fr)_minmax(0,1.25fr)]' : 'grid-cols-[minmax(280px,1fr)_minmax(0,1.4fr)]'),
+        )}
+      >
+      <section className={cn('relative flex flex-col gap-3 px-1 pt-1', aside && !bandCols && 'col-span-5')} aria-label="Today summary">
         <div className="relative z-10 flex items-center justify-between gap-4">
           <p className="text-xs text-muted-foreground">
             {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
@@ -353,7 +369,15 @@ export function SummaryHero({
           </div>
         )}
       </section>
-      {aside ? (
+      {bandCols ? (
+        <>
+          {ribbonNode && <div className="min-w-0 pt-1">{ribbonNode}</div>}
+          <div className="flex min-w-0 flex-col gap-3 pt-1">
+            {nowNode}
+            {beside}
+          </div>
+        </>
+      ) : aside ? (
         <div className="col-span-7 flex min-w-0 flex-col gap-4 pt-1">
           {ribbonNode}
           {nowNode}
