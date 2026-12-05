@@ -49,6 +49,7 @@ describe("demo account switch", () => {
     expect(demoConfig({})).toBeNull();
     expect(demoConfig({ DEMO_ACCOUNT_EMAIL: "demo@example.com", DEMO_ACCOUNT_PASSWORD: "short" })).toBeNull();
     expect(demoConfig({ DEMO_ACCOUNT_EMAIL: " Demo@Example.com ", DEMO_ACCOUNT_PASSWORD: "long enough" })).toEqual({ email: "demo@example.com", password: "long enough" });
+    expect(demoConfig({ DEMO_ACCOUNT_EMAIL: "demo@example.com", DEMO_ACCOUNT_PASSWORD: "long enough \n" })).toEqual({ email: "demo@example.com", password: "long enough" });
   });
 
   it("knows the demo people only when the demo is on", () => {

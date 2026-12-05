@@ -39,7 +39,9 @@ export interface DemoConfig {
 
 export function demoConfig(env: Record<string, string | undefined> = process.env): DemoConfig | null {
   const email = env.DEMO_ACCOUNT_EMAIL?.trim().toLowerCase();
-  const password = env.DEMO_ACCOUNT_PASSWORD;
+  // Trimmed: a space pasted into the dashboard value made the public demo
+  // password fail to sign in.
+  const password = env.DEMO_ACCOUNT_PASSWORD?.trim();
   if (!email || !email.includes("@") || !password || password.length < 8) return null;
   return { email, password };
 }
