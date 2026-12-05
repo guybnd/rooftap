@@ -39,6 +39,7 @@ import { useRows, VAPOR } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const POP_TILE_GAP = { gap: 14 } as const;
+const POP_NIGHT_FIELD = { backgroundColor: '#FFFFFF', boxShadow: `3px 4px 0px 0px ${VAPOR.ink}` } as const;
 const HIDDEN = { display: 'none' } as const;
 
 export function GroceriesWidget({
@@ -180,7 +181,8 @@ export function GroceriesWidget({
           </Text>
         </Pressable>
 
-        <View className="flex-row items-center gap-2" style={addPill}>
+        {/* The pill sits on the tile, a bright block at night: white with ink (useSearchPill runs outside the tile, so it can't tell). */}
+        <View className="flex-row items-center gap-2" style={addPill && popNight ? [addPill, POP_NIGHT_FIELD] : addPill}>
           {addPill ? <Plus size={16} strokeWidth={2.5} color={popInk} /> : <Plus size={14} className="text-muted-foreground" />}
           <IngredientNameInput
             value={quickAddDraft}

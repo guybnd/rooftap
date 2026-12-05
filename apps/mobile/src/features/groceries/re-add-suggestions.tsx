@@ -20,6 +20,7 @@ import {
   type GroceryDismissAction,
   type SuggestReAddItem,
   dialog,
+  VAPOR,
 } from '@homeup/core';
 import { SuggestReAddSection } from './suggest-re-add-section';
 
@@ -222,7 +223,7 @@ function ReAddChip({ item, onAdd, onLongPress }: { item: SuggestReAddItem; onAdd
       >
         <HoldFillOverlay progress={holdFill.progress} />
         {item.is_essential && !Keyword ? <Star size={12} className="fill-current text-warning" /> : null}
-        {Keyword ? <Keyword size={16} color={page.tints.keywordMark} /> : !item.is_essential ? <Plus size={12} className="text-primary" /> : null}
+        {Keyword ? <Keyword size={16} color={page.night ? VAPOR.ink : page.tints.keywordMark} /> : !item.is_essential ? <Plus size={12} className="text-primary" /> : null}
         <Text className="text-sm text-foreground" style={pop ? { color: ink, fontWeight: '600' } : undefined}>{item.name}</Text>
         <Text className="font-mono text-[11.5px] text-muted-foreground" style={pop ? { fontVariant: ['tabular-nums'], color: ink, opacity: 0.7 } : { fontVariant: ['tabular-nums'] }}>
           {item.daysOverdue}d

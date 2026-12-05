@@ -92,8 +92,8 @@ export function AppUpdates() {
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
 
-  const version = Application.nativeApplicationVersion ?? '–';
-  const build = Application.nativeBuildVersion ?? '–';
+  const version = Application.nativeApplicationVersion || '–';
+  const build = Application.nativeBuildVersion || '–';
   // One fine-print line for the build details, so the card stays two rows.
   // The commit answers "which merge am I running?"; the update id stands in
   // on bundles without one, and the channel shows only when it isn't the
@@ -101,7 +101,7 @@ export function AppUpdates() {
   const bundleAge = currentlyRunning.createdAt ? timeAgo(currentlyRunning.createdAt.toISOString()) : null;
   const commit = buildCommit();
   const details = [
-    `Build ${Updates.runtimeVersion ?? '–'}`,
+    `Build ${Updates.runtimeVersion || '–'}`,
     currentlyRunning.isEmbeddedLaunch ? 'built in' : `updated${bundleAge ? ` ${bundleAge}` : ' over the air'}`,
     currentlyRunning.channel && currentlyRunning.channel !== 'production' ? currentlyRunning.channel : null,
     commit ?? currentlyRunning.updateId?.slice(0, 8) ?? null,

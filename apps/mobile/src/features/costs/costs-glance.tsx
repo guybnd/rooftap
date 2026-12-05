@@ -135,6 +135,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
   const [width, setWidth] = React.useState(0);
   const [page, setPage] = React.useState(() => Math.max(0, Math.min(initial, pages.length - 1)));
   const tabsPop = useThemeMaterial().pop;
+  const [pageHeights, setPageHeights] = React.useState<Record<string, number>>({});
   const dotsNight = !!usePopPage().night;
   const dotsInk = usePopInk();
   const dotsOnBlock = usePopBlock() !== null;
@@ -219,9 +220,19 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
             showsHorizontalScrollIndicator={false}
             contentOffset={{ x: at * width, y: 0 }}
             onMomentumScrollEnd={onScrollEnd}
+            // The box takes the shown page's height, not the tallest page's
+            // (a short page left a big empty area under it; emulator audit, Dec 5).
+            style={pageHeights[shown.key] ? { height: pageHeights[shown.key] } : undefined}
           >
             {pages.map((p) => (
-              <View key={p.key} style={{ width }}>
+              <View
+                key={p.key}
+                style={{ width, alignSelf: 'flex-start' }}
+                onLayout={(e) => {
+                  const h = Math.round(e.nativeEvent.layout.height);
+                  setPageHeights((prev) => (prev[p.key] === h ? prev : { ...prev, [p.key]: h }));
+                }}
+              >
                 {p.node}
               </View>
             ))}

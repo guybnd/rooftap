@@ -254,8 +254,8 @@ export function ChecklistItemList({
       left={DELETE_CFG}
       className="rounded-none"
     >
-      <ListItem className={cn('min-h-[44px] px-3 py-2', item.is_done && !popBox && 'opacity-[0.55]')}>
-        <ListItemLeading>
+      <ListItem className={cn('min-h-[44px] px-3 py-2', popBox && 'items-center', item.is_done && !popBox && 'opacity-[0.55]')}>
+        <ListItemLeading className={popBox ? 'mt-0' : undefined}>
           <Pressable
             onPress={() => toggle(item)}
             accessibilityRole="checkbox"

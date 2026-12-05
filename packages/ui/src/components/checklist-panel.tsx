@@ -86,7 +86,10 @@ export function TaskChecklistPanel({ checklist, items, currentUserId, onOpenFull
       add(id: string) {
         tracker.add(id);
         if (pillId) dismissToast(pillId);
+        // At the top: at the bottom it covered the Now card's slider and the
+        // end of the list being ticked (emulator audit, Dec 5).
         pillId = toast.message(checkedToastLabel(tracker.count()), {
+          placement: 'top',
           duration: TICK_UNDO_MS,
           action: {
             label: 'Undo',

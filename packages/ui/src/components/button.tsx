@@ -7,7 +7,8 @@ import * as React from 'react';
 import { Pressable, Text, type PressableProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
-import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
+import { POP_FACE, POP_ON_BLOCK_FILL, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
+import { PopOnBlock } from '../theme/pop-ink';
 import { VAPOR } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
@@ -94,7 +95,8 @@ function Button({
   // Pop (Hearth 10.5): stickers. The main button is filled with the page's
   // accent and lettered in ink; quiet ones wear the page's button tint.
   // Vapor (night): the main button lemon, quiet ones cyan, both lettered in
-  // ink; inside a bright block a quiet button is ink with white text.
+  // ink; inside a bright block a quiet button is white with ink text (an ink
+  // fill there hid its label, Guy's About and Groceries shots, Dec 5).
   const block = usePopBlock();
   const night = !!page.night;
   const nightQuietInBlock = night && sketchKind === 'quiet' && !!block;
@@ -104,9 +106,9 @@ function Button({
         ? { ...POP_PRIMARY_TEXT, color: VAPOR.ink }
         : POP_PRIMARY_TEXT
       : material.pop && night && sketchKind === 'quiet'
-        ? { color: nightQuietInBlock ? '#FFFFFF' : VAPOR.ink }
+        ? { color: VAPOR.ink }
         : undefined;
-  const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? VAPOR.ink : page.tints.buttonFill;
+  const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? POP_ON_BLOCK_FILL : page.tints.buttonFill;
   // Pop, disabled: a flat muted sticker that keeps its crisp ink outline
   // (no fade, no drop), so it reads as off rather than broken.
   const popOff = material.pop && sketchKind && props.disabled;
@@ -146,6 +148,9 @@ function Button({
       }}
       {...props}
     >
+      {/* Vapor: every lit sticker is lettered in ink, so a label passed as
+          its own Text (not a bare string) gets ink too. */}
+      <PopOnBlock on={!!(material.pop && night && sketchKind && !popOff)}>
       {(() => {
         // Wrap bare string/number children — RN throws "Text strings must be
         // rendered within a <Text> component" for raw text in a Pressable.
@@ -171,6 +176,7 @@ function Button({
           )
         );
       })()}
+      </PopOnBlock>
     </Pressable>
   );
 }

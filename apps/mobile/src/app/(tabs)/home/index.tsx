@@ -144,7 +144,7 @@ import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { useWeather } from '@/features/home/use-weather';
 import { DayRibbon, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
 import { EventCardFooter } from '@/features/home/event-card-footer';
-import { ModuleRowTrailing } from '@/components/module-row-parts';
+import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
 import { HeroCustomizeSheet } from '@/features/home/hero-customize-sheet';
 import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading';
@@ -920,7 +920,7 @@ function HomeSectionBody() {
               </Text>
             )}
             {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
-            {item.module && <ModuleRowTrailing moduleId={item.module.id} detail={item.module.detail} />}
+            {item.module ? moduleRowTrailing(item.module.id, item.module.detail) : null}
           </ListItemMeta>
         </ListItemContent>
         <ListItemTrailing>
@@ -1027,7 +1027,7 @@ function HomeSectionBody() {
             </Text>
           )}
           {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
-          {item.module && <ModuleRowTrailing moduleId={item.module.id} detail={item.module.detail} />}
+          {item.module ? moduleRowTrailing(item.module.id, item.module.detail) : null}
         </>
       ),
       progress: checklist ? completion(checklistItems) : null,

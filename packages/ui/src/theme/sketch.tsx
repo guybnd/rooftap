@@ -289,7 +289,9 @@ export function usePopGroupFrame(): (pos: 'first' | 'middle' | 'last' | 'only') 
       if (!material.pop) return undefined;
       const end = pos === 'last' || pos === 'only';
       const color = page.night ? VAPOR.pink : page.page;
-      return { boxShadow: end ? `5px 6px 0px 0px ${color}` : `5px 0px 0px 0px ${color}` };
+      // Each row's edge drops 2px so it bridges the 2px divider under it,
+      // which left notches where rows join (emulator audit, Dec 5).
+      return { boxShadow: end ? `5px 6px 0px 0px ${color}` : `5px 2px 0px 0px ${color}` };
     },
     [material.pop, page.page, page.night]
   );
@@ -310,7 +312,9 @@ export function popSticker(fill: string, pressed: boolean, still = false, ink: s
     borderColor: ink,
     borderRadius: 999,
     backgroundColor: fill,
-    boxShadow: pressed ? `0px 0px 0px 3px ${fill}, 1px 2px 0px 3px ${drop}` : `0px 0px 0px 3px ${fill}, 3px 5px 0px 3px ${drop}`,
+    // No rim outside the outline: in the fill colour it read as a second halo
+    // around the button (emulator audit, Dec 5). Outline and one hard drop.
+    boxShadow: pressed ? `1px 2px 0px 0px ${drop}` : `3px 4px 0px 0px ${drop}`,
     transform: pressed ? (still ? [{ translateY: 2 }] : [{ translateX: 2 }, { translateY: 3 }, { rotate: '-4deg' }]) : [],
   };
 }
@@ -450,4 +454,23 @@ export function usePopRowRule(): ViewStyle | undefined {
   const material = useThemeMaterial();
   if (!material.pop) return undefined;
   return { borderTopWidth: 2, borderColor: material.scheme === 'dark' ? '#43236B' : POP_INK };
+}
+
+/**
+ * Pop: a round tick box (a to-do's checkbox). Open: a thick outline, ink by
+ * day and on a bright night block, white on a night panel (Guy's Tasks
+ * shot, Dec 5: the circles vanished). Ticked: lime with an ink check.
+ * Returns the style and the check colour, or undefined off Pop.
+ */
+export function usePopRoundCheck(): ((done: boolean) => { box: ViewStyle; check: string }) | undefined {
+  const material = useThemeMaterial();
+  const onBlock = usePopBlock() !== null;
+  if (!material.pop) return undefined;
+  const night = material.scheme === 'dark';
+  const ink = night ? VAPOR.ink : POP_INK;
+  const line = night && !onBlock ? '#FFFFFF' : ink;
+  return (done) => ({
+    box: { width: 22, height: 22, borderRadius: 11, borderWidth: 2.5, borderColor: done ? ink : line, backgroundColor: done ? '#C4F030' : 'transparent' },
+    check: ink,
+  });
 }

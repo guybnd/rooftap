@@ -21,7 +21,7 @@ import { popPage, popTints, sectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { BackgroundTexture } from './background-texture';
-import { SectionGlow, useSectionId, useTabGround } from './section-glow';
+import { PopStatusScrim, SectionGlow, useSectionId, useTabGround } from './section-glow';
 
 export interface ScreenBackgroundProps extends ViewProps {
   /** The section whose glow to paint (a sections.ts id). Defaults to the nearest SectionProvider's; pass null for none. */
@@ -52,6 +52,8 @@ export function ScreenBackground({ className, children, sectionId, ...props }: S
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {sectionId !== null && <SectionGlow sectionId={sectionId} />}
       {children}
+      {/* Pop: content that scrolls up stops under the clock (as on the tabs). */}
+      {material.pop && <PopStatusScrim color={popGround?.backgroundColor ?? popTints(popPage(sectionHue('home'), material.scheme === 'dark')).ground} />}
     </View>
   );
 }

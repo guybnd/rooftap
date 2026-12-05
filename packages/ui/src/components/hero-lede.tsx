@@ -7,7 +7,7 @@ import { Text, View, type ViewProps } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { HERO_ROLL_MS, MOTION_DURATIONS_MS, VAPOR, VAPOR_HERO_BANDS, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
 import { cn } from '../lib/cn';
-import { MeterTrack } from './meter-track';
+import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { SKETCH_MONEY_FACE, usePopPage } from '../theme/sketch';
 import { PopMarker } from './pop-marker';
@@ -187,6 +187,8 @@ export function SegmentMeter({ done, total, max = 10, tone = 'primary', classNam
  * its value, so only a change animates, and Reanimated's default
  * ReduceMotion.System makes both instant under reduced motion.
  */
+const POP_METER_DONE = { backgroundColor: '#C4F030' } as const;
+
 function MeterSegment({ filled, tone }: { filled: boolean; tone: 'primary' | 'success' }) {
   const fill = useSharedValue(filled ? 1 : 0);
   React.useEffect(() => {
@@ -196,9 +198,13 @@ function MeterSegment({ filled, tone }: { filled: boolean; tone: 'primary' | 'su
     });
   }, [filled, fill]);
   const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value }] }));
+  // Pop: a lit segment is a solid colour, never a theme var (on a Vapor block
+  // the success var turns ink, so a filled segment vanished into the hatching).
+  const popFill = useMeterFill();
+  const popDone = popFill && tone === 'success' ? [popFill, POP_METER_DONE] : popFill;
   return (
     <MeterTrack className="h-[3px] flex-1 overflow-hidden rounded-full bg-foreground/15">
-      <Animated.View style={[{ transformOrigin: 'left' }, fillStyle]} className={cn('absolute inset-0 rounded-full', tone === 'success' ? 'bg-success' : 'bg-primary')} />
+      <Animated.View style={[{ transformOrigin: 'left' }, popDone, fillStyle]} className={cn('absolute inset-0 rounded-full', tone === 'success' ? 'bg-success' : 'bg-primary')} />
     </MeterTrack>
   );
 }

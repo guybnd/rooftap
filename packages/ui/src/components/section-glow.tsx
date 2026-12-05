@@ -202,7 +202,7 @@ export function TabGround({ sectionId, driftX = GLOW_DRIFT_REST, children }: Tab
  * Pop: a band in the ground colour under the status bar, so content that
  * scrolls up stops under the clock instead of running through it.
  */
-function PopStatusScrim({ color }: { color: string }) {
+export function PopStatusScrim({ color }: { color: string }) {
   const insets = useSafeAreaInsets();
   if (!insets.top) return null;
   return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: color }} />;

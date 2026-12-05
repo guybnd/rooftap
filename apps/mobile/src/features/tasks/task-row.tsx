@@ -57,6 +57,7 @@ import {
   useRowExit,
   type PortalChipDef,
   type SwipeConfig,
+  usePopRoundCheck,
 } from '@homeup/ui';
 import {
   completion,
@@ -340,6 +341,7 @@ export function TaskRow({
     });
   }
 
+  const roundCheck = usePopRoundCheck();
   const openQuickMenu = (mode: QuickMenuMode = 'main') => {
     haptics.commit();
     setQuickMenuMode(mode);
@@ -373,9 +375,11 @@ export function TaskRow({
           accessibilityState={{ checked: task.done || exit.pendingDone }}
           accessibilityLabel={task.done ? 'Mark as not done' : 'Mark as done'}
           hitSlop={8}
-          className={`h-4 w-4 items-center justify-center rounded-full ${task.done || exit.pendingDone ? 'bg-success' : 'border border-border'}`}
+          className={roundCheck ? 'items-center justify-center' : `h-4 w-4 items-center justify-center rounded-full ${task.done || exit.pendingDone ? 'bg-success' : 'border border-border'}`}
+          style={roundCheck?.(task.done || exit.pendingDone).box}
         >
-          {(task.done || exit.pendingDone) && <Check size={10} className="text-success-foreground" />}
+          {(task.done || exit.pendingDone) &&
+            (roundCheck ? <Check size={13} strokeWidth={3.5} color={roundCheck(true).check} /> : <Check size={10} className="text-success-foreground" />)}
         </Pressable>
       </ListItemLeading>
 
@@ -416,7 +420,7 @@ export function TaskRow({
               </Text>
               {task.due_time ? (
                 <Text className="font-mono text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                  {` ${formatTime(task.due_time)}`}
+                  {` · ${formatTime(task.due_time)}`}
                 </Text>
               ) : null}
             </Pressable>

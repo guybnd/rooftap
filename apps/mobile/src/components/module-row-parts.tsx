@@ -15,6 +15,15 @@ const TRAILING: Partial<Record<string, Trailing>> = {
   bins: (detail) => <BinLids lids={binLidsOf(detail)} size="sm" />,
 };
 
+/**
+ * The module's own trailing part, or null. Call it inline in a row's meta:
+ * an element that renders nothing still counts as a meta part, and left a
+ * stray "·" after "Birthday" on Home (emulator audit, Dec 5).
+ */
+export function moduleRowTrailing(moduleId: string, detail: Detail): React.ReactNode {
+  return TRAILING[moduleId]?.(detail) ?? null;
+}
+
 /** The module's own trailing part for a slot row, or nothing. */
 export function ModuleRowTrailing({ moduleId, detail }: { moduleId: string; detail: Detail }) {
   return <>{TRAILING[moduleId]?.(detail) ?? null}</>;

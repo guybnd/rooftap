@@ -5,7 +5,20 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react-native';
-import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text } from '@homeup/ui';
+import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
+import { VAPOR } from '@homeup/core';
+
+/**
+ * Pop: the grey inset read muddy on a coloured card with dark text on it
+ * (Guy's About shot, Dec 5): the rows sit on the card inside one frame.
+ */
+function usePopInsetFrame(): object | undefined {
+  const { pop, scheme } = useThemeMaterial();
+  const ink = usePopInk();
+  const onBlock = usePopBlock() !== null;
+  if (!pop) return undefined;
+  return { borderWidth: 2, borderRadius: 16, borderColor: scheme === 'dark' && !onBlock ? VAPOR.divider : ink, backgroundColor: 'transparent' };
+}
 import {
   changesLabel,
   fixesLabel,
@@ -99,6 +112,7 @@ export interface WhatsNewGroupsProps {
 
 export function WhatsNewGroups({ view, onOpen, onMore, alwaysHeaders, collapsible }: WhatsNewGroupsProps) {
   const today = todayISO();
+  const popFrame = usePopInsetFrame();
   const headers = alwaysHeaders || collapsible || view.showVersions;
   const footer = view.moreCount > 0 || view.fixes.length > 0;
   const [openKeys, setOpenKeys] = React.useState(() => initialOpenGroups(view));
@@ -134,7 +148,7 @@ export function WhatsNewGroups({ view, onOpen, onMore, alwaysHeaders, collapsibl
               headers && <Text className={MICRO_LABEL}>{label}</Text>
             )}
             {open && (
-              <ListGroup bordered={false} className="overflow-hidden rounded-[20px] bg-muted">
+              <ListGroup bordered={false} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame}>
                 {g.entries.map((e) => (
                   <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
                 ))}
@@ -144,7 +158,7 @@ export function WhatsNewGroups({ view, onOpen, onMore, alwaysHeaders, collapsibl
         );
       })}
       {footer && (
-        <ListGroup bordered={false} className="overflow-hidden rounded-[20px] bg-muted">
+        <ListGroup bordered={false} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame}>
           {view.moreCount > 0 && (
             <ListItem onPress={onMore} accessibilityRole="link">
               <ListItemContent>
