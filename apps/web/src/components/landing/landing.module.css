@@ -2395,6 +2395,13 @@ button.liveHint:focus-visible {
   font-weight: 400;
   letter-spacing: -0.025em;
   color: var(--ink);
+  /* Archivo Black has tall ascenders and descenders: tighter than this, a
+     two-line title's marker stroke on one line paints over the letters of
+     the next. */
+  line-height: 1.08;
+}
+.heroTitle {
+  line-height: 1.02;
 }
 .sectionLede,
 .captionBody,
@@ -2408,7 +2415,9 @@ button.liveHint:focus-visible {
    the text, never past its box. */
 .mark {
   padding: 0 0.14em;
-  background: var(--mark) center / 100% 100% no-repeat;
+  /* Each line of a wrapped title gets its own stroke (clone). Keep it to
+     the middle of the line so it never reaches the line above or below. */
+  background: var(--mark) center / 100% 86% no-repeat;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
