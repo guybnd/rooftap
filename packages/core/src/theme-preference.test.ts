@@ -3,6 +3,7 @@ import {
   THEME_FAMILIES,
   familyHasModes,
   isLightTheme,
+  isSketchTheme,
   isStillTheme,
   isThemePreference,
   parseThemePreference,
@@ -73,5 +74,16 @@ describe('theme preference', () => {
   it('keeps motion still only under the e-paper theme', () => {
     expect(isStillTheme('e-ink')).toBe(true);
     for (const id of THEME_IDS.filter((t) => t !== 'e-ink')) expect(isStillTheme(id), id).toBe(false);
+  });
+
+  it('resolves Marker sketch to its day and night and marks it hand-drawn', () => {
+    expect(resolveThemePreference('marker:auto', 'light')).toBe('marker-day');
+    expect(resolveThemePreference('marker:auto', 'dark')).toBe('marker-night');
+    expect(parseThemePreference('marker-night')).toBe('marker:dark');
+    expect(isLightTheme('marker-day')).toBe(true);
+    expect(isLightTheme('marker-night')).toBe(false);
+    expect(isSketchTheme('marker-day')).toBe(true);
+    expect(isSketchTheme('marker-night')).toBe(true);
+    for (const id of THEME_IDS.filter((t) => !t.startsWith('marker'))) expect(isSketchTheme(id), id).toBe(false);
   });
 });

@@ -41,6 +41,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       role="radiogroup"
+      data-slot="segmented"
       aria-label={ariaLabel}
       className={cn(
         "flex gap-1 rounded-lg border border-border bg-muted/40 p-1",

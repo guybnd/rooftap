@@ -5,6 +5,8 @@ import * as React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
+import { useSketchControl } from '../theme/sketch';
+import { useThemeMaterial } from '../theme/theme-provider';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -39,6 +41,9 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
+const SKETCH_PICKED = { backgroundColor: '#FFD24A', borderColor: 'transparent', boxShadow: 'none', borderRadius: 14 } as const;
+const SKETCH_PICKED_TEXT = { color: '#2B2233' } as const;
+
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -51,8 +56,12 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
   className,
 }: SegmentedControlProps<T>) {
+  // Marker sketch: one outlined box, the picked segment a yellow pill.
+  const sketch = useSketchControl();
+  const { sketch: isSketch } = useThemeMaterial();
   return (
     <View
+      style={sketch}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
       className={cn(
@@ -91,6 +100,7 @@ export function SegmentedControl<T extends string>({
                   // (HOUP-678).
                   'border-transparent shadow-none'
             )}
+            style={isSketch && active ? SKETCH_PICKED : undefined}
           >
             {opt.icon}
             {!iconOnly && (
@@ -101,6 +111,7 @@ export function SegmentedControl<T extends string>({
                   size === 'sm' ? 'text-xs' : 'text-sm',
                   active ? (tone === 'accent' ? 'text-primary' : 'text-foreground') : 'text-muted-foreground'
                 )}
+                style={isSketch && active ? SKETCH_PICKED_TEXT : undefined}
               >
                 {opt.label}
               </Text>

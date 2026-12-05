@@ -99,8 +99,10 @@ const MOTION_EASE = { out: "cubic-bezier(0.16, 1, 0.3, 1)", in: "ease-in" };
 // otherwise a bare `<Text>`/`font-sans` render (packages/ui's Text
 // primitive defaults to `font-sans`) diverges in weight from the same text
 // stepped via `text-body`/`text-data-fragment`.
+// `heading` reads the per-theme `--font-heading` var (theme-vars.ts):
+// Bricolage, or Shantell Sans under Marker sketch.
 const FONT_FAMILY = {
-  heading: "BricolageGrotesque_600SemiBold",
+  heading: "var(--font-heading)",
   sans: "Geist_600SemiBold",
   mono: "GeistMono_600SemiBold",
 };

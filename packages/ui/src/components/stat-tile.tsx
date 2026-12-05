@@ -6,6 +6,8 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { cn } from '../lib/cn';
 import { Text } from './text';
+import { SKETCH_MONEY_FACE, useSketchSmall } from '../theme/sketch';
+import { isMoneyText } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
@@ -28,12 +30,13 @@ export function StatTile({
   /** A spark or meter under the caption. */
   children?: React.ReactNode;
 }) {
+  const sketch = useSketchSmall();
   return (
-    <View className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)}>
+    <View className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)} style={sketch}>
       <Text numberOfLines={1} className="text-xs text-muted-foreground">
         {label}
       </Text>
-      <Text numberOfLines={1} className={cn('font-heading text-xl font-semibold', tone === 'up' ? 'text-warning' : tone === 'down' ? 'text-success' : 'text-foreground')} style={TABULAR}>
+      <Text numberOfLines={1} className={cn('font-heading text-xl font-semibold', tone === 'up' ? 'text-warning' : tone === 'down' ? 'text-success' : 'text-foreground')} style={sketch && isMoneyText(value) ? [TABULAR, SKETCH_MONEY_FACE] : TABULAR}>
         {value}
       </Text>
       {sub ? (

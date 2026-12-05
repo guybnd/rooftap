@@ -138,6 +138,7 @@ export function TabGlide({ target, hue }: { target: TabGlideTarget | null; hue: 
 
   return (
     <svg
+      data-slot="tab-glide"
       aria-hidden
       data-hue={hue}
       className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"

@@ -1,5 +1,6 @@
 // Hearth v2: what a person picks in Appearance settings is a *preference*,
-// not a theme id: a theme family (Ember, Sorbet, Lavender, E-Ink) plus a
+// not a theme id: a theme family (Ember, Sorbet, Lavender, E-Ink, Marker
+// sketch) plus a
 // mode, Light, Dark or Auto. Auto follows the device's light/dark setting.
 // The mode applies to whichever family is picked; a family with one variant
 // (E-Ink) wears it in every mode. Both apps resolve through here so web and
@@ -8,7 +9,7 @@ import { THEME_IDS, type ThemeId } from './theme-colors';
 
 export type ColorScheme = 'light' | 'dark';
 
-export type ThemeFamilyId = 'ember' | 'sorbet' | 'lavender' | 'e-ink';
+export type ThemeFamilyId = 'ember' | 'sorbet' | 'lavender' | 'e-ink' | 'marker';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
@@ -26,6 +27,7 @@ export const THEME_FAMILIES: readonly ThemeFamily[] = [
   { id: 'sorbet', variants: { light: 'sorbet-day', dark: 'sorbet-night' } },
   { id: 'lavender', variants: { light: 'lavender-day', dark: 'lavender-night' } },
   { id: 'e-ink', variants: { light: 'e-ink', dark: 'e-ink' } },
+  { id: 'marker', variants: { light: 'marker-day', dark: 'marker-night' } },
 ];
 
 export const THEME_MODES: readonly ThemeMode[] = ['auto', 'light', 'dark'];
@@ -46,7 +48,7 @@ export const SYSTEM_THEME_IDS: Record<ColorScheme, ThemeId> = {
 export const THEME_PREFERENCE_STORAGE_KEY = 'homeup-theme-pref';
 
 /** Themes whose ground is light (dark status-bar icons, no `.dark` class on web). */
-export const LIGHT_THEME_IDS: readonly ThemeId[] = ['ember-day', 'e-ink', 'sorbet-day', 'lavender-day'];
+export const LIGHT_THEME_IDS: readonly ThemeId[] = ['ember-day', 'e-ink', 'sorbet-day', 'lavender-day', 'marker-day'];
 
 /**
  * Themes for e-paper screens: flat (no glow, shadow or blur), greyscale
@@ -54,6 +56,14 @@ export const LIGHT_THEME_IDS: readonly ThemeId[] = ['ember-day', 'e-ink', 'sorbe
  * Both apps gate on isStillTheme rather than naming the id.
  */
 export const STILL_THEME_IDS: readonly ThemeId[] = ['e-ink'];
+
+/**
+ * Hand-drawn themes (Marker sketch): ink outlines, hard offset drops in the
+ * section hue instead of soft shadows, Shantell Sans headings and hero
+ * number, and no section glow. Both apps gate on isSketchTheme rather than
+ * naming the id (Hearth section 10.4).
+ */
+export const SKETCH_THEME_IDS: readonly ThemeId[] = ['marker-day', 'marker-night'];
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === 'string' && (THEME_IDS as readonly string[]).includes(value);
@@ -126,4 +136,8 @@ export function isLightTheme(themeId: ThemeId): boolean {
 
 export function isStillTheme(themeId: ThemeId): boolean {
   return STILL_THEME_IDS.includes(themeId);
+}
+
+export function isSketchTheme(themeId: ThemeId): boolean {
+  return SKETCH_THEME_IDS.includes(themeId);
 }

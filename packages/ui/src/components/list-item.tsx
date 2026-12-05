@@ -22,6 +22,7 @@ import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { useSketchBox } from '../theme/sketch';
 import { Pill } from './pill';
 import { ArriveView } from './arrive';
 
@@ -77,21 +78,29 @@ export interface ListGroupProps extends ViewProps {
  * elevation token `Card` uses, since ListGroup is the "single bordered
  * surface" the design language treats interchangeably with a card (H4).
  */
+const NIGHT_SKETCH_DIVIDER = { backgroundColor: 'rgba(255, 255, 255, 0.22)' };
+
 function ListGroup({ className, style, children, bordered = true, ...props }: ListGroupProps) {
   const items = React.Children.toArray(children);
   const material = useThemeMaterial();
+  // Marker sketch: an ink outline and a block in the rows' section hue; at
+  // night the dividers go faint white on the plum card.
+  const sketch = useSketchBox();
+  const nightSketch = material.sketch && material.statusBarStyle === 'light';
   return (
     <ArriveView
       className={cn(bordered && 'overflow-hidden rounded-3xl border border-border/60 bg-card', className)}
-      style={bordered ? [{ boxShadow: material.cardShadow }, style] : style}
+      style={bordered ? [{ boxShadow: material.cardShadow }, sketch.style, style] : style}
       {...props}
     >
-      {items.map((child, index) => (
-        <React.Fragment key={index}>
-          {index > 0 && <View className="h-px bg-border" />}
-          {child}
-        </React.Fragment>
-      ))}
+      <sketch.Group>
+        {items.map((child, index) => (
+          <React.Fragment key={index}>
+            {index > 0 && <View className="h-px bg-border" style={nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
+            {child}
+          </React.Fragment>
+        ))}
+      </sketch.Group>
     </ArriveView>
   );
 }

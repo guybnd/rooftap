@@ -683,6 +683,7 @@ export function SectionTabBar({
     <>
       <nav
         aria-label="Sections"
+        data-slot="tab-bar"
         className="md:hidden relative z-30 shrink-0 border-t border-border/60 bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       >
         <div ref={barRef} className="relative flex items-stretch">

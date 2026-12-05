@@ -6,7 +6,7 @@ import "./globals.css";
 // run on every route, including ~offline and share-target — import for its
 // side effect only, here, not per-route.
 import "@/lib/legend/environment";
-import { Geist, Geist_Mono, Bricolage_Grotesque, Fraunces, Fredoka } from "next/font/google";
+import { Geist, Geist_Mono, Bricolage_Grotesque, Fraunces, Fredoka, Shantell_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_THEME_PREFERENCE,
@@ -51,6 +51,16 @@ const fraunces = Fraunces({
   subsets: ["latin"],
   weight: "700",
   variable: "--font-hero-lavender",
+  display: "swap",
+  preload: false,
+});
+
+// Marker sketch's lettering (headings, labels, hero number), fetched only
+// under a Marker sketch theme (globals.css `[data-theme^="marker"]`).
+const shantell = Shantell_Sans({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  variable: "--font-marker",
   display: "swap",
   preload: false,
 });
@@ -111,7 +121,8 @@ export default function RootLayout({
         geistMono.variable,
         bricolage.variable,
         fredoka.variable,
-        fraunces.variable
+        fraunces.variable,
+        shantell.variable
       )}
       suppressHydrationWarning
     >

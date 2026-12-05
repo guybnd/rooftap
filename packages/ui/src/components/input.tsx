@@ -3,8 +3,9 @@
 // classes become a `focus:` NativeWind variant instead of `focus-visible:`
 // (RN has no hover/focus-visible distinction).
 import * as React from 'react';
-import { TextInput, type TextInputProps } from 'react-native';
+import { TextInput, type TextInputProps, type TextStyle } from 'react-native';
 import { cn } from '../lib/cn';
+import { useSketchControl } from '../theme/sketch';
 
 export interface InputProps extends TextInputProps {
   className?: string;
@@ -13,7 +14,9 @@ export interface InputProps extends TextInputProps {
   ref?: React.Ref<TextInput>;
 }
 
-function Input({ className, ref, ...props }: InputProps) {
+function Input({ className, ref, style, ...props }: InputProps) {
+  // Marker sketch: an outlined field on the quiet surface, no drop.
+  const sketch = useSketchControl(false, false) as TextStyle | undefined;
   return (
     <TextInput
       ref={ref}
@@ -23,6 +26,7 @@ function Input({ className, ref, ...props }: InputProps) {
         'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-body text-foreground placeholder:text-muted-foreground focus:border-ring disabled:opacity-50',
         className
       )}
+      style={sketch ? [sketch, style] : style}
       {...props}
     />
   );

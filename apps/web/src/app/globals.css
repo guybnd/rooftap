@@ -453,6 +453,103 @@
     --card-shadow: none;
   }
 
+  /* ========================================================================
+     Marker sketch (Dec 2026, Hearth section 10.4): hand-drawn boxes in ink,
+     hard offset drops in each card's section hue, Shantell Sans headings
+     and hero number, no glow. Day is cream paper and plum ink; night is
+     "Punchy dark": a near-black desk, plum lists, white text, no grey.
+     The look itself (outlines, drops, wobbly radii) is the
+     `[data-theme^="marker"]` block after the base layer. Mirrors core's
+     THEME_TOKENS["marker-day"] / ["marker-night"].
+     ======================================================================== */
+  [data-theme="marker-day"] {
+    --background: oklch(0.977 0.007 286);
+    --foreground: oklch(0.27 0.033 308.4);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.27 0.033 308.4);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.27 0.033 308.4);
+    --primary: oklch(0.655 0.195 32.2);
+    --primary-foreground: oklch(1 0 0);
+    --secondary: oklch(0.948 0.013 292);
+    --secondary-foreground: oklch(0.27 0.033 308.4);
+    --muted: oklch(0.948 0.013 292);
+    --muted-foreground: oklch(0.408 0.031 302.8);
+    --accent: oklch(0.948 0.013 292);
+    --accent-foreground: oklch(0.27 0.033 308.4);
+    --destructive: oklch(0.572 0.197 15.9);
+    --success: oklch(0.553 0.118 160.1);
+    --success-foreground: oklch(1 0 0);
+    --warning: oklch(0.551 0.125 63.9);
+    --warning-foreground: oklch(1 0 0);
+    --border: oklch(0.27 0.033 308.4);
+    --input: oklch(1 0 0);
+    --ring: oklch(0.655 0.195 32.2);
+    --axis: oklch(0.655 0.195 32.2);
+    --sidebar: oklch(1 0 0);
+    --sidebar-foreground: oklch(0.27 0.033 308.4);
+    --sidebar-primary: oklch(0.655 0.195 32.2);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.948 0.013 292);
+    --sidebar-accent-foreground: oklch(0.27 0.033 308.4);
+    --sidebar-border: oklch(0.27 0.033 308.4);
+    --sidebar-ring: oklch(0.655 0.195 32.2);
+    --radius: 1.25rem;
+    --noise-opacity: 0;
+    --noise-blend: multiply;
+    --texture-opacity: 0;
+    --body-texture: none;
+    --glass-bg: oklch(1 0 0 / 1);
+    --glass-border: oklch(0.27 0.033 308.4 / 1);
+    --glass-highlight: oklch(1 0 0 / 0);
+    --glass-shadow: oklch(0 0 0 / 0);
+    --card-shadow: 3px 4px 0 0 oklch(0.27 0.033 308.4);
+  }
+
+  [data-theme="marker-night"] {
+    --background: oklch(0.189 0.021 307.2);
+    --foreground: oklch(1 0 0);
+    --card: oklch(0.302 0.073 317.5);
+    --card-foreground: oklch(1 0 0);
+    --popover: oklch(0.274 0.057 295.8);
+    --popover-foreground: oklch(1 0 0);
+    --primary: oklch(0.705 0.188 33.7);
+    --primary-foreground: oklch(0.189 0.021 307.2);
+    --secondary: oklch(0.274 0.042 304.6);
+    --secondary-foreground: oklch(1 0 0);
+    --muted: oklch(0.274 0.042 304.6);
+    --muted-foreground: oklch(0.91 0.035 303.8);
+    --accent: oklch(0.274 0.042 304.6);
+    --accent-foreground: oklch(1 0 0);
+    --destructive: oklch(0.716 0.181 13.8);
+    --success: oklch(0.771 0.153 156.2);
+    --success-foreground: oklch(0.257 0.046 156.7);
+    --warning: oklch(0.88 0.155 90.1);
+    --warning-foreground: oklch(0.189 0.021 307.2);
+    --border: oklch(0.14 0.021 305.1);
+    --input: oklch(0.234 0.033 302.8);
+    --ring: oklch(0.705 0.188 33.7);
+    --axis: oklch(0.705 0.188 33.7);
+    --sidebar: oklch(0.274 0.042 304.6);
+    --sidebar-foreground: oklch(1 0 0);
+    --sidebar-primary: oklch(0.705 0.188 33.7);
+    --sidebar-primary-foreground: oklch(0.189 0.021 307.2);
+    --sidebar-accent: oklch(0.302 0.073 317.5);
+    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-border: oklch(0.14 0.021 305.1);
+    --sidebar-ring: oklch(0.705 0.188 33.7);
+    --radius: 1.25rem;
+    --noise-opacity: 0;
+    --noise-blend: overlay;
+    --texture-opacity: 0;
+    --body-texture: none;
+    --glass-bg: oklch(0.274 0.042 304.6 / 1);
+    --glass-border: oklch(0.14 0.021 305.1 / 1);
+    --glass-highlight: oklch(1 0 0 / 0);
+    --glass-shadow: oklch(0 0 0 / 0);
+    --card-shadow: 3px 4px 0 0 oklch(0.14 0.021 305.1);
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
@@ -587,6 +684,181 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
+/* ==========================================================================
+   Marker sketch (Hearth section 10.4, Guy's sign-off Dec 5 2026). Everything
+   looks drawn on paper with a marker: ink outlines (2.5px), hand-drawn boxes
+   in four uneven shapes, hard offset drops with no blur that collapse when
+   pressed, Shantell Sans for headings, labels and the hero number (rows and
+   body text keep Geist), and no glow or grain. A card's offset block wears
+   its rows' section hue (--mk-block, from lib/section-hue-css.ts); a card
+   that mixes sections gets plain ink, and one with no tile the page's hue.
+   Money figures keep the heading face and no highlighter. The roof button
+   stays round. These rules key on the shared components' data-slot and on
+   the Tailwind tokens every card already wears, so no screen needs a
+   theme check. Unlayered, so they win over the utilities without !important.
+   ========================================================================== */
+[data-theme^="marker"] {
+  --mk-ink: oklch(0.27 0.033 308.4);
+  --mk-w: 2.5px;
+  --mk-hi: #ffd24a;
+  --mk-pop: #ffd24a;
+  --mk-pop-ink: #2b2233;
+  --mk-surface: var(--card);
+  --mk-font: var(--font-marker), var(--font-heading);
+  --mk-r1: 24px 14px 28px 12px / 14px 26px 12px 24px;
+  --mk-r2: 12px 26px 14px 24px / 26px 12px 24px 14px;
+  --mk-r3: 30px 10px 18px 14px / 12px 20px 14px 28px;
+  --mk-r4: 14px 22px 30px 10px / 24px 12px 16px 26px;
+  --mk-rs: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  --mk-rs2: 14px 225px 14px 255px / 255px 14px 225px 14px;
+  --mk-rb: 18px 12px 20px 10px / 12px 20px 10px 18px;
+}
+[data-theme="marker-night"] {
+  --mk-ink: oklch(0.14 0.021 305.1);
+  --mk-hi: #ff6a4a;
+  --mk-pop-ink: #16111b;
+  --mk-surface: var(--muted);
+}
+[data-theme^="marker"] .section-glow,
+[data-theme^="marker"] .noise-overlay::after {
+  display: none;
+}
+
+/* Cards and lists: the big boxes, each with a colour block behind it. */
+[data-theme^="marker"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) {
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: var(--mk-r1);
+  box-shadow: 6px 7px 0 0 var(--mk-block, var(--mk-page-block, #ffc93d));
+}
+[data-theme^="marker"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]):nth-child(4n + 2) { border-radius: var(--mk-r2); }
+[data-theme^="marker"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]):nth-child(4n + 3) { border-radius: var(--mk-r3); }
+[data-theme^="marker"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]):nth-child(4n + 4) { border-radius: var(--mk-r4); }
+/* Night: a small one-section card is filled with its hue, big lists and
+   mixed cards stay plum (--card); dividers inside go faint white. */
+[data-theme="marker-night"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) {
+  background-color: var(--mk-fill, var(--card));
+}
+[data-theme="marker-night"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
+  border-color: oklch(1 0 0 / 0.22);
+}
+[data-theme="marker-night"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]) {
+  background-color: oklch(0 0 0 / 0.22);
+}
+
+/* Small boxes (tiles, chips, panels): ink outline and a small ink drop. */
+[data-theme^="marker"] [class~="bg-card"]:is([class~="rounded-2xl"], [class~="rounded-xl"]) {
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: var(--mk-rb);
+  box-shadow: 3px 4px 0 0 var(--mk-ink);
+}
+
+/* Quiet buttons, fields and selects: outlined, a wobbly pill, a drop that
+   collapses on press. */
+[data-theme^="marker"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select, [data-slot="segmented"]) {
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: var(--mk-rs);
+  background-color: var(--mk-surface);
+  box-shadow: 3px 4px 0 0 var(--mk-ink);
+}
+[data-theme^="marker"] button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]):nth-of-type(even) {
+  border-radius: var(--mk-rs2);
+}
+[data-theme^="marker"] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"]) {
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: var(--mk-rs);
+  background-color: var(--mk-surface);
+}
+[data-theme^="marker"] :is(button, a):is([class~="bg-primary"], [data-slot="button"]:not([class~="bg-transparent"])) {
+  transition: transform var(--motion-fast) var(--motion-ease-out), box-shadow var(--motion-fast) var(--motion-ease-out);
+}
+[data-theme^="marker"] :is(button, a)[class~="bg-primary"] {
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: var(--mk-rs);
+  box-shadow: 0 4px 0 0 var(--mk-ink);
+  font-weight: 700;
+}
+[data-theme^="marker"] button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]):active:not(:disabled) {
+  transform: translate(3px, 4px);
+  box-shadow: 0 0 0 0 var(--mk-ink);
+}
+[data-theme^="marker"] :is(button, a)[class~="bg-primary"]:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 var(--mk-ink);
+}
+/* The roof (capture) button keeps its circle. */
+[data-theme^="marker"] button[aria-label^="Add (hold"] {
+  border-radius: 9999px;
+}
+/* Segmented controls: one outlined box, the picked segment a yellow pill. */
+[data-theme^="marker"] [data-slot="segmented"] button {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: var(--mk-rs);
+}
+[data-theme^="marker"] [data-slot="segmented"] button[aria-checked="true"] {
+  background: var(--mk-pop);
+  color: var(--mk-pop-ink);
+  --tw-ring-shadow: 0 0 #0000;
+}
+[data-theme^="marker"] :is(input[type="checkbox"], [role="checkbox"]) {
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: 6px 9px 5px 10px;
+}
+
+/* Section tiles: outlined in ink and set a little crooked. */
+[data-theme^="marker"] .hue-tile {
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: 14px 40px 12px 38px / 40px 12px 38px 14px;
+  box-shadow: 0 2px 0 0 var(--mk-ink);
+  transform: rotate(-3deg);
+}
+
+/* Phone tab bar floats as one outlined box; the desktop top bar gets an ink rule. */
+[data-theme^="marker"] [data-slot="tab-bar"] {
+  margin: 0 10px 10px;
+  border: var(--mk-w) solid var(--mk-ink);
+  border-radius: 255px 20px 225px 20px / 20px 225px 20px 255px;
+  background-color: var(--mk-surface);
+  box-shadow: 5px 6px 0 0 var(--mk-ink);
+  backdrop-filter: none;
+}
+[data-theme^="marker"] [data-slot="tab-bar"] [data-slot="tab-glide"] {
+  display: none;
+}
+[data-theme^="marker"] header.desk-top {
+  border-bottom: var(--mk-w) solid var(--mk-ink);
+  background-color: var(--mk-surface);
+  backdrop-filter: none;
+}
+
+/* Lettering: Shantell Sans on the hero number (with a highlighter stroke
+   behind its lower half), headings and the small uppercase labels. Money
+   keeps the heading face, unhighlighted (data-money, or a tabular heading). */
+[data-theme^="marker"] :is(.text-hero, .text-hero-section) {
+  font-family: var(--mk-font);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(transparent 58%, var(--mk-hi) 58% 90%, transparent 90%);
+}
+[data-theme^="marker"] :is(h1, h2, h3, [class~="font-heading"]):not([class~="tabular-nums"], [data-money], .text-hero, .text-hero-section, [aria-expanded] *) {
+  font-family: var(--mk-font);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+[data-theme^="marker"] [class~="uppercase"][class*="tracking"] {
+  font-family: var(--mk-font);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--foreground);
+}
+[data-theme^="marker"] :is(.text-hero, .text-hero-section)[data-money],
+[data-theme^="marker"] [class~="font-heading"][class~="tabular-nums"]:not(.text-hero, .text-hero-section) {
+  font-family: var(--font-heading);
+  background: none;
+  letter-spacing: -0.02em;
+}
+
 [data-theme="e-ink"] .cat-idx-0, [data-theme="e-ink"] .cat-idx-1, [data-theme="e-ink"] .cat-idx-2,
 [data-theme="e-ink"] .cat-idx-3, [data-theme="e-ink"] .cat-idx-4, [data-theme="e-ink"] .cat-idx-5,
 [data-theme="e-ink"] .cat-idx-6, [data-theme="e-ink"] .cat-idx-7, [data-theme="e-ink"] .cat-idx-8,

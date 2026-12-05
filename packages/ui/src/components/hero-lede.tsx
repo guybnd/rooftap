@@ -5,9 +5,10 @@
 import * as React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { HERO_ROLL_MS, MOTION_DURATIONS_MS, heroRollDirection, meterSegments } from '@homeup/core';
+import { HERO_ROLL_MS, MOTION_DURATIONS_MS, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
 import { cn } from '../lib/cn';
-import { useStillMotion } from '../theme/theme-provider';
+import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { SKETCH_MONEY_FACE } from '../theme/sketch';
 import { ArriveView } from './arrive';
 
 const SWIFT_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -111,9 +112,16 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
   }, [value]);
   const inStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - roll.value) * dir.value * h.value }] }));
   const outStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -roll.value * dir.value * h.value }] }));
-  const text = { fontVariant: ['tabular-nums' as const] };
+  const material = useThemeMaterial();
+  // Marker sketch: a highlighter stroke behind the number's lower half;
+  // money keeps the straight heading face and no stroke (Hearth 10.4).
+  const money = material.sketch && isMoneyText(shown);
+  const text = money ? [{ fontVariant: ['tabular-nums' as const] }, SKETCH_MONEY_FACE] : { fontVariant: ['tabular-nums' as const] };
   return (
     <View style={leaving ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      {material.sketch && !money && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: -2, right: -2, top: '58%', bottom: '10%', backgroundColor: material.sketchHighlight }} />
+      )}
       <Animated.Text accessibilityRole="header" className={className} style={[text, inStyle]}>
         {shown}
       </Animated.Text>

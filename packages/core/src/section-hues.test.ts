@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sections, profileSection } from "./sections";
-import { GLOW_AURA, HUE_SET_IDS, HUE_SETS, INK_HUE_SWATCH, SECTION_GLOW_OPACITY, SECTION_HUE_BY_SECTION, SECTION_HUE_IDS, SECTION_HUES, customHueSwatch, hueSchemeTone, hueSwatch, isCustomHue, sectionHue, sectionHueSwatch } from "./section-hues";
+import { GLOW_AURA, HUE_SET_IDS, HUE_SETS, INK_HUE_SWATCH, SECTION_GLOW_OPACITY, SECTION_HUE_BY_SECTION, SECTION_HUE_IDS, SECTION_HUES, customHueSwatch, hueSchemeTone, hueSwatch, isCustomHue, sectionHue, sectionHueSwatch, sketchNightFill } from "./section-hues";
 
 const HEX = /^#[0-9A-F]{6}$/;
 
@@ -81,4 +81,10 @@ describe("section hues", () => {
     expect(hueSchemeTone("ink")).toBe("ink");
     expect(hueSchemeTone("dark")).toBe("dark");
   });
+
+  it("gives every hue a deep Marker sketch night fill", () => {
+    for (const hue of SECTION_HUE_IDS) expect(sketchNightFill(hue), hue).toMatch(HEX);
+    expect(sketchNightFill("#3366ff")).toMatch(HEX);
+  });
 });
+

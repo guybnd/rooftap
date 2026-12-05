@@ -34,6 +34,12 @@ export const themes: ThemeMeta[] = [
     accent: ["#7B57C8", "#CAACFF"],
   },
   {
+    id: "marker",
+    name: "Marker sketch",
+    description: "Drawn in ink on paper, coloured in with markers",
+    accent: ["#FFD24A", "#3D2146"],
+  },
+  {
     id: "e-ink",
     name: "E-Ink",
     description: "Flat greys and no motion, for e-paper screens",

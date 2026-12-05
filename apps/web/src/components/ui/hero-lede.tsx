@@ -9,7 +9,7 @@
 // `trailing` (the screen's head actions) sits on the right of the same row,
 // in either layout.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HERO_ROLL_MS, MOTION_EASE, heroRollDirection, meterSegments } from "@homeup/core";
+import { HERO_ROLL_MS, MOTION_EASE, heroRollDirection, isMoneyText, meterSegments } from "@homeup/core";
 import { prefersStillMotion } from "@/lib/still-motion";
 import { cn } from "@/lib/utils";
 
@@ -118,7 +118,7 @@ function HeroValue({ value, className }: { value: ReactNode; className: string }
     };
   }, [leaving]);
   return (
-    <span className={cn("relative inline-block tabular-nums", leaving && "overflow-hidden", className)}>
+    <span data-money={isMoneyText(shown) ? "" : undefined} className={cn("relative inline-block tabular-nums", leaving && "overflow-hidden", className)}>
       <span ref={inRef} className="inline-block">
         {shown}
       </span>

@@ -12,14 +12,17 @@ import * as React from 'react';
 import { Text, View, type TextProps, type ViewProps } from 'react-native';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { useSketchBox } from '../theme/sketch';
 import { ArriveView } from './arrive';
 
 export interface CardProps extends ViewProps {
   size?: 'default' | 'sm';
 }
 
-function Card({ className, size = 'default', style, ...props }: CardProps) {
+function Card({ className, size = 'default', style, children, ...props }: CardProps) {
   const material = useThemeMaterial();
+  // Marker sketch: an ink outline and a colour block (theme/sketch.tsx).
+  const sketch = useSketchBox();
   return (
     <ArriveView
       className={cn(
@@ -27,9 +30,11 @@ function Card({ className, size = 'default', style, ...props }: CardProps) {
         size === 'sm' && 'gap-3 py-3',
         className
       )}
-      style={[{ boxShadow: material.cardShadow }, style]}
+      style={[{ boxShadow: material.cardShadow }, sketch.style, style]}
       {...props}
-    />
+    >
+      <sketch.Group>{children}</sketch.Group>
+    </ArriveView>
   );
 }
 

@@ -387,6 +387,45 @@ export function customHueSwatch(hex: CustomHue, scheme: ColorScheme | HueSetId):
   return { tile: shade(tones.tile), glyph: shade(tones.glyph), glow: shade(tones.glow) };
 }
 
+/**
+ * Marker sketch night ("Punchy dark", Hearth section 10.4): the deep fill a
+ * small one-section card wears, with the hue's bright glow as the block
+ * behind it. Big lists and cards that mix sections stay quiet plum
+ * (SKETCH_NIGHT_QUIET_FILL). Hand-picked so no section reads washed out:
+ * a mix of the glow into the dark ground looked grey on the pale hues.
+ */
+/** No browns: yellow fills plum (its block stays yellow); orange, coral and olive are kept vivid so they never go muddy. */
+export const SKETCH_NIGHT_FILL: Record<NamedHue, string> = {
+  coral: '#B0213F',
+  lilac: '#3F2F86',
+  mint: '#0D5C48',
+  sun: '#3D2146',
+  sky: '#1C4A8A',
+  peach: '#C2410C',
+  rose: '#7D2150',
+  teal: '#0D5458',
+  lime: '#2E6A12',
+  orchid: '#5F2273',
+  fern: '#22541A',
+  olive: '#2F6B1F',
+  indigo: '#2A3488',
+  cherry: '#9F1239',
+  slate: '#363D4D',
+};
+
+/** Marker sketch night: big lists and mixed cards. Plum, Guy's pick over indigo ("a bit loud"), near-black and navy. */
+export const SKETCH_NIGHT_QUIET_FILL = '#3D2146';
+
+/** A hue's Marker sketch night card fill; a module's own colour gets its angle at the curated fills' depth. */
+export function sketchNightFill(hue: SectionHue): string {
+  if (!isCustomHue(hue)) return SKETCH_NIGHT_FILL[hue];
+  const base = toOklch(hue);
+  // Dark yellows and oranges read as brown ("no ugly browns", Guy): those fill plum and keep their colour in the block.
+  if (base && (base.c ?? 0) > 0.04 && (base.h ?? 0) >= 45 && (base.h ?? 0) <= 115) return SKETCH_NIGHT_QUIET_FILL;
+  const scale = Math.min(1, (base?.c ?? 0) / 0.12);
+  return (formatHex(clampChroma({ mode: 'oklch', l: 0.36, c: 0.1 * scale, h: base?.h ?? 0 }, 'oklch')) ?? hue).toUpperCase();
+}
+
 /** Every custom colour a module manifest picks, for surfaces that list the hues up front (the web's hue CSS). */
 export function customSectionHues(): CustomHue[] {
   return [...new Set(Object.values(SECTION_HUE_BY_SECTION).filter(isCustomHue))];

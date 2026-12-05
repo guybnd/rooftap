@@ -260,6 +260,29 @@ Two pastel pairs, picked by Guy on 2026-10-22 from the pastel theme proposals. T
 - **Hero face (T1 deviation, signed off with the pick).** Only the Hero steps change face: Fredoka 700 for Sorbet, Fraunces 700 for Lavender. Web: `[data-theme^=...] .text-hero`. Native: the per-theme `--font-hero` var (`theme-vars.ts`), read by the `.text-hero*` utilities in the Tailwind preset. Display, Title and Body stay Bricolage and Geist.
 - **Sorbet's accent.** Mango is light, so `--primary-foreground` is dark ink. As text (link verbs) it is softer than coral; keep link verbs short and next to what they act on.
 
+### 10.4 Marker sketch
+
+A hand-drawn pair: everything looks drawn in ink on paper and coloured in with markers. Guy approved it on 2026-12-05 ("ok this is pretty good lets build") from the tactile redesign pick page, with the reviewer rules below. It ships beside Ember. Ember stays the default. Theme ids `marker-day` and `marker-night`. Core `isSketchTheme()` gates it, so no screen names the id.
+
+This pair breaks several rules on purpose. The sign-off covers each break:
+
+- **No glow and no grain (breaks 13.1 and the glow half of H2).** The card blocks carry the section hue instead.
+- **Ink outlines on every box (breaks H4 "one soft border level").** Cards, buttons, fields, chips, tiles and the tab bar get a 2.5px ink outline. Rows inside a card keep hairline dividers.
+- **Hard drops, no blur (breaks the soft `--card-shadow`).** A quiet button, field or chip drops 3px by 4px in ink. A primary button drops 4px straight down. Both collapse to nothing on press.
+- **Colour blocks in the section hue (extends H2).** A big card drops a 6px by 7px block in the glow of the section its rows' tiles wear. A card whose tiles mix sections drops plain ink. A card with no tile wears the page's section. Never random.
+- **About four box shapes.** Boxes use uneven radii, cycled by position, so no two neighbours match. The roof (capture) button stays round.
+- **Lettering (T1 deviation).** Shantell Sans 800 for the Hero number, with a highlighter stroke behind its lower half. Shantell Sans 700 for headings and the small uppercase labels. Rows, meta and body text keep Geist. Money figures keep Bricolage and get no highlighter (`data-money`, or a tabular heading).
+- **Tiles.** Leading tiles get an ink outline and sit rotated about -3 degrees.
+- **Night is "Punchy dark".** A near-black ground (`#16111b`), white text and pale lilac secondary text. Night has no grey text and no light outlines (Guy: "worst offender is the grey text fonts and maybe the white box outlines"). Outlines and drops are near-black. Big lists and mixed cards are quiet plum (`#3d2146`). A small one-section card is filled deep in its hue (`SKETCH_NIGHT_FILL`) with the bright hue as its block. The highlighter turns coral.
+
+**No browns, no tan (Guy, 2026-12-05: "no ugly browns anywhere that reads old like a smoked in old house").** The day ground is a cool paper white, never cream. Tiles stay their bright day sticker at night. A yellow card fills plum at night and keeps its yellow block, because dark yellow reads as brown. Orange, coral and olive fills stay vivid.
+
+Do not bring back Permanent Marker capitals or a highlighter on small labels. Guy rejected both as hard to read. Do not invert the ink for dark mode either: light outlines on a dark ground read as a wireframe.
+
+Web: the `[data-theme^="marker"]` block in `globals.css` keys on the shared components' `data-slot` and on the classes every card wears. The per-card hue rules come from `lib/section-hue-css.ts`.
+
+Phone: `packages/ui/src/theme/sketch.tsx` gives the shared components their sketch style (`useSketchBox`, `useSketchSmall`, `useSketchControl`). Each `LeadingTile` registers its hue with the nearest box, so the box knows its block colour. `Card`, `ListGroup`, `NowCard`, `StatTile`, `Button`, `Input`, `SegmentedControl`, `SectionSearchBar`, `HeroLede` and the tab bar use it. A screen's own hand-made box stays plain until it moves onto a shared component. `font-heading` reads the per-theme `--font-heading` var, so headings switch face with no screen change.
+
 ## 11. Layout and component conventions
 
 - **Page padding:** `p-4 sm:p-8`. **Content widths:** `max-w-7xl` dashboard, `max-w-3xl` forms/settings, `max-w-2xl` detail views.

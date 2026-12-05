@@ -31,7 +31,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MoreHorizontal } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, cn, haptics, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { SKETCH_LINE, Text, cn, haptics, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   assignTabSlot,
@@ -141,6 +141,7 @@ function TabFace({
 type Slot = Pick<LayoutRectangle, 'x' | 'y' | 'width' | 'height'>;
 
 export function PrimaryTabBar() {
+  const tabBarMaterial = useThemeMaterial();
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [slotPick, setSlotPick] = React.useState<Section | null>(null);
   const openRoute = useOpenRoute();
@@ -301,13 +302,31 @@ export function PrimaryTabBar() {
     );
   };
 
+  // Marker sketch (Hearth 10.4): the bar floats as one outlined box with an
+  // ink drop, and the gliding pebble steps aside.
+  const sketch = tabBarMaterial.sketch;
   return (
     <>
       <View
         className="relative z-30 shrink-0 flex-row items-stretch border-t border-border/60 bg-background/95"
-        style={{ paddingBottom: insets.bottom }}
+        style={
+          sketch
+            ? {
+                marginHorizontal: 10,
+                marginBottom: insets.bottom + 8,
+                borderWidth: SKETCH_LINE,
+                borderColor: tabBarMaterial.ink,
+                backgroundColor: tabBarMaterial.sketchSurface,
+                borderTopLeftRadius: 22,
+                borderTopRightRadius: 14,
+                borderBottomRightRadius: 24,
+                borderBottomLeftRadius: 12,
+                boxShadow: `5px 6px 0px 0px ${tabBarMaterial.ink}`,
+              }
+            : { paddingBottom: insets.bottom }
+        }
       >
-        <TabGlide target={glideTarget} color={glideHue} />
+        {!sketch && <TabGlide target={glideTarget} color={glideHue} />}
         <View
           className="flex-1 flex-row justify-around"
           onLayout={(e) => recordSlot('group:left', e.nativeEvent.layout)}

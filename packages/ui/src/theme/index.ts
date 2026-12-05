@@ -1,3 +1,4 @@
 export { resolveOklchToRgba, resolveOklchToRgbTriplet, resolveBoxShadowOklch } from './resolve-color';
 export { themeMaterial, themeVars, type ResolvedThemeMaterial, type ThemeVars } from './theme-vars';
+export { SKETCH_LINE, SKETCH_PILL_CORNERS, SKETCH_SMALL_CORNERS, sketchCorners, useRegisterSketchHue, useSketchBox, useSketchControl, useSketchSmall, useSketchHeading, SKETCH_HEADING_FACE, SKETCH_MONEY_FACE } from './sketch';
 export { ThemeProvider, DEFAULT_THEME_ID, useThemeMaterial, useStillMotion, type ThemeProviderProps } from './theme-provider';

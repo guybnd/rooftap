@@ -20,6 +20,7 @@ export const themeMeta: ThemeMeta[] = [
   { id: 'ember', name: 'Ember', description: 'Warm paper and ink, one coral accent', accent: ['#C8462A', '#FF7A5C'] },
   { id: 'sorbet', name: 'Sorbet', description: 'Gummy pastels and a mango accent', accent: ['#F28A2E', '#FFA33E'] },
   { id: 'lavender', name: 'Lavender', description: 'Lilac mist and plum dusk, a violet accent', accent: ['#7B57C8', '#CAACFF'] },
+  { id: 'marker', name: 'Marker sketch', description: 'Drawn in ink on paper, coloured in with markers', accent: ['#FFD24A', '#3D2146'] },
   { id: 'e-ink', name: 'E-Ink', description: 'Flat greys and no motion, for e-paper screens', accent: '#1A1A1A' },
 ];
 

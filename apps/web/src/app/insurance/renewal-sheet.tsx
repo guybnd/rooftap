@@ -80,7 +80,7 @@ export function RenewalSheet({
             <p className="text-sm text-muted-foreground">{policy.title} renewal{policy.provider ? ` with ${policy.provider}` : ''}</p>
             {policy.renewal_premium_cents != null ? (
               <>
-                <p className="font-heading text-hero-section tabular-nums">{policyMoney(policy, api.home, policy.renewal_premium_cents)}</p>
+                <p data-money="" className="font-heading text-hero-section tabular-nums">{policyMoney(policy, api.home, policy.renewal_premium_cents)}</p>
                 {changeLine && <p className={cn('text-sm', rising ? 'text-warning' : 'text-muted-foreground')}>{changeLine}</p>}
               </>
             ) : (

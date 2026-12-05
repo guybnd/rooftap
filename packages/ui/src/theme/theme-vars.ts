@@ -2,7 +2,7 @@
 // property record the Tailwind preset's `var(--color-x)` / `var(--radius-x)`
 // references resolve against (see ../../tailwind-preset.js). This is the
 // runtime half of the token bridge — the preset only ever declares names.
-import { deriveRadiusScale, isHueSetId, isStillTheme, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
+import { deriveRadiusScale, isHueSetId, isSketchTheme, isStillTheme, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
 import { isLightOklch, resolveBoxShadowOklch, resolveOklchToRgba, resolveOklchToRgbTriplet } from './resolve-color';
 
 export type ThemeVars = Record<
@@ -15,6 +15,7 @@ export type ThemeVars = Record<
   | '--glass-shadow'
   | '--texture-opacity'
   | '--font-inscription'
+  | '--font-heading'
   | '--font-hero',
   string
 >;
@@ -56,7 +57,12 @@ export function themeVars(themeId: ThemeId): ThemeVars {
     ? 'Fredoka_700Bold'
     : themeId.startsWith('lavender')
       ? 'Fraunces_700Bold'
-      : 'BricolageGrotesque_800ExtraBold';
+      : isSketchTheme(themeId)
+        ? 'ShantellSans_800ExtraBold'
+        : 'BricolageGrotesque_800ExtraBold';
+  // The `font-heading` face: Marker sketch letters headings in Shantell Sans
+  // (Hearth section 10.4), every other theme in Bricolage.
+  vars['--font-heading'] = isSketchTheme(themeId) ? 'ShantellSans_700Bold' : 'BricolageGrotesque_600SemiBold';
 
   const result = vars as ThemeVars;
   cache.set(themeId, result);
@@ -101,11 +107,27 @@ export interface ResolvedThemeMaterial {
    */
   sectionGlow: boolean;
   /**
+   * Marker sketch (core isSketchTheme, Hearth section 10.4): shared boxes
+   * draw ink outlines and hard offset drops (theme/sketch.tsx), and the
+   * Hero number gets a highlighter stroke.
+   */
+  sketch: boolean;
+  /** `rgb(r, g, b)` ink for sketch outlines and drops: the theme's border. */
+  ink: string;
+  /** Quiet control surface under sketch: the card by day, muted by night. */
+  sketchSurface: string;
+  /** The Hero number's highlighter under sketch. */
+  sketchHighlight: string;
+  /**
    * The e-paper theme (core isStillTheme): every animation is instant and
    * the tab glide is off, as under the device's reduced-motion setting.
    * Read it through useStillMotion(), which ORs the two.
    */
   still: boolean;
+}
+
+function textureColorOf(triplet: string): string {
+  return `rgb(${triplet.split(' ').join(', ')})`;
 }
 
 /** Resolved once per theme id, reusing themeVars' cache — not a per-render cost. */
@@ -124,7 +146,11 @@ export function themeMaterial(themeId: ThemeId): ResolvedThemeMaterial {
     statusBarStyle: isLightOklch(THEME_TOKENS[themeId].colors.background) ? 'dark' : 'light',
     background: `rgb(${vars['--color-background'].split(' ').join(', ')})`,
     scheme: isStillTheme(themeId) ? 'ink' : isHueSetId(themeId) ? themeId : isLightOklch(THEME_TOKENS[themeId].colors.background) ? 'light' : 'dark',
-    sectionGlow: !isStillTheme(themeId),
+    sectionGlow: !isStillTheme(themeId) && !isSketchTheme(themeId),
     still: isStillTheme(themeId),
+    sketch: isSketchTheme(themeId),
+    ink: textureColorOf(vars['--color-border']),
+    sketchSurface: textureColorOf(isLightOklch(THEME_TOKENS[themeId].colors.background) ? vars['--color-card'] : vars['--color-muted']),
+    sketchHighlight: isLightOklch(THEME_TOKENS[themeId].colors.background) ? '#FFD24A' : '#FF6A4A',
   };
 }

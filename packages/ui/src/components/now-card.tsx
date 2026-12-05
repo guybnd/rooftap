@@ -27,6 +27,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { MOTION_DURATIONS_MS, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
+import { useSketchBox, useSketchHeading } from '../theme/sketch';
 import { SegmentMeter } from './hero-lede';
 import { LeadingTile, type LeadingTileIcon } from './leading-tile';
 import { SlideToComplete } from './slide-to-complete';
@@ -97,6 +98,8 @@ function NowCardFrame({
   onToggleExpanded,
 }: NowCardInternalProps) {
   const material = useThemeMaterial();
+  const sketch = useSketchBox();
+  const headingFace = useSketchHeading();
   const opensInPlace = body != null && !!onToggleExpanded;
   const onPress = opensInPlace ? onToggleExpanded : onOpen;
   const head = (
@@ -113,7 +116,7 @@ function NowCardFrame({
         <LeadingTile sectionId={sectionId} Icon={Icon} size="lg" />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className={cn('text-micro-label uppercase', EYEBROW_TONE[eyebrowTone])}>{eyebrow}</Text>
-          <Text numberOfLines={2} className="text-display text-foreground">
+          <Text numberOfLines={2} className="text-display text-foreground" style={headingFace}>
             {title}
           </Text>
         </View>
@@ -141,14 +144,16 @@ function NowCardFrame({
   return (
     <View
       className={cn('gap-4 rounded-3xl border border-border/60 bg-card p-4', className)}
-      style={{ boxShadow: material.cardShadow }}
+      style={[{ boxShadow: material.cardShadow }, sketch.style]}
     >
-      {headGesture ? <GestureDetector gesture={headGesture}>{head}</GestureDetector> : head}
-      {opensInPlace && expanded && <View>{body}</View>}
-      {/* mt-auto: in the pager every card is as tall as the tallest, and the
-          track stays at the bottom edge where the thumb expects it. */}
-      {onComplete && <SlideToComplete onComplete={onComplete} className="mt-auto" />}
-      {!onComplete && footer != null && <View className="mt-auto">{footer}</View>}
+      <sketch.Group>
+        {headGesture ? <GestureDetector gesture={headGesture}>{head}</GestureDetector> : head}
+        {opensInPlace && expanded && <View>{body}</View>}
+        {/* mt-auto: in the pager every card is as tall as the tallest, and the
+            track stays at the bottom edge where the thumb expects it. */}
+        {onComplete && <SlideToComplete onComplete={onComplete} className="mt-auto" />}
+        {!onComplete && footer != null && <View className="mt-auto">{footer}</View>}
+      </sketch.Group>
     </View>
   );
 }

@@ -7,6 +7,8 @@ import * as React from 'react';
 import { Pressable, Text, type PressableProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { SKETCH_LINE, SKETCH_PILL_CORNERS } from '../theme/sketch';
+import { useThemeMaterial } from '../theme/theme-provider';
 
 const buttonVariants = cva(
   'flex-row shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent active:translate-y-px disabled:opacity-50',
@@ -75,8 +77,26 @@ function Button({
   size = 'default',
   hitSlop,
   children,
+  style,
+  onPressIn,
+  onPressOut,
   ...props
 }: ButtonProps) {
+  // Marker sketch (Hearth 10.4): primary and quiet buttons get an ink
+  // outline and a hard drop that collapses while pressed.
+  const material = useThemeMaterial();
+  const [pressed, setPressed] = React.useState(false);
+  const sketchKind = !material.sketch ? null : variant === 'default' ? 'primary' : variant === 'outline' || variant === 'secondary' ? 'quiet' : null;
+  const sketchStyle = sketchKind
+    ? {
+        borderWidth: SKETCH_LINE,
+        borderColor: material.ink,
+        ...SKETCH_PILL_CORNERS,
+        ...(sketchKind === 'quiet' ? { backgroundColor: material.sketchSurface } : null),
+        boxShadow: pressed ? 'none' : sketchKind === 'primary' ? `0px 4px 0px 0px ${material.ink}` : `3px 4px 0px 0px ${material.ink}`,
+        transform: pressed ? (sketchKind === 'primary' ? [{ translateY: 4 }] : [{ translateX: 3 }, { translateY: 4 }]) : undefined,
+      }
+    : null;
   // M2 44px floor: `xs`/`icon-xs` are 24dp visual and `sm`/`icon-sm` are 36dp
   // visual (deliberately, to stay compact in header rows/quick-add controls)
   // - hitSlop closes the remaining gap to a >=44px touch target without
@@ -88,6 +108,15 @@ function Button({
       className={cn(buttonVariants({ variant, size }), className)}
       accessibilityRole="button"
       hitSlop={hitSlop ?? compactHitSlop}
+      style={sketchStyle && typeof style !== 'function' ? [sketchStyle, style] : style}
+      onPressIn={(e) => {
+        if (sketchKind) setPressed(true);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        if (sketchKind) setPressed(false);
+        onPressOut?.(e);
+      }}
       {...props}
     >
       {(() => {

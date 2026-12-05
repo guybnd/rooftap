@@ -13,3 +13,12 @@ import { formatMoneyIn } from './money-formatter';
 export function formatMoney(minorUnits: number, { currency = getHouseholdCurrency() }: { currency?: string } = {}): string {
   return formatMoneyIn(minorUnits, currency);
 }
+
+/**
+ * Whether a shown figure is money ("$2,921", "₪40", "12 €"): a currency
+ * sign next to a digit. Marker sketch keeps money in the straight heading
+ * face with no highlighter (Hearth section 10.4).
+ */
+export function isMoneyText(value: unknown): boolean {
+  return typeof value === 'string' && /\p{Sc}\s?\d|\d\s?\p{Sc}/u.test(value);
+}

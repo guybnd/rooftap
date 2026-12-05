@@ -3,10 +3,11 @@
 // primitive. First consumer is apps/mobile's Tasks screen; every future
 // native section search should reuse this instead of a screen-local input.
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type TextStyle } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import { Input } from './input';
 import { cn } from '../lib/cn';
+import { useSketchControl } from '../theme/sketch';
 
 export interface SectionSearchBarProps {
   value: string;
@@ -29,6 +30,7 @@ export function SectionSearchBar({
   autoFocus = false,
   className,
 }: SectionSearchBarProps) {
+  const sketch = useSketchControl(false, false) as TextStyle | undefined;
   return (
     <View className={cn('relative flex-row items-center', className)}>
       <Search size={14} className="absolute left-3 top-1/2 z-10 -mt-[7px] text-muted-foreground/50" />
@@ -45,6 +47,7 @@ export function SectionSearchBar({
         onFocus={onFocusChange ? () => onFocusChange(true) : undefined}
         onBlur={onFocusChange ? () => onFocusChange(false) : undefined}
         className="h-10 flex-1 bg-muted/40 pl-9 pr-9"
+        style={sketch}
       />
       {!!value && (
         <Pressable

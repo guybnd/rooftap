@@ -101,7 +101,7 @@ export function PolicyCardSheet({
 
         {card.price && (
           <div>
-            <p className="font-heading text-hero-section tabular-nums leading-none">{card.price}</p>
+            <p data-money="" className="font-heading text-hero-section tabular-nums leading-none">{card.price}</p>
             {card.priceCaption && <p className="mt-1 text-sm text-muted-foreground">{card.priceCaption}</p>}
           </div>
         )}
