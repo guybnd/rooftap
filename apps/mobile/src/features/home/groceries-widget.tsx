@@ -11,7 +11,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Plus, ShoppingCart, Star } from 'lucide-react-native';
-import { Text, Card, IngredientNameInput, LeadingTile, haptics } from '@homeup/ui';
+import { Text, Card, IngredientNameInput, LeadingTile, haptics, useSearchPill, useThemeMaterial, usePopInk } from '@homeup/ui';
 import {
   countNeeded,
   findGroceryByName,
@@ -37,6 +37,8 @@ import { useGroceryUndo } from '@/features/groceries/use-grocery-undo';
 import { GroceryItemFormSheet } from '@/features/groceries/grocery-item-form-sheet';
 import { useRows } from '@homeup/core';
 
+const TABULAR = { fontVariant: ['tabular-nums' as const] };
+const POP_TILE_GAP = { gap: 14 } as const;
 const HIDDEN = { display: 'none' } as const;
 
 export function GroceriesWidget({
@@ -152,21 +154,31 @@ export function GroceriesWidget({
     });
   };
 
+  // Pop: rows and chips are white stickers with ink text (also on the
+  // night tile, which is a bright block). The add row is one pill with its + inside, each item its own
+  // sticker on the tile, chips are small outlined stickers.
+  const pop = useThemeMaterial().pop;
+  const addPill = useSearchPill();
+  const popInk = usePopInk();
+  const popChip = { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: popInk, overflow: 'hidden' as const };
+  const popRow = pop
+    ? { borderWidth: 2, borderColor: popInk, borderRadius: 16, overflow: 'hidden' as const, backgroundColor: '#FFFFFF', boxShadow: `3px 4px 0px 0px ${popInk}` }
+    : undefined;
   return (
     <Card>
-      <View className="gap-3 px-4">
+      <View className="gap-3 px-4" style={pop ? POP_TILE_GAP : undefined}>
         <Pressable onPress={() => router.push('/groceries')} className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-2.5">
             <LeadingTile sectionId="groceries" Icon={ShoppingCart} size="md" />
             <Text className="text-title text-foreground">Groceries</Text>
           </View>
-          <Text className="rounded-full bg-muted px-2 py-0.5 text-caption font-semibold text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="rounded-full bg-muted px-2 py-0.5 text-caption font-semibold text-muted-foreground" style={pop ? [TABULAR, popChip, { color: popInk }] : TABULAR}>
             {needed} needed
           </Text>
         </Pressable>
 
-        <View className="flex-row items-center gap-2">
-          <Plus size={14} className="text-muted-foreground" />
+        <View className="flex-row items-center gap-2" style={addPill}>
+          {addPill ? <Plus size={16} strokeWidth={2.5} color={popInk} /> : <Plus size={14} className="text-muted-foreground" />}
           <IngredientNameInput
             value={quickAddDraft}
             onChange={(next) => {
@@ -185,6 +197,7 @@ export function GroceriesWidget({
             returnKeyType="done"
             placeholder="Add to the list…"
             className="flex-1"
+            inputClassName={addPill ? 'border-0 bg-transparent px-0' : undefined}
           />
         </View>
 
@@ -212,7 +225,7 @@ export function GroceriesWidget({
         {cardItems.length > 0 && (
           <View className="gap-1.5">
             {renderedItems.map((item) => (
-              <View key={item.id} style={cardIds.has(item.id) ? undefined : HIDDEN}>
+              <View key={item.id} style={cardIds.has(item.id) ? popRow : HIDDEN}>
                 <GroceryItemCard
                   item={item}
                   customAisles={customAisles}
@@ -232,7 +245,7 @@ export function GroceriesWidget({
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View className="flex-row gap-1.5">
               {overflowNames.slice(0, 6).map((n) => (
-                <Text key={n} className="rounded-full bg-muted px-2.5 py-1 text-caption text-muted-foreground">
+                <Text key={n} className="rounded-full bg-muted px-2.5 py-1 text-caption text-muted-foreground" style={pop ? [popChip, { color: popInk }] : undefined}>
                   {n}
                 </Text>
               ))}

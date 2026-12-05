@@ -7,9 +7,10 @@
 // a hold moves it to another category. Rows don't swipe here, so a swipe
 // always turns the page. Web twin: apps/web/src/app/costs/costs-glance.tsx.
 import * as React from 'react';
-import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps } from 'react-native';
-import { CardBox, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
+import { CardBox, SegmentedControl, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import {
+  VAPOR,
   DEFAULT_RECENT_SPEND,
   costCategoryFromUp,
   formatMoney,
@@ -132,6 +133,7 @@ export function CostsGlanceCard(props: CostsGlanceCardProps) {
 export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePage[]; initial: number; onPage?: (key: string) => void; bare?: boolean }) {
   const [width, setWidth] = React.useState(0);
   const [page, setPage] = React.useState(() => Math.max(0, Math.min(initial, pages.length - 1)));
+  const tabsPop = useThemeMaterial().pop;
   const scroller = React.useRef<ScrollView>(null);
   const at = Math.min(page, pages.length - 1);
   const shown = pages[at];
@@ -165,6 +167,23 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
 
   return (
     <View className="gap-2">
+      {/* Pop: the page tabs are the joined pick-one switch, so they read as
+          something to press, with the picked one clear (Guy, Dec 5). */}
+      {tabsPop ? (
+        <View className={bare ? 'px-4' : 'px-1'}>
+          <SegmentedControl
+            accessibilityLabel="Money view"
+            fitContent
+            options={pages.map((p) => ({ value: p.key, label: p.dot && p.key !== shown.key ? `${p.label} •` : p.label }))}
+            value={shown.key}
+            onChange={(key) => {
+              const n = pages.findIndex((p) => p.key === key);
+              turnTo(n);
+              scroller.current?.scrollTo({ x: n * width, animated: true });
+            }}
+          />
+        </View>
+      ) : (
       <View className={cn('flex-row gap-4', bare ? 'px-4' : 'px-1')} accessibilityRole="tablist">
         {pages.map((p, n) => (
           <Pressable
@@ -184,6 +203,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
           </Pressable>
         ))}
       </View>
+      )}
       <GlanceBox bare={bare} onLayout={onLayout}>
         {width ? (
           <ScrollView
@@ -262,6 +282,23 @@ export function LatestRows({
   );
 }
 
+/**
+ * Pop (Guy, Dec 5: "really unclear what is pressable"): each window is a
+ * sticker you can press, the open one in the picked colour and pressed in.
+ */
+function windowSticker(on: boolean, pressed: boolean, page: ReturnType<typeof usePopPage>, ink: string): ViewStyle {
+  const down = on || pressed;
+  return {
+    borderWidth: 2,
+    borderColor: ink,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    backgroundColor: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.cyan : page.tints.buttonFill,
+    boxShadow: down ? `1px 1px 0px 0px ${ink}` : `3px 4px 0px 0px ${ink}`,
+    transform: down ? [{ translateX: 2 }, { translateY: 3 }] : [],
+  };
+}
+
 const VERDICT_TONE = { under: 'text-success', usual: 'text-muted-foreground', over: 'text-warning' } as const;
 
 /**
@@ -295,7 +332,7 @@ export function LatestPage({
   return (
     <View>
       {windows.length ? (
-        <View className="flex-row border-b border-border/60" accessibilityRole="tablist" style={pop ? { borderBottomWidth: 2, borderColor: ink } : undefined}>
+        <View className="flex-row border-b border-border/60" accessibilityRole="tablist" style={pop ? { borderBottomWidth: 2, borderColor: ink, columnGap: 8, padding: 10 } : undefined}>
           {windows.map((w, n) => {
             const verdict = recentVerdictText(w);
             const on = open === w.days;
@@ -309,8 +346,8 @@ export function LatestPage({
                   haptics.select();
                   toggle(w.days);
                 }}
-                className={cn('flex-1 gap-0.5 px-3 py-2.5', n > 0 && 'border-l border-border/60', on && 'bg-muted/50')}
-                style={pop ? [n > 0 && { borderLeftWidth: 2, borderColor: ink }, on && { backgroundColor: page.tints.buttonFill }] : undefined}
+                className={cn('flex-1 gap-0.5 px-3 py-2.5', !pop && n > 0 && 'border-l border-border/60', !pop && on && 'bg-muted/50')}
+                style={pop ? windowSticker(on, false, page, ink) : undefined}
               >
                 <Text className={cn(LABEL, on && 'text-foreground')}>{w.label}</Text>
                 <Text className="text-lg font-semibold text-foreground" style={TABULAR}>

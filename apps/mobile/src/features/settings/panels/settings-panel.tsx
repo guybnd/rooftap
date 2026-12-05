@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react-native';
-import { Card, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemTrailing, Switch, Text, cn, haptics } from '@homeup/ui';
+import { Card, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemTrailing, Switch, Text, cn, haptics, usePopInk, useThemeMaterial } from '@homeup/ui';
 import { settingsPanelHue, type SectionHue } from '@homeup/core';
 
 /**
@@ -154,8 +154,19 @@ export function SettingsPanel({
 }
 
 /** H4 inset group: the panel owns the border, rows sit on a fill with hairlines. */
-export function SettingsInset({ className, ...props }: React.ComponentProps<typeof ListGroup>) {
-  return <ListGroup bordered={false} className={cn('overflow-hidden rounded-xl bg-muted/30', className)} {...props} />;
+export function SettingsInset({ className, style, ...props }: React.ComponentProps<typeof ListGroup>) {
+  // Pop (Guy, Dec 5: "Rough"): a grey fill reads muddy on a coloured card,
+  // so the rows sit on the card itself inside one ink frame.
+  const pop = useThemeMaterial().pop;
+  const ink = usePopInk();
+  return (
+    <ListGroup
+      bordered={false}
+      className={cn('overflow-hidden rounded-xl', !pop && 'bg-muted/30', className)}
+      style={pop ? [{ borderWidth: 2, borderColor: ink, borderRadius: 14 }, style] : style}
+      {...props}
+    />
+  );
 }
 
 /** Micro label heading a group inside a panel (T4: 10.5px, +0.1em). */

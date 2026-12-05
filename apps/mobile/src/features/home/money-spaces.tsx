@@ -16,7 +16,8 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, Receipt, Wallet } from 'lucide-react-native';
-import { Card, ProgressBar, Text } from '@homeup/ui';
+import { Card, ProgressBar, Text, popSticker, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { VAPOR } from '@homeup/core';
 import {
   SPACE_COLLAPSED_ROWS,
   buildBillsLens,
@@ -70,6 +71,13 @@ export function BudgetSpace({
   const { userSettings } = useDataCache();
   const { writeRow } = useStoreHelpers(costItems$(group.id), currentUserId);
   const [modalOpen, setModalOpen] = React.useState(false);
+  // Pop: Add cost is a quiet sticker (tint, ink outline, hard drop), so it reads as a button.
+  const addCostMaterial = useThemeMaterial();
+  const addCostPage = usePopPage();
+  const addCostInk = addCostPage.night ? VAPOR.ink : '#161616';
+  const addCostPop = addCostMaterial.pop
+    ? popSticker(addCostPage.night ? VAPOR.cyan : addCostPage.tints.buttonFill, false, true, addCostInk)
+    : undefined;
   const month = useCurrentCostMonth(costItems);
   const lens = buildBudgetLens(costItems, budgetCents, now, useMonthTotals(costItems));
   // Before the bank's payments are in (month null) no total shows: one without them jumps once they land.
@@ -151,9 +159,10 @@ export function BudgetSpace({
             accessibilityLabel="Add cost"
             hitSlop={6}
             className="min-h-9 flex-row items-center gap-1.5 self-start rounded-full bg-muted px-3.5"
+            style={addCostPop}
           >
-            <Plus size={14} className="text-foreground" />
-            <Text className="text-xs font-medium text-foreground">Add cost</Text>
+            <Plus size={14} className="text-foreground" color={addCostPop ? addCostInk : undefined} />
+            <Text className="text-xs font-medium text-foreground" style={addCostPop ? { color: addCostInk, fontWeight: '700' } : undefined}>Add cost</Text>
           </Pressable>
         </View>
       </Card>

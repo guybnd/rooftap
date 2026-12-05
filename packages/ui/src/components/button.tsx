@@ -121,7 +121,7 @@ function Button({
         ...SKETCH_PILL_CORNERS,
         ...(sketchKind === 'quiet' ? { backgroundColor: material.sketchSurface } : null),
         boxShadow: pressed ? 'none' : sketchKind === 'primary' ? `0px 4px 0px 0px ${material.ink}` : `3px 4px 0px 0px ${material.ink}`,
-        transform: pressed ? (sketchKind === 'primary' ? [{ translateY: 4 }] : [{ translateX: 3 }, { translateY: 4 }]) : undefined,
+        transform: pressed ? (sketchKind === 'primary' ? [{ translateY: 4 }] : [{ translateX: 3 }, { translateY: 4 }]) : [],
       }
     : null;
   // M2 44px floor: `xs`/`icon-xs` are 24dp visual and `sm`/`icon-sm` are 36dp

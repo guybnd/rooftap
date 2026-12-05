@@ -6,8 +6,8 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Blocks, CircleUser, House, Info, Plug, type LucideIcon } from 'lucide-react-native';
-import { LeadingTile, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
-import { SETTINGS_TABS, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
+import { LeadingTile, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { SETTINGS_TABS, VAPOR, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
 
 const SETTINGS_TAB_ICONS: Record<SettingsTabId, LucideIcon> = {
   you: CircleUser,
@@ -19,6 +19,17 @@ const SETTINGS_TAB_ICONS: Record<SettingsTabId, LucideIcon> = {
 
 export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; onChange: (id: SettingsTabId) => void }) {
   const material = useThemeMaterial();
+  const ink = usePopInk();
+  const page = usePopPage();
+  // Pop (Guy, Dec 5: the picked chip looked unlike its neighbours): every
+  // tab is a sticker, the open one in the picked colour and pressed in.
+  const popTab = (on: boolean, pressed: boolean) => ({
+    borderWidth: 2,
+    borderColor: ink,
+    backgroundColor: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.panel : '#FFFFFF',
+    boxShadow: on || pressed ? `1px 1px 0px 0px ${ink}` : `3px 4px 0px 0px ${page.night ? VAPOR.pink : ink}`,
+    transform: on || pressed ? [{ translateX: 2 }, { translateY: 3 }] : [],
+  });
   return (
     <View accessibilityRole="tablist" className="flex-row gap-1">
       {SETTINGS_TABS.map((tab) => {
@@ -37,12 +48,22 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
             accessibilityState={{ selected: on }}
             className={cn(
               'min-h-[76px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border-[1.5px] px-0.5 py-2',
-              on ? 'bg-card' : 'border-transparent active:bg-card/60'
+              !material.pop && (on ? 'bg-card' : 'border-transparent active:bg-card/60')
             )}
-            style={on ? { borderColor: hueSwatch(hue, material.scheme).glyph, boxShadow: material.cardShadow } : undefined}
+            style={
+              material.pop
+                ? popTab(on, false)
+                : on
+                  ? { borderColor: hueSwatch(hue, material.scheme).glyph, boxShadow: material.cardShadow }
+                  : undefined
+            }
           >
             <LeadingTile hue={hue} Icon={SETTINGS_TAB_ICONS[tab.id]} size="lg" />
-            <Text numberOfLines={1} className={cn('text-xs font-semibold', on ? 'text-foreground' : 'text-muted-foreground')}>
+            <Text
+              numberOfLines={1}
+              className={cn('text-xs font-semibold', on || material.pop ? 'text-foreground' : 'text-muted-foreground')}
+              style={material.pop && on && page.night ? { color: VAPOR.ink } : undefined}
+            >
               {tab.label}
             </Text>
           </Pressable>

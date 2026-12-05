@@ -24,6 +24,8 @@ export interface IngredientNameInputProps {
   annotate?: (name: string) => { label: string; className?: string } | null;
   autoFocus?: boolean;
   className?: string;
+  /** Classes for the field itself (e.g. `border-0 bg-transparent` for a bare field inside a pill). */
+  inputClassName?: string;
   onSubmitEditing?: () => void;
   returnKeyType?: 'done' | 'go' | 'next' | 'search' | 'send';
 }
@@ -36,6 +38,7 @@ export function IngredientNameInput({
   annotate,
   autoFocus,
   className,
+  inputClassName,
   onSubmitEditing,
   returnKeyType,
 }: IngredientNameInputProps) {
@@ -69,6 +72,7 @@ export function IngredientNameInput({
         onSubmitEditing={onSubmitEditing}
         returnKeyType={returnKeyType}
         placeholder={placeholder}
+        className={inputClassName}
       />
       {focused && matches.length > 0 && (
         <View className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-lg border border-border bg-popover">

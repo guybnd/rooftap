@@ -13,6 +13,7 @@
 // it move and fade (animated SVG props broke on Android, §8).
 import * as React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
@@ -192,8 +193,19 @@ export function TabGround({ sectionId, driftX = GLOW_DRIFT_REST, children }: Tab
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {material.sectionGlow && <GlowBlend section={glow} driftX={driftX} />}
       <GroundContext.Provider value={ground}>{children}</GroundContext.Provider>
+      {popGround && <PopStatusScrim color={popGround.backgroundColor} />}
     </View>
   );
+}
+
+/**
+ * Pop: a band in the ground colour under the status bar, so content that
+ * scrolls up stops under the clock instead of running through it.
+ */
+function PopStatusScrim({ color }: { color: string }) {
+  const insets = useSafeAreaInsets();
+  if (!insets.top) return null;
+  return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: color }} />;
 }
 
 /**

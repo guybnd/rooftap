@@ -52,6 +52,8 @@ export function ReAddSuggestions({
   variant = 'default',
 }: ReAddSuggestionsProps) {
   const [reviewing, setReviewing] = React.useState(false);
+  // Pop: "Show more" and "Full review" are quiet stickers, not bare text.
+  const popFooter = useThemeMaterial().pop;
   const [showAllLow, setShowAllLow] = React.useState(false);
   const [menuTarget, setMenuTarget] = React.useState<SuggestReAddItem | null>(null);
   React.useEffect(() => {
@@ -134,12 +136,12 @@ export function ReAddSuggestions({
       {(variant !== 'group' || (!reviewing && runningLow.length > cap)) && (
         <View className="flex-row flex-wrap gap-2">
           {!reviewing && runningLow.length > cap && (
-            <Button size="sm" variant="ghost" onPress={() => setShowAllLow((v) => !v)}>
+            <Button size="sm" variant={popFooter ? 'outline' : 'ghost'} onPress={() => setShowAllLow((v) => !v)}>
               {hiddenLow > 0 ? `Show ${hiddenLow} more` : 'Show fewer'}
             </Button>
           )}
           {variant !== 'group' && (
-            <Button size="sm" variant="ghost" onPress={() => setReviewing((v) => !v)} accessibilityState={{ expanded: reviewing }}>
+            <Button size="sm" variant={popFooter ? 'outline' : 'ghost'} onPress={() => setReviewing((v) => !v)} accessibilityState={{ expanded: reviewing }}>
               {reviewing ? 'Compact view' : 'Full review'}
             </Button>
           )}

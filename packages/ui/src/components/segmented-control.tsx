@@ -71,24 +71,33 @@ function popBar(night: boolean, tint: string) {
     overflow: 'hidden',
     padding: 0,
     gap: 0,
+    columnGap: 0,
+    rowGap: 0,
     backgroundColor: night ? VAPOR.cyan : tint,
     boxShadow: `3px 4px 0 0 ${ink}`,
   } as const;
 }
 function popBarSegment(night: boolean, first: boolean, picked: boolean, accent: string) {
   return {
-    borderWidth: 0,
+    borderTopWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
     borderLeftWidth: first ? 0 : 2.5,
     borderColor: night ? VAPOR.ink : '#161616',
     borderRadius: 0,
+    margin: 0,
     paddingHorizontal: 10,
-    paddingTop: picked ? 12 : 9,
-    paddingBottom: picked ? 6 : 9,
+    // The pick sits pressed in: its label 2px lower, a dark band along its top.
+    paddingTop: picked ? 11 : 9,
+    paddingBottom: picked ? 7 : 9,
     backgroundColor: picked ? (night ? VAPOR.pink : accent) : 'transparent',
-    boxShadow: picked ? 'inset 0 4px 0 0 rgba(0,0,0,0.28)' : 'none',
+    boxShadow: 'none',
+    overflow: 'hidden',
     transform: [],
   } as const;
 }
+/** The pressed-in band: a plain View, since Android draws inset shadows unevenly. */
+const POP_PRESSED_BAND = { position: 'absolute', top: 0, left: 0, right: 0, height: 4, backgroundColor: 'rgba(0,0,0,0.28)' } as const;
 const POP_BAR_TEXT = { color: '#161616', fontWeight: '700' } as const;
 const POP_BAR_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '700' } as const;
 const POP_SEGMENT_TEXT_IDLE = { color: '#161616', fontWeight: '600', opacity: 0.8 } as const;
@@ -174,6 +183,7 @@ export function SegmentedControl<T extends string>({
                   : undefined
             }
           >
+            {bar && active && <View pointerEvents="none" style={POP_PRESSED_BAND} />}
             {opt.icon}
             {!iconOnly && (
               <Text

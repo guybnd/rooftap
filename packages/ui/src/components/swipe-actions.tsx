@@ -208,7 +208,7 @@ export function SwipeActions({
         </Animated.View>
       )}
       <GestureDetector gesture={composedGesture}>
-        <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill } : null]}>{children}</Animated.View>
+        <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>{children}</Animated.View>
       </GestureDetector>
     </View>
   );

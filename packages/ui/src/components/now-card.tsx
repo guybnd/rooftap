@@ -24,13 +24,15 @@ import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { MOTION_DURATIONS_MS, nowQueueIndex } from '@homeup/core';
+import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
-import { useSketchBox, useSketchHeading } from '../theme/sketch';
+import { popSticker, usePopInk, usePopPage, useSketchBox, useSketchHeading } from '../theme/sketch';
 import { SegmentMeter } from './hero-lede';
 import { LeadingTile, type LeadingTileIcon } from './leading-tile';
 import { SlideToComplete } from './slide-to-complete';
+
+const PRESSED = { opacity: 0.8 } as const;
 
 export interface NowCardProps {
   /** Section whose tile the item wears (core heroItemSectionId). */
@@ -102,17 +104,40 @@ function NowCardFrame({
   const headingFace = useSketchHeading();
   const opensInPlace = body != null && !!onToggleExpanded;
   const onPress = opensInPlace ? onToggleExpanded : onOpen;
+  // The whole top of the card is one tap target (title, meta and the
+  // checklist meter) that opens or unfolds the item. It is a gesture-handler
+  // Tap raced against the page swipe: an RN Pressable inside the swipe's
+  // detector lost its touches on Android, so the card could not be opened.
+  const [pressing, setPressing] = React.useState(false);
+  const tap = React.useMemo(
+    () =>
+      Gesture.Tap()
+        .enabled(!!onPress)
+        .maxDistance(10)
+        .onBegin(() => {
+          'worklet';
+          runOnJS(setPressing)(true);
+        })
+        .onFinalize((_e, success) => {
+          'worklet';
+          runOnJS(setPressing)(false);
+          if (success && onPress) runOnJS(onPress)();
+        }),
+    [onPress]
+  );
+  const topGesture = headGesture ? Gesture.Race(headGesture, tap) : tap;
   const head = (
-    <View className="gap-2">
-      <Pressable
-        onPress={onPress}
-        disabled={!onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${eyebrow}: ${title}`}
-        accessibilityHint={opensInPlace ? (expanded ? 'Folds the list' : 'Shows the list') : onOpen ? 'Opens the item' : undefined}
-        accessibilityState={opensInPlace ? { expanded } : undefined}
-        className="flex-row items-center gap-3 active:opacity-80"
-      >
+    <View
+      className="gap-2"
+      style={pressing ? PRESSED : undefined}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={`${eyebrow}: ${title}`}
+      accessibilityHint={opensInPlace ? (expanded ? 'Folds the list' : 'Shows the list') : onOpen ? 'Opens the item' : undefined}
+      accessibilityState={opensInPlace ? { expanded, disabled: !onPress } : { disabled: !onPress }}
+      onAccessibilityTap={onPress}
+    >
+      <View className="flex-row items-center gap-3">
         <LeadingTile sectionId={sectionId} Icon={Icon} size="lg" keyword={title} />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className={cn('text-micro-label uppercase', EYEBROW_TONE[eyebrowTone])}>{eyebrow}</Text>
@@ -125,7 +150,7 @@ function NowCardFrame({
             <ChevronDown size={20} className="text-muted-foreground" />
           </View>
         )}
-      </Pressable>
+      </View>
       {meta != null && (
         <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1 pl-[54px]">
           {typeof meta === 'string' || typeof meta === 'number' ? <Text className="text-data-fragment text-muted-foreground">{meta}</Text> : meta}
@@ -147,12 +172,21 @@ function NowCardFrame({
       style={[{ boxShadow: material.cardShadow }, sketch.style]}
     >
       <sketch.Group>
-        {headGesture ? <GestureDetector gesture={headGesture}>{head}</GestureDetector> : head}
+        {/* The whole card above the slider turns the page (Guy: only the
+            title took a swipe); the slider keeps its own drag. */}
+        <GestureDetector gesture={topGesture}>
+          <View collapsable={false}>{head}</View>
+        </GestureDetector>
         {opensInPlace && expanded && <View>{body}</View>}
-        {/* mt-auto: in the pager every card is as tall as the tallest, and the
-            track stays at the bottom edge where the thumb expects it. */}
-        {onComplete && <SlideToComplete onComplete={onComplete} className="mt-auto" />}
-        {!onComplete && footer != null && <View className="mt-auto">{footer}</View>}
+        {/* Each card is as tall as its own content (the pager eases between
+            heights), so nothing pushes the slider down. */}
+        {onComplete && (
+          <SlideToComplete
+            onComplete={onComplete}
+            label={progress && progress.total > 0 && progress.done < progress.total ? `Slide to finish, ${progress.total - progress.done} not ticked` : undefined}
+          />
+        )}
+        {!onComplete && footer != null && <View>{footer}</View>}
       </sketch.Group>
     </View>
   );
@@ -168,9 +202,10 @@ export interface NowCardPagerProps {
   items: NowCardPagerItem[];
   className?: string;
 }
-
 /** Space between pages; matches the screen gutter so a neighbour waits just off the edge. */
-const PAGE_GAP = 16;
+// Wide enough that a neighbour and its hard shadow sit past the screen edge,
+// not peeking into the screen padding.
+const PAGE_GAP = 28;
 /** A release past this share of a page (or a flick) turns it. */
 const TURN_AT = 0.22;
 const FLICK_VELOCITY = 600;
@@ -210,6 +245,9 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
   // the card in view. -1 = not measured yet, so the first frame is natural.
   const [heights, setHeights] = React.useState<Record<string, number>>({});
   const pagerHeight = useSharedValue(-1);
+  // The measured heights in page order, for the swipe worklet: the pager's
+  // height follows the finger from this card's height to the next one's.
+  const pageHeights = useSharedValue<number[]>([]);
   const fade = useSharedValue(1);
   const shift = useSharedValue(0);
   // One stable box for the timers and the finish still owed, so unmount can flush it.
@@ -314,6 +352,9 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
         let dx = event.translationX;
         if ((index === 0 && dx > 0) || (index === count - 1 && dx < 0)) dx *= EDGE_RESIST;
         offset.value = -index * stride + dx;
+        const from = pageHeights.value[index];
+        const to = pageHeights.value[dx < 0 ? index + 1 : index - 1];
+        if (from > 0 && to > 0 && stride > 0) pagerHeight.value = from + (to - from) * Math.min(1, Math.abs(dx) / stride);
       })
       .onEnd((event) => {
         'worklet';
@@ -322,6 +363,8 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
         if ((dx < -stride * TURN_AT || event.velocityX < -FLICK_VELOCITY) && dx < 0 && index < count - 1) target = index + 1;
         else if ((dx > stride * TURN_AT || event.velocityX > FLICK_VELOCITY) && dx > 0 && index > 0) target = index - 1;
         offset.value = withTiming(-target * stride, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
+        const settleTo = pageHeights.value[target];
+        if (settleTo > 0) pagerHeight.value = withTiming(settleTo, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
         if (target !== index) runOnJS(goToFromGesture)(target);
       });
 
@@ -329,6 +372,10 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
   const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
   const heightStyle = useAnimatedStyle(() => (pagerHeight.value > 0 ? { height: pagerHeight.value } : {}));
   const inView = heights[ids[index]];
+  React.useEffect(() => {
+    pageHeights.value = ids.map((id) => heights[id] ?? 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heights, idsKey, pageHeights]);
   React.useEffect(() => {
     if (!inView) return;
     pagerHeight.value = pagerHeight.value > 0 ? withTiming(inView, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT }) : inView;
@@ -359,11 +406,9 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
         onComplete={item.onComplete ? () => celebrate(item, at) : undefined}
         footer={item.footer}
         headGesture={width > 0 ? pagePan(at) : undefined}
-        // grow, not flex-1: flex-1's zero basis let a content-sized column
-        // squeeze the card below its content when the screen relaid out
-        // (the card drew over the feed controls). grow keeps the content
-        // height and still fills a page stretched to a taller neighbour.
-        className="grow"
+        // Content height only: no grow or flex-1. A grown card in a page
+        // stretched by a taller neighbour drew a big empty gap above the
+        // slider (Guy, Dec 5).
       />
     );
   };
@@ -423,6 +468,56 @@ function PagerControls({
 }) {
   const atStart = index === 0;
   const atEnd = index === count - 1;
+  // Pop (Guy, Dec 5: "really unclear what is pressable"): the arrows are
+  // stickers you press, the dots plain marks on the ground, the current one long.
+  const pop = useThemeMaterial().pop;
+  const page = usePopPage();
+  const ink = usePopInk();
+  if (pop) {
+    const fill = page.night ? VAPOR.cyan : page.tints.buttonFill;
+    const mark = page.night ? '#FFFFFF' : ink;
+    const arrow = (dir: 'prev' | 'next') => {
+      const off = disabled || (dir === 'prev' ? atStart : atEnd);
+      const Icon = dir === 'prev' ? ChevronLeft : ChevronRight;
+      return (
+        <Pressable
+          onPress={dir === 'prev' ? onPrev : onNext}
+          disabled={off}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={dir === 'prev' ? 'Previous item' : 'Next item'}
+          accessibilityState={{ disabled: off }}
+          style={[popSticker(fill, false, true, ink), { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }]}
+        >
+          <Icon size={18} strokeWidth={3} color={ink} />
+        </Pressable>
+      );
+    };
+    return (
+      <View className="flex-row items-center justify-center" style={{ columnGap: 14, paddingTop: 6 }}>
+        {arrow('prev')}
+        <View
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Up next"
+          accessibilityValue={{ text: `${index + 1} of ${count}` }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => {
+            if (disabled) return;
+            if (e.nativeEvent.actionName === 'increment') onNext();
+            if (e.nativeEvent.actionName === 'decrement') onPrev();
+          }}
+          className="flex-row items-center"
+          style={{ columnGap: 6 }}
+        >
+          {Array.from({ length: count }, (_, at) => (
+            <View key={at} style={{ height: 8, width: at === index ? 20 : 8, borderRadius: 4, backgroundColor: at === index ? mark : 'transparent', borderWidth: 2, borderColor: mark }} />
+          ))}
+        </View>
+        {arrow('next')}
+      </View>
+    );
+  }
   return (
     <View className="flex-row items-center justify-center gap-2">
       <Pressable

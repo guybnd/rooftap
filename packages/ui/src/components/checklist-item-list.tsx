@@ -27,6 +27,7 @@ import {
   type ChecklistTaskItem,
   formatPastDay,
   currencySymbol,
+  VAPOR,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, tick } from '../lib/haptics';
@@ -36,11 +37,33 @@ import { Input } from './input';
 import { EditableText } from './editable-text';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from './list-item';
 import { SwipeActions, type SwipeConfig } from './swipe-actions';
-import { usePopInk, useSearchPill } from '../theme/sketch';
+import { popSticker, usePopInk, usePopPage, useSearchPill } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 // Pop: the add row sits on the card itself; the field is its own pill.
 const POP_ADD_ROW = { backgroundColor: 'transparent', paddingHorizontal: 0 } as const;
+
+// Pop (Guy, Dec 5): a box is a sticker in the page's button colour; ticked
+// fills lime with an ink check. Done rows stay readable (no fade).
+const POP_TICKED = '#C4F030';
+const POP_CHECK_BOX = { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center' } as const;
+// The inline list (Now card, task rows) gets one ink frame so it reads as a list, not loose text.
+const POP_INLINE_FRAME = { borderWidth: 2, borderRadius: 16, overflow: 'hidden' } as const;
+
+/** Pop's checkbox style, or undefined off Pop. */
+function usePopCheckbox(): ((done: boolean) => object) | undefined {
+  const pop = useThemeMaterial().pop;
+  const ink = usePopInk();
+  const page = usePopPage();
+  return React.useMemo(() => {
+    if (!pop) return undefined;
+    const open = page.night ? VAPOR.cyan : page.tints.buttonFill;
+    return (done: boolean) => {
+      const sticker = popSticker(done ? POP_TICKED : open, false, true, ink);
+      return { ...sticker, ...POP_CHECK_BOX, borderWidth: 2, boxShadow: `2px 2px 0px 0px ${ink}` };
+    };
+  }, [pop, ink, page]);
+}
 
 const DONE_CFG: SwipeConfig = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Check size={18} className="text-success-foreground" />, label: 'Done' };
 const UNCHECK_CFG: SwipeConfig = { bg: 'bg-muted-foreground/15', activeBg: 'bg-muted-foreground', icon: <RotateCcw size={18} className="text-background" />, label: 'Uncheck' };
@@ -115,6 +138,7 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
   const addPill = useSearchPill();
   const addInk = usePopInk();
   const addPop = useThemeMaterial().pop;
+  const addPage = usePopPage();
   const onLabelChange = (value: string) => {
     if (/[\r\n]/.test(value)) {
       const labels = splitPastedIntoField({ current: '', pasted: value });
@@ -152,9 +176,25 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
             className="w-16"
           />
         )}
-        <Button size="sm" onPress={() => addItem()} disabled={!newLabel.trim() || !!duplicate}>
-          {addPop ? <Plus size={16} strokeWidth={3} color={addInk} /> : <Plus size={14} className="text-primary-foreground" />}
-        </Button>
+        {addPop ? (
+          <Pressable
+            onPress={() => addItem()}
+            disabled={!newLabel.trim() || !!duplicate}
+            accessibilityRole="button"
+            accessibilityLabel="Add item"
+            hitSlop={6}
+            style={[
+              popSticker(addPage.night ? VAPOR.cyan : addPage.tints.buttonFill, false, true, addInk),
+              { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: !newLabel.trim() || duplicate ? 0.6 : 1 },
+            ]}
+          >
+            <Plus size={18} strokeWidth={3} color={addInk} />
+          </Pressable>
+        ) : (
+          <Button size="sm" onPress={() => addItem()} disabled={!newLabel.trim() || !!duplicate}>
+            <Plus size={14} className="text-primary-foreground" />
+          </Button>
+        )}
       </View>
       {duplicate && (
         <View className="flex-row flex-wrap items-center gap-1 px-3" accessibilityLiveRegion="polite">
@@ -185,6 +225,8 @@ export function ChecklistItemList({
   const { open: openItems, done: doneItems } = React.useMemo(() => partitionDone(sortedItems), [sortedItems]);
   const { done, total } = React.useMemo(() => completion(orderedItems), [orderedItems]);
 
+  const popBox = usePopCheckbox();
+  const popInk = usePopInk();
   const renderItemRow = (item: ChecklistTaskItem) => (
     <SwipeActions
       key={item.id}
@@ -194,7 +236,7 @@ export function ChecklistItemList({
       left={DELETE_CFG}
       className="rounded-none"
     >
-      <ListItem className={cn('min-h-[44px] px-3 py-2', item.is_done && 'opacity-[0.55]')}>
+      <ListItem className={cn('min-h-[44px] px-3 py-2', item.is_done && !popBox && 'opacity-[0.55]')}>
         <ListItemLeading>
           <Pressable
             onPress={() => onToggle(item)}
@@ -202,9 +244,10 @@ export function ChecklistItemList({
             accessibilityState={{ checked: item.is_done }}
             accessibilityLabel={item.is_done ? 'Uncheck' : 'Check'}
             hitSlop={12}
-            className={cn('h-5 w-5 items-center justify-center rounded border', item.is_done ? 'border-success bg-success' : 'border-border')}
+            className={popBox ? undefined : cn('h-5 w-5 items-center justify-center rounded border', item.is_done ? 'border-success bg-success' : 'border-border')}
+            style={popBox?.(item.is_done)}
           >
-            {item.is_done && <Check size={12} className="text-success-foreground" />}
+            {item.is_done && (popBox ? <Check size={15} strokeWidth={3.5} color={popInk} /> : <Check size={12} className="text-success-foreground" />)}
           </Pressable>
         </ListItemLeading>
         <ListItemContent>
@@ -215,7 +258,7 @@ export function ChecklistItemList({
               hasChanged={(next, prev) => next.trim() !== prev}
               triggerClassName="min-w-0 shrink"
             >
-              <Text numberOfLines={1} className={cn('text-sm', item.is_done ? 'text-muted-foreground line-through' : 'text-foreground')}>
+              <Text numberOfLines={1} className={cn('text-sm', item.is_done ? (popBox ? 'text-foreground line-through' : 'text-muted-foreground line-through') : 'text-foreground')}>
                 {item.label}
               </Text>
             </EditableText>
@@ -250,6 +293,7 @@ export function ChecklistItemList({
     <ChecklistAddWell checklist={checklist} orderedItems={orderedItems} onAdd={onAdd} autoFocusAdd={autoFocusAdd} />
   );
   const bandDone = viewPrefs.completedToBottom && doneItems.length > 0;
+  const inlineFrame = popBox && variant === 'inline' ? { ...POP_INLINE_FRAME, borderColor: popInk } : undefined;
 
   return (
     <View className={cn('gap-2', variant === 'inline' && 'gap-1.5')}>
@@ -258,7 +302,7 @@ export function ChecklistItemList({
           {viewPrefs.completedToBottom ? (
             <>
               {openItems.length > 0 && (
-                <ListGroup bordered={variant === 'detail'}>{openItems.map(renderItemRow)}</ListGroup>
+                <ListGroup bordered={variant === 'detail'} style={inlineFrame}>{openItems.map(renderItemRow)}</ListGroup>
               )}
               {bandDone && addWell}
               {bandDone && (
@@ -285,13 +329,13 @@ export function ChecklistItemList({
                     </Text>
                   </Pressable>
                   {!viewPrefs.collapsed && (
-                    <ListGroup bordered={variant === 'detail'}>{doneItems.map(renderItemRow)}</ListGroup>
+                    <ListGroup bordered={variant === 'detail'} style={inlineFrame}>{doneItems.map(renderItemRow)}</ListGroup>
                   )}
                 </View>
               )}
             </>
           ) : (
-            <ListGroup bordered={variant === 'detail'}>{sortedItems.map(renderItemRow)}</ListGroup>
+            <ListGroup bordered={variant === 'detail'} style={inlineFrame}>{sortedItems.map(renderItemRow)}</ListGroup>
           )}
         </View>
       )}

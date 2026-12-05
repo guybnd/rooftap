@@ -16,6 +16,8 @@ import { Pressable, Text, View, type PressableProps, type ViewProps } from 'reac
 import { cn } from '../lib/cn';
 import { ProgressBar } from './progress-bar';
 import { usePopSmallCard } from '../theme/sketch';
+import { PopOnBlock } from '../theme/pop-ink';
+import { useThemeMaterial } from '../theme/theme-provider';
 
 export type PulseTileIcon = ComponentType<{ size?: number; className?: string }>;
 
@@ -55,8 +57,10 @@ export interface PulseTileProps extends ViewProps {
 
 export function PulseTile({ label, Icon, value, meter, tone = 'neutral', className, onPress, selected, section, style, ...props }: PulseTileProps) {
   const pop = usePopSmallCard(section, !!selected);
+  const material = useThemeMaterial();
+  // Vapor: the tile is a bright block, so its text is ink.
   const content = (
-    <>
+    <PopOnBlock on={material.pop && material.scheme === 'dark'}>
       <View className="flex-row items-center gap-1">
         {Icon && <Icon size={12} className="shrink-0 text-muted-foreground" />}
         <Text numberOfLines={1} className="text-micro-label uppercase text-muted-foreground">
@@ -76,7 +80,7 @@ export function PulseTile({ label, Icon, value, meter, tone = 'neutral', classNa
           className="h-[3px]"
         />
       )}
-    </>
+    </PopOnBlock>
   );
 
   if (onPress) {
