@@ -156,7 +156,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HOME_SPACE_VIEWS, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColor } from '@homeup/core';
+import { POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -292,12 +292,13 @@ const ROW_STICKER_GAP = { gap: 9 } as const;
 /**
  * Pop, Home feed: one row as its own sticker (sketch useSketchBox rowSticker).
  * A due fill colours the card (overdue, today); the person it is for wears a
- * raised pill on the left edge, outlined in ink (Guy's picks H and K, Dec 6).
+ * raised pill on the left edge, outlined in ink (Guy's picks H and K, Dec 6),
+ * striped in each person's colour when several share it.
  * A swipeable row inside takes the sticker over (outline, fill, drop, pill) so
  * the whole sticker slides as one piece; a row that does not swipe keeps it
  * here. Every row keeps the same left inset, pill or not, so the rows line up.
  */
-function RowSticker({ fill, band, night, children }: { fill?: string | null; band?: string | null; night?: boolean; children: React.ReactNode }) {
+function RowSticker({ fill, bands, night, children }: { fill?: string | null; bands?: readonly string[]; night?: boolean; children: React.ReactNode }) {
   const box = useSketchBox({ rowSticker: true, rowFill: fill });
   const ink = night ? VAPOR.ink : POP_INK;
   const [claimed, setClaimed] = React.useState(0);
@@ -308,7 +309,10 @@ function RowSticker({ fill, band, night, children }: { fill?: string | null; ban
   // box.style is the sticker, or [sticker, night ink text vars]; the vars stay here.
   const parts = (Array.isArray(box.style) ? box.style : [box.style]) as StyleProp<ViewStyle>[];
   const sticker = parts[0] as ViewStyle | undefined;
-  const frame = React.useMemo(() => ({ left: 32, right: 16, band: band ?? null, ink, sticker, claim }), [band, ink, sticker, claim]);
+  // Key on the colours, not the array: a new array each render would churn the frame.
+  const bandKey = bands && bands.length > 0 ? bands.join(' ') : '';
+  const band = React.useMemo(() => (bandKey ? bandKey.split(' ') : null), [bandKey]);
+  const frame = React.useMemo(() => ({ left: 32, right: 16, band, ink, sticker, claim }), [band, ink, sticker, claim]);
   const own = claimed === 0;
   return (
     <View style={own ? [box.style, { paddingLeft: frame.left, paddingRight: frame.right }] : parts.slice(1)}>
@@ -1331,7 +1335,7 @@ function HomeSectionBody() {
                           <RowSticker
                             key={k}
                             fill={tone ? POP_DUE_FILL[tone][night ? 'night' : 'day'] : null}
-                            band={memberColor(item.assignedTo, memberIds, night)}
+                            bands={memberColors(item, memberIds, night)}
                             night={night}
                           >
                             {renderHeroRow(item)}

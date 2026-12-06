@@ -96,7 +96,8 @@ import {
   type HeroTypeFilter,
   POP_DUE_FILL,
   feedGroupTone,
-  memberColor,
+  memberColors,
+  stripedBandCss,
 } from '@homeup/core';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
@@ -561,10 +562,11 @@ export function TodayHero({
                   // Pop (Guy's picks H and K, Dec 6): overdue and today fill the
                   // card; the person it is for wears a raised pill on the left.
                   const tone = item.done ? null : feedGroupTone(feedGroup.key, today);
-                  const band = memberColor(item.assignedTo, memberIds);
+                  // Several people: the pill is striped in each one's colour.
+                  const band = stripedBandCss(memberColors(item, memberIds));
                   const vars = {
                     ...(tone ? { '--row-fill': POP_DUE_FILL[tone].day, '--row-fill-night': POP_DUE_FILL[tone].night } : {}),
-                    ...(band ? { '--row-band': band, '--row-band-night': memberColor(item.assignedTo, memberIds, true) } : {}),
+                    ...(band ? { '--row-band': band, '--row-band-night': stripedBandCss(memberColors(item, memberIds, true)) ?? band } : {}),
                   } as CSSProperties;
                   return (
                     <div key={item.id} className="pop-row" data-due={tone ?? undefined} data-band={band ? '' : undefined} style={vars}>

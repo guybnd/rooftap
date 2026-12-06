@@ -472,6 +472,36 @@ export function memberColor(userId: string | null | undefined, memberIds: readon
   return night ? c.night : c.day;
 }
 
+/**
+ * The colours of everyone a row is for, in the order they were added, one
+ * per person (Guy, Dec 6: a shared to-do wears a striped pill). Falls back to
+ * the one `assignedTo` person; unknown people are skipped.
+ */
+export function memberColors(
+  item: { assignedTo?: string | null; assignees?: readonly string[] | null },
+  memberIds: readonly string[],
+  night = false,
+): string[] {
+  const ids = item.assignees && item.assignees.length > 0 ? item.assignees : item.assignedTo ? [item.assignedTo] : [];
+  const out: string[] = [];
+  for (const id of new Set(ids)) {
+    const c = memberColor(id, memberIds, night);
+    if (c) out.push(c);
+  }
+  return out;
+}
+
+/**
+ * CSS for a person pill: one colour, or even horizontal stripes cycling
+ * through each person's colour. `stripe` is one stripe's height in px.
+ */
+export function stripedBandCss(colors: readonly string[], stripe = 7): string | null {
+  if (colors.length === 0) return null;
+  if (colors.length === 1) return colors[0];
+  const stops = colors.map((c, i) => `${c} ${i * stripe}px ${(i + 1) * stripe}px`).join(', ');
+  return `repeating-linear-gradient(to bottom, ${stops})`;
+}
+
 // ── Home header weather and tips (Guy's pick B, Dec 6) ──────────────────────
 // Under Pop the weather is a coloured sticker beside the Hero and each tip a
 // small coloured tile, so the header is not all black and white ("Colors

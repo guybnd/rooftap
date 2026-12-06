@@ -519,7 +519,8 @@ export function usePopGhostSticker(): ViewStyle | undefined {
 export type PopRowFrame = {
   left: number;
   right: number;
-  band: string | null;
+  /** The person pill's colours: one per person the row is for. */
+  band: readonly string[] | null;
   ink: string;
   /** The sticker's outline, fill, corners and drop, for a row that takes them over. */
   sticker: ViewStyle | undefined;
@@ -531,12 +532,31 @@ export function usePopRowFrame(): PopRowFrame | null {
   return React.useContext(PopRowFrameContext);
 }
 
-/** The person pill: a small raised pill in the person's colour, outlined and dropped in ink. */
-export function PopRowBand({ band, ink }: { band: string; ink: string }) {
+/** One stripe's height on a shared row's pill, in px (web uses the same in core stripedBandCss). */
+const BAND_STRIPE = 7;
+/** Enough stripes to fill the tallest row; the pill clips the rest. */
+const BAND_STRIPES = 40;
+
+/**
+ * The person pill: a small raised pill in the person's colour, outlined and
+ * dropped in ink. Several people share the row: the pill is striped in each
+ * person's colour (Guy, Dec 6).
+ */
+export function PopRowBand({ band, ink }: { band: string | readonly string[]; ink: string }) {
+  const colors = typeof band === 'string' ? [band] : band;
+  if (colors.length === 0) return null;
+  const striped = colors.length > 1;
   return (
     <>
       <View pointerEvents="none" style={{ position: 'absolute', left: 9, top: 12, bottom: 10, width: 10, borderRadius: 6, backgroundColor: ink }} />
-      <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 10, bottom: 12, width: 10, borderRadius: 6, backgroundColor: band, borderWidth: 2, borderColor: ink }} />
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: 7, top: 10, bottom: 12, width: 10, borderRadius: 6, backgroundColor: colors[0], borderWidth: 2, borderColor: ink, overflow: striped ? 'hidden' : undefined }}
+      >
+        {striped
+          ? Array.from({ length: BAND_STRIPES }, (_, i) => <View key={i} style={{ height: BAND_STRIPE, backgroundColor: colors[i % colors.length] }} />)
+          : null}
+      </View>
     </>
   );
 }
