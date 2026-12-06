@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ALL_MODULE_IDS, buildPlanToBuyCost, buildPlanToBuyTask, formatCents } from "@homeup/core";
 import { dateIn, daysBetween, demoUuid, toDbValue, type Retime } from "./seed-rows";
@@ -195,14 +195,40 @@ async function clearOthers(admin: SupabaseClient, table: string, keep: string[])
   return null;
 }
 
-async function ensurePerson(admin: SupabaseClient, id: string, email: string, password: string, name: string): Promise<string | null> {
-  const attrs = { email, password, email_confirm: true, user_metadata: { full_name: name, name } };
-  const existing = await admin.auth.admin.getUserById(id);
-  if (existing.data?.user) {
-    const { error } = await admin.auth.admin.updateUserById(id, attrs);
-    return error ? `${name}: ${error.message}` : null;
-  }
-  const { error } = await admin.auth.admin.createUser({ id, ...attrs });
+/** The fingerprint of a password, kept in app_metadata so a reset can tell whether it changed. */
+export function passwordMark(password: string): string {
+  return createHash("sha256").update(`rooftap-demo:${password}`).digest("hex").slice(0, 32);
+}
+
+/**
+ * Which fields a nightly reset writes for a demo person. Setting a password
+ * signs that person out everywhere (Supabase Auth revokes their sessions), so
+ * an existing person gets a new password only when the configured one
+ * changed. Noa and Mia (random passwords) keep theirs once made.
+ */
+export function personUpdate(
+  existing: { app_metadata?: Record<string, unknown> } | null,
+  email: string,
+  password: string | null,
+  name: string,
+): Record<string, unknown> {
+  const attrs: Record<string, unknown> = { email, email_confirm: true, user_metadata: { full_name: name, name } };
+  if (!existing) return { ...attrs, password: password ?? randomBytes(24).toString("base64url"), app_metadata: password ? { demo_password: passwordMark(password) } : {} };
+  if (!password) return attrs;
+  const mark = passwordMark(password);
+  const stored = existing.app_metadata?.demo_password;
+  if (stored === mark) return attrs;
+  // No mark yet: an account from before marks existed already has this
+  // password, so record it without signing anyone out.
+  const app_metadata = { ...existing.app_metadata, demo_password: mark };
+  return stored === undefined ? { ...attrs, app_metadata } : { ...attrs, password, app_metadata };
+}
+
+/** password null: a person nobody signs in as, given a random password once. */
+async function ensurePerson(admin: SupabaseClient, id: string, email: string, password: string | null, name: string): Promise<string | null> {
+  const existing = (await admin.auth.admin.getUserById(id)).data?.user ?? null;
+  const attrs = personUpdate(existing, email, password, name);
+  const { error } = existing ? await admin.auth.admin.updateUserById(id, attrs) : await admin.auth.admin.createUser({ id, ...attrs });
   return error ? `${name}: ${error.message}` : null;
 }
 
@@ -250,7 +276,7 @@ export async function resetDemoHousehold(admin: SupabaseClient, config: DemoConf
   // People. A new account gets a "My Group" from the sign-up trigger; the demo people only belong to the demo home.
   for (const p of PEOPLE) {
     const email = p.tag ? plusAddress(config.email, p.tag) : config.email;
-    const password = p.tag ? randomBytes(24).toString("base64url") : config.password;
+    const password = p.tag ? null : config.password;
     const err = await ensurePerson(admin, demoUuid(p.fixtureId), email, password, p.name);
     if (err) report.errors.push(err);
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dateIn, daysBetween, demoUuid, toDbValue } from "./seed-rows";
-import { demoConfig, isDemoUser, DEMO_USER_IDS } from "./reset";
+import { demoConfig, isDemoUser, DEMO_USER_IDS, passwordMark, personUpdate } from "./reset";
 import { demoPdf } from "./demo-pdf";
 import { recipeSteps, recipeTimerCount } from "@homeup/core";
 import { recipes } from "../../../landing-static/demo/fixtures";
@@ -80,5 +80,34 @@ describe("demo PDF", () => {
     const xref = Number(text.match(/startxref\n(\d+)/)![1]);
     expect(text.slice(xref, xref + 4)).toBe("xref");
     expect(text.slice(Number(text.match(/0000000000 65535 f \n(\d{10})/)![1]))).toMatch(/^1 0 obj/);
+  });
+});
+
+describe("personUpdate", () => {
+  it("gives a new person a password and a mark", () => {
+    const a = personUpdate(null, "demo@example.com", "long enough", "Ava");
+    expect(a.password).toBe("long enough");
+    expect(a.app_metadata).toEqual({ demo_password: passwordMark("long enough") });
+    const n = personUpdate(null, "demo+noa@example.com", null, "Noa");
+    expect(typeof n.password).toBe("string");
+  });
+
+  it("leaves an existing password alone so sessions stay signed in", () => {
+    const same = personUpdate({ app_metadata: { demo_password: passwordMark("long enough") } }, "demo@example.com", "long enough", "Ava");
+    expect(same).not.toHaveProperty("password");
+    expect(same).not.toHaveProperty("app_metadata");
+    expect(personUpdate({ app_metadata: {} }, "demo+noa@example.com", null, "Noa")).not.toHaveProperty("password");
+  });
+
+  it("records a mark for an older account without resetting its password", () => {
+    const old = personUpdate({ app_metadata: { provider: "email" } }, "demo@example.com", "long enough", "Ava");
+    expect(old).not.toHaveProperty("password");
+    expect(old.app_metadata).toEqual({ provider: "email", demo_password: passwordMark("long enough") });
+  });
+
+  it("sets the password when the configured one changed", () => {
+    const changed = personUpdate({ app_metadata: { demo_password: passwordMark("old password") } }, "demo@example.com", "new password", "Ava");
+    expect(changed.password).toBe("new password");
+    expect(changed.app_metadata).toEqual({ demo_password: passwordMark("new password") });
   });
 });
