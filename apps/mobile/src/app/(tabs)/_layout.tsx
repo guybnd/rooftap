@@ -31,6 +31,7 @@ type SceneProps = {
 // screen once the slide lands (DeferredScene).
 const Scene = React.memo(
   function Scene({ route, navigation, children }: SceneProps) {
+    perfMark('scene:render', route.name);
     return (
       <SectionProvider sectionId={getSectionByPath(`/${route.name}`).id}>
         <DeferredScene navigation={navigation}>{children}</DeferredScene>
@@ -73,6 +74,7 @@ const slideMarks = ({ route }: { route: { name: string } }) => ({
 
 export default function TabsLayout() {
   const { currentSection, orderedSections } = useTabBarSections();
+  perfMark('tabs-layout:render', currentSection.id);
 
   // Hearth §8.1 Shift: screens are ranked in the tab bar's order (hidden
   // sections keep their place, so the rank doesn't move as you visit one),
@@ -117,7 +119,15 @@ const TabsNavigator = React.memo(function TabsNavigator({ screens }: { screens: 
     () => ({
       headerShown: false,
       lazy: true,
-      freezeOnBlur: true,
+      // No freezing: a frozen tab (react-freeze) is hidden with display:
+      // none, so every switch thawed the page you went to in the tap's
+      // commit: Fabric laid the whole screen out again, every gesture
+      // handler and animated style re-attached (React's reappear layout
+      // effects), and the page you left tore them down as the slide
+      // landed. On the emulator that was 100-260ms of JS per switch. The
+      // scenes are memoised (Scene below), so a live tab off screen only
+      // renders when its own data changes.
+      freezeOnBlur: false,
       animation: reduceMotion ? 'none' : 'shift',
       // The bar's pebble (TabGlide) glides on this same spec.
       transitionSpec: {

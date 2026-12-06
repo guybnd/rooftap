@@ -63,6 +63,7 @@ import {
   helperReads,
   moduleHelper,
   type ModuleHelper,
+  WEB_SEARCH_TOOL,
 } from "@homeup/core";
 import { loadHelperBrief } from "./helper-briefs";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -169,7 +170,7 @@ async function turnTools(
   return {
     tools: [...household, ...(homeAssistant?.tools ?? []), ...web.tools, feedback, ...(filing ? [filing] : [])],
     homeAssistant,
-    web: web.tools.length ? { where: web.where, home: web.home } : null,
+    web: web.tools.length ? { where: web.where, home: web.home, search: web.tools.some((t) => t.name === WEB_SEARCH_TOOL) } : null,
     webSpentMicros: web.spentMicros,
     allowLinksFrom: web.allowLinksFrom,
   };
@@ -870,8 +871,8 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
   ];
   const homeAssistant = helper ? null : gathered.homeAssistant;
   const brief = await briefing;
-  // read_page opens the links people sent in this chat, never one the model
-  // read somewhere else (web-tools.ts).
+  // read_page opens the links people sent in this chat, a search found or a
+  // page it opened listed, never one the model read somewhere else (web-tools.ts).
   for (const row of rows) if (row.role === "user" && row.content) allowLinksFrom(row.content);
   if (text) allowLinksFrom(text);
   const reachable = [...new Set(tools.map((t) => t.module))].filter((m): m is ModuleId => m !== HOME_ASSISTANT_SCOPE);

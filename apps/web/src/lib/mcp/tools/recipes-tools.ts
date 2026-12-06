@@ -30,7 +30,6 @@ import {
   type RecipeIngredient,
   buildRecipe,
   buildRecipeIngredient,
-  instructionsFromSteps,
   methodFields,
   newStep,
   type RecipeMethod,
@@ -113,7 +112,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "save_recipe",
     {
       description:
-        "Recipes: save a new recipe to the household's book, from what the person typed or pasted. ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try (the To try tag) only when the person says in words that it is something to try later. In your reply, say where it went (the result's saved_to) and give its link.",
+        "Recipes: save a new recipe to the household's book, from what the person typed or pasted, or from a web page read_page opened (use its `recipe` as it is, with the page link as source_url). ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry, with times written out in the text (\"simmer for 10 minutes\") so they become timers. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try (the To try tag) only when the person says in words that it is something to try later. In your reply, say where it went (the result's saved_to) and give its link.",
       inputSchema: {
         title: z.string().min(1).max(200),
         ingredients: z
@@ -145,7 +144,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         title: args.title,
         cuisines: args.cuisines ?? [],
         method: (args.method ?? null) as RecipeMethod | null,
-        instructions: instructionsFromSteps(args.steps ?? []),
+        instructions: null,
         servings: args.servings ?? null,
         prepMinutes: args.prep_minutes ?? null,
         cookMinutes: args.cook_minutes ?? null,
@@ -155,12 +154,15 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         addedVia: "assistant",
         createdBy: userId,
       });
+      // Structured steps, so the timers each step's text names ("simmer 10 minutes") are ready in cook mode.
+      const steps = (args.steps ?? []).map(newStep).filter((st) => st.text);
+      const row = { ...recipe, ...methodFields(steps, true) };
       try {
-        await db.insert("recipes", recipe);
+        await db.insert("recipes", row);
       } catch (e) {
         // A server whose database predates the added_via column saves without it.
         if (!String((e as Error).message).includes("added_via")) throw e;
-        const { added_via: _skip, ...rest } = recipe;
+        const { added_via: _skip, ...rest } = row;
         await db.insert("recipes", rest);
       }
       const ingredients = args.ingredients.map((i, position) =>
@@ -182,6 +184,8 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         id: recipe.id,
         title: recipe.title,
         ingredients: ingredients.length,
+        steps: steps.length,
+        timers: steps.reduce((n, st) => n + st.timers.length, 0),
         ...(recipe.to_try ? { to_try: true } : {}),
         saved_to: recipe.to_try ? "Recipes, tagged To try" : "Recipes",
         link: itemLink("recipe", recipe.id),

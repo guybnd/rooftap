@@ -78,7 +78,12 @@ function NavigationThemeSync({ children }: { children: React.ReactNode }) {
 // theme on every launch). SecureStore stays the fallback for a mirror that
 // failed to write. useColorScheme() is synchronous too, so Auto also
 // paints correctly on the first frame.
+// Profiling builds only: EXPO_PUBLIC_PERF_THEME (a preference like
+// `ember:light`) pins the theme, so one build can be timed under two themes.
+const PERF_THEME = process.env.EXPO_PUBLIC_PERF_THEME;
+
 function readMirroredPreference(): ThemePreference | null {
+  if (PERF_THEME) return parseThemePreference(PERF_THEME);
   try {
     // A value from before the Light/Dark/Auto switch parses too (core parseThemePreference).
     const stored = nativeStoreEnvironment.keyValue.getItem(THEME_PREFERENCE_STORAGE_KEY);

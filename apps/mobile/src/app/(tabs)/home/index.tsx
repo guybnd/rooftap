@@ -57,6 +57,8 @@ import {
   haptics,
   Card,
   HeroLede,
+  POP_FACE,
+  SegmentMeter,
   LeadingTile,
   ListItem,
   ListItemContent,
@@ -143,7 +145,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { useWeather } from '@/features/home/use-weather';
-import { DayRibbon, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
+import { DayRibbon, PopSkySticker, PopTipLine, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
 import { EventCardFooter } from '@/features/home/event-card-footer';
 import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
@@ -164,6 +166,7 @@ import { useHomeHiddenEvents } from '@/lib/home-hidden-events';
 import { randomUUID } from '@/lib/uuid';
 import { sectionIconFor } from '@/lib/section-icons';
 import { nativeStoreEnvironment } from '@/lib/legend/environment';
+import { perfMark } from '@/lib/perf-log';
 
 // The people line's helpers (whosOnHookBuckets, unassignedCount) and the
 // lede's countdown come from core's home/hero-modules.ts, shared with web.
@@ -308,6 +311,7 @@ export default function HomeSectionScreen() {
 }
 
 function HomeSectionBody() {
+  perfMark('home:render');
   const material = useThemeMaterial();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -520,6 +524,8 @@ function HomeSectionBody() {
   const tipChip = usePopIconChip();
   const popInk = usePopInk();
   const tips = heroTips(weather, now, heroOn).map((tip) => ({ ...tip, Icon: TIP_ICON[tip.glyph] }));
+  // Pop (Guy's pick B): the weather and tips stand beside the count when there is something to put there.
+  const popSide = popTop && (sky != null || skyNote != null || tips.length > 0);
 
   // ── HOUP-150: interactive Today hero — range/type/mine controls and
   // gesture rows via the native TaskRow. Hearth v2 (heading menu): the
@@ -1074,10 +1080,6 @@ function HomeSectionBody() {
           <View className="flex-row items-center justify-between gap-3">
             <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
             <View className="min-w-0 shrink flex-row items-center gap-2">
-              {/* Pop (audit pick hometop A): the weather is a small square sticker here, so the Hero leads. */}
-              {popTop && sky && (
-                <SkyBlock compact weather={sky} headline={skyLine} open={ribbonOpen} onToggle={toggleRibbon} canExpand={ribbon.length > 0} />
-              )}
               <Pressable
                 onPress={() => setCustomizeOpen(true)}
                 accessibilityRole="button"
@@ -1090,7 +1092,55 @@ function HomeSectionBody() {
           </View>
           {/* Hearth v2 (day ribbon): the weather sits in the top right beside
               the Hero and opens the hourly ribbon under it (features/home/sky.tsx). */}
-          {(countEnabled || sky || skyNote) && (
+          {/* Pop (Guy's pick B, Dec 6): the count on the left and a side stack on
+              the right, the weather as a sticker in the colour of the sky and
+              each tip as a small coloured tile, so the space beside the number
+              is not left blank. The meter runs under both. */}
+          {popSide && (
+            <>
+              <View className="flex-row items-stretch gap-3.5">
+                <View className="min-w-0 flex-1 justify-end gap-1">
+                  {countEnabled &&
+                    (progress.left === 0 ? (
+                      <HeroLede
+                        size="section"
+                        value="All clear"
+                        caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'}
+                      />
+                    ) : (
+                      <>
+                        <HeroLede size="home" value={progress.left} />
+                        <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
+                          {'to do\ntoday'}
+                        </Text>
+                      </>
+                    ))}
+                </View>
+                <View className="w-[172px] shrink-0 justify-center gap-2.5">
+                  {sky && (
+                    <PopSkySticker
+                      weather={sky}
+                      headline={skyLine}
+                      open={ribbonOpen}
+                      onToggle={toggleRibbon}
+                      canExpand={ribbon.length > 0}
+                      now={now}
+                    />
+                  )}
+                  {skyNote && <SkyNote side reason={skyNote} onSetLocation={() => router.push('/settings/house')} />}
+                  {tips.length > 0 && (
+                    <View className="gap-1.5">
+                      {tips.map((tip) => (
+                        <PopTipLine key={tip.key} glyph={tip.glyph} Icon={tip.Icon} text={tip.short} />
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </View>
+              {countEnabled && progress.left > 0 && <SegmentMeter done={progress.done} total={progress.total} />}
+            </>
+          )}
+          {!popSide && (countEnabled || sky || skyNote) && (
             <View className="flex-row items-end justify-between gap-3">
               <View className="min-w-0 flex-1">
                 {countEnabled &&
@@ -1146,7 +1196,7 @@ function HomeSectionBody() {
               </Text>
             </View>
           )}
-          {tips.map((tip) => (
+          {!popSide && tips.map((tip) => (
             <View key={tip.key} className="flex-row items-center gap-2.5">
               <View className="h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-muted" style={tipChip}>
                 <tip.Icon size={15} className="text-foreground" color={tipChip ? popInk : undefined} />

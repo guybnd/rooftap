@@ -51,6 +51,7 @@ import {
   splitTabBar,
   useAssistantUnread,
   useModules,
+  useNavShiftMs,
   useRecentSectionIds,
   type Section,
   type SectionHueSwatch,
@@ -175,9 +176,17 @@ export function PrimaryTabBar() {
   const { pathname, currentSection, orderedSections, hiddenSections, visibleSections: enabledSections } =
     useTabBarSections();
   const currentSectionId = currentSection.id;
+  perfMark('tabbar:render', currentSectionId);
+  React.useLayoutEffect(() => perfMark('nav:commit', currentSectionId), [currentSectionId]);
+  React.useEffect(() => perfMark('nav:effects', currentSectionId), [currentSectionId]);
+  // The Recent list is written to the synchronous kv-store (about 16ms of
+  // JS) and re-renders this bar, so it waits until the page slide has
+  // landed instead of taking frames from it.
+  const navShiftMs = useNavShiftMs();
   React.useEffect(() => {
-    recordRecentSection(currentSectionId);
-  }, [currentSectionId]);
+    const timer = setTimeout(() => recordRecentSection(currentSectionId), navShiftMs + 100);
+    return () => clearTimeout(timer);
+  }, [currentSectionId, navShiftMs]);
   const recentIds = useRecentSectionIds();
 
   // Fixed 2*+*2 split, mirrors SectionTabBar: 4 visible sections render all
@@ -208,7 +217,7 @@ export function PrimaryTabBar() {
     // navigation (remount + transition) — no-op, matching native tab bars.
     if (section.basePath === pathname) return;
     perfMark('nav:press', section.basePath);
-    perfWatchJs(section.basePath);
+    perfWatchJs(section.basePath, 2500);
     // HOUP-240 stacked a new screen instance per tab tap; `navigate` didn't
     // fix that (it only reuses the route already on top). Section roots are
     // now a Tabs group that keeps each one mounted; openRoute switches tabs
@@ -248,13 +257,18 @@ export function PrimaryTabBar() {
   // behind it). Tabs report their boxes relative to their group, the groups
   // relative to the bar, which together place the active face.
   const [slots, setSlots] = React.useState<Record<string, Slot>>({});
+  // Marker sketch and Pop draw no pebble, so their tabs' boxes go unused:
+  // recording them re-rendered the whole bar mid-slide whenever the picked
+  // tab's bolder label changed its width.
+  const glides = !tabBarMaterial.sketch;
   const recordSlot = React.useCallback((key: string, { x, y, width, height }: LayoutRectangle) => {
+    if (!glides) return;
     setSlots((prev) => {
       const p = prev[key];
       if (p && p.x === x && p.y === y && p.width === width && p.height === height) return prev;
       return { ...prev, [key]: { x, y, width, height } };
     });
-  }, []);
+  }, [glides]);
   const activeKey = moreActive ? 'more' : primary.some((s) => s.id === currentSectionId) ? currentSectionId : null;
   const activeTab = activeKey ? slots[`tab:${activeKey}`] : undefined;
   const activeGroup = activeKey

@@ -3,7 +3,7 @@
 // text (4.5:1), by day and by night, for every section hue. A new colour in
 // pop-theme.ts that breaks a pair fails here before it reaches a phone.
 import { describe, expect, it } from 'vitest';
-import { POP_INK, POP_PAGES, POP_STATUS, VAPOR, popCalm, popDeepShade, popPage, popTile, popTints } from './pop-theme';
+import { POP_INK, POP_PAGES, POP_SKY, POP_STATUS, VAPOR, popCalm, popDeepShade, popPage, popTile, popTints } from './pop-theme';
 import type { NamedHue } from './section-hues';
 
 function luminance(hex: string): number {
@@ -27,6 +27,12 @@ const HUES = Object.keys(POP_PAGES) as NamedHue[];
 const BLOCKS = [VAPOR.pink, VAPOR.lemon, VAPOR.mint, VAPOR.cyan, VAPOR.lavender];
 
 describe('Pop contrast (WCAG AA)', () => {
+  it('Home header: ink reads on every sky fill', () => {
+    for (const fill of Object.values(POP_SKY)) {
+      expect(contrast(POP_INK, fill), `ink on ${fill}`).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
   it('Vapor: ink and soft ink read on every bright block', () => {
     for (const block of BLOCKS) {
       expect(contrast(VAPOR.ink, block), `ink on ${block}`).toBeGreaterThanOrEqual(AA);

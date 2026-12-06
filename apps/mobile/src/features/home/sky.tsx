@@ -13,8 +13,9 @@ import { Pressable, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { POP_FACE, PopMarker, Text, haptics, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
-import { VAPOR, hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
+import { POP_FACE, PopMarker, PopOnBlock, Text, haptics, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
+import { VAPOR, isSkyDark, popSkyFill, popSkyName, popTipSky, hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
+import type { LucideIcon } from 'lucide-react-native';
 import { iconAndLabelForCode } from './weather-icons';
 
 /** Whether the day ribbon is open on this device. Starts collapsed. */
@@ -57,7 +58,6 @@ export function SkyBlock({
   open,
   onToggle,
   canExpand,
-  compact = false,
 }: {
   weather: WeatherData;
   headline: string;
@@ -65,41 +65,10 @@ export function SkyBlock({
   onToggle: () => void;
   /** False when the payload has no hourly series to show. */
   canExpand: boolean;
-  /** Pop (audit pick hometop A): a small square sticker on the date row, icon over temperature. */
-  compact?: boolean;
 }) {
   const popCard = usePopSkyCard();
   const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
   const temp = Math.round(weather.tempC);
-  if (compact) {
-    const body = (
-      <>
-        <Icon size={16} className="text-foreground" />
-        <Text className="font-heading text-foreground" style={{ fontSize: 15, lineHeight: 17, fontVariant: ['tabular-nums'] }}>
-          {temp}°
-        </Text>
-      </>
-    );
-    const box = 'h-12 w-12 items-center justify-center gap-0.5 rounded-[14px] bg-card/70';
-    return canExpand ? (
-      <Pressable
-        onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}
-        accessibilityHint={open ? 'Hides the hourly forecast' : 'Shows the hourly forecast'}
-        hitSlop={4}
-        className={box}
-        style={popCard}
-      >
-        {body}
-      </Pressable>
-    ) : (
-      <View className={box} style={popCard} accessible accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}>
-        {body}
-      </View>
-    );
-  }
   const content = (
     <>
       <View className="flex-row items-center gap-2">
@@ -142,6 +111,89 @@ export function SkyBlock({
     >
       {content}
     </Pressable>
+  );
+}
+
+/**
+ * Pop Home header (Guy's pick B, Dec 6: "Colors tho"): the weather beside the
+ * Hero as a sticker in the colour of the sky (core popSkyName), with a hard
+ * drop in a deeper shade of its own fill. Tapping it opens the hourly ribbon.
+ */
+export function PopSkySticker({
+  weather,
+  headline,
+  open,
+  onToggle,
+  canExpand,
+  now,
+}: {
+  weather: WeatherData;
+  headline: string;
+  open: boolean;
+  onToggle: () => void;
+  canExpand: boolean;
+  now: Date;
+}) {
+  const page = usePopPage();
+  const ink = usePopInk();
+  const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
+  const temp = Math.round(weather.tempC);
+  const { fill, shadow } = popSkyFill(popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)), page.night);
+  const box = {
+    borderWidth: 2.5,
+    borderColor: ink,
+    borderRadius: 16,
+    backgroundColor: fill,
+    boxShadow: canExpand ? `3px 4px 0px 0px ${shadow}` : 'none',
+  } as const;
+  const body = (
+    <PopOnBlock on>
+      <View className="flex-row items-center gap-1.5">
+        <Icon size={20} color={ink} />
+        <Text style={[POP_FACE, { fontSize: 28, lineHeight: 32, color: ink, fontVariant: ['tabular-nums'] }]}>{temp}°</Text>
+      </View>
+      <Text numberOfLines={2} className="text-caption font-semibold" style={{ color: ink }}>
+        {headline}
+      </Text>
+    </PopOnBlock>
+  );
+  const a11y = `${temp} degrees, ${label}. ${headline}`;
+  return canExpand ? (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={a11y}
+      accessibilityHint={open ? 'Hides the hourly forecast' : 'Shows the hourly forecast'}
+      className="gap-0.5 px-3 py-2"
+      style={box}
+    >
+      {body}
+    </Pressable>
+  ) : (
+    <View className="gap-0.5 px-3 py-2" style={box} accessible accessibilityLabel={a11y}>
+      {body}
+    </View>
+  );
+}
+
+/** Pop Home header: one tip as a small tile in its own colour (core popTipSky) and a few words. */
+export function PopTipLine({ glyph, Icon, text }: { glyph: string; Icon: LucideIcon; text: string }) {
+  const page = usePopPage();
+  const ink = usePopInk();
+  const { fill } = popSkyFill(popTipSky(glyph), page.night);
+  return (
+    <View className="flex-row items-center gap-2">
+      <View
+        className="h-7 w-7 shrink-0 items-center justify-center"
+        style={{ borderWidth: 2, borderColor: ink, borderRadius: 9, backgroundColor: fill }}
+      >
+        <Icon size={15} color={ink} />
+      </View>
+      <Text numberOfLines={2} className="min-w-0 flex-1 text-body font-semibold text-foreground">
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -440,14 +492,26 @@ function RibbonKey({ rain, rainColor }: { rain: boolean; rainColor: string }) {
  * show: no home location to ask about, or the forecast didn't load. Without
  * it the block just vanished and the toggle looked broken.
  */
-export function SkyNote({ reason, onSetLocation }: { reason: 'noLocation' | 'unavailable'; onSetLocation: () => void }) {
+export function SkyNote({
+  reason,
+  onSetLocation,
+  side = false,
+}: {
+  reason: 'noLocation' | 'unavailable';
+  onSetLocation: () => void;
+  /** Pop side stack (Guy's pick B): fills its column, icon then words, left aligned. */
+  side?: boolean;
+}) {
   const popCard = usePopSkyCard();
-  const className = 'max-w-[150px] shrink-0 items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3';
+  const className = side
+    ? 'flex-row items-center gap-2 rounded-[16px] bg-card/70 px-3 py-2.5'
+    : 'max-w-[150px] shrink-0 items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3';
+  const textAlign = side ? 'min-w-0 flex-1 text-left' : 'text-right';
   if (reason === 'unavailable') {
     return (
       <View className={className} style={popCard} accessible accessibilityLabel="Weather couldn't load">
         <CloudOff size={20} className="text-muted-foreground" />
-        <Text className="text-right text-caption text-muted-foreground">Weather couldn't load</Text>
+        <Text className={cn(textAlign, 'text-caption text-muted-foreground')}>Weather couldn't load</Text>
       </View>
     );
   }
@@ -460,7 +524,7 @@ export function SkyNote({ reason, onSetLocation }: { reason: 'noLocation' | 'una
       style={popCard}
     >
       <MapPin size={20} className="text-primary" />
-      <Text className="text-right text-caption font-medium text-primary">Add your home address for weather</Text>
+      <Text className={cn(textAlign, 'text-caption font-medium text-primary')}>Add your home address for weather</Text>
     </Pressable>
   );
 }

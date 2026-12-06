@@ -168,7 +168,7 @@ function PulseTile({
   );
 }
 
-const TIP_ICON: Record<HeroTipGlyph, LucideIcon> = {
+export const TIP_ICON: Record<HeroTipGlyph, LucideIcon> = {
   rain: CloudRain,
   snow: CloudSnow,
   hot: Sun,

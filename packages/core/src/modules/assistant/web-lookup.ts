@@ -243,7 +243,20 @@ export function isPrivateAddress(address: string): boolean {
 export type WebWhere = 'device' | 'home' | null;
 
 /** The prompt lines for the web tools, when the server offers them. `home` is the household's saved address. */
-export function webLookupText(where: WebWhere = null, home: string | null = null): string {
+export function webLookupText(where: WebWhere = null, home: string | null = null, search = true): string {
+  const recipes =
+    ` For a recipe, ${READ_PAGE_TOOL} gives the page's own recipe data in \`recipe\`: save it with save_recipe as it is (ingredients, ` +
+    'steps with their times written out, servings, prep and cook minutes, the page link as source_url), without asking the person to paste it. ' +
+    `When a page lists several recipes, or links to the recipe instead of showing it, open the right one from its \`links\` with ${READ_PAGE_TOOL}; ` +
+    'when the person did not say which, list a few by name and ask. If a page shows nothing (it needs a browser, a sign-in or a cookie choice), ' +
+    'say so and try another result, or ask for the recipe text or a photo.';
+  if (!search) {
+    return (
+      '## The web\n' +
+      `You can open a web page a person sent with ${READ_PAGE_TOOL}, and then the links it lists. This server has no web search.` +
+      recipes
+    );
+  }
   const homeLine = home ? ` The household's home, saved in Settings, is ${home}; you may tell them this.` : '';
   const near =
     where === 'device'
@@ -266,6 +279,7 @@ export function webLookupText(where: WebWhere = null, home: string | null = null
     'Places results come nearest first with their distance in km; give the distance, and say where the search started (the `searched_from` field). Name the site or map listing for each fact or price you give, and say that a ' +
     'price came from a web search, not from a store Shopper watches. Never put member names, addresses, amounts or ' +
     'anything private from the household in a search. The household has a daily allowance of searches; when it runs ' +
-    'out, say so and offer Scout instead.'
+    'out, say so and offer Scout instead.' +
+    recipes
   );
 }

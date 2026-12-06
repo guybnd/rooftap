@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { oklch } from 'culori';
 import { SECTION_HUE_IDS } from './section-hues';
-import { POP_PAGES, VAPOR, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popTile, popTints, vaporName } from './pop-theme';
+import { POP_INK, POP_PAGES, VAPOR, isSkyDark, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popSkyFill, popSkyName, popTile, popTints, popTipSky, vaporName } from './pop-theme';
 
 const HEX = /^#[0-9A-F]{6}$/;
 const lightness = (hex: string) => oklch(hex)?.l ?? 0;
@@ -70,5 +70,32 @@ describe('Vapor (Pop night)', () => {
     expect(tile.cardFill).toBe(VAPOR.mint);
     expect(tile.cardShadow).toBe(popDeepShade(VAPOR.mint, VAPOR.ink));
     expect(tile.glyph).toBe(VAPOR.ink);
+  });
+});
+
+describe('Pop Home header sky colours', () => {
+  it('wears the colour of the sky', () => {
+    expect(popSkyName(0)).toBe('sun');
+    expect(popSkyName(3)).toBe('cloud');
+    expect(popSkyName(61)).toBe('rain');
+    expect(popSkyName(95, true)).toBe('rain');
+    expect(popSkyName(73)).toBe('snow');
+    expect(popSkyName(0, true)).toBe('night');
+  });
+
+  it('counts before dawn and after sunset as dark', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 6, h, m);
+    expect(isSkyDark('2026-12-06T19:58', at(2))).toBe(true);
+    expect(isSkyDark('2026-12-06T19:58', at(12))).toBe(false);
+    expect(isSkyDark('2026-12-06T19:58', at(19, 58))).toBe(true);
+    expect(isSkyDark(undefined, at(12))).toBe(false);
+  });
+
+  it('gives a warm fill an ink shadow and a cool fill its own deep shade', () => {
+    expect(popSkyFill('sun').shadow).toBe(POP_INK);
+    expect(popSkyFill('rain').shadow).not.toBe(POP_INK);
+    expect(popSkyFill('rain', true)).toEqual({ fill: VAPOR.cyan, shadow: VAPOR.ink });
+    expect(popTipSky('uv')).toBe('sun');
+    expect(popTipSky('sunset')).toBe('sunset');
   });
 });

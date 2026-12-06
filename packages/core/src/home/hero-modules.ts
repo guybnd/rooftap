@@ -300,6 +300,8 @@ export type HeroTipGlyph = WeatherTipKind | 'uv' | 'drying' | 'sunset';
 export interface HeroTip {
   key: string;
   text: string;
+  /** A few words for a narrow column (Pop Home header, Guy's pick B): "UV high", "Sunset 7:58 PM". */
+  short: string;
   glyph: HeroTipGlyph;
 }
 
@@ -318,17 +320,17 @@ export function heroTip(key: string, weather: WeatherData | null, now: Date, opt
         tempC: weather.tempC,
         rainLaterLabel: rainLaterLabel(weather, now),
       });
-      return rec ? { key, text: rec.text, glyph: rec.kind } : null;
+      return rec ? { key, text: rec.text, short: rec.text, glyph: rec.kind } : null;
     }
     case 'tipUv': {
       const uv = currentUvIndex(weather, now);
-      return uv != null && uv >= UV_HIGH_THRESHOLD ? { key, text: 'UV is high, wear sunscreen', glyph: 'uv' } : null;
+      return uv != null && uv >= UV_HIGH_THRESHOLD ? { key, text: 'UV is high, wear sunscreen', short: 'UV high', glyph: 'uv' } : null;
     }
     case 'tipDrying':
-      return isDryingDay(weather, now) ? { key, text: 'Great day to dry laundry outside', glyph: 'drying' } : null;
+      return isDryingDay(weather, now) ? { key, text: 'Great day to dry laundry outside', short: 'Good drying day', glyph: 'drying' } : null;
     case 'tipSunset': {
       const info = sunsetInfo(weather);
-      return info ? { key, text: `Sunset ${info.sunset} · golden hour ${info.goldenHour}`, glyph: 'sunset' } : null;
+      return info ? { key, text: `Sunset ${info.sunset} · golden hour ${info.goldenHour}`, short: `Sunset ${info.sunset}`, glyph: 'sunset' } : null;
     }
     default:
       return null;

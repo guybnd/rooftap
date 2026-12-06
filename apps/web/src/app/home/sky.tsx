@@ -15,9 +15,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, CloudOff, MapPin } from 'lucide-react';
+import { ChevronDown, CloudOff, MapPin, type LucideIcon } from 'lucide-react';
 import type { RibbonHour } from '@homeup/core';
-import { SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath } from '@homeup/core';
+import { POP_INK, SKY_RIBBON_OPEN_STORAGE_KEY, VAPOR, describeDayRibbon, isSkyDark, popSkyFill, popSkyName, popTipSky, smoothPath } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { iconAndLabelForCode, type WeatherData } from './use-weather';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
@@ -141,6 +141,89 @@ const CHART_H = 44;
 const TEMP_TOP = 6;
 const TEMP_BOTTOM = 20;
 const RAIN_MAX = CHART_H - 6;
+
+/**
+ * Pop Home header (Guy's pick B, Dec 6: "Colors tho"): the weather beside the
+ * Hero as a sticker in the colour of the sky (core popSkyName), with a hard
+ * drop in a deeper shade of its own fill. Clicking it opens the hourly ribbon.
+ * The phone twin is apps/mobile features/home/sky.tsx PopSkySticker.
+ */
+export function PopSkySticker({
+  weather,
+  headline,
+  open,
+  onToggle,
+  canExpand,
+  now,
+  night,
+}: {
+  weather: WeatherData;
+  headline: string;
+  open: boolean;
+  onToggle: () => void;
+  canExpand: boolean;
+  now: Date;
+  night: boolean;
+}) {
+  const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
+  const temp = Math.round(weather.tempC);
+  const ink = night ? VAPOR.ink : POP_INK;
+  const { fill, shadow } = popSkyFill(popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)), night);
+  const style = {
+    border: `2.5px solid ${ink}`,
+    background: fill,
+    color: ink,
+    boxShadow: canExpand ? `3px 4px 0 0 ${shadow}` : 'none',
+  };
+  const body = (
+    <>
+      <span className="flex items-center gap-1.5">
+        <Icon className="size-5" aria-hidden />
+        <span className="text-[28px] leading-8 tabular-nums" style={{ fontFamily: 'var(--pop-font)' }}>
+          {temp}°
+        </span>
+      </span>
+      <span className="line-clamp-2 text-[13px] font-semibold leading-tight">{headline}</span>
+    </>
+  );
+  const className = 'flex flex-col items-start gap-0.5 rounded-2xl px-3 py-2 text-left';
+  const a11y = `${temp} degrees, ${label}. ${headline}`;
+  return canExpand ? (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls="home-day-ribbon"
+      aria-label={`${a11y}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
+      className={cn(className, 'transition-[box-shadow,transform] active:translate-x-[2px] active:translate-y-[3px] active:!shadow-none')}
+      style={style}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className={className} style={style} role="img" aria-label={a11y}>
+      {body}
+    </div>
+  );
+}
+
+/** Pop Home header: one tip as a small tile in its own colour (core popTipSky) and a few words. */
+export function PopTipLine({ glyph, Icon, text, night }: { glyph: string; Icon: LucideIcon; text: string; night: boolean }) {
+  const ink = night ? VAPOR.ink : POP_INK;
+  const { fill } = popSkyFill(popTipSky(glyph), night);
+  return (
+    <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <span
+        className="flex size-7 shrink-0 items-center justify-center rounded-[9px]"
+        style={{ border: `2px solid ${ink}`, background: fill, color: ink }}
+      >
+        <Icon className="size-[15px]" aria-hidden />
+      </span>
+      <span className="line-clamp-2 min-w-0">{text}</span>
+    </p>
+  );
+}
+
 
 export function DayRibbon({ hours, scroll = false }: { hours: RibbonHour[]; scroll?: boolean }) {
   // Pointing at an hour (or clicking it, which keeps it) reads that hour out
@@ -400,19 +483,21 @@ function RibbonKey({ rain }: { rain: boolean }) {
  * show: no home location to ask about, or the forecast didn't load. Without
  * it the block just vanished and the toggle looked broken.
  */
-export function SkyNote({ reason }: { reason: 'noLocation' | 'unavailable' }) {
-  const className = 'flex max-w-[160px] shrink-0 flex-col items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3 text-right text-[13px]';
+export function SkyNote({ reason, side = false }: { reason: 'noLocation' | 'unavailable'; /** Pop side stack (Guy's pick B): fills its column, icon then words, left aligned. */ side?: boolean }) {
+  const className = side
+    ? 'flex items-center gap-2 rounded-2xl bg-card/70 px-3 py-2.5 text-left text-[13px]'
+    : 'flex max-w-[160px] shrink-0 flex-col items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3 text-right text-[13px]';
   if (reason === 'unavailable') {
     return (
       <div role="status" className={cn(className, 'text-muted-foreground')}>
-        <CloudOff className="size-5" aria-hidden />
+        <CloudOff className="size-5 shrink-0" aria-hidden />
         <span>Weather couldn&apos;t load</span>
       </div>
     );
   }
   return (
     <Link href="/settings/house" className={cn(className, 'font-medium text-primary hover:bg-card')}>
-      <MapPin className="size-5" aria-hidden />
+      <MapPin className="size-5 shrink-0" aria-hidden />
       <span>Add your home address for weather</span>
     </Link>
   );

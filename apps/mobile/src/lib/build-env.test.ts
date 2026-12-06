@@ -19,6 +19,7 @@ const repoRoot = path.resolve(__dirname, '../../../..');
 /** Variables phone code may read, and why a missing value is safe. */
 const ALLOWED: Record<string, string> = {
   EXPO_PUBLIC_PERF_TRACE: 'debug switch, off when missing',
+  EXPO_PUBLIC_PERF_THEME: 'profiling only, the stored theme when missing',
   EXPO_PUBLIC_OFFICIAL_SERVER_URL: 'override only; server-config.ts has the hosted address as its code default',
   NODE_ENV: 'set by the bundler',
   EXPO_OS: 'set by the bundler',

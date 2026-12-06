@@ -112,8 +112,8 @@ export interface AssistantPromptInput {
   cooking?: string | null;
   /** Asked from the pop-up chat: the route of the screen behind it (assistant-screen.ts). */
   screen?: string | null;
-  /** The server offers web_search and read_page this turn (web-lookup.ts), and where places searches start. */
-  web?: { where: WebWhere; home?: string | null } | null;
+  /** The server offers read_page (and web_search unless `search` is false) this turn (web-lookup.ts), and where places searches start. */
+  web?: { where: WebWhere; home?: string | null; search?: boolean } | null;
 }
 
 /** Assembles the system prompt for one turn. Never empty. */
@@ -140,7 +140,7 @@ export function buildAssistantSystemPrompt(input: AssistantPromptInput): string 
   }
 
   sections.push(PRIVACY_TEXT);
-  if (input.web) sections.push(webLookupText(input.web.where, input.web.home ?? null));
+  if (input.web) sections.push(webLookupText(input.web.where, input.web.home ?? null, input.web.search ?? true));
 
   sections.push(
     'When a tool says a change was proposed, tell the person what you proposed in one line and that it ' +

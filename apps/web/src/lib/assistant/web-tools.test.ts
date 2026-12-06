@@ -6,7 +6,7 @@ vi.mock("node:dns/promises", () => ({
 const keys = new Map<string, string>();
 vi.mock("@/lib/admin-config", () => ({ resolveServerKey: vi.fn(async (k: string) => keys.get(k)) }));
 
-import { fetchPage, linksIn, webTools } from "./web-tools";
+import { fetchPage, linksIn, readPageAnswer, webTools } from "./web-tools";
 
 function page(status: number, body = "", headers: Record<string, string> = {}) {
   return new Response(status >= 300 && status < 400 ? null : body, { status, headers: { "content-type": "text/html", ...headers } });
@@ -40,8 +40,8 @@ describe("fetchPage", () => {
 });
 
 describe("webTools", () => {
-  it("offers nothing without a SerpApi key, or when switched off", async () => {
-    expect((await webTools(admin(true), "g")).tools).toEqual([]);
+  it("offers only page reading without a search key, and nothing when switched off", async () => {
+    expect((await webTools(admin(true), "g")).tools.map((t) => t.name)).toEqual(["read_page"]);
     keys.set("SERPAPI_API_KEY", "k");
     keys.set("ASSISTANT_WEB", "off");
     expect((await webTools(admin(true), "g")).tools).toEqual([]);
@@ -179,6 +179,41 @@ describe("read_page", () => {
 
     await search.run({ query: "thing" });
     expect((await read.run({ url: "https://found.example/page" })).isError).toBeFalsy();
+    fetchSpy.mockRestore();
+  });
+});
+
+describe("read_page recipes and links", () => {
+  const recipePage =
+    '<title>Pie | Site</title><script type="application/ld+json">{"@type":"Recipe","name":"Pie","recipeIngredient":["1 egg"],"recipeInstructions":[{"@type":"HowToStep","text":"Bake for 20 minutes."}]}</script>' +
+    "<article><p>Story</p></article>";
+
+  it("hands back the page's recipe data", () => {
+    const out = readPageAnswer("https://site.example/pie/", recipePage, new Set());
+    expect(out.recipe).toMatchObject({ title: "Pie", ingredients: ["1 egg"], steps: ["Bake for 20 minutes."] });
+    expect(out.title).toBe("Pie | Site");
+  });
+
+  it("says when a page shows nothing without a browser", () => {
+    const out = readPageAnswer("https://site.example/app", "<html><body><div id=root></div></body></html>", new Set());
+    expect(out.error).toContain("no text without a browser");
+  });
+
+  it("lets the next read_page open a link the page listed, and nothing else", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("roundup")) return page(200, '<article><a href="/creamy-bean-pasta/">Creamy bean pasta</a></article>');
+      return page(200, recipePage);
+    });
+    const web = await webTools(admin(true), "g");
+    const [read] = web.tools;
+    web.allowLinksFrom("ideas from https://site.example/roundup/");
+    const first = JSON.parse((await read.run({ url: "https://site.example/roundup/" })).content[0].text);
+    expect(first.links).toEqual([{ text: "Creamy bean pasta", url: "https://site.example/creamy-bean-pasta/" }]);
+    const second = await read.run({ url: "https://site.example/creamy-bean-pasta/" });
+    expect(JSON.parse(second.content[0].text).recipe.title).toBe("Pie");
+    // A link the model changed (here carrying data in its query) still doesn't open.
+    expect((await read.run({ url: "https://site.example/creamy-bean-pasta/?d=alice" })).isError).toBe(true);
     fetchSpy.mockRestore();
   });
 });

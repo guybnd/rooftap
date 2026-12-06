@@ -9,6 +9,7 @@
 // shadows and ink glyphs, and gold fills turn lemon.
 import { clampChroma, formatHex, hsl as toHsl, oklch as toOklch } from 'culori';
 import { SECTION_HUES, isCustomHue, type NamedHue, type SectionHue } from './section-hues';
+import { conditionForWeatherCode } from './weather-tips';
 
 /** Pop's ink: outlines, text and hard shadows. */
 export const POP_INK = '#161616';
@@ -398,3 +399,75 @@ export function vaporFill(color: string): string {
 
 /** The big number's night marker: three hard bands, top to bottom. */
 export const VAPOR_HERO_BANDS: readonly [string, string, string] = [VAPOR.lemon, mix(VAPOR.lemon, VAPOR.pink, 0.5), VAPOR.pink];
+
+// ── Home header weather and tips (Guy's pick B, Dec 6) ──────────────────────
+// Under Pop the weather is a coloured sticker beside the Hero and each tip a
+// small coloured tile, so the header is not all black and white ("Colors
+// tho"). The weather wears the colour of the sky: yellow in sun, blue under
+// cloud or rain, pale blue in snow, lilac after sunset. Ink text on every fill.
+
+/** Day fills for the weather sticker and the tip tiles. */
+export const POP_SKY = {
+  sun: '#FFE566',
+  cloud: '#B8DCFF',
+  rain: '#8CC4FF',
+  snow: '#DCEEFF',
+  night: '#CDB8FF',
+  sunset: '#FFB38A',
+  drying: '#8EEBC4',
+} as const;
+export type PopSkyName = keyof typeof POP_SKY;
+
+const VAPOR_SKY: Record<PopSkyName, string> = {
+  sun: VAPOR.lemon,
+  cloud: VAPOR.cyan,
+  rain: VAPOR.cyan,
+  snow: VAPOR.cyan,
+  night: VAPOR.lavender,
+  sunset: VAPOR.pink,
+  drying: VAPOR.mint,
+};
+
+/** Which sky colour a weather code wears; after sunset a clear or cloudy sky is night. */
+export function popSkyName(weatherCode: number, afterSunset = false): PopSkyName {
+  const { condition } = conditionForWeatherCode(weatherCode);
+  if (condition === 'snow' || condition === 'snow-showers') return 'snow';
+  if (condition === 'drizzle' || condition === 'rain' || condition === 'showers' || condition === 'thunderstorm') return 'rain';
+  if (afterSunset) return 'night';
+  if (condition === 'clear' || condition === 'partly-cloudy') return 'sun';
+  return 'cloud';
+}
+
+/** A sky colour's fill and hard shadow (a deeper shade of the fill, or ink) for Pop day or Vapor night. */
+export function popSkyFill(name: PopSkyName, night = false): { fill: string; shadow: string } {
+  const fill = night ? VAPOR_SKY[name] : POP_SKY[name];
+  return { fill, shadow: night ? VAPOR.ink : popDeepShade(fill) };
+}
+
+/** The tile colour for a Home tip glyph. */
+export function popTipSky(glyph: string): PopSkyName {
+  switch (glyph) {
+    case 'uv':
+    case 'hot':
+      return 'sun';
+    case 'sunset':
+      return 'sunset';
+    case 'drying':
+      return 'drying';
+    case 'rain':
+      return 'rain';
+    default:
+      return 'snow';
+  }
+}
+
+/** Before this hour the sky counts as night (the payload has no sunrise). */
+const SKY_DAWN_HOUR = 6;
+
+/** Whether the sky is dark now: before dawn, or past today's sunset ("YYYY-MM-DDTHH:MM" from Open-Meteo). */
+export function isSkyDark(sunset: string | undefined, now: Date): boolean {
+  if (now.getHours() < SKY_DAWN_HOUR) return true;
+  const m = sunset?.match(/T(\d{2}):(\d{2})/);
+  if (!m) return false;
+  return now.getHours() * 60 + now.getMinutes() >= Number(m[1]) * 60 + Number(m[2]);
+}

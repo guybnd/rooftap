@@ -423,7 +423,7 @@ export function SectionSwitcherSheet({
 
       {/* Short phones or more modules: the body scrolls under the fixed
           header instead of clipping. */}
-      <BottomSheetScrollView scrollEnabled={!editing}>
+      <BottomSheetScrollView scrollEnabled={!editing} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
         {showNavItemsGroup && (
           <View className="px-3 pb-3">
             {currentSectionLabel && <Text className={MICRO_LABEL}>{currentSectionLabel}</Text>}
@@ -521,30 +521,32 @@ export function SectionSwitcherSheet({
             </View>
           </View>
         )}
-
-        <View className="mx-4 mt-3 flex-row items-center justify-between gap-3 border-t border-border pt-3">
-          {editing ? (
-            <Text className="flex-1 text-caption text-muted-foreground">
-              Drag a tile onto the dock to put it in your bar
-            </Text>
-          ) : hasBarTiles ? (
-            <View className="flex-1 flex-row items-center gap-2">
-              <View className="h-3.5 w-3.5 rounded-[5px] border-[1.5px] border-muted-foreground" />
-              <Text className="text-caption text-muted-foreground">Outlined: already in your bar</Text>
-            </View>
-          ) : (
-            <View className="flex-1" />
-          )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openPath('/settings')}
-            className="min-h-[36px] flex-row items-center gap-1.5 rounded-full bg-secondary px-3 active:scale-[0.97]"
-          >
-            <Settings size={16} className="text-muted-foreground" />
-            <Text className="text-[13px] font-medium text-foreground">Settings</Text>
-          </Pressable>
-        </View>
       </BottomSheetScrollView>
+
+      {/* The legend and Settings stay pinned under the scroller, so a tall
+          sheet never cuts them off at the bottom edge (Guy, Dec 6). */}
+      <View className="mx-4 mt-3 flex-row items-center justify-between gap-3 border-t border-border pt-3">
+        {editing ? (
+          <Text className="flex-1 text-caption text-muted-foreground">
+            Drag a tile onto the dock to put it in your bar
+          </Text>
+        ) : hasBarTiles ? (
+          <View className="flex-1 flex-row items-center gap-2">
+            <View className="h-3.5 w-3.5 rounded-[5px] border-[1.5px] border-muted-foreground" />
+            <Text className="text-caption text-muted-foreground">Outlined: already in your bar</Text>
+          </View>
+        ) : (
+          <View className="flex-1" />
+        )}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => openPath('/settings')}
+          className="min-h-[36px] flex-row items-center gap-1.5 rounded-full bg-secondary px-3 active:scale-[0.97]"
+        >
+          <Settings size={16} className="text-muted-foreground" />
+          <Text className="text-[13px] font-medium text-foreground">Settings</Text>
+        </Pressable>
+      </View>
     </BottomSheet>
   );
 }

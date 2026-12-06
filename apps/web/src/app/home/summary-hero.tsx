@@ -27,6 +27,8 @@ import { ArrowUpRight, Bell, CalendarClock, MapPin, Navigation, Settings } from 
 import type { Checklist, ChecklistTaskItem, CostItem, HomeLensKey, HouseholdTask } from '@homeup/core';
 import {
   buildDayRibbon,
+  heroTips,
+  isPopTheme,
   completion,
   heroItemEventDetails,
   heroItemOpenTarget,
@@ -47,7 +49,8 @@ import {
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel } from '@/app/setup/member-label';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { HeroLede, SegmentMeter } from '@/components/ui/hero-lede';
+import { useTheme } from '@/components/theme-provider';
 import { NowCardPager, type NowCardPagerItem } from '@/components/ui/now-card';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -57,11 +60,12 @@ import { useWeather } from './use-weather';
 import { useHeroModuleConfig } from './use-hero-module-config';
 import {
   HERO_MODULES,
+  TIP_ICON,
   type HeroModule,
   type HeroModuleContext,
 } from './hero-modules';
 import { HeroCustomizeSheet } from './hero-customize-sheet';
-import { DayRibbon, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
+import { DayRibbon, PopSkySticker, PopTipLine, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
 
 const TIPS_CAP = 2;
 /** Shortcuts (the `home` group) show one compact row of at most three. */
@@ -226,6 +230,15 @@ export function SummaryHero({
   const streakModule = HERO_MODULES.find((m) => m.key === 'streak');
   const streakEnabled = isOn('streak');
 
+  // Pop on a phone-width Home (Guy's pick B, Dec 6): the count on the left and
+  // a side stack on the right, the weather as a sticker in the colour of the
+  // sky and each tip as a small coloured tile; the meter runs under both. The
+  // wide Today band keeps its own layout.
+  const { theme } = useTheme();
+  const popNight = theme === 'pop-night';
+  const popTips = isPopTheme(theme) && !wide ? heroTips(weather, ctx.now, isOn) : [];
+  const popSide = isPopTheme(theme) && !wide && (showSky || skyNote != null || popTips.length > 0);
+
   const lede = !countEnabled ? null : progress.left === 0 ? (
     <HeroLede value="All clear" caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'} />
   ) : (
@@ -323,7 +336,7 @@ export function SummaryHero({
             {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
           </p>
           <div className="flex shrink-0 items-center gap-2">
-            {sky && (
+            {sky && !popSide && (
               <SkyBlock compact weather={sky} headline={headline} open={ribbonOpen} onToggle={toggleRibbon} canExpand={!wide && ribbon.length > 0} />
             )}
             <button
@@ -337,7 +350,50 @@ export function SummaryHero({
             </button>
           </div>
         </div>
-        {(lede || showSky || skyNote) && (
+        {popSide && (
+          <>
+            <div className="relative z-10 flex items-stretch gap-3.5">
+              <div className="flex min-w-0 flex-1 flex-col justify-end gap-1">
+                {countEnabled &&
+                  (progress.left === 0 ? (
+                    lede
+                  ) : (
+                    <>
+                      <HeroLede size="home" value={progress.left} label={<span className="sr-only">to do today</span>} />
+                      <span aria-hidden className="text-[22px] leading-6 text-foreground" style={{ fontFamily: 'var(--pop-font)' }}>
+                        to do
+                        <br />
+                        today
+                      </span>
+                    </>
+                  ))}
+              </div>
+              <div className="flex w-[172px] shrink-0 flex-col justify-center gap-2.5">
+                {sky && (
+                  <PopSkySticker
+                    weather={sky}
+                    headline={headline}
+                    open={ribbonOpen}
+                    onToggle={toggleRibbon}
+                    canExpand={ribbon.length > 0}
+                    now={ctx.now}
+                    night={popNight}
+                  />
+                )}
+                {skyNote && <SkyNote side reason={skyNote} />}
+                {popTips.length > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    {popTips.map((tip) => (
+                      <PopTipLine key={tip.key} glyph={tip.glyph} Icon={TIP_ICON[tip.glyph]} text={tip.short} night={popNight} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            {countEnabled && progress.left > 0 && <SegmentMeter className="relative z-10" done={progress.done} total={progress.total} />}
+          </>
+        )}
+        {!popSide && (lede || showSky || skyNote) && (
           <div className="relative z-10 flex items-end justify-between gap-3">
             <div className="min-w-0 flex-1">{lede}</div>
             {sky && (
@@ -359,7 +415,7 @@ export function SummaryHero({
             {streakEnabled && streakModule?.render?.(ctx)}
           </div>
         )}
-        {renderedTips.map((t) => (
+        {!popSide && renderedTips.map((t) => (
           <div key={t.key} className="relative z-10">
             {t.node}
           </div>
