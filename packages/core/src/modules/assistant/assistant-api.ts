@@ -27,6 +27,7 @@ import { createAssistantStreamReader, type AssistantStreamEvent } from './assist
 import { scoutTitle } from '../shopper/shopper-scout';
 import { SEND_FEEDBACK_TOOL } from './feedback';
 import type { WebHere } from './web-lookup';
+import { focusLink, itemLink, type FocusKind } from './assistant-links';
 import { FILE_PHOTO_TOOL, type AssistantPhoto, type AssistantPhotoSlot } from './assistant-photos';
 
 export interface AssistantConversation {
@@ -52,6 +53,8 @@ export interface ProposalItem {
   args: Record<string, unknown>;
   /** One line for the card, e.g. `Add "Milk" to Groceries`. */
   summary: string;
+  /** What the change did once approved: the items it added or changed, so the card opens them. Missing before it ran, and from older servers. */
+  changes?: AssistantChange[];
 }
 
 export interface AssistantMessage {
@@ -73,6 +76,8 @@ export interface AssistantMessage {
   changes?: AssistantChange[];
   /** Items a reply shows as their live rows (the show_items tool), in titled groups. Missing from servers before it. */
   shown?: AssistantShown[];
+  /** The line saying what an approved card did ("Done: ..."). An app can leave it out when the card above shows each item. */
+  outcome?: boolean;
 }
 
 /** The tool a reply uses to show household items as their live rows under it. */
@@ -111,6 +116,8 @@ export interface AssistantChange {
   id: string | null;
   /** One line for when there is no row to show, e.g. `Add "Milk" to Groceries`. */
   summary: string;
+  /** The app route that opens the item (the tool result's `link`), e.g. `/tasks?focus=<id>`. Missing from older replies: the app falls back to the module. */
+  href?: string | null;
 }
 
 /** Whether a tool adds, changes or removes, from its name. */
@@ -121,25 +128,95 @@ export function changeVerb(tool: string): AssistantChange['verb'] {
 }
 
 /**
+ * Where each write tool's item opens when its result names no `link`: the
+ * section scrolled to the item (focusLink). Tools whose items have their own
+ * page (recipes, checklists, watches) put `link` in the result instead.
+ */
+const TOOL_FOCUS: Record<string, FocusKind> = {
+  create_task: 'task',
+  update_task: 'task',
+  complete_task: 'task',
+  create_grocery_item: 'grocery',
+  update_grocery_item: 'grocery',
+  create_cost_item: 'cost',
+  update_cost_item: 'cost',
+  make_cost_from_payment: 'cost',
+  create_event: 'event',
+  update_event: 'event',
+  add_care_job: 'care',
+  update_care_job: 'care',
+  create_setup_item: 'setup',
+  update_setup_item: 'setup',
+  add_occasion: 'occasion',
+  add_reward_perk: 'perk',
+};
+
+/** Where a tool's item opens when its result doesn't say: a section route, or null. */
+function defaultRoute(tool: string, module: AssistantScope, args: Record<string, unknown>, id: string | null): string | null {
+  const kind = TOOL_FOCUS[tool];
+  if (kind && id) return focusLink(kind, id);
+  if ((tool === 'add_insurance_policy' || tool === 'update_insurance_policy' || tool === 'log_insurance_quote') && id) {
+    return `/insurance?policy=${encodeURIComponent(id)}`;
+  }
+  if (tool === 'set_meal') return '/recipes?tab=week';
+  if (tool === 'start_timer' && typeof args.recipe_id === 'string') return itemLink('recipe', args.recipe_id);
+  if (module === 'bins') return '/bins';
+  return null;
+}
+
+/** An app route a tool result names, or null. Only in-app paths count. */
+function appRoute(value: unknown): string | null {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : null;
+}
+
+/**
  * The change a write tool made, from its arguments and result: the item id
  * comes from the result's `id` (creates return the new row) or else an
- * argument ending in `_id`.
+ * argument ending in `_id`; the route that opens it from the result's `link`.
  */
 export function changeFromRun(tool: string, module: AssistantScope, args: Record<string, unknown>, result?: string): AssistantChange {
-  let id: string | null = null;
+  return changesFromRun(tool, module, args, result)[0];
+}
+
+/**
+ * Every item a write tool changed. A tool that adds several at once returns
+ * `items: [{id, link, module?}]`, and each becomes its own change, so each shows as
+ * its own row; otherwise there is one change, as changeFromRun describes.
+ */
+export function changesFromRun(tool: string, module: AssistantScope, args: Record<string, unknown>, result?: string): AssistantChange[] {
+  let parsed: Record<string, unknown> | null = null;
   try {
-    const parsed = result ? (JSON.parse(result) as unknown) : null;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof (parsed as { id?: unknown }).id === 'string') {
-      id = (parsed as { id: string }).id;
-    }
+    const value = result ? (JSON.parse(result) as unknown) : null;
+    if (value && typeof value === 'object' && !Array.isArray(value)) parsed = value as Record<string, unknown>;
   } catch {
     // Not JSON: no id from the result.
   }
+  const verb = changeVerb(tool);
+  const summary = describeProposal(tool, module, args);
+  const many = Array.isArray(parsed?.items)
+    ? (parsed.items as unknown[]).filter(
+        (it): it is { id: string; link?: unknown; module?: unknown } =>
+          !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
+      )
+    : [];
+  // An item can sit in another module than the tool's (a recipe's ingredients go to Groceries).
+  if (many.length)
+    return many.map((it) => ({
+      tool,
+      module: typeof it.module === 'string' && it.module ? (it.module as AssistantScope) : module,
+      verb,
+      id: it.id,
+      summary,
+      href: appRoute(it.link) ?? defaultRoute(tool, module, args, it.id),
+    }));
+  let id = typeof parsed?.id === 'string' ? parsed.id : null;
   if (!id) {
     const key = Object.keys(args).find((k) => k.endsWith('_id') && typeof args[k] === 'string');
     id = key ? (args[key] as string) : null;
   }
-  return { tool, module, verb: changeVerb(tool), id, summary: describeProposal(tool, module, args) };
+  // A removed item has nothing left to open.
+  const href = verb === 'removed' ? null : appRoute(parsed?.link) ?? defaultRoute(tool, module, args, id);
+  return [{ tool, module, verb, id, summary, href }];
 }
 
 const VERB_LABEL: Record<AssistantChange['verb'], string> = { added: 'Added to', changed: 'Changed in', removed: 'Removed from' };

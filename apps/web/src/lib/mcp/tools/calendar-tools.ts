@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_EVENT_REMINDER_DAYS, assigneePatch, assigneesOf, compareStrings, type GroupEvent, type EventCategory } from "@homeup/core";
+import { MAX_EVENT_REMINDER_DAYS, assigneePatch, eventLink, assigneesOf, compareStrings, type GroupEvent, type EventCategory } from "@homeup/core";
 import { personTimeZone } from "@/lib/meal-plan-server";
 import { basic, DETAIL, fail, notAllMembers, ok, PEOPLE, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { eventInstant, localEventTimes } from "../event-times";
@@ -131,7 +131,8 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
         deleted: false,
       };
       await db.insert("events", row);
-      return ok({ ...row, ...localEventTimes(row as unknown as GroupEvent, timeZone) });
+      const local = localEventTimes(row as unknown as GroupEvent, timeZone);
+      return ok({ ...row, ...local, link: eventLink(row.id as string, local.local_date) });
     },
     null,
   );
@@ -169,15 +170,18 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
       for (const key of ["title", "starts_at", "ends_at", "category", "is_all_day", "location", "notes", "private"] as const) {
         if (patch[key] !== undefined) updates[key] = patch[key];
       }
+      const timeZone = await personTimeZone(admin, userId);
       if (patch.starts_at || patch.ends_at) {
-        const timeZone = await personTimeZone(admin, userId);
         if (patch.starts_at) updates.starts_at = eventInstant(patch.starts_at, timeZone);
         if (patch.ends_at) updates.ends_at = eventInstant(patch.ends_at, timeZone);
       }
       if (Object.keys(updates).length > 0) {
         await db.update("events", event_id, updates);
       }
-      return ok({ ok: true, id: event_id });
+      const startsAt = (updates.starts_at as string | undefined) ?? event.starts_at;
+      const isAllDay = (updates.is_all_day as boolean | undefined) ?? event.is_all_day;
+      const local = localEventTimes({ starts_at: startsAt, is_all_day: isAllDay }, timeZone);
+      return ok({ ok: true, id: event_id, link: eventLink(event_id, local.local_date) });
     },
     null,
   );

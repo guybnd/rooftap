@@ -19,6 +19,7 @@ import {
 } from '@homeup/core';
 import { Text, cn, haptics } from '@homeup/ui';
 import { calendarEventClasses, calendarEventTextClasses, groupEventClasses } from './day-grid';
+import { FOCUS_SCROLL_MS, FocusTint } from '@/components/focus-flash';
 
 /** Narrower than DayGrid's 56: a week needs more of the day on screen at once. */
 export const WEEK_SLOT_HEIGHT = 44;
@@ -44,6 +45,8 @@ interface WeekViewProps {
   onPressEvent: (event: GroupEvent) => void;
   onPressCalendarEvent: (event: GoogleCalendarEventWithAttribution) => void;
   onLongPressSlot: (at: Date) => void;
+  /** A link opened the calendar at this event (`?focus=<id>`): its block flashes once. */
+  focusId?: string | null;
 }
 
 export function WeekView({
@@ -60,6 +63,7 @@ export function WeekView({
   onPressEvent,
   onPressCalendarEvent,
   onLongPressSlot,
+  focusId = null,
 }: WeekViewProps) {
   const today = new Date();
   const columns = days.map((day) => {
@@ -233,6 +237,7 @@ export function WeekView({
                     <Text numberOfLines={3} className="text-[9px] font-medium leading-3 text-foreground">
                       {ev.title}
                     </Text>
+                    <FocusTint focused={ev.id === focusId} afterMs={FOCUS_SCROLL_MS} />
                   </Pressable>
                 ))}
 

@@ -34,6 +34,7 @@ import { upBankApi } from '@/lib/up-bank-client';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { useRows } from '@homeup/core';
+import { FocusFlash } from '@/components/focus-flash';
 
 // Costs (Guy's redesign, Oct 22): the page is CostsOverview, one month at a
 // time from core costMonth. This file keeps the data around it: the cost
@@ -43,6 +44,8 @@ import { useRows } from '@homeup/core';
 export default function CostsPage() {
   const { group, memberProfiles, currentUserId, userSettings, refresh: refreshCache, loading: cacheLoading } = useDataCache();
   const modules = useModules();
+  // A link to one cost line (?focus=<id>, the Assistant's rows) opens its category.
+  const [focusId, setFocusId] = useState<string | null>(null);
   // Modules: the rent suggestion needs costs and search, the setup one costs and
   // setup (module-features.ts). Off means its source store isn't read at all.
   const suggestRent = modules.feature('costs.suggest-rent');
@@ -256,6 +259,7 @@ export default function CostsPage() {
   return (
     <UpOverviewProvider api={upBankApi} enabled={upBank} linking={upLinks} sharing={modules.server('connectors.up-bank-sharing')}>
     <CostCategoriesProvider items={items}>
+      <FocusFlash onFocus={setFocusId} />
     <div className={cn('mx-auto space-y-5 p-4 pb-24 md:p-6', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
       {payments ? (
         <>
@@ -272,6 +276,7 @@ export default function CostsPage() {
       ) : (
         <CostsOverview
           items={items}
+          focusId={focusId}
           panels={panels}
           goalCents={goalCents}
           onOpenSettings={settings.available ? settings : null}

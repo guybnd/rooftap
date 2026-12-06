@@ -78,6 +78,7 @@ import { PanelsSheet } from '@/components/panels-sheet';
 import { ToSortCard } from './to-sort-card';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { useHelperEntry } from '@/components/helper-button';
+import { FocusTarget } from '@/components/focus-flash';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const LABEL = 'text-micro-label uppercase text-muted-foreground';
@@ -85,7 +86,12 @@ const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 /** Months the chart shows: nine back, this one, two ahead. */
 const CHART_HEIGHT = 84;
 
+/** The cost line a link opened Costs at (`?focus=<id>`): its row scrolls into view and flashes. */
+const FocusLineContext = React.createContext<string | null>(null);
+
 export interface CostsOverviewProps {
+  /** A link opened Costs at this cost line (`?focus=<id>`, the Assistant's rows). */
+  focusId?: string | null;
   /** This person's panels above the categories (screen-panels.ts). */
   panels: ScreenPanelsApi;
   items: CostItem[];
@@ -134,7 +140,7 @@ function Waiting() {
 export function CostsOverview(props: CostsOverviewProps) {
   const { items, goalCents, onOpenSettings, onOpenItem, onAdd, onArchive, onOpenPayments, canArchive } = props;
   const { scope, setScope, data, ready } = useUpOverview();
-  const { months, month, name, setPicked, open, toggle, focus, setFocus, toggleFocus, openCategory: showCategory } = useCostsOverview(items);
+  const { months, month, name, setPicked, open, toggle, focus, setFocus, toggleFocus, openCategory: showCategory } = useCostsOverview(items, props.focusId ?? null);
   const [shop, setShop] = React.useState<CostMonthLine | null>(null);
   const [rowSheet, setRowSheet] = React.useState<CostRowSheetState | null>(null);
   const [pick, setPick] = React.useState<CategoryPick | null>(null);
@@ -238,6 +244,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   };
 
   return (
+    <FocusLineContext.Provider value={props.focusId ?? null}>
     <View className="gap-4">
       <View className="flex-row items-center gap-1">
         {scope ? (
@@ -431,6 +438,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         </View>
       </BottomSheet>
     </View>
+    </FocusLineContext.Provider>
   );
 }
 
@@ -766,6 +774,7 @@ function LineRow({
   onAway: () => void;
 }) {
   const rowRule = usePopRowRule();
+  const focused = React.useContext(FocusLineContext);
   const ghost = l.kind === 'usual' || l.kind === 'target' || (l.paidCents === 0 && l.toComeCents > 0);
   const { pop } = useThemeMaterial();
   const meta = lineMeta(l, name);
@@ -815,6 +824,7 @@ function LineRow({
   );
   if (!pressable) return row;
   return (
+    <FocusTarget focused={!!focused && l.item?.id === focused}>
     <SwipeActions
       onLongPress={onLongPress}
       onSwipeRight={onMove}
@@ -830,6 +840,7 @@ function LineRow({
     >
       {row}
     </SwipeActions>
+    </FocusTarget>
   );
 }
 

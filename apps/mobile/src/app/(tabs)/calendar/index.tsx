@@ -82,6 +82,7 @@ import { CalendarEventSheet } from '@/features/calendar/calendar-event-sheet';
 import { calendarApi } from '@/features/calendar/calendar-api';
 import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet';
 import { useRows } from '@homeup/core';
+import { FOCUS_SCROLL_DELAY_MS, useFocusId } from '@/components/focus-flash';
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -315,6 +316,23 @@ export default function CalendarSectionScreen() {
     requestAnimationFrame(() => weekScrollRef.current?.scrollTo({ y: hours * WEEK_SLOT_HEIGHT, animated: false }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [span, listMode, weekKey]);
+
+  // A link to one event (?date=<day>&focus=<id>, the Assistant's rows): the date
+  // param picks its day; here the grid scrolls to its hour, after the open-hour scroll.
+  const focusId = useFocusId();
+  const focusEvent = focusId ? groupEvents.find((e) => e.id === focusId) ?? null : null;
+  const focusScrolled = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!focusEvent || focusScrolled.current === focusEvent.id || listMode) return;
+    focusScrolled.current = focusEvent.id;
+    const start = new Date(focusEvent.starts_at);
+    const hours = focusEvent.is_all_day ? 0 : Math.max(0, start.getHours() + start.getMinutes() / 60 - 1);
+    const timer = setTimeout(() => {
+      if (showDayGrid) dayScrollRef.current?.scrollTo({ y: hours * SLOT_HEIGHT, animated: true });
+      else if (span === 'week') weekScrollRef.current?.scrollTo({ y: hours * WEEK_SLOT_HEIGHT, animated: true });
+    }, FOCUS_SCROLL_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [focusEvent, listMode, showDayGrid, span]);
 
   // List mode: the span's agenda, one group per day that has anything on.
   const spanAgenda = React.useMemo(() => {
@@ -650,6 +668,7 @@ export default function CalendarSectionScreen() {
               groupEvents={groupEvents}
               calendarEvents={calendarConnected ? calendarEvents : []}
               scrollRef={weekScrollRef}
+              focusId={focusId}
               onPressDay={(d) => {
                 setCurrentDate(d);
                 setSpan('day');
@@ -722,6 +741,7 @@ export default function CalendarSectionScreen() {
               onPressEvent={openEvent}
               onPressCalendarEvent={setSelectedCalendarEvent}
               onLongPressSlot={openChooserAt}
+              focusId={focusId}
             />
           </ScrollView>
         </>

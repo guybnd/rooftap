@@ -4,7 +4,7 @@
 // links only), so web and native render the same reply the same way.
 
 import { isConversationOpen } from './assistant';
-import { SHOW_ITEMS_TOOL, type AssistantChange, type AssistantConversation, type AssistantShown, type AssistantStatus, type AssistantSuggestion } from './assistant-api';
+import { SHOW_ITEMS_TOOL, type AssistantChange, type AssistantConversation, type AssistantMessage, type AssistantShown, type AssistantStatus, type AssistantSuggestion } from './assistant-api';
 import { timeAgo } from '../../relative-time';
 import { MCP_TOOLS } from '../../mcp-tools';
 import { getModule, type ModuleId } from '../../modules';
@@ -401,6 +401,23 @@ export function changeGroups(changes: AssistantChange[] | undefined): ChangeGrou
     group.changes.push(change);
   }
   return groups;
+}
+
+/**
+ * What a reply changed, as rows under it: the items an approved card did
+ * (Guy, Dec 6: the card turns into the real rows) and then what the reply
+ * changed without asking.
+ */
+export function replyChanges(message: AssistantMessage): AssistantChange[] | undefined {
+  const approved = approvedChanges(message);
+  if (!approved.length) return message.changes;
+  return [...approved, ...(message.changes ?? [])];
+}
+
+/** The items an approved card added or changed; empty while it waits, or from servers before they were kept. */
+export function approvedChanges(message: AssistantMessage): AssistantChange[] {
+  if (message.proposal?.state !== 'confirmed') return [];
+  return message.proposal.items.flatMap((item) => item.changes ?? []);
 }
 
 /** How many changed items show in full before the rest fold under "Show all". */

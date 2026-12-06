@@ -94,6 +94,8 @@ const CHART_HEIGHT = 96;
 
 export interface CostsOverviewProps {
   items: CostItem[];
+  /** A link opened Costs at this cost line (`?focus=<id>`, the Assistant's rows): its category opens. */
+  focusId?: string | null;
   /** This person's panels above the categories (screen-panels.ts). */
   panels: ScreenPanelsApi;
   /** The monthly goal in cents, null when none is set. */
@@ -160,7 +162,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   const { items, goalCents, onOpenSettings, onOpenItem, onAdd, onArchive, onOpenPayments, canArchive, wide } = props;
   const router = useRouter();
   const { scope, setScope, data, ready } = useUpOverview();
-  const { months, month, name, setPicked, open, toggle, focus, setFocus, toggleFocus, openCategory: showCategory } = useCostsOverview(items);
+  const { months, month, name, setPicked, open, toggle, focus, setFocus, toggleFocus, openCategory: showCategory } = useCostsOverview(items, props.focusId ?? null);
   const [shop, setShop] = useState<CostMonthLine | null>(null);
   const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
   const [pick, setPick] = useState<CategoryPick | null>(null);
@@ -817,7 +819,7 @@ function LineBody({ l, divided, monthName: name }: { l: CostMonthLine; divided: 
   const sourceLabel = l.source === 'up' ? 'From your bank' : l.source === 'csv' ? 'From a file' : l.source === 'manual' ? 'Added by hand' : undefined;
   const recurring = l.kind === 'recurring' || (!!l.item && l.kind === 'cost' && l.item.cadence !== 'one_off');
   return (
-    <div className={cn('flex min-h-[52px] w-full items-center gap-3 py-2 text-left', divided && 'border-t border-border/60')}>
+    <div data-focus-id={l.item?.id} className={cn('flex min-h-[52px] w-full items-center gap-3 py-2 text-left', divided && 'border-t border-border/60')}>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className={cn('min-w-0 truncate text-sm font-medium', ghost ? 'italic text-muted-foreground' : 'text-foreground')}>{l.name}</span>

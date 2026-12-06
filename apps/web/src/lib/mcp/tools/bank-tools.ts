@@ -212,6 +212,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
       });
       return bankResult(result, (ok: { costItemId: string; name: string }) => ({
         ok: true,
+        id: ok.costItemId,
         cost_item_id: ok.costItemId,
         name: ok.name,
       }));

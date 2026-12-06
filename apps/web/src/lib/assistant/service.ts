@@ -14,7 +14,7 @@ import {
   costMicros,
   applyProposalPicks,
   describeProposal,
-  changeFromRun,
+  changesFromRun,
   type AssistantChange,
   type AssistantShown,
   SHOW_ITEMS_PROMPT,
@@ -227,7 +227,14 @@ interface MessageRow {
   content: string;
   tool_calls: unknown;
   /** Held changes (items), plus the changes the turn made without asking (changes, since inline changes). */
-  proposal: { items?: (Proposal & { summary?: string })[]; changes?: AssistantChange[]; shown?: AssistantShown[] } | null;
+  proposal: {
+    /** Held changes; once approved, each keeps what it did (`changes`), so the card can open the items. */
+    items?: (Proposal & { summary?: string; changes?: AssistantChange[] })[];
+    changes?: AssistantChange[];
+    shown?: AssistantShown[];
+    /** Set on the line that says what an approved card did ("Done: ..."). */
+    outcome?: boolean;
+  } | null;
   proposal_state: ProposalState | null;
   channel: MessageChannel;
   cost_micros: number | null;
@@ -257,6 +264,7 @@ function proposalItems(row: MessageRow): ProposalItem[] {
     module: p.module as ModuleId,
     args: p.args,
     summary: p.summary ?? describeProposal(p.tool, p.module as AssistantScope, p.args),
+    ...(p.changes?.length ? { changes: p.changes } : {}),
   }));
 }
 
@@ -279,6 +287,7 @@ export function toMessage(row: MessageRow, names: Map<string, string>, viewerId?
     proposal: row.proposal && row.proposal_state ? { items: proposalItems(row), state: row.proposal_state } : null,
     ...(row.proposal?.changes?.length ? { changes: row.proposal.changes } : {}),
     ...(row.proposal?.shown?.length ? { shown: row.proposal.shown } : {}),
+    ...(row.proposal?.outcome ? { outcome: true } : {}),
     cost_micros: row.cost_micros,
     ...(row.photos?.length ? { photos: row.photos.map((p) => ({ url: urls?.get(p) ?? null })) } : {}),
   };
@@ -995,7 +1004,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
   // What the turn changed without asking, so the reply can show those items' rows.
   const changes = turn.ran
     .filter((r) => r.ok && r.write)
-    .map((r) => changeFromRun(r.tool, r.module as AssistantScope, r.args, r.result))
+    .flatMap((r) => changesFromRun(r.tool, r.module as AssistantScope, r.args, r.result))
     .slice(0, 40);
   const { data: replyRow } = await ctx.admin
     .from("assistant_messages")
@@ -1312,6 +1321,9 @@ export async function decideProposal(
   ]);
   const who = names.get(ctx.userId) ?? "Someone";
   let note: string;
+  // What each approved change did, kept on the card so its items open from the chat.
+  let decided = proposal;
+  let allDone = false;
   let toolsMs = 0;
   let runMs = 0;
   if (decision === "decline" || !settings || !limits) {
@@ -1325,6 +1337,17 @@ export async function decideProposal(
       tools
     );
     runMs = Date.now() - started - toolsMs;
+    if (decided?.items?.length) {
+      decided = {
+        ...decided,
+        items: decided.items.map((p, i) => {
+          const outcome = outcomes[i];
+          if (!outcome?.ok) return p;
+          return { ...p, changes: changesFromRun(p.tool, p.module as AssistantScope, p.args, outcome.text).slice(0, 40) };
+        }),
+      };
+    }
+    allDone = outcomes.length > 0 && outcomes.every((o) => o.ok);
     const done = items.filter((_, i) => outcomes[i]?.ok).map((i) => i.summary);
     // The reason goes into the note, so the person (and the next turn's model) knows why.
     const failed = items.flatMap((item, i) => {
@@ -1346,14 +1369,26 @@ export async function decideProposal(
   const [{ data: outcomeRow }] = await Promise.all([
     ctx.admin
       .from("assistant_messages")
-      .insert({ conversation_id: row.conversation_id, group_id: ctx.groupId, user_id: ctx.userId, role: "assistant", content: note, channel: row.channel })
+      .insert({
+        conversation_id: row.conversation_id,
+        group_id: ctx.groupId,
+        user_id: ctx.userId,
+        role: "assistant",
+        content: note,
+        channel: row.channel,
+        // The apps can leave the line out when the card already shows every item it did.
+        ...(allDone ? { proposal: { outcome: true } } : {}),
+      })
       .select("*")
       .single(),
+    decided !== proposal
+      ? ctx.admin.from("assistant_messages").update({ proposal: decided }).eq("id", messageId)
+      : Promise.resolve(null),
     ctx.admin.from("assistant_conversations").update({ last_active_at: new Date().toISOString() }).eq("id", row.conversation_id),
   ]);
   if (decision === "confirm") logTurnTiming({ conversation: row.conversation_id, confirm: true, totalMs: Date.now() - started, toolsMs, runMs });
 
-  const updated = toMessage({ ...row, proposal, proposal_state: next }, names, ctx.userId)!;
+  const updated = toMessage({ ...row, proposal: decided, proposal_state: next }, names, ctx.userId)!;
   return { ok: true, message: updated, outcome: outcomeRow ? toMessage(outcomeRow as MessageRow, names, ctx.userId) : null };
 }
 

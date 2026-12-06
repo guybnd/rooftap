@@ -2976,3 +2976,30 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-theme^="pop-"] .pop-sky {
   display: none;
 }
+
+/* A row opened from a link (focus-flash.tsx, ?focus=<id>): one soft flash in
+   the interactive colour so the eye finds it, then gone. A tint layered over
+   the row's own fill, so its border and Pop shadow stay. Reduced motion keeps
+   a still tint for the same time instead. */
+@property --focus-flash {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@keyframes focus-flash {
+  0%, 77% { --focus-flash: 22%; }
+  100% { --focus-flash: 0%; }
+}
+[data-flash] {
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--primary) var(--focus-flash), transparent),
+    color-mix(in oklab, var(--primary) var(--focus-flash), transparent)
+  );
+  animation: focus-flash 1300ms ease-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] {
+    animation: none;
+    --focus-flash: 16%;
+  }
+}

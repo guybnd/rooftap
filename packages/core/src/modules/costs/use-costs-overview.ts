@@ -4,7 +4,7 @@
 // chart's months and the one picked, which category rows are open, and the
 // colour picked on the spend bar (the chart then shows only that category).
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CostCategory, CostItem } from '../../types';
 import { monthKeys } from './cost-month';
 import { monthLongName } from './cost-month-view';
@@ -14,7 +14,11 @@ import { useCostMonths } from './up-overview';
 export const COST_CHART_BACK = 9;
 export const COST_CHART_MONTHS = 12;
 
-export function useCostsOverview(items: readonly CostItem[]) {
+/**
+ * `focusItemId`: a link opened Costs at one line (`?focus=<id>`, the
+ * Assistant's rows), so its category opens in the month it shows in.
+ */
+export function useCostsOverview(items: readonly CostItem[], focusItemId: string | null = null) {
   const now = useMemo(() => new Date(), []);
   const keys = useMemo(() => monthKeys(now, -COST_CHART_BACK, COST_CHART_MONTHS), [now]);
   const months = useCostMonths(items, keys);
@@ -39,6 +43,25 @@ export function useCostsOverview(items: readonly CostItem[]) {
     setOpen((cur) => new Set(cur).add(id));
     return id;
   };
+
+  // Open the linked line's category once, this month first, else the latest month that has it.
+  const focusDone = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusItemId || focusDone.current === focusItemId) return;
+    const order = [months[COST_CHART_BACK], ...months.slice(0, COST_CHART_BACK).reverse(), ...months.slice(COST_CHART_BACK + 1)];
+    for (const m of order) {
+      if (!m) continue;
+      const cats = m.income ? [...m.categories, m.income] : m.categories;
+      const hit = cats.find((c) => c.lines.some((l) => l.item?.id === focusItemId));
+      if (!hit) continue;
+      focusDone.current = focusItemId;
+      const id = hit === m.income ? 'income' : hit.category ?? 'none';
+      setFocus(null);
+      setPicked(m.month);
+      setOpen((cur) => new Set(cur).add(id));
+      return;
+    }
+  }, [focusItemId, months]);
 
   return {
     months,

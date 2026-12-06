@@ -413,6 +413,7 @@ function CareRow({
   const wear = careWear(job, today);
   return (
     <ListItem
+      data-focus-id={job.id}
       role="button"
       tabIndex={0}
       onClick={onOpen}

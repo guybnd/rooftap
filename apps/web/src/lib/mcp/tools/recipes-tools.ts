@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  focusLink,
   itemLink,
   allCookTimers,
   assistantTimer,
@@ -291,6 +292,8 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       ]);
       const ingredients = ingredientRows.sort((a, b) => a.position - b.position);
       const added: string[] = [];
+      // Each grocery it put on the list, so the chat can show and open them.
+      const items: { id: string; module: "groceries"; link: string }[] = [];
       const skipped: { name: string; reason: string }[] = [];
       for (const ing of ingredients) {
         const own = ingredientMatchKey(ing);
@@ -310,29 +313,30 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
           continue;
         }
         const note = recipeNoteFor(ing, recipe.title);
-        if (match)
+        if (match) {
           await db.update("grocery_items", match.id, {
             ...groceryStatusPatch("needed"),
             recipe_note: note,
             recipe_source_id: recipe.id,
             updated_by: userId,
           });
-        else
-          await db.insert(
-            "grocery_items",
-            buildNeededGroceryItem({
-              groupId,
-              name: key,
-              recipeNote: note,
-              recipeSourceId: recipe.id,
-              createdBy: userId,
-              quantity: ing.quantity,
-              unit: ing.unit,
-            }),
-          );
+          items.push({ id: match.id, module: "groceries", link: focusLink("grocery", match.id) });
+        } else {
+          const row = buildNeededGroceryItem({
+            groupId,
+            name: key,
+            recipeNote: note,
+            recipeSourceId: recipe.id,
+            createdBy: userId,
+            quantity: ing.quantity,
+            unit: ing.unit,
+          });
+          await db.insert("grocery_items", row);
+          items.push({ id: row.id, module: "groceries", link: focusLink("grocery", row.id) });
+        }
         added.push(key);
       }
-      return ok({ recipe: recipe.title, added, skipped });
+      return ok({ recipe: recipe.title, added, skipped, items });
     },
     null,
   );

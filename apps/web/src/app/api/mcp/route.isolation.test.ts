@@ -285,7 +285,8 @@ describe("MCP write-tool handlers — calendar events, group scoping and visibil
 
   it("update_event succeeds on an event visible to the caller", async () => {
     const result = await callTool("update_event", { event_id: "e-visible", title: "Renamed" });
-    expect(result).toEqual({ ok: true, id: "e-visible" });
+    expect(result).toMatchObject({ ok: true, id: "e-visible" });
+    expect(String(result.link)).toMatch(/^\/calendar\?date=\d{4}-\d{2}-\d{2}&focus=e-visible$/);
   });
 
   it("update_event refuses an event from another household (group scoping)", async () => {

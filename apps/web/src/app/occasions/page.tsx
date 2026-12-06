@@ -57,6 +57,7 @@ import { PanelsSheet } from '@/components/panels-sheet';
 import { createClient } from '@/lib/supabase/client';
 import { OccasionsKpiStrip, OccasionsRibbon, PeopleCards } from './occasions-desk';
 import { AddButton } from '@/components/ui/add-button';
+import { FocusFlash } from '@/components/focus-flash';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -108,6 +109,7 @@ export default function OccasionsPage() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
+      <FocusFlash onFocus={openOccasion} />
       <HeroLede
         layout="inline"
         value={lede.value}
@@ -180,7 +182,7 @@ export default function OccasionsPage() {
                           <ListGroup>
                             {occasionRows.shown.map((o) => (
                               <ListItem key={o.id} asChild className={cn('cursor-pointer hover:bg-muted/50', focus?.id === o.id && 'bg-muted/40')}>
-                                <button type="button" onClick={() => setFocusId(o.id)} className="text-left" aria-current={focus?.id === o.id ? 'true' : undefined}>
+                                <button type="button" onClick={() => setFocusId(o.id)} className="text-left" data-focus-id={o.id} aria-current={focus?.id === o.id ? 'true' : undefined}>
                                   <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
                                   <ListItemContent>
                                     <ListItemTitle>

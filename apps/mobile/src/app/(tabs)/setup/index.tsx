@@ -24,7 +24,7 @@
 import * as React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 // HOUP-318: per-group quick-add rows sit anywhere in the list, so the FlashList
 // scrolls via the keyboard-aware scroll view (Costs precedent, HOUP-284).
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -64,6 +64,7 @@ import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { BulkActionsSheet } from '@/features/setup/bulk-actions-sheet';
 import { groupFrameClass, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { SetupListHeader, SetupBudgetFooter, money } from '@/features/setup/list-header';
+import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 
 // HOUP-207: the browse-path flattened row union — one room produces a
 // header row, its item rows (each carrying its room-local index so
@@ -115,6 +116,8 @@ export default function SetupSectionScreen() {
   // opened from Home or a push lands on it through ?view=care.
   const careOn = modules.isEnabled('home-care');
   const viewParam = useLocalSearchParams<{ view?: string }>().view;
+  const focusId = useFocusId();
+  const listRef = React.useRef<FlashListRef<SetupRow>>(null);
   const [view, setView] = React.useState<'setup' | 'care'>(viewParam === 'care' ? 'care' : 'setup');
   React.useEffect(() => {
     if (viewParam === 'care') setView('care');
@@ -282,6 +285,18 @@ export default function SetupSectionScreen() {
     return rows;
   }, [allSetupItems.length, groupedByRoom, collapsedRooms, selectMode]);
 
+  // A link to one item (?focus=<id>, the Assistant's rows): FlashList mounts only rows near
+  // the screen, so the scroll goes by index once the row is in the list.
+  const focusScrolled = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!focusId || focusScrolled.current === focusId) return;
+    const index = flatData.findIndex((row) => row.kind === 'item' && row.item.id === focusId);
+    if (index < 0) return;
+    focusScrolled.current = focusId;
+    const timer = setTimeout(() => listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.3 }), FOCUS_SCROLL_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [focusId, flatData]);
+
   const renderItem = React.useCallback<ListRenderItem<SetupRow>>(
     ({ item: row, index }) => {
       const prev = index > 0 ? flatData[index - 1] : undefined;
@@ -313,30 +328,32 @@ export default function SetupSectionScreen() {
         const roomItems = groupedByRoom.get(row.room) ?? [];
         return (
           <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
-            <SetupItemCard
-              item={row.item}
-              stores={stores}
-              selectMode={selectMode}
-              selected={selectedIds.has(row.item.id)}
-              onToggleSelect={toggleSelect}
-              onStatusChange={handleStatusChange}
-              onPatch={patchRow}
-              onDelete={(id) => deleteItem(id, row.item.name)}
-              onEdit={(it) => {
-                setEditingItem(it);
-                setSheetOpen(true);
-              }}
-              onMoveUp={() => moveItem(roomItems, row.localIndex, -1)}
-              onMoveDown={() => moveItem(roomItems, row.localIndex, 1)}
-              canMoveUp={row.localIndex > 0}
-              canMoveDown={row.localIndex < row.roomLength - 1}
-              commentCount={commentSummaries[row.item.id]?.count ?? 0}
-              docLink={docsOn ? docLinksByItem[row.item.id] : undefined}
-              onCommentsChanged={refreshComments}
-              supabase={supabase}
-              currentUserId={currentUserId}
-              memberProfiles={memberProfiles}
-            />
+            <FocusTarget focused={row.item.id === focusId} afterMs={FOCUS_SCROLL_MS}>
+              <SetupItemCard
+                item={row.item}
+                stores={stores}
+                selectMode={selectMode}
+                selected={selectedIds.has(row.item.id)}
+                onToggleSelect={toggleSelect}
+                onStatusChange={handleStatusChange}
+                onPatch={patchRow}
+                onDelete={(id) => deleteItem(id, row.item.name)}
+                onEdit={(it) => {
+                  setEditingItem(it);
+                  setSheetOpen(true);
+                }}
+                onMoveUp={() => moveItem(roomItems, row.localIndex, -1)}
+                onMoveDown={() => moveItem(roomItems, row.localIndex, 1)}
+                canMoveUp={row.localIndex > 0}
+                canMoveDown={row.localIndex < row.roomLength - 1}
+                commentCount={commentSummaries[row.item.id]?.count ?? 0}
+                docLink={docsOn ? docLinksByItem[row.item.id] : undefined}
+                onCommentsChanged={refreshComments}
+                supabase={supabase}
+                currentUserId={currentUserId}
+                memberProfiles={memberProfiles}
+              />
+            </FocusTarget>
           </View>
         );
       }
@@ -349,6 +366,7 @@ export default function SetupSectionScreen() {
     },
     [
       flatData,
+      focusId,
       groupedByRoom,
       stores,
       selectMode,
@@ -534,6 +552,7 @@ export default function SetupSectionScreen() {
         </ScrollView>
       ) : (
         <FlashList
+          ref={listRef}
           data={flatData}
           keyExtractor={(row) => row.id}
           getItemType={(row) => row.kind}

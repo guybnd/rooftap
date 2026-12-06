@@ -206,7 +206,7 @@ export function GroceryItemCard(props: GroceryItemCardProps) {
   };
 
   return (
-    <div ref={setNodeRef} style={style}>
+    <div ref={setNodeRef} style={style} data-focus-id={props.item.id}>
       <GroceryItemCardInner {...props} dragListeners={listeners} dragAttributes={attributes} />
     </div>
   );

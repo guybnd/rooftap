@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SHOW_ITEMS_TOOL, changeCaption, changeFromRun, changeVerb, toolStatus } from './assistant-api';
+import { SHOW_ITEMS_TOOL, changeCaption, changeFromRun, changesFromRun, changeVerb, toolStatus } from './assistant-api';
+import { focusLink, focusParam } from './assistant-links';
 import { SHOWABLE_MODULES, changeGroups, shownGroups } from './assistant-view';
 
 describe('changeFromRun', () => {
@@ -15,6 +16,41 @@ describe('changeFromRun', () => {
 
   it('has no id when neither says one', () => {
     expect(changeFromRun('set_meal', 'meals', { date: '2026-11-08' }, '{"ok":true}').id).toBeNull();
+  });
+});
+
+describe('where a change opens', () => {
+  it('takes the link a tool result names', () => {
+    const c = changeFromRun('save_recipe', 'recipes', { title: 'Zucchini ribbons' }, '{"id":"r1","link":"/recipes/r1"}');
+    expect(c.href).toBe('/recipes/r1');
+  });
+
+  it('opens a list item in its section, scrolled to it', () => {
+    expect(changeFromRun('create_task', 'household', {}, '{"id":"t1"}').href).toBe('/tasks?focus=t1');
+    expect(changeFromRun('update_grocery_item', 'groceries', { grocery_item_id: 'g1' }, '{"ok":true}').href).toBe('/groceries?focus=g1');
+    expect(changeFromRun('add_care_job', 'home-care', {}, '{"id":"c1"}').href).toBe('/setup?view=care&focus=c1');
+    expect(changeFromRun('add_insurance_policy', 'insurance', {}, '{"id":"p1"}').href).toBe('/insurance?policy=p1');
+  });
+
+  it('gives a removed item nothing to open, and ignores outside links', () => {
+    expect(changeFromRun('delete_task', 'household', { task_id: 't1' }).href).toBeNull();
+    expect(changeFromRun('watch_item', 'shopper', {}, '{"id":"w1","link":"https://evil.example"}').href).toBeNull();
+  });
+
+  it('makes one change per item a tool added at once, in the module it went to', () => {
+    const result = JSON.stringify({ items: [{ id: 'g1', module: 'groceries', link: '/groceries?focus=g1' }, { id: 'g2', module: 'groceries' }] });
+    const cs = changesFromRun('add_recipe_to_groceries', 'recipes', { recipe_id: 'r1' }, result);
+    expect(cs.map((c) => [c.module, c.id, c.href])).toEqual([
+      ['groceries', 'g1', '/groceries?focus=g1'],
+      ['groceries', 'g2', null],
+    ]);
+  });
+
+  it('reads the focus id back from a route', () => {
+    expect(focusParam(focusLink('cost', 'a b'))).toBe('a b');
+    expect(focusParam('?focus=a%20b')).toBe('a b');
+    expect(focusParam('view=care&focus=c1')).toBe('c1');
+    expect(focusParam('')).toBeNull();
   });
 });
 

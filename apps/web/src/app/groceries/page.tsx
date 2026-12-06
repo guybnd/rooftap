@@ -97,6 +97,7 @@ import { GroceryGlyph } from '@/components/grocery-glyph';
 import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
 import { prefersStillMotion } from "@/lib/still-motion";
 import { AddButton } from '@/components/ui/add-button';
+import { FocusFlash } from '@/components/focus-flash';
 
 const SHOPPING_TOOLTIP_KEY = 'homeup_shopping_tooltip_dismissed';
 
@@ -1183,6 +1184,7 @@ export default function GroceriesPage() {
   return (
     // The floating ask or pill reserves room so it never covers the list's end.
     <div className={cn('space-y-5 p-4 md:p-6 mx-auto', wideAisles ? 'max-w-[1400px] lg:px-8' : wide ? 'max-w-[1200px] lg:px-8' : 'max-w-3xl', showTrackPrompt || showShopPill ? 'pb-44' : 'pb-28')}>
+      <FocusFlash />
       <SpectrumSweep play={clearedSweep} />
       {/* Collapsed bar: a zero-height sticky anchor (so it never shifts the
           page or re-trips the observer) holding a slim bar that slides in

@@ -16,6 +16,8 @@ import {
   CHANGES_SHOWN,
   SHOWN_ITEMS_FOLD,
   changeCaption,
+  focusLink,
+  type FocusKind,
   changeGroups,
   shownGroups,
   suggestGroups,
@@ -155,7 +157,8 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
   }, [groupId, wantsSetup]);
 
   // An item's full editor lives on its own page; the row's quick edits work here.
-  const openModule = (path: string) => () => router.push(path);
+  // A tap opens the item in its own list, scrolled to it (focusLink).
+  const openItem = (kind: FocusKind) => (item: { id: string }) => router.push(focusLink(kind, item.id));
   const renderRow = useLiveRowRenderer({
     groupId,
     currentUserId,
@@ -181,10 +184,10 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
     softDeleteCost,
     patchSetup,
     softDeleteSetup,
-    onEditTask: openModule('/tasks'),
-    onEditGrocery: openModule('/groceries'),
-    onEditCost: openModule('/costs'),
-    onEditSetup: openModule('/setup'),
+    onEditTask: openItem('task'),
+    onEditGrocery: openItem('grocery'),
+    onEditCost: openItem('cost'),
+    onEditSetup: openItem('setup'),
     onBeforeNavigate: () => {},
   });
 
@@ -243,7 +246,9 @@ function ChangeCard({
   const line = (c: AssistantChange, i: number) => {
     const live = renderRow && group.rowKind && c.id ? renderRow({ ...rowExtra?.(c.id), section: group.rowKind, id: c.id }) : null;
     if (live) return <div key={c.id ?? i}>{live}</div>;
-    // No row of its own (or the item is gone): the summary line, opening the module.
+    // No row of its own (or the item is gone): the summary line, opening the item where it lives.
+    // A removed item has nothing to open.
+    const href = c.verb === 'removed' ? null : c.href ?? group.href;
     const body = (
       <>
         <LeadingTile sectionId={group.module} Icon={Icon} size="sm" />
@@ -252,16 +257,16 @@ function ChangeCard({
             <span className={cn(c.verb === 'removed' && 'text-muted-foreground line-through')}>{c.summary}</span>
           </ListItemTitle>
         </ListItemContent>
-        {group.href ? (
+        {href ? (
           <ListItemTrailing>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </ListItemTrailing>
         ) : null}
       </>
     );
-    return group.href ? (
+    return href ? (
       <ListItem key={c.id ?? i} asChild>
-        <button type="button" className="cursor-pointer text-left" onClick={() => router.push(group.href!)}>
+        <button type="button" className="cursor-pointer text-left" onClick={() => router.push(href)}>
           {body}
         </button>
       </ListItem>

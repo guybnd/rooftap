@@ -15,6 +15,8 @@ import {
   CHANGES_SHOWN,
   SHOWN_ITEMS_FOLD,
   changeCaption,
+  focusLink,
+  type FocusKind,
   changeGroups,
   shownGroups,
   suggestGroups,
@@ -149,7 +151,8 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
   }, [groupId, wantsSetup]);
 
   // An item's full editor lives on its own screen; the row's quick edits work here.
-  const openModule = (path: string) => () => openRoute(path);
+  // A tap opens the item in its own list, scrolled to it (focusLink).
+  const openItem = (kind: FocusKind) => (item: { id: string }) => openRoute(focusLink(kind, item.id));
   const refs = React.useMemo<LiveRowRef[]>(
     () => groups.flatMap((g) => (g.rowKind ? g.changes.filter((c) => c.id).map((c) => ({ section: g.rowKind!, id: c.id! })) : [])),
     [groups]
@@ -178,10 +181,10 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
       softDeleteCost,
       patchSetup,
       softDeleteSetup,
-      onEditTask: openModule('/tasks'),
-      onEditGrocery: openModule('/groceries'),
-      onEditCost: openModule('/costs'),
-      onEditSetup: openModule('/setup'),
+      onEditTask: openItem('task'),
+      onEditGrocery: openItem('grocery'),
+      onEditCost: openItem('cost'),
+      onEditSetup: openItem('setup'),
       onNavigate: openRoute,
     },
     refs
@@ -241,13 +244,15 @@ function ChangeCard({
   const line = (c: AssistantChange, i: number) => {
     const live = renderRow && group.rowKind && c.id ? renderRow({ ...rowExtra?.(c.id), section: group.rowKind, id: c.id }) : null;
     if (live) return <React.Fragment key={c.id ?? i}>{live}</React.Fragment>;
-    // No row of its own (or the item is gone): the summary line, opening the module.
+    // No row of its own (or the item is gone): the summary line, opening the item where it lives.
+    // A removed item has nothing to open.
+    const href = c.verb === 'removed' ? null : c.href ?? group.href;
     return (
       <ListItem
         key={c.id ?? i}
         className="items-center gap-3"
-        onPress={group.href ? () => openRoute(group.href!) : undefined}
-        accessibilityRole={group.href ? 'link' : undefined}
+        onPress={href ? () => openRoute(href) : undefined}
+        accessibilityRole={href ? 'link' : undefined}
       >
         <LeadingTile sectionId={group.module} Icon={Icon} size="sm" />
         <ListItemContent>
@@ -255,7 +260,7 @@ function ChangeCard({
             {c.summary}
           </ListItemTitle>
         </ListItemContent>
-        {group.href ? (
+        {href ? (
           <ListItemTrailing className="mt-0">
             <ChevronRight size={16} className="text-muted-foreground" />
           </ListItemTrailing>

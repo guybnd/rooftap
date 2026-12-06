@@ -7,7 +7,7 @@
 // connected, "All payments" in the ⋯ menu shows every payment as a list
 // (money-view.tsx). Web twin: apps/web/src/app/costs/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View, type ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { use$ } from '@legendapp/state/react';
@@ -59,6 +59,7 @@ import { MoneyView } from '@/features/costs/money-view';
 import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useRows } from '@homeup/core';
+import { FocusScroll, useFocusId } from '@/components/focus-flash';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -85,6 +86,9 @@ function CostsScreenBody() {
   const upConnected = useUpConnected();
   const { linking } = useUpOverview();
   const insets = useSafeAreaInsets();
+  // A link to one cost line (?focus=<id>, the Assistant's rows): open its category, scroll to it and flash it.
+  const focusId = useFocusId();
+  const scrollRef = React.useRef<ScrollView>(null);
   const { group, currentUserId, userSettings, memberProfiles, loading: cacheLoading } = useDataCache();
 
   const items$ = costItems$(group?.id);
@@ -279,7 +283,9 @@ function CostsScreenBody() {
   return (
     <CostCategoriesProvider items={items}>
       <ScreenBackground>
+        <FocusScroll scrollRef={scrollRef}>
         <KeyboardAwareScrollView
+          ref={scrollRef as never}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96, gap: 16 }}
         >
@@ -298,6 +304,7 @@ function CostsScreenBody() {
               goalCents={goal}
               onOpenSettings={settings.available ? settings : null}
               onOpenItem={openItem}
+              focusId={focusId}
               onAdd={openNew}
               onArchive={archive}
               onOpenPayments={upConnected && linking ? () => setPayments(true) : null}
@@ -312,6 +319,7 @@ function CostsScreenBody() {
             />
           )}
         </KeyboardAwareScrollView>
+        </FocusScroll>
 
         {settings.sheet}
 

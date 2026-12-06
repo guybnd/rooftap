@@ -60,6 +60,7 @@ import { CareKpiGrid, CareYearStrip, WearBar } from './care-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { FocusScroll, FocusTarget, useFocusId } from '@/components/focus-flash';
 
 type Profiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type CareMode = 'due' | 'seasons' | 'rooms';
@@ -149,6 +150,9 @@ export function CareView({
   setupRooms: string[];
 }) {
   const insets = useSafeAreaInsets();
+  // A link to one job (?view=care&focus=<id>, the Assistant's rows): scroll to it and flash it.
+  const focusId = useFocusId();
+  const scrollRef = React.useRef<ScrollView>(null);
   const care = useCareJobs(groupId, currentUserId, region);
   const { jobs, loaded, southern } = care;
   const { userSettings, refresh } = useDataCache();
@@ -225,7 +229,11 @@ export function CareView({
       ]
     : [];
 
-  const row = (job: CareJob) => <CareRow key={job.id} job={job} today={today} southern={southern} showRoom={mode !== 'rooms'} onOpen={() => setEditing(job)} onDone={() => finish(job)} onMore={(anchor) => setMenu({ job, anchor })} />;
+  const row = (job: CareJob) => (
+    <FocusTarget key={job.id} focused={job.id === focusId}>
+      <CareRow job={job} today={today} southern={southern} showRoom={mode !== 'rooms'} onOpen={() => setEditing(job)} onDone={() => finish(job)} onMore={(anchor) => setMenu({ job, anchor })} />
+    </FocusTarget>
+  );
 
   const scrollPad = { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 };
 
@@ -324,8 +332,8 @@ export function CareView({
   const caption = [overview.overdue > 0 ? `${overview.overdue} overdue` : null, `${overview.active} on the schedule`].filter(Boolean).join(' · ');
 
   return (
-    <>
-      <ScrollView className="flex-1" contentContainerClassName="gap-5 px-4" contentContainerStyle={scrollPad}>
+    <FocusScroll scrollRef={scrollRef}>
+      <ScrollView ref={scrollRef} className="flex-1" contentContainerClassName="gap-5 px-4" contentContainerStyle={scrollPad}>
         {header}
         <HeroLede value={overview.dueThisMonth} label="due this month" caption={caption} />
         <View className="flex-row gap-2">
@@ -436,7 +444,7 @@ export function CareView({
       </ScrollView>
       {sheets}
       <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
-    </>
+    </FocusScroll>
   );
 }
 

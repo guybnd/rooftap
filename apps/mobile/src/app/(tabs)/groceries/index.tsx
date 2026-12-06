@@ -39,6 +39,7 @@ import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import * as SecureStore from 'expo-secure-store';
@@ -583,6 +584,8 @@ export default function GroceriesSectionScreen() {
   // (RemoteViews has no text input, so it can only hand off to this screen's
   // own add flow).
   const addParam = useLocalSearchParams<{ add?: string }>().add;
+  // A link to one item (?focus=<id>, the Assistant's rows): scroll to it and flash it.
+  const focusId = useFocusId();
   const addRequested = isFlagParamSet(addParam);
   // Cleared once consumed, same as tasks/index.tsx: the screen stays mounted
   // between visits, so an unchanged ?add=1 would not reopen the form.
@@ -975,6 +978,17 @@ export default function GroceriesSectionScreen() {
     });
   }, []);
 
+  // FlashList mounts only rows near the screen, so the scroll goes by index once the row is in the list.
+  const focusScrolled = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!focusId || focusScrolled.current === focusId) return;
+    const index = flatData.findIndex((row) => row.kind === 'item' && row.item.id === focusId);
+    if (index < 0) return;
+    focusScrolled.current = focusId;
+    const timer = setTimeout(() => listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.3 }), FOCUS_SCROLL_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [focusId, flatData]);
+
   const renderItem = React.useCallback<ListRenderItem<GroceryRow>>(
     ({ item: row, index }) => {
       const prev = index > 0 ? flatData[index - 1] : undefined;
@@ -1042,25 +1056,27 @@ export default function GroceriesSectionScreen() {
       if (row.kind === 'item') {
         return (
           <PopIn active={arrivals.ids.has(row.item.id)} style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
-            <GroceryItemCard
-              item={row.item}
-              customAisles={customAisles}
-              resolvedShelfLifeDays={resolveItemDefaults(row.item.name, libMap).days}
-              libraryPriceCents={priceFor(row.item.name)}
-              onPatch={patchGroceryItem}
-              onEdit={openEdit}
-              onArchive={handleArchive}
-              onRequestDelete={handleRequestDelete}
-              onLearnPrice={handleLearnPrice}
-              memberProfiles={memberProfiles}
-              selectMode={selectMode}
-              selected={selectedIds.has(row.item.id)}
-              onToggleSelect={toggleSelect}
-              showNeedAgain={searching}
-              // HOUP-317 parity with web: the aisle dot only earns its place
-              // in One list, where there are no aisle headers.
-              showAisleDot={sortMode === 'flat'}
-            />
+            <FocusTarget focused={row.item.id === focusId} afterMs={FOCUS_SCROLL_MS}>
+              <GroceryItemCard
+                item={row.item}
+                customAisles={customAisles}
+                resolvedShelfLifeDays={resolveItemDefaults(row.item.name, libMap).days}
+                libraryPriceCents={priceFor(row.item.name)}
+                onPatch={patchGroceryItem}
+                onEdit={openEdit}
+                onArchive={handleArchive}
+                onRequestDelete={handleRequestDelete}
+                onLearnPrice={handleLearnPrice}
+                memberProfiles={memberProfiles}
+                selectMode={selectMode}
+                selected={selectedIds.has(row.item.id)}
+                onToggleSelect={toggleSelect}
+                showNeedAgain={searching}
+                // HOUP-317 parity with web: the aisle dot only earns its place
+                // in One list, where there are no aisle headers.
+                showAisleDot={sortMode === 'flat'}
+              />
+            </FocusTarget>
           </PopIn>
         );
       }
@@ -1095,6 +1111,7 @@ export default function GroceriesSectionScreen() {
     },
     [
       flatData,
+      focusId,
       customAisles,
       libMap,
       priceFor,

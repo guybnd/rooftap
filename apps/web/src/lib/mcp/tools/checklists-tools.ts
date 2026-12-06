@@ -84,6 +84,7 @@ export function checklistsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ok: true,
         id: row.id,
         checklist: list.title,
+        link: itemLink("checklist", list.id),
       });
     },
     null,
@@ -147,6 +148,7 @@ export function checklistsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ok: true,
         id: item.id,
         checklist_complete: complete,
+        link: itemLink("checklist", list.id),
       });
     },
     null,

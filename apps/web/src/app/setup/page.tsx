@@ -70,6 +70,7 @@ import {
 import { useWideLayout } from '@/lib/desktop-layout';
 import { CareView } from './care/care-view';
 import { cn } from '@/lib/utils';
+import { FocusFlash } from '@/components/focus-flash';
 
 // FLUX-150 slice 3: Legend-State local-first migration. The list state and
 // its view logic are shared with mobile from @homeup/core (use-setup-list.ts,
@@ -238,6 +239,7 @@ export default function SetupPage() {
   if (careOn && view === 'care') {
     return (
       <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
+        <FocusFlash />
         {viewSwitch}
         <CareView
           groupId={group?.id}
@@ -253,6 +255,7 @@ export default function SetupPage() {
 
   return (
     <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
+      <FocusFlash />
       {viewSwitch}
       {/* Hearth v2 (Pulse, H1): what's still to get is the page's Hero lede,
           with its own meter once something is done (H3); the actions sit

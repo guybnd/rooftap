@@ -363,7 +363,7 @@ export function CostCard({
   }
 
   return (
-    <div>
+    <div data-focus-id={item.id}>
       <ListItem
         expanded={!!expanded}
         holdProgress={longPress.progress}

@@ -318,7 +318,7 @@ export function SetupItemCard({
   }
 
   return (
-    <div>
+    <div data-focus-id={item.id}>
       <SwipeActions
         onSwipeRight={swipeRight}
         onSwipeLeft={swipeLeft}

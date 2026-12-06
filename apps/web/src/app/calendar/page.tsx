@@ -93,6 +93,7 @@ import { useLegTravel } from "@/lib/use-event-travel";
 import { calendarApi } from "@/lib/calendar-client";
 import { useRows } from '@homeup/core';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
+import { FocusFlash } from '@/components/focus-flash';
 
 // Full 24h grid — was 7am-9pm, which silently dropped events starting outside
 // that window from the Day/Week grid entirely (FLUX-1562).
@@ -133,6 +134,7 @@ export default function CalendarPageWrapper() {
   return (
     <Suspense fallback={<div className="flex items-center justify-center h-screen text-muted-foreground">Loading…</div>}>
       <CalendarPage />
+      <FocusFlash />
     </Suspense>
   );
 }
@@ -997,6 +999,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
               // foreground so it reads on both grounds (core's text-*-800 is
               // a day-ground colour and vanished on night).
               data-cal-block="event"
+              data-focus-id={ev.id}
               className={cn(
                 "absolute z-[18] px-1.5 py-1 rounded-md border transition-colors cursor-pointer overflow-hidden",
                 eventCategoryClasses(ev.category),

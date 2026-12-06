@@ -63,6 +63,8 @@ import {
   type ProposalState,
   type ReplySpan,
   isFreshReply,
+  approvedChanges,
+  replyChanges,
   reportReplyAndTell,
   REPORT_REPLY_COPY,
 } from '@homeup/core';
@@ -255,6 +257,8 @@ export function MessageBubble({
 }) {
   // A reply that just arrived (not one scrolled back to) gets its arrival touch.
   const [fresh] = React.useState(() => isFreshReply(message.created_at));
+  // The "Done: ..." line after an approved card: the card's rows already show each item.
+  if (message.outcome && message.role === 'assistant') return null;
   const user = message.role === 'user';
   // Older servers don't say whose a message is: every user message was the viewer's.
   const mine = user && (message.mine ?? true);
@@ -298,8 +302,11 @@ export function MessageBubble({
           </View>
         </View>
         {message.content ? <ReplyItems text={message.content} /> : null}
-        <ProposalCard message={message} busy={busy} onDecide={(d, picks) => onDecide(message.id, d, picks)} />
-        <ChatChanges changes={message.changes} shown={message.shown} fresh={fresh} />
+        {/* Once approved, the card turns into the items' real rows (Guy, Dec 6); before then, or from an older server, the card. */}
+        {approvedChanges(message).length ? null : (
+          <ProposalCard message={message} busy={busy} onDecide={(d, picks) => onDecide(message.id, d, picks)} />
+        )}
+        <ChatChanges changes={replyChanges(message)} shown={message.shown} fresh={fresh} />
         {replyMeta}
       </View>
     );

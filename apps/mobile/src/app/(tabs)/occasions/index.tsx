@@ -64,6 +64,7 @@ import { FirstSteps } from '@/components/first-steps';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { OccasionsKpiGrid, OccasionsRibbon, PeopleCards } from '@/features/occasions/occasions-desk';
+import { useFocusId } from '@/components/focus-flash';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type Previews = ReturnType<typeof useListPreviews>;
@@ -127,6 +128,17 @@ export default function OccasionsScreen() {
     setFocusId(id);
     scrollRef.current?.scrollTo({ y: Math.max(0, listY.current - 8), animated: true });
   };
+  // A link to one occasion (?focus=<id>, the Assistant's rows) opens it, once it has loaded.
+  const linked = useFocusId();
+  const openedLink = React.useRef<string | null>(null);
+  const linkedLoaded = !!linked && api.occasions.some((o) => o.id === linked);
+  React.useEffect(() => {
+    if (!linked || !linkedLoaded || openedLink.current === linked) return;
+    openedLink.current = linked;
+    const timer = setTimeout(() => openOccasion(linked), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked, linkedLoaded]);
 
   if (cacheLoading || (!api.loaded && api.occasions.length === 0)) {
     return (

@@ -52,6 +52,46 @@ export function itemLink(kind: ItemLinkKind, id: string): string {
   return `${ITEM_LINK_ROUTES[kind]}${encodeURIComponent(id)}`;
 }
 
+/**
+ * The route that opens an item living in a section's list (a to-do, a grocery,
+ * a cost line, an event): the section, scrolled to the item, which flashes once
+ * (`?focus=<id>`). Each such screen reads the param on web and on the phone.
+ */
+export const FOCUS_SECTIONS = {
+  task: '/tasks',
+  grocery: '/groceries',
+  cost: '/costs',
+  event: '/calendar',
+  care: '/setup?view=care',
+  setup: '/setup',
+  occasion: '/occasions',
+  perk: '/rewards',
+} as const;
+
+export type FocusKind = keyof typeof FOCUS_SECTIONS;
+
+export function focusLink(kind: FocusKind, id: string): string {
+  const base = FOCUS_SECTIONS[kind];
+  return `${base}${base.includes('?') ? '&' : '?'}focus=${encodeURIComponent(id)}`;
+}
+
+/** The route that opens an event: the calendar on its day, scrolled to it. */
+export function eventLink(id: string, date: string): string {
+  return `/calendar?date=${encodeURIComponent(date)}&focus=${encodeURIComponent(id)}`;
+}
+
+/** The item id a route asks a screen to scroll to (`?focus=<id>`), or null. */
+export function focusParam(search: string | null | undefined): string | null {
+  if (!search) return null;
+  const m = /[?&]focus=([^&#]+)/.exec(search.startsWith('?') || search.startsWith('&') ? search : `?${search}`);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Section pages the Assistant may link when an item has no screen of its own. */
 export const SECTION_LINKS: { label: string; href: string }[] = [
   { label: 'Tasks', href: '/tasks' },

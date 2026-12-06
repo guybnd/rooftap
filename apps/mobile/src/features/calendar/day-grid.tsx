@@ -30,6 +30,7 @@ import {
   type GroupEvent,
 } from '@homeup/core';
 import { PopOnBlock, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
+import { FOCUS_SCROLL_MS, FocusTint } from '@/components/focus-flash';
 
 // Audit pick nightlow A: at night an event is a filled block with ink text,
 // not purple on purple.
@@ -151,6 +152,8 @@ interface DayGridProps {
   onPressEvent: (event: GroupEvent) => void;
   onPressCalendarEvent?: (event: GoogleCalendarEventWithAttribution) => void;
   onLongPressSlot: (at: Date) => void;
+  /** A link opened the calendar at this event (`?focus=<id>`): its block flashes once. */
+  focusId?: string | null;
 }
 
 export function DayGrid({
@@ -164,6 +167,7 @@ export function DayGrid({
   onPressEvent,
   onPressCalendarEvent,
   onLongPressSlot,
+  focusId = null,
 }: DayGridProps) {
   // A multi-day/spanning event keeps its timed block on its start day only —
   // every other day it spans renders in the all-day band instead (FLUX-259 /
@@ -267,6 +271,7 @@ export function DayGrid({
                 textClassName="text-foreground"
               />
               </PopOnBlock>
+              <FocusTint focused={ev.id === focusId} afterMs={FOCUS_SCROLL_MS} />
             </Pressable>
           );
         })}

@@ -5,6 +5,7 @@ import {
   buildWishlistItem,
   daysToOccasion,
   defaultHiddenFrom,
+  focusLink,
   ideasForOccasion,
   nextOccasionDay,
   sortOccasions,
@@ -240,6 +241,7 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ok: true,
         occasion: occasion.title,
         added: rows.map((r) => r.title),
+        items: rows.map((r) => ({ id: r.id, link: focusLink("occasion", occasion.id) })),
         kept_from: hiddenFrom.map((id) => names.get(id) ?? "Someone"),
       });
     },
@@ -268,7 +270,7 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         }),
       );
       await db.insert("wishlist_items", rows);
-      return ok({ ok: true, added: rows.map((r) => r.title) });
+      return ok({ ok: true, added: rows.map((r) => r.title), items: rows.map((r) => ({ id: r.id, link: "/occasions" })) });
     },
     null,
   );
