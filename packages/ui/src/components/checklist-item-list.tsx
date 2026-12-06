@@ -39,6 +39,7 @@ import { EditableText } from './editable-text';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from './list-item';
 import { SwipeActions, type SwipeConfig } from './swipe-actions';
 import { ScratchOff } from './scratch-off';
+import { DoneStamp } from './done-stamp';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { popSticker, usePopInk, usePopPage, useSearchPill } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -303,6 +304,7 @@ export function ChecklistItemList({
             </ListItemMeta>
           )}
         </ListItemContent>
+        {item.is_done && scratch.held.has(item.id) ? <DoneStamp /> : null}
       </ListItem>
     </SwipeActions>
     </Animated.View>

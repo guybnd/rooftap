@@ -55,6 +55,8 @@ import {
   toast,
   useHoldFill,
   useRowExit,
+  ScratchOff,
+  DoneStamp,
   type PortalChipDef,
   type SwipeConfig,
   usePopRoundCheck,
@@ -358,7 +360,7 @@ export function TaskRow({
   const rowContent = (
     <ListItem
       holdProgress={holdFill.progress}
-      className={cn(focused && 'bg-primary/10', (task.done || exit.pendingDone) && 'opacity-[0.55]')}
+      className={cn(focused && 'bg-primary/10')}
     >
       <ListItemLeading>
         <Pressable
@@ -392,12 +394,11 @@ export function TaskRow({
             onCommit={(v) => v.trim() && onFieldChange(task, 'title', v.trim())}
             triggerClassName="min-w-0"
           >
-            <Text
-              numberOfLines={1}
-              className={task.done ? 'font-medium text-muted-foreground line-through' : 'font-medium text-foreground'}
-            >
-              {task.title}
-            </Text>
+            <ScratchOff done={task.done || exit.pendingDone} animate={exit.pendingDone}>
+              <Text numberOfLines={1} className="font-medium text-foreground">
+                {task.title}
+              </Text>
+            </ScratchOff>
           </EditableText>
           {!task.done && <PopKeywordMark text={task.title} />}
           {task.private && popLock ? <Lock size={13} strokeWidth={2.5} className="ml-1 text-foreground" accessibilityLabel="Just me" /> : null}
@@ -478,6 +479,7 @@ export function TaskRow({
       </ListItemContent>
 
       <ListItemTrailing>
+        {exit.phase === 'done-settling' ? <DoneStamp /> : null}
         <AssigneePicker
           value={task.assigned_to}
           groupMembers={groupMembers}
@@ -732,12 +734,14 @@ export function HeroTaskRow({
   };
 
   const rowContent = (
-    <ListItem holdProgress={holdFill.progress} onPress={handlePress} className={cn('gap-3 py-2.5', isDone && 'opacity-[0.55]')}>
+    <ListItem holdProgress={holdFill.progress} onPress={handlePress} className="gap-3 py-2.5">
       <ListItemLeading className="mt-0">
         <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
       </ListItemLeading>
       <ListItemContent>
-        <ListItemTitle className={cn(isDone && 'text-muted-foreground line-through')}>{item.title}</ListItemTitle>
+        <ScratchOff done={isDone} animate={exit.pendingDone}>
+          <ListItemTitle>{item.title}</ListItemTitle>
+        </ScratchOff>
         <ListItemMeta>
           {isDone ? (
             <Text className="text-caption text-muted-foreground">Done · swipe to undo</Text>
@@ -770,6 +774,7 @@ export function HeroTaskRow({
         </ListItemMeta>
       </ListItemContent>
       <ListItemTrailing>
+        {exit.phase === 'done-settling' ? <DoneStamp /> : null}
         {opensElsewhere ? (
           assigneesOf(task).length > 1 ? (
             <AvatarStack ids={assigneesOf(task)} profiles={memberProfiles} size={22} max={2} />

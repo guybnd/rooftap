@@ -4,6 +4,7 @@
 // (apps/web/src/app/calendar/page.tsx). The caller measures its trigger
 // with `measureInWindow` and passes that rect; the menu opens below it,
 // right-aligned to it, and flips above when there's no room below.
+import { SheetIconChip } from './sheet-row';
 import * as React from 'react';
 import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -88,7 +89,7 @@ export function ActionMenu({ anchor, onClose, items }: ActionMenuProps) {
             style={{ height: ITEM_HEIGHT }}
             className={cn('flex-row items-center gap-2.5 px-3.5 active:bg-muted', index > 0 && 'border-t border-border/60')}
           >
-            {item.Icon && <item.Icon size={16} className="text-muted-foreground" />}
+            {item.Icon && <SheetIconChip Icon={item.Icon} tone="neutral" />}
             <Text className="flex-1 text-body text-foreground">{item.label}</Text>
             {item.checked && <Check size={16} className="text-primary" />}
           </Pressable>

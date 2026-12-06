@@ -312,6 +312,34 @@ export function popLabelStrokeSvg(fill = '#000'): string {
 export const POP_PEN_LINE_MS = 130;
 export const POP_PEN_STAGGER_MS = 95;
 
+/**
+ * Check-off (Guy's pick C, Dec 6): a ticked item dims, one thin pen line
+ * runs through the middle of its small letters, and a tilted Done sticker
+ * slams onto the end of the row while the item waits in place. Both apps
+ * read these, so the stamp lands on the same beat everywhere.
+ */
+export const DONE_STAMP = {
+  /** Wait after the tick before the sticker drops in. */
+  delayMs: 120,
+  /** The slam: big and faded, squashes past its size, settles. */
+  slamMs: 300,
+  /** Where in the slam it hits the row (the haptic fires here). */
+  hitAt: 0.65,
+  fromScale: 2.3,
+  fromTiltDeg: -14,
+  squashScale: 0.86,
+  overshootScale: 1.04,
+  tiltDeg: -8,
+  /** Sticker fill and ink in Pop day; other themes use their success colour. */
+  fill: '#D2F53C',
+} as const;
+
+/** The thin line through a done item's label: draw time and where it sits (fraction of the line box). */
+export const DONE_LINE = { drawMs: 150, top: 0.58, thickness: 1.8 } as const;
+
+/** A done item's label opacity, so the line and the words both stay readable. */
+export const DONE_TEXT_OPACITY = 0.5;
+
 
 // ── Vapor: Pop's night (Guy picked Dec 5) ───────────────────────────────────
 // A dark purple ground with a faint cyan grid, purple panels for lists, and
@@ -399,6 +427,50 @@ export function vaporFill(color: string): string {
 
 /** The big number's night marker: three hard bands, top to bottom. */
 export const VAPOR_HERO_BANDS: readonly [string, string, string] = [VAPOR.lemon, mix(VAPOR.lemon, VAPOR.pink, 0.5), VAPOR.pink];
+
+/**
+ * Home feed colour (Guy's pick H, Dec 6): an overdue card fills pink-red and
+ * a card due today fills yellow; tomorrow and later stay white, so colour
+ * means "act on this now". A left band in the colour of who it is for runs
+ * down every assigned card.
+ */
+export type FeedRowTone = 'late' | 'today';
+
+export const POP_DUE_FILL: Record<FeedRowTone, { day: string; night: string }> = {
+  late: { day: '#FF9AA6', night: VAPOR.pink },
+  today: { day: '#FFE14D', night: VAPOR.lemon },
+};
+
+/** The tone of a feed group ('earlier' or a YYYY-MM-DD key), or null for later and undated groups. */
+export function feedGroupTone(groupKey: string, todayISO: string): FeedRowTone | null {
+  if (groupKey === 'earlier') return 'late';
+  if (groupKey === todayISO) return 'today';
+  return null;
+}
+
+/** Person colours, by day and in Vapor, handed out in household order. */
+export const MEMBER_COLORS: readonly { day: string; night: string }[] = [
+  { day: '#FFB020', night: VAPOR.lemon },
+  { day: '#4DA3FF', night: VAPOR.cyan },
+  { day: '#3CC48A', night: VAPOR.mint },
+  { day: '#B07CFF', night: VAPOR.lavender },
+  { day: '#FF6FA8', night: VAPOR.pink },
+  { day: '#2FC6C6', night: '#7FF0E8' },
+];
+
+/**
+ * A household member's colour: their place in the household's member list
+ * (sorted, so every device agrees) picks from MEMBER_COLORS. Null for an
+ * unknown or missing id.
+ */
+export function memberColor(userId: string | null | undefined, memberIds: readonly string[], night = false): string | null {
+  if (!userId) return null;
+  const sorted = [...new Set(memberIds)].sort();
+  const i = sorted.indexOf(userId);
+  if (i < 0) return null;
+  const c = MEMBER_COLORS[i % MEMBER_COLORS.length];
+  return night ? c.night : c.day;
+}
 
 // ── Home header weather and tips (Guy's pick B, Dec 6) ──────────────────────
 // Under Pop the weather is a coloured sticker beside the Hero and each tip a

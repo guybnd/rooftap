@@ -1369,6 +1369,41 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   background: #300d55;
   box-shadow: 3px 4px 0 0 #ff7fc0;
 }
+/* Due fill and person pill (Guy's picks H and K, Dec 6). Overdue cards fill
+   pink-red, today's fill yellow; the drop takes a deep shade of the fill. */
+.pop-row { position: relative; }
+.pop-row-band { display: none; }
+[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > .pop-row[data-due] {
+  background: var(--row-fill);
+  box-shadow: 3px 4px 0 0 color-mix(in srgb, var(--row-fill) 40%, var(--pop-ink));
+}
+[data-theme="pop-night"] [data-slot="list-group"].pop-row-stickers > .pop-row[data-due] {
+  background: var(--row-fill-night);
+  box-shadow: 3px 4px 0 0 color-mix(in srgb, var(--row-fill-night) 45%, #000);
+}
+[data-theme="pop-night"] .pop-row[data-due] :is([data-slot="list-item-title"], [data-slot="list-item-meta"], [data-slot="list-item-meta"] *, [data-assignee-name]) {
+  color: #1a0b3a !important;
+}
+[data-theme^="pop-"] .pop-row[data-band] > :not(.pop-row-band) { padding-left: 18px; }
+[data-theme^="pop-"] .pop-row-band {
+  display: block;
+  position: absolute;
+  left: 7px;
+  top: 10px;
+  bottom: 12px;
+  width: 10px;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 6px;
+  background: var(--row-band);
+  border: 2px solid var(--pop-ink);
+  box-shadow: 2px 2px 0 var(--pop-ink);
+}
+[data-theme="pop-night"] .pop-row-band {
+  background: var(--row-band-night);
+  border-color: #1a0b3a;
+  box-shadow: 2px 2px 0 #1a0b3a;
+}
 /* Rows in a list (Guy, Dec 5: "like today but maybe slightly thicker lines"): 2px ink rules. */
 [data-theme^="pop-"] [data-slot="list-group"]:not(.pop-row-stickers) > :not(:last-child) {
   border-bottom-width: 2px;
@@ -2722,27 +2757,64 @@ html:not([data-layout="classic"]) .desk-classic {
   font-variant-numeric: tabular-nums;
 }
 
-/* Checklist scratch-off (Guy, Dec 5): a ticked item gets two rough marker
-   strokes drawn across it, one after the other in opposite directions
-   (Pop pen timing, core POP_PEN_*), stays in place for a moment, then
-   arrives in Completed. Mirrors packages/ui scratch-off.tsx. */
+/* Check-off (Guy's pick C, Dec 6): a ticked item dims and gets one thin pen
+   line through the middle of its small letters (core DONE_LINE), so the words
+   stay readable. A Done sticker slams onto the row while it waits in place
+   (components/done-stamp.tsx), then it arrives in Completed. Mirrors
+   packages/ui scratch-off.tsx. */
 .scratch-off { position: relative; display: inline-block; min-width: 0; }
-.scratch-off.is-done::before,
+.scratch-off.is-done > * { opacity: 0.5; }
 .scratch-off.is-done::after {
   content: ""; position: absolute; pointer-events: none;
-  background: currentColor; opacity: 0.85; border-radius: 3px;
+  left: -2px; right: -2px; top: 58%; height: 1.8px; margin-top: -0.9px;
+  background: currentColor; opacity: 0.8; border-radius: 2px;
+  transform: rotate(-0.6deg); transform-origin: left;
 }
-.scratch-off.is-done::before { left: -3px; right: -3px; top: 40%; height: 3px; transform: rotate(-2.5deg); transform-origin: left; }
-.scratch-off.is-done::after { left: 2px; right: -2px; top: 58%; height: 2.5px; transform: rotate(1.8deg); transform-origin: right; }
-.scratch-off.is-fresh.is-done::before { animation: scratch-draw 170ms cubic-bezier(.25,.46,.45,.94) both; }
-.scratch-off.is-fresh.is-done::after { animation: scratch-draw-r 170ms cubic-bezier(.25,.46,.45,.94) 95ms both; }
-@keyframes scratch-draw { from { transform: rotate(-2.5deg) scaleX(0); } to { transform: rotate(-2.5deg) scaleX(1); } }
-@keyframes scratch-draw-r { from { transform: rotate(1.8deg) scaleX(0); } to { transform: rotate(1.8deg) scaleX(1); } }
+.scratch-off.is-fresh.is-done::after { animation: scratch-draw 150ms cubic-bezier(.25,.46,.45,.94) both; }
+@keyframes scratch-draw { from { transform: rotate(-0.6deg) scaleX(0); } to { transform: rotate(-0.6deg) scaleX(1); } }
 .scratch-arrive { animation: scratch-arrive 260ms ease-out both; }
 @keyframes scratch-arrive { from { opacity: 0; transform: translateY(-8px); } }
-@media (prefers-reduced-motion: reduce) {
-  .scratch-off.is-done::before, .scratch-off.is-done::after, .scratch-arrive { animation: none; }
+/* The Done sticker (core DONE_STAMP): drops in big and faded, squashes on
+   impact, settles at a tilt. */
+.done-stamp {
+  display: inline-flex; align-items: center; flex-shrink: 0; height: 28px; padding: 0 10px; margin-left: 8px;
+  border-radius: 6px; background: var(--success); color: var(--success-foreground); font-weight: 700; font-size: 14px;
+  transform: rotate(-8deg); pointer-events: none;
+  animation: done-stamp 300ms cubic-bezier(.5,0,.7,1) 120ms both;
 }
+[data-theme^="pop-"] .done-stamp {
+  background: #D2F53C; color: #161616; border: 2.5px solid #161616; border-radius: 8px;
+  box-shadow: 3px 3px 0 #161616; font-family: var(--font-pop), var(--font-sans); font-weight: 400;
+}
+[data-theme="pop-night"] .done-stamp { background: #F7ED6C; color: #1A0B3A; border-color: #1A0B3A; box-shadow: 3px 3px 0 #0d0020; }
+@keyframes done-stamp {
+  0% { opacity: 0; transform: rotate(-14deg) scale(2.3); }
+  65% { opacity: 1; transform: rotate(-8deg) scale(.86); }
+  84% { transform: rotate(-8deg) scale(1.04); }
+  100% { opacity: 1; transform: rotate(-8deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scratch-off.is-done::after, .scratch-arrive, .done-stamp { animation: none; }
+}
+
+/* Sheets and menus in Pop (Guy's pick D, Dec 6): the menu sits on the page's
+   soft tint (night ground in Vapor; labels already wear Pop's marker), row
+   glyphs sit in chips (section colour via LeadingTile, else .menu-chip), and
+   the pick fills yellow with an ink tick. Mirrors packages/ui sheet-row.tsx. */
+[data-theme^="pop-"] [data-slot="pop-menu"] { background: var(--pop-bg, #F4FBF8); backdrop-filter: none; border: 2.5px solid #161616; }
+[data-theme="pop-night"] [data-slot="pop-menu"] { background: #1A0034; border-color: #1A0B3A; }
+[data-theme^="pop-"] .menu-chip {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px;
+  background: #EDEDED; color: #161616; border: 2px solid #161616; box-shadow: 2px 2px 0 #161616;
+}
+[data-theme="pop-night"] .menu-chip { background: #EADCFF; color: #1A0B3A; border-color: #1A0B3A; box-shadow: 2px 2px 0 #0d0020; }
+[data-theme^="pop-"] [data-slot="menu-item"][data-active] { background: #FFE14D; color: #161616; font-weight: 700; }
+[data-theme="pop-night"] [data-slot="menu-item"][data-active] { background: #F7ED6C; color: #1A0B3A; }
+[data-theme^="pop-"] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; background: #161616;
+}
+[data-theme="pop-night"] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] { background: #1A0B3A; }
+[data-theme^="pop-"] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] svg { color: #fff; width: 13px; height: 13px; stroke-width: 3; }
 
 /* Design audit picks (Dec 5).
    sel C: the picked segment keeps its colour and gains a tick and bold type. */

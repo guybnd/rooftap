@@ -116,7 +116,7 @@ export function useRegisterSketchHue(hue: SectionHue): void {
  * `style` is undefined off the sketch themes; wrap children in `Group`
  * either way (it renders them as they are when there is nothing to collect).
  */
-export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
+export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean; rowFill?: string | null }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
   const rowSticker = !!opts?.rowSticker;
   // An unframed group (a ListGroup with no border) draws no box of its own:
   // its rows keep the block and fill of the box around it.
@@ -188,7 +188,9 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
   // Vapor: the screen's main card (opts.main) keeps its full colour; every
   // other block is 15% calmer, so one card leads (audit pick, Dec 5).
   const nightFill = singlePop ? (opts?.main ? singlePop.cardFill : popCalm(singlePop.cardFill)) : null;
-  const blockFill = inherit ? parentBlock : popNight && nightFill ? nightFill : null;
+  // A Home row sticker with a due fill (pick H) is a bright block at night: ink text.
+  const rowFill = rowSticker && material.pop ? (opts?.rowFill ?? null) : null;
+  const blockFill = inherit ? parentBlock : popNight && nightFill ? nightFill : popNight && rowFill ? rowFill : null;
   React.useEffect(() => group.setBlock(blockFill), [group, blockFill]);
   const ownFill = material.pop ? (singlePop ? (popNight ? nightFill! : singlePop.cardFill) : popNight ? VAPOR.panel : '#FFFFFF') : null;
   const boxFill = inherit && material.pop ? (parentFill ?? ownFill) : ownFill;
@@ -203,18 +205,22 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
     if (rowSticker) {
       // Home feed (Guy picked "Row stickers", Dec 5): each row its own
       // sticker, 2px ink outline, 16px corners, a 3x4 drop in the page colour.
-      return {
-        style: {
-          borderWidth: 2,
-          borderColor: popNight ? VAPOR.ink : POP_INK,
-          borderRadius: 16,
-          backgroundColor: popNight ? VAPOR.panel : '#FFFFFF',
-          // A shadow is its own colour or ink (audit pick, Dec 5).
-          boxShadow: popNight ? 'none' : `3px 4px 0px 0px ${POP_INK}`,
-          overflow: 'hidden',
-        },
-        Group,
+      // A due fill (overdue or today, pick H, Dec 6) colours the sticker,
+      // with a deep shade of that fill as its drop.
+      const sticker: ViewStyle = {
+        borderWidth: 2,
+        borderColor: popNight ? VAPOR.ink : POP_INK,
+        borderRadius: 16,
+        backgroundColor: rowFill ?? (popNight ? VAPOR.panel : '#FFFFFF'),
+        // A shadow is its own colour or ink (audit pick, Dec 5).
+        boxShadow: rowFill
+          ? `3px 4px 0px 0px ${popDeepShade(rowFill, popNight ? VAPOR.ink : POP_INK)}`
+          : popNight
+            ? 'none'
+            : `3px 4px 0px 0px ${POP_INK}`,
+        overflow: 'hidden',
       };
+      return { style: (blockFill ? [sticker, VAPOR_BLOCK_TEXT] : sticker) as ViewStyle, Group };
     }
     const box: ViewStyle = {
       borderWidth: SKETCH_LINE,

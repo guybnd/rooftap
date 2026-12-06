@@ -1,4 +1,5 @@
 'use client';
+import { DoneStamp } from '@/components/done-stamp';
 
 // FLUX-234: the shared task row. Hold-to-edit and swipe (right = done/undo,
 // left = Snooze) gesture wiring — previously duplicated (Tasks had hold-only,
@@ -638,7 +639,6 @@ export function TaskRow({
       {...withRowMenu(longPress.handlers, rowMenu)}
       className={cn(
         'items-start gap-3 py-2.5 pr-3 pl-4 transition-colors select-none [-webkit-touch-callout:none]',
-        isDoneVisual && 'opacity-[0.55]',
         // Inset (not outset) so the focus ring stays inside SwipeActions'
         // overflow-hidden clip mask instead of getting cut off at its edges.
         focused && 'ring-2 ring-inset ring-primary/50'
@@ -674,14 +674,13 @@ export function TaskRow({
             value={task.title}
             onCommit={(v) => handleFieldChange('title', v)}
             hasChanged={(next, prev) => next.trim() !== prev}
-            triggerClassName={cn(
-              'truncate font-medium hover:text-primary transition-colors',
-              isDoneVisual ? 'text-muted-foreground line-through' : 'text-foreground'
-            )}
+            triggerClassName="truncate font-medium text-foreground hover:text-primary transition-colors"
             inputClassName="w-full bg-muted border border-input rounded px-2 py-0.5 text-sm text-foreground"
             triggerTitle="Click to edit"
           >
-            {task.title}
+            <span className={cn('scratch-off', isDoneVisual && 'is-done', exit.pendingDone && 'is-fresh')}>
+              <span>{task.title}</span>
+            </span>
           </EditableText>
           {!isDoneVisual && <KeywordMark text={task.title} />}
         </ListItemTitle>
@@ -770,6 +769,7 @@ export function TaskRow({
           resting chrome — see the portal chip above and the hold/right-click
           menu below. */}
       <ListItemTrailing>
+        {exit.phase === 'done-settling' && <DoneStamp />}
         <AssigneePicker
           value={task.assigned_to}
           people={assigneesOf(task)}
@@ -1127,16 +1127,17 @@ export function HeroTaskRow({
         // FLUX-239: an explicit transition-property (not the base `transition-colors`,
         // which doesn't cover opacity) so the done dim/fade actually animates instead
         // of snapping in the same frame the row reorders to the bottom.
-        'gap-3 py-2.5 cursor-pointer select-none [-webkit-touch-callout:none] transition-[background-color,opacity] duration-[var(--motion-base)] ease-[var(--motion-ease-out)]',
-        isDone && 'opacity-[0.55]'
+        'gap-3 py-2.5 cursor-pointer select-none [-webkit-touch-callout:none] transition-[background-color,opacity] duration-[var(--motion-base)] ease-[var(--motion-ease-out)]'
       )}
     >
       <ListItemLeading>
         <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
       </ListItemLeading>
       <ListItemContent>
-        <ListItemTitle className={cn(isDone && 'text-muted-foreground line-through')}>
-          <span className="min-w-0 truncate">{item.title}</span>
+        <ListItemTitle>
+          <span className={cn('scratch-off min-w-0 truncate', isDone && 'is-done', exit.pendingDone && 'is-fresh')}>
+            <span>{item.title}</span>
+          </span>
         </ListItemTitle>
         <ListItemMeta>
           {isDone ? (
@@ -1174,6 +1175,7 @@ export function HeroTaskRow({
         </ListItemMeta>
       </ListItemContent>
       <ListItemTrailing>
+        {exit.phase === 'done-settling' && <DoneStamp />}
         {opensElsewhere ? (
           item.assignedTo ? <AvatarBubble userId={item.assignedTo} profiles={profiles} size={22} /> : null
         ) : onUpdate ? (

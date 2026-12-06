@@ -1,11 +1,14 @@
 'use client';
 
-import { useState, useRef, useEffect, type ButtonHTMLAttributes, type ReactNode, type CSSProperties } from 'react';
+import { useState, useRef, useEffect, type ButtonHTMLAttributes, type ReactNode, type CSSProperties, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useCloseOnBack } from '@/hooks/use-sheet-gestures';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { LeadingTile } from '@/components/ui/leading-tile';
+import { useTheme } from '@/components/theme-provider';
+import { isPopTheme } from '@homeup/core';
 
 interface PopMenuProps {
   /** Content rendered inside the trigger button. */
@@ -200,7 +203,7 @@ export function PopMenu({
           className="z-[60] max-h-[60vh] w-full gap-0 overflow-y-auto overscroll-none rounded-t-2xl border border-white/10 bg-popover/95 py-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl shadow-2xl shadow-black/50 data-ending-style:translate-y-[2.5rem] data-starting-style:translate-y-[2.5rem]"
           handleClassName="mb-0"
           handleIndicatorClassName="bg-white/20"
-          popupProps={{ role: 'menu' }}
+          popupProps={{ role: 'menu', 'data-slot': 'pop-menu' } as never}
         >
           {previewContent && (
             <div className="mx-3.5 mb-1.5 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
@@ -214,6 +217,7 @@ export function PopMenu({
           <div
             ref={menuRef}
             role="menu"
+            data-slot="pop-menu"
             style={{ ...coords, animation: 'pop-in var(--motion-base) var(--motion-ease-out)' }}
             className={cn(
               'max-h-[60vh] overflow-y-auto overscroll-none border border-white/10 bg-popover/95 backdrop-blur-xl shadow-2xl shadow-black/50 z-[60] py-1',
@@ -232,6 +236,12 @@ export function PopMenu({
 interface MenuItemProps {
   onClick: () => void;
   icon?: ReactNode;
+  /**
+   * Pop (sheets pick D, Dec 6): the row's glyph in a small chip, in this
+   * section's colour, or a neutral chip with no section. Wins over `icon`
+   * under Pop; other themes draw the bare glyph.
+   */
+  chip?: { Icon: ComponentType<{ className?: string; strokeWidth?: number }>; sectionId?: string };
   children: ReactNode;
   danger?: boolean;
   active?: boolean;
@@ -244,11 +254,22 @@ interface MenuItemProps {
 // and an explicit pressed state so taps visibly land (Guy, 2026-07-12: "hard
 // to see what I'm clicking on since a lot of items in the list are very
 // small… add clicked-on highlight").
-export function MenuItem({ onClick, icon, children, danger, active, trailing, disabled }: MenuItemProps) {
+export function MenuItem({ onClick, icon, chip, children, danger, active, trailing, disabled }: MenuItemProps) {
+  const { theme } = useTheme();
+  const pop = isPopTheme(theme);
+  const lead = chip
+    ? pop
+      ? chip.sectionId
+        ? <LeadingTile sectionId={chip.sectionId} Icon={chip.Icon} size="sm" />
+        : <span className="menu-chip"><chip.Icon className="h-[15px] w-[15px]" strokeWidth={2.1} /></span>
+      : <chip.Icon className="h-4 w-4" />
+    : icon;
   return (
     <button
       type="button"
       role="menuitem"
+      data-slot="menu-item"
+      data-active={active ? '' : undefined}
       onClick={onClick}
       disabled={disabled}
       className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left text-[13px] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none ${
@@ -259,17 +280,17 @@ export function MenuItem({ onClick, icon, children, danger, active, trailing, di
             : 'text-foreground hover:bg-accent active:bg-white/15'
       }`}
     >
-      {icon && <span className="flex-shrink-0 text-muted-foreground">{icon}</span>}
+      {lead && <span className="flex-shrink-0 text-muted-foreground">{lead}</span>}
       <span className="flex-1 truncate">{children}</span>
-      {trailing ?? (active ? <Check className="h-4 w-4 flex-shrink-0 text-primary" /> : null)}
+      {trailing ?? (active ? <span data-slot="menu-tick" className="flex-shrink-0"><Check className="h-4 w-4 text-primary" /></span> : null)}
     </button>
   );
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
   return (
-    <div className="px-3.5 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-      {children}
+    <div data-slot="menu-label" className="px-3.5 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+      <span>{children}</span>
     </div>
   );
 }

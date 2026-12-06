@@ -71,6 +71,7 @@ import { cn } from '../lib/cn';
 import { tick } from '../lib/haptics';
 import { useKeyboardOffset } from '../hooks/use-keyboard-offset';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { usePopPage } from '../theme/sketch';
 import { POP_INK, VAPOR } from '@homeup/core';
 
 // HOUP-247: shares the live inner-scroll offset (and the scroller's own
@@ -197,6 +198,7 @@ function SheetBody({
   ...props
 }: BottomSheetProps & { animateIn: boolean; onHidden: () => void }) {
   const insets = useSafeAreaInsets();
+  const popPage = usePopPage();
   const frame = useSafeAreaFrame();
   const material = useThemeMaterial();
   const { height: windowHeight } = useWindowDimensions();
@@ -370,10 +372,12 @@ function SheetBody({
             style={[
               sheetStyle,
               { backgroundColor: material.glassBg, borderTopColor: material.glassBorder, boxShadow: material.cardShadow },
-              // Pop (audit pick sheets A): one sheet anatomy, a plain sheet
-              // with a 3px ink top edge (white by day, the panel at night).
+              // Pop (audit pick sheets A): one sheet anatomy with a 3px ink
+              // top edge. Its ground is the page's soft tint by day and the
+              // night ground in Vapor (sheets pick D, Dec 6), so the white or
+              // panel list groups inside sit on colour instead of vanishing.
               material.pop
-                ? { backgroundColor: material.scheme === 'dark' ? VAPOR.panel : '#FFFFFF', borderTopWidth: 3, borderTopColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK, boxShadow: 'none' }
+                ? { backgroundColor: material.scheme === 'dark' ? VAPOR.ground : popPage.tints.ground, borderTopWidth: 3, borderTopColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK, boxShadow: 'none' }
                 : null,
               style,
             ]}

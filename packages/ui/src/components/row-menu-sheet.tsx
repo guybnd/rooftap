@@ -51,6 +51,7 @@ import {
 import { arrangeRowActions, type RowAction, type RowActionIcon, type RowMenu } from '@homeup/core';
 import { BottomSheet } from './bottom-sheet';
 import { LeadingTile } from './leading-tile';
+import { SheetIconChip } from './sheet-row';
 import { ListGroup } from './list-item';
 import { useSectionId } from './section-glow';
 import { Text } from './text';
@@ -254,7 +255,7 @@ function MenuItem({ action, onPress }: { action: RowAction; onPress: () => void 
       onPress={onPress}
       className={cn('min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-muted/60', action.disabled && 'opacity-50')}
     >
-      {Icon ? <Icon size={16} className={danger ? 'text-destructive' : 'text-muted-foreground'} /> : null}
+      {Icon ? <SheetIconChip Icon={Icon} tone={danger ? 'danger' : 'neutral'} className={danger ? 'text-destructive' : 'text-muted-foreground'} /> : null}
       <Text className={cn('flex-1 text-body', danger ? 'font-medium text-destructive' : 'text-foreground')}>{action.label}</Text>
       {action.value ? <Text className="text-sm text-muted-foreground">{action.value}</Text> : null}
       {action.options ? <ChevronRight size={14} className="text-muted-foreground" /> : null}

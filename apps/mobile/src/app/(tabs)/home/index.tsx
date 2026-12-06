@@ -154,7 +154,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HOME_SPACE_VIEWS, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { formatTime12h, homeFeedGates, localDateISO } from '@homeup/core';
+import { POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColor } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -288,10 +288,22 @@ const HIDDEN = { display: 'none' } as const;
 const ROW_STICKER_GAP = { gap: 9 } as const;
 
 /** Pop, Home feed: one row as its own sticker (sketch useSketchBox rowSticker). */
-function RowSticker({ children }: { children: React.ReactNode }) {
-  const box = useSketchBox({ rowSticker: true });
+// Pick H (Dec 6): an overdue or due-today sticker fills with its due colour,
+// and a band down its left edge wears the colour of who it is for.
+// A due fill colours the card (overdue, today); the person it is for wears a
+// raised pill on the left edge, outlined in ink so it never blends into the
+// fill (Guy's picks H and K, Dec 6).
+function RowSticker({ fill, band, night, children }: { fill?: string | null; band?: string | null; night?: boolean; children: React.ReactNode }) {
+  const box = useSketchBox({ rowSticker: true, rowFill: fill });
+  const ink = night ? VAPOR.ink : POP_INK;
   return (
-    <View className="px-4" style={box.style}>
+    <View className="px-4" style={[box.style, band ? { paddingLeft: 32 } : null]}>
+      {band ? (
+        <>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 9, top: 12, bottom: 10, width: 10, borderRadius: 6, backgroundColor: ink }} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 10, bottom: 12, width: 10, borderRadius: 6, backgroundColor: band, borderWidth: 2, borderColor: ink }} />
+        </>
+      ) : null}
       <box.Group>{children}</box.Group>
     </View>
   );
@@ -422,6 +434,7 @@ function HomeSectionBody() {
   // remounts/refreshes it.
   const now = new Date();
   const todayISOStr = React.useMemo(() => localDateISO(new Date()), []);
+  const memberIds = React.useMemo(() => groupMembers.map((m) => m.user_id), [groupMembers]);
 
   // ── Weather + tips + streak (HOUP-85) ─────────────────────────────────────
   // Hoisted above the hero-item derivation (was below it on HOUP-208): HOUP-222
@@ -1300,9 +1313,20 @@ function HomeSectionBody() {
                   {material.pop ? (
                     // Pop: each row is its own sticker (Guy, Dec 5: "C only for home dashboard").
                     <View style={ROW_STICKER_GAP}>
-                      {feedGroup.items.map((item, k) => (
-                        <RowSticker key={k}>{renderHeroRow(item)}</RowSticker>
-                      ))}
+                      {feedGroup.items.map((item, k) => {
+                        const tone = item.done ? null : feedGroupTone(feedGroup.key, todayISOStr);
+                        const night = material.scheme === 'dark';
+                        return (
+                          <RowSticker
+                            key={k}
+                            fill={tone ? POP_DUE_FILL[tone][night ? 'night' : 'day'] : null}
+                            band={memberColor(item.assignedTo, memberIds, night)}
+                            night={night}
+                          >
+                            {renderHeroRow(item)}
+                          </RowSticker>
+                        );
+                      })}
                     </View>
                   ) : (
                     <Card className="gap-0 rounded-3xl py-0">

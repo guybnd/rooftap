@@ -25,7 +25,7 @@
 // bar's + already adds.
 
 import { ModuleRowTrailing } from '@/components/module-row-parts';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
@@ -94,6 +94,9 @@ import {
   openCount,
   todayISO,
   type HeroTypeFilter,
+  POP_DUE_FILL,
+  feedGroupTone,
+  memberColor,
 } from '@homeup/core';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
@@ -168,6 +171,9 @@ const DISMISS_CFG: SwipeConfig = {
   label: 'Dismiss',
 };
 
+
+/** The section colour each feed type's chip wears in the filter menu (Pop). */
+const TYPE_SECTION: Record<string, string> = { all: 'home', task: 'household', reminder: 'household', event: 'calendar', calendar: 'calendar', appointment: 'search' };
 export function TodayHero({
   items,
   profiles,
@@ -291,6 +297,7 @@ export function TodayHero({
   // Hearth v2 (Feed): bucket into feed groups for every range — Earlier
   // (overdue), each day, then undated. Item order inside a group is `visible`'s.
   const feedGroups = useMemo(() => groupFeedItems(visible, today), [visible, today]);
+  const memberIds = useMemo(() => groupMembers.map((m) => m.user_id), [groupMembers]);
   const boardColumns = useMemo(
     () => (board ? weekBoardColumns(visible, today, windowEnd ?? today, 7, { collapseQuiet: true }) : []),
     [board, visible, today, windowEnd]
@@ -452,7 +459,7 @@ export function TodayHero({
                         <MenuItem
                           key={o.key}
                           active={o.key === activeType}
-                          icon={<Icon className="h-4 w-4" />}
+                          chip={{ Icon, sectionId: TYPE_SECTION[o.key] ?? 'home' }}
                           onClick={() => {
                             setTypeFilter(o.key);
                             close();
@@ -478,7 +485,7 @@ export function TodayHero({
                 </MenuItem>
                 <MenuItem
                   active={privateOnly}
-                  icon={<Lock className="h-4 w-4" />}
+                  chip={{ Icon: Lock }}
                   onClick={() => {
                     setPrivateOnly((v) => !v);
                     close();
@@ -550,9 +557,22 @@ export function TodayHero({
               />
               {quickLine(feedGroup.key, feedGroup.label)}
               <ListGroup className="pop-row-stickers">
-                {feedGroup.items.map((item) => (
-                  <HeroRow key={item.id} item={item} {...rowProps} />
-                ))}
+                {feedGroup.items.map((item) => {
+                  // Pop (Guy's picks H and K, Dec 6): overdue and today fill the
+                  // card; the person it is for wears a raised pill on the left.
+                  const tone = item.done ? null : feedGroupTone(feedGroup.key, today);
+                  const band = memberColor(item.assignedTo, memberIds);
+                  const vars = {
+                    ...(tone ? { '--row-fill': POP_DUE_FILL[tone].day, '--row-fill-night': POP_DUE_FILL[tone].night } : {}),
+                    ...(band ? { '--row-band': band, '--row-band-night': memberColor(item.assignedTo, memberIds, true) } : {}),
+                  } as CSSProperties;
+                  return (
+                    <div key={item.id} className="pop-row" data-due={tone ?? undefined} data-band={band ? '' : undefined} style={vars}>
+                      {band && <span aria-hidden className="pop-row-band" />}
+                      <HeroRow item={item} {...rowProps} />
+                    </div>
+                  );
+                })}
               </ListGroup>
             </div>
           ))

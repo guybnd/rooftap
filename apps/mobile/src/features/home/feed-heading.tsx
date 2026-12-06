@@ -5,15 +5,13 @@
 // wears a coral dot while any is on.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, ChevronDown, Lock, SlidersHorizontal, type LucideIcon } from 'lucide-react-native';
+import { ChevronDown, Lock, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react-native';
 import {
   BottomSheet,
   ListGroup,
-  ListItem,
-  ListItemContent,
-  ListItemLeading,
-  ListItemTitle,
-  ListItemTrailing,
+  SheetChoiceRow,
+  SheetIconChip,
+  SheetLabel,
   Text,
   haptics,
   popSticker,
@@ -48,36 +46,8 @@ export interface FeedTypeOption {
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
 
-function SheetLabel({ children }: { children: string }) {
-  return <Text className="px-4 pb-1.5 pt-1 text-micro-label uppercase text-muted-foreground">{children}</Text>;
-}
-
-function ChoiceRow({
-  label,
-  selected,
-  onPress,
-  leading,
-  trailing,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  leading?: React.ReactNode;
-  trailing?: React.ReactNode;
-}) {
-  return (
-    <ListItem onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} className="items-center">
-      {leading && <ListItemLeading className="mt-0">{leading}</ListItemLeading>}
-      <ListItemContent>
-        <ListItemTitle className={selected ? 'text-primary' : undefined}>{label}</ListItemTitle>
-      </ListItemContent>
-      <ListItemTrailing>
-        {trailing}
-        {selected ? <Check size={16} className="text-primary" /> : <View className="w-4" />}
-      </ListItemTrailing>
-    </ListItem>
-  );
-}
+/** The section colour each feed type's chip wears in the filter sheet. */
+const TYPE_SECTION: Record<HeroTypeFilter, string> = { all: 'home', task: 'household', reminder: 'household', event: 'calendar', calendar: 'calendar', appointment: 'search', module: 'home' };
 
 export function FeedControls({
   range,
@@ -157,7 +127,7 @@ export function FeedControls({
         <SheetLabel>Show</SheetLabel>
         <ListGroup className="mx-3 border-0 bg-transparent">
           {HERO_RANGES.map((r) => (
-            <ChoiceRow
+            <SheetChoiceRow
               key={r}
               label={HERO_RANGE_LABEL[r]}
               selected={r === range}
@@ -166,7 +136,7 @@ export function FeedControls({
                 setRangeOpen(false);
               }}
               trailing={
-                <Text className={`font-mono text-caption ${r === range ? 'text-primary' : 'text-muted-foreground'}`} style={tabular}>
+                <Text className={`font-mono text-caption ${r === range ? (material.pop ? 'font-bold' : 'text-primary') : 'text-muted-foreground'}`} style={r === range && material.pop ? [tabular, { color: ink }] : tabular}>
                   {rangeCounts[r]}
                 </Text>
               }
@@ -181,11 +151,11 @@ export function FeedControls({
             <SheetLabel>Type</SheetLabel>
             <ListGroup className="mx-3 border-0 bg-transparent">
               {typeOptions.map((o) => (
-                <ChoiceRow
+                <SheetChoiceRow
                   key={o.value}
                   label={o.label}
                   selected={o.value === type}
-                  leading={<o.Icon size={18} className="text-muted-foreground" />}
+                  leading={<SheetIconChip Icon={o.Icon} sectionId={TYPE_SECTION[o.value] ?? 'home'} />}
                   onPress={() => {
                     onTypeChange(o.value);
                     setFilterOpen(false);
@@ -197,19 +167,20 @@ export function FeedControls({
         )}
         <SheetLabel>People</SheetLabel>
         <ListGroup className="mx-3 border-0 bg-transparent">
-          <ChoiceRow
+          <SheetChoiceRow
             label="Mine"
             selected={mineOnly}
+            leading={<SheetIconChip Icon={UserRound} tone="neutral" />}
             onPress={() => {
               onMineChange(!mineOnly);
               setFilterOpen(false);
             }}
           />
           {onPrivateChange && (
-            <ChoiceRow
+            <SheetChoiceRow
               label="Private"
               selected={privateOnly}
-              leading={<Lock size={18} className="text-muted-foreground" />}
+              leading={<SheetIconChip Icon={Lock} tone="neutral" />}
               onPress={() => {
                 onPrivateChange(!privateOnly);
                 setFilterOpen(false);

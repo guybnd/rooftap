@@ -21,8 +21,8 @@
 // Web twin: apps/web/src/components/section-switcher.tsx's SpaceGrid.
 import * as React from 'react';
 import { Pressable, View, type AccessibilityActionEvent } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Settings } from 'lucide-react-native';
+import { usePathname, useRouter } from 'expo-router';
+import { PanelBottom, Settings } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -48,11 +48,17 @@ import {
   ListItemLeading,
   ListItemTitle,
   ListItemTrailing,
+  SheetIconChip,
+  SheetLabel,
+  SheetPickTick,
+  useSheetPick,
   useThemeMaterial,
   useStillMotion,
 } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
+  POP_INK,
+  VAPOR,
   REARRANGE_HOLD_MS,
   SPACE_GRID_CELL_HEIGHT,
   moveItem,
@@ -73,6 +79,25 @@ const UNAVAILABLE_ON_MOBILE = new Set(['/map']);
 
 const MICRO_LABEL =
   'cap-inscription px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
+
+/** Pop: the small ink badge on a More tile that is already in the bottom bar. */
+function InBarMark({ inline = false }: { inline?: boolean }) {
+  const { scheme } = useThemeMaterial();
+  const ink = scheme === 'dark' ? VAPOR.ink : POP_INK;
+  const fg = scheme === 'dark' ? VAPOR.lemon : '#FFFFFF';
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[
+        { width: 20, height: 20, borderRadius: 10, backgroundColor: ink, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: fg },
+        inline ? null : { position: 'absolute', right: -4, bottom: -2 },
+      ]}
+    >
+      <PanelBottom size={11} color={fg} strokeWidth={2.6} />
+    </View>
+  );
+}
 
 function NavBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -131,6 +156,7 @@ function SpaceTile({
 }: SpaceTileProps) {
   const Icon = sectionIcons[section.iconId];
   const swatch = sectionHueSwatch(section.id, scheme);
+  const pop = useThemeMaterial().pop;
   const reduceMotion = useStillMotion();
   const hold = useHoldFill(REARRANGE_HOLD_MS);
 
@@ -270,18 +296,24 @@ function SpaceTile({
           className="flex-1 items-center gap-2 px-1 py-1.5"
         >
           {Icon && (
-            <LeadingTile
-              sectionId={section.id}
-              Icon={Icon}
-              size="xl"
-              style={inBar ? { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: swatch.glyph } : undefined}
-            />
+            <View>
+              <LeadingTile
+                sectionId={section.id}
+                Icon={Icon}
+                size="xl"
+                style={inBar && !pop ? { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: swatch.glyph } : undefined}
+              />
+              {/* Pop: an empty ring looked ghosted next to the filled tiles
+                  (Guy, Dec 6), so a tile already in the bar stays filled and
+                  wears a small bar mark instead. */}
+              {inBar && pop ? <InBarMark /> : null}
+            </View>
           )}
           <View className="flex-row items-center gap-1">
             <Text
               numberOfLines={2}
               className={`shrink text-center text-[12px] leading-tight ${
-                active ? 'font-semibold' : inBar ? 'font-medium text-muted-foreground' : 'font-medium text-foreground'
+                active ? 'font-semibold' : inBar && !pop ? 'font-medium text-muted-foreground' : 'font-medium text-foreground'
               }`}
               style={active ? { color: swatch.glyph } : undefined}
             >
@@ -330,6 +362,9 @@ export function SectionSwitcherSheet({
   onSelectNavItem,
 }: SectionSwitcherSheetProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const material = useThemeMaterial();
+  const sheetPick = useSheetPick();
   const { scheme } = useThemeMaterial();
   // Only worth its own group when there's actually something beyond the
   // section's single basePath entry to reach.
@@ -426,22 +461,36 @@ export function SectionSwitcherSheet({
       <BottomSheetScrollView scrollEnabled={!editing} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 4 }}>
         {showNavItemsGroup && (
           <View className="px-3 pb-3">
-            {currentSectionLabel && <Text className={MICRO_LABEL}>{currentSectionLabel}</Text>}
+            {currentSectionLabel && (material.pop ? <SheetLabel className="px-1">{currentSectionLabel}</SheetLabel> : <Text className={MICRO_LABEL}>{currentSectionLabel}</Text>)}
             <ListGroup className="border-0 bg-transparent">
               {navItems.map((item) => {
                 const Icon = sectionIcons[item.iconId];
                 const showBadge = item.badge === 'overdueTasks' && overdueCount > 0;
+                // Pop (sheets pick D): each row's icon sits in a chip in the
+                // section's colour, and the page you are on fills yellow.
+                const here = !!sheetPick && pathname === item.href;
                 return (
-                  <ListItem key={item.href} onPress={() => onSelectNavItem(item.href)}>
-                    <ListItemLeading>
-                      {Icon && <Icon size={20} className={item.accent ? 'text-primary' : 'text-muted-foreground'} />}
+                  <ListItem key={item.href} onPress={() => onSelectNavItem(item.href)} style={here ? { backgroundColor: sheetPick.fill } : undefined}>
+                    <ListItemLeading className={material.pop ? 'mt-0' : undefined}>
+                      {Icon &&
+                        (material.pop ? (
+                          <SheetIconChip Icon={Icon} sectionId={currentSectionId ?? 'home'} />
+                        ) : (
+                          <Icon size={20} className={item.accent ? 'text-primary' : 'text-muted-foreground'} />
+                        ))}
                     </ListItemLeading>
                     <ListItemContent>
-                      <ListItemTitle className={item.accent ? 'text-primary' : undefined}>{item.label}</ListItemTitle>
+                      <ListItemTitle
+                        className={item.accent && !material.pop ? 'text-primary' : undefined}
+                        style={here ? { color: sheetPick.ink, fontWeight: '700' } : undefined}
+                      >
+                        {item.label}
+                      </ListItemTitle>
                     </ListItemContent>
-                    {showBadge && (
+                    {(showBadge || here) && (
                       <ListItemTrailing>
-                        <NavBadge count={overdueCount} />
+                        {showBadge && <NavBadge count={overdueCount} />}
+                        {here && <SheetPickTick pick={sheetPick} />}
                       </ListItemTrailing>
                     )}
                   </ListItem>
@@ -532,8 +581,8 @@ export function SectionSwitcherSheet({
           </Text>
         ) : hasBarTiles ? (
           <View className="flex-1 flex-row items-center gap-2">
-            <View className="h-3.5 w-3.5 rounded-[5px] border-[1.5px] border-muted-foreground" />
-            <Text className="text-caption text-muted-foreground">Outlined: already in your bar</Text>
+            {material.pop ? <InBarMark inline /> : <View className="h-3.5 w-3.5 rounded-[5px] border-[1.5px] border-muted-foreground" />}
+            <Text className="text-caption text-muted-foreground">{material.pop ? 'Marked: already in your bar' : 'Outlined: already in your bar'}</Text>
           </View>
         ) : (
           <View className="flex-1" />

@@ -1,19 +1,16 @@
-// Guy, Dec 5: a ticked checklist item is scratched off like a marker pass:
-// two rough strokes drawn across the label one after the other, in opposite
-// directions, quick (Pop's pen timing, core POP_PEN_*). An item that was
-// already done shows the strokes still. Web twin: apps/web/src/components/scratch-off.tsx.
+// Check-off (Guy's pick C, Dec 6): a ticked item dims and gets one thin pen
+// line through the middle of its small letters, so the words stay readable
+// (the old two rough strokes cut through the tops of the letters). A fresh
+// tick draws the line; an item that was already done shows it still. The
+// row adds a DoneStamp while the item waits in place. Timings: core
+// DONE_LINE. Web twin: apps/web/src/app/globals.css `.scratch-off`.
 import * as React from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming, Easing } from 'react-native-reanimated';
-import { POP_PEN_LINE_MS, POP_PEN_STAGGER_MS } from '@homeup/core';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { DONE_LINE, DONE_TEXT_OPACITY } from '@homeup/core';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { usePopInk } from '../theme/sketch';
 import { PopOnBlockContext } from '../theme/pop-ink';
-
-const LINES = [
-  { top: '38%', height: 3, rotate: '-2.5deg', from: 'left' as const, inset: -3 },
-  { top: '56%', height: 2.5, rotate: '1.8deg', from: 'right' as const, inset: 2 },
-];
 
 export function ScratchOff({ done, animate, color, children }: { done: boolean; animate: boolean; color?: string; children: React.ReactNode }) {
   const material = useThemeMaterial();
@@ -21,40 +18,39 @@ export function ScratchOff({ done, animate, color, children }: { done: boolean; 
   const still = useStillMotion();
   const onBlock = React.useContext(PopOnBlockContext);
   const night = material.scheme === 'dark';
-  // The strokes take the text's colour: ink on light fills and bright
-  // blocks, white on a night panel.
+  // The line takes the text's colour: ink on light fills and bright blocks,
+  // white on a night panel.
   const stroke = color ?? (material.pop ? (night && !onBlock ? '#FFFFFF' : ink) : night ? 'rgba(255,255,255,0.85)' : 'rgba(22,22,22,0.8)');
   return (
-    <View style={{ position: 'relative', minWidth: 0, flexShrink: 1 }}>
-      {children}
-      {done
-        ? LINES.map((line, n) => <Stroke key={n} line={line} index={n} play={animate && !still} color={stroke} />)
-        : null}
+    <View style={{ position: 'relative', minWidth: 0, flexShrink: 1, alignSelf: 'flex-start' }}>
+      <View style={done ? { opacity: DONE_TEXT_OPACITY } : undefined}>{children}</View>
+      {done ? <Line play={animate && !still} color={stroke} /> : null}
     </View>
   );
 }
 
-function Stroke({ line, index, play, color }: { line: (typeof LINES)[number]; index: number; play: boolean; color: string }) {
+function Line({ play, color }: { play: boolean; color: string }) {
   const progress = useSharedValue(play ? 0 : 1);
   React.useEffect(() => {
     if (!play) return;
-    progress.value = withDelay(index * POP_PEN_STAGGER_MS, withTiming(1, { duration: POP_PEN_LINE_MS + 40, easing: Easing.out(Easing.quad) }));
-  }, [play, index, progress]);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: line.rotate }, { scaleX: progress.value }] }));
+    progress.value = withTiming(1, { duration: DONE_LINE.drawMs, easing: Easing.out(Easing.quad) });
+  }, [play, progress]);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: '-0.6deg' }, { scaleX: progress.value }] }));
   return (
     <Animated.View
       pointerEvents="none"
       style={[
         {
           position: 'absolute',
-          top: line.top as `${number}%`,
-          left: line.inset,
-          right: -line.inset,
-          height: line.height,
-          borderRadius: line.height,
+          top: `${DONE_LINE.top * 100}%`,
+          left: -2,
+          right: -2,
+          height: DONE_LINE.thickness,
+          marginTop: -DONE_LINE.thickness / 2,
+          borderRadius: DONE_LINE.thickness,
           backgroundColor: color,
-          opacity: 0.88,
-          transformOrigin: line.from === 'left' ? 'left' : 'right',
+          opacity: 0.8,
+          transformOrigin: 'left',
         },
         style,
       ]}

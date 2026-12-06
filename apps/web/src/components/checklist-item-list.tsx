@@ -1,4 +1,5 @@
 'use client';
+import { DoneStamp } from '@/components/done-stamp';
 
 // HOUP-332: the ONE web item-list primitive — resting item rows (checkbox,
 // click-to-rename/re-price, delete), the fast add well (HOUP-329: multi-line
@@ -244,6 +245,7 @@ export function ChecklistItemList({
             </div>
           )}
         </div>
+        {item.is_done && scratch.held.has(item.id) && <DoneStamp />}
       </ItemRowShell>
     );
   };
