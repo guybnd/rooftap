@@ -222,20 +222,37 @@ function Sticker(props: {
   );
 }
 
-/** The lede number on its three-stroke marker. */
+/**
+ * The lede number. By day it sits on its three-stroke marker; at night
+ * (audit pick hero B) there is no block: it glows lemon with a hard pink
+ * drop, the same as the app's Vapor hero. The box is taller than the font
+ * size so the glyph tops are never clipped.
+ */
 function MarkedNumber(props: { value: string; palette: PopWidgetPalette }) {
   const { value, palette } = props;
   const width = 26 * value.length + 22;
-  const height = 50;
+  const height = 58;
+  const text = (color: string) => (
+    <TextWidget text={value} style={{ fontSize: 44, fontFamily: HEADING, color: color as Hex, letterSpacing: -0.6 }} />
+  );
+  if (palette.night) {
+    return (
+      <OverlapWidget style={{ width, height }}>
+        <FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center', paddingLeft: 6, paddingTop: 6 }}>
+          {text(VAPOR.pink)}
+        </FlexWidget>
+        <FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center' }}>
+          {text(VAPOR.lemon)}
+        </FlexWidget>
+      </OverlapWidget>
+    );
+  }
   const marker = popMarker(value.length * 7 + 3, 3, 40);
   return (
     <OverlapWidget style={{ width, height }}>
       <SvgWidget svg={popMarkerSvg(marker, palette.marker, 1)} style={{ width, height }} />
       <FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center' }}>
-        <TextWidget
-          text={value}
-          style={{ fontSize: 44, fontFamily: HEADING, color: palette.numberText as Hex, letterSpacing: -0.6 }}
-        />
+        {text(palette.numberText)}
       </FlexWidget>
     </OverlapWidget>
   );

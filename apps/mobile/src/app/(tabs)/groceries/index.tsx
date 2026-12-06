@@ -1556,8 +1556,9 @@ export default function GroceriesSectionScreen() {
         />
       )}
 
-      {collapsed && !reorderMode && (
+      {!reorderMode && (
         <GroceriesCollapsedBar
+          visible={collapsed}
           topInset={insets.top}
           neededCount={neededCount}
           show={show}

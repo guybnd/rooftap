@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { ArrowUpDown, MoreHorizontal, Plus, Receipt, RotateCcw, Search, WalletCards } from 'lucide-react-native';
 import { AddButton, Text, type ActionMenuAnchor, Button, Card, cn, HeroLede, Input, SectionSearchBar, SegmentedControl } from '@homeup/ui';
 import { CUSTOM_AISLE_COLOR_KEYS, getAisleColor, type GroceryShowFilter, formatMoney, MOTION_DURATIONS_MS, type GrocerySortMode, type SuggestReAddItem, type GroceryDismissAction } from '@homeup/core';
@@ -287,18 +287,29 @@ export interface GroceriesCollapsedBarProps {
   onOpenCards: () => void;
   onOpenView: (anchor: ActionMenuAnchor) => void;
   onAddItem: () => void;
+  /** Shown once the lede has scrolled away. */
+  visible: boolean;
 }
 
 /** The slim bar that takes over once the lede has scrolled away, so the list
  *  gets the screen while you shop: the count and the Show switch, then search
  *  (back to the top), Rewards cards, sort and Add. */
-export function GroceriesCollapsedBar({ topInset, neededCount, show, onShowChange, onSearch, onOpenCards, onOpenView, onAddItem }: GroceriesCollapsedBarProps) {
+export function GroceriesCollapsedBar({ topInset, neededCount, show, onShowChange, onSearch, onOpenCards, onOpenView, onAddItem, visible }: GroceriesCollapsedBarProps) {
+  // Always mounted and faded in place: mounting it with an exiting layout
+  // animation could leave a blank layer over the top once you scrolled back
+  // up (Guy, Dec 6), so the head never came back.
+  const shown = useSharedValue(visible ? 1 : 0);
+  React.useEffect(() => {
+    shown.value = withTiming(visible ? 1 : 0, { duration: MOTION_DURATIONS_MS.fast });
+  }, [visible, shown]);
+  const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
   return (
     <Animated.View
-      entering={FadeIn.duration(MOTION_DURATIONS_MS.fast)}
-      exiting={FadeOut.duration(MOTION_DURATIONS_MS.fast)}
+      pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       className="absolute inset-x-0 top-0 z-30 border-b border-border bg-background/95"
-      style={{ paddingTop: topInset }}
+      style={[{ paddingTop: topInset }, fade]}
     >
       <View className="h-16 flex-row items-center gap-2 px-4">
         <Text accessibilityRole="header" className="text-display text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
