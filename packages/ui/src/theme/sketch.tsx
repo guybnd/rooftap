@@ -10,7 +10,7 @@
 // in its hue (core SKETCH_NIGHT_FILL); lists and mixed boxes stay the
 // theme's plum card. Corners come in four uneven shapes, picked per box.
 import * as React from 'react';
-import type { ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { vars } from 'nativewind';
 import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popCalm, popDeepShade, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue } from '@homeup/core';
 import { useSectionId } from '../components/section-glow';
@@ -192,7 +192,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
   const rowFill = rowSticker && material.pop ? (opts?.rowFill ?? null) : null;
   const blockFill = inherit ? parentBlock : popNight && nightFill ? nightFill : popNight && rowFill ? rowFill : null;
   React.useEffect(() => group.setBlock(blockFill), [group, blockFill]);
-  const ownFill = material.pop ? (singlePop ? (popNight ? nightFill! : singlePop.cardFill) : popNight ? VAPOR.panel : '#FFFFFF') : null;
+  const ownFill = material.pop ? (rowSticker && rowFill ? rowFill : singlePop ? (popNight ? nightFill! : singlePop.cardFill) : popNight ? VAPOR.panel : '#FFFFFF') : null;
   const boxFill = inherit && material.pop ? (parentFill ?? ownFill) : ownFill;
   React.useEffect(() => group.setFill(boxFill), [group, boxFill]);
   if (!material.sketch) return { style: undefined, Group };
@@ -508,4 +508,35 @@ export function usePopGhostSticker(): ViewStyle | undefined {
   if (!material.pop) return undefined;
   const night = material.scheme === 'dark';
   return { borderWidth: 2, borderColor: night ? VAPOR.sub : POP_INK, borderRadius: 999, paddingHorizontal: 10, minHeight: 30, backgroundColor: 'transparent' };
+}
+
+/**
+ * Pop, Home feed row sticker (Guy's picks H and K, Dec 6): the sticker's side
+ * padding and the person pill. A swipeable row inside reads it so that it
+ * spans the whole sticker and slides as one piece, pill included, instead of
+ * a white inner card sliding inside a coloured frame.
+ */
+export type PopRowFrame = {
+  left: number;
+  right: number;
+  band: string | null;
+  ink: string;
+  /** The sticker's outline, fill, corners and drop, for a row that takes them over. */
+  sticker: ViewStyle | undefined;
+  /** A swipeable row calls this on mount: the sticker then draws nothing itself. Returns the release. */
+  claim: () => () => void;
+};
+export const PopRowFrameContext = React.createContext<PopRowFrame | null>(null);
+export function usePopRowFrame(): PopRowFrame | null {
+  return React.useContext(PopRowFrameContext);
+}
+
+/** The person pill: a small raised pill in the person's colour, outlined and dropped in ink. */
+export function PopRowBand({ band, ink }: { band: string; ink: string }) {
+  return (
+    <>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 9, top: 12, bottom: 10, width: 10, borderRadius: 6, backgroundColor: ink }} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 10, bottom: 12, width: 10, borderRadius: 6, backgroundColor: band, borderWidth: 2, borderColor: ink }} />
+    </>
+  );
 }

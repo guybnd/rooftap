@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
-import { usePopBoxFill, usePopInk } from '../theme/sketch';
+import { PopRowBand, PopRowFrameContext, usePopBoxFill, usePopInk, usePopRowFrame } from '../theme/sketch';
 
 const POP_SWIPE_GO = '#8EF0B4';
 const POP_SWIPE_STOP = '#FF7FC0';
@@ -58,6 +58,10 @@ export interface SwipeActionsProps extends ViewProps {
 const TRIGGER = 72; // px past which the action fires on release
 const MAX = 200; // px clamp
 const LONG_PRESS_SLOP_PX = 10; // matches Gesture.LongPress's own default maxDistance
+
+// A Home row sticker's drop (3x4) needs room inside the clipping root.
+const FRAME_ROOM = { paddingRight: 3, paddingBottom: 4, marginRight: -3, marginBottom: -4, borderRadius: 0 } as const;
+const FRAME_UNDERLAY = { right: 3, bottom: 4 } as const;
 
 export function SwipeActions({
   children,
@@ -155,17 +159,24 @@ export function SwipeActions({
   // row is otherwise see-through and the action showed under its icon), and
   // the underlay is an outlined sticker block.
   const boxFill = usePopBoxFill();
+  // In a Home row sticker the row spans the whole sticker and carries its pill.
+  const frame = usePopRowFrame();
+  // The row takes the sticker's outline, fill and drop, so the whole sticker
+  // slides off a mint block of the same size.
+  const claim = frame?.claim;
+  React.useLayoutEffect(() => (claim ? claim() : undefined), [claim]);
   const popInk = usePopInk();
   const iconTone = entry && React.isValidElement(entry.cfg.icon)
     ? (entry.cfg.icon.props as { className?: string }).className
     : undefined;
 
   return (
-    <View className={cn('relative overflow-hidden rounded-2xl', className)} {...props}>
+    <View className={cn('relative overflow-hidden rounded-2xl', className)} {...props} style={[frame ? FRAME_ROOM : null, props.style]}>
       {entry && (
         <Animated.View
           style={[
             underlayStyle,
+            frame ? FRAME_UNDERLAY : null,
             boxFill
               ? {
                   borderWidth: 2,
@@ -208,7 +219,19 @@ export function SwipeActions({
         </Animated.View>
       )}
       <GestureDetector gesture={composedGesture}>
-        <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>{children}</Animated.View>
+        {frame ? (
+          // A Home row sticker: the sliding layer carries the sticker itself
+          // (outline, fill, corners, drop) on a plain View inside it.
+          <Animated.View style={cardStyle}>
+            <View style={[frame.sticker, { paddingLeft: frame.left, paddingRight: frame.right }]}>
+              {frame.band ? <PopRowBand band={frame.band} ink={frame.ink} /> : null}
+              {/* Rows nested inside this one (checklist items) are plain again. */}
+              <PopRowFrameContext.Provider value={null}>{children}</PopRowFrameContext.Provider>
+            </View>
+          </Animated.View>
+        ) : (
+          <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>{children}</Animated.View>
+        )}
       </GestureDetector>
     </View>
   );

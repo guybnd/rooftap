@@ -24,7 +24,7 @@
 // `whosOnHookBuckets` useMemo wrapping below) since this is the first screen
 // after cold boot.
 import * as React from 'react';
-import { Image, Linking, Pressable, View } from 'react-native';
+import { Image, Linking, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter, type Href } from 'expo-router';
 import {
@@ -78,6 +78,8 @@ import {
   type NowCardPagerItem,
   usePopIconChip,
   useSketchBox,
+  PopRowBand,
+  PopRowFrameContext,
   useThemeMaterial,
   Avatar as UiAvatar,
   usePopInk,
@@ -287,24 +289,33 @@ function DividedRows({ children }: { children: React.ReactNode }) {
 const HIDDEN = { display: 'none' } as const;
 const ROW_STICKER_GAP = { gap: 9 } as const;
 
-/** Pop, Home feed: one row as its own sticker (sketch useSketchBox rowSticker). */
-// Pick H (Dec 6): an overdue or due-today sticker fills with its due colour,
-// and a band down its left edge wears the colour of who it is for.
-// A due fill colours the card (overdue, today); the person it is for wears a
-// raised pill on the left edge, outlined in ink so it never blends into the
-// fill (Guy's picks H and K, Dec 6).
+/**
+ * Pop, Home feed: one row as its own sticker (sketch useSketchBox rowSticker).
+ * A due fill colours the card (overdue, today); the person it is for wears a
+ * raised pill on the left edge, outlined in ink (Guy's picks H and K, Dec 6).
+ * A swipeable row inside takes the sticker over (outline, fill, drop, pill) so
+ * the whole sticker slides as one piece; a row that does not swipe keeps it
+ * here. Every row keeps the same left inset, pill or not, so the rows line up.
+ */
 function RowSticker({ fill, band, night, children }: { fill?: string | null; band?: string | null; night?: boolean; children: React.ReactNode }) {
   const box = useSketchBox({ rowSticker: true, rowFill: fill });
   const ink = night ? VAPOR.ink : POP_INK;
+  const [claimed, setClaimed] = React.useState(0);
+  const claim = React.useCallback(() => {
+    setClaimed((c) => c + 1);
+    return () => setClaimed((c) => c - 1);
+  }, []);
+  // box.style is the sticker, or [sticker, night ink text vars]; the vars stay here.
+  const parts = (Array.isArray(box.style) ? box.style : [box.style]) as StyleProp<ViewStyle>[];
+  const sticker = parts[0] as ViewStyle | undefined;
+  const frame = React.useMemo(() => ({ left: 32, right: 16, band: band ?? null, ink, sticker, claim }), [band, ink, sticker, claim]);
+  const own = claimed === 0;
   return (
-    <View className="px-4" style={[box.style, band ? { paddingLeft: 32 } : null]}>
-      {band ? (
-        <>
-          <View pointerEvents="none" style={{ position: 'absolute', left: 9, top: 12, bottom: 10, width: 10, borderRadius: 6, backgroundColor: ink }} />
-          <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 10, bottom: 12, width: 10, borderRadius: 6, backgroundColor: band, borderWidth: 2, borderColor: ink }} />
-        </>
-      ) : null}
-      <box.Group>{children}</box.Group>
+    <View style={own ? [box.style, { paddingLeft: frame.left, paddingRight: frame.right }] : parts.slice(1)}>
+      {own && band ? <PopRowBand band={band} ink={ink} /> : null}
+      <PopRowFrameContext.Provider value={frame}>
+        <box.Group>{children}</box.Group>
+      </PopRowFrameContext.Provider>
     </View>
   );
 }
