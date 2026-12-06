@@ -77,6 +77,7 @@ const ROUTES: Record<string, RouteRule> = {
     why: "self-hosted servers have no account here; hosted only, scrubbed, capped per day",
   },
   geocode: { auth: "session", module: null, why: "address lookup for several modules" },
+  "home-place": { auth: "session", module: null, why: "the welcome flow finds the household address" },
   mcp: { auth: "pat", module: null, why: "the mcp module is checked inside, per tool and for the whole endpoint" },
   "money/summaries": { auth: "cron", module: null, why: "the daily job checks each household's modules" },
   "nearby-pois": { auth: "session", module: null, why: "a map lookup that Home Search and Home both use" },

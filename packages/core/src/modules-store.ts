@@ -21,7 +21,16 @@ import {
   type ModuleId,
 } from './modules';
 import { isFeatureEnabled, type ModuleFeatureId } from './module-features';
-import { STARTING_SETS, sameModuleSet, startingSetModules, type StartingSetDef, type StartingSetId } from './first-run';
+import {
+  STARTING_SETS,
+  nextWelcomeStep,
+  previousWelcomeStep,
+  sameModuleSet,
+  startingSetModules,
+  type StartingSetDef,
+  type StartingSetId,
+  type WelcomeStep,
+} from './first-run';
 import { missingServerFeatures, serverSupports, type ServerFeatureDef, type ServerFeatureId, type ServerSchema } from './server-features';
 
 interface ModulesState {
@@ -243,6 +252,12 @@ export interface UseModulePicker {
   chooseSet: (id: StartingSetId) => void;
   /** Hide the picker for the rest of this session, whether or not its save lands. */
   dismiss: () => void;
+  /** The welcome flow's step (first-run.ts). Ready keeps the flow open after the tiles are saved. */
+  step: WelcomeStep;
+  /** Go to the next step (ready after the last one). */
+  next: () => void;
+  /** Go back a step; does nothing on the first. */
+  back: () => void;
 }
 
 /**
@@ -254,6 +269,7 @@ export function useModulePicker(input: { isOwner: boolean; pendingInvitations: n
   const s = useSyncExternalStore(subscribe, () => state, () => UNKNOWN_STATE);
   const [picked, setPicked] = useState<ReadonlySet<ModuleId> | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [step, setStep] = useState<WelcomeStep>('home');
   const defaults = useMemo(
     () => resolveEnabledModules({ available: s.offered.map((m) => m.id), rows: [] }),
     [s.offered]
@@ -264,7 +280,8 @@ export function useModulePicker(input: { isOwner: boolean; pendingInvitations: n
     [s.offered, defaults]
   );
   return {
-    open: !dismissed && needsModulePicker({ rows: s.rows, ...input }),
+    // Ready shows after the tiles are saved, which ends needsModulePicker.
+    open: !dismissed && (step === 'ready' || needsModulePicker({ rows: s.rows, ...input })),
     offered: s.offered,
     chosen,
     defaults,
@@ -278,5 +295,8 @@ export function useModulePicker(input: { isOwner: boolean; pendingInvitations: n
       if (next) setPicked(new Set(next.modules));
     },
     dismiss: () => setDismissed(true),
+    step,
+    next: () => setStep((cur) => nextWelcomeStep(cur)),
+    back: () => setStep((cur) => previousWelcomeStep(cur) ?? cur),
   };
 }

@@ -88,3 +88,19 @@ export async function removeGroupMember(
   const { error } = await supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId);
   return error;
 }
+
+/**
+ * The household's address from the welcome flow's Where step. `region` (the
+ * address's country) is written only when given, so a found place can set
+ * the household's region, and with it the currency that follows the region.
+ */
+export async function setHomePlace(
+  supabase: SupabaseClient,
+  groupId: string,
+  place: { address: string; lat: number | null; lng: number | null; region?: string | null },
+): Promise<PostgrestError | null> {
+  const update: Record<string, unknown> = { home_address: place.address, home_lat: place.lat, home_lng: place.lng };
+  if (place.region && /^[A-Z]{2}$/.test(place.region)) update.region = place.region;
+  const { error } = await supabase.from('groups').update(update).eq('id', groupId);
+  return error;
+}

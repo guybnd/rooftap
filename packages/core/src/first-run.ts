@@ -59,3 +59,109 @@ export const SAMPLE_HOME_URL = 'https://guybnd.github.io/rooftap/demo/?live=1';
 export function sampleHomeHref(back?: string | null): string {
   return back ? `${SAMPLE_HOME_URL}&back=${encodeURIComponent(back)}` : SAMPLE_HOME_URL;
 }
+
+// The welcome flow (Guy's pick on 2026-12-06): a new household's owner goes
+// through four short steps before Home, each with Skip. Home names the
+// household, Tiles picks the modules (the starting sets above), Where sets
+// the address that Home's weather and bin night read, and Invite shows the
+// household's invite link. Ready lists what to try first.
+export type WelcomeStep = 'home' | 'tiles' | 'where' | 'invite' | 'ready';
+
+/** The numbered steps, in order. Ready comes after them and is not counted. */
+export const WELCOME_STEPS: readonly Exclude<WelcomeStep, 'ready'>[] = ['home', 'tiles', 'where', 'invite'];
+
+/** The name every household got before it could choose one (the sign-up trigger and fetchGroupData). */
+export const PLACEHOLDER_HOME_NAME = 'My Group';
+
+/** The household still has the name it was made with, not one a person chose. */
+export function isPlaceholderHomeName(name: string | null | undefined): boolean {
+  const n = (name ?? '').trim();
+  return n === '' || n === PLACEHOLDER_HOME_NAME;
+}
+
+/** What the name field starts with: "Guy's home" from the person's first name, else "Our home". */
+export function suggestedHomeName(personName: string | null | undefined): string {
+  const raw = (personName ?? '').trim();
+  // An email address as the display name says nothing about the home.
+  const first = raw.includes('@') ? '' : raw.split(/\s+/)[0];
+  if (!first) return 'Our home';
+  return /s$/i.test(first) ? `${first}' home` : `${first}'s home`;
+}
+
+/** The step after `step`, or ready after the last numbered one. */
+export function nextWelcomeStep(step: WelcomeStep): WelcomeStep {
+  const i = WELCOME_STEPS.indexOf(step as Exclude<WelcomeStep, 'ready'>);
+  return i < 0 || i === WELCOME_STEPS.length - 1 ? 'ready' : WELCOME_STEPS[i + 1];
+}
+
+/** The step before `step`; the first step has none. */
+export function previousWelcomeStep(step: WelcomeStep): WelcomeStep | null {
+  if (step === 'ready') return null;
+  const i = WELCOME_STEPS.indexOf(step);
+  return i > 0 ? WELCOME_STEPS[i - 1] : null;
+}
+
+/** Words both apps use in the welcome flow. Hearth copy: no em dashes, no emoji. */
+export const WELCOME_COPY = {
+  homeTitle: (person: string | null) => (person ? `Welcome to Rooftap, ${person}` : 'Welcome to Rooftap'),
+  homeLede: 'Your household lives here: to-dos, food, bills and dates, shared with everyone at home. Four quick steps.',
+  homeName: 'What do you call your home?',
+  personName: 'Your name',
+  tilesTitle: 'What should Rooftap help with?',
+  tilesLede: 'Tap a tile to add or remove it. Change them any time in Settings, and anything you turn off keeps its data.',
+  whereTitle: 'Where is home?',
+  whereLede: 'For the weather on Home, bin night and travel times to events. Only your household sees it.',
+  whereField: 'Address or town',
+  whereHere: 'Use where I am now',
+  whereHereMeta: 'Asks for your location once',
+  whereNotFound: "We couldn't find that place. Check it, or skip this for now.",
+  inviteTitle: 'Who lives here?',
+  inviteLede: (home: string) => `Send this link to the people you live with. They join ${home} in one tap.`,
+  inviteLater: 'I will invite them later',
+  readyTitle: (home: string) => `${home} is ready`,
+  readyLede: 'Here is what to try first. These steps stay on Home for your first two weeks.',
+  open: 'Open my home',
+  skip: 'Skip',
+  notNow: 'Not now',
+  next: 'Next',
+  back: 'Back',
+} as const;
+
+/** A place the server's /api/home-place found (apps/web lib/geocode.ts HomePlace). */
+export interface HomePlace {
+  lat: number;
+  lng: number;
+  label: string;
+  country: string | null;
+}
+
+/** The device's country from its locale ("en-AU" gives "AU"), or null. */
+export function deviceCountry(locale?: string): string | null {
+  try {
+    const tag = locale ?? Intl.DateTimeFormat().resolvedOptions().locale;
+    const region = new Intl.Locale(tag).maximize().region;
+    return region && /^[A-Z]{2}$/.test(region) ? region : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads /api/home-place's answer; null when it found nothing or the server is too old to have it. */
+export function readHomePlace(body: unknown): HomePlace | null {
+  const b = body as Partial<HomePlace> | null;
+  if (!b || typeof b.lat !== 'number' || typeof b.lng !== 'number') return null;
+  return { lat: b.lat, lng: b.lng, label: typeof b.label === 'string' ? b.label : '', country: typeof b.country === 'string' ? b.country : null };
+}
+
+/** The query string for /api/home-place. */
+export function homePlaceQuery(input: { q: string; country?: string | null } | { lat: number; lng: number }): string {
+  const params = new URLSearchParams();
+  if ('q' in input) {
+    params.set('q', input.q.trim());
+    if (input.country) params.set('country', input.country);
+  } else {
+    params.set('lat', String(input.lat));
+    params.set('lng', String(input.lng));
+  }
+  return `/api/home-place?${params}`;
+}

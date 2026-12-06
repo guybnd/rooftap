@@ -76,6 +76,7 @@ export * from './connectors';
 export * from './recent-sections';
 export * from './modules';
 export * from './first-run';
+export * from './welcome-flow';
 export * from './first-week';
 export * from './use-first-week';
 export * from './modules-store';

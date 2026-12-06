@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { MODULES, getModule, resolveEnabledModules, type ModuleId } from './modules';
-import { STARTING_SETS, sameModuleSet, sampleHomeHref, startingSetModules } from './first-run';
+import {
+  STARTING_SETS,
+  deviceCountry,
+  homePlaceQuery,
+  isPlaceholderHomeName,
+  nextWelcomeStep,
+  previousWelcomeStep,
+  readHomePlace,
+  sameModuleSet,
+  sampleHomeHref,
+  startingSetModules,
+  suggestedHomeName,
+} from './first-run';
 
 const defaults = resolveEnabledModules({ available: null, rows: [] });
 
@@ -41,5 +53,41 @@ describe('starting sets', () => {
   it('the sample home link carries the way back', () => {
     expect(sampleHomeHref()).not.toContain('back=');
     expect(sampleHomeHref('https://example.com/home')).toContain('&back=https%3A%2F%2Fexample.com%2Fhome');
+  });
+});
+
+describe('welcome flow helpers', () => {
+  it('suggests a home name from the first name, never from an email', () => {
+    expect(suggestedHomeName('Guy Banda')).toBe("Guy's home");
+    expect(suggestedHomeName('James')).toBe("James' home");
+    expect(suggestedHomeName('guy@example.com')).toBe('Our home');
+    expect(suggestedHomeName(null)).toBe('Our home');
+  });
+
+  it('treats the old default and an empty name as not chosen', () => {
+    expect(isPlaceholderHomeName('My Group')).toBe(true);
+    expect(isPlaceholderHomeName(' ')).toBe(true);
+    expect(isPlaceholderHomeName('The Banda home')).toBe(false);
+  });
+
+  it('walks home, tiles, where, invite, then ready', () => {
+    expect(nextWelcomeStep('home')).toBe('tiles');
+    expect(nextWelcomeStep('invite')).toBe('ready');
+    expect(previousWelcomeStep('tiles')).toBe('home');
+    expect(previousWelcomeStep('home')).toBeNull();
+    expect(previousWelcomeStep('ready')).toBeNull();
+  });
+
+  it('reads the device country from its locale', () => {
+    expect(deviceCountry('en-AU')).toBe('AU');
+    expect(deviceCountry('he-IL')).toBe('IL');
+    expect(deviceCountry('not a locale!')).toBeNull();
+  });
+
+  it('builds the place query and reads only a usable answer', () => {
+    expect(homePlaceQuery({ q: ' Bondi ', country: 'AU' })).toBe('/api/home-place?q=Bondi&country=AU');
+    expect(homePlaceQuery({ lat: 1.5, lng: 2 })).toBe('/api/home-place?lat=1.5&lng=2');
+    expect(readHomePlace({ lat: 1, lng: 2, label: 'X', country: 'AU' })).toEqual({ lat: 1, lng: 2, label: 'X', country: 'AU' });
+    expect(readHomePlace({ error: 'Not found' })).toBeNull();
   });
 });
