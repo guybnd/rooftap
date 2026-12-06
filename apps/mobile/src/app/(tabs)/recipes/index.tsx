@@ -222,7 +222,14 @@ export default function RecipesSectionScreen() {
   // Persist edits to an existing recipe — a draft-review Save (flips `draft`
   // to false, HOUP-153), soft-deleting ingredient rows the form dropped.
   const saveEdit = (edited: Recipe, editedIngredients: RecipeIngredient[]) => {
+    const wasDraft = allRecipes.find((r) => r.id === edited.id)?.draft === true;
     writeRecipe(edited);
+    // A scanned draft leaves the drafts strip on Save: say where it went.
+    if (wasDraft && !edited.draft) {
+      toast.success(`Saved ${edited.title.trim() || 'recipe'} to Recipes`, {
+        action: { label: 'Open', onPress: () => router.push(`/recipes/${edited.id}` as Href) },
+      });
+    }
     const prevIngredients = ingredientsByRecipe.get(edited.id) ?? [];
     const keptIds = new Set(editedIngredients.map((i) => i.id));
     editedIngredients.forEach(writeIngredient);

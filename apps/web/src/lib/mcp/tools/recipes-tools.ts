@@ -113,7 +113,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "save_recipe",
     {
       description:
-        "Recipes: save a new recipe to the household's book, from what the person typed or pasted. ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry. Check get_recipes first so you don't save the same one twice. to_try puts it on the To try list instead of the main book: use it when the person wants to try a recipe, calls it a suggestion or an idea, or hasn't cooked it yet; they keep it from the recipe's screen once they like it.",
+        "Recipes: save a new recipe to the household's book, from what the person typed or pasted. ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try only when the person says in words that it is something to try later, or asks for the To try list. In your reply, say where it went (the result's saved_to) and give its link.",
       inputSchema: {
         title: z.string().min(1).max(200),
         ingredients: z
@@ -175,6 +175,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         title: recipe.title,
         ingredients: ingredients.length,
         ...(recipe.to_try ? { to_try: true } : {}),
+        saved_to: recipe.to_try ? "Recipes > To try" : "Recipes",
         link: itemLink("recipe", recipe.id),
       });
     },

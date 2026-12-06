@@ -14,6 +14,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 import { Plus, ChefHat, Camera, ImagePlus, Loader2 } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
@@ -50,6 +51,7 @@ import { useRows } from '@homeup/core';
 export default function RecipesPage() {
   const { group, currentUserId, isOnline, loading: cacheLoading, memberProfiles, groupMembers } = useDataCache();
   const modules = useModules();
+  const router = useRouter();
   // Meal plan: the "This week" tab (module-features.ts). ?tab=week opens it,
   // so Home's Tonight row lands on the week.
   const mealPlanOn = modules.feature('recipes.meal-plan');
@@ -173,15 +175,25 @@ export default function RecipesPage() {
 
   // Persist a newly-created recipe + its ingredients (new manual recipe, or a
   // scan's draft — the sheet flips `draft` to false on Save either way).
+  // Then open it, as the phone does, so a new recipe never lands out of sight.
   const saveNewRecipe = (recipe: Recipe, ingredients: RecipeIngredient[]) => {
     writeRecipe(recipe);
     ingredients.forEach(writeIngredient);
+    router.push(`/recipes/${recipe.id}`);
   };
 
   // Persist edits to an existing recipe (manual edit, or Save on a draft
   // review), soft-deleting ingredient rows the form dropped.
   const saveEdit = (edited: Recipe, editedIngredients: RecipeIngredient[]) => {
+    const wasDraft = allRecipes.find((r) => r.id === edited.id)?.draft === true;
     writeRecipe(edited);
+    // A scanned draft leaves the drafts strip on Save: say where it went.
+    if (wasDraft && !edited.draft) {
+      toast.success(`Saved ${edited.title.trim() || 'recipe'} to Recipes`, {
+        duration: 5000,
+        action: { label: 'Open', onClick: () => router.push(`/recipes/${edited.id}`) },
+      });
+    }
     const prevIngredients = ingredientsByRecipe.get(edited.id) ?? [];
     const keptIds = new Set(editedIngredients.map((i) => i.id));
     editedIngredients.forEach(writeIngredient);
