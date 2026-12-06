@@ -21,7 +21,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, SearchX, Trash2, X } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, type RowPos } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
 import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useStoreHelpers, listCostItems, listDocumentTags, listLinksForGroup, listUnifiedDocuments, listDocumentFolders, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, documentReminderMap, groupDocumentsByCost, useDocumentListView, isFilable, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref, type CostItem, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
@@ -78,6 +78,8 @@ function docFrameClass(pos: RowPos): string {
 
 export default function DocumentsSectionScreen() {
   const insets = useSafeAreaInsets();
+  // Pop: each card slice casts its share of the card's hard ink drop.
+  const popFrame = usePopGroupFrame();
   const router = useRouter();
   const { group, memberProfiles, loading: cacheLoading } = useDataCache();
   const groupId = group?.id ?? null;
@@ -733,10 +735,12 @@ export default function DocumentsSectionScreen() {
         const f = item.folder;
         return (
           <FolderRow
+            key={item.pos}
             folder={f}
             folders={folders}
             documents={docs}
             className={docFrameClass(item.pos)}
+            style={popFrame(item.pos)}
             onOpen={() => setFolderId(f.id)}
             onRename={() => setNaming({ id: f.id, current: f.name })}
             onMove={() => startMove({ kind: 'folder', id: f.id, from: f.parent_id ?? null, name: f.name })}
@@ -748,7 +752,11 @@ export default function DocumentsSectionScreen() {
       }
       const { doc: d } = item;
       return (
-        <MoveMotion className={docFrameClass(item.pos)} leaving={leavingKey === item.id} receiving={false}>
+        // Android does not re-clip an overflow-hidden view when only its
+        // corner radii change, so a row that went from "only" to "first" in
+        // its card (a search adding a row under it) drew blank. A new slice
+        // gets a fresh view.
+        <MoveMotion key={item.pos} className={docFrameClass(item.pos)} style={popFrame(item.pos)} leaving={leavingKey === item.id} receiving={false}>
           <DocumentRow
             doc={d}
             costLinks={d.storeId ? (linksByDoc.get(d.storeId) ?? []) : []}
@@ -777,7 +785,7 @@ export default function DocumentsSectionScreen() {
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flatData, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, docs, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, selecting, selectedKeys, openingKey]
+    [flatData, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, docs, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, selecting, selectedKeys, openingKey]
   );
 
   // Stable memoized element (never an inline `() => <Header/>` closure) so the

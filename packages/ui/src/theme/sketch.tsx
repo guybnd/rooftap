@@ -308,7 +308,9 @@ export function usePopGroupFrame(): (pos: 'first' | 'middle' | 'last' | 'only') 
       const color = POP_INK;
       // Each row's edge drops 2px so it bridges the 2px divider under it,
       // which left notches where rows join (emulator audit, Dec 5).
-      return { boxShadow: end ? `5px 6px 0px 0px ${color}` : `5px 2px 0px 0px ${color}` };
+      // The last slice keeps the 2px start too, so its drop meets the one
+      // above it instead of leaving a notch at the divider (emulator, Dec 6).
+      return { boxShadow: end ? `5px 2px 0px 0px ${color}, 5px 6px 0px 0px ${color}` : `5px 2px 0px 0px ${color}` };
     },
     [material.pop, page.page, page.night]
   );

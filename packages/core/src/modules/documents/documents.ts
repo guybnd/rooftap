@@ -811,7 +811,7 @@ export function documentExpiryCounts(docs: Pick<UnifiedDocument, 'expiryDate'>[]
 
 /** One labelled run of documents on a Documents list, under its folders. */
 export interface DocumentListSection<T> {
-  key: 'soon' | 'files';
+  key: 'expired' | 'soon' | 'files';
   /** The section's micro label. */
   label: string;
   docs: T[];
@@ -819,9 +819,9 @@ export interface DocumentListSection<T> {
 
 /**
  * The sections a Documents list shows under its folders, so web and mobile
- * split and label it the same way. With `splitSoon`, anything expired or
- * expiring within SOON_DAYS leads as "Expiring soon"; everything else is
- * "Files". Order inside each section is kept and empty sections are dropped.
+ * split and label it the same way. With `splitSoon`, anything already
+ * expired leads as "Expired", then anything expiring within SOON_DAYS as
+ * "Expiring soon"; everything else is "Files". Order inside each section is kept and empty sections are dropped.
  * Callers pass splitSoon only when the list isn't already filtered or sorted
  * by expiry, where a separate soon section would just repeat the list.
  */
@@ -830,13 +830,15 @@ export function documentListSections<T extends Pick<UnifiedDocument, 'expiryDate
   splitSoon: boolean
 ): DocumentListSection<T>[] {
   if (!splitSoon) return docs.length > 0 ? [{ key: 'files', label: 'Files', docs }] : [];
+  const expired: T[] = [];
   const soon: T[] = [];
   const rest: T[] = [];
   for (const d of docs) {
     const n = expiryDaysOf(d);
-    (n != null && n <= SOON_DAYS ? soon : rest).push(d);
+    (n == null || n > SOON_DAYS ? rest : n < 0 ? expired : soon).push(d);
   }
   const sections: DocumentListSection<T>[] = [];
+  if (expired.length > 0) sections.push({ key: 'expired', label: 'Expired', docs: expired });
   if (soon.length > 0) sections.push({ key: 'soon', label: 'Expiring soon', docs: soon });
   if (rest.length > 0) sections.push({ key: 'files', label: 'Files', docs: rest });
   return sections;

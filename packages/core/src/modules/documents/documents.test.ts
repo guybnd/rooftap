@@ -415,14 +415,16 @@ describe('documentListSections', () => {
   ];
   const keys = (s: { docs: { key: string }[] }) => s.docs.map((d) => d.key);
 
-  it('pulls expired and soon documents into a leading section, keeping order', () => {
+  it('leads with expired, then expiring soon documents, keeping order', () => {
     const sections = documentListSections(docs, true);
     expect(sections.map((s) => [s.key, s.label])).toEqual([
+      ['expired', 'Expired'],
       ['soon', 'Expiring soon'],
       ['files', 'Files'],
     ]);
-    expect(keys(sections[0])).toEqual(['passport', 'rego']);
-    expect(keys(sections[1])).toEqual(['lease', 'receipt']);
+    expect(keys(sections[0])).toEqual(['rego']);
+    expect(keys(sections[1])).toEqual(['passport']);
+    expect(keys(sections[2])).toEqual(['lease', 'receipt']);
   });
 
   it('keeps one Files section when the split is off', () => {

@@ -165,6 +165,7 @@ export function FolderRow({
   onMove,
   onDelete,
   className,
+  style,
   leaving = false,
   receiving = false,
 }: {
@@ -177,6 +178,8 @@ export function FolderRow({
   onDelete: () => void;
   /** This row's slice of the folders card. */
   className?: string;
+  /** Pop: this slice's share of the card's drop (usePopGroupFrame). */
+  style?: StyleProp<ViewStyle>;
   leaving?: boolean;
   receiving?: boolean;
 }) {
@@ -186,7 +189,7 @@ export function FolderRow({
 
   return (
     <>
-      <MoveMotion leaving={leaving} receiving={receiving} className={className}>
+      <MoveMotion leaving={leaving} receiving={receiving} className={className} style={style}>
         <Pressable
           onPress={onOpen}
           onLongPress={() => {
