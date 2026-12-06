@@ -23,6 +23,8 @@ export interface PageRecipe {
   cuisines: string[];
   categories: string[];
   author: string | null;
+  /** The recipe's picture as the page links it (schema.org image, else the page's og:image); null without one. */
+  image: string | null;
 }
 
 /** A link on a page that read_page may open next. */
@@ -174,7 +176,34 @@ function fromJsonLd(o: Record<string, unknown>): PageRecipe | null {
     cuisines: names(o.recipeCuisine, 8),
     categories: names(o.recipeCategory, 8),
     author: author(o.author),
+    image: imageUrl(o.image),
   };
+}
+
+/** The first http(s) link in a schema.org image value: a string, an ImageObject or a list of either. */
+function imageUrl(value: unknown): string | null {
+  for (const v of list(value)) {
+    const raw = typeof v === 'string' ? v : v && typeof v === 'object' ? ((v as Record<string, unknown>).url ?? (v as Record<string, unknown>).contentUrl) : null;
+    if (typeof raw === 'string' && /^https?:\/\//i.test(raw.trim())) return raw.trim();
+  }
+  return null;
+}
+
+/** The page's og:image (or twitter:image) link, resolved against the page. */
+export function pageImage(html: string, pageUrl: string): string | null {
+  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = m[0];
+    if (!/\b(?:property|name)=["'](?:og:image(?::secure_url|:url)?|twitter:image)["']/i.test(tag)) continue;
+    const content = /\bcontent=["']([^"']+)["']/i.exec(tag)?.[1];
+    if (!content) continue;
+    try {
+      const url = new URL(plain(content, 2000), pageUrl);
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.toString();
+    } catch {
+      // Not a link.
+    }
+  }
+  return null;
 }
 
 /** Every schema.org Recipe in the page's JSON-LD blocks, inside @graph, arrays or mainEntity too. */
@@ -255,6 +284,10 @@ function microdataRecipe(html: string): PageRecipe | null {
     cuisines: names(plain(meta('recipeCuisine')), 8),
     categories: names(plain(meta('recipeCategory')), 8),
     author: plain(meta('author'), 100) || null,
+    image: (() => {
+      const m = /<img\b[^>]*\bitemprop=["']image["'][^>]*>/i.exec(scope)?.[0];
+      return imageUrl(m ? /\bsrc=["']([^"']+)["']/i.exec(m)?.[1] : meta('image'));
+    })(),
   };
 }
 

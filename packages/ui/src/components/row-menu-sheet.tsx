@@ -45,6 +45,8 @@ import {
   UserRound,
   Wallet,
   type LucideIcon,
+  Camera,
+  ImagePlus,
 } from 'lucide-react-native';
 import { arrangeRowActions, type RowAction, type RowActionIcon, type RowMenu } from '@homeup/core';
 import { BottomSheet } from './bottom-sheet';
@@ -56,6 +58,8 @@ import { cn } from '../lib/cn';
 import * as haptics from '../lib/haptics';
 
 const ICONS: Record<RowActionIcon, LucideIcon> = {
+  camera: Camera,
+  image: ImagePlus,
   open: ArrowUpRight,
   done: CheckCircle2,
   undo: RotateCcw,

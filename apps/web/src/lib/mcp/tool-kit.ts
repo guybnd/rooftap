@@ -53,6 +53,13 @@ export interface HouseholdToolContext {
    * only, and never reads gift ideas or wishlists. Use with shared.
    */
   occasionDatesOnly?: boolean;
+  /**
+   * Whether a tool may download this picture link (save_recipe's photo_url).
+   * The Assistant allows only links a person sent or a page it read listed,
+   * so a link the model made up can't carry household details out. Without
+   * it, no picture is downloaded.
+   */
+  mayFetchPhoto?: (url: string) => boolean;
 }
 
 export function ok(body: unknown): ToolResult {

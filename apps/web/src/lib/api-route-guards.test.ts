@@ -97,6 +97,7 @@ const ROUTES: Record<string, RouteRule> = {
   },
   "meal-plan/draft": { auth: "session", module: "meals" },
   "parse-recipe": { auth: "session", module: "recipes" },
+  "recipe-photo": { auth: "session", module: "recipes" },
 
   pat: { auth: "session", module: null, why: "the person's bot key" },
   "poi-backfill": { auth: "session", module: "search" },

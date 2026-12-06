@@ -45,7 +45,6 @@ export const MODULE_BASELINE: Partial<Record<ModuleId, ModuleBaseline>> = {
   documents: { gaps: ["mobile-no-row-menu"], dataCalls: 2 },
   groceries: { duplicated: ["useGroceryAux", "useGroceryUndo", "useSuggestDismiss"], dataCalls: 15 },
   recipes: {
-    gaps: ["mobile-no-row-menu"],
     duplicated: ["capitalize", "computeReviewState", "dotClass", "emptyRow", "freshName", "freshRowKey", "lineDetail", "missingPreview", "statusWord"],
   },
   costs: { duplicated: ["fillOf", "latestCategory"], dataCalls: 3 },

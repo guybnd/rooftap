@@ -42,6 +42,8 @@ export type RowActionIcon =
   | 'hide'
   | 'select'
   | 'edit'
+  | 'camera'
+  | 'image'
   | 'archive'
   | 'delete';
 

@@ -125,6 +125,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261024070000_recipes_to_try',
     label: 'a To try list for recipes',
   },
+  'recipes.photos': {
+    minSchema: '20261206050000_recipe_photos',
+    label: 'pictures for recipes',
+  },
   'meals.multi-dish': {
     minSchema: '20261023190000_meal_plan_dishes',
     label: 'several dishes on one night in the meal plan',

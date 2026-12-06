@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isoMinutes, pageLinks, pageRecipe, recipeCardHtml, splitNumbered } from './page-recipe';
+import { isoMinutes, pageImage, pageLinks, pageRecipe, recipeCardHtml, splitNumbered } from './page-recipe';
 
 const ld = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
 
@@ -14,6 +14,7 @@ describe('pageRecipe', () => {
       cookTime: 'PT1H5M',
       recipeCuisine: 'British, Comfort',
       author: { '@type': 'Person', name: 'Sam' },
+      image: [{ '@type': 'ImageObject', url: 'https://cdn.example/pie.jpg' }],
       recipeIngredient: ['2 leeks, <b>sliced</b>', '500 g chicken thighs'],
       recipeInstructions: [
         { '@type': 'HowToSection', name: 'Filling', itemListElement: [{ '@type': 'HowToStep', text: 'Fry the leeks for 5 minutes.' }, { '@type': 'HowToStep', text: 'Add the chicken.' }] },
@@ -32,6 +33,7 @@ describe('pageRecipe', () => {
       cuisines: ['British', 'Comfort'],
       categories: [],
       author: 'Sam',
+      image: 'https://cdn.example/pie.jpg',
     });
   });
 
@@ -70,6 +72,11 @@ describe('helpers', () => {
 
   it('leaves a step with one or two numbers alone', () => {
     expect(splitNumbered('Add 2. Then stir.')).toEqual(['Add 2. Then stir.']);
+  });
+
+  it('finds the og:image', () => {
+    expect(pageImage('<meta property="og:image" content="/img/a.jpg">', 'https://site.example/r/')).toBe('https://site.example/img/a.jpg');
+    expect(pageImage('<meta name="description" content="x">', 'https://site.example/')).toBeNull();
   });
 
   it('finds a recipe card', () => {

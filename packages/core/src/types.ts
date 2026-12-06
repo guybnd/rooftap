@@ -830,6 +830,8 @@ export interface Recipe {
   to_try?: boolean;
   /** How it was added: 'assistant' when the Assistant saved it for created_by; null when someone added it themselves. Absent on servers without the column. */
   added_via?: RecipeAddedVia | null;
+  /** The recipe's picture in the recipe-photos bucket (<group>/<recipe>-<random>.<ext>); absent on servers without the column (recipes.photos). */
+  photo_path?: string | null;
   // NOT NULL in the DB, but nullable here: local-first creates build the row with
   // created_by:null and useStoreHelpers.writeRow stamps the active user before
   // the row syncs (mirrors grocery_items / checklists).

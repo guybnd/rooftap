@@ -36,6 +36,7 @@ import {
 } from "@homeup/core";
 import { basic, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { type ToolData } from "../tool-data";
+import { copyRecipePhoto, removeStoredRecipePhoto } from "@/lib/recipe-photo-server";
 
 // Recipes and cooking: "what can I cook", saving a recipe, putting its
 // ingredients on the list, and cook mode's steps and timers. A cook is the
@@ -54,8 +55,23 @@ export async function loadRecipeMatch(db: ToolData) {
 }
 
 export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
-  const { userId, enabled, deviceId } = ctx;
+  const { userId, enabled, deviceId, admin, mayFetchPhoto } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
+
+  /** Copies a page's picture onto a recipe; a note for the result, never a reason to fail the save. */
+  const attachPhoto = async (recipeId: string, url: string | undefined): Promise<Record<string, string>> => {
+    if (!url) return {};
+    if (!groupId || !mayFetchPhoto?.(url)) return { photo: "Not added: only a picture link from a page you read can be used." };
+    const copied = await copyRecipePhoto(admin, groupId, recipeId, url);
+    if ("error" in copied) return { photo: `Not added: ${copied.error}` };
+    try {
+      await db.update("recipes", recipeId, { photo_path: copied.path });
+    } catch {
+      await removeStoredRecipePhoto(admin, copied.path);
+      return { photo: "Not added: this server can't keep recipe pictures yet." };
+    }
+    return { photo: "added" };
+  };
 
   const liveRecipe = (recipeId: string) => db.row<Recipe>("recipes", recipeId);
   const myCooks = () => db.rows<CookSession>("cook_sessions");
@@ -112,7 +128,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "save_recipe",
     {
       description:
-        "Recipes: save a new recipe to the household's book, from what the person typed or pasted, or from a web page read_page opened (use its `recipe` as it is, with the page link as source_url). ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry, with times written out in the text (\"simmer for 10 minutes\") so they become timers. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try (the To try tag) only when the person says in words that it is something to try later. In your reply, say where it went (the result's saved_to) and give its link.",
+        "Recipes: save a new recipe to the household's book, from what the person typed or pasted, or from a web page read_page opened (use its `recipe` as it is, with the page link as source_url and its image as photo_url). ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry, with times written out in the text (\"simmer for 10 minutes\") so they become timers. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try (the To try tag) only when the person says in words that it is something to try later. In your reply, say where it went (the result's saved_to) and give its link.",
       inputSchema: {
         title: z.string().min(1).max(200),
         ingredients: z
@@ -132,6 +148,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         cuisines: z.array(z.string().max(40)).max(8).optional(),
         method: z.enum(["cooking", "baking", "roasting", "other"]).optional(),
         source_url: z.string().url().optional(),
+        photo_url: z.string().url().max(2000).optional(),
         to_try: z.boolean().optional(),
       },
     },
@@ -179,12 +196,14 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       if (ingredients.length) {
         await db.insert("recipe_ingredients", ingredients);
       }
+      const photo = await attachPhoto(recipe.id, args.photo_url);
       return ok({
         ok: true,
         id: recipe.id,
         title: recipe.title,
         ingredients: ingredients.length,
         steps: steps.length,
+        ...photo,
         timers: steps.reduce((n, st) => n + st.timers.length, 0),
         ...(recipe.to_try ? { to_try: true } : {}),
         saved_to: recipe.to_try ? "Recipes, tagged To try" : "Recipes",
@@ -217,6 +236,36 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         timers: next.reduce((n, s) => n + s.timers.length, 0),
         link: itemLink("recipe", recipe_id),
       });
+    },
+    null,
+  );
+
+  tool(
+    "set_recipe_photo",
+    {
+      description:
+        "Recipes: change or remove a saved recipe's picture. photo_url is a picture link from a page you opened with read_page (its recipe's image) or one the person sent; remove takes the picture off. People can also take or pick a picture themselves on the recipe.",
+      inputSchema: {
+        recipe_id: z.string(),
+        photo_url: z.string().url().max(2000).optional(),
+        remove: z.boolean().optional(),
+      },
+    },
+    async ({ recipe_id, photo_url, remove }) => {
+      const recipe = await liveRecipe(recipe_id);
+      if (!recipe) return fail("Recipe not found");
+      const old = recipe.photo_path ?? null;
+      if (remove) {
+        if (!old) return ok({ ok: true, id: recipe_id, photo: "none" });
+        await db.update("recipes", recipe_id, { photo_path: null });
+        await removeStoredRecipePhoto(admin, old);
+        return ok({ ok: true, id: recipe_id, photo: "removed", link: itemLink("recipe", recipe_id) });
+      }
+      if (!photo_url) return fail("Pass photo_url, or remove: true.");
+      const result = await attachPhoto(recipe_id, photo_url);
+      if (result.photo !== "added") return fail(result.photo ?? "Not added.");
+      if (old) await removeStoredRecipePhoto(admin, old);
+      return ok({ ok: true, id: recipe_id, title: recipe.title, photo: "changed", link: itemLink("recipe", recipe_id) });
     },
     null,
   );

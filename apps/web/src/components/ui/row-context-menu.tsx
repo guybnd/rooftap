@@ -43,6 +43,8 @@ import {
   UserRound,
   Wallet,
   type LucideIcon,
+  Camera,
+  ImagePlus,
 } from "lucide-react";
 import { arrangeRowActions, getSectionByPath, type RowAction, type RowActionIcon, type RowMenu } from "@homeup/core";
 import { LeadingTile } from "@/components/ui/leading-tile";
@@ -50,6 +52,8 @@ import { sectionIconFor } from "@/lib/section-icons";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<RowActionIcon, LucideIcon> = {
+  camera: Camera,
+  image: ImagePlus,
   open: ArrowUpRight,
   done: CheckCircle2,
   undo: RotateCcw,

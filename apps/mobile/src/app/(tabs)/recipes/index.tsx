@@ -37,6 +37,7 @@ import {
   usePopGroupFrame,
   toast,
   type SectionRow,
+  useRowMenuSheet,
 } from '@homeup/ui';
 import {
   recipes$,
@@ -60,6 +61,7 @@ import {
   type Recipe,
   type RecipeIngredient,
   splitRecipeList,
+  dialog,
 } from '@homeup/core';
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
 import { useDataCache } from '@/lib/data-cache';
@@ -102,7 +104,7 @@ export default function RecipesSectionScreen() {
   useReconnectSync(ings$);
   useReconnectSync(items$);
 
-  const { writeRow: writeRecipe, softDeleteRow: softDeleteRecipe } = useStoreHelpers(recs$, currentUserId);
+  const { writeRow: writeRecipe, patchRow: patchRecipe, softDeleteRow: softDeleteRecipe } = useStoreHelpers(recs$, currentUserId);
   const { writeRow: writeIngredient, patchRow: patchIngredient, softDeleteRow: softDeleteIngredient } =
     useStoreHelpers(ings$, currentUserId);
   const { writeRow: writeGrocery, patchRow: patchGrocery } = useStoreHelpers(items$, currentUserId);
@@ -237,6 +239,35 @@ export default function RecipesSectionScreen() {
     }
   };
 
+  // The row's hold menu (Hearth §13.7), as web's right-click menu: open, the To try tag, delete.
+  const rowMenu = useRowMenuSheet();
+  const deleteRecipe = async (recipe: Recipe) => {
+    const confirmed = await dialog.confirm({
+      title: `Delete "${recipe.title}"?`,
+      message: 'This removes the recipe and its ingredients.',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    for (const ing of ingredientsByRecipe.get(recipe.id) ?? []) softDeleteIngredient(ing.id);
+    softDeleteRecipe(recipe.id);
+  };
+  const openRowMenu = (recipe: Recipe) =>
+    rowMenu.open({
+      title: recipe.title,
+      kind: 'Recipe',
+      actions: [
+        { id: 'open', label: 'Open', group: 'open', icon: 'open', run: () => router.push(`/recipes/${recipe.id}` as Href) },
+        toTryOn && {
+          id: 'to-try',
+          label: recipe.to_try ? 'Remove To try tag' : 'Tag as To try',
+          group: 'edit',
+          icon: 'move',
+          run: () => patchRecipe(recipe.id, { to_try: !recipe.to_try }),
+        },
+        { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, run: () => void deleteRecipe(recipe) },
+      ],
+    });
+
   // Discard a draft: soft-delete the recipe + its ingredients and remove the
   // linked source photo. Leaving/closing the sheet without Discard or Save
   // keeps the draft (resumable from the strip below).
@@ -350,7 +381,8 @@ export default function RecipesSectionScreen() {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />
-      </ScreenBackground>
+        {rowMenu.sheet}
+    </ScreenBackground>
     );
   }
 
@@ -606,6 +638,7 @@ export default function RecipesSectionScreen() {
           groceriesLinked={groceriesLinked}
           staples={staples}
           onPress={() => router.push(`/recipes/${row.item.id}` as Href)}
+          onLongPress={() => openRowMenu(row.item)}
         />
       </View>
     );

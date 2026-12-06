@@ -12,6 +12,7 @@ import {
   canBeMade,
   recipeCuisines,
   recipeAddedBy,
+  useRecipePhotoUrl,
   type GroceryItem,
   type Recipe,
   type RecipeIngredient,
@@ -74,6 +75,7 @@ export function RecipeRow({
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines.
   const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
+  const photoUrl = useRecipePhotoUrl(recipe.photo_path);
 
   // Hearth §13.7 "Row menu": right-click with a mouse.
   const rowMenu = useRowContextMenu(() => ({
@@ -117,10 +119,16 @@ export function RecipeRow({
           navLinkClickHandler('descend', router, href)(e);
         }}
       >
-        {/* The method glyph is the recipe's own content glyph (Hearth
-            tenants), like a grocery's produce glyph. */}
-        <ListItemLeading className="h-9 w-9 rounded-xl bg-muted text-lg">
-          {recipeGlyph(recipe.title, recipe.method)}
+        {/* The recipe's picture when it has one; else its method glyph, the
+            recipe's own content glyph (Hearth tenants), like a grocery's
+            produce glyph. */}
+        <ListItemLeading className="h-10 w-10 overflow-hidden rounded-xl bg-muted text-lg">
+          {photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a signed storage link, not a static asset
+            <img src={photoUrl} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
+          ) : (
+            recipeGlyph(recipe.title, recipe.method)
+          )}
         </ListItemLeading>
         <ListItemContent>
           <ListItemTitle>

@@ -45,6 +45,7 @@ export * from './modules/recipes/steps';
 export * from './modules/recipes/step-edit';
 export * from './modules/recipes/cook';
 export * from './modules/recipes/use-cooks';
+export * from './modules/recipes/photos';
 export * from './modules/meals/meal-plan';
 export * from './modules/meals/use-meal-week';
 export * from './modules/shopper/shopper';
@@ -260,6 +261,7 @@ export * from './modules/insurance/use-policy-form';
 export * from './modules/recipes/use-recipe-match';
 export * from './modules/recipes/use-new-recipe';
 export * from './modules/recipes/use-step-editor';
+export * from './modules/recipes/use-recipe-photos';
 export * from './hooks/use-reply-items';
 
 // hooks/use-debounce + hooks/use-fuzzy-search are deliberately NOT exported

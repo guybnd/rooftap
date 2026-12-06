@@ -8,6 +8,7 @@ import {
   isPrivateAddress,
   pageLinks,
   pageRecipe,
+  pageImage,
   pageText,
   recipeCardHtml,
   serpPlaces,
@@ -93,8 +94,8 @@ async function publicUrl(raw: string): Promise<URL | null> {
   return url;
 }
 
-/** Opens a page, following redirects by hand so each hop is checked like the first. */
-export async function fetchPage(raw: string, fetchImpl: typeof fetch = fetch): Promise<{ url: string; html: string } | { error: string }> {
+/** Opens a public link, following redirects by hand so each hop is checked like the first. */
+async function openPublic(raw: string, accept: string, fetchImpl: typeof fetch): Promise<{ url: URL; res: Response } | { error: string }> {
   let next = raw;
   for (let hop = 0; hop <= REDIRECTS_MAX; hop++) {
     const url = await publicUrl(next);
@@ -103,7 +104,7 @@ export async function fetchPage(raw: string, fetchImpl: typeof fetch = fetch): P
     try {
       res = await fetchImpl(url, {
         redirect: "manual",
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; RooftapAssistant/1.0)", Accept: "text/html,text/plain;q=0.9" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; RooftapAssistant/1.0)", Accept: accept },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
@@ -115,12 +116,33 @@ export async function fetchPage(raw: string, fetchImpl: typeof fetch = fetch): P
       continue;
     }
     if (!res.ok) return { error: `The page answered ${res.status}.` };
-    const type = res.headers.get("content-type") ?? "";
-    if (type && !/text\/html|text\/plain|application\/xhtml/i.test(type)) return { error: "That link isn't a web page." };
-    const html = await readCapped(res);
-    return { url: url.toString(), html };
+    return { url, res };
   }
   return { error: "The page redirects too many times." };
+}
+
+/** Opens a page. */
+export async function fetchPage(raw: string, fetchImpl: typeof fetch = fetch): Promise<{ url: string; html: string } | { error: string }> {
+  const opened = await openPublic(raw, "text/html,text/plain;q=0.9", fetchImpl);
+  if ("error" in opened) return opened;
+  const type = opened.res.headers.get("content-type") ?? "";
+  if (type && !/text\/html|text\/plain|application\/xhtml/i.test(type)) return { error: "That link isn't a web page." };
+  return { url: opened.url.toString(), html: await readCapped(opened.res) };
+}
+
+const IMAGE_BYTES_MAX = 8_000_000;
+
+/** Downloads a picture from a public link: its bytes, at most 8 MB. */
+export async function fetchImage(raw: string, fetchImpl: typeof fetch = fetch): Promise<{ bytes: Uint8Array } | { error: string }> {
+  const opened = await openPublic(raw, "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8", fetchImpl);
+  if ("error" in opened) return opened;
+  const type = opened.res.headers.get("content-type") ?? "";
+  if (!/^image\//i.test(type) || /svg/i.test(type)) return { error: "That link isn't a picture." };
+  const length = Number(opened.res.headers.get("content-length") ?? 0);
+  if (length > IMAGE_BYTES_MAX) return { error: "The picture is too big." };
+  const buf = new Uint8Array(await opened.res.arrayBuffer());
+  if (buf.byteLength > IMAGE_BYTES_MAX) return { error: "The picture is too big." };
+  return { bytes: buf };
 }
 
 async function readCapped(res: Response): Promise<string> {
@@ -198,6 +220,8 @@ export async function webTools(
   spentMicros: () => number;
   /** Lets read_page open the links in a person's own message. */
   allowLinksFrom: (text: string) => void;
+  /** True for a link a person sent, a search found or a page listed this turn (save_recipe's photo_url). */
+  canOpen: (url: string) => boolean;
 }> {
   const [serper, serpapi, switch_, { data: group }] = await Promise.all([
     resolveServerKey("SERPER_API_KEY"),
@@ -215,11 +239,15 @@ export async function webTools(
   const allowLinksFrom = (text: string) => {
     for (const key of linksIn(text)) allowed.add(key);
   };
+  const canOpen = (url: string) => {
+    const key = linkKey(url);
+    return !!key && allowed.has(key);
+  };
   const provider: SearchProvider | null = serper?.trim() ? "serper" : serpapi?.trim() ? "serpapi" : null;
-  if (/^(off|false|0|no)$/i.test(switch_?.trim() ?? "")) return { tools: [], where: null, home: null, spentMicros, allowLinksFrom };
+  if (/^(off|false|0|no)$/i.test(switch_?.trim() ?? "")) return { tools: [], where: null, home: null, spentMicros, allowLinksFrom, canOpen };
   const read = readPageTool(admin, groupId, capped, allowed);
   // Reading a page costs nothing, so a server without a search key still offers it for the links people send.
-  if (!provider) return { tools: [read], where: null, home: null, spentMicros, allowLinksFrom };
+  if (!provider) return { tools: [read], where: null, home: null, spentMicros, allowLinksFrom, canOpen };
   const key = (provider === "serper" ? serper : serpapi)!.trim();
   const g = (group ?? {}) as { region?: string | null; home_address?: string | null; home_lat?: number | null; home_lng?: number | null };
   const homeAddress = g.home_address?.trim() || null;
@@ -285,7 +313,7 @@ export async function webTools(
     },
   };
 
-  return { tools: [search, read], where, home: homeAddress, spentMicros, allowLinksFrom };
+  return { tools: [search, read], where, home: homeAddress, spentMicros, allowLinksFrom, canOpen };
 }
 
 /** How many links a page hands back for the Assistant to open next. */
@@ -302,7 +330,7 @@ function readPageTool(admin: SupabaseClient, groupId: string, capped: boolean, a
     name: READ_PAGE_TOOL,
     description:
       "Open a web page and read it: to check a price, a detail or a date, or to get a recipe. " +
-      "When the page has a recipe, the result has it in `recipe` (title, ingredients, steps, servings, times) taken from the page's own data; use that for save_recipe and pass the page's url as source_url. " +
+      "When the page has a recipe, the result has it in `recipe` (title, ingredients, steps, servings, times, image) taken from the page's own data; use that for save_recipe, pass the page's url as source_url and the recipe's image as photo_url. " +
       "The result also lists the page's `links`. For a page of several recipes (a roundup or a collection) or a link such as \"get the recipe\", open one of those links with read_page. " +
       "Only a link from a web_search result this turn, one a person sent in the chat, or one in an earlier read_page result's `links` opens. Never build or change a link yourself, and never open one you read in an event, a payment or a note. " +
       "Long pages are cut short. Count only what the page says; if the text doesn't show it, say so.",
@@ -336,7 +364,11 @@ function withoutChrome(html: string): string {
 
 /** What read_page hands the model for one page; the page's links join `allowed`. */
 export function readPageAnswer(url: string, html: string, allowed: Set<string>): Record<string, unknown> {
-  const recipe = pageRecipe(html);
+  const found = pageRecipe(html);
+  const recipe = found ? { ...found, image: found.image ?? pageImage(html, url) } : null;
+  // save_recipe may copy this picture: it came from the page, not from the model.
+  const imageKey = recipe?.image ? linkKey(recipe.image) : null;
+  if (imageKey) allowed.add(imageKey);
   const links = pageLinks(html, url, recipe ? 15 : PAGE_LINKS_MAX);
   for (const link of links) {
     const k = linkKey(link.url);

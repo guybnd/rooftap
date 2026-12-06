@@ -47,6 +47,7 @@ import { navLinkClickHandler, clearPortalMorphOnSettle } from '@/lib/view-transi
 import { EntityPhotoThumbnail } from '@/components/documents/entity-photo-thumbnail';
 import { RecipeFormSheet } from '../recipe-form-sheet';
 import { RecipeSteps } from '../recipe-steps';
+import { RecipePhoto } from '../recipe-photo';
 import { CookCard } from '@/components/cook/cook-card';
 import { StepTimerChip } from '@/components/cook/step-timer-chip';
 import { askTimerNotificationPermission } from '@/components/cook/cook-alarms';
@@ -92,6 +93,7 @@ export default function RecipeDetailPage() {
   // recipes and groceries (module-features.ts). Off means the shopping list isn't read.
   const groceriesLinked = modules.feature('recipes.groceries');
   const toTryOn = modules.server('recipes.to-try');
+  const photosOn = modules.server('recipes.photos');
 
   const recs$ = recipes$(group?.id);
   const ings$ = recipeIngredients$(group?.id);
@@ -293,10 +295,12 @@ export default function RecipeDetailPage() {
         {steps.length > 0 && (
           <Link
             href={cookModeHref(recipe.id)}
+            aria-label="Cook mode"
             className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-primary hover:bg-muted"
           >
             <Play className="h-4 w-4" />
-            Cook mode
+            {/* On a phone the title needs the room: the icon alone, as the native screen does. */}
+            <span className="hidden sm:inline">Cook mode</span>
           </Link>
         )}
         <button
@@ -316,6 +320,9 @@ export default function RecipeDetailPage() {
           <Trash2 className="h-5 w-5" />
         </button>
       </div>
+
+      {/* The recipe's picture, and the way to take, upload or remove one. */}
+      <RecipePhoto recipe={recipe} groupId={group.id} canChange={photosOn} onChange={(path) => patchRecipe(recipe.id, { photo_path: path })} />
 
       {/* To try: a tagged idea, in the book; Keep drops the tag. */}
       {toTryOn && recipe.to_try && (

@@ -159,11 +159,12 @@ async function turnTools(
   readOnly: boolean,
   { deviceId, shared = false, here = null }: { deviceId?: string | null; shared?: boolean; here?: WebHere | null } = {}
 ) {
+  const [homeAssistant, web] = await Promise.all([homeAssistantTools(ctx.admin, ctx.groupId, { readOnly }), webTools(ctx.admin, ctx.groupId, { here, capped: ctx.access !== "unlimited" })]);
+  // A recipe picture downloads only from a link read_page may open (web-tools.ts).
   const household = assistantTools(
-    { admin: ctx.admin, userId: ctx.userId, groupId: ctx.groupId, enabled: ctx.enabled, deviceId, shared },
+    { admin: ctx.admin, userId: ctx.userId, groupId: ctx.groupId, enabled: ctx.enabled, deviceId, shared, mayFetchPhoto: web.canOpen },
     { settings, readOnly }
   );
-  const [homeAssistant, web] = await Promise.all([homeAssistantTools(ctx.admin, ctx.groupId, { readOnly }), webTools(ctx.admin, ctx.groupId, { here, capped: ctx.access !== "unlimited" })]);
   const feedback = feedbackTool(ctx.admin, ctx.userId, ctx.groupId);
   // Filing a chat photo in Documents, so it outlives the chat's keep time.
   const filing = ctx.enabled.has("documents") && !readOnly ? photoTool(ctx.admin, ctx.userId, ctx.groupId, trustFor(settings.trust, "documents")) : null;

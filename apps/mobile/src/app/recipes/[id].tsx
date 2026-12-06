@@ -13,6 +13,7 @@
 import * as React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RecipePhoto } from '@/features/recipes/recipe-photo';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Pencil, Trash2, Plus, Check, RotateCcw, ShoppingCart, Users, Timer, Flame, ChefHat, Play } from 'lucide-react-native';
@@ -92,6 +93,7 @@ export default function RecipeDetailScreen() {
   // recipes and groceries (module-features.ts). Off means the shopping list isn't read.
   const groceriesLinked = modules.feature('recipes.groceries');
   const toTryOn = modules.server('recipes.to-try');
+  const photosOn = modules.server('recipes.photos');
 
   const recs$ = recipes$(group?.id);
   const ings$ = recipeIngredients$(group?.id);
@@ -325,6 +327,9 @@ export default function RecipeDetailScreen() {
             <Trash2 size={18} className="text-muted-foreground" />
           </Pressable>
         </View>
+
+        {/* The recipe's picture, and the way to take, pick or remove one. */}
+        <RecipePhoto recipe={recipe} canChange={photosOn} onChange={(path) => patchRecipe(recipe.id, { photo_path: path })} />
 
         {/* To try: a tagged idea, in the book; Keep drops the tag. */}
         {toTryOn && recipe.to_try && (
