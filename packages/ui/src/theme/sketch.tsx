@@ -342,12 +342,15 @@ export function useSketchHeading(): { fontFamily: string } | undefined {
 }
 
 /** A small box: ink outline, gentle corners and a small ink drop. Undefined off the sketch themes. */
-export function useSketchSmall(): ViewStyle | undefined {
+export function useSketchSmall(pressable = true): ViewStyle | undefined {
   const material = useThemeMaterial();
   const page = usePopPage();
   if (!material.sketch) return undefined;
-  if (material.pop && page.night) return { borderWidth: SKETCH_LINE, borderColor: VAPOR.ink, ...POP_CORNERS, backgroundColor: VAPOR.panel, boxShadow: `6px 7px 0px 0px ${VAPOR.pink}` };
-  if (material.pop) return { borderWidth: SKETCH_LINE, borderColor: POP_INK, ...POP_CORNERS, backgroundColor: '#FFFFFF', boxShadow: `5px 6px 0px 0px ${page.page}` };
+  // Pop (audit picks shadow A + press A): the drop is a deeper shade of the
+  // card itself (ink under white), and an info tile you can't tap lies flat.
+  if (material.pop && page.night)
+    return { borderWidth: SKETCH_LINE, borderColor: VAPOR.ink, ...POP_CORNERS, backgroundColor: VAPOR.panel, boxShadow: pressable ? `6px 7px 0px 0px ${popDeepShade(VAPOR.panel, VAPOR.ink)}` : 'none' };
+  if (material.pop) return { borderWidth: SKETCH_LINE, borderColor: POP_INK, ...POP_CORNERS, backgroundColor: '#FFFFFF', boxShadow: pressable ? `5px 6px 0px 0px ${POP_INK}` : 'none' };
   return { borderWidth: SKETCH_LINE, borderColor: material.ink, ...SKETCH_SMALL_CORNERS, boxShadow: `3px 4px 0px 0px ${material.ink}` };
 }
 

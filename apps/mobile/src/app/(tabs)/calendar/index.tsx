@@ -170,6 +170,9 @@ export default function CalendarSectionScreen() {
   const [addMenuAnchor, setAddMenuAnchor] = React.useState<ActionMenuAnchor | null>(null);
 
   const [eventModalOpen, setEventModalOpen] = React.useState(false);
+  // Each new event gets a fresh form: the modal seeds its fields once, so a
+  // shared key kept the last event's title in the next one.
+  const [newEventSeq, setNewEventSeq] = React.useState(0);
   const [editEvent, setEditEvent] = React.useState<GroupEvent | null>(null);
 
   const [taskModalOpen, setTaskModalOpen] = React.useState(false);
@@ -368,6 +371,7 @@ export default function CalendarSectionScreen() {
     // so open it directly instead of a one-item chooser.
     if (!showTasks && !showViewings) {
       setEditEvent(null);
+      setNewEventSeq((n) => n + 1);
       setEventModalOpen(true);
       return;
     }
@@ -388,6 +392,7 @@ export default function CalendarSectionScreen() {
     setAddMenuAnchor(null);
     setChooserOpen(false);
     setEditEvent(null);
+    setNewEventSeq((n) => n + 1);
     setEventModalOpen(true);
   };
   const chooseNewTodo = () => {
@@ -776,7 +781,7 @@ export default function CalendarSectionScreen() {
           store write) until after MOTION_DURATIONS_MS.exit, mirroring
           apps/mobile/src/app/(tabs)/tasks/index.tsx's HouseholdTaskModal usage. */}
       <EventModal
-        key={editEvent?.id ?? 'new-event'}
+        key={editEvent?.id ?? `new-event-${newEventSeq}`}
         open={eventModalOpen}
         event={editEvent ?? undefined}
         groupId={group.id}

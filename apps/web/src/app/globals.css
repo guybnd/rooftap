@@ -2752,6 +2752,10 @@ html:not([data-layout="classic"]) .desk-classic {
   margin-right: 5px;
   font-weight: 900;
 }
+/* press A: a stat tile is read, not tapped, so it lies flat. */
+[data-theme^="pop-"] [data-slot="stat-tile"] { box-shadow: none !important; }
+/* The tick takes the place of a labelled segment's own icon. */
+[data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] [data-seg-icon] { display: none; }
 /* press A: a field lies flat; only what you tap casts a shadow. */
 [data-theme^="pop-"] :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) { box-shadow: none !important; }
 /* hero B: at night the hero number has no marker block; it glows yellow with a hard pink drop. */

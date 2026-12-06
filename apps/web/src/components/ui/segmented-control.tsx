@@ -69,7 +69,7 @@ export function SegmentedControl<T extends string>({
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {opt.icon}
+            {opt.icon && opt.label ? <span data-seg-icon className="contents">{opt.icon}</span> : opt.icon}
             {opt.label}
           </button>
         );

@@ -1363,8 +1363,8 @@ export default function GroceriesPage() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-foreground">Swipe to shop</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Swipe a row <span className="text-success">right for Got it</span> to count it toward today&apos;s spend,
-              or <span className="text-primary">left for Have it</span> if it&apos;s already at home.
+              Swipe a row <span className="font-semibold text-foreground">right for Got it</span> to count it toward today&apos;s spend,
+              or <span className="font-semibold text-foreground">left for Have it</span> if it&apos;s already at home.
               <span className="hidden sm:inline"> Drag the grip to reorder.</span> To buy hides the rest.
             </p>
           </div>

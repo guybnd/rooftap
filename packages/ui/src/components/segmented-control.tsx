@@ -186,8 +186,13 @@ export function SegmentedControl<T extends string>({
                   : undefined
             }
           >
-            {pop && active && !opt.icon && <Check size={size === 'sm' ? 12 : 14} strokeWidth={3.5} color={night ? VAPOR.ink : '#161616'} />}
-            {opt.icon}
+            {/* Pop: the picked segment shows a tick in place of its own icon
+                (an icon-only bar keeps its icon, the only thing it shows). */}
+            {pop && active && !iconOnly ? (
+              <Check size={size === 'sm' ? 12 : 14} strokeWidth={3.5} color={night ? VAPOR.ink : '#161616'} />
+            ) : (
+              opt.icon
+            )}
             {!iconOnly && (
               <Text
                 numberOfLines={1}

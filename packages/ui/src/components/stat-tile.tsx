@@ -30,7 +30,8 @@ export function StatTile({
   /** A spark or meter under the caption. */
   children?: React.ReactNode;
 }) {
-  const sketch = useSketchSmall();
+  // A stat is read, not tapped: under Pop it lies flat (no drop).
+  const sketch = useSketchSmall(false);
   return (
     <View className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)} style={sketch}>
       <Text numberOfLines={1} className="text-xs text-muted-foreground">

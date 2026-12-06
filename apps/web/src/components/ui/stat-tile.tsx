@@ -25,7 +25,7 @@ export function StatTile({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn('min-w-0 rounded-2xl bg-card px-4 py-3 shadow-[var(--card-shadow)]', className)}>
+    <div data-slot="stat-tile" className={cn('min-w-0 rounded-2xl bg-card px-4 py-3 shadow-[var(--card-shadow)]', className)}>
       <p className="truncate text-xs text-muted-foreground">{label}</p>
       <p className={cn('truncate font-heading text-xl font-semibold tabular-nums', tone === 'up' && 'text-warning', tone === 'down' && 'text-success')}>
         {value}
