@@ -38,6 +38,7 @@ import {
   useModules,
   toISODate,
   todayISO,
+  assigneesOf,
   type Checklist,
   type ChecklistTaskItem,
   type GroupMember,
@@ -98,6 +99,12 @@ function dueLabel(dueDate: string): string {
 function memberLabel(userId: string | null, profiles: MemberProfiles): string {
   if (!userId) return 'Unassigned';
   return profiles[userId]?.name || profiles[userId]?.email || 'Former member';
+}
+
+/** Everyone on the to-do, so a shared one lists them all (Guy, Dec 6). */
+function assigneesLabel(task: HouseholdTask, profiles: MemberProfiles): string {
+  const ids = assigneesOf(task);
+  return ids.length > 0 ? ids.map((id) => memberLabel(id, profiles)).join(', ') : 'Unassigned';
 }
 
 function MenuDivider() {
@@ -274,7 +281,7 @@ export function TaskQuickMenu({
             <MenuItem
               icon={<UserRound size={16} className="text-muted-foreground" />}
               label="Assignee"
-              trailing={<PropertyValue>{task.private ? 'Just me' : memberLabel(task.assigned_to, memberProfiles)}</PropertyValue>}
+              trailing={<PropertyValue>{task.private ? 'Just me' : assigneesLabel(task, memberProfiles)}</PropertyValue>}
               onPress={() => setMode('assignee')}
             />
             {onTogglePrivate && (
@@ -463,7 +470,7 @@ export function TaskQuickMenu({
                 key={m.user_id}
                 icon={<UserRound size={16} className="text-muted-foreground" />}
                 label={memberLabel(m.user_id, memberProfiles)}
-                active={!task.private && task.assigned_to === m.user_id}
+                active={!task.private && assigneesOf(task).includes(m.user_id)}
                 onPress={() => commit(() => onReassign(m.user_id))}
               />
             ))}

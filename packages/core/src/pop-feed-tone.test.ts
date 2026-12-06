@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEMBER_COLORS, feedGroupTone, memberColor, memberColors, stripedBandCss } from './pop-theme';
+import { feedGroupTone, popPersonColour, memberColor, memberColors, stripedBandCss } from './pop-theme';
 
 describe('feedGroupTone', () => {
   it('colours overdue and today only', () => {
@@ -12,10 +12,9 @@ describe('feedGroupTone', () => {
 
 describe('memberColor', () => {
   const ids = ['c', 'a', 'b'];
-  it('hands out colours in sorted household order, the same on every device', () => {
-    expect(memberColor('a', ids)).toBe(MEMBER_COLORS[0].day);
-    expect(memberColor('c', ['b', 'c', 'a'])).toBe(MEMBER_COLORS[2].day);
-    expect(memberColor('b', ids, true)).toBe(MEMBER_COLORS[1].night);
+  it('matches the person avatar colour, day and night', () => {
+    expect(memberColor('a', ids)).toBe(popPersonColour('a'));
+    expect(memberColor('b', ids, true)).toBe(popPersonColour('b'));
   });
   it('gives no colour to nobody or a stranger', () => {
     expect(memberColor(null, ids)).toBeNull();
@@ -26,11 +25,11 @@ describe('memberColor', () => {
 describe('memberColors', () => {
   const ids = ['a', 'b', 'c'];
   it('gives one colour per person on a shared row, in added order', () => {
-    expect(memberColors({ assignedTo: 'b', assignees: ['b', 'a'] }, ids)).toEqual([MEMBER_COLORS[1].day, MEMBER_COLORS[0].day]);
-    expect(memberColors({ assignedTo: 'c', assignees: ['c', 'z'] }, ids, true)).toEqual([MEMBER_COLORS[2].night]);
+    expect(memberColors({ assignedTo: 'b', assignees: ['b', 'a'] }, ids)).toEqual([popPersonColour('b'), popPersonColour('a')]);
+    expect(memberColors({ assignedTo: 'c', assignees: ['c', 'z'] }, ids, true)).toEqual([popPersonColour('c')]);
   });
   it('falls back to the one person, or none', () => {
-    expect(memberColors({ assignedTo: 'a' }, ids)).toEqual([MEMBER_COLORS[0].day]);
+    expect(memberColors({ assignedTo: 'a' }, ids)).toEqual([popPersonColour('a')]);
     expect(memberColors({ assignedTo: null, assignees: [] }, ids)).toEqual([]);
   });
 });

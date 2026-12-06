@@ -162,6 +162,8 @@ export interface TaskQuickMenuBodyProps {
   repeat: TaskRepeatFields;
   isDone: boolean;
   assignedTo: string | null;
+  /** Everyone it is for, when several share it (assigneesOf). Defaults to `assignedTo`. */
+  assignees?: readonly string[];
   priority: Priority;
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
@@ -202,6 +204,7 @@ export function TaskQuickMenuBody({
   repeat,
   isDone,
   assignedTo,
+  assignees,
   priority,
   groupMembers,
   memberProfiles,
@@ -224,6 +227,8 @@ export function TaskQuickMenuBody({
   onOpenComments,
   commentCount = 0,
 }: TaskQuickMenuBodyProps) {
+  // Everyone on the to-do: a shared one lists them all (Guy, Dec 6).
+  const people = assignees && assignees.length > 0 ? [...assignees] : assignedTo ? [assignedTo] : [];
   const [mode, setMode] = useState<QuickMenuMode>('main');
 
   useEffect(() => {
@@ -264,6 +269,7 @@ export function TaskQuickMenuBody({
         <BackRow onBack={() => setMode('main')} label="Assignee" />
         <AssigneeMenuPanel
           value={assignedTo}
+          values={people}
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}
           onPick={(userId) => {
@@ -311,7 +317,7 @@ export function TaskQuickMenuBody({
   // readable without opening a sub-panel.
   const dueValue = dueDate ? dueMeta(dueDate).label : 'None';
   const repeatValue = repeatValueLabel(repeat);
-  const assigneeValue = isPrivate ? 'Just me' : assignedTo ? memberLabel(assignedTo, memberProfiles) : 'Unassigned';
+  const assigneeValue = isPrivate ? 'Just me' : people.length > 0 ? people.map((id) => memberLabel(id, memberProfiles)).join(', ') : 'Unassigned';
   const hasPropertyRows = !!(onDateChange || onRecurrenceChange || onReassign || onPriorityChange);
 
   return (
@@ -500,11 +506,14 @@ export function SnoozeMenuPanel({ onPick }: { onPick: (dur: SnoozeDuration) => v
 // inside the PopMenu bottom-sheet tangles focus/z-index.
 export function AssigneeMenuPanel({
   value,
+  values,
   groupMembers,
   memberProfiles,
   onPick,
 }: {
   value: string | null;
+  /** Everyone it is for now; each one shows ticked. Defaults to `value`. */
+  values?: readonly string[];
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
   onPick: (userId: string | null) => void;
@@ -523,7 +532,7 @@ export function AssigneeMenuPanel({
         <MenuItem
           key={m.user_id}
           icon={<AvatarBubble userId={m.user_id} profiles={memberProfiles} size={18} />}
-          active={value === m.user_id}
+          active={values ? values.includes(m.user_id) : value === m.user_id}
           onClick={() => onPick(m.user_id)}
         >
           {memberLabel(m.user_id, memberProfiles)}

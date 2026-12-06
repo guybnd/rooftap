@@ -850,6 +850,7 @@ export function TaskRow({
             repeat={taskRepeatFields(task)}
             isDone={task.done}
             assignedTo={task.assigned_to}
+            assignees={assigneesOf(task)}
             priority={priority}
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
@@ -1261,6 +1262,7 @@ export function HeroTaskRow({
             repeat={item.task ? taskRepeatFields(item.task) : { recurrence_days: null }}
             isDone={isDone}
             assignedTo={item.assignedTo}
+            assignees={item.assignees}
             priority={item.task?.priority ?? 'medium'}
             groupMembers={groupMembers}
             memberProfiles={profiles}

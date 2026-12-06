@@ -448,28 +448,16 @@ export function feedGroupTone(groupKey: string, todayISO: string): FeedRowTone |
   return null;
 }
 
-/** Person colours, by day and in Vapor, handed out in household order. */
-export const MEMBER_COLORS: readonly { day: string; night: string }[] = [
-  { day: '#FFB020', night: VAPOR.lemon },
-  { day: '#4DA3FF', night: VAPOR.cyan },
-  { day: '#3CC48A', night: VAPOR.mint },
-  { day: '#B07CFF', night: VAPOR.lavender },
-  { day: '#FF6FA8', night: VAPOR.pink },
-  { day: '#2FC6C6', night: '#7FF0E8' },
-];
-
 /**
- * A household member's colour: their place in the household's member list
- * (sorted, so every device agrees) picks from MEMBER_COLORS. Null for an
- * unknown or missing id.
+ * A household member's pill colour: the same colour as their avatar
+ * (popPersonColour), so a pill and a face always match (Guy, Dec 6). Null for
+ * an unknown or missing id. `night` is kept for callers; the avatar colours
+ * already read on both grounds.
  */
 export function memberColor(userId: string | null | undefined, memberIds: readonly string[], night = false): string | null {
-  if (!userId) return null;
-  const sorted = [...new Set(memberIds)].sort();
-  const i = sorted.indexOf(userId);
-  if (i < 0) return null;
-  const c = MEMBER_COLORS[i % MEMBER_COLORS.length];
-  return night ? c.night : c.day;
+  void night;
+  if (!userId || !memberIds.includes(userId)) return null;
+  return popPersonColour(userId);
 }
 
 /**
