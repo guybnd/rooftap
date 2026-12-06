@@ -65,11 +65,21 @@ export interface UpBankStatus {
    * share. Null without any; missing on servers before 'connectors.bank-import'.
    */
   imported?: { shareMode: BankShareMode } | null;
+  /**
+   * Someone else in the household shares their bank data, so this person sees
+   * it even with no bank of their own. Missing on older servers.
+   */
+  householdShared?: boolean;
 }
 
-/** This person has bank data to show: Up connected (and allowed here), or an imported statement. */
-export function bankDataOn(s: UpBankStatus | null | undefined): boolean {
+/** This person has bank data of their own: Up connected (and allowed here), or an imported statement. */
+export function ownBankData(s: UpBankStatus | null | undefined): boolean {
   return !!s && ((s.allowed && !!s.connection) || !!s.imported);
+}
+
+/** This person has bank data to show: their own, or what someone else in the household shares. */
+export function bankDataOn(s: UpBankStatus | null | undefined): boolean {
+  return ownBankData(s) || !!s?.householdShared;
 }
 
 /** Up is connected and may be read on this server, so Costs reads it on open. */

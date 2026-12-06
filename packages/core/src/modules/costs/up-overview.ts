@@ -24,7 +24,7 @@ import { costTargets, type BankActuals } from './costs';
 import { bankActualsOf, monthTotals, type MonthTotals } from './money-insights';
 import { costMonths, type CostMonth } from './cost-month';
 import type { CostItem } from '../../types';
-import { bankDataOn, bankShareModeOf, monthStartOf, upReadable, type BankScope, type BankShareMode, type CostBankLink, type UpBankApi, type UpBankStatus, type UpOverview, type UpSpending } from './up-bank';
+import { bankDataOn, bankShareModeOf, ownBankData, monthStartOf, upReadable, type BankScope, type BankShareMode, type CostBankLink, type UpBankApi, type UpBankStatus, type UpOverview, type UpSpending } from './up-bank';
 
 export interface UpOverviewState {
   status: UpBankStatus | null;
@@ -130,9 +130,13 @@ export function clearUpOverviewCache(): void {
   openingChanged();
 }
 
-/** The scope Costs opens on: Mine for someone who shares nothing, else Household. */
+/**
+ * The scope Costs opens on: Mine for someone who shares nothing, else
+ * Household. Someone with no bank of their own only sees what others share,
+ * so they get no Household | Mine switch (null reads everything they may see).
+ */
 function openingScope(status: UpBankStatus | null, sharing: boolean): UpViewScope | null {
-  if (!sharing || !bankDataOn(status)) return null;
+  if (!sharing || !ownBankData(status)) return null;
   return bankShareModeOf(status) === 'none' ? 'mine' : 'household';
 }
 
@@ -172,7 +176,7 @@ export function UpOverviewProvider({
   const [month, setMonth] = useState(() => monthStartOf(new Date()));
   const [picked, setScope] = useState<UpViewScope | null>(null);
   // Someone who shares nothing starts on Mine: Household would leave them out.
-  const scope: UpViewScope | null = !sharing || !bankDataOn(status) ? null : picked ?? openingScope(status, sharing);
+  const scope: UpViewScope | null = !sharing || !ownBankData(status) ? null : picked ?? openingScope(status, sharing);
   const read = async (m: string, s: UpViewScope | null) => {
     const next = await (linking ? api.overview(m, s ?? undefined) : api.spending(m));
     lastReads.set(readKey(m, s), next);
@@ -205,7 +209,7 @@ export function UpOverviewProvider({
           bankDataOn(lastStatus)
             ? openingScope(lastStatus, sharing)
             : !lastStatus && kept?.connected
-              ? (sharing ? (kept.shareMode === 'none' ? 'mine' : 'household') : null)
+              ? (sharing && kept.shareMode ? (kept.shareMode === 'none' ? 'mine' : 'household') : null)
               : undefined;
         const early = guess === undefined ? null : read(month, guess);
         early?.catch(() => {});

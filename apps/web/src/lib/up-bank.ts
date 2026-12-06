@@ -91,13 +91,15 @@ export async function upConnectionRow(admin: SupabaseClient, userId: string): Pr
 }
 
 export async function upBankStatus(admin: SupabaseClient, userId: string, groupId: string): Promise<UpBankStatus> {
-  const [allowed, row, imported] = await Promise.all([
+  const [allowed, row, imported, sharing] = await Promise.all([
     upBankAllowed(admin, groupId),
     upConnectionRow(admin, userId),
     importedFeed(admin, userId),
+    bankSharing(admin, userId, groupId).catch(() => null),
   ]);
   return {
     ...(imported !== undefined ? { imported: imported && { shareMode: row ? shareModeOf(row) : imported.shareMode } } : {}),
+    ...(sharing ? { householdShared: othersShare(sharing) } : {}),
     allowed,
     canStore: canStoreHouseholdKeys(),
     connection: row
@@ -893,6 +895,14 @@ export async function applyUpEvent(
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────
+
+/**
+ * Whether someone else in the household shares bank data the viewer can see:
+ * everything, or joint accounts they have.
+ */
+function othersShare(s: BankSharing): boolean {
+  return Object.entries(s.modes).some(([u, m]) => u !== s.viewerId && (m === "all" || (m === "joint" && !!s.joint[u]?.ids.length)));
+}
 
 /** Who shares what in the household, for one viewer. */
 export async function bankSharing(admin: SupabaseClient, viewerId: string, groupId: string): Promise<BankSharing> {

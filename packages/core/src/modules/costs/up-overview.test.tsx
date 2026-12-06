@@ -4,7 +4,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CostItem } from '../../types';
-import { clearUpOverviewCache, initUpOverviewMemory, UpOverviewProvider, useCurrentCostMonth, useOpeningCostMonth } from './up-overview';
+import { clearUpOverviewCache, initUpOverviewMemory, UpOverviewProvider, useCurrentCostMonth, useOpeningCostMonth, useUpOverview } from './up-overview';
 import type { LedgerRow } from './cost-month';
 import { monthStartOf, type UpBankApi } from './up-bank';
 
@@ -64,6 +64,19 @@ describe('this month before and after the bank payments land', () => {
     const wrapper = ({ children }: { children: ReactNode }) => createElement(UpOverviewProvider, { api, enabled: true, linking: true, sharing: true, children });
     renderHook(() => useCurrentCostMonth([rent]), { wrapper });
     await waitFor(() => expect(widget.result.current?.paidCents).toBe(400_000));
+  });
+
+  it('with no bank of their own, a person sees what the household shares, with no Household | Mine switch', async () => {
+    const { api, land } = fakeApi(false);
+    (api.status as ReturnType<typeof vi.fn>).mockResolvedValue({ allowed: true, connection: null, imported: null, householdShared: true });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(UpOverviewProvider, { api, enabled: true, linking: true, sharing: true, children });
+    const { result } = renderHook(() => ({ home: useCurrentCostMonth([rent]), up: useUpOverview() }), { wrapper });
+    await waitFor(() => expect(api.overview).toHaveBeenCalledWith(monthStartOf(now), undefined));
+    await act(async () => land());
+    await waitFor(() => expect(result.current.home?.paidCents).toBe(700_000));
+    expect(result.current.up.scope).toBeNull();
+    // They have no Up of their own to read.
+    expect(api.sync).not.toHaveBeenCalled();
   });
 
   it('opens on the totals kept from last time, then keeps the new ones', async () => {
