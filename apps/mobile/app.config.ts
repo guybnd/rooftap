@@ -16,6 +16,9 @@ const config: ExpoConfig = {
   name: IS_DEV ? 'Rooftap Dev' : 'Rooftap',
   slug: 'mobile',
   version: '1.5.0',
+  // iOS only. On Android, plugins/large-screens removes the manifest lock
+  // (Android 16 ignores it on tablets and foldables, and Play flags it), and
+  // phones stay portrait through a run-time lock (src/lib/phone-portrait-lock.ts).
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'mobile',
@@ -90,6 +93,10 @@ const config: ExpoConfig = {
     // Signs release APKs with the private upload key when the build machine
     // has one configured, else with the debug key. See the plugin header.
     './plugins/release-signing',
+    // R8 shrinking and obfuscation for release builds (Play's DEX check).
+    './plugins/release-minify',
+    // No orientation lock in the manifest, so tablets and foldables can turn.
+    './plugins/large-screens',
     [
       'expo-splash-screen',
       {
