@@ -808,6 +808,9 @@ export interface RecipeStep {
   temp?: string | null;
 }
 
+/** How a recipe was added, when not by hand. */
+export type RecipeAddedVia = 'assistant';
+
 export interface Recipe {
   id: string;
   group_id: string;
@@ -825,6 +828,8 @@ export interface Recipe {
   draft: boolean;                  // FLUX-202: true until the scan review is Saved
   /** On the "To try" list, out of the main book until someone keeps it; absent on servers without the column (recipes.to-try). */
   to_try?: boolean;
+  /** How it was added: 'assistant' when the Assistant saved it for created_by; null when someone added it themselves. Absent on servers without the column. */
+  added_via?: RecipeAddedVia | null;
   // NOT NULL in the DB, but nullable here: local-first creates build the row with
   // created_by:null and useStoreHelpers.writeRow stamps the active user before
   // the row syncs (mirrors grocery_items / checklists).

@@ -478,7 +478,7 @@ function ReplyItems({ text }: { text: string }) {
       kind: ITEM_KIND_LABEL[row.kind],
       actions: [
         { id: 'open', label: 'Open', group: 'open', icon: 'open', run: () => router.push(row.href as Href) },
-        { id: 'to-try', label: row.toTry ? 'Keep in recipes' : 'Move to To try', group: 'edit', icon: 'move', run: () => toggleToTry(row.id) },
+        { id: 'to-try', label: row.toTry ? 'Remove To try tag' : 'Tag as To try', group: 'edit', icon: 'move', run: () => toggleToTry(row.id) },
       ],
     };
   };

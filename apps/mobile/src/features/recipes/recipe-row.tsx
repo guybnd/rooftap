@@ -15,10 +15,12 @@ import {
   recipeHaveCount,
   canBeMade,
   recipeCuisines,
+  recipeAddedBy,
   type GroceryItem,
   type Recipe,
   type RecipeIngredient,
 } from '@homeup/core';
+import { useDataCache } from '@/lib/data-cache';
 
 /** H3: ingredients-you-have progress, scoped to the row (~52px x 3px). */
 function HaveMeter({ have, total }: { have: number; total: number }) {
@@ -62,6 +64,9 @@ export function RecipeRow({
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines. Same line on web.
   const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
+  // Who added it ("From Guy", "From Guy's Assistant"), so a new recipe is easy to place.
+  const { memberProfiles } = useDataCache();
+  const addedBy = recipeAddedBy(recipe, memberProfiles ?? {});
 
   return (
     <ListItem onPress={onPress}>
@@ -73,6 +78,12 @@ export function RecipeRow({
         <ListItemTitle>{recipe.title}</ListItemTitle>
         <ListItemMeta>
           <View className="flex-row flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            {/* Guy's pick A (Dec 6): a To try idea stays in the book with a small tag. Not a pill: pills are tappable chips (PC1). */}
+            {recipe.to_try && (
+              <View className="rounded-md bg-warning px-1.5">
+                <Text className="text-[11px] font-semibold leading-5 text-warning-foreground">To try</Text>
+              </View>
+            )}
             {!!kind && (
               <Text numberOfLines={1} className="shrink text-caption text-muted-foreground">
                 {kind}
@@ -88,6 +99,11 @@ export function RecipeRow({
                 <HaveMeter have={have} total={total} />
               </View>
             ) : null}
+            {!!addedBy && (
+              <Text numberOfLines={1} className="shrink text-caption text-muted-foreground">
+                {addedBy}
+              </Text>
+            )}
           </View>
         </ListItemMeta>
       </ListItemContent>

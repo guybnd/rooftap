@@ -112,11 +112,10 @@ export default function RecipesSectionScreen() {
   const storeLoaded = useStoreLoaded(...(groceriesLinked ? [recs$, ings$, items$] : [recs$, ings$]));
 
   const allRecipes = useRows(recs$);
-  // The book, scanned drafts and the To try list (ideas, often saved by the
-  // Assistant, kept out of the book until someone keeps one).
+  // The book (To try ideas included, tagged on their rows) and scanned drafts.
   const { recipes, drafts, toTry } = React.useMemo(() => splitRecipeList(allRecipes), [allRecipes]);
   const toTryOn = modules.server('recipes.to-try');
-  // The To try chip swaps the list for the ideas; search and filters apply to either.
+  // The To try chip narrows the list to the ideas; search and filters apply to either.
   const [toTryPicked, setToTryOnly] = React.useState(false);
   const toTryOnly = toTryOn && toTryPicked;
   const shown = toTryOnly ? toTry : recipes;
@@ -479,8 +478,7 @@ export default function RecipesSectionScreen() {
           emoji is a recipe's own glyph, shown on its row). Active = coral (H2). */}
       {(recipes.length > 0 || toTry.length > 0) && (
         <View className="flex-row flex-wrap items-center gap-2">
-          {/* To try: ideas kept out of the book (often saved by the Assistant).
-              Always offered with a count, so the list is easy to find. */}
+          {/* To try: a filter for the tagged ideas, with a count. */}
           {toTryOn && (
             <Pressable
               onPress={() => setToTryOnly((v) => !v)}
@@ -583,7 +581,7 @@ export default function RecipesSectionScreen() {
       )}
       {toTryOnly && toTry.length === 0 && (
         <Text className="px-1 py-8 text-center text-sm text-muted-foreground">
-          Nothing to try yet. Ask the Assistant to save a recipe you want to try, or open a recipe and tap Move to To try.
+          Nothing to try yet. Ask the Assistant to save a recipe you want to try, or open a recipe and tap Tag as To try.
         </Text>
       )}
       {shown.length > 0 && filtered.length === 0 && (

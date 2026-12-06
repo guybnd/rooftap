@@ -326,11 +326,11 @@ export default function RecipeDetailScreen() {
           </Pressable>
         </View>
 
-        {/* To try: an idea kept out of the book until someone keeps it. */}
+        {/* To try: a tagged idea, in the book; Keep drops the tag. */}
         {toTryOn && recipe.to_try && (
           <Card className="flex-row items-center gap-3 rounded-3xl px-4">
             <Text className="min-w-0 flex-1 text-sm text-muted-foreground">
-              On your To try list. Keep it to move it into your recipes.
+              Tagged To try. Keep it once you like it, and the tag goes.
             </Text>
             <Pressable
               onPress={() => {
@@ -496,7 +496,7 @@ export default function RecipeDetailScreen() {
             accessibilityRole="button"
             className="min-h-11 justify-center self-start"
           >
-            <Text className="text-sm font-medium text-primary underline">Move to To try</Text>
+            <Text className="text-sm font-medium text-primary underline">Tag as To try</Text>
           </Pressable>
         )}
 

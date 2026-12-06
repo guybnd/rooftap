@@ -347,7 +347,7 @@ function ReplyItemLine({ row, onToggleToTry }: { row: ReplyItemRow; onToggleToTr
     actions: [
       { id: 'open', label: 'Open', group: 'open', icon: 'open', run: () => router.push(row.href) },
       { id: 'copy', label: 'Copy link', group: 'share', icon: 'copy', run: () => void navigator.clipboard?.writeText(new URL(row.href, window.location.href).toString()) },
-      onToggleToTry && { id: 'to-try', label: row.toTry ? 'Keep in recipes' : 'Move to To try', group: 'edit', icon: 'move', run: onToggleToTry },
+      onToggleToTry && { id: 'to-try', label: row.toTry ? 'Remove To try tag' : 'Tag as To try', group: 'edit', icon: 'move', run: onToggleToTry },
     ],
   }));
   return (

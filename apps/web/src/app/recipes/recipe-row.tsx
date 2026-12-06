@@ -11,11 +11,13 @@ import {
   recipeHaveCount,
   canBeMade,
   recipeCuisines,
+  recipeAddedBy,
   type GroceryItem,
   type Recipe,
   type RecipeIngredient,
 } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
+import { useDataCache } from '@/lib/data-cache';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { ListItem, ListItemLeading, ListItemContent, ListItemTitle, ListItemMeta } from '@/components/ui/list-item';
 
@@ -58,7 +60,7 @@ export function RecipeRow({
   /** The row menu's Edit and Delete; omitted ones are left out. */
   onEdit?: () => void;
   onDelete?: () => void;
-  /** The row menu's Move to To try, or Keep in recipes for an idea (recipes.to-try). */
+  /** The row menu's Tag as To try, or Remove To try tag (recipes.to-try). */
   onToggleToTry?: () => void;
 }) {
   const meta = methodMeta(recipe.method);
@@ -66,6 +68,9 @@ export function RecipeRow({
   const ready = groceriesLinked && canBeMade(ingredients, groceryItems, staples);
   const router = useRouter();
   const href = `/recipes/${recipe.id}`;
+  // Who added it ("From Guy", "From Guy's Assistant"), so a new recipe is easy to place.
+  const { memberProfiles } = useDataCache();
+  const addedBy = recipeAddedBy(recipe, memberProfiles ?? {});
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines.
   const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
@@ -89,7 +94,7 @@ export function RecipeRow({
       onEdit && { id: 'edit', label: 'Edit recipe', group: 'edit', icon: 'edit', run: onEdit },
       onToggleToTry && {
         id: 'to-try',
-        label: recipe.to_try ? 'Keep in recipes' : 'Move to To try',
+        label: recipe.to_try ? 'Remove To try tag' : 'Tag as To try',
         group: 'edit',
         icon: 'move',
         run: onToggleToTry,
@@ -122,6 +127,10 @@ export function RecipeRow({
             <span className="truncate">{recipe.title}</span>
           </ListItemTitle>
           <ListItemMeta className="gap-x-2.5">
+            {/* Guy's pick A (Dec 6): a To try idea stays in the book with a small tag. Not a pill: pills are tappable chips (PC1). */}
+            {recipe.to_try && (
+              <span className="rounded-md bg-warning px-1.5 text-[11px] font-semibold leading-5 text-warning-foreground">To try</span>
+            )}
             {kind && <span className="truncate">{kind}</span>}
             {ready ? (
               <span className="font-medium text-success">Can make now</span>
@@ -131,6 +140,7 @@ export function RecipeRow({
                 <HaveMeter have={have} total={total} />
               </span>
             ) : null}
+            {addedBy && <span className="truncate">{addedBy}</span>}
           </ListItemMeta>
         </ListItemContent>
       </Link>

@@ -65,7 +65,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_recipes",
     {
       description:
-        "The household's saved recipes. With no arguments, a short list (title, cuisines, method, times, ingredient names). Pass query to filter by a word in the title, a cuisine or an ingredient. Pass recipe_id for one recipe in full: ingredients with quantities, and the steps. to_try marks an idea on the To try list, not yet kept in the book.",
+        "The household's saved recipes. With no arguments, a short list (title, cuisines, method, times, ingredient names). Pass query to filter by a word in the title, a cuisine or an ingredient. Pass recipe_id for one recipe in full: ingredients with quantities, and the steps. to_try marks a recipe tagged To try (an idea nobody has cooked yet).",
       inputSchema: {
         query: z.string().optional(),
         recipe_id: z.string().optional(),
@@ -113,7 +113,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "save_recipe",
     {
       description:
-        "Recipes: save a new recipe to the household's book, from what the person typed or pasted. ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try only when the person says in words that it is something to try later, or asks for the To try list. In your reply, say where it went (the result's saved_to) and give its link.",
+        "Recipes: save a new recipe to the household's book, from what the person typed or pasted. ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try (the To try tag) only when the person says in words that it is something to try later. In your reply, say where it went (the result's saved_to) and give its link.",
       inputSchema: {
         title: z.string().min(1).max(200),
         ingredients: z
@@ -152,9 +152,17 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         source: args.source_url ?? null,
         sourceType: args.source_url ? "url" : "manual",
         toTry: args.to_try,
+        addedVia: "assistant",
         createdBy: userId,
       });
-      await db.insert("recipes", recipe);
+      try {
+        await db.insert("recipes", recipe);
+      } catch (e) {
+        // A server whose database predates the added_via column saves without it.
+        if (!String((e as Error).message).includes("added_via")) throw e;
+        const { added_via: _skip, ...rest } = recipe;
+        await db.insert("recipes", rest);
+      }
       const ingredients = args.ingredients.map((i, position) =>
         buildRecipeIngredient({
           recipeId: recipe.id,
@@ -175,7 +183,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         title: recipe.title,
         ingredients: ingredients.length,
         ...(recipe.to_try ? { to_try: true } : {}),
-        saved_to: recipe.to_try ? "Recipes > To try" : "Recipes",
+        saved_to: recipe.to_try ? "Recipes, tagged To try" : "Recipes",
         link: itemLink("recipe", recipe.id),
       });
     },

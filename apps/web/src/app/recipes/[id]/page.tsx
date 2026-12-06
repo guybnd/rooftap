@@ -317,11 +317,11 @@ export default function RecipeDetailPage() {
         </button>
       </div>
 
-      {/* To try: an idea kept out of the book until someone keeps it. */}
+      {/* To try: a tagged idea, in the book; Keep drops the tag. */}
       {toTryOn && recipe.to_try && (
         <div className="flex items-center gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)]">
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-            On your To try list. Keep it to move it into your recipes.
+            Tagged To try. Keep it once you like it, and the tag goes.
           </p>
           <button
             type="button"
@@ -493,7 +493,7 @@ export default function RecipeDetailPage() {
           onClick={() => patchRecipe(recipe.id, { to_try: true })}
           className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-2 hover:text-primary/80"
         >
-          Move to To try
+          Tag as To try
         </button>
       )}
 

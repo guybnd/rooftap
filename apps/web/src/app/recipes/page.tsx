@@ -88,11 +88,10 @@ export default function RecipesPage() {
   const storeLoaded = useStoreLoaded(...(groceriesLinked ? [recs$, ings$, items$] : [recs$, ings$]));
 
   const allRecipes = useRows(recs$);
-  // The book, scanned drafts and the To try list (ideas, often saved by the
-  // Assistant, kept out of the book until someone keeps one).
+  // The book (To try ideas included, tagged on their rows) and scanned drafts.
   const { recipes, drafts, toTry } = useMemo(() => splitRecipeList(allRecipes), [allRecipes]);
   const toTryOn = modules.server('recipes.to-try');
-  // The To try chip swaps the list for the ideas; search and filters apply to either.
+  // The To try chip narrows the list to the ideas; search and filters apply to either.
   const [toTryPicked, setToTryOnly] = useState(false);
   const toTryOnly = toTryOn && toTryPicked;
   const shown = toTryOnly ? toTry : recipes;
@@ -426,8 +425,7 @@ export default function RecipesPage() {
         // Filter chips are chrome: words only, no method emoji (the emoji is
         // a recipe's own glyph, shown on its row). Active = coral (H2).
         <div className="flex flex-wrap items-center gap-2">
-          {/* To try: ideas kept out of the book (often saved by the Assistant).
-              Always offered with a count, so the list is easy to find. */}
+          {/* To try: a filter for the tagged ideas, with a count. */}
           {toTryOn && (
             <button
               type="button"
@@ -482,7 +480,7 @@ export default function RecipesPage() {
       {/* List */}
       {toTryOnly && toTry.length === 0 ? (
         <p className="px-1 py-8 text-center text-sm text-muted-foreground">
-          Nothing to try yet. Ask the Assistant to save a recipe you want to try, or open a recipe and choose Move to To try.
+          Nothing to try yet. Ask the Assistant to save a recipe you want to try, or open a recipe and choose Tag as To try.
         </p>
       ) : !toTryOnly && recipes.length === 0 ? (
         <EmptyState

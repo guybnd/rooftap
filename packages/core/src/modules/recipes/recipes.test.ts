@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  recipeAddedBy,
   ingredientNameSuggestions,
   ingredientStatus,
   itemMatchLibrary,
@@ -171,14 +172,31 @@ describe('recipeShoppingLines', () => {
 describe('splitRecipeList', () => {
   const r = (id: string, extra: Partial<Recipe> = {}): Recipe =>
     ({ ...buildRecipe({ groupId: 'g', title: id, id }), created_at: `2026-10-0${id.length}`, ...extra });
-  it('puts drafts and To try ideas in their own lists, newest first', () => {
+  it('keeps To try ideas in the book and drafts apart, newest first', () => {
     const split = splitRecipeList([r('a'), r('bb', { to_try: true }), r('ccc', { draft: true }), r('dddd')]);
-    expect(split.recipes.map((x) => x.id)).toEqual(['dddd', 'a']);
+    expect(split.recipes.map((x) => x.id)).toEqual(['dddd', 'bb', 'a']);
     expect(split.toTry.map((x) => x.id)).toEqual(['bb']);
     expect(split.drafts.map((x) => x.id)).toEqual(['ccc']);
   });
   it('only sends to_try when the recipe goes on the list', () => {
     expect('to_try' in buildRecipe({ groupId: 'g', title: 'x' })).toBe(false);
     expect(buildRecipe({ groupId: 'g', title: 'x', toTry: true }).to_try).toBe(true);
+  });
+  it('only sends added_via when the Assistant added it', () => {
+    expect('added_via' in buildRecipe({ groupId: 'g', title: 'x' })).toBe(false);
+    expect(buildRecipe({ groupId: 'g', title: 'x', addedVia: 'assistant' }).added_via).toBe('assistant');
+  });
+});
+
+describe('recipeAddedBy', () => {
+  const profiles = { u1: { name: 'Guy Banda', email: 'g@x.com' }, u2: { name: null, email: 'noa@x.com' } };
+  it('names the person, and their Assistant when it saved the recipe', () => {
+    expect(recipeAddedBy({ created_by: 'u1', added_via: null }, profiles)).toBe('From Guy');
+    expect(recipeAddedBy({ created_by: 'u1', added_via: 'assistant' }, profiles)).toBe("From Guy's Assistant");
+    expect(recipeAddedBy({ created_by: 'u2' }, profiles)).toBe('From noa');
+  });
+  it('says nothing for an unknown or missing person', () => {
+    expect(recipeAddedBy({ created_by: null }, profiles)).toBeNull();
+    expect(recipeAddedBy({ created_by: 'gone' }, profiles)).toBeNull();
   });
 });

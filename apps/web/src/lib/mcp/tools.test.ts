@@ -181,7 +181,7 @@ describe("checklist, recipe and setup tools", () => {
     const tables: Record<string, Row[]> = {};
     const { body } = await run(tables, "save_recipe", { title: "Cabbage salad", ingredients: [{ name: "1 cabbage" }], to_try: true });
     expect(body).toMatchObject({ ok: true, to_try: true, link: `/recipes/${body.id}` });
-    expect(tables.recipes[0]).toMatchObject({ title: "Cabbage salad", to_try: true });
+    expect(tables.recipes[0]).toMatchObject({ title: "Cabbage salad", to_try: true, added_via: "assistant" });
   });
 
   it("adds and changes Setup items, never another member's private one", async () => {

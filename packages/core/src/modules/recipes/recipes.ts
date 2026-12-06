@@ -6,9 +6,10 @@
 // own orchestration (calling useStoreHelpers write helpers). Keeping the shapes +
 // rules here means every surface (list, detail, form, grocery badge) agrees.
 
-import type { GroceryItem, Recipe, RecipeIngredient, RecipeMethod, RecipeSourceType } from '../../types';
+import type { GroceryItem, Recipe, RecipeAddedVia, RecipeIngredient, RecipeMethod, RecipeSourceType } from '../../types';
 import { envRandomUUID } from '../../data/store-environment';
 import { isStaple } from './scan-match';
+import { firstName } from '../../household-people';
 
 // ── Name normalisation ─────────────────────────────────────────────────────────
 // The recipe↔grocery match is name-based (decision 2). Replicated here rather than
@@ -20,19 +21,37 @@ export const norm = (s: string | null | undefined): string => (s ?? '').toLowerC
 
 // ── List split ─────────────────────────────────────────────────────────────────
 export interface RecipeListSplit {
-  /** The book: saved recipes, newest first. */
+  /** The book: every saved recipe, To try ideas included, newest first. */
   recipes: Recipe[];
   /** Scans waiting for their review (draft). */
   drafts: Recipe[];
-  /** Ideas on the To try list, kept out of the book until someone keeps one. */
+  /** The book's To try ideas (tagged in the book, and what the To try chip filters to). */
   toTry: Recipe[];
 }
 
-/** Splits live recipes into the book, scanned drafts and the To try list, each newest first. */
+/** Who added a recipe, for its row: "From Guy", or "From Guy's Assistant" when the Assistant saved it for them. */
+export function recipeAddedBy(
+  recipe: Pick<Recipe, 'created_by' | 'added_via'>,
+  profiles: Record<string, { email?: string | null; name?: string | null } | undefined>,
+): string | null {
+  if (!recipe.created_by) return null;
+  const p = profiles[recipe.created_by];
+  if (!p) return null;
+  const who = firstName(p.name, p.email);
+  return recipe.added_via === 'assistant' ? `From ${who}'s Assistant` : `From ${who}`;
+}
+
+/** Splits live recipes into the book and scanned drafts, each newest first; To try ideas stay in the book. */
 export function splitRecipeList(all: Recipe[]): RecipeListSplit {
   const newest = (a: Recipe, b: Recipe) => (b.created_at ?? '').localeCompare(a.created_at ?? '');
   const out: RecipeListSplit = { recipes: [], drafts: [], toTry: [] };
-  for (const r of all) (r.draft ? out.drafts : r.to_try ? out.toTry : out.recipes).push(r);
+  for (const r of all) {
+    if (r.draft) out.drafts.push(r);
+    else {
+      out.recipes.push(r);
+      if (r.to_try) out.toTry.push(r);
+    }
+  }
   out.recipes.sort(newest);
   out.drafts.sort(newest);
   out.toTry.sort(newest);
@@ -449,6 +468,8 @@ export function buildRecipe(input: {
   draft?: boolean;
   /** Save onto the To try list; the column is only sent when set, for servers without it. */
   toTry?: boolean;
+  /** How it was added ('assistant'); only sent when set, for servers without the column. */
+  addedVia?: RecipeAddedVia | null;
   createdBy?: string | null;
   id?: string;
 }): Recipe {
@@ -467,6 +488,7 @@ export function buildRecipe(input: {
     source_type: input.sourceType ?? null,
     draft: input.draft ?? false,
     ...(input.toTry ? { to_try: true } : {}),
+    ...(input.addedVia ? { added_via: input.addedVia } : {}),
     created_by: input.createdBy ?? null,
     created_at: now,
     updated_at: now,
