@@ -23,6 +23,8 @@ const EXPECTED: Record<string, string | null> = {
   // account basics: sign up, and the owner's invite link screen
   signup: null,
   invite: null,
+  // adb sign-in for the dev build (lib/dev-sign-in.ts)
+  'dev-sign-in': null,
 };
 
 const APP_DIR = fileURLToPath(new URL('../app', import.meta.url));

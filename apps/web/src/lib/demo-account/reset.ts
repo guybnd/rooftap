@@ -178,8 +178,22 @@ async function upsertRows(admin: SupabaseClient, table: string, rows: Row[], onC
   return `${table}: too many unknown columns`;
 }
 
-/** Puts every row the demo household does not seed out of sight: soft delete where the table has it, else delete. */
-async function clearOthers(admin: SupabaseClient, table: string, keep: string[]): Promise<string | null> {
+/**
+ * Tables with a unique key besides id. Soft-deleted rows still hold the key,
+ * and the seeded rows move it too: a snapshot's id names "days ago" while its
+ * key holds the date, so each day every seeded snapshot takes the date its
+ * neighbour held yesterday, and Postgres checks the key row by row during the
+ * upsert. These tables lose all of the demo household's rows, seeded ones too,
+ * before the seed writes them again.
+ */
+export const HARD_CLEAR_TABLES = new Set(["shopper_price_snapshots"]);
+
+/** Puts every row the demo household does not seed out of sight: soft delete where the table has it, else delete (HARD_CLEAR_TABLES: every row). */
+export async function clearOthers(admin: SupabaseClient, table: string, keep: string[]): Promise<string | null> {
+  if (HARD_CLEAR_TABLES.has(table)) {
+    const hard = await admin.from(table).delete().eq("group_id", DEMO_GROUP_ID);
+    return hard.error ? `${table}: ${hard.error.message}` : null;
+  }
   const kept = new Set(keep);
   const { data, error } = await admin.from(table).select("id").eq("group_id", DEMO_GROUP_ID).limit(5000);
   if (error) return /group_id/.test(error.message) ? null : `${table}: ${error.message}`;

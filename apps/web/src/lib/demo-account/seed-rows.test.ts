@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { dateIn, daysBetween, demoUuid, toDbValue } from "./seed-rows";
-import { demoConfig, isDemoUser, DEMO_USER_IDS, passwordMark, personUpdate } from "./reset";
+import { clearOthers, demoConfig, isDemoUser, DEMO_GROUP_ID, DEMO_USER_IDS, passwordMark, personUpdate } from "./reset";
 import { demoPdf } from "./demo-pdf";
 import { recipeSteps, recipeTimerCount } from "@homeup/core";
 import { recipes } from "../../../landing-static/demo/fixtures";
@@ -109,5 +110,44 @@ describe("personUpdate", () => {
     const changed = personUpdate({ app_metadata: { demo_password: passwordMark("old password") } }, "demo@example.com", "new password", "Ava");
     expect(changed.password).toBe("new password");
     expect(changed.app_metadata).toEqual({ demo_password: passwordMark("new password") });
+  });
+});
+
+/** Records each query as "op table filters", answering selects with `ids`. */
+function fakeAdmin(ids: string[]) {
+  const calls: string[] = [];
+  const admin = {
+    from(table: string) {
+      let op = "";
+      const filters: string[] = [];
+      const q = {
+        select: () => ((op = "select"), q),
+        update: () => ((op = "update"), q),
+        delete: () => ((op = "delete"), q),
+        eq: (c: string, v: unknown) => (filters.push(`${c}=${String(v)}`), q),
+        in: (c: string, v: unknown[]) => (filters.push(`${c} in ${v.join("|")}`), q),
+        limit: () => q,
+        then: (resolve: (r: unknown) => void) => {
+          calls.push(`${op} ${table} ${filters.join(" ")}`);
+          resolve(op === "select" ? { data: ids.map((id) => ({ id })), error: null } : { error: null });
+        },
+      };
+      return q;
+    },
+  };
+  return { admin: admin as unknown as SupabaseClient, calls };
+}
+
+describe("clearOthers", () => {
+  it("soft deletes rows the demo does not seed", async () => {
+    const { admin, calls } = fakeAdmin(["seed", "extra"]);
+    expect(await clearOthers(admin, "household_tasks", ["seed"])).toBeNull();
+    expect(calls[1]).toBe("update household_tasks id in extra deleted=false");
+  });
+
+  it("hard deletes every demo price snapshot, seeded ones too, so the seed's daily date shift cannot clash on the unique key", async () => {
+    const { admin, calls } = fakeAdmin(["seed", "today-check"]);
+    expect(await clearOthers(admin, "shopper_price_snapshots", ["seed"])).toBeNull();
+    expect(calls).toEqual([`delete shopper_price_snapshots group_id=${DEMO_GROUP_ID}`]);
   });
 });
