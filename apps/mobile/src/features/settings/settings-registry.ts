@@ -16,6 +16,7 @@ import { AssistantSpending } from './panels/assistant-spending';
 import { AssistantTelegram } from './panels/assistant-telegram';
 import { AssistantHomeAssistant } from './panels/assistant-home-assistant';
 import { NotificationKinds, NotificationsSettings, SnoozeSettings } from './panels/notifications-settings';
+import { MorningSummarySettings } from './panels/morning-summary-settings';
 import { AiProvidersSettings } from './panels/ai-providers-settings';
 import { ApiKeysSettings } from './panels/api-keys-settings';
 import { FeedbackInbox } from './panels/feedback-inbox';
@@ -65,7 +66,7 @@ export interface SettingsTab {
 const TAB_PANELS: Record<SettingsTabId, Pick<SettingsTab, 'fold' | 'panels'>> = {
   you: {
     fold: true,
-    panels: [AppearanceSettings, MotionSettings, HapticsSettings, NotificationsSettings, NotificationKinds, SnoozeSettings, NavigationSettings, SectionPreferences],
+    panels: [AppearanceSettings, MotionSettings, HapticsSettings, NotificationsSettings, MorningSummarySettings, NotificationKinds, SnoozeSettings, NavigationSettings, SectionPreferences],
   },
   house: { fold: false, panels: [GroupManager, UsersManager, HomeProfileSettings] },
   tiles: { fold: false, panels: [ModulesSettings] },

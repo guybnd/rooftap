@@ -353,6 +353,7 @@ describe('server schema', () => {
       'inviting people with a link or QR code',
       'deleting your account in the app',
       'starting new to-dos as Just me',
+      'a morning summary of your day',
     ]);
 
     act(() => setServerSchema('20261020050000_mcp_oauth'));
@@ -412,6 +413,7 @@ describe('server schema', () => {
         'inviting people with a link or QR code',
         'deleting your account in the app',
         'starting new to-dos as Just me',
+        'a morning summary of your day',
       ]);
     } finally {
       delete mcp.minSchema;

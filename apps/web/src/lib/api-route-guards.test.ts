@@ -99,6 +99,7 @@ const ROUTES: Record<string, RouteRule> = {
   "parse-recipe": { auth: "session", module: "recipes" },
   "recipe-photo": { auth: "session", module: "recipes" },
 
+  "notify/morning-summary": { auth: "signed", module: "assistant", why: "only the notify-morning-summary function calls it, with the notify secret" },
   pat: { auth: "session", module: null, why: "the person's bot key" },
   "poi-backfill": { auth: "session", module: "search" },
   "public-config": { auth: "public", module: null, why: "what a sign-in screen needs before anyone signs in" },

@@ -185,6 +185,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261130160000_tasks_default_private',
     label: 'starting new to-dos as Just me',
   },
+  'notify.morning-summary': {
+    minSchema: '20261207100000_morning_summary',
+    label: 'a morning summary of your day',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

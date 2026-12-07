@@ -85,6 +85,7 @@ export * from './whats-new';
 export * from './use-whats-new';
 export * from './launch-sheets';
 export * from './notification-ask';
+export * from './morning-summary';
 export * from './use-notification-ask';
 export * from './module-features';
 export * from './module-helpers';

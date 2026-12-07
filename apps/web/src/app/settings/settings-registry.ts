@@ -6,6 +6,7 @@ import { GroupManager } from "@/components/group-manager";
 import { HomeProfileSettings } from "@/components/home-profile-settings";
 import { NavigationSettings } from "@/components/navigation-settings";
 import { NotificationKinds, NotificationsSettings } from "@/components/notifications-settings";
+import { MorningSummarySettings } from "@/components/morning-summary-settings";
 import { CalendarSetup } from "@/components/calendar-setup";
 import { BudgetSettings } from "@/components/budget-settings";
 import { AppointmentSettings } from "@/components/appointment-settings";
@@ -60,7 +61,7 @@ export interface SettingsTab {
 const TAB_PANELS: Record<SettingsTabId, Pick<SettingsTab, "fold" | "panels">> = {
   you: {
     fold: true,
-    panels: [AppearanceSettings, NotificationsSettings, NotificationKinds, NavigationSettings, SectionPreferences],
+    panels: [AppearanceSettings, NotificationsSettings, MorningSummarySettings, NotificationKinds, NavigationSettings, SectionPreferences],
   },
   house: { fold: false, panels: [GroupManager, UsersManager, HomeProfileSettings] },
   tiles: { fold: false, panels: [ModulesSettings] },

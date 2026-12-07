@@ -34,6 +34,7 @@ const PLATFORM_TABLES: Record<string, Reach> = {
   household_ai_keys: { none: ACCOUNT },
   device_push_tokens: { none: SERVER },
   push_subscriptions: { none: SERVER },
+  morning_summary_pushes: { none: SERVER },
   personal_access_tokens: { none: ACCOUNT },
   pat_rate_limits: { none: SERVER },
   oauth_clients: { none: ACCOUNT },

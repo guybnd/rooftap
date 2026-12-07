@@ -244,6 +244,14 @@ export interface UserSettings {
   tasks_default_private?: boolean;
   /** Minutes before leaving that a "time to leave" push comes: 30 or 60. Null = an hour (event-travel.ts). */
   leave_alert_minutes?: number | null;
+  /** The morning summary push is on (default). Absent on servers older than 'notify.morning-summary'. */
+  morning_summary?: boolean;
+  /** Its time, "HH:MM" in the person's time zone; 07:30 by default. */
+  morning_summary_at?: string;
+  /** Quiet days (nothing due) still get a short push. */
+  morning_summary_quiet?: boolean;
+  /** The Assistant writes it, on Plus and self-hosted servers. */
+  morning_summary_ai?: boolean;
   /** FLUX-228: undated (due_date, no due_time) task push mode. */
   calendar_todo_mode: "all_day" | "timed_block";
   /** FLUX-228: 24h "HH:MM" start time for calendar_todo_mode='timed_block'. */
