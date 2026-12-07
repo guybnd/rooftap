@@ -7,6 +7,7 @@
 // these are the shapes and the pure rules both apps share.
 
 import { formatMoney } from '../../money-format';
+import type { EntitlementTier } from '../../entitlements';
 
 export type ScoutWhere = 'nearby' | 'online' | 'secondhand';
 
@@ -93,6 +94,14 @@ export const SCOUT_BRIEF_MAX = 600;
 
 /** Scout runs per Plus household per month on the server's key. A proposal to tune; the household's own key is uncapped. */
 export const PLUS_SCOUT_RUNS_PER_MONTH = 20;
+
+/** Scout runs per Free household per month during the beta (FREE_BETA_ALLOWANCE). */
+export const FREE_BETA_SCOUT_RUNS_PER_MONTH = 5;
+
+/** Scout runs a household on an allowance may start this month on the server's key. */
+export function scoutRunsPerMonth(tier: EntitlementTier): number {
+  return tier === 'plus' ? PLUS_SCOUT_RUNS_PER_MONTH : FREE_BETA_SCOUT_RUNS_PER_MONTH;
+}
 
 /** A brief from a request body, cleaned, or a reason it can't run. */
 export function parseScoutBrief(raw: unknown): { brief: ScoutBrief } | { error: string } {

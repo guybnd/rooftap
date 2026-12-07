@@ -6,7 +6,7 @@ import {
   cleanOfferUrl,
   mergeSourceOffers,
   relevantOffers,
-  PLUS_SCOUT_RUNS_PER_MONTH,
+  scoutRunsPerMonth,
   SCOUT_MAX_PICKS,
   SCOUT_WHERE_LABELS,
   scoutTitle,
@@ -73,20 +73,21 @@ export async function monthServerRuns(admin: SupabaseClient, groupId: string, no
 
 /**
  * Whose model a Scout run uses: the household's own key first (no cap), else
- * the server's when the plan allows it, up to PLUS_SCOUT_RUNS_PER_MONTH on
- * hosted Plus. Same order and codes as HOUP-436's single-shot reads. A
+ * the server's when the plan allows it, up to scoutRunsPerMonth on
+ * hosted Plus (and Free during the beta). Same order and codes as HOUP-436's single-shot reads. A
  * follow-up question (newRun false) uses the same key without the run cap.
  */
 export async function scoutBrain(admin: SupabaseClient, groupId: string, { newRun = true }: { newRun?: boolean } = {}): Promise<ScoutBrainResult> {
   const [keys, lookup] = await Promise.all([householdKeys(admin, groupId), resolveServerKeys(SERVER_BRAIN_KEYS)]);
   const brain = await resolveAssistantBrain({ lookup, householdKeys: keys });
   if (brain?.keySource === "household") return { brain };
-  const access = aiAccess(await householdTier(admin, groupId), billingMode());
+  const tier = await householdTier(admin, groupId);
+  const access = aiAccess(tier, billingMode());
   if (access === "none") return { blocked: "ai_requires_plus" };
   const server = brain;
   if (!server) return { blocked: "ai_not_configured" };
   // Questions in a Scout thread aren't runs, so only a new run spends the allowance.
-  if (newRun && access === "allowance" && (await monthServerRuns(admin, groupId)) >= PLUS_SCOUT_RUNS_PER_MONTH) return { blocked: "ai_allowance_used" };
+  if (newRun && access === "allowance" && (await monthServerRuns(admin, groupId)) >= scoutRunsPerMonth(tier)) return { blocked: "ai_allowance_used" };
   return { brain: server };
 }
 

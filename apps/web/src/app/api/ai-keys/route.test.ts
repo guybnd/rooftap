@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FREE_BETA_ALLOWANCE, PLUS_AI_READS_PER_MONTH } from "@homeup/core";
 
 // HOUP-436: Settings > AI keys. Members see status, owners write, and the key
 // itself is never sent back.
@@ -56,7 +57,7 @@ describe("/api/ai-keys", () => {
     const json = await (await GET()).json();
     expect(json.keys).toEqual([{ provider: "gemini", last4: "abcd", createdAt: "2026-10-21T00:00:00Z" }]);
     expect(JSON.stringify(json)).not.toContain("v1:secret");
-    expect(json).toMatchObject({ access: "none", isOwner: true, canStore: true, allowance: null });
+    expect(json).toMatchObject(FREE_BETA_ALLOWANCE ? { access: "allowance", isOwner: true, canStore: true, allowance: PLUS_AI_READS_PER_MONTH } : { access: "none", isOwner: true, canStore: true, allowance: null });
   });
 
   it("says when the server's own keys already cover the household", async () => {

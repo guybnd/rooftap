@@ -74,7 +74,7 @@ export function aiBlockedMessage(code: AiErrorCode): string {
     case 'ai_requires_plus':
       return "Reading this needs AI. Add your household's own AI key in Settings > AI keys, or get Plus.";
     case 'ai_allowance_used':
-      return "This month's AI reads on Plus are used up. Add your household's own AI key in Settings > AI keys to keep going.";
+      return "This month's AI reads on Rooftap's key are used up. Add your household's own AI key in Settings > AI keys to keep going.";
     case 'ai_not_configured':
       return "No AI model is set up on this server. Add your household's own AI key in Settings > AI keys.";
   }

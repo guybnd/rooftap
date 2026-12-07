@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/supabase/session", () => ({ getSessionUser: vi.fn() }));
 
-import { DEFAULT_ASSISTANT_SETTINGS, PLUS_ASSISTANT_ALLOWANCE_CENTS } from "@homeup/core";
-import { FOLD_BATCH, billingMode, budgetFor, foldOlderMessages, memoryOwner, toHistory, toMessage, turnCost, type AssistantContext } from "./service";
+import { DEFAULT_ASSISTANT_SETTINGS, FREE_BETA_ASSISTANT_ALLOWANCE_CENTS, PLUS_ASSISTANT_ALLOWANCE_CENTS } from "@homeup/core";
+import { FOLD_BATCH, billingMode, budgetFor, contextAllowanceCents, foldOlderMessages, memoryOwner, toHistory, toMessage, turnCost, type AssistantContext } from "./service";
 import type { LlmClient } from "./llm";
 
 const row = (over: Record<string, unknown>) =>
@@ -151,22 +151,31 @@ describe("budgetFor", () => {
   ];
 
   it("is ok with the permissive defaults", () => {
-    expect(budgetFor(usage, "u1", DEFAULT_ASSISTANT_SETTINGS, null, "unlimited", "server")).toEqual({ status: "ok", action: "proceed" });
+    expect(budgetFor(usage, "u1", DEFAULT_ASSISTANT_SETTINGS, null, null, "server")).toEqual({ status: "ok", action: "proceed" });
   });
 
   it("applies the household budget and the person's allowance", () => {
     const settings = { ...DEFAULT_ASSISTANT_SETTINGS, monthlyBudgetCents: 200, atLimit: "cheap" as const };
-    expect(budgetFor(usage, "u1", settings, null, "unlimited", "server")).toEqual({ status: "over", action: "cheap" });
-    expect(budgetFor(usage, "u2", { ...DEFAULT_ASSISTANT_SETTINGS, atLimit: "stop" }, 50, "unlimited", "server")).toEqual({
+    expect(budgetFor(usage, "u1", settings, null, null, "server")).toEqual({ status: "over", action: "cheap" });
+    expect(budgetFor(usage, "u2", { ...DEFAULT_ASSISTANT_SETTINGS, atLimit: "stop" }, 50, null, "server")).toEqual({
       status: "over",
       action: "stop",
     });
   });
 
-  it("stops at the Plus allowance only on Rooftap's key", () => {
+  it("stops at the plan's allowance only on Rooftap's key", () => {
     const spent = [{ user_id: "u1", key_source: "server" as const, cost_micros: PLUS_ASSISTANT_ALLOWANCE_CENTS * 10_000 }];
-    expect(budgetFor(spent, "u1", DEFAULT_ASSISTANT_SETTINGS, null, "allowance", "server").action).toBe("stop");
-    expect(budgetFor(spent, "u1", DEFAULT_ASSISTANT_SETTINGS, null, "allowance", "household").action).toBe("proceed");
+    expect(budgetFor(spent, "u1", DEFAULT_ASSISTANT_SETTINGS, null, PLUS_ASSISTANT_ALLOWANCE_CENTS, "server").action).toBe("stop");
+    expect(budgetFor(spent, "u1", DEFAULT_ASSISTANT_SETTINGS, null, PLUS_ASSISTANT_ALLOWANCE_CENTS, "household").action).toBe("proceed");
+  });
+
+  it("gives Free households in the beta the smaller allowance", () => {
+    const free = contextAllowanceCents({ access: "allowance", tier: "free" });
+    expect(free).toBe(FREE_BETA_ASSISTANT_ALLOWANCE_CENTS);
+    expect(contextAllowanceCents({ access: "allowance", tier: "plus" })).toBe(PLUS_ASSISTANT_ALLOWANCE_CENTS);
+    expect(contextAllowanceCents({ access: "unlimited", tier: "exempt" })).toBeNull();
+    const spent = [{ user_id: "u1", key_source: "server" as const, cost_micros: FREE_BETA_ASSISTANT_ALLOWANCE_CENTS * 10_000 }];
+    expect(budgetFor(spent, "u1", DEFAULT_ASSISTANT_SETTINGS, null, free, "server").action).toBe("stop");
   });
 });
 

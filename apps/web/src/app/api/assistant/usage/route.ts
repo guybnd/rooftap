@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { PLUS_ASSISTANT_ALLOWANCE_CENTS, summarizeUsage, usageMonth, type AssistantUsage, type UsageRecord } from "@homeup/core";
-import { assistantRequest, loadSettings, memberNames } from "@/lib/assistant/service";
+import { summarizeUsage, usageMonth, type AssistantUsage, type UsageRecord } from "@homeup/core";
+import { assistantRequest, contextAllowanceCents, loadSettings, memberNames } from "@/lib/assistant/service";
 
 // HOUP-444: what the household spent on the assistant in a month, by person,
 // feature and model, against its budget, each person's allowance and (on
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     summary: summarizeUsage(records, nameMap),
     budgetCents: settings.monthlyBudgetCents,
     warnAtPercent: settings.warnAtPercent,
-    allowanceCents: ctx.access === "allowance" ? PLUS_ASSISTANT_ALLOWANCE_CENTS : null,
+    allowanceCents: contextAllowanceCents(ctx),
     serverMicros: records.filter((r) => r.key_source === "server").reduce((t, r) => t + Number(r.cost_micros || 0), 0),
     members: [...names].map(([userId, name]) => ({
       userId,

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ASSISTANT_SETTINGS,
   assistantAccess,
+  assistantAllowanceCents,
+  FREE_BETA_ALLOWANCE,
+  FREE_BETA_ASSISTANT_ALLOWANCE_CENTS,
+  PLUS_ASSISTANT_ALLOWANCE_CENTS,
   checkBudget,
   costMicros,
   isConversationOpen,
@@ -97,11 +101,19 @@ describe('parseAssistantSettings', () => {
 });
 
 describe('assistantAccess', () => {
-  it('is Plus-only on hosted and unlimited for comped households and self-host', () => {
-    expect(assistantAccess('free', 'on')).toBe('none');
+  it('gives hosted Free and Plus an allowance and comped households and self-host no limit', () => {
+    expect(assistantAccess('free', 'on')).toBe(FREE_BETA_ALLOWANCE ? 'allowance' : 'none');
     expect(assistantAccess('plus', 'on')).toBe('allowance');
     expect(assistantAccess('exempt', 'on')).toBe('unlimited');
     expect(assistantAccess('free', 'off')).toBe('unlimited');
+  });
+
+  it('caps Free in the beta below Plus, and nothing else', () => {
+    expect(assistantAllowanceCents('plus', 'on')).toBe(PLUS_ASSISTANT_ALLOWANCE_CENTS);
+    expect(assistantAllowanceCents('free', 'on')).toBe(FREE_BETA_ALLOWANCE ? FREE_BETA_ASSISTANT_ALLOWANCE_CENTS : null);
+    expect(FREE_BETA_ASSISTANT_ALLOWANCE_CENTS).toBeLessThan(PLUS_ASSISTANT_ALLOWANCE_CENTS);
+    expect(assistantAllowanceCents('exempt', 'on')).toBeNull();
+    expect(assistantAllowanceCents('free', 'off')).toBeNull();
   });
 });
 

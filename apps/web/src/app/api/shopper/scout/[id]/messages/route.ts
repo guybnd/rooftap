@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { aiBlockedMessage, isKeptFrom, parseScoutFollowUp, PLUS_SCOUT_RUNS_PER_MONTH, scoutAsksUsed, scoutBriefChanges, scoutLatestRun, scoutRefineLine, SCOUT_THREAD_MAX_ASKS, type ScoutMessage } from "@homeup/core";
+import { aiBlockedMessage, isKeptFrom, parseScoutFollowUp, scoutAsksUsed, scoutBriefChanges, scoutLatestRun, scoutRefineLine, SCOUT_THREAD_MAX_ASKS, type ScoutMessage } from "@homeup/core";
 import { AiBlockedError, aiBlockedResponse } from "@/lib/ai/access";
 import { llmClient } from "@/lib/assistant/llm";
 import { shopperRequest } from "@/lib/shopper/route-helpers";
@@ -68,7 +68,7 @@ export async function POST(request: Request, { params }: Params) {
   if ("blocked" in forRun) {
     const why =
       forRun.blocked === "ai_allowance_used"
-        ? `This month's ${PLUS_SCOUT_RUNS_PER_MONTH} Scout searches on Plus are used up. Add your household's own AI key in Settings > AI keys to keep going.`
+        ? "This month's Scout searches on Rooftap's key are used up. Add your household's own AI key in Settings > AI keys to keep going."
         : aiBlockedMessage(forRun.blocked);
     const answer = await save({ role: "scout", text: `I can't search again right now. ${why}` });
     return NextResponse.json({ messages: [asked, answer].filter(Boolean) });

@@ -297,7 +297,7 @@ export function AssistantSpending() {
               <BudgetMeter spentMicros={total} budgetCents={usage.budgetCents} warnAtPercent={usage.warnAtPercent} />
               {usage.allowanceCents !== null && (
                 <p className="text-xs text-muted-foreground tabular-nums">
-                  Plus includes {formatCents(usage.allowanceCents)} a month on Rooftap&apos;s key; {formatMicros(usage.serverMicros)} used.
+                  Your plan includes {formatCents(usage.allowanceCents)} a month on Rooftap&apos;s key; {formatMicros(usage.serverMicros)} used.
                 </p>
               )}
             </div>

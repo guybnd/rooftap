@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FREE_BETA_ALLOWANCE } from "@homeup/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // HOUP-436: resolveAiKey gathers decideAiKey's inputs (rule tested in core).
@@ -47,9 +48,10 @@ describe("resolveAiKey", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("blocks hosted Free without a key", async () => {
+  it("gives hosted Free the server's key during the beta, and blocks it after", async () => {
     const { AiBlockedError, resolveAiKey } = await import("./access");
-    await expect(resolveAiKey("u1", "receipt", admin())).rejects.toBeInstanceOf(AiBlockedError);
+    if (FREE_BETA_ALLOWANCE) expect((await resolveAiKey("u1", "receipt", admin())).source).toBe("server");
+    else await expect(resolveAiKey("u1", "receipt", admin())).rejects.toBeInstanceOf(AiBlockedError);
   });
 
   it("counts a Plus read on the server's key, and stops at the allowance", async () => {

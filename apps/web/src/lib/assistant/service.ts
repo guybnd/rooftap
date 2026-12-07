@@ -5,7 +5,7 @@ import {
   HOME_ASSISTANT_LABEL,
   HOME_ASSISTANT_SCOPE,
   MODEL_PRICES,
-  PLUS_ASSISTANT_ALLOWANCE_CENTS,
+  assistantAllowanceCents,
   REPORT_REPLY_SOURCE,
   SUMMARY_SYSTEM_PROMPT,
   assistantAccess,
@@ -410,21 +410,26 @@ function sumCents(rows: UsageRow[], keep: (r: UsageRow) => boolean = () => true)
   return microsToCents(rows.filter(keep).reduce((total, r) => total + Number(r.cost_micros ?? 0), 0));
 }
 
-/** Household budget, the person's allowance, and the Plus allowance on Rooftap's key, strictest first. */
+/** The plan's monthly allowance on Rooftap's key for this context, in cents; null when uncapped or no access. */
+export function contextAllowanceCents(ctx: Pick<AssistantContext, "access" | "tier">): number | null {
+  return ctx.access === "allowance" ? assistantAllowanceCents(ctx.tier ?? "free", "on") : null;
+}
+
+/** Household budget, the person's allowance, and the plan's allowance on Rooftap's key (null: none), strictest first. */
 export function budgetFor(
   usage: UsageRow[],
   userId: string,
   settings: AssistantSettings,
   memberBudgetCents: number | null,
-  access: AssistantAccess,
+  allowanceCents: number | null,
   keySource: AssistantBrain["keySource"]
 ): BudgetCheck {
   const checks = [
     checkBudget(sumCents(usage), settings.monthlyBudgetCents, settings.atLimit, settings.warnAtPercent),
     checkBudget(sumCents(usage, (r) => r.user_id === userId), memberBudgetCents, settings.atLimit, settings.warnAtPercent),
   ];
-  if (access === "allowance" && keySource === "server") {
-    checks.push(checkBudget(sumCents(usage, (r) => r.key_source === "server"), PLUS_ASSISTANT_ALLOWANCE_CENTS, "stop", 80));
+  if (allowanceCents !== null && keySource === "server") {
+    checks.push(checkBudget(sumCents(usage, (r) => r.key_source === "server"), allowanceCents, "stop", 80));
   }
   return strictestBudget(...checks);
 }
@@ -780,7 +785,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
     return postToHousehold(ctx, found ?? (await householdThread(ctx)), text, input.channel ?? "app", deps.now ?? new Date(), photos);
   }
   if (!brain) return { ok: false, status: 503, error: "No AI model is set up on this server yet.", code: "assistant_not_configured" };
-  const budget = budgetFor(usage, ctx.userId, settings, limits.budgetCents, ctx.access, brain.keySource);
+  const budget = budgetFor(usage, ctx.userId, settings, limits.budgetCents, contextAllowanceCents(ctx), brain.keySource);
   if (budget.action === "stop") {
     return { ok: false, status: 402, error: "This month's assistant budget is used up.", code: "assistant_budget_reached" };
   }
@@ -1089,7 +1094,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
     ctx.userId,
     settings,
     limits.budgetCents,
-    ctx.access,
+    contextAllowanceCents(ctx),
     active.keySource
   );
   const urls = photos.length ? await photoUrls(ctx.admin, photos) : undefined;

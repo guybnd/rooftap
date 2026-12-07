@@ -228,9 +228,10 @@ export const DEFAULT_MEMBER_LIMITS: AssistantMemberLimits = { monthlyBudgetCents
 
 /**
  * Who may use the assistant:
- * - none: hosted Free; the app shows the Plus sheet instead.
+ * - none: hosted Free once the beta ends; the app shows the Plus sheet instead.
  * - allowance: hosted Plus on Rooftap's key, up to PLUS_ASSISTANT_ALLOWANCE_CENTS
- *   a month; the household's own key lifts it.
+ *   a month, and hosted Free during the beta, up to FREE_BETA_ASSISTANT_ALLOWANCE_CENTS.
+ *   The household's own key lifts it.
  * - unlimited: a comped household, or any server with billing off (self-host).
  */
 export type AssistantAccess = 'none' | 'allowance' | 'unlimited';
@@ -238,10 +239,26 @@ export type AssistantAccess = 'none' | 'allowance' | 'unlimited';
 /** Rooftap's spend per Plus household per month on its own key, in cents. A proposal to tune. */
 export const PLUS_ASSISTANT_ALLOWANCE_CENTS = 200;
 
+/**
+ * Beta (Guy, 2026-12-07): nobody can buy Plus yet, so hosted Free households
+ * get a smaller allowance on Rooftap's key. Set this to false when Plus goes
+ * on sale, and Free goes back to 'none'.
+ */
+export const FREE_BETA_ALLOWANCE = true;
+
+/** Rooftap's spend per Free household per month during the beta, in cents. */
+export const FREE_BETA_ASSISTANT_ALLOWANCE_CENTS = 100;
+
 export function assistantAccess(tier: EntitlementTier, billing: 'on' | 'off'): AssistantAccess {
   if (billing === 'off' || tier === 'exempt') return 'unlimited';
   if (tier === 'plus') return 'allowance';
-  return 'none';
+  return FREE_BETA_ALLOWANCE ? 'allowance' : 'none';
+}
+
+/** The monthly spend allowance on Rooftap's key in cents, or null when there is no cap (or no access). */
+export function assistantAllowanceCents(tier: EntitlementTier, billing: 'on' | 'off'): number | null {
+  if (assistantAccess(tier, billing) !== 'allowance') return null;
+  return tier === 'plus' ? PLUS_ASSISTANT_ALLOWANCE_CENTS : FREE_BETA_ASSISTANT_ALLOWANCE_CENTS;
 }
 
 // ── Spending ─────────────────────────────────────────────────────────────

@@ -20,7 +20,7 @@ const COPY: Record<AssistantErrorCode, { title: string; description: string }> =
   },
   assistant_budget_reached: {
     title: "This month's assistant budget is used up",
-    description: 'An owner can raise the budget in Settings > Assistant, or it starts again next month.',
+    description: "It starts again next month. An owner can raise the household budget in Settings > Assistant, or add the household's own AI key in Settings > AI keys.",
   },
   assistant_conversation_closed: {
     title: 'This quick ask has closed',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aiAccess, aiKeysUsageLine, householdAiKeysShown, aiBlockedMessage, cleanAiKey, decideAiKey, PLUS_AI_READS_PER_MONTH, type AiKeyInput } from './ai-keys';
+import { FREE_BETA_ALLOWANCE } from './modules/assistant/assistant';
 
 const base: AiKeyInput = { preferred: 'gemini', householdKeys: new Set(), serverKey: true, access: 'allowance', usedThisMonth: 0 };
 
@@ -35,7 +36,7 @@ describe('aiAccess', () => {
     expect(aiAccess('free', 'off')).toBe('unlimited');
     expect(aiAccess('exempt', 'on')).toBe('unlimited');
     expect(aiAccess('plus', 'on')).toBe('allowance');
-    expect(aiAccess('free', 'on')).toBe('none');
+    expect(aiAccess('free', 'on')).toBe(FREE_BETA_ALLOWANCE ? 'allowance' : 'none');
   });
 });
 
