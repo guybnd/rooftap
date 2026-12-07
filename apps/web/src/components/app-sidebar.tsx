@@ -23,6 +23,7 @@ import { SETTINGS_TAB_ICONS } from "@/components/settings-tab-bar";
 import { LegendSyncBootstrap } from "@/lib/legend/sync-status";
 import { ModulePicker } from "@/components/module-picker";
 import { WhatsNewDialog } from "@/components/whats-new";
+import { NotificationAsk } from "@/components/notification-ask";
 import { ServerUpdateToast } from "@/components/server-update";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { OfflineIndicator } from "@/components/offline-indicator";
@@ -596,6 +597,8 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
               <ModulePicker />
               {/* What's new since this browser last looked (whats-new/README.md). */}
               <WhatsNewDialog />
+              {/* Turn on notifications, once per browser, after the welcome flow and What's new. */}
+              <NotificationAsk />
               {/* A newer server release, for the people who run the server. */}
               <ServerUpdateToast />
             </DataCacheProvider>

@@ -45,6 +45,7 @@ import { PrimaryTabBar } from '@/components/nav/primary-tab-bar';
 import { OfflineBanner } from '@/components/offline-banner';
 import { ShareIntentHandler } from '@/components/share-intent-handler';
 import { WhatsNewSheet } from '@/components/whats-new/whats-new-sheet';
+import { NotificationAsk } from '@/components/notification-ask';
 import { DataCacheProvider } from '@/lib/data-cache';
 import { PRE_AUTH_ROUTES } from '@/lib/pre-auth-routes';
 import { AppThemeProvider } from '@/lib/theme-context';
@@ -201,6 +202,9 @@ function AppShell() {
                 {/* What's new since this device last looked (whats-new/README.md):
                     on Home, after the picker, under the toasts. */}
                 <WhatsNewSheet />
+                {/* Turn on notifications, once per phone, after the welcome
+                    flow and What's new (core notification-ask.ts). */}
+                <NotificationAsk />
                 <RouteToastHost />
                 <DialogHost />
               </CaptureProvider>

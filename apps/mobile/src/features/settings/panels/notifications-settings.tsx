@@ -7,10 +7,9 @@
 // token is persisted in SecureStore so the toggle state survives app restarts
 // and disable can DELETE the exact token that was registered.
 import * as React from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
-import Constants from 'expo-constants';
 import { AlarmClock, Bell, BellOff, BellRing } from 'lucide-react-native';
 import { ListItem, ListItemContent, SegmentedControl, Text } from '@homeup/ui';
 import {
@@ -23,39 +22,14 @@ import {
   type ModuleId,
 } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
 import { useDataCache } from '@/lib/data-cache';
 import { readSnoozePick, saveSnoozePick } from '@/lib/notification-snooze';
+import { TOKEN_KEY, authedFetch, enablePush } from '@/lib/push-registration';
 import { ReplyNotificationRows } from './assistant-settings';
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
-// HOUP-174: exported so the settings hub row (settings/index.tsx) can read
-// the same registered-token state for its E2 "Notifications  On/Off ›" value
-// without re-deriving a second storage key.
-export const TOKEN_KEY = 'homeup.pushToken';
-
-async function authedFetch(path: string, init?: RequestInit): Promise<Response> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-
-  const supabase = getCurrentSupabaseClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  return fetch(`${server.origin}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      ...init?.headers,
-    },
-  });
-}
-
-function getEasProjectId(): string | undefined {
-  return Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-}
+// The settings hub row (settings/index.tsx) reads the same key for its value.
+export { TOKEN_KEY };
 
 export function NotificationsSettings() {
   const { isOnline } = useDataCache();
@@ -85,33 +59,16 @@ export function NotificationsSettings() {
   const enable = async () => {
     setError(null);
     if (!isOnline) return;
-    const projectId = getEasProjectId();
-    if (!projectId) {
-      setError("Push isn't set up on this server yet.");
-      return;
-    }
     setBusy(true);
     try {
-      let granted = (await Notifications.getPermissionsAsync()).granted;
-      if (!granted) {
-        granted = (await Notifications.requestPermissionsAsync()).granted;
+      const res = await enablePush();
+      if (res.ok && res.token) {
+        setOsGranted(true);
+        setRegisteredToken(res.token);
+      } else if (!res.ok) {
+        if (res.blocked) setOsGranted(false);
+        setError(res.message);
       }
-      setOsGranted(granted);
-      if (!granted) {
-        setError('Notifications are blocked. Enable them in your device settings.');
-        return;
-      }
-
-      const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-      const res = await authedFetch('/api/push/device-token', {
-        method: 'POST',
-        body: JSON.stringify({ expoPushToken: token, platform: Platform.OS }),
-      });
-      if (!res.ok) throw new Error(`Server responded ${res.status}`);
-      await SecureStore.setItemAsync(TOKEN_KEY, token);
-      setRegisteredToken(token);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not enable notifications.');
     } finally {
       setBusy(false);
     }

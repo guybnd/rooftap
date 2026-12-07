@@ -6,6 +6,7 @@
 // pass and the first client paint agree (nothing open).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStoreEnvironment } from './data/store-environment';
+import { setLaunchSheetOpen, useLaunchSheetBusy } from './launch-sheets';
 import { todayISO } from './date-utils';
 import { useModules } from './modules-store';
 import { WHATS_NEW_ENTRIES, WHATS_NEW_RELEASES } from './whats-new.generated';
@@ -74,6 +75,8 @@ export function useWhatsNew(input: {
   const [seen, setSeen] = useState<Set<string> | null>(null);
   const [view, setView] = useState<WhatsNewView | null>(null);
   const [done, setDone] = useState(false);
+  // Another launch sheet (the notifications ask) is up: wait for it.
+  const otherSheetUp = useLaunchSheetBusy();
 
   useEffect(() => {
     const { seen: initial, seeded } = resolveSeen(readSeen(), WHATS_NEW_ENTRIES, todayISO());
@@ -82,10 +85,10 @@ export function useWhatsNew(input: {
   }, []);
 
   useEffect(() => {
-    if (done || view || !seen || !known || !input.ready) return;
+    if (done || view || !seen || !known || !input.ready || otherSheetUp) return;
     const unseen = unseenEntries(WHATS_NEW_ENTRIES, seen, ctx, todayISO());
     if (unseen.length) setView(buildWhatsNewView(unseen, WHATS_NEW_RELEASES));
-  }, [done, view, seen, known, input.ready, ctx]);
+  }, [done, view, seen, known, input.ready, otherSheetUp, ctx]);
 
   const dismiss = useCallback(() => {
     setDone(true);
@@ -97,7 +100,13 @@ export function useWhatsNew(input: {
     writeSeen(serializeSeen(seen, [...ids, ...rest.map((e) => e.id)], WHATS_NEW_ENTRIES));
   }, [view, seen, ctx]);
 
-  return { open: !!view && !done, view: done ? null : view, dismiss };
+  const isOpen = !!view && !done;
+  useEffect(() => {
+    setLaunchSheetOpen('whats-new', isOpen);
+    return () => setLaunchSheetOpen('whats-new', false);
+  }, [isOpen]);
+
+  return { open: isOpen, view: done ? null : view, dismiss };
 }
 
 /** Every entry this person has the feature for, by release, for Settings' What's new list. */
