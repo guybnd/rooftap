@@ -107,6 +107,10 @@ export interface ThemeTokens {
 // white ground, ink #161616 outlines and text, hard offset shadows, sticker
 // buttons and per-page colours (pop-theme.ts; Hearth section 10.5). Its
 // night is Ember Night until its own night is picked. Warning is bold ink.
+// Graphite (Dec 2026, internally "Adult mode") is a night-only matte black
+// theme: raised graphite cards lit from above, a coral accent and section
+// hues that glow in at the card's edge (core themes/graphite.ts holds the
+// rest of its picked mock values).
 export const THEME_IDS = [
   "ember-day",
   "ember-night",
@@ -119,6 +123,7 @@ export const THEME_IDS = [
   "marker-night",
   "pop-day",
   "pop-night",
+  "graphite",
 ] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -630,6 +635,53 @@ export const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
         border: "oklch(0.206 0.085 291.8 / 1)",
         highlight: "oklch(1 0 0 / 0)",
         shadow: "oklch(0 0 0 / 0)",
+      },
+      texture: { kind: "none", opacity: 0 },
+    },
+  },
+  "graphite": {
+    radius: "1.5rem",
+    colors: {
+      "background": "oklch(0.135 0.005 285.8)",
+      "foreground": "oklch(0.967 0 0)",
+      "card": "oklch(0.232 0.008 285.8)",
+      "card-foreground": "oklch(0.967 0 0)",
+      "popover": "oklch(0.271 0.009 285.8)",
+      "popover-foreground": "oklch(0.967 0 0)",
+      "primary": "oklch(0.729 0.17 35.1)",
+      "primary-foreground": "oklch(0.152 0.023 38.6)",
+      "secondary": "oklch(0.271 0.009 285.8)",
+      "secondary-foreground": "oklch(0.967 0 0)",
+      "muted": "oklch(0.271 0.009 285.8)",
+      "muted-foreground": "oklch(0.816 0.008 286.2)",
+      "accent": "oklch(0.296 0.011 285.7)",
+      "accent-foreground": "oklch(0.967 0 0)",
+      "destructive": "oklch(0.712 0.181 22.8)",
+      "success": "oklch(0.787 0.136 159.3)",
+      "success-foreground": "oklch(0.152 0.023 38.6)",
+      "warning": "oklch(0.843 0.141 85.5)",
+      "warning-foreground": "oklch(0.152 0.023 38.6)",
+      "border": "oklch(1 0 0 / 0.1)",
+      "input": "oklch(0.232 0.008 285.8)",
+      "ring": "oklch(0.729 0.17 35.1)",
+      "axis": "oklch(0.729 0.17 35.1)",
+      "sidebar": "oklch(0.179 0.006 285.8)",
+      "sidebar-foreground": "oklch(0.967 0 0)",
+      "sidebar-primary": "oklch(0.729 0.17 35.1)",
+      "sidebar-primary-foreground": "oklch(0.152 0.023 38.6)",
+      "sidebar-accent": "oklch(0.271 0.009 285.8)",
+      "sidebar-accent-foreground": "oklch(0.967 0 0)",
+      "sidebar-border": "oklch(1 0 0 / 0.1)",
+      "sidebar-ring": "oklch(0.729 0.17 35.1)",
+    },
+    material: {
+      // Graphite: the mock's rest shadow, a top light line and a soft drop.
+      cardShadow: "inset 0 1px 0 oklch(1 0 0 / 0.11), inset 0 0 0 1px oklch(1 0 0 / 0.045), 0 1px 1px oklch(0 0 0 / 0.7), 0 3px 8px oklch(0 0 0 / 0.5)",
+      glass: {
+        bg: "oklch(0.232 0.008 285.8 / 0.92)",
+        border: "oklch(1 0 0 / 0.1)",
+        highlight: "oklch(1 0 0 / 0.11)",
+        shadow: "oklch(0 0 0 / 0.5)",
       },
       texture: { kind: "none", opacity: 0 },
     },

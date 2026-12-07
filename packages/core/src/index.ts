@@ -286,6 +286,7 @@ export * from './section-hues';
 export * from './pop-theme';
 export * from './pop-motion';
 export * from './pop-sticker';
+export * from './graphite-theme';
 export * from './pop-keywords';
 export * from './modules/assistant/assistant-view';
 export * from './modules/assistant/assistant-usage';

@@ -16,9 +16,9 @@ import { clampChroma, formatHex, oklch as toOklch } from 'culori';
  * A theme with its own section hue set instead of the Hearth light/dark
  * swatches (HUE_SETS). Named after the theme that wears it.
  */
-export type HueSetId = 'sorbet-day' | 'sorbet-night' | 'lavender-day' | 'lavender-night';
+export type HueSetId = 'sorbet-day' | 'sorbet-night' | 'lavender-day' | 'lavender-night' | 'graphite';
 
-export const HUE_SET_IDS: readonly HueSetId[] = ['sorbet-day', 'sorbet-night', 'lavender-day', 'lavender-night'];
+export const HUE_SET_IDS: readonly HueSetId[] = ['sorbet-day', 'sorbet-night', 'lavender-day', 'lavender-night', 'graphite'];
 
 /**
  * Which swatch set a theme wears: its light/dark scheme, `ink` for the
@@ -40,7 +40,7 @@ export function themeHueScheme(themeId: ThemeId): HueScheme {
 
 /** The ground a hue scheme sits on: light, dark, or the e-paper greys. */
 export function hueSchemeTone(scheme: HueScheme): ColorScheme | 'ink' {
-  if (isHueSetId(scheme)) return scheme.endsWith('-night') ? 'dark' : 'light';
+  if (isHueSetId(scheme)) return scheme.endsWith('-day') ? 'light' : 'dark';
   return scheme;
 }
 
@@ -244,6 +244,26 @@ export const HUE_SETS: Record<HueSetId, Record<NamedHue, SectionHueSwatch>> = {
     cherry: { tile: '#5A2632', glyph: '#FFC0CB', glow: '#E57A8C' },
     slate: { tile: '#373E47', glyph: '#CDD9E8', glow: '#9CACC2' },
   },
+  // Graphite (matte black, night only): the mock's own hues as bright glyphs
+  // and edge light, each on a tile of the hue at 16% over the card. Hues the
+  // mock did not show keep the Hearth night glow.
+  graphite: {
+    coral: { tile: '#412C2A', glyph: '#FF7A59', glow: '#FF7A59' },
+    lilac: { tile: '#322F45', glyph: '#A08CFF', glow: '#A08CFF' },
+    mint: { tile: '#273B32', glyph: '#59D98E', glow: '#59D98E' },
+    sun: { tile: '#403829', glyph: '#F5C451', glow: '#F5C451' },
+    sky: { tile: '#273345', glyph: '#5EA8FF', glow: '#5EA8FF' },
+    peach: { tile: '#41322A', glyph: '#FF9F5A', glow: '#FF9F5A' },
+    rose: { tile: '#412D38', glyph: '#FF7EB0', glow: '#FF7EB0' },
+    teal: { tile: '#253A3F', glyph: '#4FD3DA', glow: '#4FD3DA' },
+    lime: { tile: '#363D28', glyph: '#B8E34F', glow: '#B8E34F' },
+    orchid: { tile: '#3A2F45', glyph: '#D58BFF', glow: '#D58BFF' },
+    fern: { tile: '#2D3B2B', glyph: '#7FDB62', glow: '#7FDB62' },
+    olive: { tile: '#223939', glyph: '#3CCFB4', glow: '#3CCFB4' },
+    indigo: { tile: '#2A2D45', glyph: '#7083FF', glow: '#7083FF' },
+    cherry: { tile: '#3F252D', glyph: '#F0506E', glow: '#F0506E' },
+    slate: { tile: '#2E3038', glyph: '#8A96AE', glow: '#8A96AE' },
+  },
 };
 
 /**
@@ -258,6 +278,8 @@ export const SECTION_GLOW_OPACITY: Record<HueScheme, number> = {
   'sorbet-night': 0.6,
   'lavender-day': 0.85,
   'lavender-night': 0.6,
+  // Graphite keeps the night glow until its edge light lands (theme kit step).
+  graphite: 0.42,
 };
 
 /**
@@ -371,6 +393,7 @@ const CUSTOM_HUE_TONES: Record<ColorScheme | HueSetId, { tile: Tone; glyph: Tone
   'sorbet-night': { tile: { l: 0.383, c: 0.108 }, glyph: { l: 0.859, c: 0.13 }, glow: { l: 0.747, c: 0.179 } },
   'lavender-day': { tile: { l: 0.928, c: 0.047 }, glyph: { l: 0.527, c: 0.126 }, glow: { l: 0.816, c: 0.116 } },
   'lavender-night': { tile: { l: 0.359, c: 0.074 }, glyph: { l: 0.877, c: 0.085 }, glow: { l: 0.738, c: 0.139 } },
+  graphite: { tile: { l: 0.326, c: 0.034 }, glyph: { l: 0.76, c: 0.16 }, glow: { l: 0.76, c: 0.16 } },
 };
 
 /**

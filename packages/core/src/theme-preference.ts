@@ -9,7 +9,7 @@ import { THEME_IDS, type ThemeId } from './theme-colors';
 
 export type ColorScheme = 'light' | 'dark';
 
-export type ThemeFamilyId = 'pop' | 'ember' | 'sorbet' | 'lavender' | 'e-ink' | 'marker';
+export type ThemeFamilyId = 'pop' | 'ember' | 'sorbet' | 'lavender' | 'e-ink' | 'marker' | 'graphite';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
@@ -30,6 +30,9 @@ export const THEME_FAMILIES: readonly ThemeFamily[] = [
   { id: 'lavender', variants: { light: 'lavender-day', dark: 'lavender-night' } },
   { id: 'e-ink', variants: { light: 'e-ink', dark: 'e-ink' } },
   { id: 'marker', variants: { light: 'marker-day', dark: 'marker-night' } },
+  // Graphite (Dec 2026, internally "Adult mode"): night only, so it wears the
+  // same dark variant in every mode.
+  { id: 'graphite', variants: { light: 'graphite', dark: 'graphite' } },
 ];
 
 export const THEME_MODES: readonly ThemeMode[] = ['auto', 'light', 'dark'];
@@ -74,6 +77,14 @@ export const SKETCH_THEME_IDS: readonly ThemeId[] = ['marker-day', 'marker-night
  * isPopTheme rather than naming the id.
  */
 export const POP_THEME_IDS: readonly ThemeId[] = ['pop-day', 'pop-night'];
+
+/**
+ * Matte black themes (Graphite, internally "Adult mode"): raised graphite
+ * cards lit from above, soft drops, a coral accent and section hues that
+ * glow in at the card edge. Night only. Both apps gate on isGraphiteTheme
+ * rather than naming the id; the look's values live in themes/graphite.ts.
+ */
+export const GRAPHITE_THEME_IDS: readonly ThemeId[] = ['graphite'];
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === 'string' && (THEME_IDS as readonly string[]).includes(value);
@@ -154,4 +165,49 @@ export function isSketchTheme(themeId: ThemeId): boolean {
 
 export function isPopTheme(themeId: ThemeId): boolean {
   return POP_THEME_IDS.includes(themeId);
+}
+
+export function isGraphiteTheme(themeId: ThemeId): boolean {
+  return GRAPHITE_THEME_IDS.includes(themeId);
+}
+
+/**
+ * What Appearance settings shows for each family, in list order. Both apps
+ * read this list, so a new theme is added once.
+ */
+export interface ThemeFamilyMeta {
+  id: ThemeFamilyId;
+  name: string;
+  description: string;
+  /** Swatch fill(s); two values draw a split swatch (light | dark). */
+  accent: string | [string, string];
+}
+
+export const THEME_FAMILY_META: readonly ThemeFamilyMeta[] = [
+  { id: 'pop', name: 'Pop', description: 'Comic stickers in bold colour by day, neon Vapor at night', accent: ['#FF5A6E', '#FF7A5C'] },
+  { id: 'ember', name: 'Ember', description: 'Warm paper and ink, one coral accent', accent: ['#C8462A', '#FF7A5C'] },
+  { id: 'sorbet', name: 'Sorbet', description: 'Gummy pastels and a mango accent', accent: ['#F28A2E', '#FFA33E'] },
+  { id: 'lavender', name: 'Lavender', description: 'Lilac mist and plum dusk, a violet accent', accent: ['#7B57C8', '#CAACFF'] },
+  { id: 'graphite', name: 'Graphite', description: 'Preview, still being built: matte black cards lit from above, for the night', accent: ['#26262B', '#FF7A59'] },
+  { id: 'marker', name: 'Marker sketch', description: 'Drawn in ink on paper, coloured in with markers', accent: ['#FFD24A', '#3D2146'] },
+  { id: 'e-ink', name: 'E-Ink', description: 'Flat greys and no motion, for e-paper screens', accent: '#1A1A1A' },
+];
+
+export const THEME_MODE_LABELS: readonly { value: ThemeMode; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+export function themeFamilyMeta(id: ThemeFamilyId): ThemeFamilyMeta | undefined {
+  return THEME_FAMILY_META.find((t) => t.id === id);
+}
+
+/** "Sorbet, Auto": the Appearance row's current value. A one-variant family shows its name only. */
+export function themePreferenceLabel(preference: ThemePreference): string {
+  const family = preferenceFamily(preference);
+  const name = themeFamilyMeta(family)?.name ?? family;
+  if (!familyHasModes(family)) return name;
+  const mode = THEME_MODE_LABELS.find((m) => m.value === preferenceMode(preference))?.label;
+  return mode ? `${name}, ${mode}` : name;
 }
