@@ -64,7 +64,7 @@ import {
   SegmentedControl,
   cn,
   toast,
-  type SegmentOption, haptics } from '@homeup/ui';
+  type SegmentOption, haptics, GroupLabel, PopOnBlock, PopRowFrameContext, useThemeMaterial as useTaskMaterial, type PopRowFrame } from '@homeup/ui';
 import {
   type TaskSnooze,
   applyTaskCompletion,
@@ -101,6 +101,12 @@ import {
   filterTasksByWho,
   TASK_WHO_FILTERS,
   type TaskWhoFilter,
+  POP_DUE_FILL as TASK_DUE_FILL,
+  POP_INK as TASK_INK,
+  VAPOR as TASK_VAPOR,
+  localDateISO as taskTodayISO,
+  memberColors as taskMemberColors,
+  taskDueTone,
 } from '@homeup/core';
 // Direct path: the barrel deliberately doesn't export client hooks (they break
 // apps/web's server-route builds — see core/src/index.ts).
@@ -370,12 +376,14 @@ function TasksListHeader({
 
 export default function TasksSectionScreen() {
   const popFrame = usePopGroupFrame();
+  // Pop: Tasks rows take Home's due colours and person pill (Guy's pick, Dec 7).
   // HOUP-240: fires on every mount, including react-freeze re-mounting this
   // screen's subtree on unfreeze.
   perfMark('tasks:render');
   const insets = useSafeAreaInsets();
   const dataCache = useDataCache();
   const { group, currentUserId, groupMembers, memberProfiles, userSettings, loading: cacheLoading } = dataCache;
+  const memberIds = React.useMemo(() => groupMembers.map((m) => m.user_id), [groupMembers]);
   whyRender('tasks', { dataCache, group, currentUserId, groupMembers, memberProfiles, cacheLoading });
 
   const focusParam = useLocalSearchParams<{ focus?: string }>().focus;
@@ -768,15 +776,17 @@ export default function TasksSectionScreen() {
       }
       if (item.kind === 'group-header') {
         return (
-          <Text className={cn('cap-inscription text-[10.5px] font-medium uppercase tracking-[0.1em]', TONE_CLASS[item.tone], spacing)}>
-            {item.label}
-            {typeof item.count === 'number' && <Text className="text-muted-foreground"> ({item.count})</Text>}
-          </Text>
+          <View className={spacing}>
+            <GroupLabel count={typeof item.count === 'number' ? item.count : null} textClassName={TONE_CLASS[item.tone]}>
+              {item.label}
+            </GroupLabel>
+          </View>
         );
       }
       const task = item.item;
       return (
         <DropIn id={task.id} when={newTaskIds.includes(task.id)} style={popFrame(item.pos)} className={cn(groupFrameClass(item.pos), spacing)}>
+          <TaskRowFrame task={task} pos={item.pos} memberIds={memberIds}>
           <TaskRow
             task={task}
             groupMembers={groupMembers}
@@ -798,6 +808,7 @@ export default function TasksSectionScreen() {
             commentCount={taskCommentCounts.counts[task.id] ?? 0}
             onCommentsChanged={taskCommentCounts.refresh}
           />
+        </TaskRowFrame>
         </DropIn>
       );
     },
@@ -949,5 +960,51 @@ export default function TasksSectionScreen() {
       />
       {settings.sheet}
     </ScreenBackground>
+  );
+}
+
+const noClaim = () => () => {};
+const FILL_RADIUS = 10;
+
+/**
+ * Pop: a Tasks row inside its list card takes the Home feed's colours (Guy's
+ * pick, Dec 7): overdue fills pink-red, due today fills yellow, and the
+ * person it is for wears the raised pill on the left edge. The row's swipe
+ * layer paints the fill (SwipeActions reads this frame), so the colour
+ * slides with the row. Other themes get nothing.
+ */
+function TaskRowFrame({ task, pos, memberIds, children }: { task: HouseholdTask; pos: string; memberIds: readonly string[]; children: React.ReactNode }) {
+  const material = useTaskMaterial();
+  const night = material.scheme === 'dark';
+  const tone = material.pop && !task.done ? taskDueTone(task.due_date, taskTodayISO(new Date())) : null;
+  const bandKey = material.pop ? taskMemberColors({ assignedTo: task.assigned_to, assignees: task.assignees }, memberIds, night).join(' ') : '';
+  const fill = tone ? TASK_DUE_FILL[tone][night ? 'night' : 'day'] : null;
+  const top = pos === 'first' || pos === 'only';
+  const bottom = pos === 'last' || pos === 'only';
+  const frame = React.useMemo<PopRowFrame | null>(() => {
+    if (!material.pop) return null;
+    return {
+      left: 22,
+      right: 0,
+      band: bandKey ? bandKey.split(' ') : null,
+      ink: night ? TASK_VAPOR.ink : TASK_INK,
+      sticker: fill
+        ? {
+            backgroundColor: fill,
+            borderTopLeftRadius: top ? FILL_RADIUS : 0,
+            borderTopRightRadius: top ? FILL_RADIUS : 0,
+            borderBottomLeftRadius: bottom ? FILL_RADIUS : 0,
+            borderBottomRightRadius: bottom ? FILL_RADIUS : 0,
+          }
+        : undefined,
+      claim: noClaim,
+      flat: true,
+    };
+  }, [material.pop, bandKey, night, fill, top, bottom]);
+  if (!frame) return <>{children}</>;
+  return (
+    <PopRowFrameContext.Provider value={frame}>
+      <PopOnBlock on={night && !!fill}>{children}</PopOnBlock>
+    </PopRowFrameContext.Provider>
   );
 }

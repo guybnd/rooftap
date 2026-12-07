@@ -11,14 +11,17 @@ import { cn } from '@/lib/utils';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
+/** Pop (Guy's pick A, Dec 7): stat tiles filled in soft colours. */
+const OCC_FILL = { cherry: '#FFBDC2', sun: '#FCEA7F', mint: '#ABF0D2', sky: '#B5E2FF' } as const;
+
 export function OccasionsKpiStrip({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf: (o: OccasionsKpis['noGift'][number]) => string }) {
   const { soon, thisMonth, spentCents, budgetCents, noGift, openWishes } = kpis;
   const over = budgetCents != null && spentCents > budgetCents;
   return (
     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-      {soon > 0 && <StatTile label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
+      {soon > 0 && <StatTile fill={OCC_FILL.cherry} label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
       {(spentCents > 0 || budgetCents != null) && (
-        <StatTile label="Gifts this month" value={formatMoney(spentCents)} tone={over ? 'up' : undefined} caption={budgetCents != null ? `of ${formatMoney(budgetCents)} budget` : 'no budget set'}>
+        <StatTile fill={OCC_FILL.sun} label="Gifts this month" value={formatMoney(spentCents)} tone={over ? 'up' : undefined} caption={budgetCents != null ? `of ${formatMoney(budgetCents)} budget` : 'no budget set'}>
         {budgetCents ? (
           <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-foreground/10">
             <span className={cn('block h-full rounded-full', over ? 'bg-warning' : 'bg-foreground/55')} style={{ width: `${Math.min(100, (spentCents / budgetCents) * 100)}%` }} />
@@ -26,8 +29,8 @@ export function OccasionsKpiStrip({ kpis, nameOf }: { kpis: OccasionsKpis; nameO
         ) : null}
       </StatTile>
       )}
-      {noGift.length > 0 && <StatTile label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
-      {openWishes > 0 && <StatTile label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
+      {noGift.length > 0 && <StatTile fill={OCC_FILL.mint} label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
+      {openWishes > 0 && <StatTile fill={OCC_FILL.sky} label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
     </div>
   );
 }
@@ -79,7 +82,7 @@ export function PeopleCards({ people, onOpen, className }: { people: PersonCard[
       <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {people.map((p) => {
           return (
-            <button key={p.key} type="button" onClick={() => onOpen(p)} className="flex min-w-0 flex-col justify-start gap-2 rounded-2xl bg-card px-4 py-3 text-left shadow-[var(--card-shadow)] hover:bg-muted/40">
+            <button key={p.key} type="button" data-person-card onClick={() => onOpen(p)} className="flex min-w-0 flex-col justify-start gap-2 rounded-2xl bg-card px-4 py-3 text-left shadow-[var(--card-shadow)] hover:bg-muted/40">
               <span className="block">
                 <span className="block truncate font-heading text-base font-semibold text-foreground">{p.name}</span>
                 <span className="block truncate text-xs text-muted-foreground">

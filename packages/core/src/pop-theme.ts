@@ -441,6 +441,14 @@ export const POP_DUE_FILL: Record<FeedRowTone, { day: string; night: string }> =
   today: { day: '#FFE14D', night: VAPOR.lemon },
 };
 
+/** A to-do's due colour by its due date (YYYY-MM-DD): late before today, today on it, none later or undated. */
+export function taskDueTone(dueISO: string | null | undefined, todayISO: string): FeedRowTone | null {
+  if (!dueISO) return null;
+  const day = dueISO.slice(0, 10);
+  if (day < todayISO) return 'late';
+  return day === todayISO ? 'today' : null;
+}
+
 /** The tone of a feed group ('earlier' or a YYYY-MM-DD key), or null for later and undated groups. */
 export function feedGroupTone(groupKey: string, todayISO: string): FeedRowTone | null {
   if (groupKey === 'earlier') return 'late';

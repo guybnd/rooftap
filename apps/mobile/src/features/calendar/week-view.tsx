@@ -17,8 +17,8 @@ import {
   type GoogleCalendarEventWithAttribution,
   type GroupEvent,
 } from '@homeup/core';
-import { Text, cn, haptics } from '@homeup/ui';
-import { calendarEventClasses, calendarEventTextClasses, groupEventClasses } from './day-grid';
+import { PopOnBlock, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
+import { calendarEventClasses, calendarEventTextClasses, calendarStickerKind, groupEventClasses, usePopEventSticker } from './day-grid';
 import { FOCUS_SCROLL_MS, FocusTint } from '@/components/focus-flash';
 
 /** Narrower than DayGrid's 56: a week needs more of the day on screen at once. */
@@ -66,6 +66,8 @@ export function WeekView({
   focusId = null,
 }: WeekViewProps) {
   const today = new Date();
+  const sticker = usePopEventSticker();
+  const night = useThemeMaterial().scheme === 'dark';
   const columns = days.map((day) => {
     const dayEvents = getEventsForDay(groupEvents, day);
     const dayCalendar = calendarEvents.filter((ev) => isSameLocalDay(new Date(ev.starts_at), day));
@@ -140,10 +142,13 @@ export function WeekView({
                     accessibilityRole="button"
                     accessibilityLabel={item.ev.title || 'Untitled event'}
                     className={cn('rounded px-0.5 py-0.5', calendarEventClasses(item.ev))}
+                    style={sticker && calendarStickerKind(item.ev) ? sticker('calendar', true) : undefined}
                   >
+                    <PopOnBlock on={Boolean(sticker && calendarStickerKind(item.ev))} ink={night ? 'night' : 'day'}>
                     <Text numberOfLines={1} className={cn('text-[9px] font-medium', calendarEventTextClasses(item.ev))}>
                       {item.ev.title || 'Untitled event'}
                     </Text>
+                    </PopOnBlock>
                   </Pressable>
                 ) : (
                   <Pressable
@@ -152,10 +157,13 @@ export function WeekView({
                     accessibilityRole="button"
                     accessibilityLabel={item.ev.title}
                     className={cn('rounded px-0.5 py-0.5', groupEventClasses(item.ev.category))}
+                    style={sticker ? sticker(item.ev.category, true) : undefined}
                   >
+                    <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
                     <Text numberOfLines={1} className="text-[9px] font-medium text-foreground">
                       {item.ev.title}
                     </Text>
+                    </PopOnBlock>
                   </Pressable>
                 )
               )}
@@ -217,11 +225,13 @@ export function WeekView({
                     accessibilityRole="button"
                     accessibilityLabel={ev.title || 'Untitled event'}
                     className={cn('absolute z-10 overflow-hidden rounded px-0.5 py-0.5', calendarEventClasses(ev))}
-                    style={blockStyle(start, end, col, totalCols)}
+                    style={[blockStyle(start, end, col, totalCols), sticker && calendarStickerKind(ev) ? sticker('calendar', true) : null]}
                   >
+                    <PopOnBlock on={Boolean(sticker && calendarStickerKind(ev))} ink={night ? 'night' : 'day'}>
                     <Text numberOfLines={3} className={cn('text-[9px] font-medium leading-3', calendarEventTextClasses(ev))}>
                       {ev.title || 'Untitled event'}
                     </Text>
+                    </PopOnBlock>
                   </Pressable>
                 ))}
 
@@ -232,11 +242,13 @@ export function WeekView({
                     accessibilityRole="button"
                     accessibilityLabel={ev.title}
                     className={cn('absolute z-10 overflow-hidden rounded px-0.5 py-0.5', groupEventClasses(ev.category))}
-                    style={blockStyle(start, end, col, totalCols)}
+                    style={[blockStyle(start, end, col, totalCols), sticker ? sticker(ev.category, true) : null]}
                   >
+                    <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
                     <Text numberOfLines={3} className="text-[9px] font-medium leading-3 text-foreground">
                       {ev.title}
                     </Text>
+                    </PopOnBlock>
                     <FocusTint focused={ev.id === focusId} afterMs={FOCUS_SCROLL_MS} />
                   </Pressable>
                 ))}

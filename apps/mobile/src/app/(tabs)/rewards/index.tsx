@@ -21,8 +21,7 @@ import {
   SegmentedControl,
   SectionSearchBar,
   Text,
-  useRowMenuSheet,
-} from '@homeup/ui';
+  useRowMenuSheet, GroupLabel } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   REWARDS_PANELS,
@@ -411,13 +410,13 @@ function PerksList({
     <View className="gap-4">
       {ending.length > 0 && (
         <View className="gap-1.5">
-          <Text className="px-1 text-micro-label uppercase text-muted-foreground">Ending soon</Text>
+          <GroupLabel className="mx-1">Ending soon</GroupLabel>
           <ListGroup>{ending.map((p) => row(p, true))}</ListGroup>
         </View>
       )}
       {groups.map((g) => (
         <View key={g.scheme.id} className="gap-1.5">
-          <Text className="px-1 text-micro-label uppercase text-muted-foreground">{g.scheme.name}</Text>
+          <GroupLabel className="mx-1">{g.scheme.name}</GroupLabel>
           <ListGroup>{g.perks.map((p) => row(p, false))}</ListGroup>
         </View>
       ))}

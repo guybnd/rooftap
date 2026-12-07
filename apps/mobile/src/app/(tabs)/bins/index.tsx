@@ -25,7 +25,7 @@ import {
   Text,
   cn,
   toast,
-  Hop, CardBox } from '@homeup/ui';
+  Hop, CardBox, GroupLabel } from '@homeup/ui';
 import {
   BIN_DAY_LETTERS,
   binCadenceLabel,
@@ -58,7 +58,7 @@ function memberName(userId: string | null, profiles: MemberProfiles): string {
 }
 
 function MicroLabel({ children }: { children: React.ReactNode }) {
-  return <Text className="px-1 text-micro-label uppercase text-muted-foreground">{children}</Text>;
+  return <GroupLabel className="mx-1">{children}</GroupLabel>;
 }
 
 export default function BinsScreen() {

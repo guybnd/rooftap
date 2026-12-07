@@ -2,7 +2,7 @@
 // the number in tabular figures, an optional unit beside it and one muted
 // caption under it. Status hues colour only the number (Hearth H2).
 // Phone twin: packages/ui/src/components/stat-tile.tsx.
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export function StatTile({
@@ -12,6 +12,7 @@ export function StatTile({
   caption,
   tone,
   className,
+  fill,
   children,
 }: {
   label: string;
@@ -23,9 +24,16 @@ export function StatTile({
   className?: string;
   /** A spark or meter under the caption. */
   children?: ReactNode;
+  /** Pop only: a soft fill for the tile, lettered in ink (Occasions, Guy's pick Dec 7). */
+  fill?: string;
 }) {
   return (
-    <div data-slot="stat-tile" className={cn('min-w-0 rounded-2xl bg-card px-4 py-3 shadow-[var(--card-shadow)]', className)}>
+    <div
+      data-slot="stat-tile"
+      data-fill={fill ? '' : undefined}
+      style={fill ? ({ '--tile-fill': fill } as CSSProperties) : undefined}
+      className={cn('min-w-0 rounded-2xl bg-card px-4 py-3 shadow-[var(--card-shadow)]', className)}
+    >
       <p className="truncate text-xs text-muted-foreground">{label}</p>
       <p className={cn('truncate font-heading text-xl font-semibold tabular-nums', tone === 'up' && 'text-warning', tone === 'down' && 'text-success')}>
         {value}

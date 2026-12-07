@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 import { docTypeLabel, type UnifiedDocument } from '@/lib/documents';
 import { PopMenu, MenuItem, MenuDivider } from '@/app/setup/pop-menu';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
-import { documentMetadataValue, documentExpiryLabel, expiryDaysOf } from '@homeup/core';
+import { documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR } from '@homeup/core';
+import { LeadingTile } from '@/components/ui/leading-tile';
 import { dialog } from '@homeup/core';
 import { memberLabel } from '@/app/setup/member-label';
 import { rowMotionClass, type RowMotion } from '@/components/documents/folder-browser';
@@ -138,6 +139,9 @@ export function DocumentCard({
   const expiry = expiryDays != null && doc.expiryDate ? documentExpiryLabel(expiryDays, doc.expiryDate) : null;
   const added = timeAgo(doc.createdAt);
   const TypeGlyph = DOC_TYPE_GLYPH[doc.docType] ?? FileText;
+  // Pop only (CSS): a band down the left edge says expired (red) or expiring soon (gold).
+  // The wide table has its own Expires column, so it skips the band.
+  const band = layout === 'table' ? null : documentExpiryBand(expiryDays);
   const metaFields = metadataSummary(doc.docType, doc.metadata);
   // Footer: who filed it, and where it came from when that isn't a capture
   // here. A legacy file names the bill or receipt it belongs to, as plain
@@ -234,12 +238,18 @@ export function DocumentCard({
       // Legacy files get the same hold-to-edit menu; ensureStored adopts one
       // the first time an action needs a store row.
       holdProgress={longPress.progress}
+      data-doc-band={band ?? undefined}
+      style={band ? ({ '--row-band': DOCUMENT_EXPIRY_BAND_COLOR[band].day, '--row-band-night': DOCUMENT_EXPIRY_BAND_COLOR[band].night } as React.CSSProperties) : undefined}
       {...withRowMenu(longPress.handlers, rowMenu)}
     >
       {rowMenu.menu}
+      {band && <span aria-hidden className="pop-row-band" />}
       <ListItemLeading>
         {/* Select mode swaps the type glyph for its tick, same place and
-            size as Costs' select mode. */}
+            size as Costs' select mode. The tile wears the type's colour. */}
+        {!selecting ? (
+          <LeadingTile hue={documentTypeHue(doc.docType)} Icon={TypeGlyph} size="md" />
+        ) : (
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
           {selecting ? (
             <span
@@ -250,10 +260,9 @@ export function DocumentCard({
             >
               {selected && <Check className="h-3 w-3" />}
             </span>
-          ) : (
-            <TypeGlyph />
-          )}
+          ) : null}
         </span>
+        )}
       </ListItemLeading>
       <ListItemContent className="gap-0.5">
         {/* The keyboard path to the preview (a pointer taps the row). Not a

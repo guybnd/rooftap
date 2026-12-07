@@ -1381,10 +1381,19 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   background: var(--row-fill-night);
   box-shadow: 3px 4px 0 0 color-mix(in srgb, var(--row-fill-night) 45%, #000);
 }
+/* Tasks page rows inside a list card (Guy's pick, Dec 7): same fill as Home. */
+[data-theme^="pop-"] [data-slot="list-group"]:not(.pop-row-stickers) > .pop-row[data-due] {
+  background: var(--row-fill);
+}
+[data-theme="pop-night"] [data-slot="list-group"]:not(.pop-row-stickers) > .pop-row[data-due] {
+  background: var(--row-fill-night);
+}
 [data-theme="pop-night"] .pop-row[data-due] :is([data-slot="list-item-title"], [data-slot="list-item-meta"], [data-slot="list-item-meta"] *, [data-assignee-name]) {
   color: #1a0b3a !important;
 }
 [data-theme^="pop-"] .pop-row[data-band] > :not(.pop-row-band) { padding-left: 18px; }
+/* Documents: an expiry band on the row itself (Guy's pick, Dec 7). */
+[data-theme^="pop-"] [data-doc-band] { padding-left: 28px; }
 [data-theme^="pop-"] .pop-row-band {
   display: block;
   position: absolute;
@@ -2826,6 +2835,12 @@ html:not([data-layout="classic"]) .desk-classic {
 }
 /* press A: a stat tile is read, not tapped, so it lies flat. */
 [data-theme^="pop-"] [data-slot="stat-tile"] { box-shadow: none !important; }
+/* Occasions (Guy's pick A, Dec 7): stat tiles in soft fills, lettered in ink. */
+[data-theme^="pop-"] [data-slot="stat-tile"][data-fill] { background: var(--tile-fill) !important; }
+[data-theme^="pop-"] [data-slot="stat-tile"][data-fill] :is(p, span) { color: #1a0b3a; }
+[data-theme^="pop-"] [data-slot="stat-tile"][data-fill] :is(.text-muted-foreground) { color: #3d3456; }
+[data-theme^="pop-"] [data-person-card] { border: 2px solid var(--pop-ink) !important; box-shadow: 4px 5px 0 0 var(--pop-ink) !important; }
+[data-theme="pop-night"] [data-person-card] { box-shadow: 4px 5px 0 0 #ff7fc0 !important; }
 /* The tick takes the place of a labelled segment's own icon. */
 [data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] [data-seg-icon] { display: none; }
 /* press A: a field lies flat; only what you tap casts a shadow. */
@@ -2982,6 +2997,74 @@ html:not([data-layout="classic"]) .desk-classic {
   flex: 0 1 auto;
   margin-right: auto;
 }
+
+/* Audit pick hometop A: the Home meter is one thin outlined track split by
+   ink lines, not a row of hatched pills that read as buttons. */
+[data-theme^="pop-"] [data-slot="segment-meter"] {
+  gap: 0;
+  height: 12px;
+  border: 2px solid var(--pop-ink);
+  border-radius: 3px;
+  overflow: hidden;
+  background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
+  box-sizing: border-box;
+}
+[data-theme^="pop-"] [data-slot="segment-meter"] > span {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+[data-theme^="pop-"] [data-slot="segment-meter"] > span + span {
+  border-left: 2px solid var(--pop-ink);
+}
+[data-theme^="pop-"] [data-slot="segment-meter"] > span > span {
+  border-radius: 0;
+}
+
+/* Audit pick links A: a small action on a line (Add all, Review) is an
+   outline sticker with no shadow, in ink, never coral text. */
+[data-theme^="pop-"] button[data-ghost] {
+  border: 2px solid var(--pop-ink) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--foreground) !important;
+  padding-inline: 10px;
+  margin-left: 6px;
+  min-height: 30px;
+  text-decoration: none;
+}
+[data-theme="pop-night"] button[data-ghost] {
+  border-color: #eadcff !important;
+}
+
+/* Calendar (Guy's pick "event stickers", Dec 7): by day and night an event is
+   a soft-filled sticker in its category colour, ink outline and a hard drop,
+   lettered in ink. Phone twin: apps/mobile/src/features/calendar/day-grid.tsx
+   POP_EVENT_FILL. Replaces the night-only blocks (audit pick nightlow A). */
+[data-theme^="pop-"] [data-cal-block] {
+  --cal-fill: #d9deff;
+  background: var(--cal-fill) !important;
+  border: 2px solid var(--pop-ink) !important;
+  box-shadow: 2px 3px 0 0 var(--pop-ink);
+  color: #161616 !important;
+}
+[data-theme^="pop-"] [data-cal-block] * { color: #161616 !important; }
+[data-theme^="pop-"] [data-cal-block="calendar"] { --cal-fill: #b5e2ff; }
+[data-theme^="pop-"] [data-cal-block="medical"] { --cal-fill: #ffbdc2; }
+[data-theme^="pop-"] [data-cal-block="social"] { --cal-fill: #f6c7ff; }
+[data-theme^="pop-"] [data-cal-block="household"] { --cal-fill: #abf0d2; }
+[data-theme^="pop-"] [data-cal-block="finance"] { --cal-fill: #fcea7f; }
+[data-theme^="pop-"] [data-cal-block="school"] { --cal-fill: #c9c2ff; }
+[data-theme^="pop-"] [data-cal-block="travel"] { --cal-fill: #a8eeff; }
+[data-theme^="pop-"] [data-cal-block="work"] { --cal-fill: #ffd3a8; }
+[data-theme="pop-night"] [data-cal-block] {
+  border-color: #1a0b3a !important;
+  box-shadow: 2px 3px 0 0 #ff7fc0;
+  color: #1a0b3a !important;
+}
+[data-theme="pop-night"] [data-cal-block] * { color: #1a0b3a !important; }
 
 /* Audit pick hometop A: the Home meter is one thin outlined track split by
    ink lines, not a row of hatched pills that read as buttons. */

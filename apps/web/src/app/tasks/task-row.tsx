@@ -39,6 +39,8 @@ import { EntityComments } from '@/components/entity-comments';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { completion } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
+import { POP_DUE_FILL, POP_INK, VAPOR, blockBandCss, memberColors, taskDueTone } from '@homeup/core';
+import type { CSSProperties } from 'react';
 import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
 import { memberLabel } from '../setup/member-label';
 import { PopMenu } from '../setup/pop-menu';
@@ -784,8 +786,25 @@ export function TaskRow({
     </ListItem>
   );
 
+  // Pop (Guy's pick, Dec 7): Tasks rows match Home. Late and today's rows
+  // fill, and the person it is for wears a band on the left.
+  const tone = task.done ? null : taskDueTone(task.due_date, todayISO());
+  const memberIds = groupMembers.map((m) => m.user_id);
+  const people = { assignees: assigneesOf(task) };
+  const band = blockBandCss(memberColors(people, memberIds), POP_INK);
+  const popVars = {
+    ...(tone ? { '--row-fill': POP_DUE_FILL[tone].day, '--row-fill-night': POP_DUE_FILL[tone].night } : {}),
+    ...(band ? { '--row-band': band, '--row-band-night': blockBandCss(memberColors(people, memberIds, true), VAPOR.ink) ?? band } : {}),
+  } as CSSProperties;
+
   return (
-    <div style={exit.exitStyle}>
+    <div
+      className="pop-row"
+      data-due={tone ?? undefined}
+      data-band={band ? '' : undefined}
+      style={{ ...popVars, ...exit.exitStyle }}
+    >
+    {band && <span aria-hidden className="pop-row-band" />}
     <div ref={rootRef} className="relative min-h-0">
       {/* FLUX-234: swipe right = done/undo, swipe left = Snooze — same gesture
           contract as the Today hero. The checkbox + hold/right-click menu are

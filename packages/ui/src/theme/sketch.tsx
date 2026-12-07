@@ -15,7 +15,7 @@ import { vars } from 'nativewind';
 import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popCalm, popDeepShade, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue } from '@homeup/core';
 import { useSectionId } from '../components/section-glow';
 import { useThemeMaterial } from './theme-provider';
-import { PopOnBlock } from './pop-ink';
+import { PopOnBlock, PopOnBlockContext } from './pop-ink';
 
 /** Ink outline width, in dp. */
 export const SKETCH_LINE = 2.5;
@@ -489,7 +489,9 @@ export function usePopRowRule(): ViewStyle | undefined {
  */
 export function usePopRoundCheck(): ((done: boolean) => { box: ViewStyle; check: string }) | undefined {
   const material = useThemeMaterial();
-  const onBlock = usePopBlock() !== null;
+  // A filled row (PopOnBlock, e.g. Tasks' due fill at night) counts as a block too.
+  const lettered = React.useContext(PopOnBlockContext) !== null;
+  const onBlock = usePopBlock() !== null || lettered;
   if (!material.pop) return undefined;
   const night = material.scheme === 'dark';
   const ink = night ? VAPOR.ink : POP_INK;
@@ -528,6 +530,8 @@ export type PopRowFrame = {
   sticker: ViewStyle | undefined;
   /** A swipeable row calls this on mount: the sticker then draws nothing itself. Returns the release. */
   claim: () => () => void;
+  /** A row inside a list card (Tasks): no sticker drop, so no room is kept for one. */
+  flat?: boolean;
 };
 export const PopRowFrameContext = React.createContext<PopRowFrame | null>(null);
 export function usePopRowFrame(): PopRowFrame | null {

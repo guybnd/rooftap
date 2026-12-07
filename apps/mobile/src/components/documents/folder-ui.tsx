@@ -47,8 +47,7 @@ import {
   Switch,
   cn,
   haptics,
-  useHoldFill,
-} from '@homeup/ui';
+  useHoldFill, GroupLabel } from '@homeup/ui';
 import {
   folderBreadcrumb,
   folderContentsLabel,
@@ -134,12 +133,9 @@ export function NewFolderButton({ onPress }: { onPress: () => void }) {
 /** A section label over the folders card or a files card: label + count (Hearth §6 group header). */
 export function DocumentsSectionLabel({ label, count, first }: { label: string; count: number; first: boolean }) {
   return (
-    <View accessibilityRole="header" className={cn('flex-row items-baseline gap-2 px-1 pb-2', first ? 'pt-4' : 'pt-7')}>
-      {/* The app's one group label: small capitals, as on Costs and Groceries (Guy kept them, Dec 5). */}
-      <Text className="text-micro-label uppercase text-muted-foreground">{label}</Text>
-      <Text className="text-caption text-muted-foreground/60" style={{ fontVariant: ['tabular-nums'] }}>
-        {count}
-      </Text>
+    <View className={cn('px-1 pb-2', first ? 'pt-4' : 'pt-7')}>
+      {/* The app's one group label; under Pop it sits on a marker stroke (Guy's pick, Dec 7). */}
+      <GroupLabel count={count}>{label}</GroupLabel>
     </View>
   );
 }

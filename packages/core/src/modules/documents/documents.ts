@@ -31,6 +31,7 @@ import { envRandomUUID } from '../../data/store-environment';
 import type { ModuleFeatureId } from '../../module-features';
 import { getDocumentStorage, requestDocumentStorage } from './document-storage';
 import { DOCUMENT_FILE_LIMITS } from '../../entitlements';
+import type { SectionHue } from '../../section-hues';
 
 // Canonical label + chip colour for each document category. Single source of
 // truth for the capture flow (FLUX-114) and the documents explorer (FLUX-118);
@@ -786,6 +787,52 @@ export const PRESETS: { label: string; types: DocType[] }[] = [
 
 export const sameSet = (a: Set<DocType>, b: DocType[]) =>
   a.size === b.length && b.every((t) => a.has(t));
+
+/** Documents' own section colour (manifest), the tile colour for types with none of their own. */
+export const DOCUMENTS_HUE: SectionHue = '#2D5BFF';
+
+/**
+ * Each document type's leading-tile colour (Guy's pick, Dec 7: type at a
+ * glance). Types not listed, and legacy kinds, wear Documents' own colour.
+ */
+const DOC_TYPE_HUE: Partial<Record<string, SectionHue>> = {
+  receipt: 'mint',
+  invoice: 'mint',
+  bill: 'mint',
+  warranty: 'teal',
+  manual: 'sun',
+  appliance_manual: 'sun',
+  contract: 'lilac',
+  lease_contract: 'orchid',
+  insurance: 'sky',
+  vehicle: 'peach',
+  id_personal: 'rose',
+  medical: 'cherry',
+  photo: 'fern',
+  tax_financial: 'lime',
+};
+
+/** The leading-tile colour for a document type. */
+export function documentTypeHue(docType: string | null | undefined): SectionHue {
+  return (docType && DOC_TYPE_HUE[docType]) || DOCUMENTS_HUE;
+}
+
+/**
+ * The expiry band down a row's left edge under Pop (Guy's pick, Dec 7):
+ * red once expired, gold within SOON_DAYS, none otherwise.
+ */
+export type DocumentExpiryBand = 'expired' | 'soon';
+export function documentExpiryBand(days: number | null): DocumentExpiryBand | null {
+  if (days == null) return null;
+  if (days < 0) return 'expired';
+  return days <= SOON_DAYS ? 'soon' : null;
+}
+
+/** Band colours, day and night (Vapor). */
+export const DOCUMENT_EXPIRY_BAND_COLOR: Record<DocumentExpiryBand, { day: string; night: string }> = {
+  expired: { day: '#FF3D5E', night: '#FF6B8A' },
+  soon: { day: '#FFC21F', night: '#FFE14D' },
+};
 
 /** Whole days until a doc's expiry (negative = expired), or null when no expiry. */
 export function expiryDaysOf(d: Pick<UnifiedDocument, 'expiryDate'>): number | null {

@@ -38,7 +38,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { CalendarDays, ChevronDown, Plus } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, groupFrameClass, usePopGroupFrame, type RowPos } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, groupFrameClass, usePopGroupFrame, type RowPos, GroupLabel } from '@homeup/ui';
 import {
   agents$,
   apartments$,
@@ -237,7 +237,7 @@ export default function AppointmentsSectionScreen() {
       return (
         <View className={cn('flex-row items-baseline gap-1.5 px-1', spacing)}>
           {/* Hearth v2 (H2): muted like the Home feed's day headers; coral means interactive. */}
-          <Text className="text-micro-label uppercase text-muted-foreground">{row.label}</Text>
+          <GroupLabel>{row.label}</GroupLabel>
           <Text className="text-xs text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
             {row.count} viewing{row.count !== 1 ? 's' : ''}
           </Text>

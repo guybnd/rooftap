@@ -46,14 +46,21 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
+  LeadingTile,
   PortalChipRow,
   cn,
   haptics,
   useHoldFill,
+  useThemeMaterial,
   type PortalChipDef,
 } from '@homeup/ui';
 import {
   documentExpiryLabel,
+  documentExpiryBand,
+  documentTypeHue,
+  DOCUMENT_EXPIRY_BAND_COLOR,
+  POP_INK,
+  VAPOR,
   SOURCE_LABEL,
   docTypeLabel,
   expiryDaysOf,
@@ -169,6 +176,10 @@ export function DocumentRow({
   const expiry = expiryDays != null && doc.expiryDate ? documentExpiryLabel(expiryDays, doc.expiryDate) : null;
   const added = timeAgo(doc.createdAt);
   const TypeGlyph = DOC_TYPE_GLYPH[doc.docType] ?? FileText;
+  // Pop: a band down the left edge says expired (red) or expiring soon (gold).
+  const material = useThemeMaterial();
+  const band = material.pop ? documentExpiryBand(expiryDays) : null;
+  const night = material.scheme === 'dark';
   // Footer: who filed it, and where it came from when that isn't a capture
   // here. A legacy file names the bill or receipt it belongs to, as plain
   // text: it has no portal to open (PC1).
@@ -216,7 +227,7 @@ export function DocumentRow({
     <ListItem
       // Docs sharing a cost sit next to each other; the order is the pairing,
       // so no coloured rail marks it (retired, Hearth §3).
-      className="items-start"
+      className={cn('items-start', band && 'pl-6')}
       // In select mode a tap or a hold ticks the row; the menu waits until
       // selecting ends.
       onPress={() => {
@@ -244,9 +255,29 @@ export function DocumentRow({
       holdProgress={selecting ? undefined : holdFill.progress}
       accessibilityState={selecting ? { selected } : opening ? { busy: true } : undefined}
     >
+      {band && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 7,
+            top: 10,
+            bottom: 12,
+            width: 10,
+            borderRadius: 6,
+            backgroundColor: DOCUMENT_EXPIRY_BAND_COLOR[band][night ? 'night' : 'day'],
+            borderWidth: 2,
+            borderColor: night ? VAPOR.ink : POP_INK,
+            boxShadow: `2px 2px 0px 0px ${night ? VAPOR.ink : POP_INK}`,
+          }}
+        />
+      )}
       <ListItemLeading>
         {/* Select mode swaps the type tile for its tick, same place and size
-            as Costs' select mode. */}
+            as Costs' select mode. The tile wears the type's colour. */}
+        {!selecting && !opening ? (
+          <LeadingTile hue={documentTypeHue(doc.docType)} Icon={TypeGlyph} size="md" />
+        ) : (
         <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
           {selecting ? (
             <View
@@ -257,12 +288,11 @@ export function DocumentRow({
             >
               {selected && <Check size={12} className="text-primary-foreground" />}
             </View>
-          ) : opening ? (
-            <ActivityIndicator size="small" accessibilityLabel="Opening" />
           ) : (
-            <TypeGlyph size={16} className="text-muted-foreground" />
+            <ActivityIndicator size="small" accessibilityLabel="Opening" />
           )}
         </View>
+        )}
       </ListItemLeading>
       <ListItemContent className="gap-0.5">
         <ListItemTitle>{doc.title || doc.filename}</ListItemTitle>

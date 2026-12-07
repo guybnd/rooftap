@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { use$ } from '@legendapp/state/react';
 import { ChevronLeft, X } from 'lucide-react-native';
-import { Text, Button, Card, LeadingTile, ScreenBackground, haptics, toast } from '@homeup/ui';
+import { Text, Button, Card, LeadingTile, ScreenBackground, haptics, toast, GroupLabel } from '@homeup/ui';
 import {
   apartments$,
   costItems$,
@@ -242,7 +242,7 @@ function CostsScreenBody() {
   const suggestions = !hideSectionSuggestions && (showRentSuggestion || showSetupSuggestion) ? (
     <Card size="sm" className="rounded-3xl">
       <View className="flex-row items-center justify-between gap-2 px-4">
-        <Text className="text-micro-label uppercase text-muted-foreground">From your other sections</Text>
+        <GroupLabel>From your other sections</GroupLabel>
         <Pressable onPress={dismissSectionSuggestions} hitSlop={12} accessibilityRole="button" accessibilityLabel="Dismiss">
           <X size={16} className="text-muted-foreground" />
         </Pressable>

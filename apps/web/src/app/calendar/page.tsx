@@ -842,7 +842,8 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
   // the later days of a multi-day event (its timed block stays on its start
   // day, FLUX-259). They render in a band above the hour grid, not at its
   // midnight edge, so they stay in view when the grid opens on the afternoon.
-  type AllDayChip = { key: string; title: string; classes: string; onClick: () => void };
+  // `block`: the Pop sticker colour (data-cal-block), none for a nudge or a section entry.
+  type AllDayChip = { key: string; title: string; classes: string; block?: string; onClick: () => void };
   const getAllDayChips = (day: Date): AllDayChip[] => [
     ...calendarEntriesOn(slotEntries, toISODate(day))
       .filter((entry) => entry.time === null)
@@ -856,6 +857,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
       key: `gcal-${ev.id}`,
       title: ev.title || "Untitled event",
       classes: getCalendarEventClasses(ev),
+      block: ev.state === "suggested" ? undefined : "calendar",
       onClick: () => openCalendarEventDetail(ev),
     })),
     ...getEventsForDay(day)
@@ -864,6 +866,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
         key: `event-${ev.id}`,
         title: ev.title,
         classes: cn("border", eventCategoryClasses(ev.category), "text-foreground"),
+        block: ev.category || "general",
         onClick: () => openEventDetail(ev),
       })),
   ];
@@ -874,6 +877,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
       type="button"
       onClick={chip.onClick}
       title={chip.title}
+      data-cal-block={chip.block}
       className={cn("block w-full truncate rounded-md px-1.5 py-0.5 text-left text-[11px] font-medium transition-colors", chip.classes)}
     >
       {chip.title}
@@ -966,7 +970,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
               }}
               onContextMenu={(e) => openBlockMenu(e, googleEventMenu(ev))}
               onPointerDown={(e) => e.stopPropagation()}
-              data-cal-block="calendar"
+              data-cal-block={ev.state === "suggested" ? undefined : "calendar"}
               className={`absolute z-[15] px-1.5 py-1 rounded-md transition-colors cursor-pointer overflow-hidden ${getCalendarEventClasses(ev)}`}
               style={{
                 top,
@@ -998,7 +1002,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
               // The category tints the block's fill and border; its text stays
               // foreground so it reads on both grounds (core's text-*-800 is
               // a day-ground colour and vanished on night).
-              data-cal-block="event"
+              data-cal-block={ev.category || "general"}
               data-focus-id={ev.id}
               className={cn(
                 "absolute z-[18] px-1.5 py-1 rounded-md border transition-colors cursor-pointer overflow-hidden",

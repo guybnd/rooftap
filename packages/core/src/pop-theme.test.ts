@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { oklch } from 'culori';
 import { SECTION_HUE_IDS } from './section-hues';
-import { POP_INK, POP_PAGES, VAPOR, isSkyDark, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popSkyFill, popSkyName, popTile, popTints, popTipSky, vaporName } from './pop-theme';
+import { POP_INK, POP_PAGES, VAPOR, isSkyDark, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popSkyFill, popSkyName, popTile, popTints, popTipSky, taskDueTone, vaporName } from './pop-theme';
 
 const HEX = /^#[0-9A-F]{6}$/;
 const lightness = (hex: string) => oklch(hex)?.l ?? 0;
@@ -97,5 +97,14 @@ describe('Pop Home header sky colours', () => {
     expect(popSkyFill('rain', true)).toEqual({ fill: VAPOR.cyan, shadow: VAPOR.ink });
     expect(popTipSky('uv')).toBe('sun');
     expect(popTipSky('sunset')).toBe('sunset');
+  });
+});
+
+describe('taskDueTone', () => {
+  it('is late before today, today on it, and null later or undated', () => {
+    expect(taskDueTone('2026-12-06', '2026-12-07')).toBe('late');
+    expect(taskDueTone('2026-12-07', '2026-12-07')).toBe('today');
+    expect(taskDueTone('2026-12-08', '2026-12-07')).toBeNull();
+    expect(taskDueTone(null, '2026-12-07')).toBeNull();
   });
 });

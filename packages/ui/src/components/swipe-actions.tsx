@@ -171,12 +171,12 @@ export function SwipeActions({
     : undefined;
 
   return (
-    <View className={cn('relative overflow-hidden rounded-2xl', className)} {...props} style={[frame ? FRAME_ROOM : null, props.style]}>
+    <View className={cn('relative overflow-hidden rounded-2xl', className)} {...props} style={[frame && !frame.flat ? FRAME_ROOM : null, props.style]}>
       {entry && (
         <Animated.View
           style={[
             underlayStyle,
-            frame ? FRAME_UNDERLAY : null,
+            frame && !frame.flat ? FRAME_UNDERLAY : null,
             boxFill
               ? {
                   borderWidth: 2,

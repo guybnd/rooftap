@@ -32,6 +32,7 @@ export * from './components/section-search-bar';
 export * from './components/progress-bar';
 export * from './components/meter-track';
 export * from './components/list-item';
+export * from './components/group-label';
 export * from './components/portal-chip';
 export * from './components/cook-heads';
 export * from './components/checklist-panel';

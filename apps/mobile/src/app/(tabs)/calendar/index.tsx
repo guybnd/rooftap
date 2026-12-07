@@ -24,7 +24,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { useLocalSearchParams } from 'expo-router';
 import { Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, LayoutList, ListPlus, Plus } from 'lucide-react-native';
-import { Text, ActionMenu, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, toast } from '@homeup/ui';
+import { Text, ActionMenu, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, toast, GroupLabel } from '@homeup/ui';
 import {
   calendarRangeOf,
   useCalendarEntries,
@@ -632,9 +632,9 @@ export default function CalendarSectionScreen() {
               spanAgenda.map(({ day, items }) => (
                 <View key={toISODate(day)} className="gap-1.5">
                   {span !== 'day' && (
-                    <Text className="px-1 text-micro-label uppercase text-muted-foreground">
+                    <GroupLabel className="mx-1">
                       {isSameLocalDay(day, new Date()) ? 'Today' : calendarSpanLabel('day', day)}
-                    </Text>
+                    </GroupLabel>
                   )}
                   <AgendaList
               legs={eventLegs}
@@ -697,9 +697,9 @@ export default function CalendarSectionScreen() {
           </GestureDetector>
           {/* The picked day's agenda, under the grid. */}
           <View className="gap-1.5 px-4 pt-4">
-            <Text className="px-1 text-micro-label uppercase text-muted-foreground">
+            <GroupLabel className="mx-1">
               {isSameLocalDay(currentDate, new Date()) ? 'Today' : calendarSpanLabel('day', currentDate)}
-            </Text>
+            </GroupLabel>
             <AgendaList
                     legs={eventLegs}
               items={agendaItems}

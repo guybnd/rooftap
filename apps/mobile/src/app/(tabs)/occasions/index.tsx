@@ -20,8 +20,7 @@ import {
   ListItemTitle,
   ScreenBackground,
   Text,
-  useRowMenuSheet,
-} from '@homeup/ui';
+  useRowMenuSheet, GroupLabel } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   OCCASIONS_PANELS,
@@ -236,7 +235,7 @@ export default function OccasionsScreen() {
 
                   {api.occasions.length > 0 && (
                     <View className="gap-1.5">
-                      <Text className="px-1 text-micro-label uppercase text-muted-foreground">Occasions</Text>
+                      <GroupLabel className="mx-1">Occasions</GroupLabel>
                       <ListGroup>
                         {occasionRows.shown.map((o) => (
                           <ListItem
@@ -265,7 +264,7 @@ export default function OccasionsScreen() {
 
                   <View className="gap-1.5">
                     <View className="flex-row items-baseline justify-between gap-2 px-1">
-                      <Text className="text-micro-label uppercase text-muted-foreground">My wishlist</Text>
+                      <GroupLabel>My wishlist</GroupLabel>
                       <Text className="text-[11px] text-muted-foreground">Everyone can see this</Text>
                     </View>
                     <ListGroup>
@@ -400,9 +399,7 @@ function FocusBlock({
   return (
     <View className="gap-1.5">
       <View className="flex-row items-center justify-between gap-2 px-1">
-        <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-          {heading}
-        </Text>
+        <GroupLabel className="shrink">{heading}</GroupLabel>
         <Pressable onPress={onEditOccasion} accessibilityRole="button" hitSlop={8} className="min-h-9 justify-center">
           <Text className="text-[12.5px] font-medium text-primary">Edit</Text>
         </Pressable>
@@ -473,7 +470,7 @@ function OtherWishlist({
   const rows = previews.rows(`wishes:${userId}`, items, OCCASIONS_PREVIEW.wishes);
   return (
     <View className="gap-1.5">
-      <Text className="px-1 text-micro-label uppercase text-muted-foreground">{name}&apos;s wishlist</Text>
+      <GroupLabel className="mx-1">{name}&apos;s wishlist</GroupLabel>
       <ListGroup>
         {rows.shown.map((w) => {
           const taken = takenBy(w, api.ideas);

@@ -60,6 +60,7 @@ import {
   type PortalChipDef,
   type SwipeConfig,
   usePopRoundCheck,
+  PopOnBlockContext,
   useThemeMaterial,
 } from '@homeup/ui';
 import {
@@ -346,6 +347,8 @@ export function TaskRow({
 
   const roundCheck = usePopRoundCheck();
   const popLock = useThemeMaterial().pop;
+  // On a filled row (Tasks' due fill at night) icons take the block's ink, like Text.
+  const blockInk = React.useContext(PopOnBlockContext)?.ink.color;
   const openQuickMenu = (mode: QuickMenuMode = 'main') => {
     haptics.commit();
     setQuickMenuMode(mode);
@@ -401,7 +404,7 @@ export function TaskRow({
             </ScratchOff>
           </EditableText>
           {!task.done && <PopKeywordMark text={task.title} />}
-          {task.private && popLock ? <Lock size={13} strokeWidth={2.5} className="ml-1 text-foreground" accessibilityLabel="Just me" /> : null}
+          {task.private && popLock ? <Lock size={13} strokeWidth={2.5} className={blockInk ? 'ml-1' : 'ml-1 text-foreground'} {...(blockInk ? { color: blockInk } : null)} accessibilityLabel="Just me" /> : null}
         </ListItemTitle>
 
         <ListItemMeta>
@@ -431,7 +434,7 @@ export function TaskRow({
           )}
           {task.recurrence_days != null && (
             <View className="flex-row items-center gap-1">
-              <Repeat size={11} className="text-muted-foreground" />
+              <Repeat size={11} className={blockInk ? undefined : 'text-muted-foreground'} {...(blockInk ? { color: blockInk } : null)} />
               <Text className="text-caption text-muted-foreground">{repeatValueLabel(task)}</Text>
             </View>
           )}
@@ -441,14 +444,14 @@ export function TaskRow({
           ) : null}
           {reminderOrigin ? (
             <Pressable onPress={() => router.push(reminderOrigin.route)} className="flex-row items-center gap-1">
-              <ChevronRight size={11} className="text-muted-foreground" />
+              <ChevronRight size={11} className={blockInk ? undefined : 'text-muted-foreground'} {...(blockInk ? { color: blockInk } : null)} />
               <Text className="text-caption text-muted-foreground">from {reminderOrigin.label}</Text>
             </Pressable>
           ) : (
             task.template_key &&
             !reminder && (
               <View className="flex-row items-center gap-1">
-                <Sparkles size={11} className="text-muted-foreground" />
+                <Sparkles size={11} className={blockInk ? undefined : 'text-muted-foreground'} {...(blockInk ? { color: blockInk } : null)} />
                 <Text className="text-caption text-muted-foreground">Moving</Text>
               </View>
             )

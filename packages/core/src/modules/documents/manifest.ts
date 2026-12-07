@@ -17,7 +17,8 @@ export const documentsModule = defineModule({
     navItems: [
       { href: '/documents', label: 'All Documents', iconId: 'folder-open', accent: true },
     ],
-    hue: 'slate',
+    // Cobalt (Guy's pick, Dec 7): slate made the whole Pop page grey.
+    hue: '#2D5BFF',
   },
   tables: {
     documents: { reach: { tools: ['find_documents'] }, sync: ['documents'] },

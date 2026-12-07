@@ -26,8 +26,7 @@ import {
   groupFrameClass,
   usePopGroupFrame,
   toast,
-  type SectionRow,
-} from '@homeup/ui';
+  type SectionRow, GroupLabel } from '@homeup/ui';
 import {
   shopperWants$,
   shopperPriceSnapshots$,
@@ -224,7 +223,7 @@ export default function ShopperScreen() {
 
       {(recentRuns.length > 0 || archivedRuns > 0) && (
         <View className="gap-1.5">
-          <Text className="px-1 text-micro-label uppercase text-muted-foreground">Scout</Text>
+          <GroupLabel className="mx-1">Scout</GroupLabel>
           <ListGroup>
             {recentRuns.map((run) => (
               <ScoutRunRow key={run.id} run={run} onPress={() => router.push(`/shopper/scout/${run.id}` as Href)} onChanged={runsChanged} />

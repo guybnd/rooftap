@@ -16,7 +16,7 @@
 // already resolves "tap the card" vs "long-press the empty grid" the same
 // way apps/web's onClick + e.stopPropagation() does.
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type ViewStyle } from 'react-native';
 import { Building2 } from 'lucide-react-native';
 import {
   computeDayOverlapLayout,
@@ -32,10 +32,39 @@ import {
 import { PopOnBlock, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
 import { FOCUS_SCROLL_MS, FocusTint } from '@/components/focus-flash';
 
-// Audit pick nightlow A: at night an event is a filled block with ink text,
-// not purple on purple.
-const NIGHT_EVENT_BLOCK = { backgroundColor: '#C09AFF', borderWidth: 2, borderColor: '#1A0B3A' } as const;
-const NIGHT_CAL_BLOCK = { backgroundColor: '#45DCFC', borderWidth: 2, borderColor: '#1A0B3A' } as const;
+// Pop (Guy's pick "event stickers", Dec 7): by day and night an event is a
+// soft-filled sticker in its category colour, ink outline and a hard drop,
+// lettered in ink. Replaces the night-only blocks (audit pick nightlow A).
+export const POP_EVENT_FILL: Record<string, string> = {
+  calendar: '#B5E2FF',
+  general: '#D9DEFF',
+  medical: '#FFBDC2',
+  social: '#F6C7FF',
+  household: '#ABF0D2',
+  finance: '#FCEA7F',
+  school: '#C9C2FF',
+  travel: '#A8EEFF',
+  work: '#FFD3A8',
+};
+
+/** The sticker style for an event under Pop, or null off Pop. `small` is the week grid's thin blocks. */
+export function usePopEventSticker(): ((kind: string, small?: boolean) => ViewStyle) | null {
+  const material = useThemeMaterial();
+  if (!material.pop) return null;
+  const night = material.scheme === 'dark';
+  const ink = night ? '#1A0B3A' : '#161616';
+  return (kind, small) => ({
+    backgroundColor: POP_EVENT_FILL[kind] ?? POP_EVENT_FILL.general,
+    borderWidth: small ? 1.5 : 2,
+    borderColor: ink,
+    boxShadow: `${small ? '1px 2px' : '2px 3px'} 0px 0px ${night ? '#FF7FC0' : ink}`,
+  });
+}
+
+/** A Google event's kind for its sticker: a suggestion keeps its dashed nudge. */
+export function calendarStickerKind(ev: GoogleCalendarEventWithAttribution): string | null {
+  return ev.state === 'suggested' ? null : 'calendar';
+}
 
 /** Mirrors apps/web/src/app/calendar/page.tsx's getCalendarEventClasses. H2: a
     suggestion is a nudge (dashed amber edge: it isn't yours yet); a shared
@@ -176,8 +205,8 @@ export function DayGrid({
   // in view when the grid opens on the afternoon), never at its midnight edge.
   const timedEvents = groupEvents.filter((ev) => !ev.is_all_day && isEventStartDay(ev, day));
   // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
-  const themeMaterial = useThemeMaterial();
-  const nightBlock = themeMaterial.pop && themeMaterial.scheme === 'dark';
+  const sticker = usePopEventSticker();
+  const night = useThemeMaterial().scheme === 'dark';
   const dayLayout = computeDayOverlapLayout({ appointments, durationMinutes, calendar: calendarEvents, events: timedEvents });
   const appointmentLayout = dayLayout.appointments;
   const eventLayout = dayLayout.events;
@@ -236,9 +265,9 @@ export function DayGrid({
               onPress={() => onPressCalendarEvent?.(ev)}
               accessibilityRole="button"
               className={`absolute z-10 overflow-hidden rounded-md px-1.5 py-1 ${calendarEventClasses(ev)}`}
-              style={[{ top, height, left: `${col * widthPercent}%`, width: `${widthPercent}%` }, nightBlock && NIGHT_CAL_BLOCK]}
+              style={[{ top, height, left: `${col * widthPercent}%`, right: `${100 - (col + 1) * widthPercent}%`, marginRight: sticker ? 4 : 0 }, sticker && calendarStickerKind(ev) ? sticker('calendar') : null]}
             >
-              <PopOnBlock on={nightBlock}>
+              <PopOnBlock on={Boolean(sticker && calendarStickerKind(ev))} ink={night ? 'night' : 'day'}>
               <BlockText
                 time={formatClockTime(new Date(ev.starts_at))}
                 title={ev.title || 'Untitled event'}
@@ -260,9 +289,9 @@ export function DayGrid({
               onPress={() => onPressEvent(ev)}
               accessibilityRole="button"
               className={cn('absolute z-10 overflow-hidden rounded-md px-1.5 py-1', groupEventClasses(ev.category))}
-              style={[{ top, height, left: `${col * widthPercent}%`, width: `${widthPercent}%` }, nightBlock && NIGHT_EVENT_BLOCK]}
+              style={[{ top, height, left: `${col * widthPercent}%`, right: `${100 - (col + 1) * widthPercent}%`, marginRight: sticker ? 4 : 0 }, sticker ? sticker(ev.category) : null]}
             >
-              <PopOnBlock on={nightBlock}>
+              <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
               <BlockText
                 time={formatClockTime(new Date(ev.starts_at))}
                 title={ev.title}
@@ -356,6 +385,8 @@ interface AllDayBandProps {
     nothing on a day without any (H: hide empty chrome). */
 export function AllDayBand({ day, groupEvents, calendarEvents = [], onPressEvent, onPressCalendarEvent }: AllDayBandProps) {
   const allDayCalendarEvents = calendarEvents.filter((ev) => ev.is_all_day);
+  const sticker = usePopEventSticker();
+  const night = useThemeMaterial().scheme === 'dark';
   const allDayEvents = groupEvents.filter((ev) => ev.is_all_day || !isEventStartDay(ev, day));
   if (allDayCalendarEvents.length === 0 && allDayEvents.length === 0) return null;
 
@@ -371,10 +402,13 @@ export function AllDayBand({ day, groupEvents, calendarEvents = [], onPressEvent
             onPress={() => onPressCalendarEvent?.(ev)}
             accessibilityRole="button"
             className={`min-h-7 justify-center rounded-md px-2 py-1 ${calendarEventClasses(ev)}`}
+            style={sticker && calendarStickerKind(ev) ? sticker('calendar') : undefined}
           >
+            <PopOnBlock on={Boolean(sticker && calendarStickerKind(ev))} ink={night ? 'night' : 'day'}>
             <Text numberOfLines={1} className={`text-xs font-medium ${calendarEventTextClasses(ev)}`}>
               {ev.title || 'Untitled event'}
             </Text>
+            </PopOnBlock>
           </Pressable>
         ))}
         {allDayEvents.map((ev) => (
@@ -383,10 +417,13 @@ export function AllDayBand({ day, groupEvents, calendarEvents = [], onPressEvent
             onPress={() => onPressEvent(ev)}
             accessibilityRole="button"
             className={cn('min-h-7 justify-center rounded-md px-2 py-1', groupEventClasses(ev.category))}
+            style={sticker ? sticker(ev.category) : undefined}
           >
+            <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
             <Text numberOfLines={1} className="text-xs font-medium text-foreground">
               {ev.title}
             </Text>
+            </PopOnBlock>
           </Pressable>
         ))}
       </View>

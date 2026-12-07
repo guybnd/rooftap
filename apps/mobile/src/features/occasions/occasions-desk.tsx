@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/app/occasions/occasions-desk.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { StatTile, Text, cn, MeterTrack, CardBox, useThemeMaterial } from '@homeup/ui';
+import { StatTile, Text, cn, MeterTrack, CardBox, useThemeMaterial, GroupLabel, useSketchSmall } from '@homeup/ui';
 import { formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark } from '@homeup/core';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
@@ -19,13 +19,17 @@ function Meter({ value, max }: { value: number; max: number }) {
   );
 }
 
+/** Pop (Guy's pick A, Dec 7): stat tiles filled in soft colours. */
+const OCC_FILL = { cherry: '#FFBDC2', sun: '#FCEA7F', mint: '#ABF0D2', sky: '#B5E2FF' } as const;
+
 export function OccasionsKpiGrid({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf: (o: OccasionsKpis['noGift'][number]) => string }) {
   const { soon, thisMonth, spentCents, budgetCents, noGift, openWishes } = kpis;
   return (
     <View className="flex-row flex-wrap gap-2.5">
-      {soon > 0 && <StatTile label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
+      {soon > 0 && <StatTile fill={OCC_FILL.cherry} label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
       {(spentCents > 0 || budgetCents != null) && (
         <StatTile
+        fill={OCC_FILL.sun}
         label="Gifts this month"
         value={formatMoney(spentCents)}
         tone={budgetCents != null && spentCents > budgetCents ? 'up' : undefined}
@@ -34,8 +38,8 @@ export function OccasionsKpiGrid({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf
         {budgetCents ? <Meter value={spentCents} max={budgetCents} /> : null}
       </StatTile>
       )}
-      {noGift.length > 0 && <StatTile label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
-      {openWishes > 0 && <StatTile label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
+      {noGift.length > 0 && <StatTile fill={OCC_FILL.mint} label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
+      {openWishes > 0 && <StatTile fill={OCC_FILL.sky} label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
     </View>
   );
 }
@@ -45,7 +49,7 @@ export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: Rib
   const width = 560;
   return (
     <View className="gap-1.5">
-      <Text className={MICRO}>The year</Text>
+      <GroupLabel className="mx-1">The year</GroupLabel>
       <CardBox className="overflow-hidden rounded-2xl bg-card">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 30, paddingBottom: 12 }}>
           <View style={{ width }}>
@@ -92,12 +96,14 @@ const GIFT_WORD = { bought: 'bought', booked: 'booked', watching: 'watching', id
 
 export function PeopleCards({ people, onOpen }: { people: PersonCard[]; onOpen: (p: PersonCard) => void }) {
   const giftPop = useThemeMaterial().pop;
+  // Pop (Guy's pick A, Dec 7): each person card is outlined with a drop, like a sticker.
+  const personCard = useSketchSmall(true);
   if (people.length === 0) return null;
   return (
     <View className="gap-1.5">
-      <Text className={MICRO}>People</Text>
+      <GroupLabel className="mx-1">People</GroupLabel>
       {people.map((p) => (
-        <Pressable key={p.key} accessibilityRole="button" accessibilityLabel={p.name} onPress={() => onOpen(p)} className="gap-2 rounded-2xl bg-card px-4 py-3 active:bg-muted/40">
+        <Pressable key={p.key} accessibilityRole="button" accessibilityLabel={p.name} onPress={() => onOpen(p)} className="gap-2 rounded-2xl bg-card px-4 py-3 active:bg-muted/40" style={personCard}>
           <View>
             <Text numberOfLines={1} className="font-heading text-base font-semibold text-foreground">
               {p.name}

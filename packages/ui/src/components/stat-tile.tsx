@@ -6,7 +6,9 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { cn } from '../lib/cn';
 import { Text } from './text';
-import { SKETCH_MONEY_FACE, useSketchSmall } from '../theme/sketch';
+import { SKETCH_MONEY_FACE, useSketchSmall, usePopPage } from '../theme/sketch';
+import { useThemeMaterial } from '../theme/theme-provider';
+import { PopOnBlock } from '../theme/pop-ink';
 import { isMoneyText } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -18,6 +20,7 @@ export function StatTile({
   caption,
   tone,
   className,
+  fill,
   children,
 }: {
   label: string;
@@ -29,10 +32,17 @@ export function StatTile({
   className?: string;
   /** A spark or meter under the caption. */
   children?: React.ReactNode;
+  /** Pop only: a soft fill for the tile (Occasions, Guy's pick Dec 7). Ink text on it. */
+  fill?: string;
 }) {
   // A stat is read, not tapped: under Pop it lies flat (no drop).
-  const sketch = useSketchSmall(false);
+  const flat = useSketchSmall(false);
+  const pop = useThemeMaterial().pop;
+  const night = usePopPage().night;
+  const filled = Boolean(pop && fill && flat);
+  const sketch = filled ? { ...flat, backgroundColor: fill } : flat;
   return (
+    <PopOnBlock on={filled} ink={night ? 'night' : 'day'}>
     <View className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)} style={sketch}>
       <Text numberOfLines={1} className="text-xs text-muted-foreground">
         {label}
@@ -52,5 +62,6 @@ export function StatTile({
       ) : null}
       {children}
     </View>
+    </PopOnBlock>
   );
 }

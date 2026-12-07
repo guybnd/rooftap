@@ -21,6 +21,9 @@ import {
   isCaptureCategoryEnabled,
   documentExpiryCounts,
   documentListSections,
+  documentTypeHue,
+  documentExpiryBand,
+  DOCUMENTS_HUE,
   CAPTURE_CATEGORY_FEATURES,
   DOCUMENT_MAX_BYTES,
   type CaptureCategoryId,
@@ -454,5 +457,22 @@ describe('documentExpiryCounts', () => {
         { expiryDate: null },
       ])
     ).toEqual({ soon: 1, expired: 2 });
+  });
+});
+
+describe('documentTypeHue and documentExpiryBand', () => {
+  it('gives known types their own colour and the rest the Documents colour', () => {
+    expect(documentTypeHue('vehicle')).toBe('peach');
+    expect(documentTypeHue('warranty')).toBe('teal');
+    expect(documentTypeHue('other')).toBe(DOCUMENTS_HUE);
+    expect(documentTypeHue(null)).toBe(DOCUMENTS_HUE);
+  });
+
+  it('bands expired red and soon gold, nothing later or undated', () => {
+    expect(documentExpiryBand(-1)).toBe('expired');
+    expect(documentExpiryBand(0)).toBe('soon');
+    expect(documentExpiryBand(30)).toBe('soon');
+    expect(documentExpiryBand(31)).toBeNull();
+    expect(documentExpiryBand(null)).toBeNull();
   });
 });
