@@ -4,9 +4,10 @@
 // button-group context) are dropped rather than blindly ported — re-expressed
 // below as plain size/variant-driven className switches instead.
 import * as React from 'react';
-import { Pressable, Text, type PressableProps } from 'react-native';
+import { Pressable, Text, type GestureResponderEvent, type PressableProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { PopPressable, type PopPressableProps } from '../primitives/pop-press';
 import { POP_FACE, POP_ON_BLOCK_FILL, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
 import { POP_DAY_INK, PopOnBlock } from '../theme/pop-ink';
 import { Text as UiText } from './text';
@@ -101,6 +102,9 @@ function Button({
   const material = useThemeMaterial();
   const [pressed, setPressed] = React.useState(false);
   const sketchKind = !material.sketch ? null : variant === 'default' ? 'primary' : variant === 'outline' || variant === 'secondary' ? 'quiet' : null;
+  // Pop (Hearth 8.2): a sticker button sinks onto its drop and springs back
+  // (PopPressable moves it on the UI thread, so a press never re-renders it).
+  const popSinks = material.pop && !!sketchKind;
   const page = usePopPage();
   // Pop (Hearth 10.5): stickers. The main button is filled with the page's
   // accent and lettered in ink; quiet ones wear the page's button tint.
@@ -132,9 +136,9 @@ function Button({
   const popIconInk = popLit ? (night ? VAPOR.ink : POP_DAY_INK) : null;
   const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? POP_ON_BLOCK_FILL : page.tints.buttonFill;
   const sketchStyle = popOff
-    ? { ...popSticker('transparent', false, true, night && !block ? VAPOR.sub : night ? VAPOR.ink : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
+    ? { ...popSticker('transparent', false, night && !block ? VAPOR.sub : night ? VAPOR.ink : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
     : material.pop && sketchKind
-    ? popSticker(popFill, pressed, material.still, night ? VAPOR.ink : undefined)
+    ? popSticker(popFill, false, night ? VAPOR.ink : undefined)
     : sketchKind
     ? {
         borderWidth: SKETCH_LINE,
@@ -151,22 +155,33 @@ function Button({
   // growing the visual footprint further.
   const compactHitSlop =
     size === 'xs' || size === 'icon-xs' ? 10 : size === 'sm' || size === 'icon-sm' ? 4 : undefined;
+  // Marker sketch keeps its pressed state in React; Pop does not need one.
+  const tracksPress = !!sketchKind && !popSinks;
+  const rootProps = {
+    className: cn(buttonVariants({ variant, size }), className),
+    accessibilityRole: 'button' as const,
+    hitSlop: hitSlop ?? compactHitSlop,
+    style: sketchStyle && typeof style !== 'function' ? [sketchStyle, style] : style,
+    onPressIn: tracksPress
+      ? (e: GestureResponderEvent) => {
+          setPressed(true);
+          onPressIn?.(e);
+        }
+      : onPressIn,
+    onPressOut: tracksPress
+      ? (e: GestureResponderEvent) => {
+          setPressed(false);
+          onPressOut?.(e);
+        }
+      : onPressOut,
+    ...props,
+  };
+  // Under Pop a sticker button sinks onto its drop (Hearth 8.2). The children
+  // stay inline here, behind their `typeof` checks, so the raw text scan can
+  // see that a bare string is wrapped in Text.
+  const Root: React.ComponentType<PopPressableProps> = popSinks ? PopPressable : Pressable;
   return (
-    <Pressable
-      className={cn(buttonVariants({ variant, size }), className)}
-      accessibilityRole="button"
-      hitSlop={hitSlop ?? compactHitSlop}
-      style={sketchStyle && typeof style !== 'function' ? [sketchStyle, style] : style}
-      onPressIn={(e) => {
-        if (sketchKind) setPressed(true);
-        onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        if (sketchKind) setPressed(false);
-        onPressOut?.(e);
-      }}
-      {...props}
-    >
+    <Root {...rootProps}>
       {/* Vapor: every lit sticker is lettered in ink, so a label passed as
           its own Text (not a bare string) gets ink too. */}
       <PopOnBlock on={!!popLit} ink={night ? 'night' : 'day'}>
@@ -198,7 +213,7 @@ function Button({
         );
       })()}
       </PopOnBlock>
-    </Pressable>
+    </Root>
   );
 }
 

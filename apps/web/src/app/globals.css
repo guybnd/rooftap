@@ -975,7 +975,8 @@
   --pop-w: 2.5px;
   --pop-font: var(--font-pop), var(--font-heading);
   --pop-card-r: 22px 26px 20px 28px / 26px 20px 28px 22px;
-  --pop-drop: 3px 4px 0 0 rgb(22 22 22 / 0.9);
+  --pop-drop-ink: rgb(22 22 22 / 0.9);
+  --pop-drop: 3px 4px 0 0 var(--pop-drop-ink);
   --pop-hatch-line: rgb(22 22 22 / 0.55);
   --pop-hatch-bg: #fff;
   --pop-btn-text: var(--pop-ink);
@@ -1048,8 +1049,8 @@
 }
 
 /* Sticker buttons, filters, chips and selects: a tinted pill, a ring in the
-   button's own colour, then a hard ink drop. They sit straight and tilt
-   about 4 degrees only while pressed. */
+   button's own colour, then a hard ink drop. They sit straight, and a press
+   sinks them onto the drop (the press, below). */
 [data-theme^="pop-"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 9999px;
@@ -1069,12 +1070,45 @@
 [data-theme^="pop-"] :is(button, a)[class~="bg-primary"] svg {
   color: var(--pop-ink);
 }
+/* The press (Hearth section 8.2, Guy's pick Dec 7 2026): a sticker sinks
+   straight onto its hard drop and springs back up, with no tilt. The drop
+   shrinks as the face moves, so it stays where it was. The springs are the
+   phone's own (core pop-motion.ts, through lib/pop-css.ts as --pop-press-*):
+   down lands without a bounce, up passes its rest and settles, and a sticker
+   that is pulled away comes up at once. A touch browser shows :active only
+   once the finger rests, and drops it when a scroll starts, so a finger that
+   comes to scroll or swipe never presses. */
 [data-theme^="pop-"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]) {
-  transition: transform var(--motion-fast) var(--motion-ease-out), box-shadow var(--motion-fast) var(--motion-ease-out);
+  transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
 [data-theme^="pop-"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]):active:not(:disabled) {
-  transform: translate(2px, 3px) rotate(-4deg);
-  box-shadow: 1px 2px 0 0 rgb(22 22 22 / 0.9);
+  transform: translate(3px, 4px);
+  box-shadow: 0 0 0 0 var(--pop-drop-ink);
+  transition-duration: var(--pop-press-down-ms);
+  transition-timing-function: var(--pop-press-down);
+}
+/* A sticker with a drop in its own colour (the weather sticker): the screen
+   sets --press-drop and wears .pop-press. */
+[data-theme^="pop-"] .pop-press {
+  box-shadow: 3px 4px 0 0 var(--press-drop, var(--pop-drop-ink));
+  transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
+}
+[data-theme^="pop-"] .pop-press:active:not(:disabled) {
+  transform: translate(3px, 4px);
+  box-shadow: 0 0 0 0 var(--press-drop, var(--pop-drop-ink));
+  transition-duration: var(--pop-press-down-ms);
+  transition-timing-function: var(--pop-press-down);
+}
+/* A card that is pressed as one thing sinks as one sticker: the big card,
+   by its head, and a card that is one row (Tonight). */
+[data-theme^="pop-"] :is(section.pop-main, [data-slot="list-group"][data-pressable]) {
+  transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
+}
+[data-theme^="pop-"] :is(section.pop-main:has([data-press]:active), [data-slot="list-group"][data-pressable]:has(> [data-slot="list-item"]:active)) {
+  transform: translate(5px, 6px);
+  box-shadow: 0 0 0 0 var(--pop-card-shadow, var(--pop-page));
+  transition-duration: var(--pop-press-down-ms);
+  transition-timing-function: var(--pop-press-down);
 }
 /* Fields and the add field: outlined, a paler tint, a hard drop. */
 [data-theme^="pop-"] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"], div[class~="rounded-xl"][class~="border-border"][class~="bg-card"]) {
@@ -1105,6 +1139,10 @@
   font-weight: 600;
   opacity: 0.85;
   padding-inline: 12px;
+}
+[data-theme^="pop-"] [data-slot="segmented"] button:not([aria-checked="true"]):active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
 }
 [data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] {
   z-index: 2;
@@ -1147,10 +1185,19 @@
    its yellow tile, ink outline and a hard ink drop. No glow: a hold only
    grows it. */
 [data-theme^="pop-"] button[data-slot="capture-fab"] {
+  --fab-drop: var(--pop-ink);
   border-radius: 9999px;
   border: var(--pop-w) solid var(--pop-ink);
   background: #f5ee22;
-  box-shadow: 3px 5px 0 0 var(--pop-ink) !important;
+  box-shadow: 3px 5px 0 0 var(--fab-drop) !important;
+  /* Its own transform carries the hold and the swipe up, so the press moves it with `translate`. */
+  transition: transform var(--motion-fast) var(--motion-ease-out), translate var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
+}
+[data-theme^="pop-"] button[data-slot="capture-fab"]:active:not(:disabled) {
+  translate: 3px 5px;
+  box-shadow: 0 0 0 0 var(--fab-drop) !important;
+  transition-duration: var(--motion-fast), var(--pop-press-down-ms), var(--pop-press-down-ms);
+  transition-timing-function: var(--motion-ease-out), var(--pop-press-down), var(--pop-press-down);
 }
 /* Section glyphs: Phosphor Duotone under Pop, lucide elsewhere (lib/section-icons.ts). */
 .pop-glyph {
@@ -1359,27 +1406,42 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   overflow: visible;
 }
 [data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > * {
+  --row-drop: var(--pop-page);
   border: 2px solid var(--pop-ink) !important;
   border-radius: 16px;
   background: #fff;
-  box-shadow: 3px 4px 0 0 var(--pop-page);
+  box-shadow: 3px 4px 0 0 var(--row-drop);
   overflow: hidden;
+  transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
 [data-theme="pop-night"] [data-slot="list-group"].pop-row-stickers > * {
+  --row-drop: #ff7fc0;
   background: #300d55;
-  box-shadow: 3px 4px 0 0 #ff7fc0;
+}
+/* The press on a row sticker (Hearth section 8.2). A control inside the row
+   (its tick, a chip, a link) is pressed on its own and leaves the sticker up. */
+[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :active:not([data-swiping], :has(:is(button, a, input, select, textarea, label, [role="checkbox"], [role="menu"], [role="dialog"]):not([data-slot="list-item"]):active, [data-swiping])) {
+  transform: translate(3px, 4px);
+  box-shadow: 0 0 0 0 var(--row-drop);
+  transition-duration: var(--pop-press-down-ms);
+  transition-timing-function: var(--pop-press-down);
+}
+/* Pulled while pressed: the row comes up at once, with no bounce. */
+[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :is([data-swiping], :has([data-swiping])) {
+  transition-duration: var(--pop-press-go-ms);
+  transition-timing-function: var(--pop-press-go);
 }
 /* Due fill and person pill (Guy's picks H and K, Dec 6). Overdue cards fill
    pink-red, today's fill yellow; the drop takes a deep shade of the fill. */
 .pop-row { position: relative; }
 .pop-row-band { display: none; }
 [data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > .pop-row[data-due] {
+  --row-drop: color-mix(in srgb, var(--row-fill) 40%, var(--pop-ink));
   background: var(--row-fill);
-  box-shadow: 3px 4px 0 0 color-mix(in srgb, var(--row-fill) 40%, var(--pop-ink));
 }
 [data-theme="pop-night"] [data-slot="list-group"].pop-row-stickers > .pop-row[data-due] {
+  --row-drop: color-mix(in srgb, var(--row-fill-night) 45%, #000);
   background: var(--row-fill-night);
-  box-shadow: 3px 4px 0 0 color-mix(in srgb, var(--row-fill-night) 45%, #000);
 }
 /* Tasks page rows inside a list card (Guy's pick, Dec 7): same fill as Home. */
 [data-theme^="pop-"] [data-slot="list-group"]:not(.pop-row-stickers) > .pop-row[data-due] {
@@ -1580,9 +1642,6 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   [data-theme^="pop-"] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child::before {
     animation: none;
   }
-  [data-theme^="pop-"] :is(button, a):active:not(:disabled) {
-    transform: none;
-  }
 }
 
 /* Desktop top bar: every tile a straight sticker in its own colour; the open one larger, with its name. */
@@ -1627,7 +1686,7 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
    Quiet stickers cyan, the picked one pink, the main action lemon. */
 [data-theme="pop-night"] {
   --pop-ink: #1a0b3a;
-  --pop-drop: 3px 4px 0 0 #1a0b3a;
+  --pop-drop-ink: #1a0b3a;
   --pop-hatch-line: rgb(255 255 255 / 0.32);
   --pop-hatch-bg: #1a0b3a;
   --pop-warn-text: oklch(0.93 0.15 105);
@@ -1685,8 +1744,8 @@ html[data-theme="pop-night"] body {
   color: oklch(0.916 0.049 303.6);
 }
 [data-theme="pop-night"] button[data-slot="capture-fab"] {
+  --fab-drop: oklch(0.76 0.19 350);
   background: #f5ee22;
-  box-shadow: 3px 5px 0 0 oklch(0.76 0.19 350) !important;
 }
 /* Text: white on the ground and panels, ink on bright blocks. */
 [data-theme="pop-night"] [class~="uppercase"][class*="tracking"] {

@@ -15,7 +15,7 @@ export function TonightMeal({ groupId, style }: { groupId: string | null | undef
   const router = useRouter();
   if (!tonight) return null;
   return (
-    <ListGroup style={style}>
+    <ListGroup style={style} pressable>
       <ListItem
         className="items-center"
         onPress={() => router.push('/recipes?tab=week' as Href)}

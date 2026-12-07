@@ -121,7 +121,7 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   // Marker sketch: one outlined box, the picked segment a yellow pill.
   const sketch = useSketchControl();
-  const { sketch: isSketch, pop, still } = useThemeMaterial();
+  const { sketch: isSketch, pop } = useThemeMaterial();
   // Pop: loose stickers, the picked one filled with the page's accent.
   const page = usePopPage();
   const [pressing, setPressing] = React.useState<string | null>(null);
@@ -178,7 +178,7 @@ export function SegmentedControl<T extends string>({
                   ? // The picked one is the only full sticker (accent fill, rim,
                     // hard drop) and paints above its neighbours, so a later
                     // sibling's rim never covers it.
-                    [popSticker(page.accent, pressing === opt.value, still, page.night ? VAPOR.ink : undefined), POP_PICKED]
+                    [popSticker(page.accent, pressing === opt.value, page.night ? VAPOR.ink : undefined), POP_PICKED]
                   : // The rest lie flat: outline only, no rim or drop.
                     [popFlat(!!page.night), pressing === opt.value && POP_FLAT_PRESSED]
                 : isSketch && active

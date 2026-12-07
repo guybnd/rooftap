@@ -13,7 +13,7 @@
 // The rain area wears the sky section hue: the one place weather data shows a
 // colour, signed off with the day ribbon design.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ChevronDown, CloudOff, MapPin, type LucideIcon } from 'lucide-react';
 import type { RibbonHour } from '@homeup/core';
@@ -169,12 +169,7 @@ export function PopSkySticker({
   const temp = Math.round(weather.tempC);
   const ink = night ? VAPOR.ink : POP_INK;
   const { fill, shadow } = popSkyFill(popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)), night);
-  const style = {
-    border: `2.5px solid ${ink}`,
-    background: fill,
-    color: ink,
-    boxShadow: canExpand ? `3px 4px 0 0 ${shadow}` : 'none',
-  };
+  const face = { border: `2.5px solid ${ink}`, background: fill, color: ink };
   const body = (
     <>
       <span className="flex items-center gap-1.5">
@@ -195,13 +190,14 @@ export function PopSkySticker({
       aria-expanded={open}
       aria-controls="home-day-ribbon"
       aria-label={`${a11y}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
-      className={cn(className, 'transition-[box-shadow,transform] active:translate-x-[2px] active:translate-y-[3px] active:!shadow-none')}
-      style={style}
+      // The drop is drawn by .pop-press (globals.css) in this colour, and a press sinks the sticker onto it.
+      className={cn(className, 'pop-press')}
+      style={{ ...face, '--press-drop': shadow } as CSSProperties}
     >
       {body}
     </button>
   ) : (
-    <div className={className} style={style} role="img" aria-label={a11y}>
+    <div className={className} style={face} role="img" aria-label={a11y}>
       {body}
     </div>
   );

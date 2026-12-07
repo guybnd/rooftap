@@ -78,8 +78,8 @@ import {
   type NowCardPagerItem,
   usePopIconChip,
   useSketchBox,
-  PopRowBand,
   PopRowFrameContext,
+  PopStickerRow,
   useThemeMaterial,
   Avatar as UiAvatar,
   usePopInk,
@@ -293,30 +293,25 @@ const ROW_STICKER_GAP = { gap: 9 } as const;
  * Pop, Home feed: one row as its own sticker (sketch useSketchBox rowSticker).
  * A due fill colours the card (overdue, today); the person it is for wears a
  * raised pill on the left edge, outlined in ink (Guy's picks H and K, Dec 6),
- * striped in each person's colour when several share it.
- * A swipeable row inside takes the sticker over (outline, fill, drop, pill) so
- * the whole sticker slides as one piece; a row that does not swipe keeps it
- * here. Every row keeps the same left inset, pill or not, so the rows line up.
+ * a block per person when several share it.
+ * This only describes the sticker (outline, fill, drop, pill, side insets).
+ * The row inside draws it: a row that swipes inside its sliding layer, so the
+ * whole sticker slides as one piece, and a row that does not swipe in place
+ * (ui PopRowFace). Either way the sticker sinks while its row is pressed.
+ * Every row keeps the same left inset, pill or not, so the rows line up.
  */
 function RowSticker({ fill, bands, night, children }: { fill?: string | null; bands?: readonly string[]; night?: boolean; children: React.ReactNode }) {
   const box = useSketchBox({ rowSticker: true, rowFill: fill });
   const ink = night ? VAPOR.ink : POP_INK;
-  const [claimed, setClaimed] = React.useState(0);
-  const claim = React.useCallback(() => {
-    setClaimed((c) => c + 1);
-    return () => setClaimed((c) => c - 1);
-  }, []);
   // box.style is the sticker, or [sticker, night ink text vars]; the vars stay here.
   const parts = (Array.isArray(box.style) ? box.style : [box.style]) as StyleProp<ViewStyle>[];
   const sticker = parts[0] as ViewStyle | undefined;
   // Key on the colours, not the array: a new array each render would churn the frame.
   const bandKey = bands && bands.length > 0 ? bands.join(' ') : '';
   const band = React.useMemo(() => (bandKey ? bandKey.split(' ') : null), [bandKey]);
-  const frame = React.useMemo(() => ({ left: 32, right: 16, band, ink, sticker, claim }), [band, ink, sticker, claim]);
-  const own = claimed === 0;
+  const frame = React.useMemo(() => ({ left: 32, right: 16, band, ink, sticker }), [band, ink, sticker]);
   return (
-    <View style={own ? [box.style, { paddingLeft: frame.left, paddingRight: frame.right }] : parts.slice(1)}>
-      {own && band ? <PopRowBand band={band} ink={ink} /> : null}
+    <View style={parts.slice(1)}>
       <PopRowFrameContext.Provider value={frame}>
         <box.Group>{children}</box.Group>
       </PopRowFrameContext.Provider>
@@ -1014,7 +1009,8 @@ function HomeSectionBody() {
         </EventRowGestures>
       );
     }
-    return row();
+    // A row that does not swipe draws its sticker in place (Pop).
+    return <PopStickerRow key={item.id}>{row()}</PopStickerRow>;
   };
 
   if (cacheLoading) {

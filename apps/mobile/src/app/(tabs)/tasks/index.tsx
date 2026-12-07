@@ -963,7 +963,6 @@ export default function TasksSectionScreen() {
   );
 }
 
-const noClaim = () => () => {};
 const FILL_RADIUS = 10;
 
 /**
@@ -997,7 +996,6 @@ function TaskRowFrame({ task, pos, memberIds, children }: { task: HouseholdTask;
             borderBottomRightRadius: bottom ? FILL_RADIUS : 0,
           }
         : undefined,
-      claim: noClaim,
       flat: true,
     };
   }, [material.pop, bandKey, night, fill, top, bottom]);

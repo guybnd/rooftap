@@ -20,7 +20,9 @@ import { cva } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
+import { POP_PRESS } from '@homeup/core';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
+import { PopPressContext, PopSinkBox, usePopPress, usePopPressScope } from '../primitives/pop-press';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { useSketchBox } from '../theme/sketch';
 // Ui Text paints ink on a Pop bright block (pop-ink.tsx); RN Text does not.
@@ -43,7 +45,13 @@ export interface ListItemProps extends Omit<PressableProps, 'children'> {
   children?: React.ReactNode;
 }
 
-function ListItem({ expanded = false, holdProgress, className, children, ...props }: ListItemProps) {
+function ListItem({ expanded = false, holdProgress, className, children, onPressIn, onPressOut, onTouchCancel, ...props }: ListItemProps) {
+  const material = useThemeMaterial();
+  // Pop (Hearth 8.2): a row inside a sticker that sinks (a Home row sticker,
+  // the Tonight card) presses the whole sticker instead of tinting itself.
+  // A row with nothing to press leaves its sticker alone.
+  const scope = usePopPressScope();
+  const press = scope && !props.disabled && (props.onPress || props.onLongPress) ? scope : null;
   return (
     <Pressable
       // `active:` (NativeWind's press-state variant, same mechanism Button
@@ -53,11 +61,42 @@ function ListItem({ expanded = false, holdProgress, className, children, ...prop
       // feedback (reads as lag). PressableProps.className is typed as a
       // plain string (inherited from ViewProps), not the `{pressed}` render
       // prop `style` supports, so the variant has to live in the class list.
-      className={cn(listItemVariants(), 'active:bg-accent/30', expanded && 'bg-accent/30', className)}
+      // A row that sinks its sticker keeps an `active:` class too, so that
+      // gaining or losing the sticker never changes what NativeWind tracks.
+      className={cn(listItemVariants(), press ? 'active:bg-transparent' : 'active:bg-accent/30', expanded && 'bg-accent/30', className)}
+      // Pop, Guy's rule: a row is pressed once the finger has rested on it,
+      // never by a scroll or a swipe that starts on it (Android's own lists
+      // wait the same 100 ms). A quick tap still shows as the finger leaves.
+      unstable_pressDelay={material.pop ? POP_PRESS.restMs : undefined}
+      onPressIn={
+        press
+          ? (e) => {
+              press.pressIn();
+              onPressIn?.(e);
+            }
+          : onPressIn
+      }
+      onPressOut={
+        press
+          ? (e) => {
+              press.pressOut();
+              onPressOut?.(e);
+            }
+          : onPressOut
+      }
+      onTouchCancel={
+        press
+          ? (e) => {
+              press.letGo();
+              onTouchCancel?.(e);
+            }
+          : onTouchCancel
+      }
       {...props}
     >
       {holdProgress !== undefined && <HoldFillOverlay progress={holdProgress} />}
-      {children}
+      {/* The press is this row's alone: a row deeper in (a picker's sheet opened from here) never sinks the sticker. */}
+      {scope ? <PopPressContext.Provider value={null}>{children}</PopPressContext.Provider> : children}
     </Pressable>
   );
 }
@@ -69,6 +108,14 @@ export interface ListGroupProps extends ViewProps {
    * panel) — no border, no shadow, no card-in-card, hairline dividers only.
    */
   bordered?: boolean;
+  /**
+   * The whole card is one thing to press: a single row that opens something
+   * (Home's Tonight card). Pop then draws the card as a sticker that sinks
+   * onto its drop while its row is pressed (Hearth 8.2). With it, `className`
+   * and `style` only place the card (margins, visibility): they sit on a
+   * wrapper around the sticker.
+   */
+  pressable?: boolean;
 }
 
 /**
@@ -85,27 +132,47 @@ const NIGHT_SKETCH_DIVIDER = { backgroundColor: 'rgba(255, 255, 255, 0.22)' };
 const POP_DIVIDER = { height: 2, backgroundColor: '#161616' };
 const POP_DIVIDER_NIGHT = { height: 2, backgroundColor: '#43236B' };
 
-function ListGroup({ className, style, children, bordered = true, ...props }: ListGroupProps) {
+const GROUP_CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
+
+function ListGroup({ className, style, children, bordered = true, pressable = false, ...props }: ListGroupProps) {
   const items = React.Children.toArray(children);
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a block in the rows' section hue; at
   // night the dividers go faint white on the plum card.
   const sketch = useSketchBox({ inherit: !bordered });
   const nightSketch = material.sketch && material.statusBarStyle === 'light';
+  const rows = (
+    <sketch.Group>
+      {items.map((child, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
+          {child}
+        </React.Fragment>
+      ))}
+    </sketch.Group>
+  );
+  if (material.pop && bordered && pressable) {
+    return (
+      <SinkingGroup className={className} style={style} cardStyle={[{ boxShadow: material.cardShadow }, sketch.style]} {...props}>
+        {rows}
+      </SinkingGroup>
+    );
+  }
   return (
-    <ArriveView
-      className={cn(bordered && 'overflow-hidden rounded-3xl border border-border/60 bg-card', className)}
-      style={bordered ? [{ boxShadow: material.cardShadow }, sketch.style, style] : style}
-      {...props}
-    >
-      <sketch.Group>
-        {items.map((child, index) => (
-          <React.Fragment key={index}>
-            {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
-            {child}
-          </React.Fragment>
-        ))}
-      </sketch.Group>
+    <ArriveView className={cn(bordered && GROUP_CARD, className)} style={bordered ? [{ boxShadow: material.cardShadow }, sketch.style, style] : style} {...props}>
+      {rows}
+    </ArriveView>
+  );
+}
+
+/** Pop: a list card that is one thing to press. The row inside presses it, and the whole sticker sinks. */
+function SinkingGroup({ cardStyle, children, ...props }: ViewProps & { cardStyle: ViewProps['style'] }) {
+  const press = usePopPress();
+  return (
+    <ArriveView {...props}>
+      <PopSinkBox className={GROUP_CARD} style={cardStyle} press={press}>
+        <PopPressContext.Provider value={press}>{children}</PopPressContext.Provider>
+      </PopSinkBox>
     </ArriveView>
   );
 }

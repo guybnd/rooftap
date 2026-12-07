@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { POP_FACE, PopMarker, PopOnBlock, Text, haptics, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
+import { POP_FACE, PopMarker, PopOnBlock, PopPressable, Text, haptics, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
 import { VAPOR, isSkyDark, popSkyFill, popSkyName, popTipSky, hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
 import type { LucideIcon } from 'lucide-react-native';
 import { iconAndLabelForCode } from './weather-icons';
@@ -159,7 +159,8 @@ export function PopSkySticker({
   );
   const a11y = `${temp} degrees, ${label}. ${headline}`;
   return canExpand ? (
-    <Pressable
+    // The sticker sinks onto its drop while pressed (Hearth 8.2).
+    <PopPressable
       onPress={onToggle}
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
@@ -169,7 +170,7 @@ export function PopSkySticker({
       style={box}
     >
       {body}
-    </Pressable>
+    </PopPressable>
   ) : (
     <View className="gap-0.5 px-3 py-2" style={box} accessible accessibilityLabel={a11y}>
       {body}

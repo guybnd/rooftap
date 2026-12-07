@@ -113,7 +113,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   const cfg = offset > 0 ? right : offset < 0 ? left : undefined;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl">
+    // data-swiping: a Pop row sticker that was pressed comes up at once when it is pulled (Hearth 8.2).
+    <div className="relative overflow-hidden rounded-2xl" data-swiping={offset !== 0 ? '' : undefined}>
       {/* Background action layer */}
       {abs > START && cfg && (
         <div

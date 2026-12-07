@@ -320,11 +320,12 @@ export function usePopGroupFrame(): (pos: 'first' | 'middle' | 'last' | 'only') 
 export const POP_FACE = { fontFamily: 'ArchivoBlack_400Regular' } as const;
 
 /**
- * A Pop sticker: a pill outlined in ink, filled `fill`, a 3dp ring in its own
- * colour and a hard ink drop. While pressed it tilts about 4 degrees and the
- * drop shortens (still motion keeps it straight).
+ * A Pop sticker: a pill outlined in ink, filled `fill`, on a hard ink drop.
+ * `pressed` is for a sticker that cannot spring: it sits on its drop, straight
+ * (Hearth 8.2). A sticker that sinks and springs back is a `PopPressable`,
+ * which is never `pressed`.
  */
-export function popSticker(fill: string, pressed: boolean, still = false, ink: string = POP_INK): ViewStyle {
+export function popSticker(fill: string, pressed: boolean, ink: string = POP_INK): ViewStyle {
   const drop = ink === POP_INK ? 'rgba(22, 22, 22, 0.9)' : ink;
   return {
     borderWidth: SKETCH_LINE,
@@ -333,8 +334,8 @@ export function popSticker(fill: string, pressed: boolean, still = false, ink: s
     backgroundColor: fill,
     // No rim outside the outline: in the fill colour it read as a second halo
     // around the button (emulator audit, Dec 5). Outline and one hard drop.
-    boxShadow: pressed ? `1px 2px 0px 0px ${drop}` : `3px 4px 0px 0px ${drop}`,
-    transform: pressed ? (still ? [{ translateY: 2 }] : [{ translateX: 2 }, { translateY: 3 }, { rotate: '-4deg' }]) : [],
+    boxShadow: pressed ? 'none' : `3px 4px 0px 0px ${drop}`,
+    transform: pressed ? [{ translateX: 3 }, { translateY: 4 }] : [],
   };
 }
 
@@ -516,9 +517,10 @@ export function usePopGhostSticker(): ViewStyle | undefined {
 
 /**
  * Pop, Home feed row sticker (Guy's picks H and K, Dec 6): the sticker's side
- * padding and the person pill. A swipeable row inside reads it so that it
- * spans the whole sticker and slides as one piece, pill included, instead of
- * a white inner card sliding inside a coloured frame.
+ * padding and the person pill, and the sticker itself. The row inside draws
+ * it (components/pop-row-face.tsx): a row that swipes inside its sliding
+ * layer, so the sticker spans the row and slides as one piece, pill
+ * included, instead of a white inner card sliding inside a coloured frame.
  */
 export type PopRowFrame = {
   left: number;
@@ -526,11 +528,9 @@ export type PopRowFrame = {
   /** The person pill's colours: one per person the row is for. */
   band: readonly string[] | null;
   ink: string;
-  /** The sticker's outline, fill, corners and drop, for a row that takes them over. */
+  /** The sticker's outline, fill, corners and drop. */
   sticker: ViewStyle | undefined;
-  /** A swipeable row calls this on mount: the sticker then draws nothing itself. Returns the release. */
-  claim: () => () => void;
-  /** A row inside a list card (Tasks): no sticker drop, so no room is kept for one. */
+  /** A row inside a list card (Tasks): no sticker drop, so no room is kept for one and the row never sinks. */
   flat?: boolean;
 };
 export const PopRowFrameContext = React.createContext<PopRowFrame | null>(null);

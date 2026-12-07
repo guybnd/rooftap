@@ -18,13 +18,15 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ASK_HOLD_MS, askHoldZipperMs, holdChoiceAt, ROOFTAP_TILE, sectionHueSwatch, type ChatChoice } from '@homeup/core';
-import { LeadingTile, Text, cn, haptics, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
+import { LeadingTile, PopSinkBox, Text, cn, haptics, popPressDown, popPressLetGo, popPressUp, usePopPress, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
 import { RooftapChunkyMark, RooftapMark, RooftapTile } from '@/components/brand/rooftap-mark';
 
 // Pop: the app icon as a sticker: the Chunky roof on its yellow tile, ink outline, hard ink drop.
-const POP_FAB = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#161616', boxShadow: '3px 5px 0px 0px #161616' } as const;
+// The corners are spelled out here too: the drop is drawn as its own layer and takes them from the style.
+const POP_FAB = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#161616', borderRadius: 24, boxShadow: '3px 5px 0px 0px #161616' } as const;
 /** Vapor (Pop night): a pink sticker with an ink mark. */
-const POP_FAB_NIGHT = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#1A0B3A', boxShadow: '3px 5px 0px 0px #FF7FC0' } as const;
+const POP_FAB_NIGHT = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#1A0B3A', borderRadius: 24, boxShadow: '3px 5px 0px 0px #FF7FC0' } as const;
+const FAB_STICKER = 'h-12 w-12 items-center justify-center rounded-full bg-primary';
 import { SpectrumOutline } from '@/components/brand/spectrum-outline';
 import { sectionIconFor } from '@/lib/section-icons';
 
@@ -48,8 +50,16 @@ export interface CaptureFabProps {
 }
 
 export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, className }: CaptureFabProps) {
-  const { scheme, still: flat } = useThemeMaterial();
+  const material = useThemeMaterial();
+  const { scheme, still: flat } = material;
   const still = useStillMotion();
+  // Pop (Hearth 8.2): the sticker sinks onto its drop the moment it is
+  // touched (the bar does not scroll, so there is no pull to wait out) and
+  // springs back as the sheet opens. A swipe up or a hold takes it back up
+  // without the bounce.
+  const sinks = material.pop;
+  const stickerPress = usePopPress();
+  const { sink, pulled } = stickerPress;
   const hue = sectionHueSwatch('assistant', scheme);
   const lift = useSharedValue(0);
   const charge = useSharedValue(0);
@@ -124,9 +134,19 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
   const gesture = React.useMemo(() => {
     const tap = Gesture.Tap()
       .maxDuration(ASK_HOLD_MS)
+      .onBegin(() => {
+        'worklet';
+        if (sinks) popPressDown(sink, pulled);
+      })
       .onEnd((_event, success) => {
         'worklet';
         if (success) runOnJS(press)();
+      })
+      .onFinalize((_event, success) => {
+        'worklet';
+        if (!sinks) return;
+        if (success) popPressUp(sink, pulled);
+        else popPressLetGo(sink, pulled);
       });
     if (!canAsk) return tap;
     // With helpers on: hold, then slide up the list and let go on a chat.
@@ -193,7 +213,7 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
         lift.value = withSpring(0, { damping: 18, stiffness: 260 });
       });
     return Gesture.Race(swipe, fanned ? fanHold : hold, tap);
-  }, [canAsk, fanned, press, startRamp, stopRamp, holdOpen, swipeOpen, tick, showFan, moveFan, chooseFan, hideFan, charge, lift, armed]);
+  }, [canAsk, fanned, press, startRamp, stopRamp, holdOpen, swipeOpen, tick, showFan, moveFan, chooseFan, hideFan, charge, lift, armed, sinks, sink, pulled]);
 
   const fabStyle = useAnimatedStyle(() => ({
     transform: still ? [] : [{ translateY: lift.value }, { scale: 1 + 0.14 * charge.value - lift.value / 400 }],
@@ -204,7 +224,6 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
     return { opacity: 0.85 * p, transform: [{ scale: 1 + 0.45 * p }] };
   });
 
-  const material = useThemeMaterial();
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
@@ -227,10 +246,16 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
             style={[{ backgroundColor: hue.glow }, glowStyle]}
           />
         )}
-        {/* Pop: a coral sticker with an ink outline, a ring in its own colour and a hard ink drop; the white mark drops in ink too. */}
-        <View className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', !flat && !material.pop && 'shadow-lg')} style={material.pop ? (material.scheme === 'dark' ? POP_FAB_NIGHT : POP_FAB) : undefined}>
-          {material.pop ? <RooftapChunkyMark size={30} /> : <RooftapMark size={26} className="text-primary-foreground" />}
-        </View>
+        {/* Pop: the app icon as a sticker with an ink outline and a hard drop, which it sinks onto while pressed. */}
+        {material.pop ? (
+          <PopSinkBox className={FAB_STICKER} style={material.scheme === 'dark' ? POP_FAB_NIGHT : POP_FAB} press={stickerPress}>
+            <RooftapChunkyMark size={30} />
+          </PopSinkBox>
+        ) : (
+          <View className={cn(FAB_STICKER, !flat && 'shadow-lg')}>
+            <RooftapMark size={26} className="text-primary-foreground" />
+          </View>
+        )}
         {unread && (
           <View
             pointerEvents="none"

@@ -9,6 +9,7 @@ import { ChevronDown, Lock, SlidersHorizontal, UserRound, type LucideIcon } from
 import {
   BottomSheet,
   ListGroup,
+  PopPressable,
   SheetChoiceRow,
   SheetIconChip,
   SheetLabel,
@@ -106,7 +107,7 @@ export function FeedControls({
           </Pressable>
         }
         trailing={
-          <Pressable
+          <PopPressable
             onPress={() => {
               haptics.select();
               setFilterOpen(true);
@@ -114,12 +115,12 @@ export function FeedControls({
             accessibilityRole="button"
             accessibilityLabel={filtered ? 'Filters, on' : 'Filters'}
             className="h-11 w-11 items-center justify-center rounded-full bg-card/70 active:bg-card"
-            // Pop: a round sticker in the page's button tint.
-            style={material.pop ? popSticker(page.tints.buttonFill, false, true, ink) : undefined}
+            // Pop: a round sticker in the page's button tint, which sinks onto its drop while pressed.
+            style={material.pop ? popSticker(page.tints.buttonFill, false, ink) : undefined}
           >
             <SlidersHorizontal size={16} className="text-muted-foreground" color={material.pop ? ink : undefined} />
             {filtered && <View className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-background bg-primary" />}
-          </Pressable>
+          </PopPressable>
         }
       />
 

@@ -10,6 +10,7 @@ export * from './lib/toast-store';
 export * from './lib/virtual-list';
 
 export * from './primitives/use-pressable';
+export * from './primitives/pop-press';
 export * from './primitives/hold-fill-overlay';
 export * from './primitives/use-hold-fill';
 export * from './primitives/use-row-exit';
@@ -44,6 +45,7 @@ export * from './components/bottom-sheet';
 export * from './components/bottom-sheet-scroll-view';
 export * from './components/sheet';
 export * from './components/swipe-actions';
+export * from './components/pop-row-face';
 export * from './components/snooze-undercard';
 export * from './components/reorderable-list';
 export * from './components/editable-text';

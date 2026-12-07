@@ -12,9 +12,10 @@
 // tile into that same scale+bg affordance; display-only tiles (appointments/
 // costs/groceries/setup KPI strips) omit it and stay a plain View.
 import { type ComponentType, type ReactNode } from 'react';
-import { Pressable, Text, View, type PressableProps, type ViewProps } from 'react-native';
+import { Text, View, type PressableProps, type ViewProps } from 'react-native';
 import { cn } from '../lib/cn';
 import { ProgressBar } from './progress-bar';
+import { PopPressable } from '../primitives/pop-press';
 import { usePopSmallCard } from '../theme/sketch';
 import { PopOnBlock } from '../theme/pop-ink';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -86,13 +87,15 @@ export function PulseTile({ label, Icon, value, meter, tone = 'neutral', classNa
 
   if (onPress) {
     return (
-      <Pressable
+      // Pop (Hearth 8.2): the tile is a sticker that sinks onto its drop; the other themes dip it a little.
+      <PopPressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={selected !== undefined ? { selected } : undefined}
         className={cn(
-          'min-h-11 flex-col gap-1 rounded-lg bg-muted/40 px-3 py-2.5 active:scale-[0.97] active:bg-muted/60',
+          'min-h-11 flex-col gap-1 rounded-lg bg-muted/40 px-3 py-2.5 active:bg-muted/60',
+          !material.pop && 'active:scale-[0.97]',
           className,
           // The ring is drawn as a border on every lens tile so turning it on doesn't nudge the layout.
           selected !== undefined && 'border-[1.5px]',
@@ -102,7 +105,7 @@ export function PulseTile({ label, Icon, value, meter, tone = 'neutral', classNa
         {...props}
       >
         {content}
-      </Pressable>
+      </PopPressable>
     );
   }
 

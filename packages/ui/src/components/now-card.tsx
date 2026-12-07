@@ -26,6 +26,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
+import { PopSinkBox, popPressEnd, popPressRest, usePopPress } from '../primitives/pop-press';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { usePopInk, usePopPage, useSketchBox, useSketchHeading } from '../theme/sketch';
 import { SegmentMeter } from './hero-lede';
@@ -113,6 +114,12 @@ function NowCardFrame({
   // Tap raced against the page swipe: an RN Pressable inside the swipe's
   // detector lost its touches on Android, so the card could not be opened.
   const [pressing, setPressing] = React.useState(false);
+  // Pop (Hearth 8.2): the whole card sinks onto its drop instead of dimming.
+  // It sinks once the finger has rested on its top; a page swipe or a scroll
+  // that starts there never presses it, and a quick tap dips as it opens.
+  const sinks = material.pop;
+  const press = usePopPress();
+  const { sink, pulled } = press;
   const tap = React.useMemo(
     () =>
       Gesture.Tap()
@@ -120,20 +127,22 @@ function NowCardFrame({
         .maxDistance(10)
         .onBegin(() => {
           'worklet';
-          runOnJS(setPressing)(true);
+          if (sinks) popPressRest(sink, pulled);
+          else runOnJS(setPressing)(true);
         })
         .onFinalize((_e, success) => {
           'worklet';
-          runOnJS(setPressing)(false);
+          if (sinks) popPressEnd(sink, pulled, success);
+          else runOnJS(setPressing)(false);
           if (success && onPress) runOnJS(onPress)();
         }),
-    [onPress]
+    [onPress, sinks, sink, pulled]
   );
   const topGesture = headGesture ? Gesture.Race(headGesture, tap) : tap;
   const head = (
     <View
       className="gap-2"
-      style={pressing ? PRESSED : undefined}
+      style={pressing && !sinks ? PRESSED : undefined}
       accessible
       accessibilityRole="button"
       accessibilityLabel={`${eyebrow}: ${title}`}
@@ -171,11 +180,8 @@ function NowCardFrame({
       )}
     </View>
   );
-  return (
-    <View
-      className={cn('gap-3 rounded-3xl border border-border/60 bg-card p-4', className)}
-      style={[{ boxShadow: material.cardShadow }, sketch.style, strip ? STRIP_CLIP : null]}
-    >
+  const cardStyle = [{ boxShadow: material.cardShadow }, sketch.style, strip ? STRIP_CLIP : null];
+  const inside = (
       <sketch.Group>
         {strip && <PagerStrip {...strip} />}
         {/* The whole card above the slider turns the page (Guy: only the
@@ -194,10 +200,24 @@ function NowCardFrame({
         )}
         {!onComplete && footer != null && <View>{footer}</View>}
       </sketch.Group>
+  );
+  // Pop: the card is a sticker that sinks, so its drop is a layer under it
+  // and a wrapper keeps its place (a `className` from outside places the card).
+  if (sinks) {
+    return (
+      <PopSinkBox wrapperClassName={className} className={CARD} style={cardStyle} press={press}>
+        {inside}
+      </PopSinkBox>
+    );
+  }
+  return (
+    <View className={cn(CARD, className)} style={cardStyle}>
+      {inside}
     </View>
   );
 }
 
+const CARD = 'gap-3 rounded-3xl border border-border/60 bg-card p-4';
 const STRIP_CLIP = { overflow: 'hidden' } as const;
 
 /**

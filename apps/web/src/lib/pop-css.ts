@@ -12,9 +12,13 @@
 //   accent, ground and button tints.
 // - The marker strokes are SVG masks painted in the accent, a few seeded
 //   shapes picked per element by position.
+// - The springs (Hearth section 8.2) are the phone's own, as CSS transitions:
+//   a duration and a `linear()` easing each (`--pop-spring*`, `--pop-press-*`).
 import {
   POP_BLOBS,
   POP_PAGES,
+  POP_PRESS,
+  POP_SPRING,
   VAPOR,
   VAPOR_OPPOSITE,
   vaporName,
@@ -27,7 +31,9 @@ import {
   popPage,
   popTile,
   popTints,
+  springCss,
   type PopPage,
+  type PopSpring,
   type SectionHue,
 } from "@homeup/core";
 
@@ -72,10 +78,33 @@ export function popMarkerMasks(): string {
   return vars.join(";");
 }
 
+/** Pop's springs, each as `--<name>-ms` and `--<name>` (its easing). */
+const POP_SPRINGS: ReadonlyArray<readonly [string, PopSpring]> = [
+  ["--pop-spring", POP_SPRING],
+  ["--pop-press-down", POP_PRESS.down],
+  ["--pop-press-up", POP_PRESS.up],
+  ["--pop-press-go", POP_PRESS.letGo],
+];
+
+/** The spring tokens, and the same tokens at rest for a device that asks for reduced motion. */
+export function popSpringVars(): { moving: string; still: string } {
+  const moving: string[] = [];
+  const still: string[] = [];
+  for (const [name, spring] of POP_SPRINGS) {
+    const { ms, easing } = springCss(spring);
+    moving.push(`${name}-ms:${ms}ms`, `${name}:${easing}`);
+    still.push(`${name}-ms:0ms`);
+  }
+  return { moving: moving.join(";"), still: still.join(";") };
+}
+
 export function popCss(hues: readonly SectionHue[]): string {
   const rules: string[] = [];
   const both = `${DAY},${NIGHT}`;
   rules.push(`${both}{${popMarkerMasks()}}`);
+  const springs = popSpringVars();
+  rules.push(`${both}{${springs.moving}}`);
+  rules.push(`@media (prefers-reduced-motion:reduce){${both}{${springs.still}}}`);
   rules.push(`${DAY}{${pageVars(POP_PAGES.coral)}}`);
   rules.push(`${NIGHT}{${pageVars(popPage("coral", true))}}`);
   const big = [`.pop-list:has(.hue-tile[data-hue])`, `:has(*+* .hue-tile[data-hue])`, `:has(*+* [data-slot="list-item"])`, `:has(li~li)`, `:has(input:not([type="checkbox"]))`];

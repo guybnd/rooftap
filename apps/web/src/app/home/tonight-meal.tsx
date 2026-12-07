@@ -22,7 +22,8 @@ export function TonightMeal({ groupId }: { groupId: string }) {
   const router = useRouter();
   if (!tonight) return null;
   return (
-    <ListGroup>
+    // One row that is the whole card: under Pop the card sinks as one sticker (Hearth 8.2).
+    <ListGroup data-pressable="">
       <ListItem asChild className="items-center">
         <Link href={HREF} onClick={navLinkClickHandler('descend', router, HREF)}>
           <LeadingTile sectionId="recipes" Icon={sectionIconFor('recipes')} size="lg" />

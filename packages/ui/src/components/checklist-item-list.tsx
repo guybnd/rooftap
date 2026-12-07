@@ -41,6 +41,7 @@ import { SwipeActions, type SwipeConfig } from './swipe-actions';
 import { ScratchOff } from './scratch-off';
 import { DoneStamp } from './done-stamp';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import { PopPressable } from '../primitives/pop-press';
 import { popSticker, usePopInk, usePopPage, useSearchPill } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 
@@ -65,7 +66,7 @@ function usePopCheckbox(): ((done: boolean) => object) | undefined {
     return (done: boolean) => {
       // A little sticker: outlined box with a hard drop; ticked, it is
       // pressed in (no drop, moved onto it) and lime.
-      const sticker = popSticker(done ? POP_TICKED : open, false, true, ink);
+      const sticker = popSticker(done ? POP_TICKED : open, false, ink);
       return {
         ...sticker,
         ...POP_CHECK_BOX,
@@ -189,19 +190,19 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
           />
         )}
         {addPop ? (
-          <Pressable
+          <PopPressable
             onPress={() => addItem()}
             disabled={!newLabel.trim() || !!duplicate}
             accessibilityRole="button"
             accessibilityLabel="Add item"
             hitSlop={6}
             style={[
-              popSticker(addPage.night ? VAPOR.cyan : addPage.tints.buttonFill, false, true, addInk),
+              popSticker(addPage.night ? VAPOR.cyan : addPage.tints.buttonFill, false, addInk),
               { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: !newLabel.trim() || duplicate ? 0.6 : 1 },
             ]}
           >
             <Plus size={18} strokeWidth={3} color={addInk} />
-          </Pressable>
+          </PopPressable>
         ) : (
           <Button size="sm" onPress={() => addItem()} disabled={!newLabel.trim() || !!duplicate}>
             <Plus size={14} className="text-primary-foreground" />

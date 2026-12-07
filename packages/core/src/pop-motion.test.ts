@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { POP_PRESS, POP_SPRING, popSpring, springAt, springCss, springOvershoot, springPhysics, springSettleSeconds } from './pop-motion';
+
+/** A spring stepped by hand (unit mass), to check the closed form against the physics the phone runs. */
+function stepped(stiffness: number, damping: number, seconds: number): number {
+  let x = 0;
+  let v = 0;
+  const h = 1 / 20000;
+  for (let t = 0; t < seconds; t += h) {
+    v += (-stiffness * (x - 1) - damping * v) * h;
+    x += v * h;
+  }
+  return x;
+}
+
+describe('Pop spring', () => {
+  it('is Punchy: about 6% past its mark, between Snappy and Bouncy', () => {
+    expect(POP_SPRING).toEqual({ response: 0.36, damping: 0.66 });
+    const snappy = springOvershoot({ response: 0.4, damping: 0.8 });
+    const bouncy = springOvershoot({ response: 0.46, damping: 0.55 });
+    expect(springOvershoot(POP_SPRING)).toBeGreaterThan(snappy);
+    expect(springOvershoot(POP_SPRING)).toBeLessThan(bouncy);
+    expect(springOvershoot(POP_SPRING)).toBeCloseTo(0.063, 2);
+  });
+
+  it('swings past its mark once and is back within a fifth of a percent', () => {
+    let peak = 0;
+    let dipAfterPeak = 1;
+    for (let t = 0; t <= 2; t += 0.001) {
+      const x = springAt(POP_SPRING, t);
+      if (x > peak) peak = x;
+      else if (peak > 1) dipAfterPeak = Math.min(dipAfterPeak, x);
+    }
+    expect(peak - 1).toBeCloseTo(springOvershoot(POP_SPRING), 3);
+    // The swing back stops well short of 1% under the mark: one swing, not a wobble.
+    expect(1 - dipAfterPeak).toBeLessThan(0.006);
+  });
+
+  it('matches the mass, stiffness and damping it hands the phone', () => {
+    for (const spring of [POP_SPRING, POP_PRESS.down, POP_PRESS.up, POP_PRESS.letGo, POP_PRESS.tap.up]) {
+      const { mass, stiffness, damping } = springPhysics(spring);
+      expect(mass).toBe(1);
+      for (const t of [0.02, 0.05, 0.1, 0.2, 0.4]) {
+        expect(springAt(spring, t)).toBeCloseTo(stepped(stiffness, damping, t), 2);
+      }
+    }
+  });
+
+  it('starts at rest and ends on its mark', () => {
+    expect(springAt(POP_SPRING, 0)).toBe(0);
+    expect(springAt(POP_SPRING, -1)).toBe(0);
+    expect(springAt(POP_SPRING, 5)).toBeCloseTo(1, 6);
+    expect(springAt({ response: 0.3, damping: 1.4 }, 5)).toBeCloseTo(1, 6);
+  });
+
+  it('scales its response and keeps or swaps its damping', () => {
+    expect(popSpring(0.5)).toEqual({ response: 0.18, damping: 0.66 });
+    expect(popSpring(1, 1)).toEqual({ response: 0.36, damping: 1 });
+  });
+
+  it('is at rest in about half a second', () => {
+    const seconds = springSettleSeconds(POP_SPRING);
+    expect(seconds).toBeGreaterThan(0.4);
+    expect(seconds).toBeLessThan(0.6);
+    expect(Math.abs(springAt(POP_SPRING, seconds) - 1)).toBeLessThanOrEqual(0.002);
+  });
+
+  it('writes itself as a CSS linear() easing with the overshoot in it', () => {
+    const { ms, easing } = springCss(POP_SPRING);
+    expect(ms).toBe(Math.round(springSettleSeconds(POP_SPRING) * 1000));
+    expect(easing.startsWith('linear(0, ')).toBe(true);
+    expect(easing.endsWith(', 1)')).toBe(true);
+    const stops = easing.slice(7, -1).split(', ').map(Number);
+    expect(stops).toHaveLength(25);
+    expect(Math.max(...stops)).toBeGreaterThan(1.04);
+    expect(stops.every((s) => Number.isFinite(s))).toBe(true);
+  });
+});
+
+describe('Pop press', () => {
+  it('sinks without a bounce and springs back with one', () => {
+    expect(springOvershoot(POP_PRESS.down)).toBe(0);
+    expect(springOvershoot(POP_PRESS.letGo)).toBe(0);
+    expect(springOvershoot(POP_PRESS.up)).toBeGreaterThan(0.1);
+    expect(springOvershoot(POP_PRESS.tap.up)).toBeGreaterThan(0.1);
+  });
+
+  it('is nearly flat by the time a quick tap lets it go', () => {
+    expect(springAt(POP_PRESS.down, POP_PRESS.minMs / 1000)).toBeGreaterThan(0.95);
+  });
+
+  it('waits the tap timeout before it sinks, and a pulled sticker lets go faster than it sank', () => {
+    expect(POP_PRESS.restMs).toBe(100);
+    expect(POP_PRESS.slopPx).toBe(4);
+    expect(POP_PRESS.letGo.response).toBeLessThan(POP_PRESS.down.response);
+  });
+});

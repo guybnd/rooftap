@@ -131,18 +131,24 @@ function useRowExit(onComplete: () => void, onSnoozed: (dur: SnoozeDuration) => 
   // Snooze. Both read off the Phase-1 motion tokens; grid-template-rows is the
   // one non-transform/opacity property in the system, a deliberate exception
   // since collapsing a slot's height is the only way siblings visibly "breathe up".
+  const leaving = phase === 'collapsing' || phase === 'snoozing';
   const exitStyle: React.CSSProperties = {
     display: 'grid',
     // minmax(0, 1fr): a grid item's min width is its content, so without this a
     // long title pushes the row wider than its card and clips the trailing slot.
     gridTemplateColumns: 'minmax(0, 1fr)',
     gridTemplateRows: phase === 'collapsing' ? '0fr' : '1fr',
-    transform: phase === 'snoozing' ? 'translateX(-100%)' : 'translateX(0)',
-    opacity: phase === 'collapsing' || phase === 'snoozing' ? 0 : 1,
     overflow: 'hidden',
-    transitionProperty: 'grid-template-rows, transform, opacity',
-    transitionDuration: 'var(--motion-settle)',
-    transitionTimingFunction: phase === 'snoozing' ? 'var(--motion-ease-in)' : 'var(--motion-ease-out)',
+    // Only a row that is leaving carries a transform and a transition of its
+    // own. At rest the theme is free to move the row: under Pop a press sinks
+    // a row sticker (Hearth §8.2), and an inline transform would pin it.
+    ...(leaving && {
+      transform: phase === 'snoozing' ? 'translateX(-100%)' : undefined,
+      opacity: 0,
+      transitionProperty: 'grid-template-rows, transform, opacity',
+      transitionDuration: 'var(--motion-settle)',
+      transitionTimingFunction: phase === 'snoozing' ? 'var(--motion-ease-in)' : 'var(--motion-ease-out)',
+    }),
   };
 
   return { phase, pendingDone: phase === 'done-settling' || phase === 'collapsing', startComplete, cancelComplete, startSnooze, exitStyle };

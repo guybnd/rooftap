@@ -138,6 +138,7 @@ function NowCardFrame({
             type="button"
             onClick={onToggleExpanded}
             aria-expanded={expanded}
+            data-press=""
             className="flex items-center gap-3 rounded-xl text-left transition-opacity hover:opacity-90"
           >
             {head}
@@ -150,7 +151,7 @@ function NowCardFrame({
             />
           </button>
         ) : onOpen ? (
-          <button type="button" onClick={onOpen} className="flex items-center gap-3 rounded-xl text-left transition-opacity hover:opacity-90">
+          <button type="button" onClick={onOpen} data-press="" className="flex items-center gap-3 rounded-xl text-left transition-opacity hover:opacity-90">
             {head}
           </button>
         ) : (

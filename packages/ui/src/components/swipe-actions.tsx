@@ -14,7 +14,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
-import { PopRowBand, PopRowFrameContext, usePopBoxFill, usePopInk, usePopRowFrame } from '../theme/sketch';
+import { popPressLetGo, usePopPress } from '../primitives/pop-press';
+import { usePopBoxFill, usePopInk, usePopRowFrame } from '../theme/sketch';
+import { PopRowFace } from './pop-row-face';
 
 const POP_SWIPE_GO = '#8EF0B4';
 const POP_SWIPE_STOP = '#FF7FC0';
@@ -59,9 +61,20 @@ const TRIGGER = 72; // px past which the action fires on release
 const MAX = 200; // px clamp
 const LONG_PRESS_SLOP_PX = 10; // matches Gesture.LongPress's own default maxDistance
 
-// A Home row sticker's drop (3x4) needs room inside the clipping root.
-const FRAME_ROOM = { paddingRight: 3, paddingBottom: 4, marginRight: -3, marginBottom: -4, borderRadius: 0 } as const;
-const FRAME_UNDERLAY = { right: 3, bottom: 4 } as const;
+// A Home row sticker's drop (3x4) needs room inside the clipping root, and
+// so does the pixel the sticker springs back past its place by (Hearth 8.2).
+const FRAME_ROOM = {
+  paddingLeft: 1,
+  paddingTop: 1,
+  paddingRight: 3,
+  paddingBottom: 4,
+  marginLeft: -1,
+  marginTop: -1,
+  marginRight: -3,
+  marginBottom: -4,
+  borderRadius: 0,
+} as const;
+const FRAME_UNDERLAY = { left: 1, top: 1, right: 3, bottom: 4 } as const;
 
 export function SwipeActions({
   children,
@@ -89,10 +102,22 @@ export function SwipeActions({
   const fireHoldStart = React.useCallback(() => onHoldStart?.(), [onHoldStart]);
   const fireHoldEnd = React.useCallback(() => onHoldEnd?.(), [onHoldEnd]);
 
+  // In a Home row sticker the row spans the whole sticker and carries its pill.
+  const frame = usePopRowFrame();
+  // The sticker's press (Hearth 8.2): the row inside sinks it once the finger
+  // rests. A pull takes it back up at once, with no bounce (Guy's rule: a
+  // swipe never presses the sticker, it just comes away).
+  const press = usePopPress();
+  const { sink, pulled } = press;
+
   const pan = Gesture.Pan()
     .enabled(!disabled)
     .activeOffsetX([-8, 8])
     .failOffsetY([-16, 16])
+    .onStart(() => {
+      'worklet';
+      popPressLetGo(sink, pulled);
+    })
     .onUpdate((event) => {
       'worklet';
       const next = event.translationX > 0 ? (onSwipeRight ? event.translationX : 0) : onSwipeLeft ? event.translationX : 0;
@@ -159,12 +184,6 @@ export function SwipeActions({
   // row is otherwise see-through and the action showed under its icon), and
   // the underlay is an outlined sticker block.
   const boxFill = usePopBoxFill();
-  // In a Home row sticker the row spans the whole sticker and carries its pill.
-  const frame = usePopRowFrame();
-  // The row takes the sticker's outline, fill and drop, so the whole sticker
-  // slides off a mint block of the same size.
-  const claim = frame?.claim;
-  React.useLayoutEffect(() => (claim ? claim() : undefined), [claim]);
   const popInk = usePopInk();
   const iconTone = entry && React.isValidElement(entry.cfg.icon)
     ? (entry.cfg.icon.props as { className?: string }).className
@@ -221,13 +240,12 @@ export function SwipeActions({
       <GestureDetector gesture={composedGesture}>
         {frame ? (
           // A Home row sticker: the sliding layer carries the sticker itself
-          // (outline, fill, corners, drop) on a plain View inside it.
+          // (outline, fill, corners, drop, pill), so the whole sticker slides
+          // off a mint block of the same size.
           <Animated.View style={cardStyle}>
-            <View style={[frame.sticker, { paddingLeft: frame.left, paddingRight: frame.right }]}>
-              {frame.band ? <PopRowBand band={frame.band} ink={frame.ink} /> : null}
-              {/* Rows nested inside this one (checklist items) are plain again. */}
-              <PopRowFrameContext.Provider value={null}>{children}</PopRowFrameContext.Provider>
-            </View>
+            <PopRowFace frame={frame} press={press}>
+              {children}
+            </PopRowFace>
           </Animated.View>
         ) : (
           <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>{children}</Animated.View>

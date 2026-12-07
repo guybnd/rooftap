@@ -199,6 +199,29 @@ Zero haptics fire on any pure navigation; haptics mark state changes, not travel
 
 Scroll restoration on Back is the App Router's own default behavior. Currently wired: section tab switches (`app-sidebar.tsx`), the recipes list <-> recipe detail pair, the checklists list <-> checklist detail pair, and the groceries -> recipe portal jump.
 
+### 8.2 Pop motion (Guy, 2026-12-07)
+
+Pop's stickers move on springs, not on the duration tokens of section 8. Guy picked the moves on live demos over four rounds and asked for a feel "between snappy and bouncy" with "a punch". The numbers live once in core `pop-motion.ts` and both apps read them: the phone as Reanimated springs (`springPhysics`), web as CSS transitions (`springCss`, through `lib/pop-css.ts`). The other themes keep the tokens of section 8.
+
+| Spring | Response, damping | Web token | Use |
+|---|---|---|---|
+| Punchy (`POP_SPRING`) | 0.36s, 0.66 | `--pop-spring` | Pop's own spring: about 6% past its mark, back in one swing |
+| press down | 0.115s, 1 | `--pop-press-down` | a sticker sinking: quick, no bounce |
+| press up | 0.223s, 0.5 | `--pop-press-up` | a sticker let go: up past its rest, then it settles |
+| let go | 0.072s, 1 | `--pop-press-go` | a pressed sticker that is pulled away: up at once, no bounce |
+
+Response is the time one swing would take with no damping. Damping is the damping ratio: 1 lands without passing its mark. A move scales Punchy with `popSpring(scale, damping)`, it does not invent a spring. Each web token is a pair: `--<name>-ms` and `--<name>`, a `linear()` easing that traces the spring. Reduced motion: every spring jumps to its end (Reanimated's own setting on the phone, 0ms tokens on web).
+
+**The press.** A sticker with a hard drop sinks straight onto it and springs back up. It moves by its own drop (3px by 4px for a sticker, 5px by 6px for a card) and the drop stays where it was, so a fully pressed face covers it. It never tilts. A sticker with no drop (an unpicked filter, a ghost button) has nothing to sink onto and keeps its small dip. No haptic: a press is a touch, not a state change (section 9).
+
+**Only a real press sinks it (Guy, 2026-12-07: "if I come to swipe on a sticker, it shouldn't press down unless I'm actually doing a press").** In a page that scrolls, a sticker sinks once the finger has rested on it for 100ms (`POP_PRESS.restMs`). A finger that is already moving (a scroll, a row pull, a flick of the big card) never presses it. A tap too quick to press dips as the finger leaves. A sticker that was pressed and is then pulled away comes up on the let-go spring. The roof button and the tab bar are not in a scroller, so they sink at once. A mouse press is always a press, so with a mouse web sinks at once.
+
+What sinks: sticker buttons, Home's row stickers, the big card by its head, a card that is one row (Tonight), the weather sticker, the Home filter button, a pulse tile that opens something, the checklist add button and the roof button. A control inside a row (its tick, a chip) is pressed on its own and leaves the row up.
+
+Phone: `PopPressable` (a `Pressable` whose sticker sinks) and `PopSinkBox` (a box that sinks for a press from inside it or from a gesture), in `packages/ui/src/primitives/pop-press.tsx`. `ListGroup pressable` sinks a card that is one row, and `PopStickerRow` a Home row. Android cannot animate a hard shadow (an animated `boxShadow` blurs by at least 1px) and does not composite a fading group, so the drop is its own layer: a see-through box that carries the sticker's real, static `boxShadow`, under a face that moves by transforms only. At rest a sticker is drawn exactly as a plain one. A new sticker uses these, never a pressed style of its own, and keeps its corner radii in the style, where the layers read them. A press driven by a gesture calls the worklets (`popPressRest`, `popPressDown`, `popPressEnd`, `popPressLetGo`).
+
+Web: the press rules in the Pop block of `globals.css`. A touch browser shows `:active` only once the finger rests and drops it when a scroll starts, which gives the rule above with no script. The drop shrinks on a `box-shadow` transition, the one exception to "transform and opacity only", since a shadow this small is cheap to paint. A sticker with a drop in its own colour wears `.pop-press` and sets `--press-drop`. A swiped row carries `data-swiping`, so its sticker comes up on the let-go spring.
+
 ## 9. Haptics (HA)
 
 One principle: **haptics mark state changes, never touches.** One shared module per platform (`apps/web/src/lib/haptics.ts`, `packages/ui/src/lib/haptics.ts` with its `.native.ts` twin); the vocabulary (names, web patterns, effect steps) lives in core `tokens.ts`. Never call `expo-haptics` or `navigator.vibrate` directly.
@@ -295,14 +318,14 @@ This theme breaks several rules on purpose. The sign-off covers each break:
 - **Four colours per page (extends section 3).** Each page has its section hue as the page colour, one opposite accent, and a cool ground tint and button tint (core `POP_PAGES`, `popPage()`). The accent fills only the picked filter, the main button and the marker strokes. Home, Tasks, Groceries and Costs are Guy's picks. The other hues follow the same rule.
 - **Cards wear their tile's colour (extends H2).** A small card with one tile is filled in that tile's colour, with a halftone fade in one corner and a shadow in a deep shade of the hue. A list, or a card that mixes sections, is white with a shadow in the page colour.
 - **Blob tiles.** An organic blob per hue, a pale fill, a 2px ink outline and a small ink drop. Straight, never tilted.
-- **Stickers.** Buttons, filters, chips and round icon buttons are pills tinted in the page's button colour, never white. They sit straight and tilt about 4 degrees only while pressed. Reduced motion keeps them straight.
+- **Stickers.** Buttons, filters, chips and round icon buttons are pills tinted in the page's button colour, never white. They sit straight. A press sinks one onto its hard drop and it springs back up (section 8.2). It never tilts: the first build tilted a pressed sticker about 4 degrees, and Guy picked the straight sink on 2026-12-07.
 - **Lettering (T1 deviation).** Archivo Black for the Hero number, headings and the small uppercase labels. Row titles at weight 650. Body text keeps Geist.
 - **Marker strokes.** Two or three crisp strokes, seeded per spot (core `popMarker()`), behind the Hero number (accent), section labels and Costs card titles (pale accent) and the picked bottom-bar tab (page colour). A stroke is bigger than its text and never leaks out of its card. In the bottom bar the lines pen in one at a time, left, right, left, 130ms each with a 95ms stagger.
 - **Bars and charts.** 10px bars with an ink outline, a flat accent fill and hatching for the rest. The Costs budget bar is 22px with a hard shadow. Chart columns are outlined, months to come are hatched, and this month has an accent cap.
 
 **No browns (Guy, 2026-12-05: "no ugly browns anywhere that reads old like a smoked in old house").** A deep shade of orange, gold or coral reads brown, so warm cards get a bright shadow, gold fills turn lemon, and glyphs on warm tiles are ink. The warning colour is bold ink text, with clean yellow `#FFE566` chips and `#FFCC00` dots. Check each new screen with the brown scanner (`/design/neo-brutalist/brown.js` in the project files).
 
-Web: the `[data-theme="pop-day"]` block in `globals.css`, plus the per-hue and per-page values from `lib/pop-css.ts`. Phone: `packages/ui/src/theme/sketch.tsx` (`usePopPage`, `popSticker`, Pop branches of `useSketchBox`, `useSketchSmall` and `useSketchControl`), `PopMarker`, `LeadingTile`, `SegmentedControl`, `Button`, `HeroLede`, the tab bar and the ground in `TabGround`.
+Web: the `[data-theme="pop-day"]` block in `globals.css`, plus the per-hue and per-page values and the spring tokens from `lib/pop-css.ts`. Phone: `packages/ui/src/theme/sketch.tsx` (`usePopPage`, `popSticker`, Pop branches of `useSketchBox`, `useSketchSmall` and `useSketchControl`), `PopMarker`, `LeadingTile`, `SegmentedControl`, `Button`, `HeroLede`, the tab bar and the ground in `TabGround`. How Pop moves: section 8.2.
 
 
 **Vapor, Pop's night** (`pop-night`, Guy picked it on 2026-12-05 after seven rounds). It keeps the day's shapes: solid blocks, thick outlines, hard shadows, sticker buttons and marker strokes.

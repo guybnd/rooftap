@@ -16,7 +16,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, Receipt, Wallet } from 'lucide-react-native';
-import { Card, ProgressBar, Text, popSticker, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { Card, PopPressable, ProgressBar, Text, popSticker, usePopPage, useThemeMaterial } from '@homeup/ui';
 import { VAPOR } from '@homeup/core';
 import {
   SPACE_COLLAPSED_ROWS,
@@ -76,7 +76,7 @@ export function BudgetSpace({
   const addCostPage = usePopPage();
   const addCostInk = addCostPage.night ? VAPOR.ink : '#161616';
   const addCostPop = addCostMaterial.pop
-    ? popSticker(addCostPage.night ? VAPOR.cyan : addCostPage.tints.buttonFill, false, true, addCostInk)
+    ? popSticker(addCostPage.night ? VAPOR.cyan : addCostPage.tints.buttonFill, false, addCostInk)
     : undefined;
   const month = useCurrentCostMonth(costItems);
   const lens = buildBudgetLens(costItems, budgetCents, now, useMonthTotals(costItems));
@@ -153,7 +153,7 @@ export function BudgetSpace({
               onOpenCategory={openCosts}
             />
           </View>
-          <Pressable
+          <PopPressable
             onPress={() => setModalOpen(true)}
             accessibilityRole="button"
             accessibilityLabel="Add cost"
@@ -163,7 +163,7 @@ export function BudgetSpace({
           >
             <Plus size={14} className="text-foreground" color={addCostPop ? addCostInk : undefined} />
             <Text className="text-xs font-medium text-foreground" style={addCostPop ? { color: addCostInk, fontWeight: '700' } : undefined}>Add cost</Text>
-          </Pressable>
+          </PopPressable>
         </View>
       </Card>
 
