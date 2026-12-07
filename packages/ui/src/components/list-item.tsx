@@ -23,6 +23,8 @@ import { shouldWrapTitleChildren } from '../lib/list-item-title';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { useSketchBox } from '../theme/sketch';
+// Ui Text paints ink on a Pop bright block (pop-ink.tsx); RN Text does not.
+import { Text as UiText } from './text';
 import { Pill } from './pill';
 import { ArriveView } from './arrive';
 
@@ -165,7 +167,7 @@ function ListItemMeta({ className, children, ...props }: ViewProps) {
         const needsDot = index > 0 && !isChip && !isChipChild(items[index - 1]);
         return (
           <React.Fragment key={index}>
-            {needsDot && <Text className="text-caption text-muted-foreground">·</Text>}
+            {needsDot && <UiText className="text-caption text-muted-foreground">·</UiText>}
             {/* HOUP-253: non-chip children get a shrinkable min-w-0 wrapper
                 so a long unbroken caption wraps within the row instead of
                 forcing row width (RN Views/Text default to flexShrink 0).
@@ -178,7 +180,7 @@ function ListItemMeta({ className, children, ...props }: ViewProps) {
               child
             ) : (
               <View className="min-w-0 shrink">
-                {isTextChild(child) ? <Text className="text-caption text-muted-foreground">{child}</Text> : child}
+                {isTextChild(child) ? <UiText className="text-caption text-muted-foreground">{child}</UiText> : child}
               </View>
             )}
           </React.Fragment>
