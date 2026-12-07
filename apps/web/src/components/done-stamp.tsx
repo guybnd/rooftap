@@ -4,17 +4,37 @@
 // globals.css), with one firm haptic on impact. Rows render it only while
 // the item is held, so the Completed list stays calm. Timings: core
 // DONE_STAMP. Phone twin: packages/ui done-stamp.tsx.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { DONE_STAMP } from '@homeup/core';
 import { commit } from '@/lib/haptics';
+import { prefersReducedMotion } from '@/components/ui/slide-to-complete';
 
-export function DoneStamp() {
+export interface DoneStampProps {
+  /** The big stamp that lands on Home's card (Hearth 8.2), not the small one on a row. */
+  big?: boolean;
+  /** Wait this long before it drops. */
+  delayMs?: number;
+  /** Called as it lands, with the haptic. */
+  onHit?: () => void;
+}
+
+export function DoneStamp({ big, delayMs = DONE_STAMP.delayMs, onHit }: DoneStampProps = {}) {
+  const hitRef = useRef(onHit);
+  hitRef.current = onHit;
   useEffect(() => {
-    const hit = setTimeout(commit, DONE_STAMP.delayMs + DONE_STAMP.slamMs * DONE_STAMP.hitAt);
+    const land = () => {
+      commit();
+      hitRef.current?.();
+    };
+    if (prefersReducedMotion()) {
+      land();
+      return;
+    }
+    const hit = setTimeout(land, delayMs + DONE_STAMP.slamMs * DONE_STAMP.hitAt);
     return () => clearTimeout(hit);
-  }, []);
+  }, [delayMs]);
   return (
-    <span className="done-stamp" aria-hidden>
+    <span className={big ? 'done-stamp is-big' : 'done-stamp'} style={delayMs === DONE_STAMP.delayMs ? undefined : { animationDelay: `${delayMs}ms` }} aria-hidden>
       Done
     </span>
   );

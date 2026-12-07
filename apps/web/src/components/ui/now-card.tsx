@@ -23,8 +23,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { MOTION_DURATIONS_MS, MOTION_EASE, nowQueueIndex } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, isPopTheme, nowQueueIndex } from "@homeup/core";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/components/theme-provider";
+import { NowCardStack } from "./now-card-stack";
 import { SegmentMeter } from "./hero-lede";
 import { LeadingTile } from "./leading-tile";
 import { prefersReducedMotion, SlideToComplete } from "./slide-to-complete";
@@ -70,7 +72,7 @@ export function NowCard(props: NowCardProps) {
   return <NowCardFrame {...props} expanded={expanded} onToggleExpanded={() => setExpanded((open) => !open)} />;
 }
 
-function NowCardFrame({
+export function NowCardFrame({
   sectionId,
   Icon,
   eyebrow,
@@ -88,6 +90,7 @@ function NowCardFrame({
   hidden,
   expanded = false,
   onToggleExpanded,
+  deck,
 }: NowCardProps & {
   /** The pager's swipe handlers, on the card's top only (never the slide track). */
   headProps?: HTMLAttributes<HTMLDivElement>;
@@ -96,6 +99,8 @@ function NowCardFrame({
   /** Whether the body shows; only a card with a body opens. */
   expanded?: boolean;
   onToggleExpanded?: () => void;
+  /** How the Pop stack (now-card-stack.tsx) draws this card. */
+  deck?: NowCardDeckSlot;
 }) {
   const opensInPlace = body != null && !!onToggleExpanded;
   // Desktop (Hearth §13.7): finishing is a round check beside the title, the
@@ -128,9 +133,15 @@ function NowCardFrame({
     <section
       aria-label="Up next"
       inert={hidden || undefined}
-      className={cn("pop-main flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] md:p-5", className)}
+      data-deck={deck ? "" : undefined}
+      className={cn(
+        "pop-main flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] md:p-5",
+        deck?.fill && "absolute inset-0 overflow-hidden",
+        className
+      )}
+      style={deck?.shadow ? { boxShadow: deck.shadow === "none" ? "none" : deck.shadow } : undefined}
     >
-      <div {...headProps} className={cn("flex flex-col gap-2", headProps?.className)}>
+      <div {...headProps} className={cn("flex flex-col gap-2", headProps?.className, deck?.hideContent && "invisible")}>
         <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
         {opensInPlace ? (
@@ -169,13 +180,23 @@ function NowCardFrame({
           </div>
         )}
       </div>
-      {opensInPlace && expanded && <div>{body}</div>}
+      {opensInPlace && expanded && <div className={cn(deck?.hideContent && "invisible")}>{body}</div>}
       {/* mt-auto: in the pager every card is as tall as the tallest, and the
           track stays at the bottom edge where the thumb expects it. */}
-      {onComplete && finishAs !== "button" && <SlideToComplete onComplete={onComplete} className="mt-auto md:max-w-md" />}
-      {!onComplete && footer != null && <div className="mt-auto">{footer}</div>}
+      {onComplete && finishAs !== "button" && <SlideToComplete onComplete={onComplete} className={cn("mt-auto md:max-w-md", deck?.hideContent && "invisible")} />}
+      {!onComplete && footer != null && <div className={cn("mt-auto", deck?.hideContent && "invisible")}>{footer}</div>}
     </section>
   );
+}
+
+/** How the Pop stack draws a card: in the box the stack gives it, with the stack's own drop. */
+export interface NowCardDeckSlot {
+  /** The card fills the stack's box (a card under the top one). */
+  fill?: boolean;
+  /** A card that only shows its edge hides what is inside it. */
+  hideContent?: boolean;
+  /** The card's drop, or "none" where the stack stands in its place. */
+  shadow?: string;
 }
 
 export interface NowCardPagerItem extends Omit<NowCardProps, "className"> {
@@ -202,7 +223,40 @@ const ARRIVE_FALLBACK_MS = 400;
 
 type Swipe = { pointerId: number; x: number; y: number; t: number; dragging: boolean };
 
-export function NowCardPager({
+/** Home's big card: a stack of stickers under Pop, a strip of pages elsewhere. */
+export function NowCardPager(props: NowCardPagerProps) {
+  const { theme } = useTheme();
+  // Under Pop the big card is a stack, on every width. A mouse drags it the
+  // way a finger does, and the arrows below step through it. Desktop finishes
+  // with a tick beside the title instead of the slide track, and the tick
+  // starts the same stamp.
+  if (isPopTheme(theme)) {
+    return (
+      <NowCardStack
+        items={props.items}
+        className={props.className}
+        finishAs={props.finishAs}
+        night={theme === "pop-night"}
+      />
+    );
+  }
+  return <NowCardStrip {...props} />;
+}
+
+export interface NowCardPagerProps {
+  items: NowCardPagerItem[];
+  className?: string;
+  finishAs?: NowCardProps["finishAs"];
+  /**
+   * The strip takes the height of the card on show, not the tallest card in
+   * the queue, so a one-line card has no empty block under it (desktop Home's
+   * Today band). Off, every card keeps the tallest height and nothing below
+   * moves as you page. On by default (audit pick nowgap A).
+   */
+  fitActive?: boolean;
+}
+
+function NowCardStrip({
   items,
   className,
   finishAs,
@@ -468,7 +522,7 @@ export function NowCardPager({
 }
 
 /** A quiet chevron: small to the eye, a full 44px to the finger (M2). */
-function PagerButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
+export function PagerButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

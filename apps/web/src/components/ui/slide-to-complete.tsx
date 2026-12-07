@@ -15,7 +15,8 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { MOTION_DURATIONS_MS, MOTION_EASE, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, isPopTheme } from "@homeup/core";
+import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 import { pop, zipper } from "@/lib/haptics";
 import { prefersStillMotion } from "@/lib/still-motion";
@@ -54,6 +55,8 @@ export function SlideToComplete({
   const [dragging, setDragging] = useState(false);
   const [finished, setFinished] = useState(false);
   const [burstAt, setBurstAt] = useState<number | null>(null);
+  const { theme } = useTheme();
+  const popTheme = isPopTheme(theme);
 
   // The thumb lands over base (its own transition), then the check pops and
   // the burst leaves it.
@@ -110,7 +113,9 @@ export function SlideToComplete({
     setFinished(true);
     setOffset(max);
     pop();
-    if (!prefersReducedMotion()) setBurstAt(INSET + max + THUMB / 2);
+    // Under Pop the card takes a Done stamp of its own, so the thumb's ring
+    // and sparks would be a second celebration on top of it.
+    if (!prefersReducedMotion() && !popTheme) setBurstAt(INSET + max + THUMB / 2);
     onComplete();
   };
 

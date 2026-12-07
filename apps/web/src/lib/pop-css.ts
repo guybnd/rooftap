@@ -19,6 +19,7 @@ import {
   POP_PAGES,
   POP_PRESS,
   POP_SPRING,
+  POP_STACK,
   VAPOR,
   VAPOR_OPPOSITE,
   vaporName,
@@ -84,6 +85,8 @@ const POP_SPRINGS: ReadonlyArray<readonly [string, PopSpring]> = [
   ["--pop-press-down", POP_PRESS.down],
   ["--pop-press-up", POP_PRESS.up],
   ["--pop-press-go", POP_PRESS.letGo],
+  ["--pop-stack-step", POP_STACK.step],
+  ["--pop-stack-land", POP_STACK.land],
 ];
 
 /** The spring tokens, and the same tokens at rest for a device that asks for reduced motion. */

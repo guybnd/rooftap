@@ -2855,6 +2855,12 @@ html:not([data-layout="classic"]) .desk-classic {
   box-shadow: 3px 3px 0 #161616; font-family: var(--font-pop), var(--font-sans); font-weight: 400;
 }
 [data-theme="pop-night"] .done-stamp { background: #F7ED6C; color: #1A0B3A; border-color: #1A0B3A; box-shadow: 3px 3px 0 #0d0020; }
+/* The big stamp, on Home's card as it is finished (Hearth 8.2). */
+[data-theme^="pop-"] .done-stamp.is-big {
+  height: 58px; padding: 0 17px; margin-left: 0; border-width: 3px; border-radius: 13px;
+  box-shadow: 4px 5px 0 #161616; font-size: 32px; letter-spacing: -0.9px;
+}
+[data-theme="pop-night"] .done-stamp.is-big { box-shadow: 4px 5px 0 #0d0020; }
 @keyframes done-stamp {
   0% { opacity: 0; transform: rotate(-14deg) scale(2.3); }
   65% { opacity: 1; transform: rotate(-8deg) scale(.86); }

@@ -36,8 +36,11 @@ describe("Pop spring tokens", () => {
   });
 
   it("is instant under reduced motion", () => {
-    expect(still.split(";").sort()).toEqual(
-      ["--pop-press-down-ms:0ms", "--pop-press-go-ms:0ms", "--pop-press-up-ms:0ms", "--pop-spring-ms:0ms"].sort()
+    const tokens = still.split(";");
+    // Every spring is still, the press ones among them (more springs join this list as moves are built).
+    expect(tokens.every((token) => /^--pop-[a-z-]+-ms:0ms$/.test(token))).toBe(true);
+    expect(tokens).toEqual(
+      expect.arrayContaining(["--pop-press-down-ms:0ms", "--pop-press-go-ms:0ms", "--pop-press-up-ms:0ms", "--pop-spring-ms:0ms"])
     );
     const css = popCss([]);
     expect(css).toContain(`[data-theme="pop-day"],[data-theme="pop-night"]{${moving}}`);
