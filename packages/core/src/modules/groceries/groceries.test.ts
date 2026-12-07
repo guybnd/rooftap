@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROCERY_UNDO_LABELS, parseGroceryShow, formatEntryQuantity, groceryAislesMatching, grocerySearchAddOptions, isReAddDismissed, parseGroceryEntry, recentGroceryPicks, sortGroceriesFlat, suggestReAdd, unitQtyMax, unitQtyStep } from './groceries';
+import { GROCERY_UNDO_LABELS, parseGroceryShow, formatEntryQuantity, groceryAislesMatching, grocerySearchAddOptions, groceryQuickAddMatches, isReAddDismissed, parseGroceryEntry, recentGroceryPicks, sortGroceriesFlat, suggestReAdd, unitQtyMax, unitQtyStep } from './groceries';
 import type { LibraryOverride } from './item-library';
 import type { GroceryItem } from '../../types';
 
@@ -304,5 +304,35 @@ describe('unit-aware quantity steps', () => {
   it('steps and caps by unit, any case', () => {
     expect(['kg', 'G', 'litres', 'ml', null, 'pack'].map(unitQtyStep)).toEqual([0.5, 50, 0.25, 50, 1, 1]);
     expect(['kg', 'grams', 'L', 'millilitre', undefined].map(unitQtyMax)).toEqual([50, 5000, 20, 5000, 999]);
+  });
+});
+
+describe('groceryQuickAddMatches', () => {
+  const lib = (item_name: string): LibraryOverride => ({ item_name, shelf_life_days: null, typical_price_cents: null, aisle: null });
+
+  it('waits for two letters', () => {
+    expect(groceryQuickAddMatches([item({ name: 'Soda' })], [], 's')).toEqual({ items: [], library: [], exact: null });
+  });
+
+  it('finds bought rows, exact name first, and library entries not on the list', () => {
+    const soda = item({ id: 'a', name: 'Soda', status: 'have' });
+    const water = item({ id: 'b', name: 'Soda water', status: 'have' });
+    const baking = item({ id: 'c', name: 'Baking soda', status: 'needed' });
+    const out = groceryQuickAddMatches([water, baking, soda, item({ id: 'd', name: 'Milk' })], [lib('Soda'), lib('Soda bread')], 'soda');
+    expect(out.items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(out.exact?.id).toBe('a');
+    expect(out.library.map((l) => l.item_name)).toEqual(['Soda bread']);
+  });
+
+  it('keeps one row per name and prefers the needed one', () => {
+    const out = groceryQuickAddMatches([item({ id: 'a', name: 'Soda', status: 'have' }), item({ id: 'b', name: 'soda', status: 'needed' })], [], 'Soda');
+    expect(out.items.map((i) => i.id)).toEqual(['b']);
+  });
+
+  it('caps the total', () => {
+    const rows = ['Soda 1', 'Soda 2', 'Soda 3'].map((name, i) => item({ id: String(i), name, status: 'have' }));
+    const out = groceryQuickAddMatches(rows, [lib('Soda 4'), lib('Soda 5')], 'soda', 4);
+    expect(out.items).toHaveLength(3);
+    expect(out.library.map((l) => l.item_name)).toEqual(['Soda 4']);
   });
 });

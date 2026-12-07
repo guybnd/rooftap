@@ -429,6 +429,52 @@ export function grocerySearchAddOptions(
   return { addName, addAisle, librarySuggestions, quantity, unit };
 }
 
+/** What an aisle's quick-add field offers while you type: rows already on
+ *  the list (bought ones first, so a tap brings them back instead of adding
+ *  a duplicate) and library entries that aren't on the list. */
+export interface GroceryQuickAddMatches<T> {
+  /** Rows whose name matches, one per name: a needed row wins over a bought
+   *  one. Exact name first, then names that start with the query. */
+  items: T[];
+  /** Library entries that match and aren't on the list. */
+  library: LibraryOverride[];
+  /** The row (if any) whose name is exactly the typed name. */
+  exact: T | null;
+}
+
+/** Matches for an aisle's quick-add field. Needs two letters before it
+ *  suggests anything, so one keystroke doesn't fill the screen. */
+export function groceryQuickAddMatches<T extends Pick<GroceryItem, "name" | "status">>(
+  items: T[],
+  library: LibraryOverride[],
+  query: string,
+  cap = 5
+): GroceryQuickAddMatches<T> {
+  const none: GroceryQuickAddMatches<T> = { items: [], library: [], exact: null };
+  const { name: q } = parseGroceryEntry(query);
+  const qKey = canonicalizeItemName(q);
+  if (qKey.length < 2) return none;
+  const byName = new Map<string, T>();
+  for (const item of items) {
+    if (typeof item?.name !== "string") continue;
+    const key = canonicalizeItemName(item.name);
+    if (!key || !key.includes(qKey)) continue;
+    const seen = byName.get(key);
+    if (!seen || (seen.status !== "needed" && item.status === "needed")) byName.set(key, item);
+  }
+  const rank = (name: string) => {
+    const key = canonicalizeItemName(name);
+    return key === qKey ? 0 : key.startsWith(qKey) ? 1 : 2;
+  };
+  const matched = [...byName.values()].sort(
+    (a, b) => rank(a.name) - rank(b.name) || compareStrings(a.name, b.name)
+  );
+  const exact = byName.get(qKey) ?? null;
+  const shown = matched.slice(0, cap);
+  const libraryMatches = grocerySearchAddOptions(items, library, q, undefined, cap - shown.length).librarySuggestions;
+  return { items: shown, library: libraryMatches, exact };
+}
+
 /** The patch behind every "need it again" tap: Buy again chips, re-add
  *  suggestions' Add and Add all. */
 export function groceryNeedAgainPatch(now: string = new Date().toISOString()): Pick<GroceryItem, "status" | "status_changed_at"> {

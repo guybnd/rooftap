@@ -45,7 +45,7 @@ import { decode } from 'base64-arraybuffer';
 import * as SecureStore from 'expo-secure-store';
 import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Plus, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
 import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals } from '@homeup/ui';
-import { AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, GROCERY_SHOW_KEY, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type SuggestReAddItem, type DocumentUploadInput, dialog } from '@homeup/core';
+import { AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, GROCERY_SHOW_KEY, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
@@ -69,6 +69,7 @@ import { useModuleSettingsSheet } from '@/features/settings/module-settings-shee
 import { BulkActionsSheet } from '@/features/groceries/bulk-actions-sheet';
 import { BulkAssignSheet } from '@/features/groceries/bulk-assign-sheet';
 import { GroceriesSearchAdd } from '@/features/groceries/search-add';
+import { QuickAddMatches } from '@/features/groceries/quick-add-matches';
 import {
   getCachedSession,
   invalidateSessionFetch,
@@ -131,6 +132,15 @@ function groceryRowSpacing(prev: GroceryRow | undefined, current: GroceryRow): s
   // neighbours (a margin here would visually split the card in two).
   return undefined;
 }
+
+// A focused aisle field stops this far above the keyboard, so the item chips
+// that show under it while you type (two rows) stay in view.
+const QUICK_ADD_CHIP_ROOM = 100;
+const GroceriesScroll = React.forwardRef<React.ElementRef<typeof KeyboardAwareScrollView>, React.ComponentProps<typeof KeyboardAwareScrollView>>(
+  function GroceriesScroll(props, ref) {
+    return <KeyboardAwareScrollView {...props} ref={ref} bottomOffset={QUICK_ADD_CHIP_ROOM} />;
+  }
+);
 
 export default function GroceriesSectionScreen() {
   const popFrame = usePopGroupFrame();
@@ -620,7 +630,7 @@ export default function GroceriesSectionScreen() {
   const arrivals = useArrivals(POP_IN_HOLD_MS);
   const markArrivals = arrivals.mark;
   const needAgainWithPop = React.useCallback(
-    (list: SuggestReAddItem | SuggestReAddItem[]) => {
+    (list: GroceryItem | GroceryItem[]) => {
       markArrivals((Array.isArray(list) ? list : [list]).map((i) => i.id));
       groceryUndo.needAgain(list);
     },
@@ -697,6 +707,19 @@ export default function GroceriesSectionScreen() {
       setQuickAddDrafts((d) => ({ ...d, [aisle]: '' }));
     },
     [group, libMap, userSettings, currentUserId, writeRow]
+  );
+
+  // An aisle's quick-add field: a name already on the list is never added
+  // twice. A bought row comes back to Needed, a needed one stays as it is.
+  const submitAisleAdd = React.useCallback(
+    (draft: string, aisle: string) => {
+      const exact = groceryQuickAddMatches(items, library, draft).exact;
+      if (!exact) return quickAdd(draft, aisle);
+      if (exact.status !== 'needed') needAgainWithPop(exact);
+      else haptics.tick();
+      setQuickAddDrafts((d) => ({ ...d, [aisle]: '' }));
+    },
+    [items, library, quickAdd, needAgainWithPop]
   );
 
   // Return in the search bar adds what the panel offers first: an exact
@@ -1081,31 +1104,47 @@ export default function GroceriesSectionScreen() {
         );
       }
       // quick-add
+      const draft = quickAddDrafts[row.aisleKey] ?? '';
+      const matches = groceryQuickAddMatches(items, library, draft);
+      const clearDraft = () => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: '' }));
       return (
-        <View className={cn('flex-row items-center gap-2 px-1', spacing)}>
-          {/* h-11 + explicit lineHeight: the default h-8 Input clipped
-              descenders on native (Android in particular) — mirrors the M2
-              44px touch floor too. */}
-          <Input
-            value={quickAddDrafts[row.aisleKey] ?? ''}
-            onChangeText={(v) => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: v }))}
-            onSubmitEditing={() => quickAdd(quickAddDrafts[row.aisleKey] ?? '', row.aisleKey)}
-            placeholder={`Add to ${row.label.toLowerCase()}…`}
-            returnKeyType="done"
-            className="h-11 flex-1 px-2.5 text-body text-foreground"
-            style={{ lineHeight: 18 }}
+        <View className={spacing}>
+          <View className="flex-row items-center gap-2 px-1">
+            {/* h-11 + explicit lineHeight: the default h-8 Input clipped
+                descenders on native (Android in particular) — mirrors the M2
+                44px touch floor too. */}
+            <Input
+              value={quickAddDrafts[row.aisleKey] ?? ''}
+              onChangeText={(v) => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: v }))}
+              onSubmitEditing={() => submitAisleAdd(draft, row.aisleKey)}
+              placeholder={`Add to ${row.label.toLowerCase()}…`}
+              returnKeyType="done"
+              className="h-11 flex-1 px-2.5 text-body text-foreground"
+              style={{ lineHeight: 18 }}
+            />
+            <Pressable
+              onPress={() => submitAisleAdd(draft, row.aisleKey)}
+              className="h-11 w-11 items-center justify-center rounded-lg border border-input"
+            >
+              <Plus size={14} className="text-muted-foreground" />
+            </Pressable>
+            {/* "Details" (web page.tsx:1418-1420): opens the full add-item
+                sheet, prefilled to this aisle, for anything beyond a bare name. */}
+            <Pressable onPress={() => openAdd(row.aisleKey)} className="h-11 items-center justify-center px-1">
+              <Text className="text-xs text-muted-foreground">Details</Text>
+            </Pressable>
+          </View>
+          <QuickAddMatches
+            matches={matches}
+            onNeedAgain={(item) => {
+              needAgainWithPop(item);
+              clearDraft();
+            }}
+            onAddLibrary={(entry) => {
+              quickAdd(entry.item_name, entry.aisle ?? row.aisleKey);
+              clearDraft();
+            }}
           />
-          <Pressable
-            onPress={() => quickAdd(quickAddDrafts[row.aisleKey] ?? '', row.aisleKey)}
-            className="h-11 w-11 items-center justify-center rounded-lg border border-input"
-          >
-            <Plus size={14} className="text-muted-foreground" />
-          </Pressable>
-          {/* "Details" (web page.tsx:1418-1420): opens the full add-item
-              sheet, prefilled to this aisle, for anything beyond a bare name. */}
-          <Pressable onPress={() => openAdd(row.aisleKey)} className="h-11 items-center justify-center px-1">
-            <Text className="text-xs text-muted-foreground">Details</Text>
-          </Pressable>
         </View>
       );
     },
@@ -1127,6 +1166,10 @@ export default function GroceriesSectionScreen() {
       sortMode,
       quickAddDrafts,
       quickAdd,
+      submitAisleAdd,
+      needAgainWithPop,
+      items,
+      library,
       toggleAisleCollapsed,
       deleteCustomAisle,
       openAdd,
@@ -1565,7 +1608,7 @@ export default function GroceriesSectionScreen() {
             )
           }
           keyboardShouldPersistTaps="handled"
-          renderScrollComponent={KeyboardAwareScrollView}
+          renderScrollComponent={GroceriesScroll}
           ref={listRef}
           onScroll={onListScroll}
           scrollEventThrottle={16}

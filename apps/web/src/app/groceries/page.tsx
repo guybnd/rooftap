@@ -25,7 +25,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import type { GroceryItem, GroceryAisle, GroceryCustomAisle, GrocerySession, GrocerySortMode } from '@homeup/core';
-import { dialog, justCleared, POP_IN_HOLD_MS } from '@homeup/core';
+import { dialog, groceryQuickAddMatches, justCleared, POP_IN_HOLD_MS } from '@homeup/core';
 import { useArrivals } from '@/hooks/use-arrivals';
 import {
   AISLE_META,
@@ -89,6 +89,7 @@ import { RewardsCardsSheet } from './rewards-cards-sheet';
 import { fetchTodaySession, isBoughtToday, syncSession, todayStr, closeSession, updateSession as updateGrocerySession, effectiveSessionTotal, applyReceiptLearning, getEnabledModules, isFeatureEnabled } from '@homeup/core';
 import { useGroupTableRealtime } from '@/lib/hooks/use-group-table-realtime';
 import { ReAddSuggestions } from './re-add-suggestions';
+import { QuickAddMatches } from './quick-add-matches';
 import { GrocerySearchAdd } from './grocery-search-add';
 import { useSuggestDismiss } from './use-suggest-dismiss';
 import { toastUndoDelete } from '@/lib/undo-toast';
@@ -1607,7 +1608,11 @@ export default function GroceriesPage() {
                           )}
                           {!selectMode && !hideNonNeeded && !searching && (
                             <GroceryQuickAdd
+                              items={items}
+                              library={library}
                               onAdd={(name) => quickAdd(aisle, name)}
+                              onNeedAgain={needAgainWithPop}
+                              onAddLibrary={(entry) => quickAdd(entry.aisle ?? aisle, entry.item_name)}
                               onOpenModal={() => {
                                 setEditingItem(undefined);
                                 setDefaultAisle(aisle);
@@ -1937,37 +1942,61 @@ function SortableAisleGroup({
 }
 
 // ── Per-aisle quick-add ───────────────────────────────────────────────────────
-function GroceryQuickAdd({ onAdd, onOpenModal }: { onAdd: (name: string) => Promise<void>; onOpenModal: () => void }) {
+interface GroceryQuickAddProps {
+  items: GroceryItem[];
+  library: LibraryOverride[];
+  onAdd: (name: string) => Promise<void>;
+  onNeedAgain: (item: GroceryItem) => void;
+  onAddLibrary: (entry: LibraryOverride) => Promise<void>;
+  onOpenModal: () => void;
+}
+
+function GroceryQuickAdd({ items, library, onAdd, onNeedAgain, onAddLibrary, onOpenModal }: GroceryQuickAddProps) {
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
+  const matches = useMemo(() => groceryQuickAddMatches(items, library, name), [items, library, name]);
 
+  // A name already on the list is never added twice: a bought row comes
+  // back to Needed, a needed one stays as it is.
   const submit = async () => {
     if (!name.trim() || saving) return;
+    if (matches.exact) {
+      if (matches.exact.status !== 'needed') onNeedAgain(matches.exact);
+      setName('');
+      return;
+    }
     setSaving(true);
     try { await onAdd(name.trim()); setName(''); }
     finally { setSaving(false); }
   };
 
   return (
-    <div className="flex min-h-[44px] items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-1.5 focus-within:border-ring transition-colors">
-      <Plus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-      <input
-        type="text"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
-        placeholder="Quick add…"
-        disabled={saving}
-        className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder-muted-foreground focus:outline-none"
-      />
-      {name.trim() && (
-        <button onClick={() => void submit()} disabled={saving} className="text-xs font-medium text-primary hover:text-primary/80 flex-shrink-0 disabled:opacity-50">
-          {saving ? 'Adding…' : 'Add'}
+    <div>
+      <div className="flex min-h-[44px] items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-1.5 focus-within:border-ring transition-colors">
+        <Plus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
+          placeholder="Quick add…"
+          disabled={saving}
+          className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder-muted-foreground focus:outline-none"
+        />
+        {name.trim() && (
+          <button onClick={() => void submit()} disabled={saving} className="text-xs font-medium text-primary hover:text-primary/80 flex-shrink-0 disabled:opacity-50">
+            {saving ? 'Adding…' : 'Add'}
+          </button>
+        )}
+        <button onClick={onOpenModal} className="text-xs text-muted-foreground hover:text-foreground/80 flex-shrink-0 transition-colors" title="Add with details">
+          Details
         </button>
-      )}
-      <button onClick={onOpenModal} className="text-xs text-muted-foreground hover:text-foreground/80 flex-shrink-0 transition-colors" title="Add with details">
-        Details
-      </button>
+      </div>
+      <QuickAddMatches
+        matches={matches}
+        onNeedAgain={(item) => { onNeedAgain(item); setName(''); }}
+        onAddLibrary={(entry) => { void onAddLibrary(entry); setName(''); }}
+      />
     </div>
   );
 }
