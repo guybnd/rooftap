@@ -209,8 +209,8 @@ export function LandingPage({
         <div className={styles.wrap}>
           <SectionHead
             id="price"
-            title="Free during the beta"
-            lede="The hosted app costs nothing while Rooftap is in beta. The Assistant comes with the Plus plan, which is not on sale yet. On your own server everything is free, the Assistant too."
+            title="The app is free"
+            lede="Every tile is free on the hosted app, and what is free now stays free. A Plus plan will add extra document storage and Assistant credits, because these cost us money to run. Plus is not on sale yet. Bring your own AI key, or run your own server, and all of it is free."
           />
           <div className={cn(styles.heroCtaMain, styles.ctaOne)}>
             <a href={WEB_APP_URL} className={styles.button}>

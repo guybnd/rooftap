@@ -36,7 +36,7 @@ export interface FeatureGroup {
 
 /** The hero's small print: one line each, wrapping only between facts. */
 export const HERO_FACTS: readonly (readonly string[])[] = [
-  ["Free during the beta", "Web app for every phone and computer", "Android app", "Installs on iPhone"],
+  ["Free to use", "Web app for every phone and computer", "Android app", "Installs on iPhone"],
 ];
 
 /** The tiles named under the hero headline, each in its section's colour. */
@@ -255,18 +255,18 @@ export const ASSISTANT_FACTS: ReadonlyArray<[string, string]> = [
   ["No caps.", "A self-hosted server has no plan and no spending limit unless an owner sets a budget."],
   ["Spending.", "A household budget, a limit per person, and usage by person, by feature and by model."],
   ["Home Assistant.", "Connect Home Assistant's MCP Server with a long-lived token. The assistant reads and controls what you expose to Assist, under one trust level and a switch per tool."],
-  ["Hosted.", "On the hosted service the Assistant needs the Plus plan. Plus is not on sale yet."],
+  ["Hosted.", "On the hosted service, a household's own AI key makes the Assistant free. Plus adds Assistant credits on our key, and is not on sale yet."],
 ];
 
 /** The household page's questions: no servers, keys or licences here. */
 export const HOUSEHOLD_FAQ: ReadonlyArray<[question: string, answer: string]> = [
-  ["What does it cost?", "Nothing while Rooftap is in beta. Paid plans come later."],
+  ["What does it cost?", "The app is free, and what is free now stays free. Later, a paid plan will add the things that cost us money to run, such as extra document storage and Assistant credits. Bring your own AI key, or run Rooftap on your own server, and all of it is free."],
   ["Who sees what we add?", "The people in your household. You can keep some things to yourself."],
   ["How does my partner join?", "Send them an invite link from Settings, or let them scan the QR code. They join your household in one tap."],
   ["Which phones?", "A native Android app, and the web app on any phone or computer. On an iPhone, open the web app in Safari, tap Share, then Add to Home Screen. It then opens like an app and sends notifications (iOS 16.4 or later)."],
   ["Does it work offline?", "The Android app reads without a connection and syncs your changes when it is back online."],
   ["Do I need a Google account?", "No. Google sign-in and Google Calendar sync are optional."],
-  ["Is there an AI assistant?", "Yes. It reads and, with your OK, changes your tasks, calendar, budget, groceries, recipes and lists. On the hosted app it comes with the Plus plan, which is not on sale yet. On your own server it is free."],
+  ["Is there an AI assistant?", "Yes. It reads and, with your OK, changes your tasks, calendar, budget, groceries, recipes and lists. It is free with your own AI key, on the hosted app or on your own server."],
   ["Does the Assistant change things without asking?", "Only where an owner sets a tile to Act. The default is Ask first: each change waits for a tap. A delete always asks."],
   ["Can I run it on my own server?", "Yes. It is free to self-host, and the data stays in your own database."],
 ];
@@ -278,7 +278,7 @@ export const SELF_HOST_FAQ: ReadonlyArray<[question: string, answer: string]> = 
   ["Which platforms?", "A web app you can install on any OS as a PWA, and a native Android app. Both point at your server. On an iPhone, add the web app to the Home Screen from Safari for notifications (iOS 16.4 or later)."],
   ["What is the licence?", "The Elastic License 2.0. You can read the source, run it and change it for your own household. You cannot offer it to others as a hosted service."],
   ["Can my AI assistant use it?", "Yes. Rooftap has an MCP server. Each key can be read-only, limited to some tools, and set to expire."],
-  ["Is the Assistant free?", "On a self-hosted server, yes. You bring a model key or run a local model. On the hosted service the Assistant needs the Plus plan, which is not on sale yet."],
+  ["Is the Assistant free?", "On a self-hosted server, yes. You bring a model key or run a local model. On the hosted service it is free with your own key too. Plus adds Assistant credits on our key, and is not on sale yet."],
   ["Does the Assistant change things without asking?", "Only where an owner sets a tile to Act. The default is Ask first: each change waits for a tap. A delete always asks."],
   ["Does it work with Home Assistant?", "Yes. The Assistant connects to Home Assistant's MCP Server integration with a long-lived token. It sees and controls only the devices you expose to Assist. A self-hosted server can reach Home Assistant on your LAN."],
   ["Where do Shopper prices come from?", "From the sources your server has for its region. An AU server ships with Google Shopping via SerpApi, OpenStreetMap and OzBargain. You can add a price by hand, or write a source."],

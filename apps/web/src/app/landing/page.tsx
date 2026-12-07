@@ -5,7 +5,7 @@ import { LandingPage } from "@/components/landing/landing-page";
 // middleware.ts (hosted deployments only; self-hosted servers keep `/` going
 // straight to sign-in), so the address bar still shows `/`.
 const DESCRIPTION =
-  "One shared app for the tasks, groceries, costs, calendar, recipes, documents and checklists of a household. Free during the beta. A web app for every phone and computer, an Android app, an iPhone app coming soon.";
+  "One shared app for the tasks, groceries, costs, calendar, recipes, documents and checklists of a household. Free to use. A web app for every phone and computer, an Android app, an iPhone app coming soon.";
 
 export const metadata: Metadata = {
   title: "Rooftap · Everything under one roof",
