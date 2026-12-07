@@ -4,7 +4,7 @@ import { createContext, useContext, useCallback, useEffect, useLayoutEffect, use
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { fetchGroupData, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setHouseholdCurrency, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
+import { fetchGroupData, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
 
 // FLUX-150 slice 8: DataCacheProvider is now a slim group/identity provider.
@@ -380,5 +380,9 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     () => ({ preliminaryScores, userSettings, group, groupMembers, memberProfiles, isGroupOwner, currentUserId, pendingInvitations, sentInvitations, loading, revalidating, isOnline, lastSyncedAt, refresh: fetchAll }),
     [preliminaryScores, userSettings, group, groupMembers, memberProfiles, isGroupOwner, currentUserId, pendingInvitations, sentInvitations, loading, revalidating, isOnline, lastSyncedAt, fetchAll]
   );
+  // Person colours follow the household's joining order (core popPersonColour).
+  // Set during render, before any avatar or fin below reads it.
+  useMemo(() => setHouseholdMembers(groupMembers), [groupMembers]);
+
   return <DataCacheContext.Provider value={value}>{children}</DataCacheContext.Provider>;
 }

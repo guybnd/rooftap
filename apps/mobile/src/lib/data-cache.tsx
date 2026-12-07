@@ -24,6 +24,7 @@ import {
   serverReleaseFromConfig,
   setModuleRows,
   setHouseholdCurrency,
+  setHouseholdMembers,
   householdCurrency,
   type ApartmentPreliminaryScore,
   type Group,
@@ -444,6 +445,10 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       updateUserSettings,
     ]
   );
+
+  // Person colours follow the household's joining order (core popPersonColour).
+  // Set during render, before any avatar or fin below reads it.
+  React.useMemo(() => setHouseholdMembers(groupMembers), [groupMembers]);
 
   return <DataCacheContext.Provider value={value}>{children}</DataCacheContext.Provider>;
 }

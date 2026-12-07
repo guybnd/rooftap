@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedGroupTone, popPersonColour, memberColor, memberColors, blockBandCss } from './pop-theme';
+import { PERSON_COLOURS, feedGroupTone, popPersonColour, setHouseholdMembers, memberColor, memberColors, blockBandCss } from './pop-theme';
 
 describe('feedGroupTone', () => {
   it('colours overdue and today only', () => {
@@ -41,5 +41,20 @@ describe('blockBandCss', () => {
     expect(blockBandCss(['#111', '#222'], '#000')).toBe(
       'linear-gradient(to bottom, #111 0% calc(50% - 1px), #000 calc(50% - 1px) calc(50% + 1px), #222 calc(50% + 1px) 100%)',
     );
+  });
+});
+
+describe('popPersonColour', () => {
+  it('hands out mint, purple, pink, yellow, cyan in joining order', () => {
+    setHouseholdMembers([
+      { user_id: 'tegan', joined_at: '2026-02-01' },
+      { user_id: 'guy', joined_at: '2026-01-01' },
+      { user_id: 'ana', joined_at: '2026-03-01' },
+    ]);
+    expect(popPersonColour('guy')).toBe(PERSON_COLOURS[0]);
+    expect(popPersonColour('tegan')).toBe(PERSON_COLOURS[1]);
+    expect(popPersonColour('ana')).toBe(PERSON_COLOURS[2]);
+    expect(PERSON_COLOURS).toContain(popPersonColour('former-member'));
+    setHouseholdMembers([]);
   });
 });

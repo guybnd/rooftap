@@ -365,14 +365,39 @@ export function popStatusOfClass(fillClass: string | undefined): PopStatus | nul
 }
 
 /**
- * Pop person colour (audit pick rowmarks A): one stable colour per person,
- * the same in day and night, from the five Vapor blocks (all carry ink text).
+ * Pop person colours, in the order a household hands them out (Guy's pick,
+ * Dec 7): mint, purple, pink, then yellow, then cyan. Neighbours contrast, so
+ * the first two or three people never get close colours. All carry ink text.
+ */
+export const PERSON_COLOURS = ['#35F3B5', '#C09AFF', '#FF7FC0', '#F7ED6C', '#45DCFC'] as const;
+
+let householdOrder: readonly string[] = [];
+
+/**
+ * The household's members in the order they joined (then by id, so every
+ * device agrees). The apps' data cache calls this whenever the members load,
+ * so every avatar and fin reads the same order without passing it around.
+ */
+export function setHouseholdMembers(members: readonly { user_id: string; joined_at?: string | null }[]): void {
+  householdOrder = [...members]
+    .map((m) => ({ id: m.user_id, at: m.joined_at ?? '' }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((m) => m.id)
+    .filter((id, i, all) => all.indexOf(id) === i);
+}
+
+/**
+ * Pop person colour: one per person, the same in day and night, used by the
+ * avatar and the row fin alike. A household member takes the colour of their
+ * place in the household (setHouseholdMembers); anyone else, such as a former
+ * member, falls back to a stable pick from their id.
  */
 export function popPersonColour(userId: string): string {
-  const colours = ['#FF7FC0', '#F7ED6C', '#35F3B5', '#45DCFC', '#C09AFF'];
+  const i = householdOrder.indexOf(userId);
+  if (i >= 0) return PERSON_COLOURS[i % PERSON_COLOURS.length];
   let h = 0;
-  for (let i = 0; i < userId.length; i++) h = (h * 31 + userId.charCodeAt(i)) >>> 0;
-  return colours[h % colours.length];
+  for (let k = 0; k < userId.length; k++) h = (h * 31 + userId.charCodeAt(k)) >>> 0;
+  return PERSON_COLOURS[h % PERSON_COLOURS.length];
 }
 
 export const VAPOR = {
