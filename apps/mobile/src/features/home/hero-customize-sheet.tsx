@@ -7,14 +7,14 @@
 // instead of racing it, the same class of defect HOUP-275 just fixed.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Text, BottomSheet, BottomSheetScrollView, FormSection, FieldRow, Input, DateScrollField, Switch } from '@homeup/ui';
+import { Text, BottomSheet, BottomSheetScrollView, FormSection, FieldRow, Input, DateScrollField, Switch, withSheetPresence } from '@homeup/ui';
 import type { UserSettings } from '@homeup/core';
 import { availableHeroModules, isModuleEnabled, HERO_GROUP_LABELS, HERO_GROUP_ORDER, useModules } from '@homeup/core';
 
 type Countdown = UserSettings['home_hero_countdown'];
 
 
-export function HeroCustomizeSheet({
+function HeroCustomizeSheetBody({
   open,
   onOpenChange,
   config,
@@ -109,3 +109,6 @@ function CountdownFields({
     </View>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
+export const HeroCustomizeSheet = withSheetPresence(HeroCustomizeSheetBody);

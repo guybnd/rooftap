@@ -33,3 +33,22 @@ export const HOME_SPACE_VIEWS: Record<HomeSpaceKey, (props: HomeSpaceProps) => R
   shopper: (p) => <ShopperTile group={p.group} expanded={p.expanded} />,
   assistant: () => <AssistantTile />,
 };
+
+/**
+ * One Space on Home, drawn again only when its own props change, so a to-do
+ * ticked in the feed above leaves the tiles alone. `now` counts by the
+ * minute: Home hands a fresh Date on every render.
+ */
+export const HomeSpace = React.memo(
+  function HomeSpace({ spaceKey, ...props }: HomeSpaceProps & { spaceKey: HomeSpaceKey }) {
+    return <>{HOME_SPACE_VIEWS[spaceKey](props)}</>;
+  },
+  (a, b) => {
+    for (const key of Object.keys(b) as (keyof typeof b)[]) {
+      if (key === 'now') {
+        if (Math.floor(a.now.getTime() / 60_000) !== Math.floor(b.now.getTime() / 60_000)) return false;
+      } else if (a[key] !== b[key]) return false;
+    }
+    return Object.keys(a).length === Object.keys(b).length;
+  }
+);

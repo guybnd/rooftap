@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { AppState } from 'react-native';
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import {
   apartments$,
@@ -44,7 +45,20 @@ import { tasksWidgetRepresentation } from './TasksWidget';
 import { useAppTheme } from '@/lib/theme-context';
 import { useRows } from '@homeup/core';
 
-const SYNC_DEBOUNCE_MS = 400;
+// The widget sits on the launcher, out of sight while the app is in front,
+// so its write (a SQLite snapshot and a widget redraw, about 30 ms of JS)
+// waits for the app to go quiet: well after a tap's animations, in an idle
+// slot, and at once when the app leaves the screen.
+const SYNC_DEBOUNCE_MS = 1500;
+const IDLE_TIMEOUT_MS = 2000;
+
+type IdleHandle = number;
+const onIdle: (fn: () => void) => IdleHandle =
+  typeof requestIdleCallback === 'function'
+    ? (fn) => requestIdleCallback(fn, { timeout: IDLE_TIMEOUT_MS })
+    : (fn) => setTimeout(fn, 0) as unknown as IdleHandle;
+const cancelIdle: (h: IdleHandle) => void =
+  typeof cancelIdleCallback === 'function' ? (h) => cancelIdleCallback(h) : (h) => clearTimeout(h);
 
 // HOUP-106/HOUP-110: keeps the widget's snapshot (widget-snapshot.ts) in sync
 // with the live householdTasks$/groceryItems$/costItems$ stores while the app
@@ -92,12 +106,21 @@ export function useWidgetSync(): void {
   // Re-sync when the household's currency changes, so the budget chip relabels.
   const currency = useHouseholdCurrency();
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The write still owed, run early when the app goes to the background.
+  const pendingRef = React.useRef<(() => void) | null>(null);
+
+  React.useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') pendingRef.current?.();
+    });
+    return () => sub.remove();
+  }, []);
 
   React.useEffect(() => {
     if (!groupId) return;
 
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
+    const write = () => {
+      pendingRef.current = null;
       const now = new Date();
       const flags = { tasksOn, groceriesOn, costsOn, documentsOn };
       // Hearth v2: Home's Upcoming feed (its default range and window). Modules:
@@ -170,10 +193,26 @@ export function useWidgetSync(): void {
         widgetName: 'TodaysTasks',
         renderWidget: () => tasksWidgetRepresentation({ items, groceries: groceryItems, summary }, themePreference),
       });
+    };
+
+    let idle: IdleHandle | null = null;
+    const cancel = () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = null;
+      if (idle != null) cancelIdle(idle);
+      idle = null;
+    };
+    pendingRef.current = () => {
+      cancel();
+      write();
+    };
+    timerRef.current = setTimeout(() => {
+      idle = onIdle(write);
     }, SYNC_DEBOUNCE_MS);
 
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      cancel();
+      pendingRef.current = null;
     };
   }, [
     groupId,

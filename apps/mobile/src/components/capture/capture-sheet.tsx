@@ -103,9 +103,45 @@ import { NewRecipeSheet } from '@/features/recipes/new-recipe-sheet';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { RooftapTile } from '@/components/brand/rooftap-mark';
 import { launcherColumns } from '@homeup/core';
-import { useRows } from '@homeup/core';
+import { useRows, readableRows, MOTION_DURATIONS_MS } from '@homeup/core';
 
 /** Rows of `size` for the launcher grid. */
+/**
+ * The results with the rows they show, read here so only the open results
+ * follow the stores (the sheet around them does not).
+ */
+function LiveCaptureSearchResults({
+  stores,
+  ...props
+}: Omit<React.ComponentProps<typeof CaptureSearchResults>, 'tasks' | 'groceries' | 'costItems' | 'setupItems'> & {
+  stores: {
+    tasks$: ReturnType<typeof householdTasks$>;
+    groceries$: ReturnType<typeof groceryItems$>;
+    costs$: ReturnType<typeof costItems$>;
+    setup$: ReturnType<typeof setupItems$>;
+  };
+}) {
+  const tasks = useRows(stores.tasks$);
+  const groceries = useRows(stores.groceries$);
+  const costItems = useRows(stores.costs$);
+  const setupItems = useRows(stores.setup$);
+  return <CaptureSearchResults {...props} tasks={tasks} groceries={groceries} costItems={costItems} setupItems={setupItems} />;
+}
+
+/** True once `open` has held for `ms` (a sheet's open slide); false again as soon as it closes. */
+function useAfterOpen(open: boolean, ms: number): boolean {
+  const [after, setAfter] = React.useState(false);
+  React.useEffect(() => {
+    if (!open) {
+      setAfter(false);
+      return;
+    }
+    const t = setTimeout(() => setAfter(true), ms);
+    return () => clearTimeout(t);
+  }, [open, ms]);
+  return open && after;
+}
+
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
@@ -204,10 +240,14 @@ export function CaptureSheet() {
   const { writeRow: writeSetup, patchRow: patchSetup, softDeleteRow: softDeleteSetup } = useStoreHelpers(setup$, currentUserId);
   const groceryAux = useGroceryAux(modules.feature('capture.groceries') ? groupId : null);
 
-  const tasks = useRows(tasks$);
-  const groceries = useRows(groceries$);
-  const costItemsList = useRows(costs$);
-  const setupItemsList = useRows(setup$);
+  // The rows are read only where they are drawn (the search results, below)
+  // and at the tap (rowsNow): the sheet is mounted on every screen, so a
+  // subscription here redrew it on every to-do change anywhere in the app.
+  const rowsNow = {
+    tasks: () => readableRows<HouseholdTask>(tasks$.peek()),
+    groceries: () => readableRows<GroceryItem>(groceries$.peek()),
+    costs: () => readableRows<CostItem>(costs$.peek()),
+  };
 
   // Every module's search rows come from its search source (core
   // slots/search.ts), read only while the sheet is open. Read here, gated on
@@ -239,11 +279,15 @@ export function CaptureSheet() {
   // hook's own doc fetch is gated on a non-empty groupId, which never
   // happens before boot binds a client.
   const boundSupabase = getBoundSupabaseClient();
+  // The index is built once the sheet has slid up (or at the first letter
+  // typed), not in the tap that opens it: building it there held the open
+  // slide for about a quarter of a second.
+  const indexOn = useAfterOpen(open, MOTION_DURATIONS_MS.slow) || (open && q.trim() !== '');
   const { index: searchIndex, docsLoading } = useGlobalSearchIndex({
     supabase: boundSupabase as SupabaseClient,
-    groupId: open ? (groupId ?? '') : '',
+    groupId: indexOn ? (groupId ?? '') : '',
     hiddenSections,
-    active: open,
+    active: indexOn,
     documentStoreRows: documentRows,
   });
 
@@ -320,17 +364,17 @@ export function CaptureSheet() {
     }
     switch (action.section) {
       case 'tasks': {
-        const t = tasks.find((x) => x.id === action.id);
+        const t = rowsNow.tasks().find((x) => x.id === action.id);
         if (t) openTaskEdit(t);
         return;
       }
       case 'groceries': {
-        const g = groceries.find((x) => x.id === action.id);
+        const g = rowsNow.groceries().find((x) => x.id === action.id);
         if (g) openGroceryEdit(g);
         return;
       }
       case 'costs': {
-        const c = costItemsList.find((x) => x.id === action.id);
+        const c = rowsNow.costs().find((x) => x.id === action.id);
         if (c) openCostEdit(c);
         return;
       }
@@ -361,19 +405,19 @@ export function CaptureSheet() {
   const handleAddAs = (type: 'task' | 'grocery' | 'cost', name: string) => {
     const norm = name.trim().toLowerCase();
     if (type === 'task') {
-      const existing = tasks.find((t) => (t.title ?? '').trim().toLowerCase() === norm);
+      const existing = rowsNow.tasks().find((t) => (t.title ?? '').trim().toLowerCase() === norm);
       setEditingTask(existing);
       setNewTaskTitle(existing ? '' : name);
       setActiveModal('todo');
       closeCapture();
     } else if (type === 'grocery') {
-      const existing = groceries.find((g) => (g.name ?? '').trim().toLowerCase() === norm);
+      const existing = rowsNow.groceries().find((g) => (g.name ?? '').trim().toLowerCase() === norm);
       setEditingGrocery(existing);
       setNewGroceryName(existing ? '' : name);
       setActiveModal('grocery');
       closeCapture();
     } else {
-      const existing = costItemsList.find((c) => (c.name ?? '').trim().toLowerCase() === norm);
+      const existing = rowsNow.costs().find((c) => (c.name ?? '').trim().toLowerCase() === norm);
       setEditingCost(existing);
       setNewCostName(existing ? '' : name);
       setActiveModal('cost');
@@ -479,7 +523,8 @@ export function CaptureSheet() {
                   </ListGroup>
                 </View>
               )}
-              <CaptureSearchResults
+              <LiveCaptureSearchResults
+                stores={{ tasks$, groceries$, costs$, setup$ }}
                 index={searchIndex}
                 query={q}
                 docsLoading={docsLoading}
@@ -487,10 +532,6 @@ export function CaptureSheet() {
                 currentUserId={currentUserId}
                 groupMembers={groupMembers}
                 memberProfiles={memberProfiles}
-                tasks={tasks}
-                groceries={groceries}
-                costItems={costItemsList}
-                setupItems={setupItemsList}
                 recipes={recipesList}
                 shopperWants={shopperList}
                 checklists={checklistsList}

@@ -8,6 +8,7 @@ export * from './lib/cn';
 export * as haptics from './lib/haptics';
 export * from './lib/toast-store';
 export * from './lib/virtual-list';
+export * from './lib/memo-row';
 
 export * from './primitives/use-pressable';
 export * from './primitives/pop-press';

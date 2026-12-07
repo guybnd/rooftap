@@ -24,6 +24,7 @@ import {
   useClosePropertyRow,
   type ItemSheetQuickField,
   type PersonOption,
+  withSheetPresence,
 } from '@homeup/ui';
 import {
   assigneesOf,
@@ -100,7 +101,7 @@ interface HouseholdTaskModalProps {
   onDelete?: (taskId: string) => void;
 }
 
-export function HouseholdTaskModal({
+function HouseholdTaskSheet({
   open,
   task,
   groupId,
@@ -417,4 +418,5 @@ function WhoEditor({
   );
 }
 
-
+/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
+export const HouseholdTaskModal = withSheetPresence(HouseholdTaskSheet);

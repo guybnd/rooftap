@@ -168,16 +168,73 @@ const OFFSCREEN_FALLBACK = 600;
  * switch for the tab bar's own two.
  */
 export function BottomSheet(props: BottomSheetProps) {
+  const gate = React.useContext(SheetPresenceContext);
   const [present, setPresent] = React.useState(props.open);
-  // A sheet that starts open is simply there; one opened later slides in.
-  const startedOpen = React.useRef(props.open);
   if (props.open && !present) setPresent(true);
   const onHidden = React.useCallback(() => {
-    startedOpen.current = false;
     setPresent(false);
-  }, []);
+    gate?.onHidden();
+  }, [gate]);
   if (!present) return null;
-  return <SheetBody {...props} animateIn={!startedOpen.current} onHidden={onHidden} />;
+  return (
+    // A sheet nested in this one's content answers to its own gate, not to ours.
+    <SheetPresenceContext.Provider value={null}>
+      {/* Every sheet slides in, also one that mounts already open: most
+          owners mount or key a sheet as they open it (a row's hold menu,
+          an editor keyed by its item), and those used to appear in one frame. */}
+      <SheetBody {...props} animateIn onHidden={onHidden} />
+    </SheetPresenceContext.Provider>
+  );
+}
+
+interface SheetPresenceValue {
+  /** The sheet under the gate finished its close animation. */
+  onHidden: () => void;
+}
+
+const SheetPresenceContext = React.createContext<SheetPresenceValue | null>(null);
+
+/**
+ * Renders `children` only while `open`, and while the BottomSheet inside
+ * them plays its close animation. Wrap a whole sheet component (its hooks,
+ * its menu body) in it, so a closed menu costs nothing when its owner
+ * re-renders: a row's quick menu, a date picker, an editor kept mounted on
+ * a screen. Without it the owner's every render runs the sheet component's
+ * hooks and builds its body, though BottomSheet then draws nothing.
+ *
+ * The first BottomSheet under the gate (not one nested in its content)
+ * tells it when it has closed. A gate with no BottomSheet in it stays
+ * mounted once opened, as if it weren't there.
+ */
+export function SheetPresence({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const [present, setPresent] = React.useState(open);
+  if (open && !present) setPresent(true);
+  const openRef = React.useRef(open);
+  openRef.current = open;
+  const value = React.useMemo<SheetPresenceValue>(
+    () => ({
+      onHidden: () => {
+        // A sibling sheet closing while ours is still open keeps us here.
+        if (!openRef.current) setPresent(false);
+      },
+    }),
+    []
+  );
+  if (!present) return null;
+  return <SheetPresenceContext.Provider value={value}>{children}</SheetPresenceContext.Provider>;
+}
+
+/** `SheetPresence` for a component: `withSheetPresence(TaskQuickMenu)` renders nothing while its `open` prop is false. */
+export function withSheetPresence<P extends { open: boolean }>(Component: React.ComponentType<P>): React.ComponentType<P> {
+  function Gated(props: P) {
+    return (
+      <SheetPresence open={props.open}>
+        <Component {...props} />
+      </SheetPresence>
+    );
+  }
+  Gated.displayName = `withSheetPresence(${Component.displayName ?? Component.name ?? 'Sheet'})`;
+  return Gated;
 }
 
 function SheetBody({
@@ -234,19 +291,39 @@ function SheetBody({
   }, [onHidden]);
   const fireTick = React.useCallback(() => tick(), []);
 
+  // The open slide starts once the sheet has been laid out in its window:
+  // started in the effect, most of its travel ran before the Modal's first
+  // frame was on screen, and the sheet seemed to jump in.
+  const slideInPending = React.useRef(false);
+  const slideIn = React.useCallback(() => {
+    slideInPending.current = false;
+    translateY.value = withTiming(0, { duration: MOTION_SLOW_MS, easing: SWIFT_OUT });
+    scrimOpacity.value = withTiming(1, { duration: MOTION_FAST_MS, easing: SWIFT_OUT });
+  }, [translateY, scrimOpacity]);
+
   React.useEffect(() => {
     if (open) {
       setVisible(true);
-      translateY.value = withTiming(0, { duration: MOTION_SLOW_MS, easing: SWIFT_OUT });
-      scrimOpacity.value = withTiming(1, { duration: MOTION_FAST_MS, easing: SWIFT_OUT });
+      // Reopened while closing: it is laid out already.
+      if (sheetHeight.value > 0) {
+        slideIn();
+        return;
+      }
+      slideInPending.current = true;
+      // No layout comes (a sheet with no size): slide anyway.
+      const fallback = setTimeout(() => {
+        if (slideInPending.current) slideIn();
+      }, MOTION_SLOW_MS);
+      return () => clearTimeout(fallback);
     } else {
+      slideInPending.current = false;
       const offscreen = sheetHeight.value || offscreenFallback;
       translateY.value = withTiming(offscreen, { duration: MOTION_EXIT_MS, easing: EASE_IN }, (finished) => {
         if (finished) runOnJS(hide)();
       });
       scrimOpacity.value = withTiming(0, { duration: MOTION_FAST_MS, easing: EASE_IN });
     }
-  }, [open, translateY, scrimOpacity, sheetHeight, hide, offscreenFallback]);
+  }, [open, translateY, scrimOpacity, sheetHeight, hide, offscreenFallback, slideIn]);
 
   const panGesture = Gesture.Pan()
     // HOUP-275: publishes this gesture through `dismissGestureRef` so a
@@ -368,6 +445,12 @@ function SheetBody({
           <Animated.View
             onLayout={(event) => {
               sheetHeight.value = event.nativeEvent.layout.height;
+              // Its first frame is drawn below the screen; the slide starts from there.
+              if (slideInPending.current && event.nativeEvent.layout.height > 0) {
+                requestAnimationFrame(() => {
+                  if (slideInPending.current) slideIn();
+                });
+              }
             }}
             style={[
               sheetStyle,

@@ -27,7 +27,7 @@ import {
   UserPlus,
   UserRound,
 } from 'lucide-react-native';
-import { Text, BottomSheet, DateScrollField, MonthDatePicker, haptics } from '@homeup/ui';
+import { Text, BottomSheet, DateScrollField, MonthDatePicker, haptics, withSheetPresence } from '@homeup/ui';
 import {
   addDaysISO,
   completionLabel,
@@ -201,7 +201,7 @@ export interface TaskQuickMenuProps {
   commentCount?: number;
 }
 
-export function TaskQuickMenu({
+function TaskQuickMenuSheet({
   open,
   onOpenChange,
   initialMode = 'main',
@@ -519,3 +519,6 @@ export function TaskQuickMenu({
     </BottomSheet>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
+export const TaskQuickMenu = withSheetPresence(TaskQuickMenuSheet);

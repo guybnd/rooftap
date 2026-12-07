@@ -63,6 +63,7 @@ import {
   usePopRoundCheck,
   PopOnBlockContext,
   useThemeMaterial,
+  memoRow,
 } from '@homeup/ui';
 import {
   completion,
@@ -209,7 +210,7 @@ interface TaskRowProps {
   onCommentsChanged: () => void;
 }
 
-export function TaskRow({
+function TaskRowView({
   task,
   groupMembers,
   memberProfiles,
@@ -639,7 +640,7 @@ export interface HeroTaskRowProps {
   checklistItemsByChecklistId?: Record<string, ChecklistTaskItem[]>;
 }
 
-export function HeroTaskRow({
+function HeroTaskRowView({
   item,
   groupMembers,
   memberProfiles,
@@ -890,3 +891,9 @@ export function HeroTaskRow({
     </>
   );
 }
+
+/** Draws again only when its own to-do changes (ui memoRow), not on every render of its screen. */
+export const TaskRow = memoRow(TaskRowView);
+
+/** Draws again only when its own to-do changes (ui memoRow), not on every render of its screen. */
+export const HeroTaskRow = memoRow(HeroTaskRowView);

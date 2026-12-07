@@ -23,7 +23,7 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react-native';
-import { Text, BottomSheet, GroceryGlyph, cn, haptics } from '@homeup/ui';
+import { Text, BottomSheet, GroceryGlyph, cn, haptics, withSheetPresence } from '@homeup/ui';
 import {
   AISLE_ORDER,
   formatMoney,
@@ -107,7 +107,7 @@ export interface GroceryItemQuickMenuProps {
   onSetAisle: (aisle: string) => void;
 }
 
-export function GroceryItemQuickMenu({
+function GroceryItemQuickMenuSheet({
   open,
   onOpenChange,
   item,
@@ -291,3 +291,6 @@ export function GroceryItemQuickMenu({
     </BottomSheet>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
+export const GroceryItemQuickMenu = withSheetPresence(GroceryItemQuickMenuSheet);

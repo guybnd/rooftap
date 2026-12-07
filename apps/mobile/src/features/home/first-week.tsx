@@ -3,6 +3,7 @@
 // link. A step whose tile is off is left out; the card goes once every step is
 // done, the person hides it, or the household is two weeks old.
 // Web twin: apps/web/src/app/home/first-week.tsx.
+import * as React from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Check, X } from 'lucide-react-native';
@@ -10,7 +11,7 @@ import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemMeta, ListIt
 import { dialog, firstWeekWidgetHelp, todayISO, useFirstWeek, useModules, useTonightMeal } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 
-export function FirstWeek({
+function FirstWeekView({
   groupId,
   groupCreatedAt,
   memberCount,
@@ -112,3 +113,6 @@ export function FirstWeek({
     </ListGroup>
   );
 }
+
+/** Memoised: Home's renders for a to-do change pass it the same props. */
+export const FirstWeek = React.memo(FirstWeekView);

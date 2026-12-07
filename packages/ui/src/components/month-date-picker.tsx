@@ -7,7 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react-native';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
-import { BottomSheet } from './bottom-sheet';
+import { BottomSheet, withSheetPresence } from './bottom-sheet';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -30,7 +30,7 @@ function isSameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-export function MonthDatePicker({ open, initialDate, onClose, onSelect, onToday, hasItems }: MonthDatePickerProps) {
+function MonthDatePickerSheet({ open, initialDate, onClose, onSelect, onToday, hasItems }: MonthDatePickerProps) {
   const [viewYear, setViewYear] = React.useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = React.useState(initialDate.getMonth());
 
@@ -169,3 +169,6 @@ export function MonthDatePicker({ open, initialDate, onClose, onSelect, onToday,
     </BottomSheet>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
+export const MonthDatePicker = withSheetPresence(MonthDatePickerSheet);

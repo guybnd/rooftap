@@ -157,7 +157,7 @@ import { HeroCustomizeSheet } from '@/features/home/hero-customize-sheet';
 import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
-import { HOME_SPACE_VIEWS, type HomeSpaceProps } from '@/features/home/home-spaces';
+import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
 import { POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
@@ -1394,19 +1394,19 @@ function HomeSectionBody() {
           .filter(({ space }) => space.size === 'card')
           .map(({ space, shown, expanded }) => (
             <View key={space.key} style={showIf(shown)}>
-              {HOME_SPACE_VIEWS[space.key]({ ...spaceProps, expanded })}
+              <HomeSpace spaceKey={space.key} {...spaceProps} expanded={expanded} />
             </View>
           ))}
         {spaces
           .filter(({ space, expanded }) => space.size === 'tile' && expanded)
           .map(({ space }) => (
-            <React.Fragment key={space.key}>{HOME_SPACE_VIEWS[space.key]({ ...spaceProps, expanded: true })}</React.Fragment>
+            <HomeSpace key={space.key} spaceKey={space.key} {...spaceProps} expanded />
           ))}
         <View className="flex-row flex-wrap gap-3" style={showIf(!shownLens)}>
           {spaces
             .filter(({ space }) => space.size === 'tile')
             .map(({ space }) => (
-              <React.Fragment key={space.key}>{HOME_SPACE_VIEWS[space.key]({ ...spaceProps, expanded: false })}</React.Fragment>
+              <HomeSpace key={space.key} spaceKey={space.key} {...spaceProps} expanded={false} />
             ))}
         </View>
 

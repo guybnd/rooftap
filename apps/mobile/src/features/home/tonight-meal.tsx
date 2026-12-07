@@ -2,13 +2,14 @@
 // "Tonight: Thai green curry" with its time as the row's one trailing fact.
 // Nothing shows while tonight isn't planned. Tapping opens Recipes' week.
 // Web twin: apps/web/src/app/home/tonight-meal.tsx.
+import * as React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, Text } from '@homeup/ui';
 import { todayISO, useModules, useTonightMeal } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 
-export function TonightMeal({ groupId, style }: { groupId: string | null | undefined; style?: StyleProp<ViewStyle> }) {
+function TonightMealView({ groupId, style }: { groupId: string | null | undefined; style?: StyleProp<ViewStyle> }) {
   const modules = useModules();
   const on = modules.feature('hub.meals');
   const tonight = useTonightMeal(groupId, on, todayISO(), modules.server('meals.multi-dish'));
@@ -37,3 +38,6 @@ export function TonightMeal({ groupId, style }: { groupId: string | null | undef
     </ListGroup>
   );
 }
+
+/** Memoised: Home's renders for a to-do change pass it the same props. */
+export const TonightMeal = React.memo(TonightMealView);

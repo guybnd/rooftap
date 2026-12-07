@@ -8,7 +8,6 @@
 // stores come back for its useStoreHelpers calls.
 
 import { useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import type {
   Apartment,
   ApartmentWithScore,
@@ -40,7 +39,7 @@ import {
   shopperWants$,
 } from '../data/stores';
 import { syncedGroupId } from '../store-modules';
-import { readableRows } from '../data/use-rows';
+import { readableRows, useRows } from '../data/use-rows';
 import { todayISO } from '../date-utils';
 import { calculateScore } from '../modules/search/scoring';
 import { completion, completionLabel } from '../modules/checklists/checklists';
@@ -109,6 +108,13 @@ export function homeSetupProgress(items: SetupItem[]): { done: number; total: nu
   return { done: items.filter((i) => i.status === 'installed').length, total: items.length };
 }
 
+const isWatching = (w: ShopperWant) => w.status === 'watching';
+
+/**
+ * Each list keeps its identity until one of its rows changes (useRows), so
+ * what Home derives from them (and every tile they are handed to) redraws
+ * only for its own data.
+ */
 export function useHomeData(groupId: string | null | undefined, enabledModules: ReadonlySet<string>) {
   const synced = (store$: { collection: string }) => syncedGroupId(store$, groupId, enabledModules);
 
@@ -139,19 +145,19 @@ export function useHomeData(groupId: string | null | undefined, enabledModules: 
   useReconnectSync(checklistsStore$);
   useReconnectSync(checklistItemsStore$);
 
-  const tasks = use$(() => liveRows<HouseholdTask>(tasks$.get()));
-  const events = use$(() => liveRows<GroupEvent>(events$.get()));
-  const appointments = use$(() => liveRows<Appointment>(appointmentsStore$.get()));
-  const apartments = use$(() => liveRows<Apartment>(apartmentsStore$.get()));
-  const searchChecklistItems = use$(() => liveRows<ChecklistItem>(searchChecklistItems$.get()));
-  const searchResponses = use$(() => liveRows<ChecklistResponse>(searchResponses$.get()));
-  const costItems = use$(() => liveRows<CostItem>(costs$.get()));
-  const setupItems = use$(() => liveRows<SetupItem>(setup$.get()));
-  const groceries = use$(() => liveRows<GroceryItem>(groceries$.get()));
-  const shopperWantsList = use$(() => liveRows<ShopperWant>(wants$.get()).filter((w) => w.status === 'watching'));
-  const shopperSnapsList = use$(() => liveRows<ShopperPriceSnapshot>(snaps$.get()));
-  const checklists = use$(() => liveRows<Checklist>(checklistsStore$.get()));
-  const checklistTaskItems = use$(() => liveRows<ChecklistTaskItem>(checklistItemsStore$.get()));
+  const tasks = useRows<HouseholdTask>(tasks$);
+  const events = useRows<GroupEvent>(events$);
+  const appointments = useRows<Appointment>(appointmentsStore$);
+  const apartments = useRows<Apartment>(apartmentsStore$);
+  const searchChecklistItems = useRows<ChecklistItem>(searchChecklistItems$);
+  const searchResponses = useRows<ChecklistResponse>(searchResponses$);
+  const costItems = useRows<CostItem>(costs$);
+  const setupItems = useRows<SetupItem>(setup$);
+  const groceries = useRows<GroceryItem>(groceries$);
+  const shopperWantsList = useRows<ShopperWant>(wants$, isWatching);
+  const shopperSnapsList = useRows<ShopperPriceSnapshot>(snaps$);
+  const checklists = useRows<Checklist>(checklistsStore$);
+  const checklistTaskItems = useRows<ChecklistTaskItem>(checklistItemsStore$);
 
   const apartmentsWithScore = useMemo(
     () => scoreApartments(apartments, searchChecklistItems, searchResponses),

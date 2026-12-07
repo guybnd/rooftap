@@ -32,6 +32,7 @@ import {
   memberLabel,
   toast,
   type PersonOption,
+  withSheetPresence,
 } from '@homeup/ui';
 import {
   EVENT_CATEGORY_META,
@@ -110,7 +111,7 @@ interface EventModalProps {
   initialTickets?: Document[];
 }
 
-export function EventModal({
+function EventSheet({
   open,
   event,
   groupId,
@@ -602,3 +603,6 @@ export function EventModal({
     </ItemFormSheet>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
+export const EventModal = withSheetPresence(EventSheet);
