@@ -1503,6 +1503,17 @@
   line-height: 1.5;
   color: var(--muted-foreground);
 }
+/* Temporary: the Android beta's two steps (android-beta.tsx). */
+.betaSteps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.betaNote {
+  margin-top: 24px;
+  max-width: 62ch;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
 @media (max-width: 860px) {
   .hostSteps {
     grid-template-columns: minmax(0, 1fr);

@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import { sectionHue } from "@homeup/core";
 import { cn } from "@/lib/utils";
+import { AndroidBeta, ANDROID_BETA_ID } from "./android-beta";
 import { HeroDoodles, RooftapIcon } from "./brand";
 import { SectionTile } from "./cards";
 import { APK_URL, COMPARE, HERO_FACTS, HERO_TILES, HOUSEHOLD_FAQ, WEB_APP_URL } from "./content";
@@ -79,6 +80,7 @@ export function LandingPage({
         { label: "Price", href: "#price" },
         { label: "FAQ", href: "#faq" },
         { label: "Self-host", href: selfHostHref },
+        { label: "Android beta", href: `#${ANDROID_BETA_ID}` },
       ]}
       footerLinks={[
         { label: "Tiles", href: tilesHref },
@@ -224,6 +226,10 @@ export function LandingPage({
           <Faq items={HOUSEHOLD_FAQ} />
         </div>
       </section>
+
+      {/* Temporary, until the Play release (android-beta.tsx). Last, so the
+          page colours of the sections above stay the same. */}
+      <AndroidBeta />
     </LandingShell>
   );
 }
