@@ -5,7 +5,7 @@
 // haptic engine ... maps its own feedback styles to these same named moments."
 import { Platform, Vibration } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { CELEBRATE_ROLL_MS, HAPTIC_PATTERNS_MS, slideZipperPulseMs, slideZipperStrength } from '@homeup/core';
+import { CELEBRATE_ROLL_MS, HAPTIC_PATTERNS_MS, POP_HOLD, slideZipperPulseMs, slideZipperStrength } from '@homeup/core';
 
 let enabled = true;
 
@@ -115,4 +115,14 @@ export function celebrate(): void {
   if (!enabled) return;
   ROLL.forEach((style, i) => setTimeout(() => impact(style), CELEBRATE_ROLL_MS[i]));
   setTimeout(success, CELEBRATE_ROLL_MS[ROLL.length]);
+}
+
+/** Holding a sticker lets go: the buzz ramp's payoff, a thump and two kicks (core POP_HOLD.popPattern). */
+export function holdPop(): void {
+  if (!enabled) return;
+  if (Platform.OS === 'android') motor([0, ...POP_HOLD.popPattern]);
+  else {
+    impact(Haptics.ImpactFeedbackStyle.Heavy);
+    setTimeout(() => impact(Haptics.ImpactFeedbackStyle.Medium), POP_HOLD.popPattern[0]);
+  }
 }

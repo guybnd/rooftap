@@ -58,6 +58,7 @@ import {
   ScratchOff,
   DoneStamp,
   type PortalChipDef,
+  type PeelCommand,
   type SwipeConfig,
   usePopRoundCheck,
   PopOnBlockContext,

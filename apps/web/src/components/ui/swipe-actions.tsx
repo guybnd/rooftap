@@ -5,9 +5,12 @@
 // actions with swipe-vs-scroll gesture arbitration live here, once, for every
 // row consumer (groceries, the Today hero, and future ones).
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { POP_PEEL, isPopTheme } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { tick } from '@/lib/haptics';
+import { useTheme } from '@/components/theme-provider';
+import { PeelLine, type PeelCommand } from './peel-line';
 
 export interface SwipeConfig {
   /** Background tint shown while dragging below the trigger threshold. */
@@ -27,6 +30,24 @@ interface Props {
   right?: SwipeConfig;
   left?: SwipeConfig;
   disabled?: boolean;
+  /**
+   * Pop only: the commands the peel line shows for each side, in the order
+   * they land. The first one is what `onSwipeRight`/`onSwipeLeft` already
+   * does, so give it only to add a second.
+   */
+  rightLine?: PeelCommand[];
+  leftLine?: PeelCommand[];
+}
+
+/**
+ * The one peel line that is open, anywhere. A line closes when another opens,
+ * when the page scrolls, and when a tap lands on the row itself.
+ */
+let openLineNow: (() => void) | null = null;
+export function closeOpenPeelLine(): void {
+  const close = openLineNow;
+  openLineNow = null;
+  close?.();
 }
 
 const START = 8;     // px of movement before a gesture is treated as a swipe
@@ -36,8 +57,49 @@ const MAX = 200;     // px clamp
 // Elements that own their own pointer interaction — swipe must not start on them.
 const NO_SWIPE = 'button, input, textarea, select, a, label, [data-no-swipe]';
 
-export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left, disabled }: Props) {
+export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left, disabled, rightLine, leftLine }: Props) {
   const [offset, setOffset] = useState(0);
+  const { theme } = useTheme();
+  const pop = isPopTheme(theme);
+  const night = theme === 'pop-night';
+  // The commands each side shows under the peel. The first is what the row
+  // already does on a swipe; a second one keeps the line open for a tap.
+  const lineRight = useMemo<PeelCommand[]>(
+    () => rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, tone: 'go' }] : []),
+    [rightLine, right, onSwipeRight]
+  );
+  const lineLeft = useMemo<PeelCommand[]>(
+    () => leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, tone: 'stop' }] : []),
+    [leftLine, left, onSwipeLeft]
+  );
+  const peels = pop && (lineRight.length > 0 || lineLeft.length > 0);
+  /** Which side's line is open for a tap, if any. */
+  const [openSide, setOpenSide] = useState<'right' | 'left' | null>(null);
+  const closeRef = useRef<() => void>(() => {});
+  const closeLine = useCallback(() => {
+    if (openLineNow === closeRef.current) openLineNow = null;
+    setOpenSide(null);
+    setOffset(0);
+  }, []);
+  closeRef.current = closeLine;
+  const openLine = useCallback((side: 'right' | 'left', to: number) => {
+    closeOpenPeelLine();
+    openLineNow = closeRef.current;
+    setOpenSide(side);
+    setOffset(to);
+  }, []);
+  // A line that is open goes away when the page moves under it.
+  useEffect(() => {
+    if (!openSide) return;
+    const close = () => closeLine();
+    window.addEventListener('scroll', close, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', close, { capture: true });
+  }, [openSide, closeLine]);
+  useEffect(() => () => { if (openLineNow === closeRef.current) openLineNow = null; }, []);
+  const withClose = useCallback(
+    (commands: PeelCommand[]) => commands.map((c) => ({ ...c, onPress: () => { closeRef.current(); c.onPress(); } })),
+    []
+  );
   const startX = useRef<number | null>(null);
   const isSwiping = useRef(false);
   const didSwipe = useRef(false);
@@ -94,6 +156,23 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     startX.current = null;
     didSwipe.current = isSwiping.current;
     const o = offset;
+    if (peels) {
+      // One sticker showing is armed: let go and it is done in one move. Two
+      // showing and the line stays open, for a tap. A sticker lands a lead
+      // ahead of the finger, so what is armed is what can be seen.
+      const line = o > 0 ? lineRight.length : lineLeft.length;
+      const shown = Math.min(line, Math.floor((Math.abs(o) + POP_PEEL.leadPx) / POP_PEEL.stepPx));
+      if (shown >= 2) {
+        openLine(o > 0 ? 'right' : 'left', (o > 0 ? 1 : -1) * (POP_PEEL.stepPx * 2 - POP_PEEL.leadPx));
+        return;
+      }
+      if (shown === 1) {
+        if (o > 0) (lineRight[0] ?? { onPress: () => onSwipeRight?.() }).onPress();
+        else (lineLeft[0] ?? { onPress: () => onSwipeLeft?.() }).onPress();
+      }
+      setOffset(0);
+      return;
+    }
     if (o >= TRIGGER) onSwipeRight?.();
     else if (o <= -TRIGGER) onSwipeLeft?.();
     setOffset(0);
@@ -102,9 +181,18 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   // Suppress the click that follows a swipe (so tapping name-edit etc. doesn't fire).
   const onClickCapture = (e: React.MouseEvent) => {
     if (didSwipe.current) {
+      // The click that ends the pull itself: swallow it and leave the line as
+      // the pull left it.
       e.preventDefault();
       e.stopPropagation();
       didSwipe.current = false;
+      return;
+    }
+    // While a line is open, a tap on the row only puts it away (Hearth 8.2).
+    if (openSide !== null) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeLine();
     }
   };
 
@@ -115,8 +203,18 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   return (
     // data-swiping: a Pop row sticker that was pressed comes up at once when it is pulled (Hearth 8.2).
     <div className="relative overflow-hidden rounded-2xl" data-swiping={offset !== 0 ? '' : undefined}>
+      {/* Pop: the hatched tray with this side's commands on it. */}
+      {peels && (offset !== 0 || openSide !== null) && (
+        <PeelLine
+          pull={offset}
+          commands={withClose(offset >= 0 ? lineRight : lineLeft)}
+          fromLeft={offset >= 0}
+          night={night}
+          open={openSide !== null}
+        />
+      )}
       {/* Background action layer */}
-      {abs > START && cfg && (
+      {!peels && abs > START && cfg && (
         <div
           className={cn(
             'absolute inset-0 flex items-center rounded-2xl transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease-out)]',
@@ -141,8 +239,14 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       {/* Sliding card */}
       <div
         style={{
-          transform: `translateX(${offset}px)`,
-          transition: startX.current ? 'none' : 'transform var(--motion-base) var(--motion-ease-out)',
+          transform: `translateX(${offset}px)${peels ? ` rotate(${Math.max(-1, Math.min(1, offset / POP_PEEL.stepPx)) * POP_PEEL.foldDeg * 0.18}deg)` : ''}`,
+          // The pulled side lifts, so the row turns about the other edge.
+          transformOrigin: peels ? (offset > 0 ? 'right center' : 'left center') : undefined,
+          transition: startX.current
+            ? 'none'
+            : peels
+              ? 'transform var(--pop-spring-ms,330ms) var(--pop-spring,ease-out)'
+              : 'transform var(--motion-base) var(--motion-ease-out)',
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

@@ -63,6 +63,7 @@ import {
   SectionSearchBar,
   SegmentedControl,
   cn,
+  closeOpenPeelLine,
   toast,
   type SegmentOption, haptics, GroupLabel, PopOnBlock, PopRowFrameContext, useThemeMaterial as useTaskMaterial, type PopRowFrame } from '@homeup/ui';
 import {
@@ -919,6 +920,8 @@ export default function TasksSectionScreen() {
         ListHeaderComponent={listHeader}
         ListEmptyComponent={emptyComponent}
         keyboardShouldPersistTaps="handled"
+        // An open peel line is put away as soon as the list moves.
+        onScrollBeginDrag={closeOpenPeelLine}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: insets.top + 16,

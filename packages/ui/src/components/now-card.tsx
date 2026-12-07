@@ -270,8 +270,12 @@ const STRIP_CLIP = { overflow: 'hidden' } as const;
 /** A stack card: the same card, with its gap on the content box inside it. */
 const DECK_CARD = 'rounded-3xl border border-border/60 bg-card p-4';
 const DECK_FACE = { boxShadow: 'none' } as const;
-const DECK_FACE_FILL = { boxShadow: 'none', flex: 1, overflow: 'hidden' } as const;
-const DECK_FILL = { flex: 1 } as const;
+// The card under the top one fills the stack's box and is cut to it. Pinned
+// to the box's four sides, not grown into it: on a phone a face that was
+// taller (the card was on top a moment ago) did not shrink back, and showed
+// below the stack (phone test, Dec 8 2026).
+const DECK_FACE_FILL = { boxShadow: 'none', position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden' } as const;
+const DECK_FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 
 /**
  * Pop pager (Guy picked B, Dec 5; BUILD-SPEC "Home Now card pager"): a 9 px

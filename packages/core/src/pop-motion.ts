@@ -203,5 +203,90 @@ export const POP_CARD_STAMP = {
 /** Home's count rolls to its new number on this spring when a card is stamped Done. */
 export const POP_COUNT_ROLL = popSpring(0.9);
 
+/**
+ * All clear under Pop: Home stays where it is and one big stamp lands on it
+ * (pick "clear", 2026-12-07). Ink flies off the stamp, three marker ticks
+ * are drawn by the count, and a streak sticker follows. A tap peels the
+ * stamp off.
+ */
+export const POP_ALL_CLEAR = {
+  /** The stamp drops in: it starts this much bigger and leaning, and lands on this spring. */
+  fromScale: 2.6,
+  fromTiltDeg: -16,
+  tiltDeg: -7,
+  dropMs: 280,
+  /** Where in the drop it hits the page. The buzz and everything below start here. */
+  hitAt: 0.66,
+  land: popSpring(0.44, 0.52),
+  /** Ink flying off the stamp's edge on the hit. */
+  dust: { count: 12, ms: 320, gap: 10, grow: 0.6, fadeAt: 0.45 },
+  /** Three marker ticks are drawn by the count, each one after the last. */
+  ticks: { count: 3, drawMs: 180, gapMs: 90, afterMs: 120, tiltDeg: [-64, -29, 6] as const },
+  /** The streak sticker slaps down after the stamp. */
+  streakAfterMs: 330,
+  streakFromScale: 1.5,
+  /** The stamp peels off on a tap. */
+  peelMs: 240,
+  peelTiltDeg: 14,
+  peelRise: 120,
+} as const;
+
 /** From the hit until the card has left and, when it was the last one, its place has closed. */
 export const POP_CARD_LEAVE_MS = POP_CARD_STAMP.holdMs + POP_CARD_STAMP.liftMs + POP_CARD_STAMP.flyMs + POP_CARD_STAMP.closeMs;
+
+/**
+ * Hold a row under Pop (pick "hold" A, 2026-12-07): the sticker shakes
+ * where it is, the buzz builds under it, and then it pops free and lifts
+ * with its commands under it. A press shorter than this is still a tap and
+ * opens the item.
+ */
+export const POP_HOLD = {
+  /** How long the hold takes from the finger landing to the pop. */
+  ms: 420,
+  /** The shake: how far it leans each way, and how long one lean takes. */
+  shakeDeg: 1.4,
+  shakePx: 2,
+  shakeStepMs: 52,
+  /**
+   * The buzz under it is the + button's zipper ramp, squeezed into the hold
+   * by `askHoldZipperMs`, so it starts quiet and a tap makes no sound.
+   */
+  /** The pop itself, as a vibration pattern. */
+  popPattern: [120, 50, 35] as const,
+  /** Then the sticker lifts off the page: how far, how much bigger, and on what spring. */
+  liftPx: 10,
+  liftScale: 1.03,
+  lift: popSpring(0.34, 0.6),
+} as const;
+
+/**
+ * The peel swipe under Pop (pick "swipe" A, 2026-12-07). Pulling a row no
+ * longer slides the whole sticker off a block: the pulled side peels up and
+ * a line of command stickers shows on the hatched tray under it. One sticker
+ * showing means it is armed, so letting go does that command in one move.
+ * Pull on until the second lands and the line stays open for a tap.
+ *
+ * Right: Done, then Mine. Left: Tomorrow, then Later.
+ */
+export const POP_PEEL = {
+  /** The pull that lands the first command sticker, and each one after it. */
+  stepPx: 72,
+  /** How far a pull can go. */
+  maxPx: 190,
+  /** The fold runs ahead of the finger by this much, so a sticker lands on the step. */
+  leadPx: 18,
+  /** The peeled side lifts: its lean at a full step, and the shadow it throws. */
+  foldDeg: 13,
+  foldShadow: 2.2,
+  /** The springs for the fold under the finger and for the row coming back. */
+  fold: popSpring(0.3, 0.74),
+  back: popSpring(0.36, 0.72),
+  /** A buzz as a sticker lands, and a firmer one as it arms. */
+  landMs: 8,
+  armMs: 15,
+  /** How long a command sticker takes to slap onto the tray. */
+  slapMs: 150,
+  slapFromScale: 1.35,
+  /** An open line closes over this long, on a tap elsewhere or a scroll. */
+  closeMs: 180,
+} as const;

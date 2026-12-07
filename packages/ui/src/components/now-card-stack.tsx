@@ -40,6 +40,7 @@ import { popPressThud, usePopPress, type PopPress } from '../primitives/pop-pres
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_CORNERS, SKETCH_LINE, usePopPage } from '../theme/sketch';
 import { DoneStamp } from './done-stamp';
+import { InkDust } from './ink-dust';
 import { NowCardFrame, NowCardStrip, type NowCardPagerItem, type NowCardPagerProps } from './now-card';
 
 /** Home's big card: a stack of stickers under Pop, a strip of pages elsewhere. */
@@ -668,7 +669,7 @@ interface StackCardProps {
 function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, stacked, live, press: given, strip, headGesture, expanded, onToggleExpanded, onComplete, stamp, dust = 0, onContent, onBox }: StackCardProps) {
   const own = usePopPress();
   const press = given ?? own;
-  const { shade } = cardColours(item?.sectionId ?? '', night);
+  const { shade, fill } = cardColours(item?.sectionId ?? '', night);
   const shown = !!item;
   const dx = off.dx;
   const dy = off.dy;
@@ -734,6 +735,18 @@ function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, 
     return { opacity: reach > 1 ? 1 : 0, transform: [{ translateX: reach * dx }, { translateY: reach * dy }] };
   }, [role, rank, dx, dy]);
 
+  // A card under the top one shows only its edge, and it is cut to the top
+  // card's height, which can run through its slide. So a plain sticker in
+  // the card's colour lies over it until the card above comes away: under
+  // the finger, flicked or peeling off. Said by rank alone, which a card
+  // keeps for as long as it can be seen, and never shown in its first answer,
+  // so a card that React draws again is never veiled while it is on top.
+  const veilStyle = useAnimatedStyle(() => {
+    if (!armed.value) return { opacity: 0 };
+    const under = rank - deck.pos.value >= 0.999 && !(deck.dragX.value < 0) && deck.outRank.value !== rank - 1;
+    return { opacity: under ? 1 : 0 };
+  }, [rank]);
+
   // What is stamped on the card moves with it when the hit knocks it down.
   const stampStyle = useAnimatedStyle(() => ({ transform: [{ translateX: dx * sink.value }, { translateY: dy * sink.value }] }), [dx, dy, sink]);
   const [stampBox, setStampBox] = React.useState<{ w: number; h: number } | null>(null);
@@ -787,10 +800,11 @@ function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, 
           onContentHeight: (height) => onContent(item.id, height),
         }}
       />}
+      <Animated.View pointerEvents="none" style={[FILL, POP_CORNERS, { borderWidth: SKETCH_LINE, borderColor: night ? VAPOR.ink : POP_INK, backgroundColor: fill }, veilStyle]} />
       {stamp && item && (
         <Animated.View pointerEvents="none" style={[STAMP_AT, stampStyle]} onLayout={(e) => setStampBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           <DoneStamp big delayMs={POP_CARD_STAMP.delayMs} onHit={stamp} />
-          {stampBox && dust > 0 && <InkDust key={dust} width={stampBox.w} height={stampBox.h} colour={night ? VAPOR.pink : POP_INK} />}
+          {stampBox && dust > 0 && <InkDust key={dust} width={stampBox.w} height={stampBox.h} colour={night ? VAPOR.pink : POP_INK} shape={POP_CARD_STAMP.dust} />}
         </Animated.View>
       )}
     </Animated.View>
@@ -802,36 +816,3 @@ const NOTHING = () => {};
 /** Where Done lands on the card: over the right of its title. */
 const STAMP_AT = { position: 'absolute', right: 20, top: 38 } as const;
 
-/** Short ink ticks that fly off where the stamp hit. Mounted at the hit, gone when they have flown. */
-function InkDust({ width, height, colour }: { width: number; height: number; colour: string }) {
-  const still = useStillMotion();
-  const fly = useSharedValue(0);
-  React.useEffect(() => {
-    fly.value = withTiming(1, { duration: POP_CARD_STAMP.dust.ms, easing: LIFT_EASE });
-  }, [fly]);
-  if (still) return null;
-  const { count, gap } = POP_CARD_STAMP.dust;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: width / 2, top: height / 2, width: 0, height: 0 }}>
-      {Array.from({ length: count }, (_, i) => (
-        <DustTick key={i} fly={fly} angle={(i / count) * Math.PI * 2 + 0.45} rx={width / 2 + gap} ry={height / 2 + gap} colour={colour} />
-      ))}
-    </View>
-  );
-}
-
-function DustTick({ fly, angle, rx, ry, colour }: { fly: SharedValue<number>; angle: number; rx: number; ry: number; colour: string }) {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const turn = Math.atan2(sin * ry, cos * rx);
-  const style = useAnimatedStyle(() => {
-    const p = fly.value;
-    const k = 1 + POP_CARD_STAMP.dust.grow * p;
-    const fadeAt = POP_CARD_STAMP.dust.fadeAt;
-    return {
-      opacity: p <= 0 ? 0 : p < fadeAt ? 1 : (1 - p) / (1 - fadeAt),
-      transform: [{ translateX: cos * rx * k }, { translateY: sin * ry * k }, { rotate: `${turn}rad` }, { scaleX: 1 - p * 0.5 }],
-    };
-  }, [cos, sin, rx, ry, turn]);
-  return <Animated.View style={[{ position: 'absolute', left: -5, top: -1.25, width: 10, height: 2.5, borderRadius: 2, backgroundColor: colour }, style]} />;
-}

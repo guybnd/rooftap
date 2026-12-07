@@ -3,7 +3,7 @@
 // so `expo-haptics` never enters a web bundle. Mirrors
 // apps/web/src/lib/haptics.ts's `navigator.vibrate` pattern, but sourced from
 // @homeup/core's HAPTIC_PATTERNS_MS instead of re-hardcoding the ms values.
-import { HAPTIC_PATTERNS_MS, slideZipperPulseMs, type HapticPulse } from '@homeup/core';
+import { HAPTIC_PATTERNS_MS, POP_HOLD, slideZipperPulseMs, type HapticPulse } from '@homeup/core';
 
 let enabled = true;
 
@@ -48,3 +48,7 @@ export const zipper = (step: number) => {
 };
 /** Slide to finish landing: a long thump and a short kick. */
 export const pop = () => fire('pop');
+/** Holding a sticker lets go: the buzz ramp's payoff (core POP_HOLD.popPattern). */
+export const holdPop = () => {
+  if (canVibrate()) navigator.vibrate([...POP_HOLD.popPattern]);
+};

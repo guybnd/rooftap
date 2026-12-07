@@ -17,6 +17,7 @@
 import {
   POP_BLOBS,
   POP_PAGES,
+  POP_HOLD,
   POP_PRESS,
   POP_SPRING,
   POP_STACK,
@@ -107,6 +108,10 @@ export function popCss(hues: readonly SectionHue[]): string {
   rules.push(`${both}{${popMarkerMasks()}}`);
   const springs = popSpringVars();
   rules.push(`${both}{${springs.moving}}`);
+  // The hold's shake, from core: one lean each way, and how long one takes.
+  rules.push(
+    `${both}{--pop-hold-step-ms:${POP_HOLD.shakeStepMs}ms;--pop-hold-px:${POP_HOLD.shakePx}px;--pop-hold-lean:${POP_HOLD.shakeDeg}deg}`
+  );
   rules.push(`@media (prefers-reduced-motion:reduce){${both}{${springs.still}}}`);
   rules.push(`${DAY}{${pageVars(POP_PAGES.coral)}}`);
   rules.push(`${NIGHT}{${pageVars(popPage("coral", true))}}`);

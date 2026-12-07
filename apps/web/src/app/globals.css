@@ -1431,6 +1431,23 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   transition-duration: var(--pop-press-go-ms);
   transition-timing-function: var(--pop-press-go);
 }
+/* The hold on a row sticker (Guy's pick "hold" A): it shakes, then pops free.
+   Pop draws no hold fill, so the shake is the only sign the hold is running
+   and the row that opens is the pop. The step and the lean come from core's
+   POP_HOLD, through --pop-hold-step-ms and --pop-hold-lean. */
+@keyframes pop-hold-shake {
+  from { transform: translate(calc(var(--pop-hold-px) * -1), 0) rotate(calc(var(--pop-hold-lean) * -1)); }
+  to { transform: translate(var(--pop-hold-px), 0) rotate(var(--pop-hold-lean)); }
+}
+[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :is([data-holding], :has([data-holding])),
+[data-theme^="pop-"] [data-slot="list-item"][data-holding] {
+  animation: pop-hold-shake var(--pop-hold-step-ms) steps(2, end) infinite alternate;
+}
+[data-theme^="pop-"] [data-slot="list-item"][data-holding] .hold-fill-overlay { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  [data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :is([data-holding], :has([data-holding])),
+  [data-theme^="pop-"] [data-slot="list-item"][data-holding] { animation: none; }
+}
 /* Due fill and person pill (Guy's picks H and K, Dec 6). Overdue cards fill
    pink-red, today's fill yellow; the drop takes a deep shade of the fill. */
 .pop-row { position: relative; }

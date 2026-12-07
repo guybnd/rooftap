@@ -39,7 +39,7 @@ export function HoldFillOverlay({ progress }: { progress: number }) {
     : '';
 
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
+    <div aria-hidden className="hold-fill-overlay pointer-events-none absolute inset-0 z-0">
       <div className={cn('absolute inset-y-0 left-0 bg-muted-foreground/25', retreatTransition)} style={{ width: `${progress * 50}%` }} />
       <div className={cn('absolute inset-y-0 right-0 bg-muted-foreground/25', retreatTransition)} style={{ width: `${progress * 50}%` }} />
       <div

@@ -66,6 +66,8 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
+  AllClearStamp,
+  closeOpenPeelLine,
   Moment,
   NowCardPager,
   PulseTile,
@@ -1111,6 +1113,8 @@ function HomeSectionBody() {
         contentContainerClassName="gap-4 p-4"
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}
         keyboardShouldPersistTaps="handled"
+        // An open peel line is put away as soon as the page moves.
+        onScrollBeginDrag={closeOpenPeelLine}
       >
         {/* H1: one lede. Hearth v2 (Pulse): the Hero count sits on the ground
             under the coral glow; no card around it. */}
@@ -1140,21 +1144,16 @@ function HomeSectionBody() {
             <>
               <View className="flex-row items-stretch gap-3.5">
                 <View className="min-w-0 flex-1 justify-end gap-1">
-                  {countEnabled &&
-                    (progress.left === 0 ? (
-                      <HeroLede
-                        size="section"
-                        value="All clear"
-                        caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'}
-                      />
-                    ) : (
-                      <>
-                        <HeroLede size="home" value={progress.left} />
-                        <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
-                          {'to do\ntoday'}
-                        </Text>
-                      </>
-                    ))}
+                  {/* All clear keeps the number and takes three marker ticks
+                      across it, because the stamp already says the words. */}
+                  {countEnabled && (
+                    <>
+                      <HeroLede size="home" value={progress.left} ticked={progress.left === 0} />
+                      <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
+                        {'to do\ntoday'}
+                      </Text>
+                    </>
+                  )}
                 </View>
                 <View className="w-[172px] shrink-0 justify-center gap-2.5">
                   {sky && (
@@ -1184,7 +1183,7 @@ function HomeSectionBody() {
             <View className="flex-row items-end justify-between gap-3">
               <View className="min-w-0 flex-1">
                 {countEnabled &&
-                  (progress.left === 0 ? (
+                  (progress.left === 0 && !material.pop ? (
                     <HeroLede
                       size="section"
                       value="All clear"
@@ -1195,6 +1194,7 @@ function HomeSectionBody() {
                       size="home"
                       value={progress.left}
                       label="to do today"
+                      ticked={progress.left === 0}
                       meter={{ done: progress.done, total: progress.total }}
                     />
                   ))}
@@ -1410,13 +1410,23 @@ function HomeSectionBody() {
             ))}
         </View>
 
-        <Moment
-          open={allClearOpen}
-          onDismiss={() => setAllClearOpen(false)}
-          title="All clear"
-          caption="Everything on today is done."
-          detail={heroOn('streak') && streak >= 1 ? `${streak + 1}-day all-clear streak` : undefined}
-        />
+        {/* Pop stamps All clear across Home; the other themes take the
+            screen of their own (Guy's pick "clear", 2026-12-07). */}
+        {material.pop ? (
+          <AllClearStamp
+            open={allClearOpen}
+            onDismiss={() => setAllClearOpen(false)}
+            streak={heroOn('streak') && streak >= 1 ? `${streak + 1}-day all-clear streak` : undefined}
+          />
+        ) : (
+          <Moment
+            open={allClearOpen}
+            onDismiss={() => setAllClearOpen(false)}
+            title="All clear"
+            caption="Everything on today is done."
+            detail={heroOn('streak') && streak >= 1 ? `${streak + 1}-day all-clear streak` : undefined}
+          />
+        )}
 
         <HeroCustomizeSheet
           open={customizeOpen}

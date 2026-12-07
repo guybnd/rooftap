@@ -94,6 +94,9 @@ function ListItem({
       ref={ref}
       data-slot="list-item"
       data-expanded={expanded ? "" : undefined}
+      // Pop holds a sticker instead of filling it: the CSS shakes the row
+      // while the hold runs and pops it free at the end (Hearth 8.2).
+      data-holding={holdProgress !== undefined && holdProgress > 0 ? "" : undefined}
       className={cn(listItemVariants(), className)}
       {...props}
     >

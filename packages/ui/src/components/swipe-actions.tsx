@@ -4,19 +4,23 @@
 // react-native-gesture-handler's `Gesture.Pan` + Reanimated own the tracking,
 // threshold-crossing tick() haptic, and the clamp/spring-back.
 import * as React from 'react';
-import { Text, View, type ViewProps } from 'react-native';
+import { Pressable, Text, View, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { POP_HOLD, POP_PEEL, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
 import { popPressLetGo, usePopPress } from '../primitives/pop-press';
-import { usePopBoxFill, usePopInk, usePopRowFrame } from '../theme/sketch';
+import { usePopHold } from '../primitives/pop-hold';
+import { usePopBoxFill, usePopInk, usePopPage, usePopRowFrame } from '../theme/sketch';
 import { PopRowFace } from './pop-row-face';
+import { PeelLine, type PeelCommand } from './peel-line';
 
 const POP_SWIPE_GO = '#8EF0B4';
 const POP_SWIPE_STOP = '#FF7FC0';
@@ -55,9 +59,32 @@ export interface SwipeActionsProps extends ViewProps {
   onHoldStart?: () => void;
   /** Fires when the hold ends (release, cancel, or a resolved long-press). */
   onHoldEnd?: () => void;
+  /**
+   * Pop only: the commands the peel line shows for each side, in the order
+   * they land. The first one is what `onSwipeRight`/`onSwipeLeft` already
+   * does, so give it only to add a second: one sticker showing still means
+   * armed, and the line stays open once the second lands. Left out, the row
+   * peels and behaves exactly as it does now, in one move.
+   */
+  rightLine?: PeelCommand[];
+  leftLine?: PeelCommand[];
+}
+
+/**
+ * The one peel line that is open, anywhere. A line closes when another opens,
+ * and a screen closes it with `closeOpenPeelLine` when its list is scrolled or
+ * a tap lands somewhere else.
+ */
+let openLineNow: (() => void) | null = null;
+export function closeOpenPeelLine(): void {
+  const close = openLineNow;
+  openLineNow = null;
+  close?.();
 }
 
 const TRIGGER = 72; // px past which the action fires on release
+const FOLD = springPhysics(POP_PEEL.fold);
+const BACK = springPhysics(POP_PEEL.back);
 const MAX = 200; // px clamp
 const LONG_PRESS_SLOP_PX = 10; // matches Gesture.LongPress's own default maxDistance
 
@@ -87,6 +114,8 @@ export function SwipeActions({
   longPressMs = 500,
   onHoldStart,
   onHoldEnd,
+  rightLine,
+  leftLine,
   className,
   ...props
 }: SwipeActionsProps) {
@@ -96,8 +125,8 @@ export function SwipeActions({
 
   const syncDisplayOffset = React.useCallback((value: number) => setDisplayOffset(value), []);
   const fireTick = React.useCallback(() => tick(), []);
-  const fireRight = React.useCallback(() => onSwipeRight?.(), [onSwipeRight]);
-  const fireLeft = React.useCallback(() => onSwipeLeft?.(), [onSwipeLeft]);
+  const fireRight = React.useCallback(() => (rightLine?.[0] ? rightLine[0].onPress() : onSwipeRight?.()), [onSwipeRight, rightLine]);
+  const fireLeft = React.useCallback(() => (leftLine?.[0] ? leftLine[0].onPress() : onSwipeLeft?.()), [onSwipeLeft, leftLine]);
   const fireLongPress = React.useCallback(() => onLongPress?.(), [onLongPress]);
   const fireHoldStart = React.useCallback(() => onHoldStart?.(), [onHoldStart]);
   const fireHoldEnd = React.useCallback(() => onHoldEnd?.(), [onHoldEnd]);
@@ -109,6 +138,52 @@ export function SwipeActions({
   // swipe never presses the sticker, it just comes away).
   const press = usePopPress();
   const { sink, pulled } = press;
+  // Pop: holding a sticker shakes it, buzzes up and pops it free, in place
+  // of the fill the other themes draw (Guy's pick "hold" A).
+  const popRow = !!frame;
+  // The commands each side shows under the peel. The first is what the row
+  // already does on a swipe; a second one keeps the line open for a tap.
+  const lineRight = React.useMemo<PeelCommand[]>(
+    () => rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, tone: 'go' }] : []),
+    [rightLine, right, onSwipeRight]
+  );
+  const lineLeft = React.useMemo<PeelCommand[]>(
+    () => leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, tone: 'stop' }] : []),
+    [leftLine, left, onSwipeLeft]
+  );
+  const peels = popRow && (lineRight.length > 0 || lineLeft.length > 0);
+  /** Every command closes the line behind it, whether tapped or armed. */
+  const withClose = React.useCallback(
+    (commands: PeelCommand[]) => commands.map((command) => ({ ...command, onPress: () => { closeLineRef.current(); command.onPress(); } })),
+    []
+  );
+  /** Which side's line is open for a tap, if any. */
+  const [openSide, setOpenSide] = React.useState<'right' | 'left' | null>(null);
+  const closeLineRef = React.useRef<() => void>(() => {});
+  const closeLine = React.useCallback(() => {
+    if (openLineNow === closeLineRef.current) openLineNow = null;
+    setOpenSide(null);
+    offset.value = withSpring(0, BACK);
+    setDisplayOffset(0);
+    // offset and its React twin are the same value, read on two threads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  closeLineRef.current = closeLine;
+  const openLine = React.useCallback((side: 'right' | 'left', to: number) => {
+    // Only one line is open anywhere, so opening this one puts the last away.
+    closeOpenPeelLine();
+    openLineNow = closeLineRef.current;
+    setOpenSide(side);
+    offset.value = withSpring(to, FOLD);
+    setDisplayOffset(to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A line that is open is put away when the list under it moves.
+  React.useEffect(() => () => { if (openLineNow === closeLineRef.current) openLineNow = null; }, []);
+  const hold = usePopHold();
+  const holdBegin = React.useCallback(() => hold.begin(), [hold]);
+  const holdPopNow = React.useCallback(() => hold.pop(), [hold]);
+  const holdEnd = React.useCallback(() => hold.end(), [hold]);
 
   const pan = Gesture.Pan()
     .enabled(!disabled)
@@ -117,17 +192,41 @@ export function SwipeActions({
     .onStart(() => {
       'worklet';
       popPressLetGo(sink, pulled);
+      runOnJS(holdEnd)();
+      runOnJS(closeLine)();
     })
     .onUpdate((event) => {
       'worklet';
       const next = event.translationX > 0 ? (onSwipeRight ? event.translationX : 0) : onSwipeLeft ? event.translationX : 0;
-      const clamped = Math.max(-MAX, Math.min(MAX, next));
+      const cap = peels ? POP_PEEL.maxPx : MAX;
+      const clamped = Math.max(-cap, Math.min(cap, next));
       offset.value = clamped;
       runOnJS(syncDisplayOffset)(clamped);
     })
-    .onEnd((event) => {
+    .onEnd(() => {
       'worklet';
       const o = offset.value;
+      if (peels) {
+        // One sticker showing is armed: let go and it is done in one move.
+        // Two showing and the line stays open, for a tap.
+        const step = POP_PEEL.stepPx;
+        const line = o > 0 ? lineRight.length : lineLeft.length;
+        const far = Math.abs(o);
+        // A sticker lands a lead ahead of the finger (PeelLine draws it by the
+        // same sum), so what is armed is what can be seen.
+        const shown = Math.min(line, Math.floor((far + POP_PEEL.leadPx) / step));
+        if (shown >= 2) {
+          runOnJS(openLine)(o > 0 ? 'right' : 'left', (o > 0 ? 1 : -1) * (step * 2 - POP_PEEL.leadPx));
+          return;
+        }
+        if (shown === 1) {
+          if (o > 0) runOnJS(fireRight)();
+          else runOnJS(fireLeft)();
+        }
+        offset.value = withSpring(0, BACK);
+        runOnJS(syncDisplayOffset)(0);
+        return;
+      }
       if (o >= TRIGGER) runOnJS(fireRight)();
       else if (o <= -TRIGGER) runOnJS(fireLeft)();
       offset.value = withTiming(0, { duration: 200 });
@@ -139,24 +238,43 @@ export function SwipeActions({
   // while any real horizontal drag hands off to the swipe as before.
   const longPress = Gesture.LongPress()
     .enabled(!disabled && !!onLongPress)
-    .minDuration(longPressMs)
+    .minDuration(popRow ? POP_HOLD.ms : longPressMs)
     .maxDistance(LONG_PRESS_SLOP_PX)
     .onBegin(() => {
       'worklet';
-      runOnJS(fireHoldStart)();
+      if (popRow) runOnJS(holdBegin)();
+      else runOnJS(fireHoldStart)();
     })
     .onStart(() => {
       'worklet';
+      if (popRow) runOnJS(holdPopNow)();
       runOnJS(fireLongPress)();
     })
     .onFinalize(() => {
       'worklet';
-      runOnJS(fireHoldEnd)();
+      if (popRow) runOnJS(holdEnd)();
+      else runOnJS(fireHoldEnd)();
     });
 
   const composedGesture = onLongPress ? Gesture.Race(pan, longPress) : pan;
 
-  const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
+  const cardStyle = useAnimatedStyle(() => {
+    const k = hold.shake.value;
+    const up = hold.lift.value;
+    const o = offset.value;
+    // The pulled side lifts off the tray: the sticker leans about its far
+    // edge, so the near edge comes up like a peeled corner.
+    const fold = peels ? Math.max(-1, Math.min(1, o / POP_PEEL.stepPx)) * POP_PEEL.foldDeg : 0;
+    return {
+      transformOrigin: o > 0 ? 'right center' : 'left center',
+      transform: [
+        { translateX: o + k * POP_HOLD.shakePx },
+        { translateY: -up * POP_HOLD.liftPx },
+        { rotate: `${k * POP_HOLD.shakeDeg + fold * 0.18}deg` },
+        { scale: 1 + up * (POP_HOLD.liftScale - 1) },
+      ],
+    };
+  });
 
   React.useEffect(() => {
     const past = Math.abs(displayOffset) >= TRIGGER;
@@ -185,13 +303,27 @@ export function SwipeActions({
   // the underlay is an outlined sticker block.
   const boxFill = usePopBoxFill();
   const popInk = usePopInk();
+  const night = !!usePopPage().night;
   const iconTone = entry && React.isValidElement(entry.cfg.icon)
     ? (entry.cfg.icon.props as { className?: string }).className
     : undefined;
 
   return (
     <View className={cn('relative overflow-hidden rounded-2xl', className)} {...props} style={[frame && !frame.flat ? FRAME_ROOM : null, props.style]}>
-      {entry && (
+      {/* Only while the row is pulled or its line is open: a tray under every
+          row at rest would be ninety hatch stripes and two buttons each. */}
+      {peels && (displayOffset !== 0 || openSide !== null) && (
+        <PeelLine
+          pull={offset}
+          commands={withClose(displayOffset >= 0 ? lineRight : lineLeft)}
+          fromLeft={displayOffset >= 0}
+          ink={popInk}
+          night={night}
+          radius={16}
+          open={openSide !== null}
+        />
+      )}
+      {!peels && entry && (
         <Animated.View
           style={[
             underlayStyle,
@@ -245,12 +377,25 @@ export function SwipeActions({
           <Animated.View style={cardStyle}>
             <PopRowFace frame={frame} press={press}>
               {children}
+              {openSide !== null && <LineCatch onPress={closeLine} />}
             </PopRowFace>
           </Animated.View>
         ) : (
-          <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>{children}</Animated.View>
+          <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>
+            {children}
+            {openSide !== null && <LineCatch onPress={closeLine} />}
+          </Animated.View>
         )}
       </GestureDetector>
     </View>
   );
 }
+
+/**
+ * While a line is open, a tap on the row itself only puts the line away: the
+ * tap does nothing else (Hearth 8.2).
+ */
+function LineCatch({ onPress }: { onPress: () => void }) {
+  return <Pressable accessibilityLabel="Close the commands" onPress={onPress} style={CATCH} />;
+}
+const CATCH = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;

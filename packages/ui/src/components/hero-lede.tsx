@@ -4,8 +4,8 @@
 // per surface, and it is the lede: rows and tiles below never restate it.
 import * as React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -33,6 +33,12 @@ export interface HeroLedeProps extends ViewProps {
   layout?: 'stacked' | 'inline';
   /** Inline layout only: the screen's actions, at the row's far end. */
   trailing?: React.ReactNode;
+  /**
+   * Under Pop: three marker ticks are drawn over the number, one after the
+   * other, when everything on the surface is done (All clear). Other themes
+   * ignore it.
+   */
+  ticked?: boolean;
 }
 
 const TONE_CLASS: Record<NonNullable<HeroLedeProps['tone']>, string> = {
@@ -42,12 +48,14 @@ const TONE_CLASS: Record<NonNullable<HeroLedeProps['tone']>, string> = {
   danger: 'text-destructive',
 };
 
-export function HeroLede({ value, label, caption, size = 'section', meter, tone = 'neutral', layout = 'stacked', trailing, className, ...props }: HeroLedeProps) {
+export function HeroLede({ value, label, caption, size = 'section', meter, tone = 'neutral', layout = 'stacked', trailing, ticked, className, ...props }: HeroLedeProps) {
   if (layout === 'inline') {
     return (
       <ArriveView className={cn('gap-2', className)} {...props}>
         <View className="flex-row items-center gap-2.5">
-          <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
+          <TickedValue ticked={ticked}>
+            <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
+          </TickedValue>
           <View className="min-w-0 flex-1 gap-0.5">
             {label != null && (
               <Text numberOfLines={2} className="text-title text-muted-foreground">
@@ -69,7 +77,9 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
   return (
     <ArriveView className={cn('gap-2', className)} {...props}>
       <View className="flex-row flex-wrap items-end gap-x-2.5">
-        <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
+        <TickedValue ticked={ticked}>
+          <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
+        </TickedValue>
         {label != null && (
           <Text className={cn('text-title text-muted-foreground', size === 'home' ? 'pb-3' : 'pb-2')}>{label}</Text>
         )}
@@ -77,6 +87,56 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
       {meter && <SegmentMeter done={meter.done} total={meter.total} />}
       {caption != null && <Text className="text-caption text-muted-foreground">{caption}</Text>}
     </ArriveView>
+  );
+}
+
+/**
+ * All clear under Pop: three marker ticks are drawn across the number, each
+ * one after the last, the way a pen crosses a line off. Nothing is drawn in
+ * another theme or under reduced motion, where they simply show.
+ */
+function TickedValue({ ticked, children }: { ticked?: boolean; children: React.ReactNode }) {
+  const pop = useThemeMaterial().pop;
+  const page = usePopPage();
+  const [box, setBox] = React.useState<{ w: number; h: number } | null>(null);
+  if (!pop || !ticked) return <>{children}</>;
+  const { count, tiltDeg } = POP_ALL_CLEAR.ticks;
+  return (
+    <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {children}
+      {box != null &&
+        Array.from({ length: count }, (_, i) => (
+          <MarkerTick
+            key={i}
+            at={i}
+            // Three strokes fan up and right out of the number's lower left,
+            // each about as long as the number is tall.
+            width={box.h * 0.7}
+            left={box.w / 2 - box.h * 0.26}
+            top={box.h * 0.66}
+            tilt={tiltDeg[i] ?? 0}
+            colour={page.night ? VAPOR.pink : '#FF5A6E'}
+          />
+        ))}
+    </View>
+  );
+}
+
+function MarkerTick({ at, width, top, left, tilt, colour }: { at: number; width: number; top: number; left: number; tilt: number; colour: string }) {
+  const still = useStillMotion();
+  const draw = useSharedValue(still ? 1 : 0);
+  const { drawMs, gapMs, afterMs } = POP_ALL_CLEAR.ticks;
+  React.useEffect(() => {
+    if (still) return;
+    draw.value = 0;
+    draw.value = withDelay(afterMs + at * gapMs, withTiming(1, { duration: drawMs, easing: SWIFT_OUT }));
+  }, [draw, still, at, drawMs, gapMs, afterMs]);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${tilt}deg` }, { scaleX: draw.value }] }), [tilt]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ position: 'absolute', left, top, width, height: 4.5, borderRadius: 3, backgroundColor: colour, transformOrigin: 'left center' }, style]}
+    />
   );
 }
 

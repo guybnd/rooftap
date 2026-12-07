@@ -825,6 +825,16 @@ export function TaskRow({
           onSwipeLeft={() => setShowSnooze(true)}
           right={DONE_CFG}
           left={SNOOZE_CFG}
+          // Pop's peel line: Done then Mine on one side, Tomorrow then Later
+          // on the other. The first of each is still the one-move finish.
+          rightLine={[
+            { label: 'Done', onPress: exit.startComplete, tone: 'go' },
+            { label: 'Mine', onPress: () => handleReassign(currentUserId ?? ''), tone: 'cool' },
+          ]}
+          leftLine={[
+            { label: 'Tomorrow', onPress: () => exit.startSnooze('1d'), tone: 'warm' },
+            { label: 'Later', onPress: () => setShowSnooze(true), tone: 'stop' },
+          ]}
         >
           {row}
         </SwipeActions>
