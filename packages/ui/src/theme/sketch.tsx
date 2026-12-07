@@ -534,15 +534,10 @@ export function usePopRowFrame(): PopRowFrame | null {
   return React.useContext(PopRowFrameContext);
 }
 
-/** One stripe's height on a shared row's pill, in px (web uses the same in core stripedBandCss). */
-const BAND_STRIPE = 7;
-/** Enough stripes to fill the tallest row; the pill clips the rest. */
-const BAND_STRIPES = 40;
-
 /**
  * The person pill: a small raised pill in the person's colour, outlined and
- * dropped in ink. Several people share the row: the pill is striped in each
- * person's colour (Guy, Dec 6).
+ * dropped in ink. Several people share the row: one block per person, top to
+ * bottom, with an ink line between (Guy's pick B, Dec 7; web: core blockBandCss).
  */
 export function PopRowBand({ band, ink }: { band: string | readonly string[]; ink: string }) {
   const colors = typeof band === 'string' ? [band] : band;
@@ -556,7 +551,7 @@ export function PopRowBand({ band, ink }: { band: string | readonly string[]; in
         style={{ position: 'absolute', left: 7, top: 10, bottom: 12, width: 10, borderRadius: 6, backgroundColor: colors[0], borderWidth: 2, borderColor: ink, overflow: striped ? 'hidden' : undefined }}
       >
         {striped
-          ? Array.from({ length: BAND_STRIPES }, (_, i) => <View key={i} style={{ height: BAND_STRIPE, backgroundColor: colors[i % colors.length] }} />)
+          ? colors.map((c, i) => <View key={i} style={{ flex: 1, backgroundColor: c, borderTopWidth: i === 0 ? 0 : 2, borderTopColor: ink }} />)
           : null}
       </View>
     </>

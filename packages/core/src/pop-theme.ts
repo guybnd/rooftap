@@ -480,14 +480,22 @@ export function memberColors(
 }
 
 /**
- * CSS for a person pill: one colour, or even horizontal stripes cycling
- * through each person's colour. `stripe` is one stripe's height in px.
+ * CSS for a person pill: one colour, or one block per person, top to bottom,
+ * with a 2px `ink` line between blocks (Guy's pick B, Dec 7), so close
+ * colours stay apart.
  */
-export function stripedBandCss(colors: readonly string[], stripe = 7): string | null {
+export function blockBandCss(colors: readonly string[], ink: string): string | null {
   if (colors.length === 0) return null;
   if (colors.length === 1) return colors[0];
-  const stops = colors.map((c, i) => `${c} ${i * stripe}px ${(i + 1) * stripe}px`).join(', ');
-  return `repeating-linear-gradient(to bottom, ${stops})`;
+  const n = colors.length;
+  const at = (i: number) => `${((i * 100) / n).toFixed(3).replace(/\.?0+$/, '')}%`;
+  const stops = colors.map((c, i) => {
+    const from = i === 0 ? '0%' : `calc(${at(i)} + 1px)`;
+    const to = i === n - 1 ? '100%' : `calc(${at(i + 1)} - 1px)`;
+    const line = i === n - 1 ? '' : `, ${ink} ${to} calc(${at(i + 1)} + 1px)`;
+    return `${c} ${from} ${to}${line}`;
+  });
+  return `linear-gradient(to bottom, ${stops.join(', ')})`;
 }
 
 // ── Home header weather and tips (Guy's pick B, Dec 6) ──────────────────────

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedGroupTone, popPersonColour, memberColor, memberColors, stripedBandCss } from './pop-theme';
+import { feedGroupTone, popPersonColour, memberColor, memberColors, blockBandCss } from './pop-theme';
 
 describe('feedGroupTone', () => {
   it('colours overdue and today only', () => {
@@ -34,10 +34,12 @@ describe('memberColors', () => {
   });
 });
 
-describe('stripedBandCss', () => {
-  it('is a plain colour for one person and stripes for several', () => {
-    expect(stripedBandCss([])).toBeNull();
-    expect(stripedBandCss(['#111'])).toBe('#111');
-    expect(stripedBandCss(['#111', '#222'], 6)).toBe('repeating-linear-gradient(to bottom, #111 0px 6px, #222 6px 12px)');
+describe('blockBandCss', () => {
+  it('is a plain colour for one person and ink-lined blocks for several', () => {
+    expect(blockBandCss([], '#000')).toBeNull();
+    expect(blockBandCss(['#111'], '#000')).toBe('#111');
+    expect(blockBandCss(['#111', '#222'], '#000')).toBe(
+      'linear-gradient(to bottom, #111 0% calc(50% - 1px), #000 calc(50% - 1px) calc(50% + 1px), #222 calc(50% + 1px) 100%)',
+    );
   });
 });
