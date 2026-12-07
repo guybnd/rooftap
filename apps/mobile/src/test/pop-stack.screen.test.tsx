@@ -1,0 +1,213 @@
+// Pop's big card as a stack (Hearth 8.2, Guy's picks "stack" and "stamp"):
+// the real NowCardPager on react-native-web. Springs jump to their end here
+// and the flick itself is checked in a browser, so these tests cover what
+// React drives: which cards are drawn, the Done stamp, when the item is
+// finished, the card leaving, the strip, and the empty queue.
+import * as React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { ListChecks } from 'lucide-react-native';
+import { POP_CARD_LEAVE_MS } from '@homeup/core';
+import { stubModule } from './stub-module';
+
+// The gesture handler is stubbed for every screen test, which leaves a
+// gesture's own callbacks unreachable. Here they are recorded instead, so a
+// test can land the card's slide the way a finger does.
+type Made = Record<string, (event: unknown, success?: boolean) => void>;
+/** Every pan made, by a number its detector writes on the page (`data-pan`), so a test can find a card's own. */
+const pans: Made[] = [];
+vi.mock('react-native-gesture-handler', async () => {
+  const { View } = await import('react-native');
+  const build = (seen?: Made[]) => {
+    const made: Made = {};
+    const proxy: Record<string, unknown> = new Proxy(
+      {},
+      {
+        get(_t, key: string) {
+          if (key === 'panId') return seen ? seen.indexOf(made) : -1;
+          return (...args: unknown[]) => {
+            if (key.startsWith('on') && typeof args[0] === 'function') {
+              made[key] = args[0] as (event: unknown, success?: boolean) => void;
+              if (seen && !seen.includes(made)) seen.push(made);
+            }
+            return proxy;
+          };
+        },
+      }
+    );
+    return proxy;
+  };
+  return stubModule(
+    {
+      GestureHandlerRootView: View,
+      GestureDetector: ({ gesture, children }: { gesture?: { panId?: number }; children: React.ReactNode }) => {
+        const id = gesture?.panId ?? -1;
+        return id >= 0 ? <div data-pan={id} style={{ display: 'contents' }}>{children}</div> : <>{children}</>;
+      },
+      Gesture: { Pan: () => build(pans), Tap: () => build(), LongPress: () => build(), Native: () => build(), Race: () => build(), Simultaneous: () => build(), Exclusive: () => build() },
+    },
+    { capitalised: 'chain' }
+  );
+});
+
+const { NowCardPager, Text, ThemeProvider } = await import('@homeup/ui');
+type Item = React.ComponentProps<typeof NowCardPager>['items'][number];
+
+afterEach(cleanup);
+beforeEach(() => {
+  pans.length = 0;
+});
+
+const SECTIONS = ['tasks', 'groceries', 'calendar', 'costs'];
+
+function queue(n: number, onComplete?: (id: string) => void): Item[] {
+  return Array.from({ length: n }, (_, i) => ({
+    id: `i${i}`,
+    sectionId: SECTIONS[i % SECTIONS.length],
+    Icon: ListChecks,
+    eyebrow: i === 0 ? 'Now' : 'Next up',
+    title: `Item ${i}`,
+    meta: <Text>{`meta ${i}`}</Text>,
+    onOpen: () => {},
+    onComplete: () => onComplete?.(`i${i}`),
+  }));
+}
+
+/** Home as it mounts the pager: the queue is state, so finishing an item takes it out. */
+function Stack({ n = 4, onDone, themeId = 'pop-day' as const }: { n?: number; onDone?: (id: string) => void; themeId?: 'pop-day' | 'pop-night' }) {
+  const [gone, setGone] = React.useState<string[]>([]);
+  const items = queue(n, (id) => {
+    onDone?.(id);
+    setGone((was) => [...was, id]);
+  }).filter((item) => !gone.includes(item.id));
+  return (
+    <ThemeProvider themeId={themeId}>
+      <NowCardPager items={items} gap={14} />
+    </ThemeProvider>
+  );
+}
+
+/**
+ * Still motion makes every step of the move a timer of 0 ms, but each step
+ * sets the next one, so a move takes a few turns of the loop.
+ */
+const settle = async (turns = 1) => {
+  for (let i = 0; i < turns; i++) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
+};
+/** Flushes until the page says what the test waits for, or gives up. */
+const until = async (holds: () => boolean) => {
+  for (let i = 0; i < 20 && !holds(); i++) await settle();
+  return holds();
+};
+
+/** The top card: the three cards change places as the stack steps, so it is found by its name, not by where it is drawn. */
+const topCard = (): HTMLElement => {
+  const top = document.querySelector('[data-testid="now-card-top"]');
+  expect(top).not.toBeNull();
+  return top as HTMLElement;
+};
+
+/**
+ * The top card's slide, landed. Its track's pan is the last one in the card,
+ * and with no layout its travel is 0, so letting go at 0 is letting go at the
+ * end.
+ */
+const finish = async () => {
+  const tracks = topCard().querySelectorAll('[data-pan]');
+  const slide = pans[Number((tracks[tracks.length - 1] as HTMLElement | undefined)?.dataset.pan ?? -1)];
+  expect(slide?.onEnd).toBeTypeOf('function');
+  await act(async () => {
+    slide.onEnd({ translationX: 0, velocityX: 0 });
+  });
+};
+
+/** A tap on a Pressable: react-native-web turns a click into one. */
+const press = async (el: Element) => {
+  await act(async () => {
+    fireEvent.click(el);
+  });
+};
+
+describe('the big card as a stack', () => {
+  it('draws the top card and the one under it, and no text for the cards further back', () => {
+    const r = render(<Stack n={4} />);
+    expect(r.container.textContent).toContain('Item 0');
+    // The card under the top one is a real card: it takes its place in one step.
+    expect(r.container.textContent).toContain('Item 1');
+    // The rest are edge pieces, with nothing of their own to read.
+    expect(r.container.textContent).not.toContain('Item 2');
+    // The card before this one waits off the left edge for a pull back, out
+    // of sight and out of reach. In a queue of four that is the last item.
+    expect(r.container.textContent).toContain('Item 3');
+  });
+
+  it('is one card with nothing under it, and nothing at all when the queue is empty', () => {
+    const one = render(<Stack n={1} />);
+    expect(one.container.textContent).toContain('Item 0');
+    expect(one.container.textContent).not.toContain('Item 1');
+    cleanup();
+    const none = render(<Stack n={0} />);
+    expect(none.container.textContent).toBe('');
+  });
+
+  it('finishes the item as the stamp hits, then leaves and brings the next card up', async () => {
+    const done: string[] = [];
+    const r = render(<Stack n={3} onDone={(id) => done.push(id)} />);
+    await finish();
+    // The stamp landed, so the item is finished: Home's count rolls with the hit.
+    expect(done).toEqual(['i0']);
+    expect(r.container.textContent).toContain('Done');
+    // The card is still drawn while it is stamped and peels off.
+    expect(r.container.textContent).toContain('Item 0');
+    await until(() => !r.container.textContent?.includes('Item 0'));
+    expect(r.container.textContent).not.toContain('Item 0');
+    expect(r.container.textContent).toContain('Item 1');
+  });
+
+  it('finishes the last card and leaves nothing behind', async () => {
+    const done: string[] = [];
+    const r = render(<Stack n={1} onDone={(id) => done.push(id)} />);
+    await finish();
+    expect(done).toEqual(['i0']);
+    expect(r.container.textContent).toContain('Done');
+    await until(() => r.container.textContent === '');
+    expect(r.container.textContent).toBe('');
+  });
+
+  it('finishes an item once, even when Home goes away as the card leaves', async () => {
+    const done: string[] = [];
+    const r = render(<Stack n={2} onDone={(id) => done.push(id)} />);
+    await finish();
+    r.unmount();
+    await settle(3);
+    expect(done).toEqual(['i0']);
+  });
+
+  it('says where the card is in the queue, and a tap on the strip goes to that card', async () => {
+    const r = render(<Stack n={4} />);
+    const strip = topCard().querySelector('[aria-label="Up next"]') as HTMLElement;
+    expect(strip).toBeDefined();
+    // One segment per card in the queue.
+    expect(strip.children).toHaveLength(4);
+    await press(strip.children[2]);
+    // Two cards on: the third is on top and the fourth waits under it.
+    await until(() => !!r.container.textContent?.includes('Item 2'));
+    expect(r.container.textContent).toContain('Item 2');
+    expect(r.container.textContent).toContain('Item 3');
+    expect(r.container.textContent).not.toContain('Item 0');
+  });
+
+  it('draws at night too', () => {
+    const r = render(<Stack n={3} themeId="pop-night" />);
+    expect(r.container.textContent).toContain('Item 0');
+  });
+
+  it('gives Home a wait that covers the stamp and the whole leave', () => {
+    // Home holds All clear until the card has been stamped and has flown off.
+    expect(POP_CARD_LEAVE_MS).toBeGreaterThan(800);
+  });
+});

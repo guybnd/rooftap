@@ -4,6 +4,9 @@
 // Rows render it in their trailing slot only while the item is held, so the
 // Completed list stays calm. Timings: core DONE_STAMP. Web twin:
 // apps/web/src/components/done-stamp.tsx.
+//
+// `big` is the stamp on Home's big card (Hearth 8.2, Guy's pick "stamp"):
+// the same slam, larger, and `onHit` tells the card when it lands.
 import * as React from 'react';
 import { Text } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
@@ -13,14 +16,29 @@ import { commit } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_FACE } from '../theme/sketch';
 
-export function DoneStamp({ play = true }: { play?: boolean }) {
+export interface DoneStampProps {
+  play?: boolean;
+  /** The big card's stamp: larger, with a heavier outline. */
+  big?: boolean;
+  /** Wait before the stamp drops. Default: core DONE_STAMP.delayMs. */
+  delayMs?: number;
+  /** Called as the stamp hits, or at once when motion is still. */
+  onHit?: () => void;
+}
+
+export function DoneStamp({ play = true, big = false, delayMs = DONE_STAMP.delayMs, onHit }: DoneStampProps) {
   const material = useThemeMaterial();
   const still = useStillMotion();
   const animate = play && !still;
   const t = useSharedValue(animate ? 0 : 1);
+  const hitRef = React.useRef(onHit);
+  hitRef.current = onHit;
   React.useEffect(() => {
-    if (!animate) return;
-    const { delayMs, slamMs, hitAt } = DONE_STAMP;
+    if (!animate) {
+      if (play) hitRef.current?.();
+      return;
+    }
+    const { slamMs, hitAt } = DONE_STAMP;
     t.value = withDelay(
       delayMs,
       withSequence(
@@ -28,8 +46,13 @@ export function DoneStamp({ play = true }: { play?: boolean }) {
         withTiming(1, { duration: slamMs * (1 - hitAt), easing: Easing.out(Easing.quad) })
       )
     );
-    const hit = setTimeout(commit, delayMs + slamMs * hitAt);
+    const hit = setTimeout(() => {
+      commit();
+      hitRef.current?.();
+    }, delayMs + slamMs * hitAt);
     return () => clearTimeout(hit);
+    // The stamp plays once: a new delay or handler does not replay it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animate, t]);
 
   const style = useAnimatedStyle(() => {
@@ -52,7 +75,13 @@ export function DoneStamp({ play = true }: { play?: boolean }) {
   const night = material.scheme === 'dark';
   const ink = night ? VAPOR.ink : POP_INK;
   const popStyle = material.pop
-    ? { backgroundColor: night ? VAPOR.lemon : DONE_STAMP.fill, borderColor: ink, borderWidth: 2.5, borderRadius: 8, boxShadow: `3px 3px 0px 0px ${night ? '#0d0020' : ink}` }
+    ? {
+        backgroundColor: night ? VAPOR.lemon : DONE_STAMP.fill,
+        borderColor: ink,
+        borderWidth: big ? 3 : 2.5,
+        borderRadius: big ? 13 : 8,
+        boxShadow: `${big ? '4px 5px' : '3px 3px'} 0px 0px ${night ? '#0d0020' : ink}`,
+      }
     : undefined;
 
   return (
@@ -60,10 +89,13 @@ export function DoneStamp({ play = true }: { play?: boolean }) {
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className={cn('ml-2 h-[28px] justify-center px-2.5', !material.pop && 'rounded-md bg-success')}
+      className={cn('justify-center', big ? 'h-[58px] px-[17px]' : 'ml-2 h-[28px] px-2.5', !material.pop && 'rounded-md bg-success')}
       style={[popStyle, style]}
     >
-      <Text style={material.pop ? [POP_FACE, { fontSize: 14, color: ink }] : undefined} className={material.pop ? undefined : 'text-sm font-bold text-success-foreground'}>
+      <Text
+        style={material.pop ? [POP_FACE, big ? { fontSize: 32, lineHeight: 38, letterSpacing: -0.9, color: ink } : { fontSize: 14, color: ink }] : undefined}
+        className={material.pop ? undefined : cn('font-bold text-success-foreground', big ? 'text-3xl' : 'text-sm')}
+      >
         Done
       </Text>
     </Animated.View>

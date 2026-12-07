@@ -247,8 +247,10 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     storeB$["b-1"].set({ id: "b-1", group_id: "group-b", deleted: false, name: "Eggs", created_at: null, updated_at: null });
 
     // A busy CI runner can push these well past the default wait (main and
-    // PRs timed out here at 8 s on Oct 23), so give it the restart test's.
-    await pollUntil(() => table("grocery_items").length === 2, 15000);
+    // PRs timed out here at 8 s on Oct 23, and at 15 s on Dec 7 while an
+    // emulator check held the same PC), so give it room. The assertions
+    // below are unchanged: this waits longer, it does not check less.
+    await pollUntil(() => table("grocery_items").length === 2, 30000);
 
     // The fake "server" (standing in for Postgres+RLS) only ever received
     // each row tagged with its own group_id — the write path is correctly
@@ -264,7 +266,7 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // local table — each group's client-side view contains only its own rows.
     expect(storeA$["b-1"].peek()).toBeUndefined();
     expect(storeB$["a-1"].peek()).toBeUndefined();
-  }, 25000);
+  }, 45000);
 });
 
 // HOUP-267: reconcileDeletedRows against a REAL synced-observable push path

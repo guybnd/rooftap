@@ -10,6 +10,8 @@
 // coral burst (a ring and a few sparks) leaves it, over slow. One shot,
 // transform and opacity only (MO), and none of it under reduced motion,
 // where the check simply shows. The haptic is the same pop() either way.
+// Pop has no burst: the check springs up in the knob and the Done stamp on
+// the card is the celebration (Hearth 8.2).
 import * as React from 'react';
 import { Text, View, type LayoutChangeEvent, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -21,11 +23,12 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
+  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { ArrowRight, Check } from 'lucide-react-native';
-import { MOTION_DURATIONS_MS, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS } from '@homeup/core';
+import { MOTION_DURATIONS_MS, POP_CARD_STAMP, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { pop as popHaptic, zipper } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -42,6 +45,7 @@ const SPARKS = [0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => ({ deg: deg 
 const SPARK_FROM = THUMB / 2 - 2;
 const SPARK_TO = THUMB / 2 + 26;
 const ZIPPER_AT = [...SLIDE_ZIPPER_STEPS];
+const CHECK_SPRING = springPhysics(POP_CARD_STAMP.check.spring);
 /** The zipper step the threshold buzzes as: one past the last, so its hardest. */
 const ARM_STEP = ZIPPER_AT.length;
 
@@ -54,6 +58,9 @@ export interface SlideToCompleteProps extends ViewProps {
 
 export function SlideToComplete({ onComplete, label = 'Slide to finish', disabled, className, ...props }: SlideToCompleteProps) {
   const reduceMotion = useStillMotion();
+  // Pop: an outlined sticker track, the fill in the page's button tint and
+  // the knob in the page accent with an ink arrow.
+  const { pop: popTheme } = useThemeMaterial();
   const [trackWidth, setTrackWidth] = React.useState(0);
   const [finished, setFinished] = React.useState(false);
   const offset = useSharedValue(0);
@@ -62,13 +69,18 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
   const zipped = useSharedValue(-1);
   const pop = useSharedValue(1);
   const burst = useSharedValue(0);
+  /** Pop: the check's own size as it springs up in the knob. */
+  const check = useSharedValue(1);
   const travel = Math.max(0, trackWidth - THUMB - INSET * 2);
 
   const fireZip = React.useCallback((step: number) => zipper(step), []);
   const finish = React.useCallback(() => {
     setFinished(true);
     popHaptic();
-    if (!reduceMotion) {
+    if (!reduceMotion && popTheme) {
+      check.value = POP_CARD_STAMP.check.from;
+      check.value = withSpring(1, CHECK_SPRING);
+    } else if (!reduceMotion) {
       // The thumb lands at fast; the check pops and the burst leaves it as it does.
       pop.value = withDelay(
         MOTION_DURATIONS_MS.fast,
@@ -80,7 +92,7 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
       burst.value = withDelay(MOTION_DURATIONS_MS.fast, withTiming(1, { duration: MOTION_DURATIONS_MS.slow, easing: SWIFT_OUT }));
     }
     onComplete();
-  }, [onComplete, reduceMotion, pop, burst]);
+  }, [onComplete, reduceMotion, popTheme, pop, burst, check]);
 
   const pan = Gesture.Pan()
     .enabled(!disabled && !finished && travel > 0)
@@ -124,15 +136,13 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
   };
 
   const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }, { scale: pop.value }] }));
+  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: check.value }] }));
   const fillStyle = useAnimatedStyle(() => ({ width: offset.value + THUMB + INSET }));
   const labelStyle = useAnimatedStyle(() => ({
     opacity: travel > 0 ? interpolate(offset.value, [0, travel * 0.5], [1, 0], 'clamp') : 1,
   }));
 
   const onLayout = (e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width);
-  // Pop: an outlined sticker track, the fill in the page's button tint and
-  // the knob in the page accent with an ink arrow.
-  const { pop: popTheme } = useThemeMaterial();
   const page = usePopPage();
   const ink = usePopInk();
 
@@ -163,7 +173,9 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
             className="items-center justify-center rounded-full bg-primary"
           >
             {finished ? (
-              <Check size={22} className="text-primary-foreground" color={popTheme ? ink : undefined} strokeWidth={2.6} />
+              <Animated.View style={checkStyle}>
+                <Check size={22} className="text-primary-foreground" color={popTheme ? ink : undefined} strokeWidth={2.6} />
+              </Animated.View>
             ) : (
               <ArrowRight size={22} className="text-primary-foreground" color={popTheme ? ink : undefined} strokeWidth={2.4} />
             )}
@@ -172,7 +184,7 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
       </View>
       {/* Outside the track so its rounded clip doesn't cut the burst off;
           centred where the thumb lands. */}
-      {finished && !reduceMotion && trackWidth > 0 && (
+      {finished && !reduceMotion && !popTheme && trackWidth > 0 && (
         <View
           pointerEvents="none"
           style={{ position: 'absolute', left: trackWidth - INSET - THUMB / 2, top: TRACK / 2, width: 0, height: 0 }}

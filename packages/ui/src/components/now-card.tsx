@@ -15,18 +15,22 @@
 // card leaves and the next one arrives in its place; the item is only marked
 // done once it has left, so the finish lands with the card's exit.
 //
+// Under Pop the pager is a stack of stickers instead (now-card-stack.tsx):
+// flick the top card to the back, and a finished card is stamped Done and
+// peels off. NowCardPager picks the one for the theme.
+//
 // A card with a `body` (a dated checklist's items) opens in place instead:
 // tapping its top shows the body inside the card, tapping again folds it,
 // and turning the page folds it too. `progress` gives such a card its own
 // segmented meter under the meta line (H3: the meter sits with its list).
 import * as React from 'react';
-import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type AnimatedStyle } from 'react-native-reanimated';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
-import { PopSinkBox, popPressEnd, popPressRest, usePopPress } from '../primitives/pop-press';
+import { PopSinkBox, popPressEnd, popPressRest, usePopPress, type PopPress } from '../primitives/pop-press';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { usePopInk, usePopPage, useSketchBox, useSketchHeading } from '../theme/sketch';
 import { SegmentMeter } from './hero-lede';
@@ -64,7 +68,23 @@ export interface NowCardProps {
   className?: string;
 }
 
-interface NowCardInternalProps extends NowCardProps {
+/** How the Pop stack (now-card-stack.tsx) draws a card: in a box of its own, with no drop of the card's. */
+export interface NowCardDeckSlot {
+  /** The card's press, so the stack can knock it (a stamp lands, a card comes back on top). */
+  press: PopPress;
+  /** How far the face sinks: the stack's step, since the cards under it stand where its drop would. */
+  travel: { dx: number; dy: number };
+  /** The height of the card's content (inside its padding) as it changes. */
+  onContentHeight?: (height: number) => void;
+  /** For the content: a card that shows only its edge hides it. */
+  contentStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
+  /** The card fills the box the stack gives it (a card under the top one). */
+  fill?: boolean;
+  /** False for a card that takes no touches: one under the top, or one that is leaving. */
+  live?: boolean;
+}
+
+export interface NowCardInternalProps extends NowCardProps {
   /** Pop: the pager strip along the card's top edge (Guy picked B, Dec 5). */
   strip?: { index: number; count: number; onPick: (at: number) => void };
   /** The pager's page-turn pan, claimed on the card's top only (never the slide track). */
@@ -72,6 +92,8 @@ interface NowCardInternalProps extends NowCardProps {
   /** Whether the body shows; only a card with a body opens. */
   expanded?: boolean;
   onToggleExpanded?: () => void;
+  /** Pop: the card is one of a stack. */
+  deck?: NowCardDeckSlot;
 }
 
 const EYEBROW_TONE: Record<NonNullable<NowCardProps['eyebrowTone']>, string> = {
@@ -85,7 +107,7 @@ export function NowCard(props: NowCardProps) {
   return <NowCardFrame {...props} expanded={expanded} onToggleExpanded={() => setExpanded((open) => !open)} />;
 }
 
-function NowCardFrame({
+export function NowCardFrame({
   sectionId,
   Icon,
   eyebrow,
@@ -102,6 +124,7 @@ function NowCardFrame({
   expanded = false,
   onToggleExpanded,
   strip,
+  deck,
 }: NowCardInternalProps) {
   const material = useThemeMaterial();
   // The Now card is Home's main card: at night it keeps its full colour.
@@ -118,7 +141,8 @@ function NowCardFrame({
   // It sinks once the finger has rested on its top; a page swipe or a scroll
   // that starts there never presses it, and a quick tap dips as it opens.
   const sinks = material.pop;
-  const press = usePopPress();
+  const ownPress = usePopPress();
+  const press = deck?.press ?? ownPress;
   const { sink, pulled } = press;
   const tap = React.useMemo(
     () =>
@@ -203,6 +227,30 @@ function NowCardFrame({
   );
   // Pop: the card is a sticker that sinks, so its drop is a layer under it
   // and a wrapper keeps its place (a `className` from outside places the card).
+  if (sinks && deck) {
+    // One of a stack: the stack draws the drop and sets the box. The content
+    // keeps its own height inside the face, so the stack can read it.
+    const onContent = deck.onContentHeight;
+    return (
+      <PopSinkBox
+        wrapperClassName={className}
+        wrapperStyle={deck.fill ? DECK_FILL : undefined}
+        className={DECK_CARD}
+        style={[cardStyle, deck.fill ? DECK_FACE_FILL : DECK_FACE]}
+        travel={deck.travel}
+        press={press}
+        pointerEvents={deck.live === false ? 'none' : 'auto'}
+      >
+        <Animated.View
+          className="gap-3"
+          style={deck.contentStyle}
+          onLayout={onContent ? (e) => onContent(Math.round(e.nativeEvent.layout.height)) : undefined}
+        >
+          {inside}
+        </Animated.View>
+      </PopSinkBox>
+    );
+  }
   if (sinks) {
     return (
       <PopSinkBox wrapperClassName={className} className={CARD} style={cardStyle} press={press}>
@@ -219,6 +267,11 @@ function NowCardFrame({
 
 const CARD = 'gap-3 rounded-3xl border border-border/60 bg-card p-4';
 const STRIP_CLIP = { overflow: 'hidden' } as const;
+/** A stack card: the same card, with its gap on the content box inside it. */
+const DECK_CARD = 'rounded-3xl border border-border/60 bg-card p-4';
+const DECK_FACE = { boxShadow: 'none' } as const;
+const DECK_FACE_FILL = { boxShadow: 'none', flex: 1, overflow: 'hidden' } as const;
+const DECK_FILL = { flex: 1 } as const;
 
 /**
  * Pop pager (Guy picked B, Dec 5; BUILD-SPEC "Home Now card pager"): a 9 px
@@ -271,6 +324,12 @@ export interface NowCardPagerProps {
   /** The queue, in order (core pickNowQueue). Empty renders nothing. */
   items: NowCardPagerItem[];
   className?: string;
+  style?: StyleProp<ViewStyle>;
+  /**
+   * The gap the screen's column leaves under the card. Under Pop the last
+   * card is still drawn while it leaves, and this gap closes with its place.
+   */
+  gap?: number;
 }
 /** Space between pages; matches the screen gutter so a neighbour waits just off the edge. */
 // Wide enough that a neighbour and its hard shadow sit past the screen edge,
@@ -293,7 +352,12 @@ const EASE_IN = Easing.bezier(0.42, 0, 1, 1);
 /** How the card got to its page: a swipe (its release already animates), a chevron (glide there), or neither (jump). */
 type Via = 'gesture' | 'button' | null;
 
-export function NowCardPager({ items, className }: NowCardPagerProps) {
+/**
+ * The strip of pages: Home's big card everywhere but Pop, where the stack in
+ * now-card-stack.tsx takes over. NowCardPager picks between the two, and it
+ * lives beside the stack so that this file imports nothing from there.
+ */
+export function NowCardStrip({ items, className, style }: NowCardPagerProps) {
   const reduceMotion = useStillMotion();
   const popPager = useThemeMaterial().pop;
   const [width, setWidth] = React.useState(0);
@@ -498,7 +562,7 @@ export function NowCardPager({ items, className }: NowCardPagerProps) {
     />
   );
   return (
-    <View className={cn('gap-2', className)}>
+    <View className={cn('gap-2', className)} style={style}>
       <Animated.View onLayout={onLayout} style={[wrapperStyle, heightStyle]}>
         {width === 0 ? (
           renderCard(items[index], index)

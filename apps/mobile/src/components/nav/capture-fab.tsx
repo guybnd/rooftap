@@ -18,7 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ASK_HOLD_MS, askHoldZipperMs, holdChoiceAt, ROOFTAP_TILE, sectionHueSwatch, type ChatChoice } from '@homeup/core';
-import { LeadingTile, PopSinkBox, Text, cn, haptics, popPressDown, popPressLetGo, popPressUp, usePopPress, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
+import { LeadingTile, PopSinkBox, Text, cn, haptics, popPressDown, popPressEnd, usePopPress, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
 import { RooftapChunkyMark, RooftapMark, RooftapTile } from '@/components/brand/rooftap-mark';
 
 // Pop: the app icon as a sticker: the Chunky roof on its yellow tile, ink outline, hard ink drop.
@@ -144,9 +144,8 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
       })
       .onFinalize((_event, success) => {
         'worklet';
-        if (!sinks) return;
-        if (success) popPressUp(sink, pulled);
-        else popPressLetGo(sink, pulled);
+        // A tap too quick to have sunk still dips as the finger leaves.
+        if (sinks) popPressEnd(sink, pulled, success);
       });
     if (!canAsk) return tap;
     // With helpers on: hold, then slide up the list and let go on a chat.

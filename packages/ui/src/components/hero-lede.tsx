@@ -4,8 +4,8 @@
 // per surface, and it is the lede: rows and tiles below never restate it.
 import * as React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { HERO_ROLL_MS, MOTION_DURATIONS_MS, VAPOR, heroRollDirection, isMoneyText, meterSegments } from '@homeup/core';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -80,14 +80,20 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
   );
 }
 
+const ROLL_SPRING = springPhysics(POP_COUNT_ROLL);
+
 /**
  * The Hero number. When it changes from one number to another it rolls like
  * an odometer (Hearth §8 "Hero roll", core heroRollDirection): counting down,
  * the new number drops in from above and the old one falls away; counting
  * up, the reverse. Words, the first render and still motion just show.
+ * Pop rolls it on a spring, so the new number lands with a little weight
+ * (Hearth 8.2).
  */
 function HeroValue({ value, className }: { value: React.ReactNode; className: string }) {
   const still = useStillMotion();
+  const material = useThemeMaterial();
+  const pop = material.pop;
   const [shown, setShown] = React.useState(value);
   const [leaving, setLeaving] = React.useState<{ value: React.ReactNode; dir: -1 | 1 } | null>(null);
   const [height, setHeight] = React.useState(0);
@@ -106,15 +112,16 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
     dir.value = d;
     h.value = height;
     roll.value = 0;
-    roll.value = withTiming(1, { duration: HERO_ROLL_MS, easing: SWIFT_OUT }, (finished) => {
+    const done = (finished?: boolean) => {
+      'worklet';
       if (finished) runOnJS(setLeaving)(null);
-    });
+    };
+    roll.value = pop ? withSpring(1, ROLL_SPRING, done) : withTiming(1, { duration: HERO_ROLL_MS, easing: SWIFT_OUT }, done);
     // Only a new value starts a roll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   const inStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - roll.value) * dir.value * h.value }] }));
   const outStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -roll.value * dir.value * h.value }] }));
-  const material = useThemeMaterial();
   // Marker sketch: a highlighter stroke behind the number's lower half;
   // money keeps the straight heading face and no stroke (Hearth 10.4).
   const page = usePopPage();

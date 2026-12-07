@@ -102,6 +102,12 @@ export function popPressTap(sink: SharedValue<number>): void {
   sink.value = withSequence(withTiming(TAP_DEPTH, { duration: TAP_IN_MS, easing: Easing.out(Easing.quad) }), withSpring(0, TAP_UP));
 }
 
+/** Something lands on the sticker (a stamp, a card): it is knocked `depth` of the way onto its drop and springs back. */
+export function popPressThud(sink: SharedValue<number>, depth: number): void {
+  'worklet';
+  sink.value = withSequence(withTiming(depth, { duration: TAP_IN_MS, easing: Easing.out(Easing.quad) }), withSpring(0, TAP_UP));
+}
+
 /** A gesture's end: `tapped` when it was a tap, false when something else took the touch. */
 export function popPressEnd(sink: SharedValue<number>, pulled: SharedValue<number>, tapped: boolean): void {
   'worklet';
@@ -136,12 +142,36 @@ export function usePopPressScope(): PopPress | null {
   return React.useContext(PopPressContext);
 }
 
-/** The slide onto the drop: `dx` by `dy` at a full press. `sign` -1 slides the other way (the drop inside a box that moves). */
-function useSinkStyle(sink: SharedValue<number> | null, dx: number, dy: number, sign: 1 | -1 = 1) {
+/**
+ * The slide onto the drop: `dx` by `dy` at a full press.
+ *
+ * The sticker springs back up a little past its rest (`sink` under 0). A
+ * line of the page then showed between the sticker and its drop until the
+ * spring settled (Guy, Dec 7 2026: "the shadow should be extended"). Moving
+ * the drop with the sticker did not cure it on a phone: two layers that sit
+ * a part of a pixel off the grid each blend with the page, and the seam
+ * between them stays light. So the shadow is extended under the sticker for
+ * that part of the move (`useUnderStyle`): a filled box in the drop's colour
+ * where the whole shadow would be.
+ *   'face'  the sticker itself, all the way.
+ *   'held'  a drop inside a box that moves: slid back while pressed so it
+ *           stands still, and left alone past rest so it goes with the box.
+ */
+function useSinkStyle(sink: SharedValue<number> | null, dx: number, dy: number, part: 'face' | 'held' = 'face') {
   return useAnimatedStyle(() => {
     const p = sink ? sink.value : 0;
-    return { transform: [{ translateX: sign * dx * p }, { translateY: sign * dy * p }] };
-  }, [sink, dx, dy, sign]);
+    const k = part === 'face' ? p : -Math.max(p, 0);
+    return { transform: [{ translateX: dx * k }, { translateY: dy * k }] };
+  }, [sink, dx, dy, part]);
+}
+
+/**
+ * The shadow under the sticker: shown only while the sticker is past its
+ * rest. At rest and while pressed the drop stays a see-through box, so
+ * nothing lies under the face to show through it while a page fades.
+ */
+function useUnderStyle(sink: SharedValue<number> | null) {
+  return useAnimatedStyle(() => ({ opacity: sink && sink.value < 0 ? 1 : 0 }), [sink]);
 }
 
 const LAYER = { position: 'absolute' } as const;
@@ -173,9 +203,12 @@ export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, styl
   const dx = drop?.dx ?? travel?.dx ?? 0;
   const dy = drop?.dy ?? travel?.dy ?? 0;
   const sinkStyle = useSinkStyle(press ? press.sink : null, dx, dy);
+  const underStyle = useUnderStyle(press ? press.sink : null);
+  const under = React.useMemo(() => ({ position: 'absolute' as const, left: dx, top: dy, right: -dx, bottom: -dy }), [dx, dy]);
   return (
     <View style={wrapperStyle} className={wrapperClassName}>
       {drop ? <View pointerEvents="none" style={[REST, corners as ViewStyle, { boxShadow: hardShadow(drop) }]} /> : null}
+      {drop && press ? <Animated.View pointerEvents="none" style={[under, corners as ViewStyle, { backgroundColor: drop.color }, underStyle]} /> : null}
       <Animated.View style={[face as ViewStyle, ...(kept as ViewStyle[]), sinkStyle]} {...props}>
         {children}
       </Animated.View>
@@ -233,10 +266,12 @@ const StickerPressable = React.forwardRef<View, PopPressableProps>(function Stic
   const dx = split ? split.drop.dx : 0;
   const dy = split ? split.drop.dy : 0;
   const sinkStyle = useSinkStyle(press.sink, dx, dy);
-  const stay = useSinkStyle(press.sink, dx, dy, -1);
+  const stay = useSinkStyle(press.sink, dx, dy, 'held');
   // The layers cover the box's outline too: a layer is placed from inside the outline, so it reaches out by its width.
   const reach = split ? -split.parts.outline : 0;
   const cover = React.useMemo(() => ({ left: reach, top: reach, right: reach, bottom: reach }), [reach]);
+  const underStyle = useUnderStyle(press.sink);
+  const under = React.useMemo(() => ({ left: reach + dx, top: reach + dy, right: reach - dx, bottom: reach - dy }), [reach, dx, dy]);
   return (
     <AnimatedPressable
       ref={ref}
@@ -260,6 +295,7 @@ const StickerPressable = React.forwardRef<View, PopPressableProps>(function Stic
         <>
           {/* The drop stays where it is while the box slides onto it. */}
           <Animated.View pointerEvents="none" style={[LAYER, cover, split.parts.corners as ViewStyle, { boxShadow: hardShadow(split.drop) }, stay]} />
+          <Animated.View pointerEvents="none" style={[LAYER, under, split.parts.corners as ViewStyle, { backgroundColor: split.drop.color }, underStyle]} />
           <View pointerEvents="none" style={[LAYER, cover, split.parts.face as ViewStyle]} />
         </>
       ) : null}

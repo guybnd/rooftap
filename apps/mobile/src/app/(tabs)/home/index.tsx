@@ -24,7 +24,7 @@
 // `whosOnHookBuckets` useMemo wrapping below) since this is the first screen
 // after cold boot.
 import * as React from 'react';
-import { Image, Linking, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Linking, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter, type Href } from 'expo-router';
 import {
@@ -156,7 +156,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HOME_SPACE_VIEWS, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -287,6 +287,8 @@ function DividedRows({ children }: { children: React.ReactNode }) {
 }
 
 const HIDDEN = { display: 'none' } as const;
+/** The screen column's `gap-4`: one rem, which is 14 px on the phone and 16 on web. */
+const COLUMN_GAP = Platform.OS === 'web' ? 16 : 14;
 const ROW_STICKER_GAP = { gap: 9 } as const;
 
 /**
@@ -525,7 +527,16 @@ function HomeSectionBody() {
   // Hearth v2 moment: finishing today's last open item shows All clear,
   // once a day (core earnedAllClear; the day it last showed is kept on device).
   const [allClearOpen, setAllClearOpen] = React.useState(false);
-  const maybeShowAllClear = (finishedId: string) => {
+  const allClearTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(
+    () => () => {
+      if (allClearTimer.current) clearTimeout(allClearTimer.current);
+    },
+    []
+  );
+  // `afterMs`: Pop's big card is still being stamped and peeling off when its
+  // item is finished, so All clear waits until the card has left.
+  const maybeShowAllClear = (finishedId: string, afterMs = 0) => {
     let lastShown: string | null = null;
     try {
       lastShown = nativeStoreEnvironment.keyValue.getItem(ALL_CLEAR_MOMENT_STORAGE_KEY);
@@ -538,9 +549,14 @@ function HomeSectionBody() {
     } catch {
       // As above.
     }
-    setAllClearOpen(true);
-    // The finish already landed pop(); the moment answers with the roll.
-    haptics.celebrate();
+    const show = () => {
+      allClearTimer.current = null;
+      setAllClearOpen(true);
+      // The finish already landed pop(); the moment answers with the roll.
+      haptics.celebrate();
+    };
+    if (afterMs > 0) allClearTimer.current = setTimeout(show, afterMs);
+    else show();
   };
 
   // The first two tips that are on and qualify, in registry order (core heroTips).
@@ -802,17 +818,17 @@ function HomeSectionBody() {
   // turning the filter off doesn't rebuild the feed and every Space.
   const showIf = (on: boolean) => (on ? undefined : HIDDEN);
 
-  const handleToggleComplete = (task: HouseholdTask) => {
+  const handleToggleComplete = (task: HouseholdTask, allClearAfterMs = 0) => {
     const { update, createNextOccurrence } = applyTaskCompletion(task, !task.done, { nextId: randomUUID() });
     patchRow(task.id, update);
     if (createNextOccurrence) writeRow(createNextOccurrence);
-    if (!task.done) maybeShowAllClear(task.id);
+    if (!task.done) maybeShowAllClear(task.id, allClearAfterMs);
   };
 
   // The slide is deliberate, but a slip is still one tap from undone: the
   // toast un-ticks it (a spawned next occurrence stays, as a row undo does).
   const finishFromNowCard = (task: HouseholdTask) => {
-    handleToggleComplete(task);
+    handleToggleComplete(task, material.pop ? POP_CARD_LEAVE_MS : 0);
     toast.message('Done', {
       duration: 4000,
       action: { label: 'Undo', onPress: () => handleToggleComplete({ ...task, done: true }) },
@@ -1253,11 +1269,10 @@ function HomeSectionBody() {
         {/* Hearth v2 (Pulse): the Now card, paging through the next few
             things. Tap opens the item; only a task or reminder can be slid to
             finish, and finishing celebrates, then brings the next one in. */}
-        {nowCards.length > 0 && (
-          <View style={showIf(!shownLens)}>
-            <NowCardPager items={nowCards} />
-          </View>
-        )}
+        {/* Always mounted: under Pop the last card is still drawn while it is
+            stamped and peels off, after its item has left the queue. With
+            nothing to show it renders nothing. */}
+        <NowCardPager items={nowCards} style={showIf(!shownLens)} gap={COLUMN_GAP} />
 
         {/* Meal plan: tonight's dinner, one row (hub.meals). */}
         <TonightMeal groupId={group?.id} style={showIf(!shownLens)} />

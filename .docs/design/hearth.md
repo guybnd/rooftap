@@ -222,6 +222,17 @@ Phone: `PopPressable` (a `Pressable` whose sticker sinks) and `PopSinkBox` (a bo
 
 Web: the press rules in the Pop block of `globals.css`. A touch browser shows `:active` only once the finger rests and drops it when a scroll starts, which gives the rule above with no script. The drop shrinks on a `box-shadow` transition, the one exception to "transform and opacity only", since a shadow this small is cheap to paint. A sticker with a drop in its own colour wears `.pop-press` and sets `--press-drop`. A swiped row carries `data-swiping`, so its sticker comes up on the let-go spring.
 
+**The big card is a stack (Guy's pick "stack", 2026-12-07).** Home's big card is the top sticker of a stack. Each card under it shows an edge, one step down and to the right, where a lone card has its hard drop (5px by 6px by day, 6px by 7px at night, up to two edges). The stack holds the same clear gap under it as a lone card, so nothing below moves as the queue grows or shrinks.
+
+- Flick the top card left and it flies off and goes to the back; the stack steps up behind it. Pull right and the card before flies back in from the left and lands on top, which knocks the stack down and lets it spring back.
+- The card follows the finger and leans up to 10 degrees. A pull the other way moves the card that is coming in, not the top one, which only gives a little. One card alone gives a quarter of the drag and springs back.
+- A tap on a segment of the strip takes the stack to that card the short way round, one flick or one pull at a time.
+- The stack's height eases from the top card's to the next card's as it steps, so a short card after a tall one does not jump.
+
+**Finishing a card (Guy's pick "stamp").** The slide lands, then Done is stamped on the card. At the hit the card is knocked onto the stack, ink ticks fly off the stamp, and the item is finished right then, so Home's count rolls with the hit, on its own spring. The card holds for 460ms, then a corner lifts (150ms), the card flies off up and to the right (240ms) and the next one pops up from under it. With no card left, the big card's place closes over 280ms and Home's rows move up. Pop has no burst at the slide's end: the check springs up in the knob and the stamp on the card is the celebration. Anything Home shows after a finish waits `POP_CARD_LEAVE_MS`, so All clear does not land while the card is still leaving.
+
+Phone: `packages/ui/src/components/now-card-stack.tsx`, which `NowCardPager` picks under Pop (the other themes keep the strip of pages). Every card and edge has a rank that counts along the queue; one shared value says which rank is on top, so a render in the middle of a move never jumps. The numbers are core `POP_STACK` and `POP_CARD_STAMP`.
+
 ## 9. Haptics (HA)
 
 One principle: **haptics mark state changes, never touches.** One shared module per platform (`apps/web/src/lib/haptics.ts`, `packages/ui/src/lib/haptics.ts` with its `.native.ts` twin); the vocabulary (names, web patterns, effect steps) lives in core `tokens.ts`. Never call `expo-haptics` or `navigator.vibrate` directly.

@@ -80,9 +80,11 @@ describe('a sticker that sinks', () => {
       </PopPressable>,
     );
     const button = r.getByRole('button');
-    // The drop, the face, then the label.
-    expect(button.children).toHaveLength(3);
-    expect(button.children[2].textContent).toBe('Save');
+    // The drop, the shadow under the sticker for the bounce past rest, the face, then the label.
+    expect(button.children).toHaveLength(4);
+    expect(button.children[3].textContent).toBe('Save');
+    // The shadow under the sticker shows only while the sticker is past its rest.
+    expect((button.children[1] as HTMLElement).style.opacity).toBe('0');
     // Neither layer takes a touch.
     expect((button.children[0] as HTMLElement).style.pointerEvents || getComputedStyle(button.children[0]).pointerEvents).toBe('none');
     fireEvent.click(button);
@@ -110,7 +112,7 @@ describe('a sticker that sinks', () => {
     );
     const r = render(tree(false));
     const before = r.getByRole('button');
-    const label = before.children[2];
+    const label = before.children[3];
     r.rerender(tree(true));
     const after = r.getByRole('button');
     expect(after).toBe(before);
@@ -127,7 +129,7 @@ describe('a sticker that sinks', () => {
     );
     const r = render(tree(false));
     const button = r.getByRole('button');
-    expect(button.children).toHaveLength(3);
+    expect(button.children).toHaveLength(4);
     r.rerender(tree(true));
     expect(r.getByRole('button')).toBe(button);
     expect(button.children).toHaveLength(1);

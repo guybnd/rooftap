@@ -78,6 +78,7 @@ export * from './components/sheet-row';
 export * from './components/scratch-off';
 export * from './components/slide-to-complete';
 export * from './components/now-card';
+export * from './components/now-card-stack';
 export * from './components/tab-glide';
 export * from './components/moment';
 export * from './components/no-group-state';

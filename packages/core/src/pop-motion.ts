@@ -114,3 +114,94 @@ export const POP_PRESS = {
   /** A tap too quick to press: down to `depth` over `inMs` as the finger leaves, then back up on `up`. */
   tap: { depth: 0.75, inMs: 70, up: popSpring(0.7, 0.45) },
 } as const;
+
+/**
+ * The big card as a stack (Guy's pick "stack", 2026-12-07): Home's big card
+ * is the top of a stack of stickers. The cards under it show an edge each,
+ * where a lone card has its hard shadow. Flick the top one away and it goes
+ * to the back. Pull the other way and the one before comes back on top.
+ * Distances are px, speeds px a second.
+ */
+export const POP_STACK = {
+  /** How many cards show an edge under the top one. */
+  depth: 2,
+  /**
+   * A drag this far, or a flick this fast, sends the top card to the back. A
+   * thumb flick is short and quick, so the speed is what usually carries it:
+   * on a phone a flick of this length runs at about 1000 px a second.
+   */
+  nextAt: 60,
+  nextFlick: 320,
+  /** A pull this far the other way, or that fast, brings the card before back. */
+  backAt: 52,
+  backFlick: 320,
+  /** Under the finger the stack follows the drag: `dragShare` of a step after `dragSpan` px. */
+  dragSpan: 190,
+  dragShare: 0.8,
+  backSpan: 240,
+  backShare: 0.6,
+  /** The top card leans one degree for each `tiltPer` px, to `tiltMax` under the finger and `tiltOut` in flight. */
+  tiltPer: 28,
+  tiltMax: 10,
+  tiltOut: 16,
+  /** It flies its own width and this much more. */
+  flyPast: 90,
+  /** A tap on the strip sends the top card off at this speed, as a flick would. */
+  tapFlick: 900,
+  /** The card that comes back waits this far past the edge and moves `backGain` px for each px of pull. */
+  backWait: 60,
+  backLead: 30,
+  backGain: 1.5,
+  /** It leans one degree for each `backTiltPer` px it still has to go, to `backTiltMax`. */
+  backTiltPer: 40,
+  backTiltMax: 9,
+  /** The top card gives this share of a pull the other way. */
+  backGive: 0.12,
+  /** One card alone gives this share of a drag and leans one degree for each `loneTiltPer` px. */
+  loneGive: 0.25,
+  loneTiltPer: 160,
+  /** The card in flight (no bounce), the stack as it steps, and the card that lands. */
+  fly: popSpring(0.9, 1),
+  step: popSpring(0.85),
+  land: popSpring(0.85),
+  /** The landing knocks the stack this deep (1 is flat on its drop). */
+  landThud: 0.7,
+} as const;
+
+/**
+ * Done on the big card (Guy's pick "stamp", 2026-12-07): the slide lands,
+ * Done is stamped on the card (the slam is `DONE_STAMP`), the count rolls,
+ * a corner of the card lifts and the card flies off. The next card pops up
+ * from under it.
+ */
+export const POP_CARD_STAMP = {
+  /** After the slide lands, before the stamp drops. */
+  delayMs: 40,
+  /** The stamped card stays this long after the hit. */
+  holdMs: 460,
+  /** A corner lifts: how long, the lean, the growth, the rise, and how far the shadow reaches (1 is at rest). */
+  liftMs: 150,
+  liftTiltDeg: -5,
+  liftScale: 1.04,
+  liftRise: 10,
+  liftShadow: 2.4,
+  /** Then the card flies off up and to the right. */
+  flyMs: 240,
+  flyPast: 90,
+  flyRise: 150,
+  flyTiltDeg: 16,
+  /** The stack steps up this long after the corner starts to lift. */
+  stepAfterMs: 110,
+  /** With no card left, the big card's place closes over this long. */
+  closeMs: 280,
+  /** Ink ticks fly off the stamp on the hit: how many, how long, how far from its edge they start, and how much further they go. */
+  dust: { count: 7, ms: 280, gap: 9, grow: 0.5, fadeAt: 0.45 },
+  /** The check in the slide's knob springs up from this size as the slide lands. Pop has no burst. */
+  check: { from: 0.4, spring: popSpring(0.7, 0.42) },
+} as const;
+
+/** Home's count rolls to its new number on this spring when a card is stamped Done. */
+export const POP_COUNT_ROLL = popSpring(0.9);
+
+/** From the hit until the card has left and, when it was the last one, its place has closed. */
+export const POP_CARD_LEAVE_MS = POP_CARD_STAMP.holdMs + POP_CARD_STAMP.liftMs + POP_CARD_STAMP.flyMs + POP_CARD_STAMP.closeMs;
