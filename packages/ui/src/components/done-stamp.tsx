@@ -15,6 +15,7 @@ import { cn } from '../lib/cn';
 import { commit } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_FACE } from '../theme/sketch';
+import { stickerStyle } from '../lib/sticker-style';
 
 export interface DoneStampProps {
   play?: boolean;
@@ -76,11 +77,10 @@ export function DoneStamp({ play = true, big = false, delayMs = DONE_STAMP.delay
   const ink = night ? VAPOR.ink : POP_INK;
   const popStyle = material.pop
     ? {
-        backgroundColor: night ? VAPOR.lemon : DONE_STAMP.fill,
-        borderColor: ink,
-        borderWidth: big ? 3 : 2.5,
-        borderRadius: big ? 13 : 8,
-        boxShadow: `${big ? '4px 5px' : '3px 3px'} 0px 0px ${night ? '#0d0020' : ink}`,
+        ...stickerStyle(
+          { fill: night ? VAPOR.lemon : DONE_STAMP.fill, ink, line: big ? 3 : 2.5, drop: big ? 'l' : [3, 3], dropColor: night ? '#0d0020' : ink, shape: big ? 13 : 8 },
+          night
+        ),
       }
     : undefined;
 

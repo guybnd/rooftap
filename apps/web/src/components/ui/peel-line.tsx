@@ -6,7 +6,7 @@
 // numbers come from core's POP_PEEL, so both platforms land a sticker at the
 // same place.
 
-import { POP_PEEL, VAPOR } from '@homeup/core';
+import { POP_PEEL, VAPOR, popDropShadow } from '@homeup/core';
 import { cn } from '@/lib/utils';
 
 export interface PeelCommand {
@@ -83,7 +83,7 @@ export function PeelLine({ pull, commands, fromLeft, night, open }: Props) {
                 background: night ? NIGHT[tone] : DAY[tone],
                 borderColor: 'var(--pop-ink, #161616)',
                 color: night ? VAPOR.ink : 'var(--pop-ink, #161616)',
-                boxShadow: `3px 3px 0 0 ${night ? PARTNER_NIGHT[tone] : 'var(--pop-ink, #161616)'}`,
+                boxShadow: popDropShadow([3, 3], night ? PARTNER_NIGHT[tone] : 'var(--pop-ink, #161616)'),
               }}
             >
               {command.label}

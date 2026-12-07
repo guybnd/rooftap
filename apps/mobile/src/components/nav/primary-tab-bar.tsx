@@ -31,7 +31,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MoreHorizontal } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PopMarker, SKETCH_LINE, Text, cn, haptics, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   assignTabSlot,
@@ -46,7 +46,6 @@ import {
   sectionHue,
   popPage,
   popTints as corePopTints,
-  POP_INK,
   VAPOR,
   splitTabBar,
   useAssistantUnread,
@@ -349,11 +348,7 @@ export function PrimaryTabBar() {
         marginTop: 10,
         marginHorizontal: 10,
         marginBottom: insets.bottom + 8,
-        borderWidth: SKETCH_LINE,
-        borderColor: popNight ? VAPOR.ink : POP_INK,
-        backgroundColor: popTints.barFill,
-        borderRadius: 24,
-        boxShadow: `4px 5px 0px 0px ${popNight ? VAPOR.pink : POP_INK}`,
+        ...stickerStyle({ fill: popTints.barFill, drop: 'l', tone: 'glow', shape: 24 }, popNight),
       }
     : null;
   return (
@@ -366,14 +361,15 @@ export function PrimaryTabBar() {
             ? {
                 marginHorizontal: 10,
                 marginBottom: insets.bottom + 8,
-                borderWidth: SKETCH_LINE,
-                borderColor: tabBarMaterial.ink,
-                backgroundColor: tabBarMaterial.sketchSurface,
-                borderTopLeftRadius: 22,
-                borderTopRightRadius: 14,
-                borderBottomRightRadius: 24,
-                borderBottomLeftRadius: 12,
-                boxShadow: `5px 6px 0px 0px ${tabBarMaterial.ink}`,
+                ...stickerStyle(
+                  {
+                    fill: tabBarMaterial.sketchSurface,
+                    ink: tabBarMaterial.ink,
+                    drop: 'xl',
+                    shape: { borderTopLeftRadius: 22, borderTopRightRadius: 14, borderBottomRightRadius: 24, borderBottomLeftRadius: 12 },
+                  },
+                  false
+                ),
               }
             : { paddingBottom: insets.bottom })
         }

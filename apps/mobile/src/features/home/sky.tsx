@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { POP_FACE, PopMarker, PopOnBlock, PopPressable, Text, haptics, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
+import { POP_FACE, PopMarker, PopOnBlock, PopPressable, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
 import { VAPOR, isSkyDark, popSkyFill, popSkyName, popTipSky, hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
 import type { LucideIcon } from 'lucide-react-native';
 import { iconAndLabelForCode } from './weather-icons';
@@ -139,13 +139,7 @@ export function PopSkySticker({
   const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
   const temp = Math.round(weather.tempC);
   const { fill, shadow } = popSkyFill(popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)), page.night);
-  const box = {
-    borderWidth: 2.5,
-    borderColor: ink,
-    borderRadius: 16,
-    backgroundColor: fill,
-    boxShadow: canExpand ? `3px 4px 0px 0px ${shadow}` : 'none',
-  } as const;
+  const box = stickerStyle({ fill, ink, dropColor: shadow, drop: canExpand ? 'm' : 'none', shape: 16 }, page.night);
   const body = (
     <PopOnBlock on>
       <View className="flex-row items-center gap-1.5">
@@ -288,11 +282,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 3,
-                  borderWidth: 2,
-                  borderColor: ink,
-                  borderRadius: 999,
-                  backgroundColor: fill(h),
-                  boxShadow: `${picked === i ? '1px 1px' : '2px 3px'} 0px 0px ${ink}`,
+                  ...stickerStyle({ fill: fill(h), line: 2, ink, drop: picked === i ? [1, 1] : 's' }, page.night),
                   transform: h.isNow ? [{ rotate: '-5deg' }] : picked === i ? [{ translateY: 2 }] : [],
                 }}
               >

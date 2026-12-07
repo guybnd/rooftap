@@ -29,7 +29,7 @@ import {
   type GoogleCalendarEventWithAttribution,
   type GroupEvent,
 } from '@homeup/core';
-import { PopOnBlock, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
+import { PopOnBlock, Text, cn, haptics, stickerStyle, useThemeMaterial } from '@homeup/ui';
 import { FOCUS_SCROLL_MS, FocusTint } from '@/components/focus-flash';
 
 // Pop (Guy's pick "event stickers", Dec 7): by day and night an event is a
@@ -52,13 +52,8 @@ export function usePopEventSticker(): ((kind: string, small?: boolean) => ViewSt
   const material = useThemeMaterial();
   if (!material.pop) return null;
   const night = material.scheme === 'dark';
-  const ink = night ? '#1A0B3A' : '#161616';
-  return (kind, small) => ({
-    backgroundColor: POP_EVENT_FILL[kind] ?? POP_EVENT_FILL.general,
-    borderWidth: small ? 1.5 : 2,
-    borderColor: ink,
-    boxShadow: `${small ? '1px 2px' : '2px 3px'} 0px 0px ${night ? '#FF7FC0' : ink}`,
-  });
+  return (kind, small) =>
+    stickerStyle({ fill: POP_EVENT_FILL[kind] ?? POP_EVENT_FILL.general, line: small ? 1.5 : 2, drop: small ? [1, 2] : 's', tone: 'glow', shape: 'none' }, night);
 }
 
 /** A Google event's kind for its sticker: a suggestion keeps its dashed nudge. */

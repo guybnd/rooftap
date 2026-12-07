@@ -15,6 +15,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { POP_ON_BLOCK_FILL, usePopBlock } from '../theme/sketch';
 import { cn } from '../lib/cn';
 import { Input } from './input';
+import { stickerStyle } from '../lib/sticker-style';
 
 const BLUR_CLOSE_DELAY_MS = 150;
 
@@ -63,11 +64,7 @@ export function IngredientNameInput({
   const night = material.pop && material.scheme === 'dark';
   const popMenu: ViewStyle | undefined = material.pop
     ? {
-        borderWidth: 2.5,
-        borderColor: night ? VAPOR.ink : POP_INK,
-        borderRadius: 16,
-        backgroundColor: night && !onBlock ? VAPOR.panel : POP_ON_BLOCK_FILL,
-        boxShadow: `4px 5px 0px 0px ${night ? VAPOR.pink : POP_INK}`,
+        ...stickerStyle({ fill: night && !onBlock ? VAPOR.panel : POP_ON_BLOCK_FILL, drop: 'l', tone: 'glow', shape: 16 }, night),
         marginTop: 8,
         overflow: 'visible',
       }

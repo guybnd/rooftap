@@ -14,6 +14,7 @@ import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_FACE } from '../theme/sketch';
 import { InkDust } from './ink-dust';
 import { celebrate as celebrateHaptic, commit as commitHaptic } from '../lib/haptics';
+import { stickerStyle } from '../lib/sticker-style';
 
 const LAND = springPhysics(POP_ALL_CLEAR.land);
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -139,11 +140,7 @@ export function AllClearStamp({ open, onDismiss, streak }: AllClearStampProps) {
               height: STAMP.height,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: fill,
-              borderColor: ink,
-              borderWidth: 3,
-              borderRadius: 14,
-              boxShadow: `5px 6px 0px 0px ${shadow}`,
+              ...stickerStyle({ fill, ink, line: 3, drop: 'xl', dropColor: shadow, shape: 14 }, night),
             },
             stampStyle,
           ]}
@@ -158,11 +155,7 @@ export function AllClearStamp({ open, onDismiss, streak }: AllClearStampProps) {
                 marginTop: 18,
                 paddingHorizontal: 14,
                 paddingVertical: 8,
-                backgroundColor: streakFill,
-                borderColor: ink,
-                borderWidth: 2.5,
-                borderRadius: 10,
-                boxShadow: `3px 4px 0px 0px ${streakShadow}`,
+                ...stickerStyle({ fill: streakFill, ink, drop: 'm', dropColor: streakShadow, shape: 10 }, night),
               },
               streakStyle,
             ]}

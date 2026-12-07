@@ -43,6 +43,7 @@ import { DoneStamp } from './done-stamp';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { PopPressable } from '../primitives/pop-press';
 import { popSticker, usePopInk, usePopPage, useSearchPill } from '../theme/sketch';
+import { stickerStyle } from '../lib/sticker-style';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 // Pop: the add row sits on the card itself; the field is its own pill.
@@ -71,7 +72,7 @@ function usePopCheckbox(): ((done: boolean) => object) | undefined {
         ...sticker,
         ...POP_CHECK_BOX,
         borderWidth: 2.5,
-        boxShadow: done ? 'none' : `2px 3px 0px 0px ${ink}`,
+        boxShadow: stickerStyle({ ink, drop: done ? 'none' : 's' }, false).boxShadow,
         transform: done ? [{ translateX: 2 }, { translateY: 3 }] : [],
       };
     };

@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Blocks, CircleUser, House, Info, Plug, type LucideIcon } from 'lucide-react-native';
-import { LeadingTile, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { LeadingTile, Text, cn, haptics, stickerStyle, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import { SETTINGS_TABS, VAPOR, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
 
 const SETTINGS_TAB_ICONS: Record<SettingsTabId, LucideIcon> = {
@@ -24,10 +24,18 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
   // Pop (Guy, Dec 5: the picked chip looked unlike its neighbours): every
   // tab is a sticker, the open one in the picked colour and pressed in.
   const popTab = (on: boolean, pressed: boolean) => ({
-    borderWidth: 2,
-    borderColor: ink,
-    backgroundColor: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.panel : '#FFFFFF',
-    boxShadow: on || pressed ? `1px 1px 0px 0px ${ink}` : `3px 4px 0px 0px ${page.night ? VAPOR.pink : ink}`,
+    ...stickerStyle(
+      {
+        fill: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.panel : '#FFFFFF',
+        line: 2,
+        ink,
+        drop: on || pressed ? [1, 1] : 'm',
+        dropColor: on || pressed ? ink : undefined,
+        tone: 'glow',
+        shape: 'none',
+      },
+      page.night
+    ),
     transform: on || pressed ? [{ translateX: 2 }, { translateY: 3 }] : [],
   });
   return (

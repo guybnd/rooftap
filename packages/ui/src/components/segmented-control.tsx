@@ -7,7 +7,7 @@ import { Check } from 'lucide-react-native';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
-import { VAPOR } from '@homeup/core';
+import { VAPOR, popDropShadow } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 export interface SegmentOption<T extends string> {
@@ -75,7 +75,7 @@ function popBar(night: boolean, tint: string) {
     columnGap: 0,
     rowGap: 0,
     backgroundColor: night ? VAPOR.cyan : tint,
-    boxShadow: `3px 4px 0 0 ${ink}`,
+    boxShadow: popDropShadow('m', ink),
   } as const;
 }
 function popBarSegment(night: boolean, first: boolean, picked: boolean, accent: string) {

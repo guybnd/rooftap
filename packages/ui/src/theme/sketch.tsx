@@ -12,10 +12,11 @@
 import * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { vars } from 'nativewind';
-import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popCalm, popDeepShade, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue } from '@homeup/core';
+import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popCalm, popDeepShade, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue, popDropShadow } from '@homeup/core';
 import { useSectionId } from '../components/section-glow';
 import { useThemeMaterial } from './theme-provider';
 import { PopOnBlock, PopOnBlockContext } from './pop-ink';
+import { stickerStyle } from '../lib/sticker-style';
 
 /** Ink outline width, in dp. */
 export const SKETCH_LINE = 2.5;
@@ -214,10 +215,10 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
         backgroundColor: rowFill ?? (popNight ? VAPOR.panel : '#FFFFFF'),
         // A shadow is its own colour or ink (audit pick, Dec 5).
         boxShadow: rowFill
-          ? `3px 4px 0px 0px ${popDeepShade(rowFill, popNight ? VAPOR.ink : POP_INK)}`
+          ? popDropShadow('m', popDeepShade(rowFill, popNight ? VAPOR.ink : POP_INK))
           : popNight
             ? 'none'
-            : `3px 4px 0px 0px ${POP_INK}`,
+            : popDropShadow('m', POP_INK),
         overflow: 'hidden',
       };
       return { style: (blockFill ? [sticker, VAPOR_BLOCK_TEXT] : sticker) as ViewStyle, Group };
@@ -233,7 +234,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
         ? `${popNight ? '6px 7px' : '5px 6px'} 0px 0px ${popNight ? popDeepShade(nightFill!, VAPOR.ink) : singlePop.cardShadow}`
         : popNight
           ? 'none'
-          : `5px 6px 0px 0px ${POP_INK}`,
+          : popDropShadow('xl', POP_INK),
     };
     // vars() returns an opaque object NativeWind looks up by identity: it must
     // ride as its own entry, never spread (a spread silently drops it).
@@ -247,7 +248,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
     borderWidth: SKETCH_LINE,
     borderColor: material.ink,
     ...sketchCorners(seed),
-    boxShadow: `6px 7px 0px 0px ${block}`,
+    boxShadow: popDropShadow('xxl', block),
     ...(night && only && hues.size === 1 ? { backgroundColor: sketchNightFill(only) } : null),
   };
   return { style, Group };
@@ -326,15 +327,10 @@ export const POP_FACE = { fontFamily: 'ArchivoBlack_400Regular' } as const;
  * which is never `pressed`.
  */
 export function popSticker(fill: string, pressed: boolean, ink: string = POP_INK): ViewStyle {
-  const drop = ink === POP_INK ? 'rgba(22, 22, 22, 0.9)' : ink;
   return {
-    borderWidth: SKETCH_LINE,
-    borderColor: ink,
-    borderRadius: 999,
-    backgroundColor: fill,
     // No rim outside the outline: in the fill colour it read as a second halo
     // around the button (emulator audit, Dec 5). Outline and one hard drop.
-    boxShadow: pressed ? 'none' : `3px 4px 0px 0px ${drop}`,
+    ...stickerStyle({ fill, ink, dropColor: ink === POP_INK ? 'rgba(22, 22, 22, 0.9)' : ink, drop: pressed ? 'none' : 'm' }, false),
     transform: pressed ? [{ translateX: 3 }, { translateY: 4 }] : [],
   };
 }
@@ -358,9 +354,9 @@ export function useSketchSmall(pressable = true): ViewStyle | undefined {
   // Pop (audit picks shadow A + press A): the drop is a deeper shade of the
   // card itself (ink under white), and an info tile you can't tap lies flat.
   if (material.pop && page.night)
-    return { borderWidth: SKETCH_LINE, borderColor: VAPOR.ink, ...POP_CORNERS, backgroundColor: VAPOR.panel, boxShadow: pressable ? `6px 7px 0px 0px ${popDeepShade(VAPOR.panel, VAPOR.ink)}` : 'none' };
-  if (material.pop) return { borderWidth: SKETCH_LINE, borderColor: POP_INK, ...POP_CORNERS, backgroundColor: '#FFFFFF', boxShadow: pressable ? `5px 6px 0px 0px ${POP_INK}` : 'none' };
-  return { borderWidth: SKETCH_LINE, borderColor: material.ink, ...SKETCH_SMALL_CORNERS, boxShadow: `3px 4px 0px 0px ${material.ink}` };
+    return { borderWidth: SKETCH_LINE, borderColor: VAPOR.ink, ...POP_CORNERS, backgroundColor: VAPOR.panel, boxShadow: pressable ? popDropShadow('xxl', popDeepShade(VAPOR.panel, VAPOR.ink)) : 'none' };
+  if (material.pop) return { borderWidth: SKETCH_LINE, borderColor: POP_INK, ...POP_CORNERS, backgroundColor: '#FFFFFF', boxShadow: pressable ? popDropShadow('xl', POP_INK) : 'none' };
+  return { borderWidth: SKETCH_LINE, borderColor: material.ink, ...SKETCH_SMALL_CORNERS, boxShadow: popDropShadow('m', material.ink) };
 }
 
 /**
@@ -400,7 +396,7 @@ export function useSketchControl(pressed = false, drop = true): ViewStyle | unde
     borderColor: material.ink,
     backgroundColor: material.sketchSurface,
     ...SKETCH_PILL_CORNERS,
-    boxShadow: drop && !pressed ? `3px 4px 0px 0px ${material.ink}` : 'none',
+    boxShadow: drop && !pressed ? popDropShadow('m', material.ink) : 'none',
     transform: drop && pressed ? [{ translateX: 3 }, { translateY: 4 }] : [],
   };
 }
@@ -424,7 +420,7 @@ export function usePopSmallCard(section: string | undefined, selected = false, p
     // Night: calmer than the screen's main card (audit pick "night blocks" D).
     backgroundColor: page.night ? popCalm(tile.cardFill) : tile.cardFill,
     // Shadow means press (audit pick, Dec 5): an info tile lies flat.
-    boxShadow: pressable ? `${selected ? '5px 6px' : '4px 5px'} 0px 0px ${selected ? page.accent : tile.cardShadow}` : 'none',
+    boxShadow: pressable ? popDropShadow(selected ? 'xl' : 'l', selected ? page.accent : tile.cardShadow) : 'none',
   };
   // vars() is opaque (looked up by identity): its own entry, never spread.
   return (page.night ? [card, VAPOR_BLOCK_TEXT] : card) as ViewStyle;
@@ -438,7 +434,7 @@ export function usePopIconChip(section?: string): ViewStyle | undefined {
   if (!material.pop) return undefined;
   const ink = page.night ? VAPOR.ink : POP_INK;
   const tile = popTile(sectionHue(section ?? sectionId ?? 'home'), page.night);
-  return { borderWidth: 2, borderColor: ink, borderRadius: 999, backgroundColor: tile.tile, boxShadow: `2px 3px 0px 0px ${ink}` };
+  return { borderWidth: 2, borderColor: ink, borderRadius: 999, backgroundColor: tile.tile, boxShadow: popDropShadow('s', ink) };
 }
 
 /**

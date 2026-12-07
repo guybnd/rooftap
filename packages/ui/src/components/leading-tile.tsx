@@ -7,8 +7,9 @@ import { View, type ViewProps } from 'react-native';
 import { POP_BLOBS, POP_INK, VAPOR, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
-import { SKETCH_LINE, usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
+import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
 import { useSectionId } from './section-glow';
+import { stickerStyle } from '../lib/sticker-style';
 
 export type LeadingTileIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
@@ -72,21 +73,18 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, classN
   const ink = night ? VAPOR.ink : POP_INK;
   const sketch = pop
     ? {
-        backgroundColor: pop.tile,
-        borderWidth: 2,
-        borderColor: ink,
-        ...blobCorners(popBlobIndex(tileHue), dims.box),
-        boxShadow: `2px 2px 0px 0px ${ink}`,
+        ...stickerStyle({ fill: pop.tile, line: 2, ink, drop: [2, 2], shape: blobCorners(popBlobIndex(tileHue), dims.box) }, night),
       }
     : material.sketch
     ? {
-        borderWidth: SKETCH_LINE,
-        borderColor: material.ink,
-        borderTopLeftRadius: dims.radius,
-        borderTopRightRadius: dims.radius * 2.4,
-        borderBottomRightRadius: dims.radius * 0.9,
-        borderBottomLeftRadius: dims.radius * 2.2,
-        boxShadow: `0px 2px 0px 0px ${material.ink}`,
+        ...stickerStyle(
+          {
+            ink: material.ink,
+            drop: [0, 2],
+            shape: { borderTopLeftRadius: dims.radius, borderTopRightRadius: dims.radius * 2.4, borderBottomRightRadius: dims.radius * 0.9, borderBottomLeftRadius: dims.radius * 2.2 },
+          },
+          false
+        ),
         transform: [{ rotate: '-3deg' }],
       }
     : null;

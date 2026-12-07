@@ -16,6 +16,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import { POP_PEEL, VAPOR } from '@homeup/core';
 import { POP_FACE } from '../theme/sketch';
 import { PopHatch } from './pop-hatch';
+import { stickerStyle } from '../lib/sticker-style';
 
 export interface PeelCommand {
   /** One word, the way the stickers in the mocks are lettered. */
@@ -109,11 +110,7 @@ function CommandSticker({
         style={{
           paddingHorizontal: 12,
           paddingVertical: 7,
-          backgroundColor: night ? NIGHT[tone] : DAY[tone],
-          borderColor: ink,
-          borderWidth: 2.5,
-          borderRadius: 10,
-          boxShadow: `3px 3px 0px 0px ${night ? PARTNER_NIGHT[tone] : ink}`,
+          ...stickerStyle({ fill: night ? NIGHT[tone] : DAY[tone], ink, drop: [3, 3], dropColor: night ? PARTNER_NIGHT[tone] : ink, shape: 10 }, night),
         }}
       >
         <Text style={[POP_FACE, { fontSize: 14, color: night ? VAPOR.ink : ink }]}>{command.label}</Text>

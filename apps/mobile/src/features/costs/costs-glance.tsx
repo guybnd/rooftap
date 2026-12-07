@@ -8,7 +8,7 @@
 // always turns the page. Web twin: apps/web/src/app/costs/costs-glance.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
-import { CardBox, PopOnBlock, SegmentedControl, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { CardBox, PopOnBlock, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import {
   VAPOR,
   vaporFill,
@@ -310,13 +310,19 @@ export function LatestRows({
 function windowSticker(on: boolean, pressed: boolean, page: ReturnType<typeof usePopPage>, ink: string): ViewStyle {
   const down = on || pressed;
   return {
-    borderWidth: 2,
-    borderColor: ink,
-    borderRadius: 14,
+    ...stickerStyle(
+      {
+        fill: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.cyan : page.tints.buttonFill,
+        line: 2,
+        ink,
+        // Picked = pressed all the way in: no drop, moved onto where it was.
+        drop: down ? 'none' : 'm',
+        tone: 'glow',
+        shape: 14,
+      },
+      page.night
+    ),
     paddingHorizontal: 10,
-    backgroundColor: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.cyan : page.tints.buttonFill,
-    // Picked = pressed all the way in: no drop, moved onto where it was.
-    boxShadow: down ? 'none' : `3px 4px 0px 0px ${page.night ? VAPOR.pink : ink}`,
     transform: down ? [{ translateX: 3 }, { translateY: 4 }] : [],
   };
 }

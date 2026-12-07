@@ -69,7 +69,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  type PickerOption, usePopInk, usePopKeywordGlyph } from '@homeup/ui';
+  type PickerOption, stickerStyle, usePopInk, usePopKeywordGlyph } from '@homeup/ui';
 import {
   CADENCE_LABEL,
   CATEGORY_META,
@@ -248,7 +248,7 @@ export function CategoryChip({ category, keyword }: { category: CostCategory | n
   return (
     <View
       className={cn('h-7 w-7 items-center justify-center rounded-[9px]', tint?.tile ?? 'bg-muted')}
-      style={material.pop ? { borderWidth: 2, borderColor: ink, borderRadius: 999, width: 32, height: 32, boxShadow: `2px 3px 0px 0px ${ink}`, backgroundColor: CATEGORY_POP[category ?? 'other'] } : undefined}
+      style={material.pop ? [stickerStyle({ fill: CATEGORY_POP[category ?? 'other'], line: 2, ink, drop: 's' }, false), { width: 32, height: 32 }] : undefined}
     >
       <Icon size={material.pop ? 17 : 15} className={tint?.glyph ?? 'text-muted-foreground'} color={material.pop ? ink : undefined} />
     </View>

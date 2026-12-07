@@ -47,6 +47,7 @@ export * from './components/sheet';
 export * from './components/peel-line';
 export * from './components/swipe-actions';
 export * from './components/pop-row-face';
+export * from './components/sticker';
 export * from './components/snooze-undercard';
 export * from './components/reorderable-list';
 export * from './components/editable-text';

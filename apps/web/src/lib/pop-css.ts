@@ -33,6 +33,7 @@ import {
   popPage,
   popTile,
   popTints,
+  popDropCssVars,
   springCss,
   type PopPage,
   type PopSpring,
@@ -105,6 +106,8 @@ export function popSpringVars(): { moving: string; still: string } {
 export function popCss(hues: readonly SectionHue[]): string {
   const rules: string[] = [];
   const both = `${DAY},${NIGHT}`;
+  // The sticker drop sizes (core pop-sticker.ts), on :root so every theme's rules can read them.
+  rules.push(`:root{${popDropCssVars()}}`);
   rules.push(`${both}{${popMarkerMasks()}}`);
   const springs = popSpringVars();
   rules.push(`${both}{${springs.moving}}`);

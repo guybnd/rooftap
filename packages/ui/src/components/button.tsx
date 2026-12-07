@@ -12,7 +12,7 @@ import { POP_FACE, POP_ON_BLOCK_FILL, SKETCH_LINE, SKETCH_PILL_CORNERS, popStick
 import { POP_DAY_INK, PopOnBlock } from '../theme/pop-ink';
 import { Text as UiText } from './text';
 import { inkClassName } from '../lib/pop-ink-class';
-import { VAPOR } from '@homeup/core';
+import { VAPOR, popDropShadow } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 /** An icon child of a lit Pop sticker, recoloured to ink (a Text child gets ink from PopOnBlock). */
@@ -145,7 +145,7 @@ function Button({
         borderColor: material.ink,
         ...SKETCH_PILL_CORNERS,
         ...(sketchKind === 'quiet' ? { backgroundColor: material.sketchSurface } : null),
-        boxShadow: pressed ? 'none' : sketchKind === 'primary' ? `0px 4px 0px 0px ${material.ink}` : `3px 4px 0px 0px ${material.ink}`,
+        boxShadow: pressed ? 'none' : sketchKind === 'primary' ? popDropShadow([0, 4], material.ink) : popDropShadow('m', material.ink),
         transform: pressed ? (sketchKind === 'primary' ? [{ translateY: 4 }] : [{ translateX: 3 }, { translateY: 4 }]) : [],
       }
     : null;

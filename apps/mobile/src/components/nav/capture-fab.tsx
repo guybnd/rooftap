@@ -18,14 +18,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ASK_HOLD_MS, askHoldZipperMs, holdChoiceAt, ROOFTAP_TILE, sectionHueSwatch, type ChatChoice } from '@homeup/core';
-import { LeadingTile, PopSinkBox, Text, cn, haptics, popPressDown, popPressEnd, usePopPress, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
+import { LeadingTile, PopSinkBox, Text, cn, haptics, popPressDown, popPressEnd, stickerStyle, usePopPress, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
 import { RooftapChunkyMark, RooftapMark, RooftapTile } from '@/components/brand/rooftap-mark';
 
 // Pop: the app icon as a sticker: the Chunky roof on its yellow tile, ink outline, hard ink drop.
 // The corners are spelled out here too: the drop is drawn as its own layer and takes them from the style.
-const POP_FAB = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#161616', borderRadius: 24, boxShadow: '3px 5px 0px 0px #161616' } as const;
+const POP_FAB = stickerStyle({ fill: ROOFTAP_TILE, drop: [3, 5], tone: 'glow', shape: 24 }, false);
 /** Vapor (Pop night): a pink sticker with an ink mark. */
-const POP_FAB_NIGHT = { backgroundColor: ROOFTAP_TILE, borderWidth: 2.5, borderColor: '#1A0B3A', borderRadius: 24, boxShadow: '3px 5px 0px 0px #FF7FC0' } as const;
+const POP_FAB_NIGHT = stickerStyle({ fill: ROOFTAP_TILE, drop: [3, 5], tone: 'glow', shape: 24 }, true);
 const FAB_STICKER = 'h-12 w-12 items-center justify-center rounded-full bg-primary';
 import { SpectrumOutline } from '@/components/brand/spectrum-outline';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -281,14 +281,14 @@ function HoldChoices({ choices, pick }: { choices: ChatChoice[]; pick: number })
     <View
       pointerEvents="none"
       className="absolute w-56 gap-1 rounded-2xl border border-border bg-popover p-1.5"
-      style={[{ bottom: 60, left: 24 - 112, boxShadow: cardShadow }, pop && { borderWidth: 2.5, borderColor: ink, boxShadow: `5px 6px 0px 0px ${ink}` }]}
+      style={[{ bottom: 60, left: 24 - 112, boxShadow: cardShadow }, pop && stickerStyle({ ink, drop: 'xl', shape: 'none' }, false)]}
     >
       {choices.map((c, i) => (
         <View
           key={c.helper ?? 'rooftap'}
           className={cn('h-11 flex-row items-center gap-2.5 rounded-xl px-2.5', i === pick && 'bg-muted')}
           // Pop: no spectrum gradient; the picked row is an outlined sticker with a hard drop in the page accent.
-          style={pop && i === pick ? { borderWidth: 2.5, borderColor: ink, backgroundColor: page.tints.buttonFill, boxShadow: `3px 4px 0px 0px ${page.accent}` } : undefined}
+          style={pop && i === pick ? stickerStyle({ fill: page.tints.buttonFill, ink, dropColor: page.accent, shape: 'none' }, false) : undefined}
         >
           {i === pick && !pop ? <SpectrumOutline radius={11} /> : null}
           {c.helper ? <LeadingTile sectionId={c.helper} Icon={sectionIconFor(c.helper)} size="sm" /> : <RooftapTile size="sm" />}

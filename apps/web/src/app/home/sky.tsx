@@ -13,12 +13,13 @@
 // The rain area wears the sky section hue: the one place weather data shows a
 // colour, signed off with the day ribbon design.
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, CloudOff, MapPin, type LucideIcon } from 'lucide-react';
 import type { RibbonHour } from '@homeup/core';
 import { POP_INK, SKY_RIBBON_OPEN_STORAGE_KEY, VAPOR, describeDayRibbon, isSkyDark, popSkyFill, popSkyName, popTipSky, smoothPath } from '@homeup/core';
 import { cn } from '@/lib/utils';
+import { stickerAttrs } from '@/components/ui/sticker';
 import { iconAndLabelForCode, type WeatherData } from './use-weather';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 
@@ -190,9 +191,8 @@ export function PopSkySticker({
       aria-expanded={open}
       aria-controls="home-day-ribbon"
       aria-label={`${a11y}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
-      // The drop is drawn by .pop-press (globals.css) in this colour, and a press sinks the sticker onto it.
-      className={cn(className, 'pop-press')}
-      style={{ ...face, '--press-drop': shadow } as CSSProperties}
+      // A sticker (components/ui/sticker.tsx): its drop in the sky's colour, and a press sinks it onto that.
+      {...stickerAttrs({ dropColor: shadow }, className, face)}
     >
       {body}
     </button>

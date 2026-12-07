@@ -50,6 +50,7 @@ import {
   PortalChipRow,
   cn,
   haptics,
+  stickerStyle,
   useHoldFill,
   useThemeMaterial,
   type PortalChipDef,
@@ -59,8 +60,6 @@ import {
   documentExpiryBand,
   documentTypeHue,
   DOCUMENT_EXPIRY_BAND_COLOR,
-  POP_INK,
-  VAPOR,
   SOURCE_LABEL,
   docTypeLabel,
   expiryDaysOf,
@@ -264,11 +263,7 @@ export function DocumentRow({
             top: 10,
             bottom: 12,
             width: 10,
-            borderRadius: 6,
-            backgroundColor: DOCUMENT_EXPIRY_BAND_COLOR[band][night ? 'night' : 'day'],
-            borderWidth: 2,
-            borderColor: night ? VAPOR.ink : POP_INK,
-            boxShadow: `2px 2px 0px 0px ${night ? VAPOR.ink : POP_INK}`,
+            ...stickerStyle({ fill: DOCUMENT_EXPIRY_BAND_COLOR[band][night ? 'night' : 'day'], line: 2, drop: [2, 2], shape: 6 }, night),
           }}
         />
       )}

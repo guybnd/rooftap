@@ -11,7 +11,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Plus, ShoppingCart, Star } from 'lucide-react-native';
-import { Text, Card, IngredientNameInput, LeadingTile, PopFillScope, haptics, useSearchPill, useThemeMaterial, usePopInk } from '@homeup/ui';
+import { Text, Card, IngredientNameInput, LeadingTile, PopFillScope, haptics, stickerStyle, useSearchPill, useThemeMaterial, usePopInk } from '@homeup/ui';
 import {
   countNeeded,
   findGroceryByName,
@@ -35,7 +35,7 @@ import { useGroceryArchive } from '@/features/groceries/use-grocery-archive';
 import { useSuggestDismiss } from '@/features/groceries/use-suggest-dismiss';
 import { useGroceryUndo } from '@/features/groceries/use-grocery-undo';
 import { GroceryItemFormSheet } from '@/features/groceries/grocery-item-form-sheet';
-import { useRows, VAPOR } from '@homeup/core';
+import { useRows } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const POP_TILE_GAP = { gap: 14 } as const;
@@ -166,7 +166,7 @@ export function GroceriesWidget({
   const popRow = pop
     ? // A white sticker standing off the tile; at night its drop is pink so it
       // never reads as a doubled ink edge (Guy, Dec 5).
-      { borderWidth: 2, borderColor: popInk, borderRadius: 16, overflow: 'hidden' as const, backgroundColor: '#FFFFFF', boxShadow: `3px 4px 0px 0px ${popNight ? VAPOR.pink : popInk}` }
+      { ...stickerStyle({ fill: '#FFFFFF', line: 2, ink: popInk, tone: 'glow', shape: 16 }, popNight), overflow: 'hidden' as const }
     : undefined;
   return (
     <Card>

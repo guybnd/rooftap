@@ -17,6 +17,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { POP_FACE, usePopPage } from '../theme/sketch';
 import { LeadingTile } from './leading-tile';
 import { ListItem, ListItemContent, ListItemLeading, ListItemTitle, ListItemTrailing } from './list-item';
+import { stickerStyle } from '../lib/sticker-style';
 
 type Glyph = React.ComponentType<{ size?: number; color?: string; className?: string; strokeWidth?: number }>;
 
@@ -47,7 +48,7 @@ export function SheetIconChip({
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: fill, borderWidth: 2, borderColor: ink, boxShadow: `2px 2px 0px 0px ${ink}`, alignItems: 'center', justifyContent: 'center' }}
+      style={{ ...stickerStyle({ fill, line: 2, ink, drop: [2, 2], shape: 14 }, night), width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
     >
       <Icon size={15} color={ink} strokeWidth={2.1} />
     </View>
