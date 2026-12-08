@@ -205,6 +205,7 @@ export function GroceriesWidget({
       onActivate={activate}
       ariaLabel="Groceries"
       className="pop-list lg:col-span-2"
+      sectionId="groceries"
     >
       <TileHeader
         sectionId="groceries"

@@ -13,6 +13,7 @@ import {
   resolveThemePreference,
   themePreference,
 } from './theme-preference';
+import { themeModeNote } from './theme-preference';
 import { THEME_IDS } from './theme-colors';
 
 describe('theme preference', () => {
@@ -99,5 +100,13 @@ describe('theme preference', () => {
     expect(isSketchTheme('marker-day')).toBe(true);
     expect(isSketchTheme('marker-night')).toBe(true);
     for (const id of THEME_IDS.filter((t) => !t.startsWith('marker'))) expect(isSketchTheme(id), id).toBe(false);
+  });
+});
+
+describe('themeModeNote', () => {
+  it('says why a one-look family keeps its look in every mode', () => {
+    expect(themeModeNote('graphite')).toBe('Graphite is a night theme, so it stays dark in every mode.');
+    expect(themeModeNote('e-ink')).toBe('E-Ink has one look, so it stays light in every mode.');
+    expect(themeModeNote('ember')).toBe('Auto follows your device. Light and Dark apply to any theme.');
   });
 });

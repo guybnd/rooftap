@@ -94,7 +94,7 @@ export function BudgetSpace({
 
   return (
     <View>
-      <Card size="sm">
+      <Card size="sm" sectionId="costs">
         <View className="gap-4 px-4">
           <Pressable onPress={openCosts} accessibilityRole="button" accessibilityLabel="Budget, open Costs" className="gap-2">
             <TileHeader Icon={Wallet} sectionId="costs" title="Budget" />
@@ -191,7 +191,7 @@ export function BillsSpace({ costItems, expanded, now }: { costItems: CostItem[]
 
   return (
     <Pressable onPress={() => router.push('/costs')} accessibilityRole="button" accessibilityLabel="Bills">
-      <Card size="sm">
+      <Card size="sm" sectionId="costs">
         <View className="gap-3 px-4">
           <TileHeader
             Icon={Receipt}

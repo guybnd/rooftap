@@ -28,6 +28,7 @@ import {
   type HeroItemType,
   type HeroItem,
 } from '@homeup/core';
+import { EdgeLight } from '@/components/ui/edge-light';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { memberLabel, memberAvatar } from '@/app/setup/member-label';
 
@@ -98,12 +99,15 @@ export function HubTile({
   className = '',
   ariaLabel,
   children,
+  sectionId,
 }: {
   href?: string;
   onActivate?: () => void;
   className?: string;
   ariaLabel?: string;
   children: ReactNode;
+  /** The tile's section: under the edge light (Graphite) its hue lights the tile. */
+  sectionId?: string;
 }) {
   const router = useRouter();
   const go = () => {
@@ -124,6 +128,7 @@ export function HubTile({
       }}
       className={`group relative flex flex-col rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] transition-colors hover:border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${className}`}
     >
+      {sectionId && <EdgeLight sectionId={sectionId} />}
       {children}
     </div>
   );

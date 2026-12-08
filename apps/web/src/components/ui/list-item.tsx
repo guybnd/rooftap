@@ -2,6 +2,7 @@ import * as React from "react"
 import { cva } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
+import { EdgeLight } from "./edge-light"
 import { HoldFillOverlay } from "@/components/ui/hold-fill-overlay"
 
 // Minimal `asChild` composition helper (no dependency exists in this repo yet).
@@ -118,16 +119,21 @@ function ListItem({
  * rows in this instead of a bare `space-y-*` div. Hearth v2: the soft
  * rounded-3xl card every list and tile shares.
  */
-function ListGroup({ className, ...props }: React.ComponentProps<"div">) {
+/** `sectionId`: the list's section, whose hue lights the card under the edge light (Graphite). */
+function ListGroup({ className, sectionId, children, ...props }: React.ComponentProps<"div"> & { sectionId?: string }) {
   return (
     <div
       data-slot="list-group"
       className={cn(
         "overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[var(--card-shadow)] divide-y divide-border",
+        sectionId && "relative",
         className
       )}
       {...props}
-    />
+    >
+      {sectionId && <EdgeLight sectionId={sectionId} />}
+      {children}
+    </div>
   )
 }
 

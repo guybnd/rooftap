@@ -30,6 +30,8 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
+import { kitFaceStyle } from '../lib/kit-face';
+import { EdgeLight } from './edge-light';
 import { PopSinkBox, popPressEnd, popPressRest, usePopPress, type PopPress } from '../primitives/pop-press';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { usePopInk, usePopPage, useSketchBox, useSketchHeading } from '../theme/sketch';
@@ -175,7 +177,7 @@ export function NowCardFrame({
       onAccessibilityTap={onPress}
     >
       <View className="flex-row items-center gap-3">
-        <LeadingTile sectionId={sectionId} Icon={Icon} size="lg" keyword={title} />
+        <LeadingTile sectionId={sectionId} Icon={Icon} size="lg" keyword={title} glow="art" />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className={cn('text-micro-label uppercase', EYEBROW_TONE[eyebrowTone])}>{eyebrow}</Text>
           <Text numberOfLines={2} className="text-display text-foreground" style={headingFace}>
@@ -204,9 +206,11 @@ export function NowCardFrame({
       )}
     </View>
   );
-  const cardStyle = [{ boxShadow: material.cardShadow }, sketch.style, strip ? STRIP_CLIP : null];
+  const cardStyle = [{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, strip ? STRIP_CLIP : null];
   const inside = (
       <sketch.Group>
+        {/* Graphite: the item's hue lights the card's corner and breathes (core GRAPHITE_GLOW). */}
+        <EdgeLight sectionId={sectionId} className="rounded-3xl" breathe />
         {strip && <PagerStrip {...strip} />}
         {/* The whole card above the slider turns the page (Guy: only the
             title took a swipe); the slider keeps its own drag. */}

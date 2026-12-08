@@ -7,9 +7,15 @@
 //
 // The soft drops sit beside Pop's hard ones (POP_DROPS in pop-sticker.ts).
 import type { ThemeId } from './theme-colors';
-import { GRAPHITE_SHADOWS, GRAPHITE_VARIANTS } from './graphite-theme';
+import { GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_SHADOWS, GRAPHITE_VARIANTS } from './graphite-theme';
 import type { PopDropSize } from './pop-sticker';
 import { isGraphiteTheme, isPopTheme, isSketchTheme, isStillTheme } from './theme-preference';
+
+/** A lit ground: a linear fill and a light above the top (graphite-theme.ts GRAPHITE_GROUND_LIGHT). */
+export interface KitGround {
+  fill: string;
+  light: { rx: number; ry: number; cy: number; alpha: number; stop: number } | null;
+}
 
 export interface ThemeKit {
   /**
@@ -34,18 +40,39 @@ export interface ThemeKit {
   now: 'stack' | 'deck' | 'card';
   /** The tab bar: Pop's 'sticker' bar, Graphite's 'floating' bar, or the Hearth 'bar'. */
   tabbar: 'sticker' | 'floating' | 'bar';
+  /**
+   * The fill of a raised face (a card, a tile, a row card) as a CSS
+   * gradient, drawn over its background colour, or null for the flat
+   * colour. Graphite: lit from above (GRAPHITE_FILLS.face).
+   */
+  face: string | null;
+  /**
+   * The ground's own light, or null for the flat background colour.
+   * Graphite: a slow fall from `groundTop` to the ground colour (`fill`, a
+   * CSS linear gradient) under a faint light above the top (`light`).
+   */
+  ground: KitGround | null;
+  /**
+   * The face for headings, the big number and times. 'theme' = the theme's
+   * own heading and hero faces and Geist Mono for times. 'sans' = Geist for
+   * all of them, weight 600, numbers tabular (Graphite).
+   */
+  type: 'theme' | 'sans';
 }
 
-const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar' };
+const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
-const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker' };
+const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme' };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
   press: GRAPHITE_VARIANTS.press === 'tilt' ? 'lean' : 'plain',
   glow: 'edge',
   now: GRAPHITE_VARIANTS.now,
   tabbar: GRAPHITE_VARIANTS.tabbar,
+  face: GRAPHITE_FILLS.face,
+  ground: { fill: GRAPHITE_FILLS.ground, light: GRAPHITE_GROUND_LIGHT },
+  type: 'sans',
 };
 
 /** The kit a theme wears. */

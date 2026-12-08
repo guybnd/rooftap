@@ -169,7 +169,7 @@ export function GroceriesWidget({
       { ...stickerStyle({ fill: '#FFFFFF', line: 2, ink: popInk, tone: 'glow', shape: 16 }, popNight), overflow: 'hidden' as const }
     : undefined;
   return (
-    <Card>
+    <Card sectionId="groceries">
       <View className="gap-3 px-4" style={pop ? POP_TILE_GAP : undefined}>
         <Pressable onPress={() => router.push('/groceries')} className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-2.5">

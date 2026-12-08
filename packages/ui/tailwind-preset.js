@@ -104,7 +104,8 @@ const MOTION_EASE = { out: "cubic-bezier(0.16, 1, 0.3, 1)", in: "ease-in" };
 const FONT_FAMILY = {
   heading: "var(--font-heading)",
   sans: "Geist_600SemiBold",
-  mono: "GeistMono_600SemiBold",
+  // `mono` reads `--font-mono` (theme-vars.ts): Geist Mono, or Geist under Graphite.
+  mono: "var(--font-mono)",
 };
 
 const plugin = require("tailwindcss/plugin");

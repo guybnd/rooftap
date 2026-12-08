@@ -89,7 +89,7 @@ export function BudgetSpace({
   const [marks, onMarks] = useInsightMarks(userSettings?.money_insight_marks, modules.server('costs.insight-marks') ? saveMarks : null);
 
   return (
-    <HubTile href="/costs" ariaLabel="Budget">
+    <HubTile href="/costs" ariaLabel="Budget" sectionId="costs">
       <TileHeader sectionId="costs" Icon={Wallet} title="Budget" />
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
@@ -180,7 +180,7 @@ export function BillsSpace({ costItems, expanded, now }: { costItems: CostItem[]
   const hidden = lens.rows.length - rows.length;
 
   return (
-    <HubTile href="/costs" ariaLabel="Bills">
+    <HubTile href="/costs" ariaLabel="Bills" sectionId="costs">
       <TileHeader
         sectionId="costs"
         Icon={Receipt}

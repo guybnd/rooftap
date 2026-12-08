@@ -7,7 +7,7 @@ import { Gauge, Palette, Vibrate } from 'lucide-react-native';
 import { SegmentedControl, Text, resolveOklchToRgba } from '@homeup/ui';
 import {
   THEME_TOKENS,
-  familyHasModes,
+  themeModeNote,
   preferenceFamily,
   preferenceMode,
   setNavSpeed,
@@ -65,9 +65,7 @@ export function AppearanceSettings() {
           accessibilityLabel="Light or dark"
         />
         <Text className="px-1 text-caption text-muted-foreground">
-          {familyHasModes(family)
-            ? 'Auto follows your device. Light and Dark apply to any theme.'
-            : 'E-Ink has one look, so it stays light in every mode.'}
+          {themeModeNote(family)}
         </Text>
       </View>
       <SettingsInset accessibilityRole="radiogroup">

@@ -2,7 +2,7 @@
 
 import {
   THEME_TOKENS,
-  familyHasModes,
+  themeModeNote,
   preferenceFamily,
   preferenceMode,
   themeFamily,
@@ -90,9 +90,7 @@ export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
           ariaLabel="Light or dark"
         />
         <p className="px-1 text-xs text-muted-foreground">
-          {familyHasModes(family)
-            ? "Auto follows your device. Light and Dark apply to any theme."
-            : "E-Ink has one look, so it stays light in every mode."}
+          {themeModeNote(family)}
         </p>
       </div>
       <SettingsInset role="radiogroup" aria-label="Theme">

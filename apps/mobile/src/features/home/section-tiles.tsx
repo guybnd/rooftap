@@ -63,7 +63,7 @@ export function SetupTile({ group }: { group: Group }) {
   return (
     <View className="min-w-[47%] flex-1">
       <Pressable onPress={() => router.push('/setup')} accessibilityRole="button" accessibilityLabel="Home setup">
-        <Card size="sm">
+        <Card size="sm" sectionId="setup">
           <View className="gap-2 px-4">
             <TileHeader Icon={Hammer} sectionId="setup" title="Home Setup" />
             {summary.total === 0 ? (
@@ -105,7 +105,7 @@ export function HomeSearchTile({
   return (
     <View className="min-w-[47%] flex-1">
       <Pressable onPress={() => router.push('/homesearch')} accessibilityRole="button" accessibilityLabel="Home search">
-        <Card size="sm">
+        <Card size="sm" sectionId="search">
           <View className="gap-2.5 px-4">
             <TileHeader Icon={LayoutDashboard} sectionId="search" title="Home Search" />
             <View className="flex-row items-start gap-2">
@@ -170,7 +170,7 @@ export function ShopperTile({ group, expanded = false }: { group: Group; expande
 
   if (expanded) {
     return (
-      <Card size="sm">
+      <Card size="sm" sectionId="shopper">
         <View className="gap-2.5 px-4">
           <Pressable onPress={() => router.push('/shopper')} accessibilityRole="button" accessibilityLabel="Open Shopper">
             <TileHeader Icon={ShoppingBag} sectionId="shopper" title="Shopper" />
@@ -200,7 +200,7 @@ export function ShopperTile({ group, expanded = false }: { group: Group; expande
         accessibilityRole="button"
         accessibilityLabel="Shopper"
       >
-        <Card size="sm">
+        <Card size="sm" sectionId="shopper">
           <View className="gap-2 px-4">
             <TileHeader Icon={ShoppingBag} sectionId="shopper" title="Shopper" />
             {rows.length === 0 ? (
@@ -255,7 +255,7 @@ export function AssistantTile() {
   return (
     <View className="min-w-[47%] flex-1">
       <Pressable onPress={() => router.push('/assistant')} accessibilityRole="button" accessibilityLabel="Assistant">
-        <Card size="sm">
+        <Card size="sm" sectionId="assistant">
           <View className="gap-2 px-4">
             <TileHeader Icon={Hammer} lead={<RooftapTile size="md" />} sectionId="assistant" title="Assistant" />
             {pending ? (

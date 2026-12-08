@@ -25,6 +25,8 @@ export * from './components/button';
 export * from './components/add-button';
 export * from './components/arrive';
 export * from './components/card';
+export * from './components/edge-light';
+export * from './components/kit-ground';
 export * from './components/text';
 export * from './components/input';
 export * from './components/pill';

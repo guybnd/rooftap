@@ -29,6 +29,7 @@ import { useTheme } from "@/components/theme-provider";
 import { NowCardStack } from "./now-card-stack";
 import { SegmentMeter } from "./hero-lede";
 import { LeadingTile } from "./leading-tile";
+import { EdgeLight } from "./edge-light";
 import { prefersReducedMotion, SlideToComplete } from "./slide-to-complete";
 
 const EYEBROW_TONE = {
@@ -135,12 +136,14 @@ export function NowCardFrame({
       inert={hidden || undefined}
       data-deck={deck ? "" : undefined}
       className={cn(
-        "pop-main flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] md:p-5",
+        "pop-main relative flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] md:p-5",
         deck?.fill && "absolute inset-0 overflow-hidden",
         className
       )}
       style={deck?.shadow ? { boxShadow: deck.shadow === "none" ? "none" : deck.shadow } : undefined}
     >
+      {/* Graphite: the item's hue lights the card's corner and breathes. */}
+      <EdgeLight sectionId={sectionId} breathe />
       <div {...headProps} className={cn("flex flex-col gap-2", headProps?.className, deck?.hideContent && "invisible")}>
         <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">

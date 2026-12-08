@@ -16,7 +16,8 @@ export type ThemeVars = Record<
   | '--texture-opacity'
   | '--font-inscription'
   | '--font-heading'
-  | '--font-hero',
+  | '--font-hero'
+  | '--font-mono',
   string
 >;
 
@@ -53,7 +54,12 @@ export function themeVars(themeId: ThemeId): ThemeVars {
   vars['--font-inscription'] = 'Geist_500Medium';
   // The Hero type step's face: Sorbet's round Fredoka, Lavender's Fraunces,
   // Bricolage elsewhere (mirrors web's `[data-theme^=...] .text-hero` rules).
-  vars['--font-hero'] = themeId.startsWith('sorbet')
+  // The theme kit's `type`: 'sans' (Graphite) letters headings, the big
+  // number and times in Geist 600 (core theme-kit.ts).
+  const sans = themeKit(themeId).type === 'sans';
+  vars['--font-hero'] = sans
+    ? 'Geist_600SemiBold'
+    : themeId.startsWith('sorbet')
     ? 'Fredoka_700Bold'
     : themeId.startsWith('lavender')
       ? 'Fraunces_700Bold'
@@ -65,7 +71,10 @@ export function themeVars(themeId: ThemeId): ThemeVars {
   // The `font-heading` face: Marker sketch letters headings in Shantell Sans
   // (Hearth section 10.4), every other theme in Bricolage.
   // Pop letters them in Archivo Black (Hearth section 10.5).
-  vars['--font-heading'] = isSketchTheme(themeId) ? 'ShantellSans_700Bold' : isPopTheme(themeId) ? 'ArchivoBlack_400Regular' : 'BricolageGrotesque_600SemiBold';
+  vars['--font-heading'] = sans ? 'Geist_600SemiBold' : isSketchTheme(themeId) ? 'ShantellSans_700Bold' : isPopTheme(themeId) ? 'ArchivoBlack_400Regular' : 'BricolageGrotesque_600SemiBold';
+
+  // `font-mono` (times, codes): Geist Mono, or Geist under a 'sans' kit.
+  vars['--font-mono'] = sans ? 'Geist_600SemiBold' : 'GeistMono_600SemiBold';
 
   const result = vars as ThemeVars;
   cache.set(themeId, result);

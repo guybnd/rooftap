@@ -1,0 +1,62 @@
+// The theme kit's fills and type (core theme-kit.ts) as web rules, one set
+// per theme whose kit has them, so a new theme's raised faces, lit ground and
+// type need no CSS of their own. The phone draws the same values through
+// ui Card (`face`), ui KitGround (`ground`) and theme-vars (`type`).
+import { GRAPHITE_GLOW, groundLightCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
+import { POP_CARD } from "./pop-css";
+
+/** Headings and the big number: the theme's face, or Geist 600 under a 'sans' kit. */
+const HEADINGS = ':is(.text-hero,.text-hero-section,[data-hero],h1,h2,h3,[class~="font-heading"])';
+
+const mix = (alpha: number) => `color-mix(in srgb,var(--hue-glyph) ${Math.round(alpha * 100)}%,transparent)`;
+
+/** A section tile's ring and glow under the edge light, in its own hue. */
+function tileGlow(t: { ring: number; y: number; blur: number; spread: number; alpha: number }): string {
+  return `0 0 0 1px ${mix(t.ring)},0 ${t.y}px ${t.blur}px ${t.spread}px ${mix(t.alpha)}`;
+}
+
+/**
+ * The edge light (components/ui/edge-light.tsx) under a theme whose kit has
+ * it: the corner light and the lit line, fading in after the page arrives,
+ * breathing on the Now card; tiles wear their hue as a ring and a glow.
+ */
+function edgeRules(theme: string): string[] {
+  const g = GRAPHITE_GLOW;
+  const e = g.ellipse;
+  const l = g.line;
+  const ease = `cubic-bezier(${g.fadeEase.join(",")})`;
+  const ignite = `kit-edge-in ${g.fadeMs}ms ${ease} ${g.igniteMs}ms both`;
+  return [
+    `${theme} :has(> .edge-light){isolation:isolate}`,
+    `${theme} .edge-light{display:block;position:absolute;inset:0;border:0;z-index:-1;border-radius:inherit;overflow:hidden;pointer-events:none;background:radial-gradient(${e.rx}px ${e.ry}px at ${e.x}px ${e.y}px,${mix(e.alpha)},transparent ${e.stop * 100}%);animation:${ignite}}`,
+    `${theme} .edge-light::after{content:"";position:absolute;left:${l.left}px;right:${l.rightPct * 100}%;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--hue-glyph) ${l.peak * 100}%,transparent);opacity:${l.opacity}}`,
+    `${theme} .edge-light[data-breathe]{animation:${ignite},kit-edge-breathe ${g.breatheMs}ms ease-in-out ${g.igniteMs + g.fadeMs}ms infinite}`,
+    `${theme} .hue-tile{box-shadow:${tileGlow(g.tile.tick)}}`,
+    `${theme} .pop-main .hue-tile{box-shadow:${tileGlow(g.tile.art)}}`,
+    `@media (prefers-reduced-motion:reduce){${theme} .edge-light,${theme} .edge-light[data-breathe]{animation:none}}`,
+  ];
+}
+
+export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
+  // The edge light is hidden unless a theme's kit lights it.
+  const rules: string[] = [
+    ".edge-light{display:none}",
+    "@keyframes kit-edge-in{from{opacity:0}to{opacity:1}}",
+    `@keyframes kit-edge-breathe{0%,100%{opacity:1}50%{opacity:${GRAPHITE_GLOW.breatheLow}}}`,
+  ];
+  for (const id of themeIds) {
+    const kit = themeKit(id);
+    const theme = `[data-theme="${id}"]`;
+    if (kit.face) rules.push(`${theme} ${POP_CARD}{background-image:${kit.face}}`);
+    if (kit.ground) {
+      const layers = [kit.ground.light ? groundLightCss(kit.ground.light) : null, kit.ground.fill].filter(Boolean).join(",");
+      rules.push(`${theme} body{background-image:${layers};background-repeat:no-repeat}`);
+    }
+    if (kit.glow === "edge") rules.push(...edgeRules(theme));
+    if (kit.type === "sans") {
+      rules.push(`${theme} ${HEADINGS}{font-family:var(--font-sans);font-weight:600}`);
+      rules.push(`${theme} [class~="font-mono"]{font-family:var(--font-sans);font-variant-numeric:tabular-nums}`);
+    }
+  }
+  return rules.join("");
+}

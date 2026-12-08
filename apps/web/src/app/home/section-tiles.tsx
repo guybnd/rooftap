@@ -25,6 +25,7 @@ import { SegmentedBar } from '@/app/setup/segmented-bar';
 import { assistantApi } from '@/lib/assistant-client';
 import { useDesktopShell } from '@/lib/desktop-layout';
 import { HubTile, TileHeader, formatTime12h, pad2 } from './hub-shared';
+import { EdgeLight } from '@/components/ui/edge-light';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { WantRow } from '@/app/shopper/want-row';
@@ -36,7 +37,7 @@ export function SetupTile({ group }: { group: Group }) {
   const { done } = summary;
 
   return (
-    <HubTile href="/setup" ariaLabel="Home setup">
+    <HubTile href="/setup" ariaLabel="Home setup" sectionId="setup">
       <TileHeader sectionId="setup" Icon={Hammer} title="Home Setup" />
       {summary.total === 0 ? (
         <p className="text-sm text-muted-foreground">No setup items yet.</p>
@@ -71,7 +72,7 @@ export function HomeSearchTile({
   } = homeSearchGlance(apartments, appointments, Date.now());
 
   return (
-    <HubTile href="/homesearch" ariaLabel="Home search">
+    <HubTile href="/homesearch" ariaLabel="Home search" sectionId="search">
       <TileHeader sectionId="search" Icon={LayoutDashboard} title="Home Search" />
       <div className="flex flex-col gap-2.5 text-sm">
         <div className="flex items-start gap-2">
@@ -115,7 +116,8 @@ export function ShopperTile({ group, expanded = false }: { group: Group; expande
 
   if (expanded) {
     return (
-      <section className="flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] lg:col-span-3">
+      <section className="relative flex flex-col gap-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] lg:col-span-3">
+        <EdgeLight sectionId="shopper" />
         <Link href="/shopper" className="block">
           <TileHeader sectionId="shopper" Icon={ShoppingBag} title="Shopper" />
         </Link>
@@ -139,7 +141,7 @@ export function ShopperTile({ group, expanded = false }: { group: Group; expande
   }
 
   return (
-    <HubTile href={top ? `/shopper/${top.want.id}` : '/shopper'} ariaLabel="Shopper">
+    <HubTile href={top ? `/shopper/${top.want.id}` : '/shopper'} ariaLabel="Shopper" sectionId="shopper">
       <TileHeader sectionId="shopper" Icon={ShoppingBag} title="Shopper" />
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing being watched.</p>
@@ -200,6 +202,7 @@ export function AssistantTile() {
       href="/assistant"
       onActivate={shell ? () => openAssistantPopup() || router.push('/assistant') : undefined}
       ariaLabel="Assistant"
+      sectionId="assistant"
     >
       <TileHeader sectionId="assistant" Icon={RooftapGlyph} lead={<RooftapTile size="md" />} title="Assistant" />
       {pending ? (

@@ -20,6 +20,7 @@ import {
   type GlowAuraLayer,
   type SectionHueSwatch,
 } from "@homeup/core";
+import { kitCss } from "./kit-css";
 import { popCss } from "./pop-css";
 
 function declarations(swatch: SectionHueSwatch): string {
@@ -110,5 +111,7 @@ export function sectionHueCss(): string {
   }
   rules.push(...sketchRules(hues));
   rules.push(popCss(hues));
+  // The kit's raised faces, lit ground and type, after Pop's so they win where both name a card.
+  rules.push(kitCss());
   return rules.join("");
 }

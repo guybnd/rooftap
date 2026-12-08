@@ -672,7 +672,7 @@
     --success-foreground: oklch(0.152 0.023 38.6);
     --warning: oklch(0.843 0.141 85.5);
     --warning-foreground: oklch(0.152 0.023 38.6);
-    --border: oklch(1 0 0 / 0.1);
+    --border: oklch(0.326 0.005 286.1);
     --input: oklch(0.232 0.008 285.8);
     --ring: oklch(0.729 0.17 35.1);
     --axis: oklch(0.729 0.17 35.1);
@@ -682,7 +682,7 @@
     --sidebar-primary-foreground: oklch(0.152 0.023 38.6);
     --sidebar-accent: oklch(0.271 0.009 285.8);
     --sidebar-accent-foreground: oklch(0.967 0 0);
-    --sidebar-border: oklch(1 0 0 / 0.1);
+    --sidebar-border: oklch(0.326 0.005 286.1);
     --sidebar-ring: oklch(0.729 0.17 35.1);
     --radius: 1.5rem;
     --noise-opacity: 0;

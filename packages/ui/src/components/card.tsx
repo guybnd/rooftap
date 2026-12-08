@@ -11,15 +11,19 @@
 import * as React from 'react';
 import { Text, View, type TextProps, type ViewProps } from 'react-native';
 import { cn } from '../lib/cn';
+import { kitFaceStyle } from '../lib/kit-face';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { useSketchBox } from '../theme/sketch';
 import { ArriveView } from './arrive';
+import { EdgeLight } from './edge-light';
 
 export interface CardProps extends ViewProps {
   size?: 'default' | 'sm';
+  /** The section this card belongs to: under the edge light (Graphite) its hue lights the card's corner and top edge. */
+  sectionId?: string;
 }
 
-function Card({ className, size = 'default', style, children, ...props }: CardProps) {
+function Card({ className, size = 'default', style, children, sectionId, ...props }: CardProps) {
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a colour block (theme/sketch.tsx).
   const sketch = useSketchBox();
@@ -30,9 +34,10 @@ function Card({ className, size = 'default', style, children, ...props }: CardPr
         size === 'sm' && 'gap-3 py-3',
         className
       )}
-      style={[{ boxShadow: material.cardShadow }, sketch.style, style]}
+      style={[{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, style]}
       {...props}
     >
+      {sectionId ? <EdgeLight sectionId={sectionId} /> : null}
       <sketch.Group>{children}</sketch.Group>
     </ArriveView>
   );
@@ -47,7 +52,7 @@ function CardBox({ style, children, ...props }: ViewProps) {
   const material = useThemeMaterial();
   const sketch = useSketchBox();
   return (
-    <View style={[{ boxShadow: material.cardShadow }, sketch.style, style]} {...props}>
+    <View style={[{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, style]} {...props}>
       <sketch.Group>{children}</sketch.Group>
     </View>
   );

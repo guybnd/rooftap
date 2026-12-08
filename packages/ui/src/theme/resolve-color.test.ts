@@ -119,6 +119,14 @@ describe('themeMaterial (HOUP-132)', () => {
     expect(themeVars('ember-day')['--font-hero']).toBe('BricolageGrotesque_800ExtraBold');
   });
 
+  it('Graphite: Geist 600 for headings, the Hero and times; Geist Mono for times elsewhere', () => {
+    expect(themeVars('graphite')['--font-hero']).toBe('Geist_600SemiBold');
+    expect(themeVars('graphite')['--font-heading']).toBe('Geist_600SemiBold');
+    expect(themeVars('graphite')['--font-mono']).toBe('Geist_600SemiBold');
+    expect(themeVars('ember-night')['--font-mono']).toBe('GeistMono_600SemiBold');
+    expect(themeVars('ember-night')['--font-heading']).toBe('BricolageGrotesque_600SemiBold');
+  });
+
   it('formats background as a comma rgb(...) string matching --color-background', () => {
     for (const themeId of Object.keys(THEME_TOKENS) as Array<keyof typeof THEME_TOKENS>) {
       const [r, g, b] = themeVars(themeId)['--color-background'].split(' ');

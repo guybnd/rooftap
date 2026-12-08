@@ -4,7 +4,7 @@
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import { POP_BLOBS, POP_INK, VAPOR, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue } from '@homeup/core';
+import { POP_BLOBS, POP_INK, VAPOR, edgeTileShadow, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
@@ -47,11 +47,13 @@ export interface LeadingTileProps extends ViewProps {
   hue?: SectionHue;
   Icon: LeadingTileIcon;
   size?: LeadingTileSize;
+  /** Under the edge light (Graphite) the tile wears its hue as a ring and a glow: a row's tile ('tick', default) or the Now card's ('art'). */
+  glow?: 'tick' | 'art';
   /** The row's title: under Pop a keyword in it (the dentist, the bins) swaps the glyph for its picture. */
   keyword?: string | null;
 }
 
-export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, className, style, ...props }: LeadingTileProps) {
+export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow = 'tick', className, style, ...props }: LeadingTileProps) {
   const contextSection = useSectionId();
   const material = useThemeMaterial();
   const Glyph = usePopKeywordGlyph(keyword) ?? Icon;
@@ -88,10 +90,12 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, classN
         transform: [{ rotate: '-3deg' }],
       }
     : null;
+  // Graphite (theme kit `glow: 'edge'`): a ring and a glow in the tile's own hue (core GRAPHITE_GLOW.tile).
+  const edge = material.kit.glow === 'edge' ? { boxShadow: edgeTileShadow(swatch.glyph, glow) } : null;
   return (
     <View
       className={cn('shrink-0 items-center justify-center', className)}
-      style={[{ width: dims.box, height: dims.box, borderRadius: dims.radius, backgroundColor: swatch.tile }, sketch, style]}
+      style={[{ width: dims.box, height: dims.box, borderRadius: dims.radius, backgroundColor: swatch.tile }, sketch, edge, style]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       {...props}

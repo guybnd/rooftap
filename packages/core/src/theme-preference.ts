@@ -5,7 +5,7 @@
 // The mode applies to whichever family is picked; a family with one variant
 // (E-Ink) wears it in every mode. Both apps resolve through here so web and
 // native can never disagree on which theme a preference paints with.
-import { THEME_IDS, type ThemeId } from './theme-colors';
+import { THEME_IDS, THEME_TOKENS, type ThemeId } from './theme-colors';
 
 export type ColorScheme = 'light' | 'dark';
 
@@ -103,6 +103,17 @@ export function familyOfTheme(themeId: ThemeId): ThemeFamily {
 export function familyHasModes(id: ThemeFamilyId): boolean {
   const { variants } = themeFamily(id);
   return variants.light !== variants.dark;
+}
+
+/** The note under Auto, Light and Dark in Appearance for a family. */
+export function themeModeNote(id: ThemeFamilyId): string {
+  if (familyHasModes(id)) return 'Auto follows your device. Light and Dark apply to any theme.';
+  const { name } = themeFamilyMeta(id) ?? { name: id };
+  // The one look's ground: oklch lightness under one half is a night look.
+  const ground = THEME_TOKENS[themeFamily(id).variants.light].colors.background;
+  return parseFloat(ground.slice(ground.indexOf('(') + 1)) < 0.5
+    ? `${name} is a night theme, so it stays dark in every mode.`
+    : `${name} has one look, so it stays light in every mode.`;
 }
 
 export function themePreference(family: ThemeFamilyId, mode: ThemeMode): ThemePreference {

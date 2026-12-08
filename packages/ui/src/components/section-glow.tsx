@@ -34,6 +34,7 @@ import {
 } from '@homeup/core';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { BackgroundTexture } from './background-texture';
+import { KitGround } from './kit-ground';
 
 const SectionContext = React.createContext<string | null>(null);
 
@@ -190,6 +191,7 @@ export function TabGround({ sectionId, driftX = GLOW_DRIFT_REST, children }: Tab
   const popGround = material.pop ? { backgroundColor: popTints(popPage(sectionHue(glow ?? 'home'), material.scheme === 'dark')).ground } : undefined;
   return (
     <View className="flex-1 bg-background" style={popGround}>
+      <KitGround />
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {material.sectionGlow && <GlowBlend section={glow} driftX={driftX} />}
       <GroundContext.Provider value={ground}>{children}</GroundContext.Provider>

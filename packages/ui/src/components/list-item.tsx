@@ -18,6 +18,8 @@ import { Pressable, Text, View, type PressableProps, type TextProps, type ViewPr
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { cva } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { kitFaceStyle } from '../lib/kit-face';
+import { EdgeLight } from './edge-light';
 import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
 import { POP_PRESS } from '@homeup/core';
@@ -116,6 +118,8 @@ export interface ListGroupProps extends ViewProps {
    * wrapper around the sticker.
    */
   pressable?: boolean;
+  /** The list's section: under the edge light (Graphite) its hue lights the card. */
+  sectionId?: string;
 }
 
 /**
@@ -134,7 +138,7 @@ const POP_DIVIDER_NIGHT = { height: 2, backgroundColor: '#43236B' };
 
 const GROUP_CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 
-function ListGroup({ className, style, children, bordered = true, pressable = false, ...props }: ListGroupProps) {
+function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, ...props }: ListGroupProps) {
   const items = React.Children.toArray(children);
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a block in the rows' section hue; at
@@ -143,6 +147,7 @@ function ListGroup({ className, style, children, bordered = true, pressable = fa
   const nightSketch = material.sketch && material.statusBarStyle === 'light';
   const rows = (
     <sketch.Group>
+      {sectionId && bordered ? <EdgeLight sectionId={sectionId} /> : null}
       {items.map((child, index) => (
         <React.Fragment key={index}>
           {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
@@ -153,13 +158,13 @@ function ListGroup({ className, style, children, bordered = true, pressable = fa
   );
   if (material.pop && bordered && pressable) {
     return (
-      <SinkingGroup className={className} style={style} cardStyle={[{ boxShadow: material.cardShadow }, sketch.style]} {...props}>
+      <SinkingGroup className={className} style={style} cardStyle={[{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style]} {...props}>
         {rows}
       </SinkingGroup>
     );
   }
   return (
-    <ArriveView className={cn(bordered && GROUP_CARD, className)} style={bordered ? [{ boxShadow: material.cardShadow }, sketch.style, style] : style} {...props}>
+    <ArriveView className={cn(bordered && GROUP_CARD, className)} style={bordered ? [{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, style] : style} {...props}>
       {rows}
     </ArriveView>
   );

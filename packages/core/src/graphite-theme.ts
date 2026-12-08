@@ -56,6 +56,29 @@ export const GRAPHITE_SHADOWS = {
   pressed: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 1px 1px rgba(0,0,0,0.6)',
 } as const;
 
+/**
+ * The ground's light: a faint white ellipse whose centre sits above the top
+ * of the page (the mock's `.ground` radial layer). Radii and centre in px,
+ * `alpha` the white at the centre, gone by `stop` of the radius.
+ */
+export const GRAPHITE_GROUND_LIGHT = { rx: 520, ry: 320, cy: -60, alpha: 0.055, stop: 0.7 } as const;
+
+/** A ground light as a CSS radial gradient. */
+export function groundLightCss(light: { rx: number; ry: number; cy: number; alpha: number; stop: number }): string {
+  return `radial-gradient(${light.rx}px ${light.ry}px at 50% ${light.cy}px, rgba(255,255,255,${light.alpha}), transparent ${light.stop * 100}%)`;
+}
+
+/**
+ * The fills of a raised face and of the ground, as CSS linear gradients (the
+ * web reads them as they are; the phone through `experimental_backgroundImage`).
+ * `face`: a card, tile or row lit from above, `surfaceTop` to `surface`.
+ * `ground`: `groundTop` falling to `ground` by 340 px, under the light.
+ */
+export const GRAPHITE_FILLS = {
+  face: `linear-gradient(180deg, ${GRAPHITE_COLORS.surfaceTop}, ${GRAPHITE_COLORS.surface})`,
+  ground: `linear-gradient(180deg, ${GRAPHITE_COLORS.groundTop} 0px, ${GRAPHITE_COLORS.ground} 340px)`,
+} as const;
+
 /** Type in px: [size, weight, letter spacing in em]. Font: Geist for words and numbers. */
 export const GRAPHITE_TYPE = {
   font: 'Geist',
@@ -103,7 +126,51 @@ export const GRAPHITE_GLOW = {
   cornerSizePx: 170,
   breatheMs: 4200,
   igniteMs: 450,
+  /**
+   * The corner light: an ellipse `rx` by `ry` (cornerSizePx and 0.75 of it)
+   * centred `x`, `y` in from the card's top left corner, the hue at `alpha`
+   * (`corner`) at the centre, gone by `stop` of the radius.
+   */
+  ellipse: { x: 34, y: 30, rx: 170, ry: 127.5, alpha: 0.3, stop: 0.72 },
+  /** The lit rim: a 1 px line along the top from `left` px to `rightPct` short of the right edge, the full hue at `peak` of its length. */
+  line: { left: 16, rightPct: 0.35, peak: 0.3, opacity: 0.9 },
+  /** The light comes on `igniteMs` after the page arrives and fades in over `fadeMs` on this curve. */
+  fadeMs: 900,
+  fadeEase: [0.19, 1, 0.22, 1],
+  /** The Now card's light breathes down to `breatheLow` and back over `breatheMs`, easing in and out. */
+  breatheLow: 0.55,
+  /**
+   * A section tile wears its own hue as a ring and a glow under it: a row's
+   * tile (`tick`) and the Now card's (`art`). `ring` and `alpha` are the hue's strength.
+   */
+  tile: {
+    tick: { ring: 0.24, y: 6, blur: 16, spread: -6, alpha: 0.6 },
+    art: { ring: 0.26, y: 8, blur: 20, spread: -6, alpha: 0.6 },
+  },
 } as const;
+
+/** A hex colour (#rrggbb) at an opacity, as #rrggbbaa. */
+export function hexAlpha(hex: string, alpha: number): string {
+  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).padStart(2, '0');
+  return `${hex.slice(0, 7)}${a}`;
+}
+
+/** A section tile's ring and glow under the edge light, as a `boxShadow`. */
+export function edgeTileShadow(hue: string, kind: keyof typeof GRAPHITE_GLOW.tile): string {
+  const t = GRAPHITE_GLOW.tile[kind];
+  return `0 0 0 1px ${hexAlpha(hue, t.ring)}, 0 ${t.y}px ${t.blur}px ${t.spread}px ${hexAlpha(hue, t.alpha)}`;
+}
+
+/** The lit rim's gradient for a hue. */
+export function edgeLineCss(hue: string): string {
+  return `linear-gradient(90deg, transparent, ${hue} ${GRAPHITE_GLOW.line.peak * 100}%, transparent)`;
+}
+
+/** The corner light as a CSS radial gradient (the web; the phone draws the same ellipse in SVG). */
+export function edgeCornerCss(hue: string): string {
+  const e = GRAPHITE_GLOW.ellipse;
+  return `radial-gradient(${e.rx}px ${e.ry}px at ${e.x}px ${e.y}px, ${hexAlpha(hue, e.alpha)}, transparent ${e.stop * 100}%)`;
+}
 
 /** Each part's own move ("every component has unique animations"). */
 export const GRAPHITE_ALIVE = {

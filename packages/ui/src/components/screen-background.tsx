@@ -21,6 +21,7 @@ import { popPage, popTints, sectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { BackgroundTexture } from './background-texture';
+import { KitGround } from './kit-ground';
 import { PopStatusScrim, SectionGlow, useSectionId, useTabGround } from './section-glow';
 
 export interface ScreenBackgroundProps extends ViewProps {
@@ -49,6 +50,7 @@ export function ScreenBackground({ className, children, sectionId, ...props }: S
   const popGround = material.pop && popSection ? { backgroundColor: popTints(popPage(sectionHue(popSection), material.scheme === 'dark')).ground } : undefined;
   return (
     <View className={cn('flex-1 bg-background', className)} {...props} style={[popGround, props.style]}>
+      <KitGround />
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {sectionId !== null && <SectionGlow sectionId={sectionId} />}
       {children}
