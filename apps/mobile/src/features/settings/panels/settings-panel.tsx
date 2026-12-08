@@ -163,7 +163,10 @@ export function SettingsInset({ className, style, ...props }: React.ComponentPro
     <ListGroup
       bordered={false}
       className={cn('overflow-hidden rounded-xl', !pop && 'bg-muted/30', className)}
-      style={pop ? [{ borderWidth: 2, borderColor: ink, borderRadius: 14 }, style] : style}
+      // The border width stays set on every theme: on Android, dropping it
+      // from this overflow-hidden view (a switch from Pop or Vapor) left the
+      // rows unpainted and untouchable, an empty panel.
+      style={[{ borderWidth: pop ? 2 : 0 }, pop && { borderColor: ink, borderRadius: 14 }, style]}
       {...props}
     />
   );
