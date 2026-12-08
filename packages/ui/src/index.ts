@@ -70,6 +70,7 @@ export * from './components/ingredient-name-input';
 export * from './components/tag-input';
 export * from './components/pulse-tile';
 export * from './components/toast';
+export * from './components/floating-bar';
 export * from './components/dialog-host';
 export * from './components/section-glow';
 export * from './components/spectrum-edge';

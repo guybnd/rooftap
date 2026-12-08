@@ -44,7 +44,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import * as SecureStore from 'expo-secure-store';
 import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Plus, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
-import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals } from '@homeup/ui';
+import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals } from '@homeup/ui';
 import { AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, GROCERY_SHOW_KEY, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -1674,10 +1674,7 @@ export default function GroceriesSectionScreen() {
       )}
 
       {!reorderMode && selectMode && selectedIds.size > 0 && (
-        <View
-          className="absolute inset-x-4 flex-row items-center justify-between gap-2 rounded-xl border border-border bg-popover px-3.5 py-2.5 shadow-lg"
-          style={{ bottom: insets.bottom + 16 }}
-        >
+        <FloatingBar className="justify-between">
           <Text className="text-caption text-muted-foreground">{selectedIds.size} selected</Text>
           <View className="flex-row items-center gap-2">
             <Button size="sm" variant="outline" onPress={() => setBulkSheetOpen(true)}>
@@ -1699,7 +1696,7 @@ export default function GroceriesSectionScreen() {
               <X size={16} className="text-muted-foreground" />
             </Pressable>
           </View>
-        </View>
+        </FloatingBar>
       )}
 
       <GroceryItemFormSheet

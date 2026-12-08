@@ -21,7 +21,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, SearchX, Trash2, X } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, type RowPos } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
 import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useStoreHelpers, listCostItems, listDocumentTags, listLinksForGroup, listUnifiedDocuments, listDocumentFolders, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, documentReminderMap, groupDocumentsByCost, useDocumentListView, isFilable, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref, type CostItem, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
@@ -884,14 +884,12 @@ export default function DocumentsSectionScreen() {
           // left a ~120-150px empty band under the last card on every phone.
           // Select mode's bar floats over the foot of the list; the last
           // row must be able to scroll clear of it.
-          paddingBottom: selecting ? 96 : 32,
+          paddingBottom: selecting ? FLOATING_BAR_CLEARANCE : 32,
         }}
       />
 
       {selecting && (
-        <View
-          className="absolute inset-x-4 bottom-4 flex-row items-center gap-2 rounded-2xl border border-border bg-popover py-2 pl-4 pr-2 shadow-lg"
-        >
+        <FloatingBar className="py-2 pl-4 pr-2">
           <Text className="flex-1 text-sm font-medium tabular-nums text-foreground" numberOfLines={1}>
             {selectedKeys.size === 0 ? 'Tap documents to select' : `${selectedKeys.size} selected`}
           </Text>
@@ -925,7 +923,7 @@ export default function DocumentsSectionScreen() {
           >
             <X size={16} className="text-muted-foreground" />
           </Pressable>
-        </View>
+        </FloatingBar>
       )}
 
       <BottomSheet open={sortSheetOpen} onOpenChange={setSortSheetOpen} className="pb-2">

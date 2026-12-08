@@ -10,6 +10,8 @@ import {
   Text,
   ActionMenu,
   Button,
+  FloatingBar,
+  FLOATING_BAR_CLEARANCE,
   HeroLede,
   ItemFormSheet,
   LeadingTile,
@@ -298,7 +300,7 @@ export function CareView({
     const count = firstPicker.state.picked.size;
     return (
       <>
-        <ScrollView className="flex-1" contentContainerClassName="gap-5 px-4" contentContainerStyle={{ ...scrollPad, paddingBottom: insets.bottom + 168 }}>
+        <ScrollView className="flex-1" contentContainerClassName="gap-5 px-4" contentContainerStyle={{ ...scrollPad, paddingBottom: FLOATING_BAR_CLEARANCE + 16 }}>
           {header}
           <View className="gap-1.5">
             <Text className="font-heading text-2xl font-bold text-foreground">What does your home need?</Text>
@@ -308,7 +310,7 @@ export function CareView({
           </View>
           <PickerList picker={firstPicker} southern={southern} />
         </ScrollView>
-        <View className="absolute inset-x-2 flex-row gap-2 rounded-2xl bg-background/95 p-2" style={{ bottom: insets.bottom + 80 }}>
+        <FloatingBar className="p-2">
           <Button variant="outline" className="flex-1" onPress={() => setAdding(true)}>
             <Text className="font-medium text-foreground">Add your own</Text>
           </Button>
@@ -323,7 +325,7 @@ export function CareView({
           >
             <Text className="font-semibold text-primary-foreground">{count > 0 ? `Add ${count} ${count === 1 ? 'job' : 'jobs'}` : 'Add jobs'}</Text>
           </Button>
-        </View>
+        </FloatingBar>
         {sheets}
       </>
     );

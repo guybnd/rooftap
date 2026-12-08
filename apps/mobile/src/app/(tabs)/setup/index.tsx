@@ -29,7 +29,7 @@ import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flas
 // scrolls via the keyboard-aware scroll view (Costs precedent, HOUP-284).
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, X } from 'lucide-react-native';
-import { Text, BottomSheet, Button, Card, SegmentedControl, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ReorderableList, ScreenBackground, haptics, cn } from '@homeup/ui';
+import { Text, BottomSheet, Button, Card, FloatingBar, SegmentedControl, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ReorderableList, ScreenBackground, haptics, cn } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   summarize,
@@ -571,10 +571,7 @@ export default function SetupSectionScreen() {
           Actions/Delete, so it stays visible whether or not anything's
           checked). */}
       {selectMode && (
-        <View
-          className="absolute inset-x-4 flex-row items-center justify-between gap-2 rounded-2xl border border-border bg-popover px-3.5 py-2.5 shadow-lg"
-          style={{ bottom: insets.bottom + 16 }}
-        >
+        <FloatingBar className="justify-between">
           <Text className="text-caption text-muted-foreground">
             {selectedIds.size > 0 ? `${selectedIds.size} selected` : 'Select items'}
           </Text>
@@ -609,7 +606,7 @@ export default function SetupSectionScreen() {
               <X size={14} className="text-foreground" />
             </Button>
           </View>
-        </View>
+        </FloatingBar>
       )}
 
       <SetupItemSheet
