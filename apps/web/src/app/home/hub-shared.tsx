@@ -82,7 +82,7 @@ export function AvatarBubble({
       title={name}
       data-avatar=""
       className="rounded-full bg-muted flex items-center justify-center font-bold text-foreground uppercase shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.42, ...(userId ? { '--pop-person': popPersonColour(userId) } : null) } as CSSProperties}
+      style={{ width: size, height: size, fontSize: `calc(${size}px * var(--avatar-text, 0.42))`, ...(userId ? { '--pop-person': popPersonColour(userId) } : null) } as CSSProperties}
     >
       {name.charAt(0)}
     </span>

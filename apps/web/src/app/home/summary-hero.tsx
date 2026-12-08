@@ -29,6 +29,7 @@ import {
   buildDayRibbon,
   heroTips,
   isPopTheme,
+  themeKit,
   completion,
   heroItemEventDetails,
   heroItemOpenTarget,
@@ -56,7 +57,9 @@ import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { sectionIconFor } from '@/lib/section-icons';
 import { TaskChecklistPanel } from '@/app/tasks/task-checklist-panel';
 import { AvatarBubble, formatTime12h, type HeroItem, type MemberProfiles } from './hub-shared';
-import { useWeather } from './use-weather';
+import { iconAndLabelForCode, useWeather } from './use-weather';
+import { PeopleRow, PersonChip } from '@/components/ui/person-chip';
+import { WeatherPill } from '@/components/ui/weather-pill';
 import { useHeroModuleConfig } from './use-hero-module-config';
 import {
   HERO_MODULES,
@@ -243,6 +246,10 @@ export function SummaryHero({
   // The header folds on a phone-width page only (the mock is a phone): a narrow desktop window keeps it still.
   const phoneWidth = useMediaQuery(`(max-width: ${DESKTOP_MIN_WIDTH - 1}px)`);
 
+  // Graphite (kit head "number", mock .hd/.hn): the weather pill and a round gear in the top row,
+  // the done count and yours under the label beside the number.
+  const numberHead = themeKit(theme).head === 'number';
+  const mine = ctx.currentUserId ? countFor(ctx.currentUserId) : 0;
   const lede = !countEnabled ? null : progress.left === 0 ? (
     <HeroLede value="All clear" caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'} />
   ) : (
@@ -250,29 +257,25 @@ export function SummaryHero({
       size="home"
       value={progress.left}
       label="to do today"
+      caption={numberHead ? `${progress.done} of ${progress.total} done${mine > 0 ? `, ${mine} yours` : ''}` : undefined}
       meter={{ done: progress.done, total: progress.total }}
     />
   );
 
   const peopleLine =
     showWhosOnHook || showUnassignedChip ? (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground" aria-label="Who's on it">
+      <PeopleRow>
         {showWhosOnHook &&
           assigneeIds.map((id) => (
-            <span key={id} className="inline-flex items-center gap-1.5">
-              <AvatarBubble userId={id} profiles={ctx.memberProfiles} size={18} />
-              <span>
-                {id === ctx.currentUserId ? 'You' : memberLabel(id, ctx.memberProfiles)}{' '}
-                <span className="tabular-nums">{countFor(id)}</span>
-              </span>
-            </span>
+            <PersonChip
+              key={id}
+              avatar={(size) => <AvatarBubble userId={id} profiles={ctx.memberProfiles} size={size} />}
+              label={id === ctx.currentUserId ? 'You' : memberLabel(id, ctx.memberProfiles)}
+              count={countFor(id)}
+            />
           ))}
-        {showUnassignedChip && (
-          <span className="inline-flex items-center rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
-            <span className="tabular-nums">{unassigned}</span>&nbsp;unassigned
-          </span>
-        )}
-      </div>
+        {showUnassignedChip && <PersonChip unassigned label={`${unassigned} unassigned`} />}
+      </PeopleRow>
     ) : null;
 
   // One page per queued item: its section tile, what kind of "now" it is, and
@@ -339,12 +342,30 @@ export function SummaryHero({
       <section className={cn('relative flex flex-col gap-3 px-1 pt-1', aside && !bandCols && 'col-span-5')} aria-label="Today summary">
         <div className="relative z-10 flex items-center justify-between gap-4">
           <PopShrinkPart part="fade">
-            <p className="text-xs text-muted-foreground">
-              {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-            </p>
+            {numberHead ? (
+              <p className="flex flex-col">
+                <span className="text-xs font-medium text-muted-foreground">{ctx.now.toLocaleDateString('en-US', { weekday: 'long' })}</span>
+                <span className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">{ctx.now.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}</span>
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+              </p>
+            )}
           </PopShrinkPart>
-          <PopShrinkPart part="fade" className="flex shrink-0 items-center gap-2">
-            {sky && !popSide && (
+          <PopShrinkPart part="fade" className={cn('flex min-w-0 items-center', numberHead ? 'gap-2.5' : 'shrink-0 gap-2')}>
+            {sky && numberHead && (
+              <WeatherPill
+                Icon={iconAndLabelForCode(sky.weatherCode).Icon}
+                label={iconAndLabelForCode(sky.weatherCode).label}
+                temp={Math.round(sky.tempC)}
+                headline={headline}
+                open={ribbonOpen}
+                // The wide band always shows the ribbon in its own column, so the pill only opens it on narrow screens.
+                onToggle={!wide && ribbon.length > 0 ? toggleRibbon : undefined}
+              />
+            )}
+            {sky && !popSide && !numberHead && (
               <SkyBlock compact weather={sky} headline={headline} open={ribbonOpen} onToggle={toggleRibbon} canExpand={!wide && ribbon.length > 0} />
             )}
             <button
@@ -352,9 +373,12 @@ export function SummaryHero({
               onClick={() => setSheetOpen(true)}
               onPointerDown={(e) => e.stopPropagation()}
               aria-label="Customize summary"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+              className={cn(
+                'flex shrink-0 items-center justify-center text-muted-foreground hover:text-foreground',
+                numberHead ? 'h-[38px] w-[38px] rounded-full bg-card shadow-[var(--soft-drop-m)]' : 'h-7 w-7 rounded-lg hover:bg-muted'
+              )}
             >
-              <Settings className="h-4 w-4" />
+              <Settings className={numberHead ? 'h-[19px] w-[19px]' : 'h-4 w-4'} />
             </button>
           </PopShrinkPart>
         </div>
@@ -420,7 +444,7 @@ export function SummaryHero({
         {!popSide && (lede || showSky || skyNote) && (
           <div className="relative z-10 flex items-end justify-between gap-3">
             <div className="min-w-0 flex-1">{lede}</div>
-            {sky && (
+            {sky && !numberHead && (
               <SkyBlock
                 weather={sky}
                 headline={headline}

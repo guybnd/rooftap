@@ -83,6 +83,8 @@ export * from './components/grocery-glyph';
 export * from './components/card-code';
 export * from './components/stat-tile';
 export * from './components/hero-lede';
+export * from './components/person-chip';
+export * from './components/weather-pill';
 export * from './components/pop-marker';
 export * from './components/done-stamp';
 export * from './components/sheet-row';

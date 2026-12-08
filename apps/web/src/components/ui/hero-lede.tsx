@@ -8,8 +8,9 @@
 // caption stack in a column beside the number instead of under it, and
 // `trailing` (the screen's head actions) sits on the right of the same row,
 // in either layout.
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HERO_ROLL_MS, MOTION_EASE, heroRollDirection, isMoneyText, meterSegments } from "@homeup/core";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { GRAPHITE_HEAD, HERO_ROLL_MS, MOTION_EASE, heroRollDirection, isMoneyText, meterSegments, themeKit } from "@homeup/core";
+import { useTheme } from "@/components/theme-provider";
 import { prefersStillMotion } from "@/lib/still-motion";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +47,37 @@ export function HeroLede({
   trailing?: ReactNode;
   className?: string;
 }) {
+  const head = useNumberHead();
+  if (head && size === "home" && layout === "stacked" && trailing == null) {
+    // Graphite (kit.head "number", mock .hn): the number, its label and caption in a column beside it, the segments under both.
+    const H = GRAPHITE_HEAD;
+    return (
+      <div className={cn("flex flex-col", className)}>
+        <h1 className="flex items-end" style={{ gap: H.label.gap }}>
+          <HeroValue
+            value={value}
+            className={TONE_CLASS[tone]}
+            style={{ fontSize: H.number.size, lineHeight: `${H.number.lineHeight}px`, fontWeight: Number(H.number.weight), letterSpacing: `${H.number.tracking}em` }}
+          />
+          {(label != null || caption != null) && (
+            <span className="flex min-w-0 flex-1 flex-col" style={{ paddingBottom: H.label.lift }}>
+              {label != null && (
+                <span className="font-heading text-foreground" style={{ fontSize: H.label.size, lineHeight: `${H.label.lineHeight}px`, fontWeight: Number(H.label.weight), letterSpacing: `${H.label.tracking}em` }}>
+                  {label}
+                </span>
+              )}
+              {caption != null && (
+                <span className="tabular-nums text-muted-foreground" style={{ fontSize: H.label.caption, marginTop: 3 }}>
+                  {caption}
+                </span>
+              )}
+            </span>
+          )}
+        </h1>
+        {meter && <SegmentMeter head style={{ marginTop: H.segments.top }} done={meter.done} total={meter.total} />}
+      </div>
+    );
+  }
   if (layout === "inline") {
     // One grid row: number | label over caption | actions. The h1 is
     // `display: contents` so it still names the screen (number + label) while
@@ -93,7 +125,7 @@ export function HeroLede({
  * the new number drops in from above and the old one falls away; counting
  * up, the reverse. Words, the first render and still motion just show.
  */
-function HeroValue({ value, className }: { value: ReactNode; className: string }) {
+function HeroValue({ value, className, style }: { value: ReactNode; className: string; style?: CSSProperties }) {
   const [shown, setShown] = useState(value);
   const [leaving, setLeaving] = useState<{ value: ReactNode; dir: -1 | 1; at: number } | null>(null);
   const inRef = useRef<HTMLSpanElement>(null);
@@ -118,7 +150,7 @@ function HeroValue({ value, className }: { value: ReactNode; className: string }
     };
   }, [leaving]);
   return (
-    <span data-money={isMoneyText(shown) ? "" : undefined} className={cn("relative inline-block tabular-nums", leaving && "overflow-hidden", className)}>
+    <span data-money={isMoneyText(shown) ? "" : undefined} className={cn("relative inline-block tabular-nums", leaving && "overflow-hidden", className)} style={style}>
       <span ref={inRef} className="inline-block">
         {shown}
       </span>
@@ -147,15 +179,41 @@ export function SegmentMeter({
   max = 10,
   tone = "primary",
   className,
+  style,
+  head: inHead,
 }: {
   done: number;
   total: number;
   max?: number;
   tone?: "primary" | "success";
   className?: string;
+  style?: CSSProperties;
+  /** The head of Home's own meter: drawn raised under a theme with the number head (Graphite). */
+  head?: boolean;
 }) {
-  const { count, filled } = meterSegments(done, total, max);
+  const raised = useNumberHead() && !!inHead;
+  const { count, filled } = meterSegments(done, total, raised ? GRAPHITE_HEAD.segments.max : max);
   if (count === 0) return null;
+  if (raised) {
+    // Graphite (mock .segs): raised, sunk-in segments; the next one to fill pulses (kit-css.ts kit-seg-next).
+    const G = GRAPHITE_HEAD.segments;
+    return (
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} of ${total} done`} data-slot="segment-meter" className={cn("flex", className)} style={{ gap: G.gap, ...style }}>
+        {Array.from({ length: count }, (_, i) => (
+          <span key={i} className="relative flex-1 overflow-hidden" style={{ height: G.height, borderRadius: G.radius, background: G.track, boxShadow: G.inset }}>
+            <span
+              className={cn(
+                "absolute inset-0 origin-left transition-transform",
+                tone === "success" ? "bg-success" : "bg-primary",
+                i < filled ? "scale-x-100 duration-[var(--motion-slow)] ease-[var(--motion-ease-out)]" : "scale-x-0 duration-[var(--motion-fast)] ease-[var(--motion-ease-out)]"
+              )}
+            />
+            {i === filled && <span aria-hidden className={cn("kit-seg-next absolute inset-0", tone === "success" ? "bg-success" : "bg-primary")} />}
+          </span>
+        ))}
+      </div>
+    );
+  }
   return (
     <div
       role="progressbar"
@@ -181,4 +239,10 @@ export function SegmentMeter({
       ))}
     </div>
   );
+}
+
+/** Whether this theme wears the number head (core themeKit head "number": Graphite). */
+function useNumberHead(): boolean {
+  const { theme } = useTheme();
+  return themeKit(theme).head === "number";
 }

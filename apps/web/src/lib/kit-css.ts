@@ -2,7 +2,7 @@
 // per theme whose kit has them, so a new theme's raised faces, lit ground and
 // type need no CSS of their own. The phone draws the same values through
 // ui Card (`face`), ui KitGround (`ground`) and theme-vars (`type`).
-import { GRAPHITE_GLOW, groundLightCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
+import { GRAPHITE_GLOW, GRAPHITE_HEAD, groundLightCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
 import { POP_CARD } from "./pop-css";
 
 /** Headings and the big number: the theme's face, or Geist 600 under a 'sans' kit. */
@@ -43,6 +43,10 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
     ".edge-light{display:none}",
     "@keyframes kit-edge-in{from{opacity:0}to{opacity:1}}",
     `@keyframes kit-edge-breathe{0%,100%{opacity:1}50%{opacity:${GRAPHITE_GLOW.breatheLow}}}`,
+    // The number head's next segment (components/ui/hero-lede.tsx) breathes in the accent.
+    `@keyframes kit-seg-next{0%,100%{opacity:${GRAPHITE_HEAD.segments.pulse.low}}50%{opacity:${GRAPHITE_HEAD.segments.pulse.high}}}`,
+    `.kit-seg-next{animation:kit-seg-next ${GRAPHITE_HEAD.segments.pulseMs}ms ease-in-out infinite}`,
+    "@media (prefers-reduced-motion:reduce){.kit-seg-next{animation:none;opacity:0}}",
   ];
   for (const id of themeIds) {
     const kit = themeKit(id);
@@ -53,6 +57,11 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
       rules.push(`${theme} body{background-image:${layers};background-repeat:no-repeat}`);
     }
     if (kit.glow === "edge") rules.push(...edgeRules(theme));
+    // A face with no photo under soft stickers: the person's colour, dark initial (mock .ini).
+    if (kit.sticker === "soft") {
+      const a = GRAPHITE_HEAD.avatar;
+      rules.push(`${theme} span[data-avatar]{background:var(--pop-person,var(--muted));color:${a.ink};font-weight:${a.weight};--avatar-text:${a.text}}`);
+    }
     if (kit.type === "sans") {
       rules.push(`${theme} ${HEADINGS}{font-family:var(--font-sans);font-weight:600}`);
       rules.push(`${theme} [class~="font-mono"]{font-family:var(--font-sans);font-variant-numeric:tabular-nums}`);

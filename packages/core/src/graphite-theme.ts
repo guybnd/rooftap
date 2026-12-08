@@ -89,6 +89,23 @@ export const GRAPHITE_TYPE = {
   label: [12, 600, 0.06],
 } as const;
 
+/**
+ * The head of Home (mock phone.css .hn, .segs, .wx, .chip): the big number
+ * with its label beside it, the segments under it, the weather pill and the
+ * people chips. Sizes in px; letter spacing in em.
+ */
+export const GRAPHITE_HEAD = {
+  number: { size: GRAPHITE_TYPE.hero[0], weight: '600', tracking: GRAPHITE_TYPE.hero[2], lineHeight: Math.round(GRAPHITE_TYPE.hero[0] * 0.92) },
+  /** The label beside the number, its caption under it, and the gap to the number. */
+  label: { size: 22, weight: '600', tracking: -0.02, lineHeight: 24, caption: 14, gap: 14, lift: 16 },
+  /** One segment per item: the track is raised and sunk in, the done ones the accent. */
+  segments: { max: 12, gap: 5, height: 6, radius: 3, top: 14, track: GRAPHITE_COLORS.raised, inset: 'inset 0px 1px 1px rgba(0, 0, 0, 0.5)', pulseMs: 1800, pulse: { low: 0.08, high: 0.42 } },
+  weather: { height: 38, padLeft: 11, padRight: 13, gap: 7, icon: 19, temp: 15, headline: 13 },
+  chip: { height: 32, padLeft: 5, padRight: 12, gap: 7, avatar: 22, text: 13.5, rowGap: 8, top: 16 },
+  /** A face with no photo: a circle in the person's colour, dark initial at half its size (mock .ini). */
+  avatar: { text: 0.5, weight: '700', ink: '#0B0B0C' },
+} as const;
+
 /** Which variant of each shared part Graphite wears (the theme kit reads these). */
 export const GRAPHITE_VARIANTS = {
   hero: 'number',

@@ -29,6 +29,7 @@ import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-
 import { useRouter, type Href } from 'expo-router';
 import {
   Settings2,
+  Settings,
   Flame,
   CalendarClock,
   ChevronRight,
@@ -93,6 +94,9 @@ import {
   usePopLiftRoom,
   DropIn,
   useThemeMaterial,
+  PeopleRow,
+  PersonChip,
+  WeatherPill,
   Avatar as UiAvatar,
   usePopInk,
 } from '@homeup/ui';
@@ -170,6 +174,7 @@ import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { useWeather } from '@/features/home/use-weather';
 import { DayRibbon, PopSkySticker, PopTipLine, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
+import { iconAndLabelForCode } from '@/features/home/weather-icons';
 import { EventCardFooter } from '@/features/home/event-card-footer';
 import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
@@ -206,8 +211,9 @@ function memberLabel(userId: string | null, profiles: MemberProfiles): string {
 
 function PersonAvatar({ userId, profiles, size = 18 }: { userId: string | null; profiles: MemberProfiles; size?: number }) {
   // Pop (audit picks hometop and rowmarks A): the one avatar style rows use.
-  const { pop } = useThemeMaterial();
-  if (pop) return <UiAvatar userId={userId} profiles={profiles} size={Math.max(size, 22)} />;
+  // Graphite (soft stickers): the same shared avatar, drawn in the person's colour.
+  const { pop, kit } = useThemeMaterial();
+  if (pop || kit.sticker === 'soft') return <UiAvatar userId={userId} profiles={profiles} size={Math.max(size, 22)} />;
   const avatarUrl = userId ? profiles[userId]?.avatar ?? null : null;
   const label = memberLabel(userId, profiles);
   if (avatarUrl) {
@@ -529,6 +535,8 @@ function HomeSectionBody() {
   );
 
   const popTop = material.pop;
+  // Graphite: the number head (kit.head 'number'): weather pill and gear in the top row, the label beside the number.
+  const numberHead = material.kit.head === 'number';
   const todayLabel = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
   // HOUP-222: web parity (apps/web/src/app/home/summary-hero.tsx) — count/
@@ -1242,23 +1250,63 @@ function HomeSectionBody() {
               location hint truncates instead of running into the date. */}
           <View className="flex-row items-center justify-between gap-3" pointerEvents="box-none">
             {/* Each part of the header is a sticker of its own on a tab change (the mock's date, gear, number, label, sky, meter). */}
-            <PopShrinkPart part="fade">
-              <ArriveView>
-                <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
-              </ArriveView>
-            </PopShrinkPart>
-            <PopShrinkPart part="fade" className="min-w-0 shrink">
-            <ArriveView className="min-w-0 shrink flex-row items-center gap-2">
-              <Pressable
-                onPress={() => setCustomizeOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Customize summary"
-                hitSlop={8}
-              >
-                <Settings2 size={16} className="text-muted-foreground" />
-              </Pressable>
-            </ArriveView>
-            </PopShrinkPart>
+            {numberHead ? (
+              // Graphite (mock .hd): the day over the date, then the weather pill and a raised round gear.
+              <>
+                <PopShrinkPart part="fade">
+                <ArriveView>
+                  <Text className="text-caption font-medium text-muted-foreground">{now.toLocaleDateString('en-US', { weekday: 'long' })}</Text>
+                  <Text className="font-semibold text-foreground" style={{ fontSize: 17, letterSpacing: -0.17 }}>
+                    {now.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}
+                  </Text>
+                </ArriveView>
+                </PopShrinkPart>
+                <PopShrinkPart part="fade" className="min-w-0 shrink">
+                <ArriveView className="min-w-0 shrink flex-row items-center gap-2.5">
+                  {sky && (
+                    <WeatherPill
+                      Icon={iconAndLabelForCode(sky.weatherCode).Icon}
+                      label={iconAndLabelForCode(sky.weatherCode).label}
+                      temp={Math.round(sky.tempC)}
+                      headline={skyLine}
+                      open={ribbonOpen}
+                      onToggle={ribbon.length > 0 ? toggleRibbon : undefined}
+                    />
+                  )}
+                  <Pressable
+                    onPress={() => setCustomizeOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Customize summary"
+                    hitSlop={5}
+                    className="h-[38px] w-[38px] items-center justify-center rounded-full bg-card"
+                    style={{ boxShadow: material.cardShadow }}
+                  >
+                    <Settings size={19} className="text-muted-foreground" />
+                  </Pressable>
+                </ArriveView>
+                </PopShrinkPart>
+              </>
+            ) : (
+              <>
+                <PopShrinkPart part="fade">
+                <ArriveView>
+                  <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
+                </ArriveView>
+                </PopShrinkPart>
+                <PopShrinkPart part="fade" className="min-w-0 shrink">
+                <ArriveView className="min-w-0 shrink flex-row items-center gap-2">
+                  <Pressable
+                    onPress={() => setCustomizeOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Customize summary"
+                    hitSlop={8}
+                  >
+                    <Settings2 size={16} className="text-muted-foreground" />
+                  </Pressable>
+                </ArriveView>
+                </PopShrinkPart>
+              </>
+            )}
           </View>
           {/* Hearth v2 (day ribbon): the weather sits in the top right beside
               the Hero and opens the hourly ribbon under it (features/home/sky.tsx). */}
@@ -1350,6 +1398,8 @@ function HomeSectionBody() {
                           size="home"
                           value={shown.left}
                           label="to do today"
+                          // Graphite (mock .hn): the done count and yours sit under the label.
+                          caption={numberHead ? `${shown.done} of ${shown.total} done${currentUserId && countFor(currentUserId) > 0 ? `, ${countFor(currentUserId)} yours` : ''}` : undefined}
                           ticked={shown.left === 0}
                           meter={{ done: shown.done, total: shown.total }}
                         />
@@ -1357,7 +1407,7 @@ function HomeSectionBody() {
                     </PendingProgress>
                   ))}
               </View>
-              {sky && !popTop && (
+              {sky && !popTop && !numberHead && (
                 <SkyBlock weather={sky} headline={skyLine} open={ribbonOpen} onToggle={toggleRibbon} canExpand={ribbon.length > 0} />
               )}
               {skyNote && <SkyNote reason={skyNote} onSetLocation={() => router.push('/settings/house')} />}
@@ -1370,24 +1420,19 @@ function HomeSectionBody() {
           )}
           {/* HOUP-172 (item 3): people line — who's on the hook today, current user first, plus an amber unassigned nudge. */}
           {(showWhosOnHook || showUnassignedChip) && (
-            <PopShrinkPart part="chips" className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+            <PopShrinkPart part="chips">
+            <PeopleRow>
               {showWhosOnHook &&
                 assigneeIds.map((id) => (
-                  <View key={id} className="flex-row items-center gap-1.5">
-                    <PersonAvatar userId={id} profiles={memberProfiles} size={18} />
-                    <Text className="text-body font-medium text-foreground">
-                      {id === currentUserId ? 'You' : memberLabel(id, memberProfiles)}{' '}
-                      <Text style={{ fontVariant: ['tabular-nums'] }}>{countFor(id)}</Text>
-                    </Text>
-                  </View>
+                  <PersonChip
+                    key={id}
+                    avatar={(size) => <PersonAvatar userId={id} profiles={memberProfiles} size={size} />}
+                    label={id === currentUserId ? 'You' : memberLabel(id, memberProfiles)}
+                    count={countFor(id)}
+                  />
                 ))}
-              {showUnassignedChip && (
-                <View className="rounded-full bg-warning/15 px-2 py-0.5">
-                  <Text className="text-caption font-medium text-warning" style={{ fontVariant: ['tabular-nums'] }}>
-                    {unassigned} unassigned
-                  </Text>
-                </View>
-              )}
+              {showUnassignedChip && <PersonChip unassigned label={`${unassigned} unassigned`} />}
+            </PeopleRow>
             </PopShrinkPart>
           )}
           {heroOn('streak') && streak >= 1 && (

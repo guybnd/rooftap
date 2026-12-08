@@ -37,7 +37,7 @@ export function Avatar({
     <span
       data-avatar=""
       className="rounded-full bg-muted flex items-center justify-center font-bold text-muted-foreground uppercase"
-      style={{ width: size, height: size, fontSize: size * 0.42, '--pop-person': popPersonColour(userId) } as CSSProperties}
+      style={{ width: size, height: size, fontSize: `calc(${size}px * var(--avatar-text, 0.42))`, '--pop-person': popPersonColour(userId) } as CSSProperties}
     >
       {name.charAt(0)}
     </span>

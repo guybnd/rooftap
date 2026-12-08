@@ -58,12 +58,20 @@ export interface ThemeKit {
    * all of them, weight 600, numbers tabular (Graphite).
    */
   type: 'theme' | 'sans';
+  /**
+   * The head of Home: the big number, its meter, the weather and the people.
+   * 'pop' = Pop's count beside a side stack (weather sticker, tips). 'number'
+   * = Graphite: the number with its label beside it, raised segments under
+   * it, a raised weather pill and raised people chips (GRAPHITE_HEAD).
+   * 'plain' = the Hearth head.
+   */
+  head: 'pop' | 'number' | 'plain';
 }
 
-const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme' };
+const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
-const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme' };
+const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop' };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
   press: GRAPHITE_VARIANTS.press === 'tilt' ? 'lean' : 'plain',
@@ -73,6 +81,7 @@ const GRAPHITE: ThemeKit = {
   face: GRAPHITE_FILLS.face,
   ground: { fill: GRAPHITE_FILLS.ground, light: GRAPHITE_GROUND_LIGHT },
   type: 'sans',
+  head: GRAPHITE_VARIANTS.hero === 'number' ? 'number' : 'plain',
 };
 
 /** The kit a theme wears. */

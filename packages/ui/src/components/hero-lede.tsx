@@ -4,8 +4,8 @@
 // per surface, and it is the lede: rows and tiles below never restate it.
 import * as React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
-import { HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
+import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { GRAPHITE_HEAD, HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -49,6 +49,7 @@ const TONE_CLASS: Record<NonNullable<HeroLedeProps['tone']>, string> = {
 };
 
 export function HeroLede({ value, label, caption, size = 'section', meter, tone = 'neutral', layout = 'stacked', trailing, ticked, className, ...props }: HeroLedeProps) {
+  const head = useThemeMaterial().kit.head;
   if (layout === 'inline') {
     return (
       <ArriveView className={cn('gap-2', className)} {...props}>
@@ -74,6 +75,7 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
       </ArriveView>
     );
   }
+  if (head === 'number' && size === 'home') return <NumberHead value={value} label={label} caption={caption} meter={meter} tone={tone} ticked={ticked} className={className} {...props} />;
   return (
     <ArriveView className={cn('gap-2', className)} {...props}>
       <View className="flex-row flex-wrap items-end gap-x-2.5">
@@ -86,6 +88,43 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
       </View>
       {meter && <SegmentMeter done={meter.done} total={meter.total} />}
       {caption != null && <Text className="text-caption text-muted-foreground">{caption}</Text>}
+    </ArriveView>
+  );
+}
+
+/**
+ * Graphite's head (kit.head 'number', mock phone.css .hn): the number, with
+ * its label and caption in a column beside it, standing on the number's
+ * foot, and the segments under both (GRAPHITE_HEAD).
+ */
+function NumberHead({ value, label, caption, meter, tone = 'neutral', ticked, className, ...props }: Omit<HeroLedeProps, 'size' | 'layout' | 'trailing'>) {
+  const H = GRAPHITE_HEAD;
+  return (
+    <ArriveView className={className} {...props}>
+      <View className="flex-row items-end" style={{ gap: H.label.gap }}>
+        <TickedValue ticked={ticked}>
+          <HeroValue
+            value={value}
+            className={cn('text-hero', TONE_CLASS[tone ?? 'neutral'])}
+            style={{ fontSize: H.number.size, lineHeight: H.number.lineHeight, fontWeight: H.number.weight, letterSpacing: H.number.tracking * H.number.size }}
+          />
+        </TickedValue>
+        {(label != null || caption != null) && (
+          <View className="min-w-0 flex-1" style={{ paddingBottom: H.label.lift }}>
+            {label != null && (
+              <Text className="font-heading text-foreground" style={{ fontSize: H.label.size, lineHeight: H.label.lineHeight, fontWeight: H.label.weight, letterSpacing: H.label.tracking * H.label.size }}>
+                {label}
+              </Text>
+            )}
+            {caption != null && (
+              <Text className="text-muted-foreground" style={{ fontSize: H.label.caption, marginTop: 3, fontVariant: ['tabular-nums'] }}>
+                {caption}
+              </Text>
+            )}
+          </View>
+        )}
+      </View>
+      {meter && <SegmentMeter head done={meter.done} total={meter.total} style={{ marginTop: H.segments.top }} />}
     </ArriveView>
   );
 }
@@ -150,7 +189,7 @@ const ROLL_SPRING = springPhysics(POP_COUNT_ROLL);
  * Pop rolls it on a spring, so the new number lands with a little weight
  * (Hearth 8.2).
  */
-function HeroValue({ value, className }: { value: React.ReactNode; className: string }) {
+function HeroValue({ value, className, style }: { value: React.ReactNode; className: string; style?: object }) {
   const still = useStillMotion();
   const material = useThemeMaterial();
   const pop = material.pop;
@@ -172,13 +211,14 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
   const page = usePopPage();
   const money = material.sketch && !material.pop && isMoneyText(shown);
   // Vapor (night): ink on the bright marker bands.
-  const text = money
+  const base = money
     ? [{ fontVariant: ['tabular-nums' as const] }, SKETCH_MONEY_FACE]
     : material.pop && page.night
       ? // Audit pick "hero" B (Dec 5): no marker block at night; the number
         // itself glows yellow with a hard pink drop.
         { fontVariant: ['tabular-nums' as const], color: VAPOR.lemon, textShadowColor: VAPOR.pink, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 }
       : { fontVariant: ['tabular-nums' as const] };
+  const text = style ? [base, style] : base;
   return (
     <View style={roll ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {/* Pop: three marker strokes in the page's accent, bigger than the number. */}
@@ -251,6 +291,8 @@ export interface SegmentMeterProps extends ViewProps {
   max?: number;
   /** 'success' is the checklist meter (Hearth colour roles), as on the Now card. */
   tone?: 'primary' | 'success';
+  /** The head of Home's own meter: under a theme with the number head (Graphite) it is drawn raised. */
+  head?: boolean;
 }
 
 /**
@@ -260,10 +302,28 @@ export interface SegmentMeterProps extends ViewProps {
  */
 const POP_METER_DONE = { backgroundColor: '#C4F030' } as const;
 
-export function SegmentMeter({ done, total, max = 10, tone = 'primary', className, ...props }: SegmentMeterProps) {
-  const { count, filled } = meterSegments(done, total, max);
+export function SegmentMeter({ done, total, max = 10, tone = 'primary', head: inHead, className, ...props }: SegmentMeterProps) {
+  const raised = useThemeMaterial().kit.head === 'number' && !!inHead;
+  const { count, filled } = meterSegments(done, total, raised ? GRAPHITE_HEAD.segments.max : max);
   const popFill = useMeterFill();
   if (count === 0) return null;
+  // Graphite (mock .segs): raised, sunk-in segments with clear gaps; the next one to fill pulses.
+  if (raised) {
+    const G = GRAPHITE_HEAD.segments;
+    return (
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel={`${done} of ${total} done`}
+        accessibilityValue={{ min: 0, max: total, now: done }}
+        className={cn('flex-row', className)}
+        style={[{ gap: G.gap }, props.style]}
+      >
+        {Array.from({ length: count }, (_, i) => (
+          <MeterSegment key={i} filled={i < filled} tone={tone} next={i === filled} raised />
+        ))}
+      </View>
+    );
+  }
   // Pop (audit pick hometop A): one thin outlined track split by ink lines,
   // not a row of separate hatched pills that read as buttons.
   if (popFill) {
@@ -310,7 +370,14 @@ export function SegmentMeter({ done, total, max = 10, tone = 'primary', classNam
  * ReduceMotion.System makes both instant under reduced motion.
  */
 
-function MeterSegment({ filled, tone }: { filled: boolean; tone: 'primary' | 'success' }) {
+const RAISED_TRACK = {
+  height: GRAPHITE_HEAD.segments.height,
+  borderRadius: GRAPHITE_HEAD.segments.radius,
+  backgroundColor: GRAPHITE_HEAD.segments.track,
+  boxShadow: GRAPHITE_HEAD.segments.inset,
+} as const;
+
+function MeterSegment({ filled, tone, next, raised }: { filled: boolean; tone: 'primary' | 'success'; next?: boolean; raised?: boolean }) {
   const fill = useSharedValue(filled ? 1 : 0);
   React.useEffect(() => {
     fill.value = withTiming(filled ? 1 : 0, {
@@ -323,9 +390,37 @@ function MeterSegment({ filled, tone }: { filled: boolean; tone: 'primary' | 'su
   // the success var turns ink, so a filled segment vanished into the hatching).
   const popFill = useMeterFill();
   const popDone = popFill && tone === 'success' ? [popFill, POP_METER_DONE] : popFill;
+  if (raised) {
+    return (
+      <View className="flex-1 overflow-hidden" style={RAISED_TRACK}>
+        <Animated.View style={[{ transformOrigin: 'left' }, fillStyle]} className={cn('absolute inset-0', tone === 'success' ? 'bg-success' : 'bg-primary')} />
+        {next && <NextPulse tone={tone} />}
+      </View>
+    );
+  }
   return (
     <MeterTrack className="h-[3px] flex-1 overflow-hidden rounded-full bg-foreground/15">
       <Animated.View style={[{ transformOrigin: 'left' }, popDone, fillStyle]} className={cn('absolute inset-0 rounded-full', tone === 'success' ? 'bg-success' : 'bg-primary')} />
     </MeterTrack>
   );
+}
+
+/** The next segment to fill breathes in the accent (mock .segs i.nx, mb-nx), unless motion is still. */
+function NextPulse({ tone }: { tone: 'primary' | 'success' }) {
+  const still = useStillMotion();
+  const o = useSharedValue(0);
+  React.useEffect(() => {
+    if (still) {
+      cancelAnimation(o);
+      o.value = 0;
+      return;
+    }
+    const half = GRAPHITE_HEAD.segments.pulseMs / 2;
+    const { low, high } = GRAPHITE_HEAD.segments.pulse;
+    o.value = low;
+    o.value = withRepeat(withSequence(withTiming(high, { duration: half, easing: Easing.inOut(Easing.ease) }), withTiming(low, { duration: half, easing: Easing.inOut(Easing.ease) })), -1);
+    return () => cancelAnimation(o);
+  }, [still, o]);
+  const style = useAnimatedStyle(() => ({ opacity: o.value }));
+  return <Animated.View pointerEvents="none" style={style} className={cn('absolute inset-0', tone === 'success' ? 'bg-success' : 'bg-primary')} />;
 }

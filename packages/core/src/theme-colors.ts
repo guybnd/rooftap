@@ -678,7 +678,7 @@ export const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
       // Graphite: the mock's rest shadow, a top light line and a soft drop.
       cardShadow: "inset 0 1px 0 oklch(1 0 0 / 0.11), inset 0 0 0 1px oklch(1 0 0 / 0.045), 0 1px 1px oklch(0 0 0 / 0.7), 0 3px 8px oklch(0 0 0 / 0.5)",
       glass: {
-        bg: "oklch(0.232 0.008 285.8 / 0.92)",
+        bg: "oklch(0.232 0.008 285.8 / 1)",
         border: "oklch(1 0 0 / 0.1)",
         highlight: "oklch(1 0 0 / 0.11)",
         shadow: "oklch(0 0 0 / 0.5)",

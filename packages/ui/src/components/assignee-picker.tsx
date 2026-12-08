@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { Check, Lock, Search, UserPlus } from 'lucide-react-native';
-import { POP_INK, VAPOR, popPersonColour, type GroupMember } from '@homeup/core';
+import { GRAPHITE_HEAD, POP_INK, VAPOR, popPersonColour, type GroupMember } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
@@ -65,6 +65,7 @@ export function Avatar({ userId, profiles, size = 24, ringed = false }: { userId
   const avatarUrl = memberAvatar(userId, profiles);
   const label = memberLabel(userId, profiles);
   const ink = usePopAvatarInk();
+  const soft = useThemeMaterial().kit.sticker === 'soft';
 
   if (ink) {
     const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: ink } as const;
@@ -72,6 +73,18 @@ export function Avatar({ userId, profiles, size = 24, ringed = false }: { userId
     return (
       <View style={[ring, { backgroundColor: userId ? popPersonColour(userId) : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }]}>
         <Text style={{ fontSize: size * 0.44, lineHeight: size * 0.5, includeFontPadding: false, fontFamily: 'ArchivoBlack_400Regular', color: ink }}>
+          {label.charAt(0).toUpperCase()}
+        </Text>
+      </View>
+    );
+  }
+
+  // A soft-sticker kit (Graphite): a circle in the person's colour, dark initial (mock .ini).
+  if (soft && userId && !avatarUrl) {
+    const a = GRAPHITE_HEAD.avatar;
+    return (
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: popPersonColour(userId), alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: Math.round(size * a.text), lineHeight: Math.round(size * a.text) + 1, includeFontPadding: false, fontWeight: a.weight, color: a.ink }}>
           {label.charAt(0).toUpperCase()}
         </Text>
       </View>

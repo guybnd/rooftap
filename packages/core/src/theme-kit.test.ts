@@ -17,6 +17,7 @@ describe('themeKit', () => {
       face: GRAPHITE_FILLS.face,
       ground: { fill: GRAPHITE_FILLS.ground, light: GRAPHITE_GROUND_LIGHT },
       type: 'sans',
+      head: 'number',
     });
   });
 
