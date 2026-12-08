@@ -55,6 +55,8 @@ function Get-EmulatorOwner {
     $keep = "$env:ROOFTAP_KEEP_EMULATORS".Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
     if ($keep -contains $Avd) { return "kept by ROOFTAP_KEEP_EMULATORS" }
     if (Test-CheckRunningElsewhere) { return "an emulator check is running" }
+    $kept = @(Get-KeptDevProcesses | Where-Object { $_.kind -eq "emulator" -and $_.avd -eq $Avd -and -not $_.expired }) | Select-Object -First 1
+    if ($kept) { return "kept by $($kept.by)" }
     if ($Avd -match '^rooftap_lane(\d+)$') {
         if (Test-Path (Join-Path "C:\Temp\rooftap-lanes" "lane$($Matches[1]).json")) { return "lane $($Matches[1])" }
     }
@@ -63,7 +65,7 @@ function Get-EmulatorOwner {
 }
 
 function Stop-OwnerlessEmulators {
-    param([int]$IdleMinutes = 30, [scriptblock]$Log = { param($m) Write-Host $m })
+    param([int]$IdleMinutes = 30, [string]$AvdPattern = ".*", [scriptblock]$Log = { param($m) Write-Host $m })
     $adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
     if (-not (Test-Path $adb)) { return 0 }
     $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -80,7 +82,7 @@ function Stop-OwnerlessEmulators {
         $serials = @(& $adb devices 2>$null | ForEach-Object { if ($_ -match '^(emulator-\d+)\s+device') { $Matches[1] } })
         foreach ($serial in $serials) {
             $avd = "$((& $adb -s $serial emu avd name 2>$null) | Select-Object -First 1)".Trim()
-            if (-not $avd) { continue }
+            if (-not $avd -or $avd -notmatch $AvdPattern) { continue }
             $proc = $procs | Where-Object { $_.CommandLine -match "-avd\s+`"?$([regex]::Escape($avd))(`"|\s|$)" } | Select-Object -First 1
             # Without its process the start time is unknown: leave it, to be safe.
             if (-not $proc) { continue }
@@ -102,6 +104,176 @@ function Stop-OwnerlessEmulators {
         $want = [math]::Max(0, $countBefore - $stopped)
         while ((Get-RunningEmulatorCount) -gt $want -and (Get-Date) -lt $end) { Start-Sleep 2 }
     }
+    $stopped
+}
+
+# --- Leftover dev processes (HOUP-757) ---------------------------------------
+# Threads stop what earlier runs left up themselves, with no prompt to Guy
+# (Guy, Dec 8: "Stop asking you should be able to manage all that"). Dec 8 a
+# thread waited 2 hours on a Metro (port 8081) and emulator-5554 that a finished
+# check had kept.
+#
+# A run that keeps Metro or an emulator up on purpose registers it with
+# Register-KeptDevProcess. The record lives in C:\Temp\rooftap-dev\kept, not in
+# AppData\Local: agent sessions can see a private copy of AppData\Local.
+# Stop-LeftoverDevProcesses then stops:
+#   - a kept process older than its keep time (default 30 min). A record whose
+#     process is gone is removed,
+#   - a Metro of ours on the check's port 8081 while no check runs. "Ours"
+#     means a kept record, or a parent command line with the ROOFTAP_METRO=1
+#     marker that these scripts set (or the exact command older scripts ran).
+#     A Metro a person starts by hand is never touched,
+#   - with -Emulators, emulators nobody owns (Stop-OwnerlessEmulators).
+# emulator-check.ps1 and `emulator-lane.ps1 up` run it before they start.
+# By hand: scripts\emulator-lane.ps1 reap (no -Lane).
+$script:DevKeptDir = "C:\Temp\rooftap-dev\kept"
+$script:CheckMetroPort = 8081
+
+function Stop-DevTree([int]$Id) {
+    if (-not $Id) { return }
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & taskkill /PID $Id /T /F *> $null
+    $ErrorActionPreference = $prev
+}
+
+# Waits until nothing listens on $Port, up to $Seconds. $true when it is free.
+function Wait-PortFree([int]$Port, [int]$Seconds = 15) {
+    $end = (Get-Date).AddSeconds($Seconds)
+    while (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
+        if ((Get-Date) -gt $end) { return $false }
+        Start-Sleep -Milliseconds 500
+    }
+    $true
+}
+
+function Register-KeptDevProcess {
+    param(
+        [Parameter(Mandatory = $true)][int]$ProcessId,
+        [ValidateSet("metro", "emulator")][string]$Kind = "metro",
+        [int]$Port = 0, [string]$Serial = "", [string]$Avd = "",
+        # Who kept it, for the log, for example "emulator-check -KeepMetro".
+        [string]$By = "",
+        [int]$KeepMinutes = 30
+    )
+    New-Item -ItemType Directory -Force -Path $script:DevKeptDir | Out-Null
+    $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    $start = ""
+    if ($p) { try { $start = $p.StartTime.ToString("o") } catch {} }
+    [ordered]@{
+        pid = $ProcessId; procStart = $start; kind = $Kind; port = $Port; serial = $Serial; avd = $Avd
+        by = $By; kept = (Get-Date).ToString("o"); keepMinutes = $KeepMinutes
+    } | ConvertTo-Json -Compress | Set-Content (Join-Path $script:DevKeptDir "$Kind-$ProcessId.json") -Encoding utf8
+}
+
+# Removes the kept emulator records for an AVD: a run that takes that emulator
+# over owns it now (and registers it again if it keeps it).
+function Unregister-KeptEmulator([string]$Avd) {
+    if (-not $Avd -or -not (Test-Path $script:DevKeptDir)) { return }
+    foreach ($f in @(Get-ChildItem $script:DevKeptDir -Filter "emulator-*.json" -ErrorAction SilentlyContinue)) {
+        $r = $null
+        try { $r = Get-Content $f.FullName -Raw | ConvertFrom-Json } catch {}
+        if (-not $r -or $r.avd -eq $Avd) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# Kept records whose process still runs. A record whose process is gone, or
+# whose PID now belongs to another process, is removed.
+function Get-KeptDevProcesses {
+    if (-not (Test-Path $script:DevKeptDir)) { return @() }
+    $out = @()
+    foreach ($f in @(Get-ChildItem $script:DevKeptDir -Filter "*.json" -ErrorAction SilentlyContinue)) {
+        $r = $null
+        try { $r = Get-Content $f.FullName -Raw | ConvertFrom-Json } catch {}
+        $p = $null
+        if ($r -and $r.pid) { $p = Get-Process -Id $r.pid -ErrorAction SilentlyContinue }
+        if ($p -and $r.procStart) {
+            try { if ([math]::Abs(($p.StartTime - [datetime]$r.procStart).TotalSeconds) -gt 5) { $p = $null } } catch {}
+        }
+        if (-not $p) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue; continue }
+        $age = ((Get-Date) - [datetime]$r.kept).TotalMinutes
+        $r | Add-Member -Force file $f.FullName
+        $r | Add-Member -Force ageMinutes $age
+        $r | Add-Member -Force expired ($age -ge [int]$r.keepMinutes)
+        $out += $r
+    }
+    $out
+}
+
+# The Metro of ours that listens on $Port, or $null. Returns the PID to stop
+# (the top of its process tree) and the kept record that covers it, if any.
+function Get-ScriptMetroOnPort([int]$Port) {
+    $conn = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+    if (-not $conn) { return $null }
+    $listen = [int]$conn[0].OwningProcess
+    $byId = @{}
+    foreach ($p in @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) { $byId[[int]$p.ProcessId] = $p }
+    $kept = @(Get-KeptDevProcesses | Where-Object { $_.kind -eq "metro" })
+    # The ROOFTAP_METRO=1 marker, or the exact command line that older check
+    # and lane scripts ran (a leftover from before the marker).
+    $sig = "ROOFTAP_METRO=1|/c npx expo start --port $Port --clear > `"[^`"]*\\metro\.log`" 2>&1|set CI=&& npx expo start --port $Port( --clear)? > `"[^`"]*\\rooftap-lanes\\"
+    $id = $listen; $root = 0; $record = $null
+    for ($i = 0; $i -lt 8 -and $id -and $byId.ContainsKey($id); $i++) {
+        $p = $byId[$id]
+        $k = $kept | Where-Object { [int]$_.pid -eq $id } | Select-Object -First 1
+        if ($k) { $record = $k; $root = $id }
+        elseif ("$($p.CommandLine)" -match $sig) { $root = $id }
+        # Stop at a parent that started after this process: its PID was reused.
+        $parent = [int]$p.ParentProcessId
+        if (-not $byId.ContainsKey($parent)) { break }
+        try { if ($byId[$parent].CreationDate -gt $p.CreationDate) { break } } catch { break }
+        $id = $parent
+    }
+    if (-not $root) { return $null }
+    [pscustomobject]@{ ListenPid = $listen; RootPid = $root; Record = $record }
+}
+
+function Stop-LeftoverDevProcesses {
+    param(
+        # Stop our Metro on 8081 and kept Metro records even inside their keep
+        # time. The check passes it: it needs port 8081 and holds the check
+        # lock. Kept emulators still wait for their keep time.
+        [switch]$Force,
+        # Also stop emulators nobody owns that have run this long.
+        [switch]$Emulators,
+        [int]$IdleMinutes = 30,
+        # With -Emulators: only AVD names that match this regex.
+        [string]$AvdPattern = ".*",
+        [scriptblock]$Log = { param($m) Write-Host $m }
+    )
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $stopped = 0
+    try {
+        # Read once: the test briefly takes the check mutex.
+        $checkRuns = Test-CheckRunningElsewhere
+        $adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+        foreach ($r in @(Get-KeptDevProcesses)) {
+            $now = ($Force -and $r.kind -eq "metro") -or ($r.expired -and -not $checkRuns)
+            if (-not $now) { continue }
+            & $Log "Stopping a leftover $($r.kind) (PID $($r.pid)), kept by $($r.by) $([math]::Round($r.ageMinutes)) min ago."
+            if ($r.kind -eq "emulator" -and $r.serial -and (Test-Path $adb)) {
+                & $adb -s $r.serial emu kill *> $null
+                # Let it shut down cleanly; force it only if it hangs.
+                $end = (Get-Date).AddSeconds(30)
+                while ((Get-Process -Id $r.pid -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) { Start-Sleep 1 }
+            }
+            Stop-DevTree ([int]$r.pid)
+            if ($r.kind -eq "metro" -and $r.serial -and $r.port -and (Test-Path $adb)) { & $adb -s $r.serial reverse --remove "tcp:$($r.port)" *> $null }
+            Remove-Item $r.file -Force -ErrorAction SilentlyContinue
+            if ($r.kind -eq "metro" -and $r.port) { [void](Wait-PortFree ([int]$r.port)) }
+            $stopped++
+        }
+        if ($Force -or -not $checkRuns) {
+            $m = Get-ScriptMetroOnPort $script:CheckMetroPort
+            if ($m -and ($Force -or -not $m.Record)) {
+                & $Log "Stopping a leftover Metro on port $($script:CheckMetroPort) (PID $($m.RootPid)) that an earlier emulator run started."
+                Stop-DevTree $m.RootPid
+                if ($m.Record) { Remove-Item $m.Record.file -Force -ErrorAction SilentlyContinue }
+                [void](Wait-PortFree $script:CheckMetroPort)
+                $stopped++
+            }
+        }
+    } finally { $ErrorActionPreference = $prev }
+    if ($Emulators) { $stopped += Stop-OwnerlessEmulators -IdleMinutes $IdleMinutes -AvdPattern $AvdPattern -Log $Log }
     $stopped
 }
 
