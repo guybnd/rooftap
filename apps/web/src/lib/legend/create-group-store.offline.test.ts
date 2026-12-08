@@ -122,11 +122,36 @@ vi.mock("@/lib/supabase/client", () => ({
   createClient: () => fakeClient,
 }));
 
+// HOUP-737: timers are fake in this file. Legend's write retry backs off
+// from 1 s to 30 s, so on a busy PC (CI next to running emulators) a real-time
+// wait grew the backoff until the test timed out. Only setTimeout and
+// setInterval are fake: Date stays real, so the deadlines below are real
+// time, and fake-indexeddb's setImmediate callbacks still run.
+const realSetImmediate = globalThis.setImmediate;
+const realSetTimeout = globalThis.setTimeout;
+function useTestTimers() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+}
+// Moves fake time on by `ms`, then lets real I/O (IndexedDB) run once.
+async function tick(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  await new Promise((r) => realSetImmediate(r));
+}
+// A fixed wait moves fake time AND waits the same real time, so IndexedDB
+// gets its several real I/O hops (the flush before the simulated restart, or
+// a wrong push landing before an "it did not happen" check).
+async function sleep(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  await new Promise((r) => realSetTimeout(r, ms));
+}
+
+// timeoutMs is real time on the PC. Each check moves fake time 100 ms, so a
+// retry Legend scheduled for later fires without waiting for it.
 async function pollUntil(predicate: () => boolean, timeoutMs = 8000): Promise<void> {
   const start = Date.now();
   while (!predicate()) {
     if (Date.now() - start > timeoutMs) throw new Error("pollUntil: timed out");
-    await new Promise((r) => setTimeout(r, 50));
+    await tick(100);
   }
 }
 
@@ -165,8 +190,10 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // assertions still hold.
     globalThis.indexedDB = new IDBFactory();
     vi.resetModules();
+    useTestTimers();
   });
   afterEach(() => {
+    vi.useRealTimers();
     online = true;
   });
 
@@ -204,7 +231,7 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // Give the IndexedDB persist plugin a beat to flush the optimistic write
     // before we simulate a restart (persistence is async; the in-memory
     // `.set()` above returns before the IndexedDB transaction commits).
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
 
     // Simulate an app restart: drop the in-memory module graph (a fresh
     // `createGroupStore` Map with no observable yet, and a fresh
@@ -289,6 +316,10 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
     // assertions still hold.
     globalThis.indexedDB = new IDBFactory();
     vi.resetModules();
+    useTestTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("removes a stranded soft-deleted row locally without re-pushing a redundant deleted:true write", async () => {
@@ -332,7 +363,7 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
     // Give any (incorrect) outbound push a chance to land before asserting
     // its absence — the crud plugin's set path is async (queued via
     // queueMicrotask + retry).
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
 
     // No redundant `{ id, deleted: true }` UPDATE reached the "server": the
     // removal must be classified as a remote-applied change (onChangeRemote),
@@ -385,7 +416,7 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
     lists$["list-1"].assign({ scheduled_date: "2026-10-30" });
     expect((lists$["list-1"].peek() as Row).scheduled_date).toBe("2026-10-30");
     await pollUntil(() => table("checklists")[0]?.scheduled_date === "2026-10-30", 15000);
-    await new Promise((r) => setTimeout(r, 900));
+    await sleep(900);
     expect((lists$["list-1"].peek() as Row).scheduled_date).toBe("2026-10-30");
   }, 30000);
 });
