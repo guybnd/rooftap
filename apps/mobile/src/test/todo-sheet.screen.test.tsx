@@ -1,0 +1,141 @@
+// HOUP-741: a hold on a to-do (and the Pop lift's More) opens the one to-do
+// sheet, so the sheet keeps what only the old hold menu had: Snooze,
+// Checklist, Comments and Mark not done. Runs the real sheet on
+// react-native-web with the real stores.
+import * as React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent } from '@testing-library/react';
+import { addDaysISO, householdTasks$, todayISO, type HouseholdTask } from '@homeup/core';
+import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
+import { renderScreen } from './render-screen';
+import { ME, screenState } from './screen-state';
+
+afterEach(cleanup);
+
+// The sheet's title field passes its words as spans (so title words can light
+// up); react-native-web's input can't hold children, so here it shows them as text.
+vi.mock('react-native', async () => {
+  const actual = await vi.importActual<typeof import('react-native')>('react-native-web');
+  const React = await vi.importActual<typeof import('react')>('react');
+  const TextInput = React.forwardRef<unknown, { children?: React.ReactNode; accessibilityLabel?: string }>(({ children, accessibilityLabel }, ref) => (
+    <span ref={ref as never} aria-label={accessibilityLabel}>{children}</span>
+  ));
+  return { ...actual, TextInput };
+});
+
+const today = todayISO();
+
+function task(patch: Partial<HouseholdTask> = {}): HouseholdTask {
+  return {
+    id: 'task-1',
+    group_id: screenState.groupId,
+    title: 'Mail the landlord about the keys again',
+    due_date: today,
+    due_time: null,
+    priority: 'medium',
+    assigned_to: null,
+    notes: null,
+    recurrence_days: null,
+    offset_days: null,
+    done: false,
+    completed_at: null,
+    template_key: null,
+    sort_order: 0,
+    deleted: false,
+    created_at: '2026-11-01T00:00:00Z',
+    updated_at: '2026-11-01T00:00:00Z',
+    ...patch,
+  } as HouseholdTask;
+}
+
+/** The to-do as the server holds it: renderScreen adds the household. */
+function row(patch: Partial<HouseholdTask>) {
+  const { group_id: _group, ...rest } = task(patch);
+  return rest as never;
+}
+
+async function openSheet(patch: Partial<HouseholdTask> = {}) {
+  const onSave = vi.fn();
+  const onClose = vi.fn();
+  function Sheet() {
+    return (
+      <HouseholdTaskModal
+        open
+        task={task({ group_id: screenState.groupId, ...patch })}
+        groupId={screenState.groupId}
+        currentUserId={ME}
+        groupMembers={[]}
+        memberProfiles={{}}
+        onClose={onClose}
+        onSave={onSave}
+      />
+    );
+  }
+  const r = await renderScreen(Sheet, { modules: ['household', 'checklists'], tables: { household_tasks: [row(patch)] } });
+  const press = async (label: string) => {
+    const el = r.getAllByText(label)[0];
+    await act(async () => void fireEvent.click(el));
+  };
+  // The sheet draws in a portal, outside the render's container.
+  const text = () => document.body.textContent ?? '';
+  return { ...r, text, onSave, onClose, press };
+}
+
+describe('the to-do sheet a hold opens', () => {
+  it('offers what the old hold menu had', async () => {
+    const r = await openSheet();
+    for (const label of ['Due', 'Who', 'Repeat', 'Priority', 'Snooze', 'Notes', 'Checklist', 'Comments']) {
+      expect(r.text()).toContain(label);
+    }
+    expect(r.text()).not.toContain('Mark not done');
+  });
+
+  it('snoozes: a pick moves Due, and the sheet saves it on Done', async () => {
+    const r = await openSheet();
+    await r.press('Snooze');
+    await r.press('1 day');
+    await r.press('Done');
+    expect(r.onSave).toHaveBeenCalledTimes(1);
+    expect(r.onSave.mock.calls[0][0].due_date).toBe(addDaysISO(today, 1));
+  });
+
+  it('brings a done to-do back with Mark not done', async () => {
+    const r = await openSheet({ done: true, completed_at: '2026-11-09T10:00:00Z' });
+    expect(r.text()).not.toContain('Snooze');
+    await r.press('Mark not done');
+    expect(r.onSave.mock.calls[0][0]).toMatchObject({ id: 'task-1', done: false, completed_at: null });
+  });
+
+  it('adds a checklist in place and keeps the link when the sheet saves', async () => {
+    const r = await openSheet();
+    await r.press('Checklist');
+    await r.press('Add checklist');
+    await r.press('High');
+    await r.press('Done');
+    const saved = r.onSave.mock.calls[0][0] as HouseholdTask;
+    expect(saved.priority).toBe('high');
+    expect(saved.linked_checklist_id).toEqual(expect.any(String));
+  });
+
+  it('snoozes without changing the repeat rule', async () => {
+    const r = await openSheet({ recurrence_days: 7 });
+    await r.press('Snooze');
+    await r.press('1 day');
+    await r.press('Done');
+    expect(r.onSave.mock.calls[0][0]).toMatchObject({ due_date: addDaysISO(today, 1), recurrence_days: 7 });
+  });
+
+  it('saves on top of the to-do as it is now, not as it opened', async () => {
+    const r = await openSheet();
+    // A tick in the sheet's checklist finishes the to-do (core syncCompletion).
+    // The fake server echoes its own row back on a write, so it changes too.
+    const finished = { done: true, completed_at: '2026-11-10T09:00:00Z' };
+    Object.assign(screenState.tables.household_tasks[0] as object, finished);
+    await act(async () => {
+      (householdTasks$(screenState.groupId) as never as Record<string, { assign: (p: object) => void }>)['task-1'].assign(finished);
+    });
+    await r.press('High');
+    await r.press('Done');
+    expect(r.onSave.mock.calls[0][0]).toMatchObject({ priority: 'high', done: true, completed_at: '2026-11-10T09:00:00Z' });
+  });
+});

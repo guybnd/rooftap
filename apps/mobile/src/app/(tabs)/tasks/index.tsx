@@ -933,6 +933,7 @@ export default function TasksSectionScreen() {
       <HouseholdTaskModal
         key={editingTask?.id ?? 'new'}
         open={modalOpen}
+        onCommentsChanged={taskCommentCounts.refresh}
         task={editingTask}
         groupId={group.id}
         currentUserId={currentUserId}

@@ -1,5 +1,5 @@
 // HOUP-120: native task row parity with apps/web/src/app/tasks/task-row.tsx.
-// Long-press opens the hold-to-edit quick menu (`TaskQuickMenu`), swipe
+// Long-press opens the to-do sheet (the screen's HouseholdTaskModal), swipe
 // right=complete/left=snooze (Hearth M3), completing settles for a beat
 // before collapsing out (`@homeup/ui`'s `useRowExit` — a state-machine port
 // of web's hook; the DOM grid-row collapse has no RN equivalent so this
@@ -52,7 +52,6 @@ import {
   TaskChecklistPanel,
   cn,
   haptics,
-  toast,
   useHoldFill,
   useRowExit,
   ScratchOff,
@@ -76,7 +75,6 @@ import {
   rowSourceLabel,
   parseReminderKey,
   todayISO,
-  useAddChecklistToTask,
   useModules,
   repeatValueLabel,
   type Checklist,
@@ -89,7 +87,7 @@ import {
   assigneesOf,
   canTogglePrivate,
 } from '@homeup/core';
-import { SNOOZE_PRESETS, SnoozeDatePicker, TaskQuickMenu, type QuickMenuMode, type SnoozeDuration } from './task-quick-menu';
+import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
 
 type Priority = 'low' | 'medium' | 'high';
@@ -238,8 +236,6 @@ function TaskRowView({
   const priority = (task.priority ?? 'medium') as Priority;
   const due = !task.done && task.due_date ? dueMeta(task.due_date) : null;
 
-  const [quickMenuOpen, setQuickMenuOpen] = React.useState(false);
-  const [quickMenuMode, setQuickMenuMode] = React.useState<QuickMenuMode>('main');
   const [showComments, setShowComments] = React.useState(false);
   const [showChecklist, setShowChecklist] = React.useState(false);
   // HOUP-175: swipe-left reveals this inline undercard instead of escalating
@@ -267,38 +263,25 @@ function TaskRowView({
   const checklistsOn = modules.feature('tasks.checklists');
   const checklist = checklistsOn && task.linked_checklist_id ? checklistsById?.[task.linked_checklist_id] : undefined;
   const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
-  // Bumped on every open — forces TaskQuickMenu to remount so its internal
-  // sub-panel navigation always resets, even re-opening into the same mode.
-  const [quickMenuToken, setQuickMenuToken] = React.useState(0);
   const [editingNotes, setEditingNotes] = React.useState(false);
-
-  // HOUP-332: "Add checklist" from the quick menu. The row binds the write
-  // itself (useStoreHelpers is subscription-free, so per-row binding is free)
-  // rather than threading an onAddChecklist prop from the store-owning screen.
-  // `autoFocusChecklistAdd` is a one-shot flag: true only for the panel mount
-  // right after creation, cleared at every OTHER place the panel opens/closes
-  // so a later re-open never re-steals focus.
-  const addChecklistToTask = useAddChecklistToTask(task, currentUserId);
-  const [autoFocusChecklistAdd, setAutoFocusChecklistAdd] = React.useState(false);
-  const handleAddChecklist = () => {
-    const { undo } = addChecklistToTask.addChecklist();
-    setShowChecklist(true);
-    setAutoFocusChecklistAdd(true);
-    toast.message('Checklist added', { duration: 4000, action: { label: 'Undo', onPress: undo } });
-  };
 
   const exit = useRowExit<SnoozeDuration>(
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
+  // Hold (and the lift's More) opens the one to-do sheet, the same one a tap
+  // or search opens (HOUP-741). The old quick menu is gone.
+  const openSheet = () => {
+    haptics.commit();
+    onEdit(task);
+  };
   // Pop: the moves a held row shows around it once it has lifted (ui pop-lift.tsx).
   const liftActs: LiftAct[] = [
     { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task) },
     { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d') },
     { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
-    { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openQuickMenuRef.current('main') },
+    { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];
-  const openQuickMenuRef = React.useRef<(mode?: QuickMenuMode) => void>(() => {});
 
   // Real data caught up (or a snooze changed the due date while mid-exit,
   // HOUP-8 parity) — drop the optimistic phase rather than double-fire.
@@ -352,7 +335,6 @@ function TaskRowView({
       ),
       tone: 'neutral',
       onOpen: () => {
-        setAutoFocusChecklistAdd(false);
         setShowChecklist((v) => !v);
       },
     });
@@ -362,15 +344,6 @@ function TaskRowView({
   const popLock = useThemeMaterial().pop;
   // On a filled row (Tasks' due fill at night) icons take the block's ink, like Text.
   const blockInk = React.useContext(PopOnBlockContext)?.ink.color;
-  const openQuickMenu = (mode: QuickMenuMode = 'main') => {
-    haptics.commit();
-    setQuickMenuMode(mode);
-    setQuickMenuToken((t) => t + 1);
-    setQuickMenuOpen(true);
-  };
-  React.useEffect(() => {
-    openQuickMenuRef.current = openQuickMenu;
-  });
 
   // A plain JSX value (NOT a nested function component) — declaring a
   // component function inside another component's render body would give
@@ -524,7 +497,7 @@ function TaskRowView({
               onToggleComplete(task);
             }}
             right={UNDO_CFG}
-            onLongPress={() => openQuickMenu('main')}
+            onLongPress={openSheet}
             onHoldStart={holdFill.start}
             onHoldEnd={holdFill.stop}
           >
@@ -548,7 +521,7 @@ function TaskRowView({
             ]}
             liftActs={liftActs}
             liftId={task.id}
-            onLongPress={() => openQuickMenu('main')}
+            onLongPress={openSheet}
             onHoldStart={holdFill.start}
             onHoldEnd={holdFill.stop}
           >
@@ -591,39 +564,10 @@ function TaskRowView({
             items={checklistItems}
             currentUserId={currentUserId}
             onOpenFull={() => router.push(`/checklists/${checklist.id}` as Href)}
-            autoFocusAdd={autoFocusChecklistAdd}
           />
         </ListItemBody>
       )}
 
-      <TaskQuickMenu
-        key={quickMenuToken}
-        open={quickMenuOpen}
-        onOpenChange={setQuickMenuOpen}
-        initialMode={quickMenuMode}
-        task={task}
-        groupMembers={groupMembers}
-        memberProfiles={memberProfiles}
-        onDateChange={(v) => onFieldChange(task, 'due_date', v)}
-        onSnooze={(dur) => exit.startSnooze(dur)}
-        onPickSnoozeDate={() => setSnoozeDateOpen(true)}
-        onRecurrenceChange={(repeat) => onRecurrenceChange(task, repeat)}
-        onReassign={(userId) => onReassign(task, userId)}
-        onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
-        onPriorityChange={(p) => onPriorityChange(task, p)}
-        onAddDescription={() => setEditingNotes(true)}
-        onEdit={() => onEdit(task)}
-        onDelete={() => onDelete(task)}
-        checklist={checklist}
-        checklistItems={checklistItems}
-        onAddChecklist={checklistsOn ? handleAddChecklist : undefined}
-        onOpenChecklist={() => {
-          setAutoFocusChecklistAdd(false);
-          setShowChecklist(true);
-        }}
-        onOpenComments={() => setShowComments(true)}
-        commentCount={commentCount}
-      />
     </>
   );
 }
@@ -637,7 +581,7 @@ function TaskRowView({
 // (Check+success once done), a "Done · swipe to undo" done-meta,
 // and an inline sourceLabel/completionLabel/ChecklistMeter line — but
 // reuses the exact same gesture primitives as `TaskRow` (SwipeActions,
-// useRowExit, useHoldFill, SnoozeUndercard, TaskQuickMenu, ListItemBody +
+// useRowExit, useHoldFill, SnoozeUndercard, ListItemBody +
 // TaskChecklistPanel): same state machine, different anatomy only.
 // Hearth v2 (Feed): a hub row leads with its section's identity tile
 // (core heroItemSectionId) instead of a type chip; a plain reminder keeps an
@@ -689,9 +633,6 @@ function HeroTaskRowView({
   const task = item.task!;
   const priority = (task.priority ?? 'medium') as Priority;
 
-  const [quickMenuOpen, setQuickMenuOpen] = React.useState(false);
-  const [quickMenuMode, setQuickMenuMode] = React.useState<QuickMenuMode>('main');
-  const [quickMenuToken, setQuickMenuToken] = React.useState(0);
   const [showChecklist, setShowChecklist] = React.useState(false);
   const [showSnooze, setShowSnooze] = React.useState(false);
   const [snoozeDateOpen, setSnoozeDateOpen] = React.useState(false);
@@ -709,29 +650,23 @@ function HeroTaskRowView({
   const checklist = checklistsOn && task.linked_checklist_id ? checklistsById?.[task.linked_checklist_id] : undefined;
   const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
 
-  // HOUP-332: "Add checklist" from the quick menu — see TaskRow above for the
-  // per-row binding rationale and the one-shot autofocus flag's contract.
-  const addChecklistToTask = useAddChecklistToTask(task, currentUserId);
-  const [autoFocusChecklistAdd, setAutoFocusChecklistAdd] = React.useState(false);
-  const handleAddChecklist = () => {
-    const { undo } = addChecklistToTask.addChecklist();
-    setShowChecklist(true);
-    setAutoFocusChecklistAdd(true);
-    toast.message('Checklist added', { duration: 4000, action: { label: 'Undo', onPress: undo } });
-  };
-
   const exit = useRowExit<SnoozeDuration>(
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
+  // Hold (and the lift's More) opens the one to-do sheet, the same one a tap
+  // or search opens (HOUP-741). The old quick menu is gone.
+  const openSheet = () => {
+    haptics.commit();
+    onEdit(task);
+  };
   // Pop: the moves a held row shows around it once it has lifted (ui pop-lift.tsx).
   const liftActs: LiftAct[] = [
     { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task) },
     { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d') },
     { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
-    { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openQuickMenuRef.current('main') },
+    { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];
-  const openQuickMenuRef = React.useRef<(mode?: QuickMenuMode) => void>(() => {});
   const isDone = task.done || exit.pendingDone;
 
   React.useEffect(() => {
@@ -743,15 +678,6 @@ function HeroTaskRowView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.due_date, task.due_time]);
 
-  const openQuickMenu = (mode: QuickMenuMode = 'main') => {
-    haptics.commit();
-    setQuickMenuMode(mode);
-    setQuickMenuToken((t) => t + 1);
-    setQuickMenuOpen(true);
-  };
-  React.useEffect(() => {
-    openQuickMenuRef.current = openQuickMenu;
-  });
 
   const tileSection = heroItemSectionId(item);
   const Icon = heroRowIcon(item, tileSection);
@@ -772,7 +698,6 @@ function HeroTaskRowView({
     // otherwise a tap on an open row is a no-op (swipe-right is the only way
     // to complete it).
     if (checklist) {
-      setAutoFocusChecklistAdd(false);
       setShowChecklist((v) => !v);
     }
   };
@@ -853,7 +778,7 @@ function HeroTaskRowView({
               onToggleComplete(task);
             }}
             right={UNDO_CFG}
-            onLongPress={opensElsewhere ? undefined : () => openQuickMenu('main')}
+            onLongPress={opensElsewhere ? undefined : openSheet}
             onHoldStart={opensElsewhere ? undefined : holdFill.start}
             onHoldEnd={opensElsewhere ? undefined : holdFill.stop}
           >
@@ -879,7 +804,7 @@ function HeroTaskRowView({
             }
             liftActs={opensElsewhere ? undefined : liftActs}
             liftId={task.id}
-            onLongPress={opensElsewhere ? undefined : () => openQuickMenu('main')}
+            onLongPress={opensElsewhere ? undefined : openSheet}
             onHoldStart={opensElsewhere ? undefined : holdFill.start}
             onHoldEnd={opensElsewhere ? undefined : holdFill.stop}
           >
@@ -908,41 +833,10 @@ function HeroTaskRowView({
             items={checklistItems}
             currentUserId={currentUserId}
             onOpenFull={item.checklistHref ? () => router.push(item.checklistHref as Href) : undefined}
-            autoFocusAdd={autoFocusChecklistAdd}
           />
         </ListItemBody>
       )}
 
-      <TaskQuickMenu
-        key={quickMenuToken}
-        open={quickMenuOpen}
-        onOpenChange={setQuickMenuOpen}
-        initialMode={quickMenuMode}
-        task={task}
-        groupMembers={groupMembers}
-        memberProfiles={memberProfiles}
-        onDateChange={(v) => onFieldChange(task, 'due_date', v)}
-        onSnooze={(dur) => exit.startSnooze(dur)}
-        onPickSnoozeDate={() => setSnoozeDateOpen(true)}
-        onRecurrenceChange={(repeat) => onRecurrenceChange(task, repeat)}
-        onReassign={(userId) => onReassign(task, userId)}
-        onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
-        onPriorityChange={(p) => onPriorityChange(task, p)}
-        // Hero row has no inline notes editor (unlike TaskRow above) — "Add
-        // description" jumps straight to the full edit modal instead, mirroring
-        // web's HeroTaskRow (`onAddDescription: () => onEdit(item)`).
-        onAddDescription={() => onEdit(task)}
-        onEdit={() => onEdit(task)}
-        onDelete={() => onDelete(task)}
-        onMarkNotDone={() => onToggleComplete(task)}
-        checklist={checklist}
-        checklistItems={checklistItems}
-        onAddChecklist={checklistsOn ? handleAddChecklist : undefined}
-        onOpenChecklist={() => {
-          setAutoFocusChecklistAdd(false);
-          setShowChecklist(true);
-        }}
-      />
     </>
   );
 }

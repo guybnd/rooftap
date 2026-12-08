@@ -3,13 +3,26 @@
 // the rest); editing opens the list and saves as it closes. Web twin:
 // apps/web/src/app/tasks/household-task-modal.tsx. The Repeat field
 // (./repeat-field) keeps its Google Calendar style rules.
+// Every way into a to-do opens this sheet: a tap, a hold on its row, search,
+// the calendar. Editing also offers what the old hold menu had: Snooze,
+// Checklist, Comments and Mark not done (Just me lives in Who).
 import * as React from 'react';
 import { TextInput } from 'react-native';
-import { StickyNote, CalendarDays, Clock, Flag, Repeat } from 'lucide-react-native';
+import { useRouter, type Href } from 'expo-router';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { StickyNote, CalendarDays, Clock, Flag, Repeat, AlarmClock, ListTodo, MessageSquare, RotateCcw } from 'lucide-react-native';
 import {
   Avatar,
   AvatarStack,
+  Text,
+  ChoiceChips,
   DueEditor,
+  EntityComments,
+  ListGroup,
+  ListItem,
+  ListItemContent,
+  ListItemLeading,
+  TaskChecklistPanel,
   ItemSheet,
   memberLabel,
   AnyoneFace,
@@ -22,13 +35,21 @@ import {
   SegmentedControl,
   TimeEditor,
   useClosePropertyRow,
+  withSheetPresence,
   type ItemSheetQuickField,
   type PersonOption,
-  withSheetPresence,
 } from '@homeup/ui';
 import {
+  applyTaskCompletion,
   assigneesOf,
+  completion,
   dueValueLabel,
+  TASK_SNOOZE_PRESETS,
+  taskSnoozePatch,
+  useAddChecklistToTask,
+  useLinkedChecklist,
+  useRows,
+  householdTasks$,
   peopleLabel,
   JUST_ME_ID,
   JUST_ME_LABEL,
@@ -56,6 +77,7 @@ import {
 import { RepeatField } from './repeat-field';
 import { randomUUID } from '@/lib/uuid';
 import { useDataCache } from '@/lib/data-cache';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
@@ -99,6 +121,10 @@ interface HouseholdTaskModalProps {
   onClose: () => void;
   onSave: (task: HouseholdTask) => void;
   onDelete?: (taskId: string) => void;
+  /** Comments client; defaults to the signed-in one. */
+  supabase?: SupabaseClient;
+  /** A comment was added or removed (the Tasks list refreshes its counts). */
+  onCommentsChanged?: () => void;
 }
 
 function HouseholdTaskSheet({
@@ -114,8 +140,11 @@ function HouseholdTaskSheet({
   onClose,
   onSave,
   onDelete,
+  supabase,
+  onCommentsChanged,
 }: HouseholdTaskModalProps) {
   const modules = useModules();
+  const checklistsOn = modules.feature('tasks.checklists');
   const rules = modules.server('tasks.repeat-rules');
   // Several people needs the assignees list; an older server keeps one.
   const assigneeList = modules.server('household.assignees');
@@ -158,6 +187,14 @@ function HouseholdTaskSheet({
     );
   });
   const initial = React.useRef(form);
+  // The sheet holds the to-do as it opened: a checklist added here is kept
+  // by id so the row shows it and the save on close keeps the link.
+  const [linkedChecklistId, setLinkedChecklistId] = React.useState(task?.linked_checklist_id ?? null);
+  // The to-do as it is now: a tick in the checklist here can mark it done or
+  // reopen it, so the save on close starts from this, not the opening copy.
+  const live = useRows<HouseholdTask>(householdTasks$(groupId), (r) => r.id === task?.id)[0];
+  // A snooze moves Due without detaching a moving template, as every snooze does.
+  const snoozedDue = React.useRef<string | null>(null);
   const [attempted, setAttempted] = React.useState(false);
   const [nudge, setNudge] = React.useState(0);
 
@@ -216,6 +253,17 @@ function HouseholdTaskSheet({
     }));
   };
 
+  // Snooze moves Due (and Time for "1 hour") the way every snooze does (core taskSnoozePatch):
+  // the repeat rule stays as it is.
+  const snooze = (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => {
+    keepAsText('due');
+    keepAsText('time');
+    const patch = taskSnoozePatch({ due_date: view.dueDate || null, due_time: view.dueTime || null }, dur, today);
+    const dueDate = patch.due_date ?? (view.dueDate || today);
+    snoozedDue.current = dueDate;
+    setForm((f) => ({ ...f, dueDate, dueTime: patch.due_time ?? view.dueTime }));
+  };
+
   const build = (f: Draft): HouseholdTask => {
     // A repeating task with no date starts on its rule's first day.
     const { due_date, ...repeatFields } = repeatSaveFields(f.repeat, f.dueDate || null, today);
@@ -231,8 +279,9 @@ function HouseholdTaskSheet({
     };
     if (task) {
       // Detach from the moving template when the date changed by hand.
-      const detach = !!task.template_key && task.offset_days != null && due_date !== task.due_date;
-      return { ...task, ...fields, ...(detach ? { template_key: null, offset_days: null } : {}) };
+      const detach = !!task.template_key && task.offset_days != null && due_date !== task.due_date && due_date !== snoozedDue.current;
+      const linked = linkedChecklistId !== (task.linked_checklist_id ?? null) ? { linked_checklist_id: linkedChecklistId } : {};
+      return { ...(live ?? task), ...fields, ...linked, ...(detach ? { template_key: null, offset_days: null } : {}) };
     }
     return {
       id: randomUUID(),
@@ -266,6 +315,13 @@ function HouseholdTaskSheet({
     }
     itemSheetDrafts.clear(DRAFT_KEY);
     onSave(build(final));
+  };
+
+  // A done to-do comes back undone, with any edits made here.
+  const markNotDone = () => {
+    if (!task) return;
+    const f = view.title.trim() ? view : { ...view, title: task.title };
+    onSave({ ...build(f), ...applyTaskCompletion(task, false, { nextId: '' }).update });
   };
 
   const closeAdd = () => {
@@ -373,6 +429,11 @@ function HouseholdTaskSheet({
               <SegmentedControl options={PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" accessibilityLabel="Priority" />
             }
           />
+          {task && !task.done && (
+            <PropertyRow id="snooze" leading={<PropertyIcon Icon={AlarmClock} />} label="Snooze" value="Push it later" valueSet={false}>
+              <SnoozeEditor onPick={snooze} />
+            </PropertyRow>
+          )}
           <PropertyRow id="notes" leading={<PropertyIcon Icon={StickyNote} />} label="Notes" value={firstNoteLine || 'None'} valueSet={!!firstNoteLine}>
             <TextInput
               value={form.notes}
@@ -384,11 +445,48 @@ function HouseholdTaskSheet({
               className="min-h-20 rounded-xl bg-card px-3 py-2 text-body text-foreground placeholder:text-muted-foreground"
             />
           </PropertyRow>
+          {task && checklistsOn && (
+            <ChecklistRow
+              key={task.id}
+              task={task}
+              currentUserId={currentUserId}
+              checklistId={linkedChecklistId}
+              onAdded={setLinkedChecklistId}
+            />
+          )}
+          {task && (
+            <PropertyRow id="comments" leading={<PropertyIcon Icon={MessageSquare} />} label="Comments" value="Open" valueSet={false}>
+              <EntityComments
+                table="household_task_comments"
+                fkColumn="household_task_id"
+                entityId={task.id}
+                supabase={supabase ?? getCurrentSupabaseClient()}
+                currentUserId={currentUserId}
+                memberProfiles={memberProfiles}
+                onChanged={onCommentsChanged}
+              />
+            </PropertyRow>
+          )}
         </PropertyGroup>
+        {task?.done && (
+          <ListGroup>
+            <ListItem accessibilityRole="button" onPress={markNotDone} className="items-center">
+              <ListItemLeading className="mt-0">
+                <PropertyIcon Icon={RotateCcw} />
+              </ListItemLeading>
+              <ListItemContent>
+                <Text className="text-body font-medium text-foreground">Mark not done</Text>
+              </ListItemContent>
+            </ListItem>
+          </ListGroup>
+        )}
       </PropertyRows>
     </ItemSheet>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
+export const HouseholdTaskModal = withSheetPresence(HouseholdTaskSheet);
 
 /**
  * Who: faces to tap. Each face adds or takes off a person and the row stays
@@ -418,5 +516,73 @@ function WhoEditor({
   );
 }
 
-/** Renders nothing while closed (ui SheetPresence), so its owner's renders skip it. */
-export const HouseholdTaskModal = withSheetPresence(HouseholdTaskSheet);
+
+
+/** Snooze: the shared presets as chips. A pick moves Due and closes the row. */
+function SnoozeEditor({ onPick }: { onPick: (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => void }) {
+  const close = useClosePropertyRow();
+  return (
+    <ChoiceChips
+      options={TASK_SNOOZE_PRESETS.map((o) => ({ value: o.dur, label: o.label }))}
+      value={null}
+      onChange={(dur) => {
+        onPick(dur);
+        close();
+      }}
+      accessibilityLabel="Snooze for"
+    />
+  );
+}
+
+/**
+ * Checklist: the linked checklist opens in place under the row, ticks and
+ * all. A to-do without one offers Add checklist, which links a new one and
+ * opens it ready to type.
+ */
+function ChecklistRow({
+  task,
+  currentUserId,
+  checklistId,
+  onAdded,
+}: {
+  task: HouseholdTask;
+  currentUserId: string | null;
+  checklistId: string | null;
+  onAdded: (checklistId: string) => void;
+}) {
+  const router = useRouter();
+  const { addChecklist } = useAddChecklistToTask(task, currentUserId);
+  const { checklist, items } = useLinkedChecklist(task.group_id, checklistId);
+  const [justAdded, setJustAdded] = React.useState(false);
+  const { done, total } = completion(items);
+  if (!checklist) {
+    if (task.done) return null;
+    return (
+      <PropertyRow id="checklist" leading={<PropertyIcon Icon={ListTodo} />} label="Checklist" value="None" valueSet={false}>
+        <AddChecklist
+          onAdd={() => {
+            onAdded(addChecklist().checklist.id);
+            setJustAdded(true);
+          }}
+        />
+      </PropertyRow>
+    );
+  }
+  return (
+    <PropertyRow id="checklist" leading={<PropertyIcon Icon={ListTodo} />} label="Checklist" value={total ? `${done}/${total}` : 'Empty'} valueSet={total > 0}>
+      <TaskChecklistPanel
+        checklist={checklist}
+        items={items}
+        currentUserId={currentUserId}
+        onOpenFull={() => router.push(`/checklists/${checklist.id}` as Href)}
+        autoFocusAdd={justAdded}
+      />
+    </PropertyRow>
+  );
+}
+
+function AddChecklist({ onAdd }: { onAdd: () => void }) {
+  return (
+    <ChoiceChips options={[{ value: 'add', label: 'Add checklist' }]} value={null} onChange={onAdd} accessibilityLabel="Add checklist" />
+  );
+}

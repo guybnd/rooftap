@@ -43,14 +43,13 @@ import { POP_DUE_FILL, POP_INK, VAPOR, blockBandCss, memberColors, taskDueTone }
 import type { CSSProperties } from 'react';
 import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
 import { memberLabel } from '../setup/member-label';
-import { PopMenu } from '../setup/pop-menu';
 import { SwipeActions, type SwipeConfig } from '@/components/ui/swipe-actions';
 import { useLongPress as useSharedLongPress, HOLD_FILL_DELAY_MS } from '@/hooks/use-long-press';
 import { AvatarBubble, formatTime12h, stopNav, type HeroItem } from '../home/hub-shared';
 import { success } from '@/lib/haptics';
 import { toastUndoAction } from '@/lib/undo-toast';
-import { TaskQuickMenuBody, dueMeta, PRIORITY_LABEL, SNOOZE_PRESETS, SnoozeDateInput, type Priority, type MemberProfiles, type SnoozeDuration } from './task-quick-menu';
-export type { SnoozeDuration } from './task-quick-menu';
+import { dueMeta, PRIORITY_LABEL, SNOOZE_PRESETS, SnoozeDateInput, type Priority, type MemberProfiles, type SnoozeDuration } from './task-meta';
+export type { SnoozeDuration } from './task-meta';
 
 // ── Shared swipe configs — right = done/undo, left = Snooze. Both layouts
 //    swipe the same way, so one set of configs backs both. ────────────────────
@@ -252,8 +251,8 @@ const PRIORITY_META: Record<string, string> = {
 };
 
 // Hearth §13.7 "Row menu": the right-click menu for a task, from the same
-// values and callbacks the hold sheet (TaskQuickMenuBody) gets, so the two
-// never offer different things. "Pick a date" hands over to the full sheet.
+// row's values. Hold opens the to-do sheet instead (HOUP-741). "Pick a date"
+// hands over to that sheet.
 interface TaskRowMenuInput {
   title: string;
   isDone: boolean;
@@ -454,7 +453,6 @@ export function TaskRow({
   });
   const [editingDueDate, setEditingDueDate] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
-  const [holdMenuOpen, setHoldMenuOpen] = useState(false);
   const [showSnooze, setShowSnooze] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const modules = useModules();
@@ -567,7 +565,8 @@ export function TaskRow({
 
   const due = !isDoneVisual && task.due_date ? dueMeta(task.due_date) : null;
 
-  const longPress = useRowLongPress(() => setHoldMenuOpen(true));
+  // Hold opens the one to-do sheet, the same one a tap opens (HOUP-741).
+  const longPress = useRowLongPress(() => onEdit(task));
   const priority = task.priority ?? 'medium';
   const repeatRules = useModules().server('tasks.repeat-rules');
   const rowMenu = useRowContextMenu(() =>
@@ -585,7 +584,7 @@ export function TaskRow({
       hasChecklist: !!checklist,
       onToggleDone: task.done ? () => onToggleComplete(task) : exit.startComplete,
       onDateChange: (v) => handleFieldChange('due_date', v),
-      onPickDate: () => setHoldMenuOpen(true),
+      onPickDate: () => onEdit(task),
       onSnooze: exit.startSnooze,
       onRecurrenceChange: handleRecurrenceChange,
       onReassign: (userId) => handleReassign(userId ?? ''),
@@ -850,68 +849,6 @@ export function TaskRow({
       )}
       {rowMenu.menu}
 
-      {/* Overflow menu — edit/delete + add-detail + recurrence. Hearth §6
-          retires the inline ⋯ trigger (verbs live in tap/hold/swipe, not
-          resting icons): hold opens this as a bottom sheet on touch, and
-          right-click opens it on desktop (both wired via useRowLongPress on
-          the row itself). The invisible trigger below only gives the
-          floating-panel desktop layout a real anchor rect — mirrors
-          HeroTaskRow. FLUX-234: previewContent shows a live title/due/priority
-          glance, mirroring groceries. */}
-      <PopMenu
-        trigger={null}
-        triggerLabel="More actions"
-        triggerClassName="absolute inset-0 opacity-0 pointer-events-none"
-        open={holdMenuOpen}
-        onOpenChange={setHoldMenuOpen}
-        mobileSheet
-        previewContent={
-          <>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-popover-foreground">{task.title}</span>
-            {task.due_date && (
-              <span className="shrink-0 text-xs text-muted-foreground">{dueMeta(task.due_date).label}</span>
-            )}
-            <span className={cn('shrink-0 text-xs font-medium', PRIORITY_META[priority])}>
-              {PRIORITY_LABEL[priority]}
-            </span>
-          </>
-        }
-      >
-        {(close) => (
-          <TaskQuickMenuBody
-            open={holdMenuOpen}
-            dueDate={task.due_date}
-            notes={task.notes}
-            repeat={taskRepeatFields(task)}
-            isDone={task.done}
-            assignedTo={task.assigned_to}
-            assignees={assigneesOf(task)}
-            priority={priority}
-            groupMembers={groupMembers}
-            memberProfiles={memberProfiles}
-            onDateChange={(v) => handleFieldChange('due_date', v)}
-            onAddDescription={() => setEditingNotes(true)}
-            onSnooze={(dur) => onSnooze(task, dur)}
-            onRecurrenceChange={handleRecurrenceChange}
-            onReassign={(userId) => handleReassign(userId ?? '')}
-            isPrivate={!!task.private}
-            onTogglePrivate={handleTogglePrivate}
-            onPriorityChange={handlePriorityChange}
-            onEdit={() => onEdit(task)}
-            onDelete={() => onRequestDelete(task)}
-            close={close}
-            checklist={checklist}
-            checklistItems={checklistItems}
-            onAddChecklist={checklistsOn ? handleAddChecklist : undefined}
-            onOpenChecklist={() => {
-              setAutoFocusChecklistAdd(false);
-              setShowChecklist(true);
-            }}
-            onOpenComments={() => setShowComments(true)}
-            commentCount={commentCount.count}
-          />
-        )}
-      </PopMenu>
 
       {/* Comments section (expandable) */}
       {showComments && (
@@ -1045,9 +982,6 @@ export function HeroTaskRow({
     setAutoFocusChecklistAdd(true);
     toastUndoAction('Checklist added', undo);
   };
-  // FLUX-239: hold now opens the same quick-edit PopMenu the /tasks list uses,
-  // instead of jumping straight to the full edit modal (hero/list parity).
-  const [holdMenuOpen, setHoldMenuOpen] = useState(false);
   // Modules: a bill or document reminder shown while Tasks isn't (task-modules.ts).
   // A tap opens its screen (onEdit routes to item.opensAt) and ticking done is
   // its only task action: no hold menu, snooze or assignee picker.
@@ -1077,7 +1011,8 @@ export function HeroTaskRow({
   // 10%-of-width both-axis cancel). Done rows keep the plain long-press.
   const showHold = !isDone && !opensElsewhere;
   const { handlers, consumeClick, progress } = useLongPressCompact(
-    () => setHoldMenuOpen(true),
+    // Hold opens the one to-do sheet (HOUP-741).
+    () => onEdit(item),
     !opensElsewhere,
     showHold
       ? { trackProgress: true, fillDelayMs: HOLD_FILL_DELAY_MS, moveCancelRatio: 0.1 }
@@ -1103,7 +1038,7 @@ export function HeroTaskRow({
       onOpen: opensElsewhere ? () => onEdit(item) : undefined,
       onToggleDone: item.done ? () => onToggle(item) : exit.startComplete,
       onDateChange: !opensElsewhere && onUpdate ? (v) => onUpdate(item, { due_date: v || null }) : undefined,
-      onPickDate: opensElsewhere ? undefined : () => setHoldMenuOpen(true),
+      onPickDate: opensElsewhere ? undefined : () => onEdit(item),
       onSnooze: opensElsewhere ? undefined : exit.startSnooze,
       onRecurrenceChange: onUpdate && task && !opensElsewhere ? (repeat) => onUpdate(item, repeat) : undefined,
       onReassign: !opensElsewhere ? reassign : undefined,
@@ -1263,66 +1198,6 @@ export function HeroTaskRow({
       )}
       {rowMenu.menu}
 
-      {/* FLUX-239: hero parity — hold opens this same quick-edit action-sheet the
-          /tasks list uses (TaskRow above), instead of jumping straight to the full
-          modal. No visible trigger button on this compact row; the invisible
-          trigger only gives the floating-panel desktop layout a real anchor rect
-          (mirrors recipes/[id]/page.tsx's ingredient hold-menu). */}
-      <PopMenu
-        open={holdMenuOpen}
-        onOpenChange={setHoldMenuOpen}
-        mobileSheet
-        trigger={null}
-        triggerLabel="Task actions"
-        triggerClassName="absolute inset-0 opacity-0 pointer-events-none"
-        previewContent={
-          <>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-popover-foreground">{item.title}</span>
-            {item.dueDate && (
-              <span className="shrink-0 text-xs text-muted-foreground">{dueMeta(item.dueDate).label}</span>
-            )}
-            {item.task && (
-              <span className={cn('shrink-0 text-xs font-medium', PRIORITY_META[item.task.priority ?? 'medium'])}>
-                {PRIORITY_LABEL[item.task.priority ?? 'medium']}
-              </span>
-            )}
-          </>
-        }
-      >
-        {(close) => (
-          <TaskQuickMenuBody
-            open={holdMenuOpen}
-            dueDate={item.dueDate}
-            notes={item.task?.notes ?? null}
-            repeat={item.task ? taskRepeatFields(item.task) : { recurrence_days: null }}
-            isDone={isDone}
-            assignedTo={item.assignedTo}
-            assignees={item.assignees}
-            priority={item.task?.priority ?? 'medium'}
-            groupMembers={groupMembers}
-            memberProfiles={profiles}
-            onDateChange={onUpdate ? (v) => onUpdate(item, { due_date: v || null }) : undefined}
-            onAddDescription={() => requestAnimationFrame(() => onEdit(item))}
-            onSnooze={(dur) => onSnooze(item, dur)}
-            onRecurrenceChange={onUpdate && item.task ? (repeat) => onUpdate(item, repeat) : undefined}
-            onReassign={reassign}
-            isPrivate={!!item.task?.private}
-            onTogglePrivate={togglePrivate}
-            onPriorityChange={onUpdate && item.task ? (p) => onUpdate(item, { priority: p }) : undefined}
-            onEdit={() => onEdit(item)}
-            onDelete={onRequestDelete && item.task ? () => onRequestDelete(item) : undefined}
-            onMarkNotDone={item.done ? () => onToggle(item) : undefined}
-            close={close}
-            checklist={checklist}
-            checklistItems={checklistItems}
-            onAddChecklist={checklistsOn ? handleAddChecklist : undefined}
-            onOpenChecklist={() => {
-              setAutoFocusChecklistAdd(false);
-              setShowChecklist(true);
-            }}
-          />
-        )}
-      </PopMenu>
 
       {/* Checklist section (expandable) — FLUX-1565 hero parity with TaskRow */}
       {checklist && showChecklist && (

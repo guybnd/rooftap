@@ -28,7 +28,7 @@ const NATIVE_DATE_BASELINE = new Set([
   "apps/web/src/app/rewards/scheme-sheet.tsx",
   "apps/web/src/app/setup/care/care-job-sheet.tsx",
   "apps/web/src/app/shopper/want-form-sheet.tsx",
-  "apps/web/src/app/tasks/task-quick-menu.tsx",
+  "apps/web/src/app/tasks/task-meta.tsx",
   "apps/web/src/app/tasks/task-row.tsx",
   "apps/web/src/components/capture/capture-sheet.tsx",
   "apps/web/src/components/documents/document-edit-modal.tsx",

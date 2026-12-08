@@ -5,12 +5,24 @@
 // the list and saves as it closes. Phone twin:
 // apps/mobile/src/features/tasks/household-task-modal.tsx.
 //
+// Every way into a to-do opens this sheet: a tap, a hold on its row, search,
+// the calendar (HOUP-741). Editing also offers what the old hold menu had:
+// Snooze, Checklist, Comments and Mark not done (Just me lives in Who).
+//
 // FLUX-150: the sheet never calls Supabase. It builds the task and calls
 // onSave/onDelete; the parent routes writes through the Legend store.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Clock, Flag, Repeat, StickyNote } from 'lucide-react';
+import { AlarmClock, CalendarDays, Clock, Flag, ListTodo, MessageSquare, Repeat, RotateCcw, StickyNote } from 'lucide-react';
 import {
+  applyTaskCompletion,
+  completion,
+  TASK_SNOOZE_PRESETS,
+  taskSnoozePatch,
+  useAddChecklistToTask,
+  useLinkedChecklist,
+  useRows,
+  householdTasks$,
   dueValueLabel,
   itemSheetDrafts,
   itemTitleError,
@@ -39,6 +51,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { memberLabel } from '../setup/member-label';
 import { Avatar, AvatarStack } from '../setup/assignee-picker';
 import {
+  ChoiceChips,
   DueEditor,
   ItemSheet,
   AnyoneFace,
@@ -55,6 +68,9 @@ import {
 } from '@/components/ui/item-sheet';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { RepeatField } from './repeat-field';
+import { TaskChecklistPanel } from './task-checklist-panel';
+import { EntityComments } from '@/components/entity-comments';
+import { ListGroup, ListItem } from '@/components/ui/list-item';
 import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
@@ -94,11 +110,14 @@ interface HouseholdTaskModalProps {
   onClose: () => void;
   onSave: (task: HouseholdTask) => void;
   onDelete?: (taskId: string) => void;
+  /** A comment was added or removed (the Tasks list refreshes its counts). */
+  onCommentsChanged?: () => void;
 }
 
-export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaultDueDate, defaultDueTime, onClose, onSave, onDelete }: HouseholdTaskModalProps) {
+export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaultDueDate, defaultDueTime, onClose, onSave, onDelete, onCommentsChanged }: HouseholdTaskModalProps) {
   const { groupMembers, memberProfiles, currentUserId, userSettings } = useDataCache();
   const modules = useModules();
+  const checklistsOn = modules.feature('tasks.checklists');
   const rules = modules.server('tasks.repeat-rules');
   // Several people needs the assignees list; an older server keeps one.
   const assigneeList = modules.server('household.assignees');
@@ -147,6 +166,14 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
   const [attempted, setAttempted] = useState(false);
   const [nudge, setNudge] = useState(0);
   const [ignored, setIgnored] = useState<string[]>([]);
+  // The sheet holds the to-do as it opened: a checklist added here is kept
+  // by id so the row shows it and the save on close keeps the link.
+  const [linkedChecklistId, setLinkedChecklistId] = useState(task?.linked_checklist_id ?? null);
+  // The to-do as it is now: a tick in the checklist here can mark it done or
+  // reopen it, so the save on close starts from this, not the opening copy.
+  const live = useRows<HouseholdTask>(householdTasks$(groupId), (r) => r.id === task?.id)[0];
+  // A snooze moves Due without detaching a moving template, as every snooze does.
+  const snoozedDue = useRef<string | null>(null);
 
   // FLUX-186: the instance is reused across opens, so re-seed on every
   // closed-to-open change.
@@ -158,9 +185,11 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
       initial.current = next;
       setAttempted(false);
       setIgnored([]);
+      setLinkedChecklistId(task?.linked_checklist_id ?? null);
+      snoozedDue.current = null;
     }
     wasOpen.current = isOpen;
-  }, [isOpen, buildInitialForm]);
+  }, [isOpen, buildInitialForm, task?.linked_checklist_id]);
 
   const set = (patch: Partial<Draft>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -213,6 +242,21 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     }));
   };
 
+  // Snooze moves Due (and Time for "1 hour") the way every snooze does (core taskSnoozePatch):
+  // the repeat rule stays as it is.
+  const snooze = (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => {
+    keepAsText('due');
+    keepAsText('time');
+    const patch = taskSnoozePatch({ due_date: view.dueDate || null, due_time: view.dueTime || null }, dur, today);
+    const dueDate = patch.due_date ?? (view.dueDate || today);
+    setForm((f) => ({
+      ...f,
+      dueDate,
+      dueTime: patch.due_time ?? view.dueTime,
+    }));
+    snoozedDue.current = dueDate;
+  };
+
   const build = (f: Draft): HouseholdTask => {
     // A repeating task with no date starts on its rule's first day.
     const { due_date, ...repeat } = repeatSaveFields(f.repeat, f.dueDate || null, todayISO());
@@ -227,8 +271,9 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     };
     if (task?.id) {
       // Detach from the moving template when the date changed by hand (FLUX-142).
-      const detach = task.template_key != null && task.offset_days != null && due_date !== task.due_date;
-      return { ...task, ...fields, ...(detach ? { template_key: null, offset_days: null } : {}) };
+      const detach = task.template_key != null && task.offset_days != null && due_date !== task.due_date && due_date !== snoozedDue.current;
+      const linked = linkedChecklistId !== (task.linked_checklist_id ?? null) ? { linked_checklist_id: linkedChecklistId } : {};
+      return { ...(live ?? task), ...fields, ...linked, ...(detach ? { template_key: null, offset_days: null } : {}) };
     }
     // A stable id lets the parent pin it at once; null timestamps signal INSERT (gotcha 5).
     return {
@@ -263,6 +308,14 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     }
     itemSheetDrafts.clear(DRAFT_KEY);
     onSave(build(final));
+    onClose();
+  };
+
+  // A done to-do comes back undone, with any edits made here.
+  const markNotDone = () => {
+    if (!task) return;
+    const f = view.title.trim() ? view : { ...view, title: task.title };
+    onSave({ ...build(f), ...applyTaskCompletion(task, false, { nextId: '' }).update });
     onClose();
   };
 
@@ -355,6 +408,11 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
             label="Priority"
             control={<SegmentedControl options={PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" ariaLabel="Priority" />}
           />
+          {task && !task.done && (
+            <PropertyRow id="snooze" leading={<PropertyIcon Icon={AlarmClock} />} label="Snooze" value="Push it later" valueSet={false}>
+              <SnoozeEditor onPick={snooze} />
+            </PropertyRow>
+          )}
           <PropertyRow id="notes" leading={<PropertyIcon Icon={StickyNote} />} label="Notes" value={firstNoteLine || 'None'} valueSet={!!firstNoteLine}>
             <textarea
               value={form.notes}
@@ -366,7 +424,25 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
               className="field-sizing-content min-h-20 w-full resize-none rounded-xl bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </PropertyRow>
+          {task && checklistsOn && (
+            <ChecklistRow key={task.id} task={task} currentUserId={currentUserId} checklistId={linkedChecklistId} onAdded={setLinkedChecklistId} />
+          )}
+          {task && (
+            <PropertyRow id="comments" leading={<PropertyIcon Icon={MessageSquare} />} label="Comments" value="Open" valueSet={false}>
+              <EntityComments table="household_task_comments" fkColumn="household_task_id" entityId={task.id} onChanged={onCommentsChanged} />
+            </PropertyRow>
+          )}
         </PropertyGroup>
+        {task?.done && (
+          <ListGroup>
+            <ListItem asChild>
+              <button type="button" onClick={markNotDone} className="flex min-h-[55px] w-full items-center gap-3 font-medium text-foreground">
+                <PropertyIcon Icon={RotateCcw} />
+                Mark not done
+              </button>
+            </ListItem>
+          </ListGroup>
+        )}
       </PropertyRows>
     </ItemSheet>
   );
@@ -401,3 +477,62 @@ function WhoEditor({
 }
 
 
+
+/** Snooze: the shared presets as chips. A pick moves Due and closes the row. */
+function SnoozeEditor({ onPick }: { onPick: (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => void }) {
+  const close = useClosePropertyRow();
+  return (
+    <ChoiceChips
+      options={TASK_SNOOZE_PRESETS.map((o) => ({ value: o.dur, label: o.label }))}
+      value={null}
+      onChange={(dur) => {
+        onPick(dur);
+        close();
+      }}
+      ariaLabel="Snooze for"
+    />
+  );
+}
+
+/**
+ * Checklist: the linked checklist opens in place under the row, ticks and
+ * all. A to-do without one offers Add checklist, which links a new one and
+ * opens it ready to type.
+ */
+function ChecklistRow({
+  task,
+  currentUserId,
+  checklistId,
+  onAdded,
+}: {
+  task: HouseholdTask;
+  currentUserId: string | null;
+  checklistId: string | null;
+  onAdded: (checklistId: string) => void;
+}) {
+  const { addChecklist } = useAddChecklistToTask(task, currentUserId);
+  const { checklist, items } = useLinkedChecklist(task.group_id, checklistId);
+  const [justAdded, setJustAdded] = useState(false);
+  const { done, total } = completion(items);
+  if (!checklist) {
+    if (task.done) return null;
+    return (
+      <PropertyRow id="checklist" leading={<PropertyIcon Icon={ListTodo} />} label="Checklist" value="None" valueSet={false}>
+        <ChoiceChips
+          options={[{ value: 'add', label: 'Add checklist' }]}
+          value={null}
+          onChange={() => {
+            onAdded(addChecklist().checklist.id);
+            setJustAdded(true);
+          }}
+          ariaLabel="Add checklist"
+        />
+      </PropertyRow>
+    );
+  }
+  return (
+    <PropertyRow id="checklist" leading={<PropertyIcon Icon={ListTodo} />} label="Checklist" value={total ? `${done}/${total}` : 'Empty'} valueSet={total > 0}>
+      <TaskChecklistPanel checklist={checklist} items={items} currentUserId={currentUserId} autoFocusAdd={justAdded} />
+    </PropertyRow>
+  );
+}

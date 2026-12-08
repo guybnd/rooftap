@@ -99,3 +99,4 @@ export * from './components/drop-in';
 export * from './components/hop';
 export * from './components/spectrum-sweep';
 export * from './components/spectrum-once';
+export * from './components/pop-shrink-header';

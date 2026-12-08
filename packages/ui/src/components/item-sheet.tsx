@@ -358,11 +358,16 @@ export function ItemSheet({
             ref={titleRef}
             // The text comes as spans (not `value`) so title words can light
             // up; always spans, so the field never swaps modes mid-typing.
-            onChangeText={onTitleChange}
+            // A title is one line of words: a pasted line break becomes a space.
+            onChangeText={(next) => onTitleChange(next.replace(/\s*\n+\s*/g, ' '))}
             placeholder={titlePlaceholder}
             accessibilityLabel={heading}
             autoFocus={!editing && hasQuick}
-            multiline={false}
+            // A long title wraps and reads from its first word (HOUP-742): a
+            // one-line field opened scrolled to its end ("tment ... again").
+            // Return still adds or closes (submitBehavior), never a new line.
+            multiline
+            scrollEnabled={false}
             returnKeyType={editing ? 'done' : 'send'}
             submitBehavior={editing ? 'blurAndSubmit' : 'submit'}
             onSubmitEditing={editing ? undefined : submit}
@@ -479,9 +484,8 @@ function TitleSpans({
 /**
  * One word's pop. A TextInput can't say where its words sit, so this first
  * measures the title up to the word's end, the word and the whole title in
- * hidden text of the same type, then draws the popping copy right over the word. The
- * field shows its end while you type, so a title wider than the field is
- * read as scrolled to its end.
+ * hidden text of the same type, then draws the popping copy right over the word.
+ * A title that wraps lights without the pop.
  */
 function TitlePop({ shot, fieldWidth, onDone }: { shot: TitlePopShot; fieldWidth: number; onDone: (id: number) => void }) {
   const [size, setSize] = React.useState<{ upTo?: number; word?: number; height?: number; full?: number }>({});
@@ -511,8 +515,10 @@ function TitlePop({ shot, fieldWidth, onDone }: { shot: TitlePopShot; fieldWidth
       </View>
     );
   }
-  const scrolled = Math.max(0, full - (fieldWidth - TITLE_PAD_X * 2));
-  const x = TITLE_PAD_X + upTo - word - scrolled;
+  // The title wraps (HOUP-742): a title wider than the field has its words
+  // on lines this one-line measure can't place, so the word just lights.
+  if (full > fieldWidth - TITLE_PAD_X * 2) return <PopSkip onSkip={() => onDone(shot.id)} />;
+  const x = TITLE_PAD_X + upTo - word;
   // Partly scrolled out of the field: let it just light.
   if (x < TITLE_PAD_X - 1 || x + word > fieldWidth - TITLE_PAD_X + 1) {
     return <PopSkip onSkip={() => onDone(shot.id)} />;

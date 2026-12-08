@@ -82,6 +82,8 @@ import {
   useSketchBox,
   PopRowFrameContext,
   ArriveView,
+  PopShrinkHeader,
+  PopShrinkPart,
   PopRowLeave,
   PopStickerRow,
   usePendingDone,
@@ -155,7 +157,7 @@ import {
   type HeroTipGlyph,
   type TaskRepeatFields,
 } from '@homeup/core';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { hitPopPage } from '@/components/nav/pop-page-sweep';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
@@ -539,16 +541,32 @@ function HomeSectionBody() {
   const clock = useMinuteClock();
   // Pop: a sticker on its way to the list asks the page to bring its landing place into view.
   const pageRef = React.useRef<KeyboardAwareScrollViewRef>(null);
-  const pageAt = React.useRef({ y: 0, view: 0, content: 0 });
+  const pageAt = React.useRef({ view: 0, content: 0 });
+  // The page's scroll on the UI thread: the Pop header folds with it.
+  const pageScrollY = useSharedValue(0);
+  // Every scroll event writes the offset, and so do the ends of a drag and a fling, so the
+  // folding Pop header never keeps a stale offset when the last onScroll is dropped.
+  const onPageScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      pageScrollY.value = e.contentOffset.y;
+    },
+    onEndDrag: (e) => {
+      pageScrollY.value = e.contentOffset.y;
+    },
+    onMomentumEnd: (e) => {
+      pageScrollY.value = e.contentOffset.y;
+    },
+  });
   React.useEffect(
     () =>
       setPopPageScroller((dy) => {
-        const { y, view, content } = pageAt.current;
+        const { view, content } = pageAt.current;
+        const y = pageScrollY.value;
         const to = Math.max(0, Math.min(Math.max(0, content - view), y + dy));
         if (to !== y) pageRef.current?.scrollTo({ y: to, animated: true });
         return to - y;
       }),
-    []
+    [pageScrollY]
   );
   const progress = React.useMemo(() => todayProgress(todayItems, clock), [todayItems, clock]);
   // The open ones, by id: the count takes off those already finished on screen (PendingProgress).
@@ -1198,21 +1216,26 @@ function HomeSectionBody() {
         // An open peel line is put away as soon as the page moves.
         onScrollBeginDrag={closeOpenPeelLine}
         // Where the page is, for a sticker that needs its landing place in view (setPopPageScroller).
-        onScroll={(e) => { pageAt.current.y = e.nativeEvent.contentOffset.y; }}
-        scrollEventThrottle={32}
+        onScroll={onPageScroll}
+        scrollEventThrottle={16}
         onLayout={(e) => { pageAt.current.view = e.nativeEvent.layout.height; }}
         onContentSizeChange={(_w, h) => { pageAt.current.content = h; }}
       >
         {/* H1: one lede. Hearth v2 (Pulse): the Hero count sits on the ground
             under the coral glow; no card around it. */}
-        <View className="relative gap-3 px-1">
+        {/* Pop (round 2 "header", picked A): the big header folds into a slim bar as the page scrolls (ui pop-shrink-header). */}
+        <PopShrinkHeader scrollY={pageScrollY} belowStatusPx={16} enabled={popSide && !shownLens}>
+        <View className="relative gap-3 px-1" pointerEvents="box-none">
           {/* HOUP-305: `gap-3` + shrink/truncate on the hint side, so a long
               location hint truncates instead of running into the date. */}
-          <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-row items-center justify-between gap-3" pointerEvents="box-none">
             {/* Each part of the header is a sticker of its own on a tab change (the mock's date, gear, number, label, sky, meter). */}
-            <ArriveView>
-              <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
-            </ArriveView>
+            <PopShrinkPart part="fade">
+              <ArriveView>
+                <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
+              </ArriveView>
+            </PopShrinkPart>
+            <PopShrinkPart part="fade" className="min-w-0 shrink">
             <ArriveView className="min-w-0 shrink flex-row items-center gap-2">
               <Pressable
                 onPress={() => setCustomizeOpen(true)}
@@ -1223,6 +1246,7 @@ function HomeSectionBody() {
                 <Settings2 size={16} className="text-muted-foreground" />
               </Pressable>
             </ArriveView>
+            </PopShrinkPart>
           </View>
           {/* Hearth v2 (day ribbon): the weather sits in the top right beside
               the Hero and opens the hourly ribbon under it (features/home/sky.tsx). */}
@@ -1232,54 +1256,68 @@ function HomeSectionBody() {
               is not left blank. The meter runs under both. */}
           {popSide && (
             <>
-              <View className="flex-row items-stretch gap-3.5">
-                <View className="min-w-0 flex-1 justify-end gap-1">
+              <View className="flex-row items-stretch gap-3.5" pointerEvents="box-none">
+                <View className="min-w-0 flex-1 justify-end gap-1" pointerEvents="box-none">
                   {/* All clear keeps the number and takes three marker ticks
                       across it, because the stamp already says the words. */}
                   {countEnabled && (
                     <>
-                      <PendingProgress progress={progress} openIds={openTodayIds}>
-                        {(shown) => <HeroLede size="home" value={shown.left} ticked={shown.left === 0} />}
-                      </PendingProgress>
-                      <ArriveView>
-                        <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
-                          {'to do\ntoday'}
-                        </Text>
-                      </ArriveView>
+                      <PopShrinkPart part="num" pointerEvents="none" className="self-start">
+                        <PendingProgress progress={progress} openIds={openTodayIds}>
+                          {(shown) => <HeroLede size="home" value={shown.left} ticked={shown.left === 0} />}
+                        </PendingProgress>
+                      </PopShrinkPart>
+                      <PopShrinkPart part="label" pointerEvents="none" className="self-start">
+                        <ArriveView>
+                          <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
+                            {'to do\ntoday'}
+                          </Text>
+                        </ArriveView>
+                      </PopShrinkPart>
                     </>
                   )}
                 </View>
-                <View className="w-[172px] shrink-0 justify-center gap-2.5">
+                <View className="w-[172px] shrink-0 justify-center gap-2.5" pointerEvents="box-none">
                   {sky && (
-                    <ArriveView>
-                      <PopSkySticker
-                        weather={sky}
-                        headline={skyLine}
-                        open={ribbonOpen}
-                        onToggle={toggleRibbon}
-                        canExpand={ribbon.length > 0}
-                        now={now}
-                      />
-                    </ArriveView>
+                    <PopShrinkPart part="sky">
+                      <ArriveView>
+                        <PopSkySticker
+                          weather={sky}
+                          headline={skyLine}
+                          open={ribbonOpen}
+                          onToggle={toggleRibbon}
+                          canExpand={ribbon.length > 0}
+                          now={now}
+                        />
+                      </ArriveView>
+                    </PopShrinkPart>
                   )}
-                  {skyNote && <SkyNote side reason={skyNote} onSetLocation={() => router.push('/settings/house')} />}
+                  {skyNote && (
+                    <PopShrinkPart part="fade">
+                      <SkyNote side reason={skyNote} onSetLocation={() => router.push('/settings/house')} />
+                    </PopShrinkPart>
+                  )}
                   {tips.length > 0 && (
-                    <ArriveView className="gap-1.5">
-                      {tips.map((tip) => (
-                        <PopTipLine key={tip.key} glyph={tip.glyph} Icon={tip.Icon} text={tip.short} />
-                      ))}
-                    </ArriveView>
+                    <PopShrinkPart part="fade">
+                      <ArriveView className="gap-1.5">
+                        {tips.map((tip) => (
+                          <PopTipLine key={tip.key} glyph={tip.glyph} Icon={tip.Icon} text={tip.short} />
+                        ))}
+                      </ArriveView>
+                    </PopShrinkPart>
                   )}
                 </View>
               </View>
               {/* Pop keeps the meter at full once the day is done, as the mock does: taken away at 0,
                   everything under it jumped up a line just before All clear. It moves with the count. */}
               {countEnabled && (progress.left > 0 || (material.pop && progress.total > 0)) && (
-                <ArriveView>
-                  <PendingProgress progress={progress} openIds={openTodayIds}>
-                    {(shown) => <SegmentMeter done={shown.done} total={shown.total} />}
-                  </PendingProgress>
-                </ArriveView>
+                <PopShrinkPart part="meter" pointerEvents="none">
+                  <ArriveView>
+                    <PendingProgress progress={progress} openIds={openTodayIds}>
+                      {(shown) => <SegmentMeter done={shown.done} total={shown.total} />}
+                    </PendingProgress>
+                  </ArriveView>
+                </PopShrinkPart>
               )}
             </>
           )}
@@ -1313,10 +1351,14 @@ function HomeSectionBody() {
               {skyNote && <SkyNote reason={skyNote} onSetLocation={() => router.push('/settings/house')} />}
             </View>
           )}
-          {sky && ribbonOpen && ribbon.length > 0 && <DayRibbon hours={ribbon} />}
+          {sky && ribbonOpen && ribbon.length > 0 && (
+            <PopShrinkPart part="fade">
+              <DayRibbon hours={ribbon} />
+            </PopShrinkPart>
+          )}
           {/* HOUP-172 (item 3): people line — who's on the hook today, current user first, plus an amber unassigned nudge. */}
           {(showWhosOnHook || showUnassignedChip) && (
-            <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+            <PopShrinkPart part="chips" className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
               {showWhosOnHook &&
                 assigneeIds.map((id) => (
                   <View key={id} className="flex-row items-center gap-1.5">
@@ -1334,15 +1376,15 @@ function HomeSectionBody() {
                   </Text>
                 </View>
               )}
-            </View>
+            </PopShrinkPart>
           )}
           {heroOn('streak') && streak >= 1 && (
-            <View className="flex-row items-center gap-1.5">
+            <PopShrinkPart part="chips" className="flex-row items-center gap-1.5">
               <Flame size={14} className="text-warning" />
               <Text className="text-body font-medium text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
                 {streak}-day all-clear streak
               </Text>
-            </View>
+            </PopShrinkPart>
           )}
           {!popSide && tips.map((tip) => (
             <View key={tip.key} className="flex-row items-center gap-2.5">
@@ -1355,15 +1397,16 @@ function HomeSectionBody() {
           {/* Hearth v2: the home-group pulse tiles are opt-in shortcuts, one
               compact row of at most SHORTCUTS_CAP (web summary-hero.tsx). */}
           {shortcuts.length > 0 && (
-            <View className="flex-row gap-2">
+            <PopShrinkPart part="fade" className="flex-row gap-2">
               {shortcuts.map((tile) => (
                 <View key={tile.key} className="min-w-0 flex-1">
                   {tile.node}
                 </View>
               ))}
-            </View>
+            </PopShrinkPart>
           )}
         </View>
+        </PopShrinkHeader>
 
         {/* First week: a new household's first steps, under the lede. */}
         <FirstWeek

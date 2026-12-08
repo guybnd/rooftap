@@ -65,6 +65,8 @@ import {
   type HeroModuleContext,
 } from './hero-modules';
 import { HeroCustomizeSheet } from './hero-customize-sheet';
+import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-header';
+import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
 import { DayRibbon, PopSkySticker, PopTipLine, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
 
 const TIPS_CAP = 2;
@@ -238,6 +240,8 @@ export function SummaryHero({
   const popNight = theme === 'pop-night';
   const popTips = isPopTheme(theme) && !wide ? heroTips(weather, ctx.now, isOn) : [];
   const popSide = isPopTheme(theme) && !wide && (showSky || skyNote != null || popTips.length > 0);
+  // The header folds on a phone-width page only (the mock is a phone): a narrow desktop window keeps it still.
+  const phoneWidth = useMediaQuery(`(max-width: ${DESKTOP_MIN_WIDTH - 1}px)`);
 
   const lede = !countEnabled ? null : progress.left === 0 ? (
     <HeroLede value="All clear" caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'} />
@@ -323,7 +327,9 @@ export function SummaryHero({
     <>
       {/* Hearth v2 (Pulse): no card around the lede; it sits on the ground
           under the coral glow. */}
-      <div
+      {/* Pop on a phone-width Home (round 2 "header", picked A): the header folds into a slim bar as the page scrolls. */}
+      <PopShrinkHeader
+        enabled={popSide && !lens && phoneWidth}
         className={cn(
           aside && !bandCols && 'grid grid-cols-12 items-start gap-x-10 gap-y-4',
           bandCols && 'grid items-start gap-x-8 gap-y-4',
@@ -332,10 +338,12 @@ export function SummaryHero({
       >
       <section className={cn('relative flex flex-col gap-3 px-1 pt-1', aside && !bandCols && 'col-span-5')} aria-label="Today summary">
         <div className="relative z-10 flex items-center justify-between gap-4">
-          <p className="text-xs text-muted-foreground">
-            {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-          </p>
-          <div className="flex shrink-0 items-center gap-2">
+          <PopShrinkPart part="fade">
+            <p className="text-xs text-muted-foreground">
+              {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+            </p>
+          </PopShrinkPart>
+          <PopShrinkPart part="fade" className="flex shrink-0 items-center gap-2">
             {sky && !popSide && (
               <SkyBlock compact weather={sky} headline={headline} open={ribbonOpen} onToggle={toggleRibbon} canExpand={!wide && ribbon.length > 0} />
             )}
@@ -348,7 +356,7 @@ export function SummaryHero({
             >
               <Settings className="h-4 w-4" />
             </button>
-          </div>
+          </PopShrinkPart>
         </div>
         {popSide && (
           <>
@@ -356,41 +364,57 @@ export function SummaryHero({
               <div className="flex min-w-0 flex-1 flex-col justify-end gap-1">
                 {countEnabled &&
                   (progress.left === 0 ? (
-                    lede
+                    <PopShrinkPart part="num" className="pointer-events-none self-start">
+                      {lede}
+                    </PopShrinkPart>
                   ) : (
                     <>
-                      <HeroLede size="home" value={progress.left} label={<span className="sr-only">to do today</span>} />
-                      <span aria-hidden className="text-[22px] leading-6 text-foreground" style={{ fontFamily: 'var(--pop-font)' }}>
-                        to do
-                        <br />
-                        today
-                      </span>
+                      <PopShrinkPart part="num" className="pointer-events-none self-start">
+                        <HeroLede size="home" value={progress.left} label={<span className="sr-only">to do today</span>} />
+                      </PopShrinkPart>
+                      <PopShrinkPart part="label" className="pointer-events-none self-start">
+                        <span aria-hidden className="text-[22px] leading-6 text-foreground" style={{ fontFamily: 'var(--pop-font)' }}>
+                          to do
+                          <br />
+                          today
+                        </span>
+                      </PopShrinkPart>
                     </>
                   ))}
               </div>
               <div className="flex w-[172px] shrink-0 flex-col justify-center gap-2.5">
                 {sky && (
-                  <PopSkySticker
-                    weather={sky}
-                    headline={headline}
-                    open={ribbonOpen}
-                    onToggle={toggleRibbon}
-                    canExpand={ribbon.length > 0}
-                    now={ctx.now}
-                    night={popNight}
-                  />
+                  <PopShrinkPart part="sky">
+                    <PopSkySticker
+                      weather={sky}
+                      headline={headline}
+                      open={ribbonOpen}
+                      onToggle={toggleRibbon}
+                      canExpand={ribbon.length > 0}
+                      now={ctx.now}
+                      night={popNight}
+                    />
+                  </PopShrinkPart>
                 )}
-                {skyNote && <SkyNote side reason={skyNote} />}
+                {skyNote && (
+                  <PopShrinkPart part="fade">
+                    <SkyNote side reason={skyNote} />
+                  </PopShrinkPart>
+                )}
                 {popTips.length > 0 && (
-                  <div className="flex flex-col gap-1.5">
+                  <PopShrinkPart part="fade" className="flex flex-col gap-1.5">
                     {popTips.map((tip) => (
                       <PopTipLine key={tip.key} glyph={tip.glyph} Icon={TIP_ICON[tip.glyph]} text={tip.short} night={popNight} />
                     ))}
-                  </div>
+                  </PopShrinkPart>
                 )}
               </div>
             </div>
-            {countEnabled && progress.left > 0 && <SegmentMeter className="relative z-10" done={progress.done} total={progress.total} />}
+            {countEnabled && progress.left > 0 && (
+              <PopShrinkPart part="meter" className="pointer-events-none relative z-10">
+                <SegmentMeter done={progress.done} total={progress.total} />
+              </PopShrinkPart>
+            )}
           </>
         )}
         {!popSide && (lede || showSky || skyNote) && (
@@ -408,12 +432,12 @@ export function SummaryHero({
             {skyNote && <SkyNote reason={skyNote} />}
           </div>
         )}
-        {!wide && ribbonNode}
+        {!wide && ribbonNode && <PopShrinkPart part="fade">{ribbonNode}</PopShrinkPart>}
         {(peopleLine || streakEnabled) && (
-          <div className="relative z-10 flex flex-col gap-2">
+          <PopShrinkPart part="chips" className="relative z-10 flex flex-col gap-2">
             {peopleLine}
             {streakEnabled && streakModule?.render?.(ctx)}
-          </div>
+          </PopShrinkPart>
         )}
         {!popSide && renderedTips.map((t) => (
           <div key={t.key} className="relative z-10">
@@ -421,11 +445,11 @@ export function SummaryHero({
           </div>
         ))}
         {shortcuts.length > 0 && (
-          <div className="relative z-10 grid grid-cols-3 gap-2 [&>*]:bg-card/70" aria-label="Shortcuts">
+          <PopShrinkPart part="fade" className="relative z-10 grid grid-cols-3 gap-2 [&>*]:bg-card/70" aria-label="Shortcuts">
             {shortcuts.map((t) => (
               <Fragment key={t.key}>{t.node}</Fragment>
             ))}
-          </div>
+          </PopShrinkPart>
         )}
       </section>
       {bandCols ? (
@@ -442,7 +466,7 @@ export function SummaryHero({
           {nowNode}
         </div>
       ) : null}
-      </div>
+      </PopShrinkHeader>
       {!wide && nowNode}
       <HeroCustomizeSheet
         open={sheetOpen}

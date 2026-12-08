@@ -637,8 +637,10 @@ function HomeHub() {
           }}
         />
       ) : (
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-3 space-y-4">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3">
+        {/* Under lg a column, not a grid: the Pop header is sticky, and in a grid it could not leave its own cell
+            (it would scroll away above the tiles). The inner box gives way to it so the whole column holds it. */}
+        <div className="contents lg:col-span-3 lg:block lg:space-y-4">
           <SummaryHero
             lat={group.home_lat ?? null}
             lng={group.home_lng ?? null}

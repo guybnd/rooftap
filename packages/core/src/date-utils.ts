@@ -161,6 +161,14 @@ export type TaskSnooze = '1h' | '1d' | '1w' | '1m' | `${number}-${number}-${numb
 
 const SNOOZE_DAYS: Record<'1d' | '1w' | '1m', number> = { '1d': 1, '1w': 7, '1m': 30 };
 
+/** The fixed snooze choices every to-do surface offers (swipe undercard, row menu, the to-do sheet). */
+export const TASK_SNOOZE_PRESETS: readonly { dur: '1h' | '1d' | '1w' | '1m'; label: string }[] = [
+  { dur: '1h', label: '1 hour' },
+  { dur: '1d', label: '1 day' },
+  { dur: '1w', label: '1 week' },
+  { dur: '1m', label: '1 month' },
+];
+
 /**
  * The task patch a snooze choice resolves to, shared by web and mobile so
  * every snooze surface (swipe undercard, quick menu, Home hero) agrees.

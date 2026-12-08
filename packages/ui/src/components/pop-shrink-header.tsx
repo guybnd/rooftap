@@ -1,0 +1,182 @@
+// Pop motion, round 2 "header" (Guy picked A, 2026-12-07): a page's big
+// header shrinks into a slim bar as the page scrolls, and the bar stays at
+// the top. The numbers and paths are core pop-header.ts (a port of the picked
+// mock); this is the phone's view of them, on the UI thread, tied to the
+// scroll with no spring. Web twin: apps/web/src/components/pop-shrink-header.tsx.
+//
+// Use: wrap the header in <PopShrinkHeader scrollY={...}> as the first child of
+// the page's scroll content, and wrap each part that moves in
+// <PopShrinkPart part="num" | "label" | "sky" | "meter" | "chips" | "fade">.
+// The header pins itself (it moves down with the scroll), and its ground
+// shrinks from the whole header to the bar, so the page scrolls away under it.
+// The header's own row and column Views should be pointerEvents="box-none":
+// the header keeps its full height while folded, and a plain View in it would
+// take the taps meant for the page under the bar.
+import * as React from 'react';
+import { View, type LayoutChangeEvent, type ViewProps } from 'react-native';
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import {
+  POP_HEADER,
+  POP_INK,
+  VAPOR,
+  popHeaderBarBottom,
+  popHeaderCorrection,
+  popHeaderLabelWiden,
+  popHeaderLineOpacity,
+  popHeaderMove,
+  popHeaderProgress,
+  popPage,
+  popTints,
+  sectionHue,
+  type PopHeaderPart,
+} from '@homeup/core';
+import { useThemeMaterial } from '../theme/theme-provider';
+
+interface ShrinkState {
+  /** The header's view, to measure parts against. */
+  host: React.RefObject<View | null>;
+  /** How far the header is folded, 0 to 1. */
+  progress: SharedValue<number>;
+  /** The status bar's foot in the header's px (negative: above the header). */
+  statusBottom: number;
+  /** Bumped when the header's layout changes, so every part measures again. */
+  layoutTick: number;
+  /** Folding at all (Pop, and the page asked for it). Off, the parts sit still. */
+  on: boolean;
+  /** The count's width at rest: the label keeps the mock's gap to a count wider than the mock's one digit. */
+  numWidth: SharedValue<number>;
+}
+
+const ShrinkContext = React.createContext<ShrinkState | null>(null);
+
+export interface PopShrinkHeaderProps extends ViewProps {
+  /** The page's scroll offset, updated on the UI thread. */
+  scrollY: SharedValue<number>;
+  /** How far below the status bar's foot the header starts (the page's top padding under the inset). */
+  belowStatusPx: number;
+  /** The section whose ground the bar wears. */
+  sectionId?: string;
+  /** Off: the header scrolls away with the page, as before. */
+  enabled?: boolean;
+}
+
+/** A page header that folds into a bar on scroll (Pop). Off, it holds still and scrolls with the page. */
+export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', enabled = true, children, onLayout, style, ...props }: PopShrinkHeaderProps) {
+  const material = useThemeMaterial();
+  const host = React.useRef<View>(null);
+  const height = useSharedValue(0);
+  const numWidth = useSharedValue(0);
+  const [layoutTick, setLayoutTick] = React.useState(0);
+  // How far the page's padding sits the header in from the screen's sides (the ground runs edge to edge).
+  const [sidePx, setSidePx] = React.useState(0);
+  const statusBottom = -belowStatusPx;
+  const barBottom = popHeaderBarBottom(statusBottom);
+  const on = enabled && material.pop;
+  const night = material.scheme === 'dark';
+  const ground = popTints(popPage(sectionHue(sectionId), night)).ground;
+  // The mock's p: the scroll over the header's height less the bar.
+  const progress = useDerivedValue(() => (on ? popHeaderProgress(scrollY.value, height.value - barBottom) : 0));
+
+  const handleLayout = React.useCallback(
+    (e: LayoutChangeEvent) => {
+      height.value = e.nativeEvent.layout.height;
+      setSidePx(e.nativeEvent.layout.x);
+      setLayoutTick((n) => n + 1);
+      onLayout?.(e);
+    },
+    [height, onLayout],
+  );
+
+  // The mock's header is sticky: it holds still at the top while the page under it scrolls.
+  const pin = useAnimatedStyle(() => {
+    if (!on) return { transform: [{ translateY: 0 }] };
+    return { transform: [{ translateY: Math.max(0, scrollY.value) }] };
+  });
+  // The ground shrinks from the whole header to the bar, so its foot stays on the top of the page under it.
+  // It starts at the status bar's foot: the status scrim covers the clock above it.
+  const groundStyle = useAnimatedStyle(() => ({ height: belowStatusPx + height.value - (height.value - barBottom) * progress.value }));
+  const lineStyle = useAnimatedStyle(() => ({ opacity: popHeaderLineOpacity(progress.value) }));
+
+  const state = React.useMemo<ShrinkState>(() => ({ host, progress, statusBottom, layoutTick, on, numWidth }), [progress, statusBottom, layoutTick, on, numWidth]);
+
+  // The same views whether it folds or not, so turning it on (the weather loads after the first paint) remounts nothing.
+  return (
+    <ShrinkContext.Provider value={state}>
+      <Animated.View ref={host} onLayout={handleLayout} pointerEvents="box-none" style={[style, on ? { zIndex: 10 } : null, pin]} {...props}>
+        {/* The ground under the header, from the top of the screen: it hides the page that scrolls under the bar. */}
+        {on ? (
+          <Animated.View style={[{ position: 'absolute', top: -belowStatusPx, left: -sidePx, right: -sidePx, backgroundColor: ground }, groundStyle]}>
+            <Animated.View
+              pointerEvents="none"
+              style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: POP_HEADER.line.px, backgroundColor: night ? VAPOR.divider : POP_INK }, lineStyle]}
+            />
+          </Animated.View>
+        ) : null}
+        {children}
+      </Animated.View>
+    </ShrinkContext.Provider>
+  );
+}
+
+export interface PopShrinkPartProps extends ViewProps {
+  /** Which of the mock's parts this is: its path as the header folds. */
+  part: PopHeaderPart;
+}
+
+/** One part of a PopShrinkHeader, moved along the mock's path as the header folds. Outside one, or with it off, it holds still. */
+/** How small a faded part is made so it takes no touches (a tiny box at its top left corner, already clear). */
+const POP_HEADER_GONE_SCALE = 0.001;
+
+export function PopShrinkPart({ part, children, onLayout, style, ...props }: PopShrinkPartProps) {
+  const shrink = React.useContext(ShrinkContext);
+  const ref = React.useRef<View>(null);
+  const fixX = useSharedValue(0);
+  const fixY = useSharedValue(0);
+  // A part that fades out stops taking touches once it is gone, so the page under the bar can be tapped.
+  // It is shrunk to nothing on the UI thread: no React render mid-scroll (one re-render per fade left
+  // some parts drawn with stale values after a fast fling on the phone). Not moved off the screen:
+  // a part 10000 px away left whole regions of the page undrawn on the phone.
+  const fades = part === 'fade' || part === 'chips';
+  const measure = React.useCallback(() => {
+    const host = shrink?.host.current;
+    const me = ref.current;
+    if (!shrink?.on || !host || !me) return;
+    // measureLayout reads the layout, not the transforms, so it is the part's place at rest.
+    me.measureLayout(host, (x, y, width) => {
+      const fix = popHeaderCorrection(part, { x, y, width }, shrink.statusBottom);
+      fixX.value = fix.x;
+      fixY.value = fix.y;
+      if (part === 'num') shrink.numWidth.value = width;
+    });
+  }, [shrink, part, fixX, fixY]);
+
+  React.useEffect(() => {
+    measure();
+  }, [measure, shrink?.layoutTick, shrink?.on]);
+
+  const progress = shrink?.on ? shrink.progress : undefined;
+  const numWidth = shrink?.numWidth;
+  const move = useAnimatedStyle(() => {
+    if (!progress) return { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+    const p = progress.value;
+    const widen = part === 'label' && numWidth ? popHeaderLabelWiden(numWidth.value) : 0;
+    const m = popHeaderMove(part, p, { x: fixX.value + widen, y: fixY.value });
+    const gone = fades && p >= POP_HEADER.fade.to;
+    return { opacity: m.opacity, transform: [{ translateX: m.x }, { translateY: m.y }, { scale: gone ? POP_HEADER_GONE_SCALE : m.scale }] };
+  });
+
+  return (
+    <Animated.View
+      ref={ref}
+      onLayout={(e) => {
+        measure();
+        onLayout?.(e);
+      }}
+      // The mock scales every part from its top left corner.
+      {...props}
+      style={[style, { transformOrigin: 'left top' }, move]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
