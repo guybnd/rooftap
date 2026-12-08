@@ -26,6 +26,12 @@ export interface EdgeLightProps {
   className?: string;
   /** The Now card's light breathes. */
   breathe?: boolean;
+  /**
+   * How far below the card's top this layer starts, for a card drawn in
+   * slices (GroupCardSlice): the light is drawn shifted up by it, so the
+   * slices join into one light. Only the top slice draws the lit line.
+   */
+  top?: number;
 }
 
 /** Whether this theme lights its cards' edges. */
@@ -41,12 +47,14 @@ export function useEdgeHue(sectionId: string): string {
 
 export function EdgeLight(props: EdgeLightProps) {
   if (!useEdgeLight()) return null;
+  // A slice below the light's reach draws nothing.
+  if ((props.top ?? 0) >= E.y + E.ry * E.stop) return null;
   return <EdgeLightLayer {...props} />;
 }
 
 let nextId = 0;
 
-function EdgeLightLayer({ sectionId, className, breathe }: EdgeLightProps) {
+function EdgeLightLayer({ sectionId, className, breathe, top = 0 }: EdgeLightProps) {
   const hue = useEdgeHue(sectionId);
   const still = useStillMotion();
   const [id] = React.useState(() => `edge-light-${nextId++}`);
@@ -79,7 +87,7 @@ function EdgeLightLayer({ sectionId, className, breathe }: EdgeLightProps) {
   return (
     <View pointerEvents="none" className={cn('absolute inset-0 overflow-hidden', className)}>
       <Animated.View style={[StyleSheet.absoluteFill, fade]}>
-        <Svg width={E.x + E.rx} height={E.y + E.ry} style={styles.corner}>
+        <Svg width={E.x + E.rx} height={E.y + E.ry} style={[styles.corner, top ? { top: -top } : null]}>
           <Defs>
             <RadialGradient id={id} cx={E.x} cy={E.y} rx={E.rx} ry={E.ry} gradientUnits="userSpaceOnUse">
               <Stop offset={0} stopColor={hue} stopOpacity={E.alpha} />
@@ -88,7 +96,7 @@ function EdgeLightLayer({ sectionId, className, breathe }: EdgeLightProps) {
           </Defs>
           <Rect x={0} y={0} width={E.x + E.rx} height={E.y + E.ry} fill={`url(#${id})`} />
         </Svg>
-        <View style={line} />
+        {top === 0 && <View style={line} />}
       </Animated.View>
     </View>
   );

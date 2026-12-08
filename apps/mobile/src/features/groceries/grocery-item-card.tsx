@@ -41,7 +41,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  GroceryGlyph, MeterTrack, usePopStatusFill } from '@homeup/ui';
+  GroceryGlyph, MeterTrack, useInGroupCard, usePopStatusFill } from '@homeup/ui';
 import {
   getAisleColor,
   getGroceryEmoji,
@@ -129,6 +129,7 @@ export function GroceryItemCard({
   onNotNow,
 }: GroceryItemCardProps) {
   const router = useRouter();
+  const inCard = useInGroupCard();
   const bought = item.status === 'bought';
   const have = item.status === 'have';
   const notNow = onNotNow && have ? () => onNotNow(item) : null;
@@ -446,6 +447,8 @@ export function GroceryItemCard({
   return (
     <>
       <SwipeActions
+        // Inside an aisle card (Graphite) the row keeps square corners, so the card stays one piece.
+        className={inCard ? 'rounded-none' : undefined}
         onSwipeRight={() => (notNow ? (haptics.remove(), notNow()) : setDisposition(bought ? 'needed' : 'bought'))}
         onSwipeLeft={() => setDisposition(have ? 'needed' : 'have')}
         right={

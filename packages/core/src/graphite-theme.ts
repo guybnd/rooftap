@@ -106,6 +106,31 @@ export const GRAPHITE_HEAD = {
   avatar: { text: 0.5, weight: '700', ink: '#0B0B0C' },
 } as const;
 
+/**
+ * A group of rows as one raised card with its head inside (round 3 pick
+ * "pages B", aisle cards): the mock's .gcard, .ga, .gi and divider values.
+ * A flattened list draws it slice by slice: the head is the top slice, the
+ * add row the bottom one. `ring` and `drop` split the rest shadow so the
+ * slices join without a seam: the ring and top light on the top slice, the
+ * outer drop on the bottom one.
+ */
+export const GRAPHITE_GROUP = {
+  radius: GRAPHITE_RADIUS.card,
+  gapTop: 12,
+  head: { top: 14, x: 16, bottom: 6, icon: 16, gap: 8 },
+  row: { x: 16, minHeight: 54, gap: 13 },
+  divider: { left: 53, right: 14, color: GRAPHITE_COLORS.hairline },
+  tick: 26,
+  ring: 'rgba(255,255,255,0.045)',
+  // Each slice below the head paints its fill as an image, as the head does:
+  // with a plain fill Android drew the fill half a pixel inside the
+  // see-through ring, so the card edge stepped in under the head and the
+  // ring doubled in the row where two slices meet.
+  fill: `linear-gradient(${GRAPHITE_COLORS.surface}, ${GRAPHITE_COLORS.surface})`,
+  topLight: 'inset 0 1px 0 rgba(255,255,255,0.11)',
+  drop: '0 1px 1px rgba(0,0,0,0.7), 0 3px 8px rgba(0,0,0,0.5)',
+} as const;
+
 /** Which variant of each shared part Graphite wears (the theme kit reads these). */
 export const GRAPHITE_VARIANTS = {
   hero: 'number',

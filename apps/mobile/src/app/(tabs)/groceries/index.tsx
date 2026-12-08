@@ -45,7 +45,7 @@ import { decode } from 'base64-arraybuffer';
 import * as SecureStore from 'expo-secure-store';
 import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Plus, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
 import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals } from '@homeup/ui';
-import { AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, GROCERY_SHOW_KEY, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
+import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, GROCERY_SHOW_KEY, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
@@ -77,7 +77,7 @@ import {
   setCachedSession,
   startSessionFetch,
 } from '@/features/groceries/session-fetch-freshness';
-import { groupFrameClass, usePopGroupFrame, type RowPos } from '@homeup/ui';
+import { GroupCardSlice, groupFrameClass, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { GroceriesListHeader, GroceriesTripSummary, GroceriesCollapsedBar, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
@@ -105,15 +105,21 @@ type GroceryRow =
       subtotalText: string | null;
       isCustom: boolean;
       collapsed: boolean;
+      card?: CardPlace;
     }
-  | { kind: 'item'; id: string; item: GroceryItem; pos: RowPos }
-  | { kind: 'quick-add'; id: string; aisleKey: string; label: string }
+  | { kind: 'item'; id: string; item: GroceryItem; pos: RowPos; card?: CardPlace }
+  | { kind: 'quick-add'; id: string; aisleKey: string; label: string; card?: CardPlace }
   // HOUP-317: One list's tier boundary — before the first non-"needed" row.
   // Takes `groupFrameClass`'s base frame like an item row (not a bare label
   // like `aisle-header`) so it shares the card with its neighbours.
   // In the aisle view the same row is the "In the cupboard" divider above an
   // aisle's have-it rows, on the recessed fill those rows share.
-  | { kind: 'tier-label'; id: string; pos: RowPos; label: string; count?: number; recessed?: boolean };
+  | { kind: 'tier-label'; id: string; pos: RowPos; label: string; count?: number; recessed?: boolean; card?: CardPlace };
+
+// Graphite (theme kit groups 'cards', round 3 pick aisle cards): an aisle is
+// one card, its head the top slice and its add row the bottom one. `index`
+// counts the head as 0; `divider` marks a row right under another row.
+type CardPlace = { group: string; index: number; pos: RowPos; divider: boolean };
 
 // HOUP-285: how long a grocery_items/grocery_sessions realtime echo
 // suppresses the session-cost sync effect below — see that effect's comment.
@@ -124,6 +130,8 @@ const REMOTE_ECHO_WINDOW_MS = 1500;
 // are flattened with no wrapping `View`s to carry gap spacing.
 function groceryRowSpacing(prev: GroceryRow | undefined, current: GroceryRow): string | undefined {
   if (!prev) return undefined;
+  // Aisle cards: rows inside a card touch, and the cards sit GRAPHITE_GROUP.gapTop apart.
+  if (current.card) return current.card.index === 0 ? 'mt-3' : undefined;
   if (current.kind === 'aisle-header') return 'mt-4';
   if (prev.kind === 'aisle-header') return 'mt-2';
   if (current.kind === 'quick-add') return 'mt-2';
@@ -142,8 +150,19 @@ const GroceriesScroll = React.forwardRef<React.ElementRef<typeof KeyboardAwareSc
   }
 );
 
+/** An item row inside an aisle card is a card slice; outside one it is drawn as it is. */
+function CardSliceOr({ card, children }: { card?: CardPlace; children: React.ReactNode }) {
+  if (!card) return <>{children}</>;
+  return (
+    <GroupCardSlice group={card.group} index={card.index} pos={card.pos} divider={card.divider} sectionId="groceries">
+      {children}
+    </GroupCardSlice>
+  );
+}
+
 export default function GroceriesSectionScreen() {
   const popFrame = usePopGroupFrame();
+  const aisleCards = useGroupCards();
   // HOUP-240: fires on every mount, including react-freeze re-mounting this
   // screen's subtree on unfreeze — the render itself, not the effects below,
   // is the first thing to attribute against the tab-press mark.
@@ -955,8 +974,12 @@ export default function GroceriesSectionScreen() {
         isCustom,
         collapsed,
       });
+      const headAt = rows.length - 1;
 
-      if (collapsed) continue;
+      if (collapsed) {
+        if (aisleCards) rows[headAt] = { ...(rows[headAt] as Extract<GroceryRow, { kind: 'aisle-header' }>), card: { group: aisleKey, index: 0, pos: 'only', divider: false } };
+        continue;
+      }
 
       // "In the cupboard" divider before the first have-it row; it shares the
       // aisle's card, so `pos` counts it as a row.
@@ -985,9 +1008,19 @@ export default function GroceriesSectionScreen() {
       if (!selectMode && !searching) {
         rows.push({ kind: 'quick-add', id: `quick-add:${aisleKey}`, aisleKey, label: meta.label });
       }
+      // Aisle cards: number the card's slices from the head down.
+      if (aisleCards) {
+        const end = rows.length;
+        for (let i = headAt; i < end; i++) {
+          const index = i - headAt;
+          const pos: RowPos = end - headAt === 1 ? 'only' : index === 0 ? 'first' : i === end - 1 ? 'last' : 'middle';
+          const prevKind = index > 0 ? rows[i - 1].kind : null;
+          rows[i] = { ...rows[i], card: { group: aisleKey, index, pos, divider: prevKind === 'item' && rows[i].kind !== 'tier-label' } } as GroceryRow;
+        }
+      }
     }
     return rows;
-  }, [items.length, sortMode, searchedItems, orderedAisleKeys, grouped, customAisles, collapsedAisles, selectMode, priceFor, filterNeeded, pendingGroceryIds, searching]);
+  }, [items.length, sortMode, searchedItems, orderedAisleKeys, grouped, customAisles, collapsedAisles, selectMode, priceFor, filterNeeded, pendingGroceryIds, searching, aisleCards]);
 
   // HOUP-225: persists to expo-secure-store on every toggle (was in-memory
   // only) — mirrors web page.tsx's saveCollapsedAisles.
@@ -1016,6 +1049,55 @@ export default function GroceriesSectionScreen() {
     ({ item: row, index }) => {
       const prev = index > 0 ? flatData[index - 1] : undefined;
       const spacing = groceryRowSpacing(prev, row);
+      if (row.kind === 'aisle-header' && row.card) {
+        // Aisle cards (mock .gcard .ga): the head is the card's top slice, the
+        // aisle icon in the groceries hue, the count and aggregate on the right,
+        // the chevron last. A tap on the head still folds the aisle.
+        const H = GRAPHITE_GROUP.head;
+        return (
+          <GroupCardSlice group={row.card.group} index={0} pos={row.card.pos} sectionId="groceries" className={spacing}>
+            <View className="flex-row items-center" style={{ paddingTop: H.top, paddingHorizontal: H.x, paddingBottom: H.bottom, gap: H.gap }}>
+              <Pressable
+                onPress={() => toggleAisleCollapsed(row.aisleKey)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !row.collapsed }}
+                className="flex-1 flex-row items-center"
+                style={{ gap: H.gap }}
+              >
+                <GroceryGlyph emoji={row.icon} size={H.icon} />
+                <Text className="cap-inscription text-[10.5px] font-semibold uppercase tracking-[0.1em] text-foreground/80" numberOfLines={1}>
+                  {row.label}
+                </Text>
+                <View className="flex-1" />
+                {(row.ratioText || row.subtotalText) && (
+                  <Text className="text-xs font-medium text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+                    {row.ratioText}
+                    {row.ratioText && row.subtotalText ? ' · ' : ''}
+                    {row.subtotalText}
+                  </Text>
+                )}
+                <Text className="text-xs text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+                  {row.count}
+                </Text>
+                <View style={{ transform: [{ rotate: row.collapsed ? '-90deg' : '0deg' }] }}>
+                  <ChevronDown size={14} className="text-muted-foreground" />
+                </View>
+              </Pressable>
+              {row.isCustom && (
+                <Pressable
+                  onPress={() => deleteCustomAisle(row.aisleKey)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete the ${row.label} aisle`}
+                  className="h-7 w-7 items-center justify-center rounded"
+                >
+                  <Trash2 size={13} className="text-muted-foreground/70" />
+                </Pressable>
+              )}
+            </View>
+          </GroupCardSlice>
+        );
+      }
       if (row.kind === 'aisle-header') {
         return (
           <View className={cn('flex-row items-center gap-1.5 px-1', spacing)}>
@@ -1059,6 +1141,20 @@ export default function GroceriesSectionScreen() {
           </View>
         );
       }
+      if (row.kind === 'tier-label' && row.card) {
+        return (
+          <GroupCardSlice group={row.card.group} index={row.card.index} pos={row.card.pos} sectionId="groceries" className={spacing}>
+            <View className={cn('flex-row items-center gap-1.5 py-2', row.recessed && 'bg-muted/50')} style={{ paddingHorizontal: GRAPHITE_GROUP.row.x }}>
+              <Text className="cap-inscription text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{row.label}</Text>
+              {row.count != null && (
+                <Text className="text-xs text-muted-foreground/70" style={{ fontVariant: ['tabular-nums'] }}>
+                  {row.count}
+                </Text>
+              )}
+            </View>
+          </GroupCardSlice>
+        );
+      }
       if (row.kind === 'tier-label') {
         // HOUP-317: takes groupFrameClass's base frame (like an item row) so
         // it shares the card with its neighbours, styled per virtual-list.ts's
@@ -1078,7 +1174,8 @@ export default function GroceriesSectionScreen() {
       }
       if (row.kind === 'item') {
         return (
-          <PopIn active={arrivals.ids.has(row.item.id)} style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
+          <PopIn active={arrivals.ids.has(row.item.id)} style={row.card ? undefined : popFrame(row.pos)} className={row.card ? spacing : cn(groupFrameClass(row.pos), spacing)}>
+            <CardSliceOr card={row.card}>
             <FocusTarget focused={row.item.id === focusId} afterMs={FOCUS_SCROLL_MS}>
               <GroceryItemCard
                 item={row.item}
@@ -1100,6 +1197,7 @@ export default function GroceriesSectionScreen() {
                 showAisleDot={sortMode === 'flat'}
               />
             </FocusTarget>
+            </CardSliceOr>
           </PopIn>
         );
       }
@@ -1107,6 +1205,48 @@ export default function GroceriesSectionScreen() {
       const draft = quickAddDrafts[row.aisleKey] ?? '';
       const matches = groceryQuickAddMatches(items, library, draft);
       const clearDraft = () => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: '' }));
+      if (row.card) {
+        // Aisle cards (mock .gplus): the card's last row, a plus in the accent
+        // and the field "Add to <aisle>"; Details and the matches stay.
+        return (
+          <GroupCardSlice group={row.card.group} index={row.card.index} pos={row.card.pos} divider={row.card.divider} sectionId="groceries" className={spacing}>
+            <View className="flex-row items-center" style={{ paddingLeft: GRAPHITE_GROUP.row.x, paddingRight: 8, gap: GRAPHITE_GROUP.row.gap, minHeight: GRAPHITE_GROUP.row.minHeight }}>
+              <Pressable
+                onPress={() => submitAisleAdd(draft, row.aisleKey)}
+                accessibilityRole="button"
+                accessibilityLabel={`Add to ${row.label.toLowerCase()}`}
+                className="items-center justify-center"
+                style={{ width: GRAPHITE_GROUP.tick, height: GRAPHITE_GROUP.tick }}
+              >
+                <Plus size={16} className="text-primary" />
+              </Pressable>
+              <Input
+                value={quickAddDrafts[row.aisleKey] ?? ''}
+                onChangeText={(v) => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: v }))}
+                onSubmitEditing={() => submitAisleAdd(draft, row.aisleKey)}
+                placeholder={`Add to ${row.label.toLowerCase()}`}
+                returnKeyType="done"
+                className="h-11 flex-1 border-0 bg-transparent px-0 text-body text-foreground"
+                style={{ lineHeight: 18 }}
+              />
+              <Pressable onPress={() => openAdd(row.aisleKey)} className="h-11 items-center justify-center px-2">
+                <Text className="text-xs text-muted-foreground">Details</Text>
+              </Pressable>
+            </View>
+            <QuickAddMatches
+              matches={matches}
+              onNeedAgain={(item) => {
+                needAgainWithPop(item);
+                clearDraft();
+              }}
+              onAddLibrary={(entry) => {
+                quickAdd(entry.item_name, entry.aisle ?? row.aisleKey);
+                clearDraft();
+              }}
+            />
+          </GroupCardSlice>
+        );
+      }
       return (
         <View className={spacing}>
           <View className="flex-row items-center gap-2 px-1">

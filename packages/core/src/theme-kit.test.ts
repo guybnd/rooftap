@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_IDS } from './theme-colors';
-import { GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_SHADOWS } from './graphite-theme';
+import { GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_GROUP, GRAPHITE_SHADOWS } from './graphite-theme';
 import { POP_DROPS } from './pop-sticker';
 import { SOFT_DROPS, softDropCssVars, softDropShadow, themeKit } from './theme-kit';
 
@@ -18,6 +18,7 @@ describe('themeKit', () => {
       ground: { fill: GRAPHITE_FILLS.ground, light: GRAPHITE_GROUND_LIGHT },
       type: 'sans',
       head: 'number',
+      groups: 'cards',
     });
   });
 
@@ -25,6 +26,13 @@ describe('themeKit', () => {
     expect(themeKit('ember-night').glow).toBe('page');
     expect(themeKit('sorbet-day').glow).toBe('page');
     for (const id of ['e-ink', 'marker-day', 'marker-night', 'pop-day'] as const) expect(themeKit(id).glow).toBe('none');
+  });
+
+  it('draws groups as cards only under Graphite, with the mock aisle card values', () => {
+    for (const id of THEME_IDS) expect(themeKit(id).groups).toBe(id === 'graphite' ? 'cards' : 'list');
+    expect(GRAPHITE_GROUP).toMatchObject({ radius: 24, gapTop: 12, head: { top: 14, x: 16, bottom: 6, icon: 16 }, row: { x: 16, minHeight: 54, gap: 13 }, divider: { left: 53, right: 14 }, tick: 26 });
+    // The ring, top light and drop together are the rest shadow, split over the card's slices.
+    expect(GRAPHITE_SHADOWS.rest).toBe(`${GRAPHITE_GROUP.topLight}, inset 0 0 0 1px ${GRAPHITE_GROUP.ring}, ${GRAPHITE_GROUP.drop}`);
   });
 
   it('has a kit for every theme', () => {

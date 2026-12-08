@@ -75,6 +75,7 @@ import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { GroceryItemCard, GroceryItemCardStandalone } from './grocery-item-card';
 import { ListGroup } from '@/components/ui/list-item';
+import { GroupCard, useGroupCards } from '@/components/ui/group-card';
 import { GroceryItemModal } from './grocery-item-modal';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -254,6 +255,7 @@ export default function GroceriesPage() {
   const [aisleOrder, setAisleOrder] = useState<string[]>(AISLE_ORDER as string[]);
   const wide = useWideLayout();
   const twoAisleColumns = useMediaQuery('(min-width: 1280px)');
+  const aisleCards = useGroupCards();
   const [collapsedAisles, setCollapsedAisles] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   // The Groceries helper lives in More, with its count (no badge in the head).
@@ -1497,16 +1499,18 @@ export default function GroceriesPage() {
                 return (
                   <SortableAisleGroup key={aisle} id={aisle} disabled={selectMode}>
                     {({ attributes, listeners, disabled }) => (
-                    <div className="space-y-1.5">
+                    <AisleFrame cards={aisleCards}>
                       {/* Aisle header (Hearth §6 "Group header" row: chevron /
                           micro label + count / tabular aggregate) — sits directly
                           above the ListGroup, not wrapping it (H4: the card below
                           owns the only border in this view). */}
                       <div
+                        data-slot={aisleCards ? 'group-card-head' : undefined}
                         className={cn(
-                          'flex items-center gap-2 px-1 py-1',
-                          // Columns can't hold a sticky header; each aisle is short there anyway.
-                          !aisleColumns && ['sticky z-20 bg-background/90 backdrop-blur-sm', aisleStickyTop]
+                          'flex items-center',
+                          !aisleCards && 'gap-2 px-1 py-1',
+                          // Columns can't hold a sticky header; each aisle is short there anyway. An aisle card keeps its head inside.
+                          !aisleColumns && !aisleCards && ['sticky z-20 bg-background/90 backdrop-blur-sm', aisleStickyTop]
                         )}
                       >
                         {/* The grip shows on wide screens; on a phone, aisle
@@ -1526,16 +1530,17 @@ export default function GroceriesPage() {
                         )}
                         <button
                           onClick={() => toggleAisle(aisle)}
-                          className="flex flex-1 items-center gap-2 text-left min-w-0 py-1"
+                          aria-expanded={!collapsed}
+                          className={cn('flex flex-1 items-center text-left min-w-0 py-1', aisleCards ? 'gap-[inherit]' : 'gap-2')}
                         >
-                          <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground flex-shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${collapsed ? '-rotate-90' : ''}`} />
+                          {!aisleCards && <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground flex-shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${collapsed ? '-rotate-90' : ''}`} />}
                           <GroceryGlyph emoji={am.icon} size={16} />
                           {/* H2: group headers stay neutral; "all done"
                               reads from the ratio (5/5), not a tint. */}
-                          <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] flex-shrink-0 text-muted-foreground">
+                          <span className={cn('text-[10.5px] font-semibold uppercase tracking-[0.1em] flex-shrink-0', aisleCards ? 'text-foreground/80' : 'text-muted-foreground')}>
                             {am.label}
                           </span>
-                          <span className="text-xs text-muted-foreground/70 tabular-nums flex-shrink-0">{aisleItems.length}</span>
+                          {!aisleCards && <span className="text-xs text-muted-foreground/70 tabular-nums flex-shrink-0">{aisleItems.length}</span>}
                         </button>
                         <div className="ml-auto flex items-center gap-2 flex-shrink-0">
                           {(aisleBuyable > 0 || aisleSubtotal > 0) && (
@@ -1555,11 +1560,17 @@ export default function GroceriesPage() {
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           )}
+                          {aisleCards && <span className="text-xs text-muted-foreground tabular-nums">{aisleItems.length}</span>}
+                          {aisleCards && (
+                            <button type="button" onClick={() => toggleAisle(aisle)} aria-label={collapsed ? `Open ${am.label}` : `Fold ${am.label}`} className="grid place-items-center text-muted-foreground">
+                              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${collapsed ? '-rotate-90' : ''}`} />
+                            </button>
+                          )}
                         </div>
                       </div>
 
                       {!collapsed && (
-                        <div className="space-y-2">
+                        <div className={aisleCards ? undefined : 'space-y-2'}>
                           {sortedItems.length > 0 ? (
                             <ListGroup>
                               <SortableContext items={sortedItems.map((i) => i.id)} strategy={verticalListSortingStrategy}>
@@ -1568,7 +1579,7 @@ export default function GroceriesPage() {
                                   {/* "In the cupboard" divider: the have-it rows sit below it,
                                       so what is still to buy ends at a visible line. */}
                                   {item.status === 'have' && sortedItems[idx - 1]?.status !== 'have' && (
-                                    <div className="flex items-center gap-1.5 bg-muted px-3 pb-1.5 pt-2">
+                                    <div data-tier="" className="flex items-center gap-1.5 bg-muted px-3 pb-1.5 pt-2">
                                       <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">In the cupboard</span>
                                       <span className="text-xs tabular-nums text-muted-foreground/70">{sortedItems.length - idx}</span>
                                     </div>
@@ -1604,10 +1615,11 @@ export default function GroceriesPage() {
                               </SortableContext>
                             </ListGroup>
                           ) : (
-                            <p className="px-1 py-1 text-sm text-muted-foreground">No items yet. Add one below.</p>
+                            <p className={cn('py-1 text-sm text-muted-foreground', aisleCards ? 'px-4' : 'px-1')}>No items yet. Add one below.</p>
                           )}
                           {!selectMode && !hideNonNeeded && !searching && (
                             <GroceryQuickAdd
+                              inCard={aisleCards ? am.label : undefined}
                               items={items}
                               library={library}
                               onAdd={(name) => quickAdd(aisle, name)}
@@ -1622,7 +1634,7 @@ export default function GroceriesPage() {
                           )}
                         </div>
                       )}
-                    </div>
+                    </AisleFrame>
                     )}
                   </SortableAisleGroup>
                 );
@@ -1949,9 +1961,17 @@ interface GroceryQuickAddProps {
   onNeedAgain: (item: GroceryItem) => void;
   onAddLibrary: (entry: LibraryOverride) => Promise<void>;
   onOpenModal: () => void;
+  /** Inside an aisle card: the aisle's name, for "Add to <aisle>". */
+  inCard?: string;
 }
 
-function GroceryQuickAdd({ items, library, onAdd, onNeedAgain, onAddLibrary, onOpenModal }: GroceryQuickAddProps) {
+/** An aisle: one card with its head inside under a `groups: 'cards'` kit, else a head above its list. */
+function AisleFrame({ cards, children }: { cards: boolean; children: React.ReactNode }) {
+  if (cards) return <GroupCard sectionId="groceries">{children}</GroupCard>;
+  return <div className="space-y-1.5">{children}</div>;
+}
+
+function GroceryQuickAdd({ items, library, onAdd, onNeedAgain, onAddLibrary, onOpenModal, inCard }: GroceryQuickAddProps) {
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const matches = useMemo(() => groceryQuickAddMatches(items, library, name), [items, library, name]);
@@ -1971,15 +1991,27 @@ function GroceryQuickAdd({ items, library, onAdd, onNeedAgain, onAddLibrary, onO
   };
 
   return (
-    <div>
-      <div className="flex min-h-[44px] items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-1.5 focus-within:border-ring transition-colors">
-        <Plus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+    <div data-slot={inCard ? 'group-card-add' : undefined}>
+      <div
+        className={cn(
+          'flex items-center transition-colors',
+          inCard
+            ? 'min-h-[54px] gap-[13px] px-4 focus-within:bg-muted/30'
+            : 'min-h-[44px] gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-1.5 focus-within:border-ring'
+        )}
+      >
+        {/* Aisle card (mock .gplus): the plus in the accent, in the tick's place. */}
+        {inCard ? (
+          <span className="grid h-[26px] w-[26px] flex-shrink-0 place-items-center text-primary"><Plus className="h-4 w-4" /></span>
+        ) : (
+          <Plus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+        )}
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
-          placeholder="Quick add…"
+          placeholder={inCard ? `Add to ${inCard.toLowerCase()}` : 'Quick add…'}
           disabled={saving}
           className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder-muted-foreground focus:outline-none"
         />

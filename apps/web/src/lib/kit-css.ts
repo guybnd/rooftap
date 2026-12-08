@@ -2,7 +2,7 @@
 // per theme whose kit has them, so a new theme's raised faces, lit ground and
 // type need no CSS of their own. The phone draws the same values through
 // ui Card (`face`), ui KitGround (`ground`) and theme-vars (`type`).
-import { GRAPHITE_GLOW, GRAPHITE_HEAD, groundLightCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
+import { GRAPHITE_GLOW, GRAPHITE_GROUP, GRAPHITE_HEAD, groundLightCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
 import { POP_CARD } from "./pop-css";
 
 /** Headings and the big number: the theme's face, or Geist 600 under a 'sans' kit. */
@@ -57,6 +57,17 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
       rules.push(`${theme} body{background-image:${layers};background-repeat:no-repeat}`);
     }
     if (kit.glow === "edge") rules.push(...edgeRules(theme));
+    // Groups as cards (components/ui/group-card.tsx): the mock's .gcard, its head inside, inset hairlines between rows.
+    if (kit.groups === "cards") {
+      const G = GRAPHITE_GROUP;
+      const card = `${theme} [data-slot="group-card"]`;
+      rules.push(`${card}{border-radius:${G.radius}px;background-color:var(--card);${kit.face ? `background-image:${kit.face};` : ""}box-shadow:${G.topLight}, inset 0 0 0 1px ${G.ring}, ${G.drop};padding:2px 0 4px}`);
+      rules.push(`${card} [data-slot="group-card-head"]{padding:${G.head.top}px ${G.head.x}px ${G.head.bottom}px;gap:${G.head.gap}px}`);
+      rules.push(`${card} [data-slot="list-group"]{border:0;border-radius:0;background:transparent;box-shadow:none}`);
+      rules.push(`${card} [data-slot="list-group"]>*{border-top-width:0;border-bottom-width:0}`);
+      rules.push(`${card} [data-slot="list-group"]>*+*,${card} [data-slot="group-card-add"]{position:relative}`);
+      rules.push(`${card} [data-slot="list-group"]>*+*:not([data-tier]):not([data-tier]+*)::before,${card} [data-slot="list-group"]+[data-slot="group-card-add"]::before{content:"";position:absolute;left:${G.divider.left}px;right:${G.divider.right}px;top:0;height:1px;background:${G.divider.color}}`);
+    }
     // A face with no photo under soft stickers: the person's colour, dark initial (mock .ini).
     if (kit.sticker === "soft") {
       const a = GRAPHITE_HEAD.avatar;

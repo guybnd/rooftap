@@ -66,12 +66,18 @@ export interface ThemeKit {
    * 'plain' = the Hearth head.
    */
   head: 'pop' | 'number' | 'plain';
+  /**
+   * How a list's groups are drawn. 'list' = a heading above each group's
+   * frame. 'cards' = Graphite: each group is one raised card with its head
+   * inside and its add row at the bottom (GRAPHITE_GROUP).
+   */
+  groups: 'list' | 'cards';
 }
 
-const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain' };
+const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
-const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop' };
+const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list' };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
   press: GRAPHITE_VARIANTS.press === 'tilt' ? 'lean' : 'plain',
@@ -82,6 +88,7 @@ const GRAPHITE: ThemeKit = {
   ground: { fill: GRAPHITE_FILLS.ground, light: GRAPHITE_GROUND_LIGHT },
   type: 'sans',
   head: GRAPHITE_VARIANTS.hero === 'number' ? 'number' : 'plain',
+  groups: 'cards',
 };
 
 /** The kit a theme wears. */
