@@ -311,3 +311,4 @@ export * from './glow-blend';
 export * from './auth/account';
 export * from './data/household-invites';
 export * from './pop-header';
+export * from './pop-grow';

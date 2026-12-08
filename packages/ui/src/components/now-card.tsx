@@ -23,6 +23,7 @@
 // tapping its top shows the body inside the card, tapping again folds it,
 // and turning the page folds it too. `progress` gives such a card its own
 // segmented meter under the meta line (H3: the meter sits with its list).
+import { notePopGrowSource } from '../primitives/pop-grow-source';
 import * as React from 'react';
 import { Pressable, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
@@ -154,6 +155,17 @@ export function NowCardFrame({
   const ownPress = usePopPress();
   const press = deck?.press ?? ownPress;
   const { sink, pulled } = press;
+  // Pop, round 2 "open": a sheet the card opens grows out of the card (BottomSheet's grow mode).
+  const pressOpen = React.useMemo(
+    () =>
+      onPress && !opensInPlace
+        ? () => {
+            notePopGrowSource(press.grow?.() ?? null);
+            onPress();
+          }
+        : onPress,
+    [onPress, opensInPlace, press]
+  );
   const tap = React.useMemo(
     () =>
       Gesture.Tap()
@@ -168,9 +180,9 @@ export function NowCardFrame({
           'worklet';
           if (sinks) popPressEnd(sink, pulled, success);
           else runOnJS(setPressing)(false);
-          if (success && onPress) runOnJS(onPress)();
+          if (success && pressOpen) runOnJS(pressOpen)();
         }),
-    [onPress, sinks, sink, pulled]
+    [onPress, pressOpen, sinks, sink, pulled]
   );
   const topGesture = headGesture ? Gesture.Race(headGesture, tap) : tap;
   const head = (
@@ -215,6 +227,13 @@ export function NowCardFrame({
     </View>
   );
   const cardStyle = [{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, strip ? STRIP_CLIP : null];
+  // Round 2 "open": the sheet's fading copy of the card is its head alone, drawn plain. The whole inside
+  // holds the card's gestures and reports its height to the stack, which a second mount in the sheet broke.
+  const growCopy = (
+    <View className="gap-3" pointerEvents="none">
+      {head}
+    </View>
+  );
   const inside = (
       <sketch.Group>
         {/* Graphite: the item's hue lights the card's corner and breathes (core GRAPHITE_GLOW). */}
@@ -251,6 +270,7 @@ export function NowCardFrame({
         style={[cardStyle, deck.fill ? DECK_FACE_FILL : DECK_FACE]}
         travel={deck.travel}
         press={press}
+        growClone={growCopy}
         pointerEvents={deck.live === false ? 'none' : 'auto'}
       >
         <Animated.View
@@ -265,7 +285,7 @@ export function NowCardFrame({
   }
   if (sinks) {
     return (
-      <PopSinkBox wrapperClassName={className} className={CARD} style={cardStyle} press={press}>
+      <PopSinkBox wrapperClassName={className} className={CARD} style={cardStyle} press={press} growClone={growCopy}>
         {inside}
       </PopSinkBox>
     );

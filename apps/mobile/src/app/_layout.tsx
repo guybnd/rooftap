@@ -22,6 +22,7 @@ import {
   BricolageGrotesque_800ExtraBold,
 } from '@expo-google-fonts/bricolage-grotesque';
 import { Fraunces_700Bold } from '@expo-google-fonts/fraunces';
+import { useLayoutEffect } from 'react';
 import { Fredoka_700Bold } from '@expo-google-fonts/fredoka';
 import { ArchivoBlack_400Regular } from '@expo-google-fonts/archivo-black/400Regular';
 import { ShantellSans_700Bold } from '@expo-google-fonts/shantell-sans/700Bold';
@@ -35,7 +36,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { DialogHost, PopLiftHost, ToastHost } from '@homeup/ui';
+import { clearPopGrowSource, DialogHost, PopLiftHost, PopStage, ToastHost } from '@homeup/ui';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { CaptureProvider } from '@/components/capture/capture-context';
 import { CaptureSheet } from '@/components/capture/capture-sheet';
@@ -94,6 +95,14 @@ function ModuleRouteGuard() {
 // SectionTabBar).
 function useShowTabBar(): boolean {
   return !PRE_AUTH_ROUTES.includes(usePathname());
+}
+
+// Pop round 2 "open": a row tap that went to another page noted its sticker for a sheet; a sheet opened on
+// the new page must not grow out of it.
+function PopGrowNoteReset() {
+  const path = usePathname();
+  useLayoutEffect(() => clearPopGrowSource(), [path]);
+  return null;
 }
 
 function RouteTabBar() {
@@ -188,10 +197,14 @@ function AppShell() {
                 <DataErrorBanner />
                 {/* Section roots live one level down in the (tabs) group
                     (src/app/(tabs)/_layout.tsx); detail screens push here. */}
-                <Stack screenOptions={{ headerShown: false }} />
-                <RouteTabBar />
+                {/* Pop: the pages and the tab bar shrink a little behind a sheet that grows out of a sticker (round 2 "open"). */}
+                <PopStage>
+                  <Stack screenOptions={{ headerShown: false }} />
+                  <RouteTabBar />
+                </PopStage>
                 {/* The path a crash report names, as a pattern (lib/crash-reports.ts). */}
                 <CrashPathTracker />
+                <PopGrowNoteReset />
                 <RouteCookHeads />
                 <CaptureSheet />
                 {/* The pop-up chat that grows out of the + (features/assistant/chat-popup.tsx). */}

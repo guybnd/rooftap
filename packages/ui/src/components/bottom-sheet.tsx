@@ -48,7 +48,7 @@
 // frame instead, and the wrappers shrink so an over-tall body scrolls in a
 // BottomSheetScrollView rather than overflowing the cap.
 import * as React from 'react';
-import { Keyboard, Modal, Pressable, useWindowDimensions, View, type ViewProps } from 'react-native';
+import { Keyboard, Modal, Pressable, processColor, useWindowDimensions, View, type ViewProps } from 'react-native';
 import {
   Gesture,
   GestureDetector,
@@ -59,11 +59,13 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
+  interpolateColor,
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -75,7 +77,28 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
 import { PopFlyHost } from './pop-lift';
 import { PopSweepContext } from './arrive';
-import { POP_INK, POP_SLAP, VAPOR } from '@homeup/core';
+import { POP_GROW, POP_INK, POP_SLAP, VAPOR, popGrowDrag, popGrowFrame, popGrowFromRadius, popGrowGhost, popGrowRelease, popGrowSpan, springPhysics, type PopGrowShape } from '@homeup/core';
+import { takePopGrowSource, type PopGrowSource } from '../primitives/pop-grow-source';
+import { PopGrowContext, type PopGrowState } from './pop-grow';
+import { popStageScale } from '../primitives/pop-stage';
+
+const GROW_OPEN_PHYSICS = springPhysics(POP_GROW.spring);
+const GROW_CLOSE_PHYSICS = springPhysics({ response: POP_GROW.spring.response, damping: Math.max(POP_GROW.spring.damping, POP_GROW.closeDamping) });
+// The mock's spring stops once it is within 0.0008 of its end and slower than 0.02 a second (10-engine.js).
+// Reanimated's default stop is far tighter, so the shrink's last, unseen part held the sheet's box over the
+// card for half a second on the phone. As a share of the spring's starting energy (stiffness about 300 for
+// the mock's response) that is about 1e-6.
+const MOCK_SPRING_END = 1e-6;
+const GROW_OPEN = { ...GROW_OPEN_PHYSICS, energyThreshold: MOCK_SPRING_END };
+const GROW_CLOSE = { ...GROW_CLOSE_PHYSICS, energyThreshold: MOCK_SPRING_END };
+/** Two frames: a sticker and the box that stands in for it swap with this much overlap, so neither leaves a gap. */
+const GROW_SWAP_MS = 34;
+/** The closing box starts to fade off its sticker this close to it (pt). */
+const GROW_LANDED_PX = 24;
+/** How long the closing box takes to fade off the sticker it landed on (ms). */
+const GROW_FADE_MS = 120;
+/** A Pop sheet's top corners (rounded-t-2xl at the phone's 14 px rem). */
+const POP_SHEET_RADIUS = 14;
 
 // HOUP-247: shares the live inner-scroll offset (and the scroller's own
 // native gesture) between `BottomSheet`'s whole-surface dismiss pan and
@@ -170,6 +193,19 @@ const OFFSCREEN_FALLBACK = 600;
  * ran all of that on every render of its owner, including on every tab
  * switch for the tab bar's own two.
  */
+/**
+ * A sticker's fill as `rgba(...)`, which the UI thread's colour blend can read. A fill in another form
+ * (a theme's oklch or hsl string) made the blend throw on every frame, and the grown sheet never drew
+ * (the NOW card's sheet on the phone, PR 867). Null for no fill or one React Native cannot read.
+ */
+function growFill(color: string | null): string | null {
+  if (!color) return null;
+  const n = processColor(color);
+  if (typeof n !== 'number') return null;
+  const a = ((n >>> 24) & 255) / 255;
+  return `rgba(${(n >>> 16) & 255}, ${(n >>> 8) & 255}, ${n & 255}, ${a})`;
+}
+
 export function BottomSheet(props: BottomSheetProps) {
   const gate = React.useContext(SheetPresenceContext);
   const [present, setPresent] = React.useState(props.open);
@@ -292,7 +328,12 @@ function SheetBody({
   // window: the window stays, with the sheet gone, until it has landed.
   const flying = React.useRef(false);
   const gone = React.useRef(false);
+  // The latest `open`, for a hide that arrives from the UI thread after the sheet was opened again.
+  const openNow = React.useRef(open);
+  openNow.current = open;
   const hide = React.useCallback(() => {
+    // Opened again while its close ran out: a late hide would take the sheet away with `open` still true.
+    if (openNow.current) return;
     if (flying.current) {
       gone.current = true;
       return;
@@ -310,9 +351,41 @@ function SheetBody({
     },
     [hide]
   );
+  const fireTick = React.useCallback(() => tick(), []);
+
+  // Pop, round 2 "open" (picked A): a sheet a sticker's tap opened grows out of that sticker instead of
+  // sliding up, and a drag down shrinks it back into it (core pop-grow.ts, the mock's numbers). The sheet
+  // keeps its own layout: its visible box is a scale and a shift of it, clipped to the grow's height.
+  const growSource = React.useRef<PopGrowSource | null>(null);
+  /** The source's fill, for the UI thread (the source itself holds a React node and a function, which worklets cannot copy). */
+  const growColor = useSharedValue<string | null>(null);
+  const [growClone, setGrowClone] = React.useState<React.ReactNode>(null);
+  /** 1 while the sheet is grown out of a sticker (from the first frame of the open to the end of the close). */
+  const growOn = useSharedValue(0);
+  // JS's own copy of the grow's state. On Reanimated 4 a JS write to a shared value is scheduled onto the
+  // UI thread, so reading it back on JS (the open effect, onLayout) can return the old value: the first
+  // layout then never started the grow and the sheet slid up as usual (phone frames, PR 867).
+  const growJS = React.useRef({ on: false, shaped: false, resting: false });
+  const setGrowResting = React.useCallback((resting: boolean) => {
+    growJS.current.resting = resting;
+  }, []);
+  /** 1 while the grow moves (opening, a drag, closing); 0 while it rests open, where the sheet is drawn as usual. */
+  const growActive = useSharedValue(0);
+  const growShape = useSharedValue<PopGrowShape | null>(null);
+  const growP = useSharedValue(1);
+  const growP0 = useSharedValue(1);
+  const growV0 = useSharedValue(0);
+  /** 1 while the box shrinks back into its sticker. */
+  const growClosing = useSharedValue(0);
+  /** The box's own fade as it lands on its sticker at the end of a close (1 = drawn). */
+  const growFade = useSharedValue(1);
   // The sheet goes away under the sticker as it comes off the field: set going as the sticker is
   // first drawn, on the UI thread's clock (the owner's own close can be a long way behind a busy JS thread).
+  // Set once a sticker lifted off this sheet's field (the slap): the sheet is gone already, so its close
+  // never shrinks it back into what it grew out of.
+  const flyLifted = React.useRef(false);
   const onFlyLift = React.useCallback(() => {
+    flyLifted.current = true;
     // The keyboard goes once the sticker is down. Left to the owner's close it stayed up for seconds
     // over the page; put away as the sticker lifts, it resized this window under the flight and
     // the phone drew almost none of it.
@@ -320,10 +393,115 @@ function SheetBody({
     // A whole window down: with the keyboard up the sheet floats above it and is capped shorter,
     // so its own height was not far enough and it stayed in view until the owner closed it.
     const offscreen = offscreenFallback;
+    if (growJS.current.on) {
+      // Grown out of the +: from here it is a plain sheet leaving (its look at rest is the same), with the
+      // plain scrim taking over from the grow's and the page behind easing back to its full size.
+      scrimOpacity.value = 1;
+      growOn.value = 0;
+      growActive.value = 0;
+      popStageScale.value = withDelay(POP_SLAP.field.liftMs, withTiming(1, { duration: MOTION_EXIT_MS, easing: EASE_IN }));
+    }
     translateY.value = withDelay(POP_SLAP.field.liftMs, withTiming(offscreen, { duration: MOTION_EXIT_MS, easing: EASE_IN }));
     scrimOpacity.value = withDelay(POP_SLAP.field.liftMs, withTiming(0, { duration: MOTION_FAST_MS, easing: EASE_IN }));
-  }, [offscreenFallback, translateY, scrimOpacity]);
-  const fireTick = React.useCallback(() => tick(), []);
+  }, [offscreenFallback, translateY, scrimOpacity, growOn, growActive]);
+  /** Round 2 "roof": grown out of the roof + button; its copy flies into the head's badge. */
+  const growFab = useSharedValue(0);
+  const sheetBox = React.useRef<View | null>(null);
+  const badge = React.useRef<View | null>(null);
+  /** Where the badge rests in the sheet (its layout, not its transforms). */
+  const badgeAt = useSharedValue<{ x: number; y: number; width: number; height: number } | null>(null);
+  const measureBadge = React.useCallback(() => {
+    const b = badge.current;
+    const box = sheetBox.current;
+    if (!b || !box) return;
+    b.measureLayout(box, (x, y, width, height) => {
+      badgeAt.value = { x, y, width, height };
+    });
+  }, [badgeAt]);
+  const growState = React.useMemo<PopGrowState>(
+    () => ({ p: growP, active: growActive, fab: growFab, badge, onBadgeLayout: measureBadge }),
+    [growP, growActive, growFab, measureBadge]
+  );
+  const windowH = frame.height || windowHeight;
+  const sheetFill = material.pop ? (material.scheme === 'dark' ? VAPOR.ground : popPage.tints.ground) : material.glassBg;
+  const startGrow = React.useCallback(
+    (to: { x: number; y: number; width: number; height: number }) => {
+      const src = growSource.current;
+      if (!src) return;
+      growJS.current.shaped = true;
+      growJS.current.resting = false;
+      growShape.value = {
+        from: src.rect,
+        fromRadius: popGrowFromRadius(src.fab, src.rect.width, src.radius),
+        to,
+        toRadiusTop: POP_SHEET_RADIUS,
+        toRadiusBottom: 0,
+        border: 0,
+        fab: src.fab,
+      };
+      // Hidden a frame after the box's first frame: hidden at once, the card under it showed through for a
+      // frame before the box was drawn (phone frames, PR 867).
+      if (src.shown) src.shown.value = withDelay(GROW_SWAP_MS, withTiming(0, { duration: 0 }));
+      else src.hide(true);
+      growFab.value = src.fab ? 1 : 0;
+      measureBadge();
+      growActive.value = 1;
+      growP.value = 0;
+      growClosing.value = 0;
+      growFade.value = 1;
+      growP.value = withSpring(1, GROW_OPEN, (finished) => {
+        if (!finished) return;
+        growActive.value = 0;
+        runOnJS(setGrowResting)(true);
+      });
+    },
+    [growShape, growP, growActive, growClosing, growFade, growFab, measureBadge, setGrowResting]
+  );
+  const endGrow = React.useCallback(() => {
+    growJS.current = { on: false, shaped: false, resting: false };
+    growSource.current?.hide(false);
+    growSource.current = null;
+    setGrowClone(null);
+  }, []);
+  // Taken away while grown (its owner went, a row finished by sync): the page behind and the sticker are
+  // put back, or the whole app stayed scaled down and the sticker stayed hidden.
+  React.useEffect(
+    () => () => {
+      if (!growJS.current.on) return;
+      popStageScale.value = 1;
+      growSource.current?.hide(false);
+    },
+    []
+  );
+  // Closing from a row or a card: the sticker is shown again under the box as the close starts (the box
+  // covers it all the way in), and once the box is within 24 pt of it the box fades out over it (closer, it held its empty body over the card for 220 to 340 ms: pr867o). The
+  // mock's box carries the whole card, so it looks like the card; ours carries only the head, and held an
+  // empty body over the card until the spring stopped (phone frames pr867k, pr867n). Hiding the box at once
+  // instead let the card stack under the card show for a frame when the sticker came back late (pr867l).
+  useAnimatedReaction(
+    () => {
+      const shape = growOn.value && growActive.value && growClosing.value && !growFab.value ? growShape.value : null;
+      if (!shape) return -1;
+      const span = Math.max(
+        Math.abs(shape.to.x - shape.from.x),
+        Math.abs(shape.to.y - shape.from.y),
+        Math.abs(shape.to.width - shape.from.width),
+        Math.abs(shape.to.height - shape.from.height)
+      );
+      return Math.abs(growP.value) * span;
+    },
+    (off) => {
+      if (off < 0 || growFade.value < 1) return;
+      if (off < GROW_LANDED_PX) growFade.value = withTiming(0, { duration: GROW_FADE_MS, easing: Easing.linear });
+    }
+  );
+  // The page behind follows the grow.
+  useAnimatedReaction(
+    () => (growOn.value && growShape.value ? popGrowFrame(growShape.value, growP.value).stageScale : 1),
+    (scale, was) => {
+      if (scale !== was) popStageScale.value = scale;
+    }
+  );
 
   // The open slide starts once the sheet has been laid out in its window:
   // started in the effect, most of its travel ran before the Modal's first
@@ -338,7 +516,66 @@ function SheetBody({
   React.useEffect(() => {
     if (open) {
       gone.current = false;
+      flyLifted.current = false;
       setVisible(true);
+      // Pop: a sticker was tapped just now: the sheet grows out of it once it is laid out.
+      const src = material.pop && !growJS.current.on ? takePopGrowSource() : null;
+      if (src) {
+        growSource.current = src;
+        growJS.current = { on: true, shaped: false, resting: false };
+        growColor.value = growFill(src.color);
+        setGrowClone(src.clone);
+        growShape.value = null;
+        growOn.value = 1;
+        growFade.value = 1;
+        growActive.value = 1;
+        growP.value = 0;
+        translateY.value = 0;
+        scrimOpacity.value = 0;
+        slideInPending.current = false;
+        // The sheet's first onLayout did not always come on the phone (a reopened Modal whose box is the
+        // same as last time sends none), and the sheet then waited unseen. So it is also measured, frame by
+        // frame, until it has a size; whichever comes first starts the grow.
+        let tries = 0;
+        const poll = () => {
+          const g = growJS.current;
+          if (!g.on || g.shaped || growSource.current !== src) return;
+          sheetBox.current?.measureInWindow((x, y, width, height) => {
+            const now = growJS.current;
+            if (!now.on || now.shaped || growSource.current !== src) return;
+            if (height > 0) {
+              // The sheet rests on the window's foot. Its measured top can still carry the slide's
+              // translate from an earlier close (it came out below the screen on the phone), so the top is
+              // taken from its height, which no translate changes.
+              const top = Math.max(0, windowH - height);
+              startGrow({ x: 0, y: top, width, height });
+            }
+          });
+          // It stops itself once the grow started, the sheet closed or another source took over.
+          if (++tries < 90) requestAnimationFrame(poll);
+          else if (growJS.current.on && !growJS.current.shaped && growSource.current === src) {
+            // Never got a size: no grow, the sheet slides up as usual instead of waiting unseen.
+            growOn.value = 0;
+            popStageScale.value = 1;
+            endGrow();
+            translateY.value = offscreenFallback;
+            slideIn();
+          }
+        };
+        requestAnimationFrame(poll);
+        return;
+      }
+      if (growJS.current.on) {
+        // Reopened while it shrank back: it grows again from where it is.
+        growClosing.value = 0;
+        growFade.value = 1;
+        growP.value = withSpring(1, GROW_OPEN, (finished) => {
+          if (!finished) return;
+          growActive.value = 0;
+          runOnJS(setGrowResting)(true);
+        });
+        return;
+      }
       // Reopened while closing: it is laid out already.
       if (sheetHeight.value > 0) {
         slideIn();
@@ -350,16 +587,52 @@ function SheetBody({
         if (slideInPending.current) slideIn();
       }, MOTION_SLOW_MS);
       return () => clearTimeout(fallback);
+    } else if (growJS.current.on && growJS.current.shaped && !flyLifted.current) {
+      // It shrinks back into the sticker, with the speed of the flick that closed it.
+      slideInPending.current = false;
+      growJS.current.resting = false;
+      const sourceShown = growSource.current?.shown;
+      const v0 = growV0.value;
+      growV0.value = 0;
+      if (sourceShown && !growSource.current?.fab) sourceShown.value = 1;
+      growClosing.value = 1;
+      growActive.value = 1;
+      growP.value = withSpring(0, { ...GROW_CLOSE, velocity: v0 }, (finished) => {
+        if (!finished) return;
+        growClosing.value = 0;
+        // Off the screen before it is drawn as the plain sheet again: the Modal goes a frame or more later,
+        // and the sheet at rest flashed back up in between (phone frames, PR 867).
+        translateY.value = windowH;
+        // The sticker shows first and the box over it goes a frame later: in the same frame, the card stack
+        // under the card showed through for one frame on the phone.
+        if (sourceShown) sourceShown.value = 1;
+        growOn.value = withDelay(GROW_SWAP_MS, withTiming(0, { duration: 0 }));
+        growActive.value = withDelay(GROW_SWAP_MS, withTiming(0, { duration: 0 }));
+        popStageScale.value = 1;
+        runOnJS(endGrow)();
+        runOnJS(hide)();
+      });
     } else {
       slideInPending.current = false;
       // After a slap the sheet is already a whole window down: never bring it back up to slide it away again.
       const offscreen = Math.max(sheetHeight.value || offscreenFallback, translateY.value);
+      if (growJS.current.on) {
+        // Closed before it was laid out, or after a slap took it away: nothing to shrink back. Off the
+        // screen first, so dropping the grow does not draw the sheet at rest for a frame.
+        if (!flyLifted.current) translateY.value = offscreen;
+        growOn.value = 0;
+        growActive.value = 0;
+        popStageScale.value = 1;
+        endGrow();
+      }
       translateY.value = withTiming(offscreen, { duration: MOTION_EXIT_MS, easing: EASE_IN }, (finished) => {
         if (finished) runOnJS(hide)();
       });
       scrimOpacity.value = withTiming(0, { duration: MOTION_FAST_MS, easing: EASE_IN });
     }
-  }, [open, translateY, scrimOpacity, sheetHeight, hide, offscreenFallback, slideIn]);
+    // material.pop is read once as the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, translateY, scrimOpacity, sheetHeight, hide, offscreenFallback, slideIn, growOn, growP, growShape, growV0, endGrow, setGrowResting]);
 
   const panGesture = Gesture.Pan()
     // HOUP-275: publishes this gesture through `dismissGestureRef` so a
@@ -377,6 +650,8 @@ function SheetBody({
     .simultaneousWithExternalGesture(nativeGesture)
     .onStart(() => {
       'worklet';
+      growP0.value = growP.value;
+      if (growOn.value && growShape.value) growActive.value = 1;
       crossedDismiss.value = false;
       dragBaseline.value = 0;
       wasGated.value = true;
@@ -396,6 +671,12 @@ function SheetBody({
         wasGated.value = false;
       }
       const displacement = event.translationY - dragBaseline.value;
+      const shape = growOn.value && growActive.value ? growShape.value : null;
+      if (shape) {
+        // A grown sheet shrinks back toward its sticker under the finger (a drag up stretches it a little).
+        growP.value = popGrowDrag(growP0.value, displacement, popGrowSpan(shape.from, shape.to));
+        return;
+      }
       if (displacement <= 0) return;
       translateY.value = displacement;
       const past = sheetHeight.value > 0 && displacement > sheetHeight.value * DISMISS_FRACTION;
@@ -409,7 +690,29 @@ function SheetBody({
       if (scrollOffset.value > 1) {
         // Released while still scrolled below top — this gesture never moved
         // the sheet; a fast fling here is a scroll fling, not a dismiss.
-        translateY.value = withTiming(0, { duration: MOTION_BASE_MS, easing: SWIFT_OUT });
+        // A grown sheet at rest goes back to being drawn as itself (onStart marked it moving).
+        if (growOn.value && growShape.value) {
+          // A grown sheet goes back to full size (a drag can have shrunk or stretched it before the list took
+          // over), then is drawn as itself again (onStart marked it moving).
+          growP.value = withSpring(1, GROW_OPEN, (finished) => {
+            if (finished) growActive.value = 0;
+          });
+        } else translateY.value = withTiming(0, { duration: MOTION_BASE_MS, easing: SWIFT_OUT });
+        return;
+      }
+      const shape = growOn.value && growActive.value ? growShape.value : null;
+      if (shape) {
+        const let_ = popGrowRelease(growP.value, event.velocityY, popGrowSpan(shape.from, shape.to));
+        if (let_.close) {
+          growV0.value = let_.v0;
+          runOnJS(close)();
+        } else {
+          growClosing.value = 0;
+          growFade.value = 1;
+          growP.value = withSpring(1, { ...GROW_OPEN, velocity: let_.v0 }, (finished) => {
+            if (finished) growActive.value = 0;
+          });
+        }
         return;
       }
       const pastThreshold = sheetHeight.value > 0 && translateY.value > sheetHeight.value * DISMISS_FRACTION;
@@ -444,16 +747,71 @@ function SheetBody({
   // the keyboard closed: the sheet stayed short, its footer clipped and its
   // body unscrollable. At rest the cap is the whole window, a no-op under
   // the caller's own `max-h-*` className on the outer view.
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value - keyboardOffset.value }],
-  }));
+  const sheetStyle = useAnimatedStyle(() => {
+    const shape = growOn.value ? growShape.value : null;
+    if (!growOn.value || (shape && !growActive.value)) {
+      // Keys an earlier grow set are put back to the sheet's own.
+      return {
+        opacity: 1,
+        backgroundColor: sheetFill,
+        borderTopLeftRadius: POP_SHEET_RADIUS,
+        borderTopRightRadius: POP_SHEET_RADIUS,
+        transformOrigin: 'left top',
+        transform: [{ translateX: 0 }, { translateY: translateY.value - keyboardOffset.value }, { scale: 1 }],
+      };
+    }
+    // Waiting for its first layout: drawn, but not seen, and with no transform left from a slide, so its
+    // measured box is its box at rest.
+    if (!shape) return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+    const f = popGrowFrame(shape, growP.value);
+    const s = f.insideScale;
+    // The sheet is laid out on the window's foot, clipped to this height: its top is there.
+    const clipped = f.height / s;
+    const top = windowH - clipped;
+    return {
+      opacity: f.boxOpacity * growFade.value,
+      backgroundColor: growColor.value ? interpolateColor(f.sourceColour, [0, 1], [sheetFill, growColor.value]) : sheetFill,
+      borderTopLeftRadius: f.radiusTop / s,
+      borderTopRightRadius: f.radiusTop / s,
+      transformOrigin: 'left top',
+      transform: [{ translateX: f.x }, { translateY: f.y - top - keyboardOffset.value }, { scale: s }],
+    };
+  });
+  const growInsideStyle = useAnimatedStyle(() => {
+    const shape = growOn.value && growActive.value ? growShape.value : null;
+    return { opacity: shape ? popGrowFrame(shape, growP.value).insideOpacity : 1 };
+  });
+  const growCloneStyle = useAnimatedStyle(() => {
+    const shape = growOn.value && growActive.value ? growShape.value : null;
+    if (!shape) return { opacity: 0 };
+    const f = popGrowFrame(shape, growP.value);
+    return { opacity: f.cloneOpacity, transformOrigin: 'left top', transform: [{ scale: f.cloneScale / f.insideScale }] };
+  });
+  // The roof +'s copy, in the window: from the + to the badge as the sheet grows, and back as it closes.
+  const ghostStyle = useAnimatedStyle(() => {
+    const shape = growOn.value && growActive.value && growFab.value ? growShape.value : null;
+    const b = badgeAt.value;
+    if (!shape || !b) return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+    const g = popGrowGhost(shape.from, { x: shape.to.x + b.x, y: shape.to.y + b.y, width: b.width, height: b.height }, growP.value);
+    return { opacity: 1, transformOrigin: 'left top', transform: [{ translateX: g.x }, { translateY: g.y }, { scale: g.scale }] };
+  });
   const keyboardCapStyle = useAnimatedStyle(() => {
+    const shape = growOn.value && growActive.value ? growShape.value : null;
+    if (shape) {
+      // Grown out of a sticker: clipped to the grow's height.
+      const f = popGrowFrame(shape, growP.value);
+      return { maxHeight: Math.min(windowHeight, f.height / f.insideScale) };
+    }
     const offset = keyboardOffset.value;
     if (offset === 0) return { maxHeight: windowHeight };
     const restingCap = !keyboardGrows && restingHeight.value > 0 ? restingHeight.value : windowHeight * MAX_HEIGHT_FRACTION;
     return { maxHeight: Math.min(restingCap, windowHeight - offset - insets.top) };
   });
-  const backdropStyle = useAnimatedStyle(() => ({ opacity: scrimOpacity.value }));
+  const backdropStyle = useAnimatedStyle(() => {
+    // At rest too: the grow set the plain scrim to 0, so a resting grown sheet keeps the grow's scrim.
+    const shape = growOn.value ? growShape.value : null;
+    return { opacity: shape ? popGrowFrame(shape, growP.value).scrim : scrimOpacity.value };
+  });
 
   return (
     <Modal
@@ -479,7 +837,17 @@ function SheetBody({
         />
         <GestureDetector gesture={panGesture}>
           <Animated.View
+            ref={sheetBox as React.MutableRefObject<Animated.View | null>}
             onLayout={(event) => {
+              const { x, y, width, height } = event.nativeEvent.layout;
+              // Grown out of a sticker: the first layout is the sheet at rest, the box it grows to.
+              const g = growJS.current;
+              if (growSource.current && g.on && !g.shaped && height > 0) startGrow({ x, y, width, height });
+              // While the grow moves the sheet is clipped: that layout is not its own.
+              if (g.on && !g.resting) return;
+              // Resting open, the sheet changed size: a drag shrinks it back from its new box.
+              const shape = growShape.value;
+              if (g.on && shape && height > 0) growShape.value = { ...shape, to: { x, y, width, height } };
               sheetHeight.value = event.nativeEvent.layout.height;
               // Its first frame is drawn below the screen; the slide starts from there.
               if (slideInPending.current && event.nativeEvent.layout.height > 0) {
@@ -503,7 +871,7 @@ function SheetBody({
             className={cn('absolute inset-x-0 bottom-0 max-h-[88%] rounded-t-2xl border-t', className)}
             {...props}
           >
-            <Animated.View style={[{ flexShrink: 1 }, keyboardCapStyle]}>
+            <Animated.View style={[{ flexShrink: 1 }, material.pop ? { overflow: 'hidden' } : null, keyboardCapStyle, growInsideStyle]}>
               {showHandle && (
                 <View className={cn('items-center py-3', handleClassName)}>
                   <View
@@ -516,12 +884,38 @@ function SheetBody({
               <View style={{ flexShrink: 1, paddingBottom: insets.bottom }}>
                 {/* A sheet is not one of its page's stickers: nothing in it sweeps or lands with the page. */}
                 <PopSweepContext.Provider value={null}>
-                  <BottomSheetContext.Provider value={bottomSheetContext}>{children}</BottomSheetContext.Provider>
+                  <BottomSheetContext.Provider value={bottomSheetContext}>
+                    <PopGrowContext.Provider value={growState}>{children}</PopGrowContext.Provider>
+                  </BottomSheetContext.Provider>
                 </PopSweepContext.Provider>
               </View>
             </Animated.View>
+            {/* A copy of the tapped sticker, on top of the growing sheet, fading out as it grows (the mock's clone). */}
+            {growClone && !growSource.current?.fab ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  { position: 'absolute', left: 0, top: 0, width: growSource.current?.rect.width, height: growSource.current?.rect.height },
+                  growCloneStyle,
+                ]}
+              >
+                {growClone}
+              </Animated.View>
+            ) : null}
           </Animated.View>
         </GestureDetector>
+        {/* Round 2 "roof": the + button's copy flies into the badge (the mock's ghost), over the sheet. */}
+        {growClone && growSource.current?.fab ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              { position: 'absolute', left: growSource.current.rect.x, top: growSource.current.rect.y, width: growSource.current.rect.width, height: growSource.current.rect.height },
+              ghostStyle,
+            ]}
+          >
+            {growClone}
+          </Animated.View>
+        ) : null}
         {material.pop && <PopFlyHost onBusy={onFly} onLift={onFlyLift} />}
       </GestureHandlerRootView>
     </Modal>

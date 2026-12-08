@@ -14,7 +14,8 @@
 // take the taps meant for the page under the bar.
 import * as React from 'react';
 import { View, type LayoutChangeEvent, type ViewProps } from 'react-native';
-import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnUI, type SharedValue } from 'react-native-reanimated';
+import { popStageScale } from '../primitives/pop-stage';
 import {
   POP_HEADER,
   POP_INK,
@@ -87,6 +88,55 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
     [height, onLayout],
   );
 
+  // The page's real offset, read from where the content sits on screen. Some scrolls send no event (the
+  // keyboard-aware page putting itself back after a field's keyboard, Android clamping the offset when the
+  // content gets shorter), and a stale scrollY drew the bar over the middle of the page. A still anchor at the
+  // content's top is measured: while scroll events come (scrollY exact), it learns where the anchor sits at
+  // offset 0; twice a second, once the page is still, a drift from that is written back into scrollY. A JS timer
+  // starts each check, so the UI thread is not kept awake every frame. No check runs while a sheet that grew
+  // out of a sticker scales the page (the measure then includes that scale).
+  const anchor = useAnimatedRef<View>();
+  const anchorAt = useSharedValue<number | null>(null);
+  const movedAt = useSharedValue(0);
+  const learnedAt = useSharedValue(0);
+  useAnimatedReaction(
+    () => scrollY.value,
+    (y) => {
+      if (!on) return;
+      const now = Date.now();
+      movedAt.value = now;
+      // Learnt while scroll events come, when scrollY is exact (a few times a second is enough).
+      if (now - learnedAt.value < 200 || popStageScale.value !== 1) return;
+      const m = measure(anchor);
+      if (!m) return;
+      anchorAt.value = m.pageY + y;
+      learnedAt.value = now;
+    },
+    [on],
+  );
+  React.useEffect(() => {
+    if (!on) return;
+    const check = () => {
+      'worklet';
+      const now = Date.now();
+      if (now - movedAt.value < 400 || popStageScale.value !== 1) return;
+      const m = measure(anchor);
+      if (!m) return;
+      if (anchorAt.value === null) {
+        anchorAt.value = m.pageY + scrollY.value;
+        learnedAt.value = now;
+        return;
+      }
+      const real = Math.max(0, anchorAt.value - m.pageY);
+      if (Math.abs(real - scrollY.value) > 4) {
+        scrollY.value = real;
+        learnedAt.value = now;
+      }
+    };
+    const timer = setInterval(() => runOnUI(check)(), 500);
+    return () => clearInterval(timer);
+  }, [on, anchor, anchorAt, movedAt, learnedAt, scrollY]);
+
   // The mock's header is sticky: it holds still at the top while the page under it scrolls.
   const pin = useAnimatedStyle(() => {
     if (!on) return { transform: [{ translateY: 0 }] };
@@ -114,9 +164,13 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
         ) : null}
         {children}
       </Animated.View>
+      {/* Still at the top of the page's content (absolute: no room in the page's flow, and the header stays its first child). */}
+      {on ? <Animated.View ref={anchor} pointerEvents="none" collapsable={false} style={ANCHOR} /> : null}
     </ShrinkContext.Provider>
   );
 }
+
+const ANCHOR = { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opacity: 0 } as const;
 
 export interface PopShrinkPartProps extends ViewProps {
   /** Which of the mock's parts this is: its path as the header folds. */

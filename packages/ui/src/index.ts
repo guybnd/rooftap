@@ -12,6 +12,9 @@ export * from './lib/memo-row';
 
 export * from './primitives/use-pressable';
 export * from './primitives/pop-press';
+export * from './primitives/pop-grow-source';
+export * from './primitives/pop-stage';
+export * from './components/pop-grow';
 export * from './primitives/hold-fill-overlay';
 export * from './primitives/use-hold-fill';
 export * from './primitives/use-row-exit';

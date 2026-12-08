@@ -25,6 +25,7 @@ import { shouldWrapTitleChildren } from '../lib/list-item-title';
 import { POP_INK, POP_LIFT, POP_PRESS, VAPOR } from '@homeup/core';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { PopPressContext, PopSinkBox, usePopPress, usePopPressScope } from '../primitives/pop-press';
+import { notePopGrowSource } from '../primitives/pop-grow-source';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { useSketchBox } from '../theme/sketch';
 // Ui Text paints ink on a Pop bright block (pop-ink.tsx); RN Text does not.
@@ -48,13 +49,13 @@ export interface ListItemProps extends Omit<PressableProps, 'children'> {
   children?: React.ReactNode;
 }
 
-function ListItem({ expanded = false, holdProgress, className, children, onPressIn, onPressOut, onTouchCancel, ...props }: ListItemProps) {
+function ListItem({ expanded = false, holdProgress, className, children, onPressIn, onPressOut, onTouchCancel, onPress, ...props }: ListItemProps) {
   const material = useThemeMaterial();
   // Pop (Hearth 8.2): a row inside a sticker that sinks (a Home row sticker,
   // the Tonight card) presses the whole sticker instead of tinting itself.
   // A row with nothing to press leaves its sticker alone.
   const scope = usePopPressScope();
-  const press = scope && !props.disabled && (props.onPress || props.onLongPress) ? scope : null;
+  const press = scope && !props.disabled && (onPress || props.onLongPress) ? scope : null;
   return (
     <Pressable
       // `active:` (NativeWind's press-state variant, same mechanism Button
@@ -94,6 +95,15 @@ function ListItem({ expanded = false, holdProgress, className, children, onPress
               onTouchCancel?.(e);
             }
           : onTouchCancel
+      }
+      onPress={
+        press && onPress
+          ? (e) => {
+              // Round 2 "open": a sheet this tap opens grows out of the row's sticker.
+              notePopGrowSource(press.grow?.() ?? null);
+              onPress(e);
+            }
+          : onPress
       }
       {...props}
     >

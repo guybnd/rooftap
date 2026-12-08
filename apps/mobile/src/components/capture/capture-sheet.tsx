@@ -40,6 +40,8 @@ import {
 import {
   Text,
   BottomSheet,
+  PopGrowBadge,
+  PopGrowTile,
   LeadingTile,
   ListGroup,
   ListItem,
@@ -103,8 +105,12 @@ import { SetupItemSheet } from '@/features/setup/setup-item-sheet';
 import { NewRecipeSheet } from '@/features/recipes/new-recipe-sheet';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { RooftapTile } from '@/components/brand/rooftap-mark';
+import { PopRoofFace } from '@/components/nav/capture-fab';
 import { launcherColumns } from '@homeup/core';
 import { noteJustAdded, notePendingAdd, useRows, readableRows, MOTION_DURATIONS_MS } from '@homeup/core';
+
+/** The roof badge in the sheet's head, as the mock's (proto.css .ph-pop .cap-badge, 38 px). */
+const ROOF_BADGE_PX = 38;
 
 /** Rows of `size` for the launcher grid. */
 /**
@@ -470,21 +476,32 @@ export function CaptureSheet() {
             tinted band under the handle, and everything below is one group
             with hairlines, so the sheet keeps a single border level (H4). */}
         <View className="gap-2.5 border-b border-border bg-muted/40 px-4 pb-3" style={popBand}>
-          <View>
-            <View className="self-start px-1">
-              {capMaterial.pop && <PopMarker color={capPage.night ? VAPOR.pink : capPage.tints.markLabel} seed={21} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />}
-              <Text className="font-heading text-title font-medium text-foreground">Capture</Text>
+          <View className="flex-row items-center gap-2.5">
+            {/* Pop, round 2 "roof" (picked A): the roof badge the + flies into as the sheet grows out of it. */}
+            {capMaterial.pop && (
+              <PopGrowBadge>
+                <PopRoofFace size={ROOF_BADGE_PX} night={capMaterial.scheme === 'dark'} />
+              </PopGrowBadge>
+            )}
+            <View>
+              <View className="self-start px-1">
+                {capMaterial.pop && <PopMarker color={capPage.night ? VAPOR.pink : capPage.tints.markLabel} seed={21} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />}
+                <Text className="font-heading text-title font-medium text-foreground">Capture</Text>
+              </View>
+              <Text className="text-caption text-muted-foreground">{canAsk ? 'Add, find or ask' : 'Add or find'}</Text>
             </View>
-            <Text className="text-caption text-muted-foreground">{canAsk ? 'Add, find or ask' : 'Add or find'}</Text>
           </View>
-          <SectionSearchBar
-            value={q}
-            onChange={setQ}
-            placeholder={canAsk ? 'Add or ask anything' : 'Search or add…'}
-            onSubmit={asking ? askRooftap : undefined}
-          />
+          {/* The sheet's blocks pop in one after the other as it grows out of the + (the mock's tiles). */}
+          <PopGrowTile index={0}>
+            <SectionSearchBar
+              value={q}
+              onChange={setQ}
+              placeholder={canAsk ? 'Add or ask anything' : 'Search or add…'}
+              onSubmit={asking ? askRooftap : undefined}
+            />
+          </PopGrowTile>
         </View>
-        <View className="gap-3 px-4 pb-2 pt-3">
+        <PopGrowTile index={1} className="gap-3 px-4 pb-2 pt-3">
           {q.trim() ? (
             <View className="gap-3">
               {/* HOUP-443: hand the text to the assistant as a quick ask.
@@ -627,7 +644,7 @@ export function CaptureSheet() {
               </ListGroup>
             </View>
           )}
-        </View>
+        </PopGrowTile>
         {/* The sheet is its own window (an RN Modal), above the app root's
             ToastHost: the undo pills its rows raise (snooze, delete) land
             here while it's open. */}

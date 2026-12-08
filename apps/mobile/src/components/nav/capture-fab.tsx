@@ -18,7 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ASK_HOLD_MS, askHoldZipperMs, holdChoiceAt, ROOFTAP_TILE, sectionHueSwatch, type ChatChoice } from '@homeup/core';
-import { LeadingTile, PopSinkBox, Text, cn, haptics, popPressDown, popPressEnd, stickerStyle, usePopPress, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
+import { LeadingTile, PopSinkBox, Text, cn, haptics, notePopGrowSource, popPressDown, popPressEnd, stickerStyle, usePopPress, useThemeMaterial, useStillMotion, usePopPage, usePopInk } from '@homeup/ui';
 import { RooftapChunkyMark, RooftapMark, RooftapTile } from '@/components/brand/rooftap-mark';
 
 // Pop: the app icon as a sticker: the Chunky roof on its yellow tile, ink outline, hard ink drop.
@@ -95,7 +95,32 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
   }, [stopRamp]);
   React.useEffect(() => stopRamp, [stopRamp]);
 
-  const press = React.useCallback(() => pressRef.current?.(), []);
+  // Pop, round 2 "roof" (picked A): the Add sheet grows out of the +, and a copy of the + flies into the
+  // roof badge in the sheet's head (ui BottomSheet + PopGrowBadge). The + hides while it is out.
+  const fabBox = React.useRef<View>(null);
+  const fabShown = useSharedValue(1);
+  const night = scheme === 'dark';
+  const press = React.useCallback(() => {
+    const box = fabBox.current;
+    if (!material.pop || still || !box) {
+      pressRef.current?.();
+      return;
+    }
+    box.measureInWindow((x, y, width, height) => {
+      notePopGrowSource({
+        rect: { x, y, width, height },
+        radius: width / 2,
+        color: null,
+        clone: <PopRoofFace size={width} night={night} />,
+        fab: true,
+        hide: (hidden) => {
+          fabShown.value = hidden ? 0 : 1;
+        },
+        shown: fabShown,
+      });
+      pressRef.current?.();
+    });
+  }, [material.pop, still, night, fabShown]);
   const holdOpen = React.useCallback(() => {
     stopRamp();
     haptics.pop();
@@ -215,6 +240,7 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
   }, [canAsk, fanned, press, startRamp, stopRamp, holdOpen, swipeOpen, tick, showFan, moveFan, chooseFan, hideFan, charge, lift, armed, sinks, sink, pulled]);
 
   const fabStyle = useAnimatedStyle(() => ({
+    opacity: fabShown.value,
     transform: still ? [] : [{ translateY: lift.value }, { scale: 1 + 0.14 * charge.value - lift.value / 400 }],
   }));
   // The assistant's glow gathers round the + as the hold charges or the swipe climbs.
@@ -226,6 +252,7 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
+        ref={fabBox}
         accessible
         accessibilityRole="button"
         accessibilityLabel={unread ? 'Add, new answer waiting' : 'Add'}
@@ -247,8 +274,8 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
         )}
         {/* Pop: the app icon as a sticker with an ink outline and a hard drop, which it sinks onto while pressed. */}
         {material.pop ? (
-          <PopSinkBox className={FAB_STICKER} style={material.scheme === 'dark' ? POP_FAB_NIGHT : POP_FAB} press={stickerPress}>
-            <RooftapChunkyMark size={30} />
+          <PopSinkBox className={FAB_STICKER} style={night ? POP_FAB_NIGHT : POP_FAB} press={stickerPress}>
+            <RooftapChunkyMark size={FAB_PX * MARK_SHARE} />
           </PopSinkBox>
         ) : (
           <View className={cn(FAB_STICKER, !flat && 'shadow-lg')}>
@@ -265,6 +292,26 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
         {fan && choices ? <HoldChoices choices={choices} pick={pick} /> : null}
       </Animated.View>
     </GestureDetector>
+  );
+}
+
+const FAB_PX = 48;
+/** The mark's share of the sticker's width. */
+const MARK_SHARE = 30 / FAB_PX;
+
+/**
+ * The roof + button's Pop face at any size: the app icon as a round sticker with its hard drop. The
+ * Add sheet's roof badge and the copy that flies into it wear it (round 2 "roof"), so they match the +.
+ */
+export function PopRoofFace({ size, night }: { size: number; night: boolean }) {
+  const k = size / FAB_PX;
+  return (
+    <View
+      className="items-center justify-center"
+      style={[{ width: size, height: size }, stickerStyle({ fill: ROOFTAP_TILE, drop: [3 * k, 5 * k], tone: 'glow', shape: size / 2 }, night)]}
+    >
+      <RooftapChunkyMark size={size * MARK_SHARE} />
+    </View>
   );
 }
 

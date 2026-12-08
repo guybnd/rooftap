@@ -40,7 +40,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { POP_PRESS, springPhysics } from '@homeup/core';
 import { flattenKeeping, hardShadow, splitBox, splitSticker } from '../lib/pop-drop';
-import { useThemeMaterial } from '../theme/theme-provider';
+import { notePopGrowSource, type PopGrowSource } from './pop-grow-source';
+import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 
 const DOWN = springPhysics(POP_PRESS.down);
 const UP = springPhysics(POP_PRESS.up);
@@ -62,6 +63,11 @@ export interface PopPress {
   pressOut: () => void;
   /** For a Pressable's onTouchCancel: a scroll or a swipe took the touch. */
   letGo: () => void;
+  /**
+   * Set by the sticker this press sinks (PopSinkBox): where it is and what it
+   * shows, so a sheet its tap opens can grow out of it (round 2 "open").
+   */
+  grow?: () => PopGrowSource | null;
 }
 
 // ── Worklets, for a gesture that drives a press itself ──────────────────────
@@ -124,7 +130,11 @@ export function usePopPress(): PopPress {
     () => ({
       sink,
       pulled,
-      pressIn: () => runOnUI(popPressDown)(sink, pulled),
+      pressIn: () => {
+        // A new press: an older sticker's grow note is no longer what the next sheet comes from.
+        notePopGrowSource(null);
+        runOnUI(popPressDown)(sink, pulled);
+      },
       pressOut: () => runOnUI(popPressUp)(sink, pulled),
       letGo: () => runOnUI(popPressLetGo)(sink, pulled),
     }),
@@ -188,6 +198,13 @@ export interface PopSinkBoxProps extends ViewProps {
   wrapperStyle?: StyleProp<ViewStyle>;
   wrapperClassName?: string;
   className?: string;
+  /**
+   * What a sheet grown out of this sticker shows as its fading copy (round 2 "open"). Defaults to the
+   * sticker's children. Give a plain copy when the children report their layout or hold gestures: the copy
+   * is mounted again in the sheet, and the NOW card's copy reported its height to the card stack, which then
+   * flashed the next card and drew the card blank after the sheet closed.
+   */
+  growClone?: React.ReactNode;
 }
 
 /**
@@ -197,7 +214,7 @@ export interface PopSinkBoxProps extends ViewProps {
  * without a press or a drop (wrapper, then face), so a sticker that gains or
  * loses either never remounts what is inside it.
  */
-export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, style, children, ...props }: PopSinkBoxProps) {
+export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, style, children, growClone, ...props }: PopSinkBoxProps) {
   const { flat, kept } = flattenKeeping(style);
   const { drop, face, corners } = splitBox(flat);
   const dx = drop?.dx ?? travel?.dx ?? 0;
@@ -205,14 +222,50 @@ export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, styl
   const sinkStyle = useSinkStyle(press ? press.sink : null, dx, dy);
   const underStyle = useUnderStyle(press ? press.sink : null);
   const under = React.useMemo(() => ({ position: 'absolute' as const, left: dx, top: dy, right: -dx, bottom: -dy }), [dx, dy]);
+  // Round 2 "open": a sheet this sticker's tap opens grows out of it, and the sticker is hidden while the sheet is out.
+  const faceRef = React.useRef<View>(null);
+  const shown = useSharedValue(1);
+  // With motion turned off, the sheet slides up as usual: nothing grows out of the sticker.
+  const still = useStillMotion();
+  const shownStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
+  const latest = React.useRef({ children, face, corners });
+  latest.current = { children: growClone ?? children, face, corners };
+  React.useEffect(() => {
+    if (!press) return;
+    press.grow = () => {
+      if (still) return null;
+      let rect: PopGrowSource['rect'] | null = null;
+      // Synchronous on the new architecture: it reads the laid-out tree.
+      faceRef.current?.measureInWindow((x, y, width, height) => {
+        rect = { x, y, width, height };
+      });
+      if (!rect) return null;
+      const { children: shows, face: f, corners: c } = latest.current;
+      const fill = (f as ViewStyle).backgroundColor;
+      return {
+        rect,
+        radius: Number((c as ViewStyle).borderTopLeftRadius ?? (c as ViewStyle).borderRadius ?? 0),
+        color: typeof fill === 'string' ? fill : null,
+        clone: shows,
+        fab: false,
+        hide: (hidden: boolean) => {
+          shown.value = hidden ? 0 : 1;
+        },
+        shown,
+      };
+    };
+    return () => {
+      press.grow = undefined;
+    };
+  }, [press, shown, still]);
   return (
-    <View style={wrapperStyle} className={wrapperClassName}>
+    <Animated.View style={[wrapperStyle, shownStyle]} className={wrapperClassName}>
       {drop ? <View pointerEvents="none" style={[REST, corners as ViewStyle, { boxShadow: hardShadow(drop) }]} /> : null}
       {drop && press ? <Animated.View pointerEvents="none" style={[under, corners as ViewStyle, { backgroundColor: drop.color }, underStyle]} /> : null}
-      <Animated.View style={[face as ViewStyle, ...(kept as ViewStyle[]), sinkStyle]} {...props}>
+      <Animated.View ref={faceRef} style={[face as ViewStyle, ...(kept as ViewStyle[]), sinkStyle]} {...props}>
         {children}
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
