@@ -5,7 +5,9 @@
 # file and boot through Start-EmulatorInSlot, which waits for a free slot.
 #
 # Max: $env:ROOFTAP_MAX_EMULATORS, default 2. Wait: -WaitMinutes, default 20.
-# When every slot is full it first stops emulators nobody owns (below).
+# When every slot is full it first stops emulators nobody owns (below). With
+# -FreeIdleLanes (emulator-check.ps1 passes it) it then shuts down one lane
+# that has had no command for 15 minutes (Free-IdleLane, below).
 
 # Every running emulator has one qemu-system-* process (emulator.exe is only
 # the launcher).
@@ -105,6 +107,52 @@ function Stop-OwnerlessEmulators {
         while ((Get-RunningEmulatorCount) -gt $want -and (Get-Date) -lt $end) { Start-Sleep 2 }
     }
     $stopped
+}
+
+# Shuts down the lane that has been idle longest, when it has had no lane
+# command for $env:ROOFTAP_LANE_FREE_MINUTES (default 15) minutes and its 'up'
+# has finished. emulator-lane.ps1 free does the check and the shutdown under
+# the lanes lock, and writes the reason to the lane's reaper.log. One lane per
+# call. Returns $true when a lane went down.
+function Get-LaneFreeMinutes {
+    $n = 0
+    if ([int]::TryParse("$env:ROOFTAP_LANE_FREE_MINUTES", [ref]$n) -and $n -gt 0) { return $n }
+    15
+}
+
+function Free-IdleLane {
+    param([scriptblock]$Log = { param($m) Write-Host $m })
+    $min = Get-LaneFreeMinutes
+    $laneScript = Join-Path $PSScriptRoot "emulator-lane.ps1"
+    if (-not (Test-Path $laneScript)) { return $false }
+    $adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $online = @(& $adb devices 2>$null | ForEach-Object { if ($_ -match '^(emulator-\d+)\s+device') { $Matches[1] } })
+    $ErrorActionPreference = $prev
+    $idle = @()
+    foreach ($f in @(Get-ChildItem "C:\Temp\rooftap-lanes" -Filter "lane*.json" -ErrorAction SilentlyContinue)) {
+        if ($f.BaseName -notmatch '^lane(\d+)$') { continue }
+        $n = [int]$Matches[1]
+        $l = $null
+        try { $l = Get-Content $f.FullName -Raw | ConvertFrom-Json } catch {}
+        if (-not $l -or $l.ready -eq $false -or -not $l.lastUsed) { continue }
+        # A lane file whose emulator is gone holds no slot: freeing it frees nothing.
+        if ($online -notcontains "$($l.serial)") { continue }
+        $mins = 0
+        try { $mins = ((Get-Date) - [datetime]$l.lastUsed).TotalMinutes } catch { continue }
+        if ($mins -ge $min) { $idle += [pscustomobject]@{ Lane = $n; Owner = "$($l.owner)"; Idle = $mins } }
+    }
+    foreach ($c in @($idle | Sort-Object Idle -Descending)) {
+        $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $laneScript free -Lane $c.Lane -MinIdle $min *> $null
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $prev
+        if ($code -eq 0) {
+            & $Log "Freed lane $($c.Lane) ('$($c.Owner)', no lane command for $([math]::Round($c.Idle)) min) for this check."
+            return $true
+        }
+    }
+    $false
 }
 
 # --- Leftover dev processes (HOUP-757) ---------------------------------------
@@ -280,12 +328,15 @@ function Stop-LeftoverDevProcesses {
 # Runs $Start (the script block that launches one emulator) when fewer than
 # Get-MaxEmulators are running. A machine-wide mutex covers the check and the
 # start, so two scripts starting together cannot both take the last slot.
-# Waits up to $WaitMinutes for a slot, then throws.
+# Waits up to $WaitMinutes for a slot, then throws. -FreeIdleLanes: while it
+# waits, shut down at most one idle lane (Free-IdleLane). Only emulator checks
+# pass it, so lanes never free each other.
 function Start-EmulatorInSlot {
     param(
         [Parameter(Mandatory = $true)][scriptblock]$Start,
         [int]$WaitMinutes = 20,
-        [scriptblock]$Log = { param($m) Write-Host $m }
+        [scriptblock]$Log = { param($m) Write-Host $m },
+        [switch]$FreeIdleLanes
     )
     $max = Get-MaxEmulators
     $mutex = New-Object System.Threading.Mutex($false, "Global\rooftap-emulator-slots")
@@ -293,6 +344,7 @@ function Start-EmulatorInSlot {
     $said = $false
     # Look for ownerless emulators at once, then every 5 minutes while waiting.
     $nextReap = Get-Date
+    $freedLane = $false
     while ($true) {
         try { [void]$mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] {}
         $before = Get-RunningEmulatorCount
@@ -305,6 +357,24 @@ function Start-EmulatorInSlot {
                 while ((Get-RunningEmulatorCount) -le $before -and (Get-Date) -lt $seen) { Start-Sleep 1 }
             } finally { $mutex.ReleaseMutex() }
             return
+        }
+        # Free an idle lane while this script still holds the slots lock, so no
+        # other waiter can take the freed slot first. Nothing takes the lanes
+        # lock and then waits for the slots lock, so this cannot deadlock.
+        if ($FreeIdleLanes -and -not $freedLane -and (Free-IdleLane -Log $Log)) {
+            # Wait for its qemu process to go, so the slot count sees it gone.
+            $end = (Get-Date).AddSeconds(45)
+            while ((Get-RunningEmulatorCount) -ge $before -and (Get-Date) -lt $end) { Start-Sleep 2 }
+            if ((Get-RunningEmulatorCount) -lt $max) {
+                $freedLane = $true
+                try {
+                    $count = Get-RunningEmulatorCount
+                    & $Start
+                    $seen = (Get-Date).AddSeconds(60)
+                    while ((Get-RunningEmulatorCount) -le $count -and (Get-Date) -lt $seen) { Start-Sleep 1 }
+                } finally { $mutex.ReleaseMutex() }
+                return
+            }
         }
         $mutex.ReleaseMutex()
         if ((Get-Date) -ge $nextReap) {
