@@ -7,7 +7,7 @@
 // the UI thread only. Web twin: apps/web/src/lib/view-transitions.ts.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import Animated, { Easing, interpolate, runOnUI, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, runOnJS, runOnUI, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { ARRIVE, POP_ARRIVE, POP_HOP, POP_HOP_MS, POP_TABS, arriveDelayMs, springAt, springPhysics } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
@@ -138,6 +138,8 @@ const HOP_Y = [...POP_HOP.y];
 const HOP_SX = [...POP_HOP.scaleX];
 const HOP_SY = [...POP_HOP.scaleY];
 const SWEEP_IN = springPhysics(POP_TABS.in);
+/** A block at rest, as React draws it (see `rested` in SweepingView). */
+const RESTED = { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scaleX: 1 }, { scaleY: 1 }] };
 
 function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { sweep: PopSweep; slot: number }) {
   const ref = React.useRef<View>(null);
@@ -161,6 +163,15 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
   const tall = useSharedValue(0);
   // 1 while the sticker is still above its place on a first arrival, 0 at rest.
   const drop = useSharedValue(born && !born.land ? 1 : 0);
+  // The block's height as React last heard it, read on the JS thread. Not `tall.value`: a shared
+  // value written from JS is set on the UI thread later, so read back at once it can still say 0.
+  // When the layout came before the effect below, the landing then never started and the block
+  // stayed clear (blank areas on Home on a phone).
+  const laidOut = React.useRef(0);
+  // At rest after its landing, the block's look is also given to React. On a slow phone a landing can run
+  // out before the native view is put on the screen: the UI thread's last frame is then lost, and the view
+  // kept the clear first frame React drew it with (blank areas on Home, every value saying "shown").
+  const [rested, setRested] = React.useState(!born);
   const started = React.useRef(false);
   // A landing from above that waits for the sticker to be on the screen: its turn, or -1.
   const waits = React.useRef(-1);
@@ -176,6 +187,7 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     if (late > ARRIVE_LATE_MS) {
       fade.value = 1;
       drop.value = 0;
+      setRested(true);
       return;
     }
     const wait = Math.max(0, POP_ARRIVE.firstMs + order * POP_ARRIVE.stepMs - late);
@@ -186,7 +198,12 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           fade.value = withDelay(wait, withTiming(1, { duration: POP_ARRIVE.fadeMs, easing: Easing.linear }));
-          drop.value = withDelay(wait, withSpring(0, POP_ARRIVE_SPRING));
+          drop.value = withDelay(
+            wait,
+            withSpring(0, POP_ARRIVE_SPRING, (done) => {
+              if (done) runOnJS(setRested)(true);
+            })
+          );
         });
       });
     })();
@@ -200,7 +217,12 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
       tilt.value = dir * POP_TABS.inTiltDeg;
       fade.value = withDelay(wait, withTiming(1, { duration: POP_TABS.inFadeMs, easing: Easing.linear }));
       x.value = withDelay(wait, withSpring(0, SWEEP_IN));
-      tilt.value = withDelay(wait, withSpring(0, SWEEP_IN));
+      tilt.value = withDelay(
+        wait,
+        withSpring(0, SWEEP_IN, (done) => {
+          if (done) runOnJS(setRested)(true);
+        })
+      );
     };
     // A block that mounts as its page lands (a first visit) lands in mount order.
     const first = !started.current;
@@ -219,7 +241,7 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
       fade.value = 0;
       drop.value = 1;
       waits.current = order;
-      if (tall.value > 0) arrive();
+      if (laidOut.current > 0) arrive();
     }
     return sweep.add({
       id: mine,
@@ -234,6 +256,7 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
       },
       rest: () => {
         waits.current = -1;
+        setRested(true);
         x.value = 0;
         tilt.value = 0;
         fade.value = 1;
@@ -295,10 +318,11 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     <Animated.View
       ref={ref}
       collapsable={false}
-      style={[style, moved]}
+      style={[style, moved, rested ? RESTED : null]}
       {...props}
       onLayout={(e) => {
         tall.value = e.nativeEvent.layout.height;
+        laidOut.current = e.nativeEvent.layout.height;
         if (e.nativeEvent.layout.height > 0) arrive();
         onLayout?.(e);
       }}
