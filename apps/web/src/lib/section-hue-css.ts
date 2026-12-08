@@ -4,6 +4,7 @@
 // active scheme (`.dark` on <html> picks the night swatch, the e-paper
 // theme one grey, Sorbet its own set) with no second
 // copy of the values to keep in step, and no flash before hydration.
+import { switchCss } from "./switch-css";
 import {
   GLOW_AURA,
   HUE_SET_IDS,
@@ -113,5 +114,7 @@ export function sectionHueCss(): string {
   rules.push(popCss(hues));
   // The kit's raised faces, lit ground and type, after Pop's so they win where both name a card.
   rules.push(kitCss());
+  // The Switch under each kit (HOUP-695).
+  rules.push(switchCss());
   return rules.join("");
 }

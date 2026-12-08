@@ -57,6 +57,7 @@ import { createOneOffCostItem, listCostItems, costItemsToOptions } from '@homeup
 import { DOCUMENT_MAX_LABEL, syncDocumentReminder, todayISO } from '@homeup/core';
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { TagInput } from "@/components/ui/tag-input";
+import { Switch } from "@/components/ui/switch";
 import { MetadataSubForm } from "@/components/documents/metadata-subform";
 import {
   fetchTodaySession,
@@ -1330,15 +1331,7 @@ export function CaptureSheet() {
                     <span className="block text-[11px] text-muted-foreground">Optional OCR (takes a moment)</span>
                   </span>
                 </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={docParse}
-                  onClick={() => void toggleParse()}
-                  className={cn("relative h-5 w-9 rounded-full transition", docParse ? "bg-primary" : "bg-muted")}
-                >
-                  <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition", docParse ? "left-[1.125rem]" : "left-0.5")} />
-                </button>
+                <Switch checked={docParse} onChange={() => void toggleParse()} label="Scan for a title" />
               </div>
 
               <p className="text-[11px] text-muted-foreground">{docFileKind} · added by you</p>

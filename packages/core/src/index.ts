@@ -288,6 +288,7 @@ export * from './pop-motion';
 export * from './pop-sticker';
 export * from './graphite-theme';
 export * from './theme-kit';
+export * from './switch-look';
 export * from './pop-keywords';
 export * from './modules/assistant/assistant-view';
 export * from './modules/assistant/assistant-usage';
