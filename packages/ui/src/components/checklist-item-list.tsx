@@ -275,7 +275,7 @@ export function ChecklistItemList({
           <ListItemTitle>
             <EditableText
               value={item.label}
-              onCommit={(v) => onRename(item, v)}
+              onCommit={(v) => onRename(item, v.trim())}
               hasChanged={(next, prev) => next.trim() !== prev}
               triggerClassName="min-w-0 shrink"
             >

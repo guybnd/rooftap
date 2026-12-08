@@ -77,22 +77,41 @@ export function EditableText({
 
   const startEditing = () => setEditing(true);
 
+  // Submit and blur both close the field, so commit only once per session.
+  const closed = React.useRef(false);
+  React.useEffect(() => {
+    if (editing) closed.current = false;
+  }, [editing]);
   const closeEditing = (commit: boolean) => {
+    if (closed.current) return;
+    closed.current = true;
     setEditing(false);
     if (commit && hasChanged(draft, value)) onCommit(draft);
   };
+
+  // A one-line text field still wraps, so a long title reads from its first
+  // word instead of showing only its end. Return commits, never a new line.
+  const wrap = !multiline && !keyboardType;
 
   if (editing) {
     return (
       <TextInput
         ref={inputRef}
         value={draft}
-        onChangeText={setDraft}
+        onChangeText={wrap ? (next) => setDraft(next.replace(/\s*\n+\s*/g, ' ')) : setDraft}
         onBlur={() => closeEditing(true)}
         onSubmitEditing={() => {
           if (!multiline) closeEditing(true);
         }}
-        multiline={multiline}
+        multiline={multiline || wrap}
+        scrollEnabled={wrap ? false : undefined}
+        submitBehavior={wrap ? 'blurAndSubmit' : undefined}
+        // react-native-web reads only blurOnSubmit; native lets submitBehavior win.
+        blurOnSubmit={wrap ? true : undefined}
+        returnKeyType={wrap ? 'done' : undefined}
+        onFocus={() => {
+          closed.current = false;
+        }}
         numberOfLines={multiline ? rows : undefined}
         placeholder={placeholder}
         keyboardType={keyboardType}
@@ -103,6 +122,7 @@ export function EditableText({
         className={cn(
           'rounded-md border border-ring bg-background px-2 py-1 text-body text-foreground',
           multiline && 'min-h-16',
+          wrap && 'min-w-0 shrink',
           inputClassName
         )}
       />
