@@ -157,7 +157,10 @@ import {
   type HeroTipGlyph,
   type TaskRepeatFields,
 } from '@homeup/core';
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+
+/** A still 1 px mark at the top of Home's viewport (the folding header measures the page against it, HOUP-758). */
+const PAGE_TOP_MARK = { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opacity: 0 } as const;
 import { hitPopPage } from '@/components/nav/pop-page-sweep';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
@@ -541,6 +544,7 @@ function HomeSectionBody() {
   const clock = useMinuteClock();
   // Pop: a sticker on its way to the list asks the page to bring its landing place into view.
   const pageRef = React.useRef<KeyboardAwareScrollViewRef>(null);
+  const pageTop = useAnimatedRef<View>();
   const pageAt = React.useRef({ view: 0, content: 0 });
   // The page's scroll on the UI thread: the Pop header folds with it.
   const pageScrollY = useSharedValue(0);
@@ -1207,6 +1211,8 @@ function HomeSectionBody() {
   return (
     // Hearth v2: an open lens borrows its section's glow.
     <ScreenBackground sectionId={shownLens ? HOME_LENS_META[shownLens].sectionId : undefined}>
+      {/* The top of the page's viewport, still while the page scrolls: the folding header reads the real offset against it. */}
+      <Animated.View ref={pageTop} pointerEvents="none" collapsable={false} style={PAGE_TOP_MARK} />
       <KeyboardAwareScrollView
         ref={pageRef}
         className="flex-1"
@@ -1229,6 +1235,7 @@ function HomeSectionBody() {
           belowStatusPx={16}
           enabled={popSide && !shownLens}
           onBarPress={() => pageRef.current?.scrollTo({ y: 0, animated: true })}
+          pageTopRef={pageTop}
         >
         <View className="relative gap-3 px-1" pointerEvents="box-none">
           {/* HOUP-305: `gap-3` + shrink/truncate on the hint side, so a long

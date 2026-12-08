@@ -14,7 +14,7 @@
 // take the taps meant for the page under the bar.
 import * as React from 'react';
 import { Pressable, View, type LayoutChangeEvent, type ViewProps } from 'react-native';
-import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnJS, runOnUI, type SharedValue } from 'react-native-reanimated';
+import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnJS, runOnUI, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { popStageScale } from '../primitives/pop-stage';
 import {
   POP_HEADER,
@@ -72,10 +72,15 @@ export interface PopShrinkHeaderProps extends ViewProps {
    * every touch on it.
    */
   onBarPress?: () => void;
+  /**
+   * A still mark at the top of the page's viewport, outside the scroll (HOUP-758). With it the header checks the
+   * page's real offset when no scroll event told it; without it scrollY is taken as it comes.
+   */
+  pageTopRef?: AnimatedRef<View>;
 }
 
 /** A page header that folds into a bar on scroll (Pop). Off, it holds still and scrolls with the page. */
-export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', enabled = true, onBarPress, children, onLayout, style, ...props }: PopShrinkHeaderProps) {
+export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', enabled = true, onBarPress, pageTopRef, children, onLayout, style, ...props }: PopShrinkHeaderProps) {
   const material = useThemeMaterial();
   const host = React.useRef<View>(null);
   const height = useSharedValue(0);
@@ -122,52 +127,56 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
 
   // The page's real offset, read from where the content sits on screen. Some scrolls send no event (the
   // keyboard-aware page putting itself back after a field's keyboard, Android clamping the offset when the
-  // content gets shorter), and a stale scrollY drew the bar over the middle of the page. A still anchor at the
-  // content's top is measured: while scroll events come (scrollY exact), it learns where the anchor sits at
-  // offset 0; twice a second, once the page is still, a drift from that is written back into scrollY. A JS timer
-  // starts each check, so the UI thread is not kept awake every frame. No check runs while a sheet that grew
-  // out of a sticker scales the page (the measure then includes that scale).
+  // content gets shorter), and a stale scrollY drew the bar over the middle of the page. Twice a second, once the
+  // page is still, the check measures an anchor at the content's top and a mark at the top of the page's
+  // viewport (`pageTopRef`, outside the scroll) in one go: the gap between them is the real offset, and a drift
+  // from scrollY is written back. Both come from the same snapshot, so nothing is learnt and kept: an earlier
+  // version learnt the anchor's place during scrolls, where measure() lags the newest offset, and after a fling
+  // it pinned the bar up to 70 dp low (HOUP-758). A write needs two checks in a row to agree, so a lagging
+  // snapshot right after a scroll never wins over an exact scroll event. A JS timer starts each check, so the
+  // UI thread is not kept awake every frame. No check runs while, or just after, a sheet that grew out of a
+  // sticker scales the page (the measure then includes that scale).
   const anchor = useAnimatedRef<View>();
-  const anchorAt = useSharedValue<number | null>(null);
   const movedAt = useSharedValue(0);
-  const learnedAt = useSharedValue(0);
+  const stagedAt = useSharedValue(0);
+  const lastReal = useSharedValue<number | null>(null);
   useAnimatedReaction(
     () => scrollY.value,
-    (y) => {
+    () => {
       if (!on) return;
-      const now = Date.now();
-      movedAt.value = now;
-      // Learnt while scroll events come, when scrollY is exact (a few times a second is enough).
-      if (now - learnedAt.value < 200 || popStageScale.value !== 1) return;
-      const m = measure(anchor);
-      if (!m) return;
-      anchorAt.value = m.pageY + y;
-      learnedAt.value = now;
+      movedAt.value = Date.now();
+      lastReal.value = null;
     },
     [on],
   );
   React.useEffect(() => {
-    if (!on) return;
+    if (!on || !pageTopRef) return;
+    // Fresh each time the header starts folding (a lens closing): nothing kept from before counts as agreement.
+    runOnUI(() => {
+      'worklet';
+      lastReal.value = null;
+      movedAt.value = Date.now();
+    })();
     const check = () => {
       'worklet';
       const now = Date.now();
-      if (now - movedAt.value < 400 || popStageScale.value !== 1) return;
-      const m = measure(anchor);
-      if (!m) return;
-      if (anchorAt.value === null) {
-        anchorAt.value = m.pageY + scrollY.value;
-        learnedAt.value = now;
+      if (popStageScale.value !== 1) {
+        stagedAt.value = now;
+        lastReal.value = null;
         return;
       }
-      const real = Math.max(0, anchorAt.value - m.pageY);
-      if (Math.abs(real - scrollY.value) > 4) {
-        scrollY.value = real;
-        learnedAt.value = now;
-      }
+      if (now - movedAt.value < 400 || now - stagedAt.value < 400 || scrollY.value < 0) return;
+      const top = measure(pageTopRef);
+      const m = measure(anchor);
+      if (!top || !m) return;
+      const real = Math.max(0, top.pageY - m.pageY);
+      const agreed = lastReal.value !== null && Math.abs(real - lastReal.value) <= 1;
+      lastReal.value = real;
+      if (agreed && Math.abs(real - scrollY.value) > 2) scrollY.value = real;
     };
     const timer = setInterval(() => runOnUI(check)(), 500);
     return () => clearInterval(timer);
-  }, [on, anchor, anchorAt, movedAt, learnedAt, scrollY]);
+  }, [on, pageTopRef, anchor, movedAt, stagedAt, lastReal, scrollY]);
 
   // The mock's header is sticky: it holds still at the top while the page under it scrolls.
   const pin = useAnimatedStyle(() => {
