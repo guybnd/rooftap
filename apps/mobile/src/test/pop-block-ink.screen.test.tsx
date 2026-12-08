@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { ListChecks, ShoppingCart } from 'lucide-react-native';
 import { VAPOR, type ThemeId } from '@homeup/core';
-import { NowCard, PopFillScope, PulseTile, Text, ThemeProvider, usePopBoxFill } from '@homeup/ui';
+import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, NowCard, PopFillScope, PulseTile, Text, ThemeProvider, usePopBoxFill } from '@homeup/ui';
 
 // Icons draw a mark carrying the colour they were given, so a test can read it.
 vi.mock('lucide-react-native', async () => {
@@ -62,6 +62,21 @@ describe('Vapor: text on a bright block is ink', () => {
     const colour = (name: string) => r.container.querySelector(`[data-icon="${name}"]`)?.getAttribute('data-color');
     expect(colour('ChevronDown')).toBe(VAPOR.inkSoft);
     expect(colour('ShoppingCart')).toBe(VAPOR.inkSoft);
+  });
+
+  it('a one-section row group (Home\'s Tonight card) letters its row title in ink', () => {
+    const r = inTheme(
+      'pop-night',
+      <ListGroup sectionId="recipes">
+        <ListItem>
+          <LeadingTile sectionId="recipes" Icon={ListChecks} />
+          <ListItemContent>
+            <ListItemTitle>Steak and potatoes</ListItemTitle>
+          </ListItemContent>
+        </ListItem>
+      </ListGroup>,
+    );
+    expect(colorOf(r.getByText('Steak and potatoes'))).toBe(INK);
   });
 
   it('by day no block ink is set: the text keeps its theme colours', () => {

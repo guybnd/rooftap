@@ -29,6 +29,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { useSketchBox } from '../theme/sketch';
 // Ui Text paints ink on a Pop bright block (pop-ink.tsx); RN Text does not.
 import { Text as UiText } from './text';
+import { usePopBlockInk } from '../theme/pop-ink';
 import { Pill } from './pill';
 import { ArriveView } from './arrive';
 
@@ -210,8 +211,12 @@ function PenLine({ run }: { run: SharedValue<number> }) {
   );
 }
 
-function ListItemTitle({ className, children, ...props }: TextProps & { children?: React.ReactNode }) {
+function ListItemTitle({ className, children, style, ...props }: TextProps & { children?: React.ReactNode }) {
   const pen = React.useContext(PopPenLineContext);
+  // Vapor: on a bright block the title is ink, as the shared Text letters it
+  // (the RN Text keeps its own face; HOUP-724 follow-up: Tonight on pink).
+  const blockInk = usePopBlockInk(className);
+  const titleStyle = blockInk ? [blockInk, style] : style;
   // The children stay inline in each branch: the raw text scan reads a local built from them as a View.
   return (
     <View className="min-w-0 flex-row items-center gap-1.5">
@@ -220,13 +225,13 @@ function ListItemTitle({ className, children, ...props }: TextProps & { children
       ) : pen ? (
         // The line is as long as the words, so they sit in a box of their own.
         <View style={{ flexShrink: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} className={cn('font-medium text-foreground', className)} {...props}>
+          <Text numberOfLines={1} className={cn('font-medium text-foreground', className)} style={titleStyle} {...props}>
             {children}
           </Text>
           <PenLine run={pen} />
         </View>
       ) : (
-        <Text numberOfLines={1} className={cn('font-medium text-foreground', className)} {...props}>
+        <Text numberOfLines={1} className={cn('font-medium text-foreground', className)} style={titleStyle} {...props}>
           {children}
         </Text>
       )}
