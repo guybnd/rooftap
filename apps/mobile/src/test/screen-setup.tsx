@@ -38,6 +38,7 @@ vi.mock('expo-router', () =>
     usePathname: () => '/',
     useSegments: () => [],
     useFocusEffect: () => {},
+    useIsFocused: () => true,
     useNavigation: () => ({ setOptions: () => {}, addListener: () => () => {} }),
   }),
 );

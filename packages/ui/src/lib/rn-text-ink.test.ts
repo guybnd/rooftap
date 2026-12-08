@@ -31,7 +31,6 @@ const BASELINE = new Set([
   'components/moment.tsx',
   'components/month-date-picker.tsx',
   'components/no-group-state.tsx',
-  'components/peel-line.tsx',
   'components/pill.tsx',
   'components/pop-lift.tsx',
   'components/popover-number-field.tsx',

@@ -20,8 +20,11 @@ import Animated, {
   Easing,
   makeMutable,
   runOnJS,
+  measure,
   runOnUI,
   useAnimatedReaction,
+  useAnimatedRef,
+  type AnimatedRef,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
@@ -38,8 +41,10 @@ import { DoneStamp } from './done-stamp';
 import { PopPenLineContext } from './list-item';
 import { InkDust } from './ink-dust';
 import { PopRowFace } from './pop-row-face';
+import { PopMoveSticker } from './pop-move-sticker';
 import * as haptics from '../lib/haptics';
 import { cornersOf, flattenKeeping, parseHardShadow } from '../lib/pop-drop';
+import { useRedrawOnScreen } from '../lib/redraw-on-screen';
 
 export type LiftKind = keyof typeof POP_LIFT.actFill;
 
@@ -78,6 +83,12 @@ export interface LiftSpec {
    * pop on a busy phone (emulator frames: pop at 420 ms, stickers at 800 to 1000 ms).
    */
   waitFor?: SharedValue<number>;
+  /**
+   * A move chosen before the lift: the row is lifted bare (no wash, no move stickers) and the
+   * move runs at once. The peel swipe's Tomorrow does this, the way the mock's swipeDo
+   * lifts the row and carries it.
+   */
+  pickNow?: LiftAct;
 }
 
 export interface LiftHandle {
@@ -177,25 +188,145 @@ export function nudgeRowsAround(rect: Measured, above: { px: number; waitMs: num
  * white Tomorrow row). 'plain' is a row sticker with no fill of its own.
  */
 export type PopLiftLook = 'plain';
-type Place = { ref: React.RefObject<View | null>; gapPx: number; rowGapPx: number; look?: PopLiftLook };
+type Place = {
+  ref: React.RefObject<View | null>;
+  gapPx: number;
+  rowGapPx: number;
+  look?: PopLiftLook;
+  /** The id of the row a carried row `id` lands right under, or null for the top. */
+  /** The row to land under, null for first under the line, undefined when the row does not go to this place. */
+  after: React.RefObject<((id: string) => string | null | undefined) | undefined>;
+};
 const places = new Map<string, Place>();
+const placeListeners = new Set<() => void>();
 /**
  * Names a view as a place a lifted sticker can be carried to: it is put down
  * `gapPx` under it. `rowGapPx` is the room between two rows there, which is
- * how far the page closes up when the row leaves its old place.
+ * how far the page closes up when the row leaves its old place. `after` picks
+ * the row it lands under (its sorted place, Guy's pick); rows there say where
+ * they are with `usePopLiftSlot`. With no `after` it lands first.
  */
-export function usePopLiftPlace(name: string | null, gapPx: number, rowGapPx: number, look?: PopLiftLook) {
+export function usePopLiftPlace(
+  name: string | null,
+  gapPx: number,
+  rowGapPx: number,
+  look?: PopLiftLook,
+  after?: (id: string) => string | null | undefined
+) {
   const ref = React.useRef<View>(null);
+  const afterRef = React.useRef(after);
+  afterRef.current = after;
   React.useEffect(() => {
     if (!name) return;
-    const place = { ref, gapPx, rowGapPx, look };
+    const place = { ref, gapPx, rowGapPx, look, after: afterRef };
     places.set(name, place);
+    placeListeners.forEach((l) => l());
     return () => {
       if (places.get(name) === place) places.delete(name);
     };
   }, [name, gapPx, rowGapPx, look]);
   return ref;
 }
+
+// Rows at a place, by id, so a carried row can land right under one of them.
+const slots = new Map<string, Map<string, React.RefObject<View | null>>>();
+/**
+ * One row at the place `name`: `ref` goes on the row's view. Draw a `PopLiftRoom`
+ * named `${name}/${id}` right under it: it opens when a row is carried in under this one.
+ */
+export function usePopLiftSlot(name: string | null, id: string) {
+  const ref = React.useRef<View>(null);
+  React.useEffect(() => {
+    if (!name) return;
+    let at = slots.get(name);
+    if (!at) slots.set(name, (at = new Map()));
+    at.set(id, ref);
+    return () => {
+      if (at.get(id) === ref) at.delete(id);
+    };
+  }, [name, id]);
+  return { ref };
+}
+
+/** A row at the place `place` (null: a plain row), with the room a row carried in under it opens. */
+export function PopLiftSlot({ place, id, ids, children }: { place: string | null; id: string; ids?: readonly string[]; children: React.ReactNode }) {
+  const { ref } = usePopLiftSlot(place, id);
+  if (!place) return <>{children}</>;
+  return (
+    <>
+      <View ref={ref} collapsable={false}>
+        {children}
+      </View>
+      <PopLiftRoom name={`${place}/${id}`} ids={ids} />
+    </>
+  );
+}
+
+// Screens that can put a place on the page when a row is carried to it (a day line that is not there yet).
+const callers = new Map<string, (id?: string) => boolean>();
+/** The look a called place will have once it is up, so a carry there draws that look ahead. */
+const callerLooks = new Map<string, PopLiftLook>();
+/** `call` puts the place `name` on the page; it is asked when a row is carried there and the place is missing. */
+export function usePopLiftPlaceCall(name: string | null, call: () => void, look?: PopLiftLook, takes?: (id: string) => boolean) {
+  const callRef = React.useRef(call);
+  callRef.current = call;
+  const takesRef = React.useRef(takes);
+  takesRef.current = takes;
+  React.useEffect(() => {
+    if (!name) return;
+    // Only for a row that goes there: a row due later moves to another day, so its day line
+    // is not put up (review: a Friday row carried to Tomorrow).
+    const c = (id?: string) => {
+      if (id && takesRef.current && !takesRef.current(id)) return false;
+      callRef.current();
+      return true;
+    };
+    callers.set(name, c);
+    if (look) callerLooks.set(name, look);
+    else callerLooks.delete(name);
+    return () => {
+      if (callers.get(name) === c) {
+        callers.delete(name);
+        callerLooks.delete(name);
+      }
+    };
+  }, [name, look]);
+}
+/** The place `name`, asked onto the page if it is missing; null after `waitMs` with none. */
+function placeFor(name: string, id: string | undefined, waitMs: number, then: (place: Place | null) => void) {
+  const now = places.get(name);
+  const call = callers.get(name);
+  if (now || !call) return then(now ?? null);
+  if (!call(id)) return then(null);
+  let over = false;
+  const done = (p: Place | null) => {
+    if (over) return;
+    over = true;
+    placeListeners.delete(heard);
+    clearTimeout(timer);
+    // Laid out first, or it cannot be measured.
+    if (p) requestAnimationFrame(() => requestAnimationFrame(() => then(p)));
+    else then(null);
+  };
+  const heard = () => {
+    const p = places.get(name);
+    if (p) done(p);
+  };
+  placeListeners.add(heard);
+  // A busy page can run this timer and the place's own effect in the same turn: look once more first.
+  const timer = setTimeout(() => done(places.get(name) ?? null), waitMs);
+}
+
+/**
+ * Asks the screen to put the place `name` up now if it is missing, ahead of the carry (the
+ * screen's redraw can take a while on a busy phone, so it starts as the move is picked).
+ */
+export function callPopLiftPlace(name: string | undefined, id?: string) {
+  if (name && !places.has(name)) callers.get(name)?.(id);
+}
+
+/** How long a carry waits for a screen to put a missing place up (its day line): a whole Home redraw on a busy phone. */
+const PLACE_CALL_WAIT_MS = 1500;
 
 // The room a place opens under itself for a sticker that is on its way to it, in px.
 const placeRooms = new Map<string, SharedValue<number>>();
@@ -209,13 +340,72 @@ function roomOf(name: string): SharedValue<number> {
  * carried there (the mock's spring, rs 0.8, z 1), and is gone the moment the
  * row itself shows up.
  */
-export function usePopLiftRoom(name: string | null) {
+export function usePopLiftRoom(name: string | null, shut = false) {
   const room = name ? roomOf(name) : null;
-  return useAnimatedStyle(() => ({ height: room ? Math.max(0, room.value) : 0 }), [room]);
+  // `shut` is decided while drawing: the style is made again with it, so the room is gone in the
+  // same draw as the row that fills it. A plain style beside an animated one lost to it (film 848k).
+  return useAnimatedStyle(() => ({ height: room && !shut ? Math.max(0, room.value) : 0 }), [room, shut]);
 }
 
+// The room views on the page, by name: a sticker put down in one follows it while the page moves.
+const roomViews = new Map<string, AnimatedRef<Animated.View>>();
+/** The empty box under a place or a row that opens for a carried sticker (`usePopLiftRoom`). */
+/**
+ * The room a carried copy is put down in. `ids`: the rows drawn with it (its day's rows). When the
+ * carried row is one of them, the row has come and the room is shut in the same draw, so the row
+ * never shows under its copy (film 848h: two rows for 0.1 s, waiting on an effect to close it).
+ */
+export function PopLiftRoom({ name, ids }: { name: string | null; ids?: readonly string[] }) {
+  const filled = !!name && !!landing && !!ids && ids.includes(landing.id);
+  const style = usePopLiftRoom(name, filled);
+  const ref = useAnimatedRef<Animated.View>();
+  // The copy stops following before this draw takes the room's view away, so it never measures
+  // a view that is gone (848j: that answered with another row's place).
+  if (filled) landing?.freeze?.();
+  // In the commit that draws the row, before the screen shows it: the copy is hidden by React
+  // in the same frame (a setState in a layout effect is drawn before the frame).
+  const handTo = filled ? landing : null;
+  React.useLayoutEffect(() => {
+    handTo?.hand?.();
+  }, [handTo]);
+  // The UI frame the row is mounted in: a layout animation's `entering` runs on the UI thread as
+  // its view mounts, with the row in the same commit. React's layout effects ran 0.25 s after
+  // the screen showed the row, and a measure of the gone room still answered its old place
+  // (848q, 848r: the copy showed under Friday as the page jumped).
+  const entering = React.useMemo(() => {
+    const handed = handTo?.handed;
+    if (!handed) return undefined;
+    return () => {
+      'worklet';
+      handed.value = 1;
+      return { initialValues: { opacity: 1 }, animations: { opacity: withTiming(1, { duration: 0 }) } };
+    };
+  }, [handTo]);
+  React.useEffect(() => {
+    if (!name) return;
+    roomViews.set(name, ref);
+    return () => {
+      if (roomViews.get(name) === ref) roomViews.delete(name);
+    };
+  }, [name, ref]);
+  // Shut by React in the row's own draw: an animated height lost to a plain one, and a changed
+  // animated style came a frame or more after the row (848k, 848m: two rows for 0.1 s).
+  // Keyed apart: the same Animated.View kept the room's animated height for 0.4 s after the row
+  // came (848s: a row's gap above the row), and `entering` runs only on a real mount.
+  if (filled) return <Animated.View key="shut" pointerEvents="none" entering={entering} style={SHUT} />;
+  return <Animated.View key="room" ref={ref} pointerEvents="none" collapsable={false} style={style} />;
+}
+const SHUT = { height: 0 };
+
 // A carried sticker stays where it was put down until the row itself shows up there.
-let landing: { id: string; arrived: () => void } | null = null;
+let landing: {
+  id: string;
+  arrived: () => void;
+  shown?: () => void;
+  freeze?: () => void;
+  hand?: () => void;
+  handed?: SharedValue<number>;
+} | null = null;
 /** A row with this id has just come onto the page. */
 
 // Rows that left their place on screen for another one (a carry to tomorrow), before the list
@@ -224,8 +414,19 @@ let landing: { id: string; arrived: () => void } | null = null;
 const goneRows = new Map<string, object | null>();
 const goneListeners = new Set<() => void>();
 /** Row `id` has left its place on screen. Forgotten when its old view goes, or after 8 s. */
+// A row's place closes from here, with no draw in between: the close waited on a Home redraw
+// and came 0.4 s after the copy had flown (848t, the mock closes it as the row lifts).
+const carryStarts = new Map<string, () => void>();
+/** Row `id`'s view says how its place closes at once when the row is carried off. */
+export function registerPopRowCarry(id: string, start: () => void): () => void {
+  carryStarts.set(id, start);
+  return () => {
+    if (carryStarts.get(id) === start) carryStarts.delete(id);
+  };
+}
 export function notePopRowGone(id: string): void {
   if (goneRows.has(id)) return;
+  carryStarts.get(id)?.();
   goneRows.set(id, null);
   goneListeners.forEach((l) => l());
   setTimeout(() => forgetPopRowGone(id), 8000);
@@ -252,8 +453,11 @@ export function usePopRowGone(id: string, owner: object): boolean {
 
 export function notePopRowArrived(id: string | undefined) {
   if (!id || landing?.id !== id) return;
-  const { arrived } = landing;
+  const { arrived, shown } = landing;
   landing = null;
+  // The room the copy sits in closes as the row mounts, so the row takes the copy's place
+  // rather than showing under it (film 848c: the row showed twice, one under the other).
+  shown?.();
   // The row has mounted but is not on the screen yet: the copy stays two more frames,
   // or the place showed empty for a frame between the two (phone frames, carry to Tomorrow).
   requestAnimationFrame(() => requestAnimationFrame(arrived));
@@ -477,6 +681,62 @@ const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
 const EASE_IN = Easing.bezier(0.4, 0, 1, 1);
 const EASE_IO = Easing.bezier(0.45, 0, 0.55, 1);
 
+/**
+ * An open peel line: a touch anywhere else on the page puts it away and does nothing more
+ * (the mock's page pointerdown: "a touch anywhere else puts an open line away"). The host
+ * covers the window round the row's rect, so the row and its commands still take their taps.
+ */
+export interface PeelCatch {
+  rect: { x: number; y: number; width: number; height: number };
+  close: () => void;
+}
+let peelCatch: PeelCatch | null = null;
+let peelCatchListener: ((next: PeelCatch | null) => void) | null = null;
+/** Set the open line's catch, or clear it (`null`). Clearing a catch that is not `owner`'s does nothing. */
+export function setPopPeelCatch(next: PeelCatch | null, owner?: () => void): void {
+  if (!next && owner && peelCatch && peelCatch.close !== owner) return;
+  peelCatch = next;
+  peelCatchListener?.(next);
+}
+
+function PeelCatchLayer() {
+  const [on, setOn] = React.useState<PeelCatch | null>(peelCatch);
+  React.useEffect(() => {
+    peelCatchListener = setOn;
+    return () => {
+      peelCatchListener = null;
+    };
+  }, []);
+  const win = useWindowDimensions();
+  if (!on) return null;
+  const { x, y, width, height } = on.rect;
+  const take = () => {
+    const was = peelCatch;
+    setPopPeelCatch(null);
+    was?.close();
+  };
+  // Four pieces round the row: above, below, left and right of it.
+  const parts = [
+    { left: 0, top: 0, width: win.width, height: Math.max(0, y) },
+    { left: 0, top: y + height, width: win.width, height: Math.max(0, win.height - y - height) },
+    { left: 0, top: y, width: Math.max(0, x), height },
+    { left: x + width, top: y, width: Math.max(0, win.width - x - width), height },
+  ];
+  return (
+    <>
+      {parts.map((p, i) => (
+        <View
+          key={i}
+          testID="pop-peel-catch"
+          style={{ position: 'absolute', ...p }}
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={take}
+        />
+      ))}
+    </>
+  );
+}
+
 export function PopLiftHost() {
   const [spec, setSpec] = React.useState<LiftSpec | null>(null);
   const [run, setRun] = React.useState(0);
@@ -491,6 +751,7 @@ export function PopLiftHost() {
   }, []);
   return (
     <>
+      <PeelCatchLayer />
       {spec && <Lift key={`lift${run}`} spec={spec} onDone={() => setSpec(null)} />}
       <PopFlyHost />
     </>
@@ -673,7 +934,17 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
     [waitFor]
   );
   // Never fully 0 while it waits, so the phone has really drawn it by the pop.
-  const shownStyle = useAnimatedStyle(() => ({ opacity: !waitFor || waitFor.value > 0 ? 1 : 0.005 }), [waitFor]);
+  // 1 once its row has come: the copy goes at once (the row is drawn in its room in that draw).
+  // Every style reads `liftDrawn`: a React redraw of the lift put an animated box back to its
+  // first answer (opacity 1), so the copy showed again after its row came (848o: under Friday).
+  const { drawn: liftDrawn, onScreen: liftOnScreen } = useRedrawOnScreen();
+  React.useEffect(() => liftOnScreen());
+  const handed = useSharedValue(0);
+  const [handedDrawn, setHandedDrawn] = React.useState(false);
+  const shownStyle = useAnimatedStyle(
+    () => ({ opacity: (liftDrawn.value, handed.value ? 0 : !waitFor || waitFor.value > 0 ? 1 : 0.005) }),
+    [waitFor]
+  );
   const win = useWindowDimensions();
   const ink = frame?.ink ?? (night ? VAPOR.ink : POP_INK);
   // The sticker's own hard shadow: its size, colour and corners, as the row draws it.
@@ -708,12 +979,22 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
   const carry = useSharedValue(0);
   const carryFrom = useSharedValue(1);
   const carryDy = useSharedValue(0);
+  // Once put down, the sticker follows its room while the page moves under it (a card above goes,
+  // the list re-sorts) until the row itself shows up there.
+  const followDy = useSharedValue(0);
+  const following = useSharedValue(0);
+  const frozen = useSharedValue(0);
+  React.useEffect(() => () => void (following.value = 0), [following]);
   const land = useSharedValue(0);
   const landed = useSharedValue(0);
   const squash = useSharedValue(1);
   const landDrop = useSharedValue(0);
   const [stamping, setStamping] = React.useState(false);
   const [dust, setDust] = React.useState<'pop' | 'land' | null>(null);
+  const landAt = React.useRef(0);
+  // A redraw of the copy (its dust mounting, a look) can put its animated boxes back to their
+  // first look on a phone (film 848f: the landed copy jumped back up, yellow, for 600 ms):
+  // every style reads `drawn`, and is worked out again after each redraw is on the screen.
   const busy = React.useRef(false);
   const moved = React.useRef(false);
   const hovered = React.useRef(-1);
@@ -755,7 +1036,24 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
   const [laid, setLaid] = React.useState(0);
 
   const closed = React.useRef(false);
-  React.useEffect(() => () => void (closed.current = true), []);
+  // Replaced by another lift (a second row held) before it closed: its row is told, or it stays
+  // hidden, and a room it opened shuts (review: a row left gone for good).
+  const openRoom = React.useRef<SharedValue<number> | null>(null);
+  const specRef = React.useRef(spec);
+  specRef.current = spec;
+  // A lift drawn ahead and cancelled before it showed is not closed here: its row eases down
+  // on its own (review: onClosed stopped the hold's unwind, the row snapped flat).
+  const shownRef = React.useRef(going);
+  shownRef.current = going;
+  React.useEffect(
+    () => () => {
+      if (closed.current || !shownRef.current) return;
+      closed.current = true;
+      if (openRoom.current) openRoom.current.value = 0;
+      specRef.current.onClosed(false);
+    },
+    []
+  );
   const close = React.useCallback(
     (wentAway: boolean) => {
       // Once: a landing can end from the row's arrival and from its fallback timer.
@@ -831,50 +1129,137 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
           return;
         }
         if (leave === 'carry') {
-          const place = act.carryTo ? places.get(act.carryTo) : undefined;
-          const view = place?.ref.current;
-          const go = (toY: number | null) => {
-            // With its place on the page it is put down right under it. With none (the page shows
-            // no such day yet) it is carried off the foot of the page the same way.
-            const dy = toY == null ? win.height - top + 40 : toY - top;
+          const go = (place: Place | null, roomName: string | null, toY: number | null, closes = 0) => {
+            // With its place on the page it is put down there. With none (the page shows
+            // no such day and cannot put one up) it is carried off the foot of the page the same way.
+            // A copy that follows its room has the room's moves added (below), the old place's
+            // close among them, so the close is not also taken off here.
+            const follows = toY != null && !!roomName && roomViews.has(roomName);
+            const dy = toY == null ? win.height - top + 40 : toY - top + (follows ? closes : 0);
             // Its old place closes as it goes.
             if (spec.id) notePopRowGone(spec.id);
-            // And its new one opens under the place it is carried to.
-            const room = toY != null && act.carryTo && place ? roomOf(act.carryTo) : null;
+            // And its new one opens where it lands.
+            const room = toY != null && roomName && place ? roomOf(roomName) : null;
             if (room) room.value = withSpring(rect.height + place!.rowGapPx, ROOM);
+            openRoom.current = room;
             carryFrom.value = up.value;
             carryDy.value = dy;
             carry.value = withTiming(1, { duration: POP_LIFT.carryMs, easing: EASE_IO });
+            const hitAt = POP_LIFT.carryMs + POP_LIFT.carryLandMs;
+            const end = () => {
+              following.value = 0;
+              if (room) room.value = 0;
+              close(true);
+            };
+            if (toY != null) {
+              // The landing runs on the UI thread's clock from here: a busy JS thread (the page
+              // drawing the moved row) put the hit seconds late (film 848f: 5 s).
+              land.value = withDelay(POP_LIFT.carryMs, withTiming(1, { duration: POP_LIFT.carryLandMs, easing: EASE_IN }));
+              landed.value = withDelay(hitAt, withTiming(1, { duration: 0 }));
+              squash.value = withDelay(hitAt, withTiming(0, { duration: POP_SLAP.squashMs, easing: Easing.linear }));
+              landDrop.value = withDelay(hitAt, withSpring(1, SETTLE));
+              // The real row can mount before the JS side hears of the hit: it is known from now.
+              // The row mounts where the copy's room was, and the room closes under it: the copy stops
+              // following first, so for its last frames it sits on the row, not one row lower (film 848e).
+              const shown = () => {
+                following.value = 0;
+                handed.value = 1;
+                setHandedDrawn(true);
+                if (room) room.value = 0;
+              };
+              if (spec.id) landing = { id: spec.id, arrived: end, shown, freeze: () => {
+                // The row is drawn in the room in this draw: the copy stops following, so it never
+                // measures a place between two draws. It is hidden only once that draw is committed
+                // (`hand`, or the follow loop seeing its room go): a draw can come long before it is
+                // on the screen (848p: freeze ran 1.5 s early).
+                frozen.value = 1;
+              }, hand: () => {
+                handed.value = 1;
+                setHandedDrawn(true);
+              }, handed };
+              // The dust waits on the UI clock for the hit too (a JS timer put it 1.3 s late, 848l),
+              // from when it is drawn: the time it took to draw is taken off (0.3 s late, 848m).
+              landAt.current = Date.now() + hitAt;
+              setDust('land');
+              // From where its room is now, when the place was measured: if the page moves under it
+              // (the Now card goes), the copy moves with its room, on the UI thread.
+              const view = roomName ? roomViews.get(roomName) : undefined;
+              if (view) {
+                runOnUI(() => {
+                  'worklet';
+                  following.value = 1;
+                  frozen.value = 0;
+                  let base: number | null = null;
+                  let last: number | null = null;
+                  const step = () => {
+                    if (!following.value) return;
+                    // From where the room was when the place was measured: everything that moves it
+                    // after (the old place closing, an empty day's line going, the page moving) is
+                    // taken from the room itself. A guess at the close aimed the copy over the
+                    // line's words (848m). One frame's answer far off the last (a view between
+                    // two draws) is let pass (848k: the copy dipped to the foot of the screen).
+                    const m = measure(view);
+                    // Its row has been drawn (React saw it): the copy holds still, and goes in the
+                    // UI frame its room is gone or moves, which is the frame the row is on the
+                    // screen. React's draw and its layout effects came 0.25 s to 1.5 s apart from
+                    // that frame (848p, 848q: the copy showed under Friday as the page jumped).
+                    if (frozen.value) {
+                      if (!m || m.height < 0 || last == null || Math.abs(m.pageY - last) > 0.5) {
+                        handed.value = 1;
+                        following.value = 0;
+                        return;
+                      }
+                      requestAnimationFrame(step);
+                      return;
+                    }
+                    if (m && m.height >= 0) {
+                      last = m.pageY;
+                      if (base == null) base = m.pageY;
+                      else {
+                        const next = m.pageY - base;
+                        if (Math.abs(next - followDy.value) < 240) followDy.value = next;
+                      }
+                    }
+                    requestAnimationFrame(step);
+                  };
+                  requestAnimationFrame(step);
+                })();
+              }
+            }
             later(() => {
               if (toY == null) {
                 act.onPress();
                 return close(true);
               }
-              land.value = withTiming(1, { duration: POP_LIFT.carryLandMs, easing: EASE_IN });
               later(() => {
                 // It hits the page: it squashes, its shadow springs open, the rows under it get a nudge.
                 haptics.pop();
-                landed.value = 1;
-                squash.value = withTiming(0, { duration: POP_SLAP.squashMs, easing: Easing.linear });
-                landDrop.value = withSpring(1, SETTLE);
-                setDust('land');
                 const at = { x: rect.x, y: rect.y + dy, width: rect.width, height: rect.height };
                 nudgeRowsAround(at, { px: -3, waitMs: 0 }, [0, 1, 2, 3].map((i) => ({ px: 5 - i, waitMs: 28 * i })));
                 act.onPress();
-                const end = () => {
-                  if (room) room.value = 0;
-                  close(true);
-                };
-                if (spec.id) landing = { id: spec.id, arrived: end };
                 later(end, 1500);
               }, POP_LIFT.carryLandMs);
             }, POP_LIFT.carryMs);
           };
-          if (!place || !view) return go(null);
-          view.measureInWindow((_x, y, _w, height) => {
-            // Its old place closes as it goes, so everything under that place moves up by it.
-            const closes = y > rect.y ? rect.height + STICKER_ROOM + place.rowGapPx : 0;
-            go(y - origin.y + height + place.gapPx + 1 - closes);
+          const to = act.carryTo;
+          if (!to) return go(null, null, null);
+          placeFor(to, spec.id, PLACE_CALL_WAIT_MS, (place) => {
+            if (!place) return go(null, null, null);
+            // Its sorted place: right under one of the rows there, or first under the line.
+            // Undefined: the row goes to another day (or the place is on a screen that does not
+            // show it), so it is carried off the foot of the page.
+            const said = spec.id ? place.after.current?.(spec.id) : null;
+            if (said === undefined && place.after.current) return go(null, null, null);
+            const after = said ?? null;
+            const row = after ? slots.get(to)?.get(after)?.current : null;
+            const view = row ?? place.ref.current;
+            if (!view) return go(null, null, null);
+            view.measureInWindow((_x, y, _w, height) => {
+              // Its old place closes as it goes, so everything under that place moves up by it.
+              const closes = y > rect.y ? rect.height + STICKER_ROOM + place.rowGapPx : 0;
+              const gapPx = row ? place.rowGapPx : place.gapPx;
+              go(place, row ? `${to}/${after}` : to, y - origin.y + height + gapPx + 1 - closes, closes);
+            });
           });
           return;
         }
@@ -924,13 +1309,20 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
       handle = null;
     };
   }, [acts, bar, drop, hover, origin.x, origin.y, pick]);
+  // A move chosen before the lift runs as soon as the row is up.
+  React.useEffect(() => {
+    if (going && spec.pickNow) pick(spec.pickNow);
+    // Once, as it goes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [going]);
 
   // How far the sticker is up, with the arc of a carry on top.
   const lift = useDerivedValue(() =>
     carry.value > 0 ? carryFrom.value + (POP_LIFT.carryUp - carryFrom.value) * Math.sin(Math.PI * carry.value) : up.value
   );
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, lift.value)) * (1 - landed.value) }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: (liftDrawn.value, Math.max(0, Math.min(1, lift.value)) * (1 - landed.value)) }));
   const stickerStyle = useAnimatedStyle(() => {
+    liftDrawn.value;
     const u = Math.max(0, lift.value);
     const d = Math.min(0, lift.value);
     const k = 1 - land.value;
@@ -946,7 +1338,8 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
         {
           translateY:
             (-POP_LIFT.risePx.y * u - dropY * d) * k +
-            carryDy.value * c -
+            // The room's moves come in over the flight, so the copy is aimed where the room is at the landing.
+            (carryDy.value + followDy.value) * c -
             POP_LIFT.carryArcPx * Math.sin(Math.PI * c),
         },
         { rotate: `${lean * k + wobble.value * POP_LIFT.wobbleDeg}deg` },
@@ -959,7 +1352,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
   // own, so it can be set going ahead of time while the sticker still settles about its centre.
   const peelStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: flyFar.value * fly.value },
+      { translateX: (liftDrawn.value, flyFar.value * fly.value) },
       { translateY: -POP_LIFT.peelLiftPx * peel.value - POP_LIFT.peelRisePx * fly.value },
       { rotate: `${POP_LIFT.peelLiftTiltDeg * peel.value + POP_LIFT.peelSpinDeg * fly.value}deg` },
       { scale: 1 + POP_LIFT.peelLiftScale * peel.value },
@@ -967,6 +1360,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
   }));
   // The shadow the sticker throws: longer the further it is off the page.
   const shadowStyle = useAnimatedStyle(() => {
+    liftDrawn.value;
     const u = Math.max(0, lift.value);
     const d = Math.min(0, lift.value);
     const rest = Math.max(0, 1 + POP_LIFT.shadowGrow * u + d);
@@ -974,16 +1368,18 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
     return { transform: [{ translateX: dropX * sh }, { translateY: dropY * sh }] };
   });
 
-  const landPlace = useLandPlace(carryDy);
+  const landPlace = useLandPlace(carryDy, followDy, liftDrawn);
   // The look of the place a move carries the sticker to, drawn ahead under a face of its own.
   const [carryLook] = React.useState<{ fill: string; drop: string } | null>(() => {
-    const to = acts.find((a) => a.leave === 'carry' && a.carryTo)?.carryTo;
+    // A swipe's carry comes with no stickers (pickNow): its own move is where it goes.
+    const to = [spec.pickNow, ...acts].find((a) => a?.leave === 'carry' && a.carryTo)?.carryTo;
     // 'plain': the fill and drop a row sticker with no fill of its own has (useSketchBox).
-    return to && places.get(to)?.look === 'plain' ? { fill: night ? VAPOR.panel : '#FFFFFF', drop: ink } : null;
+    // A place not up yet (no Tomorrow line: the screen puts it up at the pick) has the look its screen said.
+    return to && (places.get(to)?.look ?? callerLooks.get(to)) === 'plain' ? { fill: night ? VAPOR.panel : '#FFFFFF', drop: ink } : null;
   });
+  // It turns on the UI thread's clock (a JS timer was 400 ms late, film 848j).
   const lookAt = POP_LIFT.carryLookMs / POP_LIFT.carryMs;
-  const lookStyle = useAnimatedStyle(() => ({ opacity: carry.value >= lookAt || land.value > 0 ? 1 : 0 }));
-  const lookDropStyle = useAnimatedStyle(() => ({ opacity: carry.value >= lookAt || land.value > 0 ? 1 : 0 }));
+  const lookStyle = useAnimatedStyle(() => ({ opacity: (liftDrawn.value, carry.value >= lookAt || land.value > 0 ? 1 : 0) }));
   const plain = !frame || frame.flat || !frame.sticker;
   const face = plain ? (
     <View
@@ -1015,8 +1411,11 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
   );
 
   return (
+    // Hidden by React once its row is drawn: an animated opacity came back at its first answer for
+    // two frames when the page redrew (848p: the copy showed under Friday after `handed`).
+    <View pointerEvents={handedDrawn ? 'none' : 'box-none'} style={handedDrawn ? HIDDEN_FILL : FILL}>
     <Animated.View ref={root} onLayout={onRootLayout} pointerEvents={going ? 'box-none' : 'none'} style={[FILL, shownStyle]}>
-      <Animated.View pointerEvents="none" style={[FILL, { backgroundColor: night ? POP_LIFT.scrim.night : POP_LIFT.scrim.day }, scrimStyle]} />
+      {!spec.pickNow && <Animated.View pointerEvents="none" style={[FILL, { backgroundColor: night ? POP_LIFT.scrim.night : POP_LIFT.scrim.day }, scrimStyle]} />}
       <Pressable accessibilityLabel="Put the row back" onPress={drop} style={FILL} />
       <Animated.View
         pointerEvents="none"
@@ -1025,7 +1424,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
       >
        <Animated.View style={[FILL, stickerStyle]}>
         <Animated.View style={[FILL, corners, { backgroundColor: dropColour }, shadowStyle]} />
-        {carryLook && <Animated.View pointerEvents="none" style={[FILL, corners, { backgroundColor: carryLook.drop }, shadowStyle, lookDropStyle]} />}
+        {carryLook && <Animated.View pointerEvents="none" style={[FILL, corners, { backgroundColor: carryLook.drop }, shadowStyle, lookStyle]} />}
         {penned}
         {lookFace && (
           <Animated.View pointerEvents="none" style={[FILL, lookStyle]}>
@@ -1052,7 +1451,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
       )}
       {dust === 'land' && (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left, top, width: rect.width, height: rect.height }, landPlace]}>
-          <InkDust width={rect.width} height={rect.height} colour={ink} shape={POP_LIFT.dust} />
+          <InkDust width={rect.width} height={rect.height} colour={ink} shape={POP_LIFT.dust} waitMs={Math.max(0, landAt.current - Date.now())} />
         </Animated.View>
       )}
       <View
@@ -1084,12 +1483,13 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
           );
         })}
       </View>
-    </Animated.View>
+      </Animated.View>
+    </View>
   );
 }
 
-function useLandPlace(dy: SharedValue<number>) {
-  return useAnimatedStyle(() => ({ transform: [{ translateY: dy.value }] }));
+function useLandPlace(dy: SharedValue<number>, follow: SharedValue<number>, drawn: SharedValue<number>) {
+  return useAnimatedStyle(() => ({ transform: [{ translateY: (drawn.value, dy.value + follow.value) }] }));
 }
 
 function ActSticker({
@@ -1131,7 +1531,6 @@ function ActSticker({
   // The finger over it presses it onto its shadow, the way every sticker sinks.
   const sink = useDerivedValue(() => (hover.value === at ? withSpring(1, SINK_DOWN) : withSpring(0, SINK_UP)), [at]);
   const tilt = TILTS[at % TILTS.length];
-  const fill = POP_LIFT.actFill[act.kind];
   const from = POP_LIFT.actFromScale;
   const style = useAnimatedStyle(() => {
     // Going back in, it runs the way it came, from where it had got to.
@@ -1153,39 +1552,15 @@ function ActSticker({
   const faceStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: ACT_DROP[0] * sink.value }, { translateY: ACT_DROP[1] * sink.value }],
   }));
-  const colour = night ? VAPOR.ink : ink;
   return (
     <Animated.View style={style} onLayout={(e) => onBox(e.nativeEvent.layout)}>
-      <Animated.View pointerEvents="none" style={[FILL, ACT_SHAPE, { backgroundColor: night ? fill.nightDrop : ink }, dropStyle]} />
-      <Animated.View style={faceStyle}>
-        <Pressable
-          onPress={onPress}
-          accessibilityRole="button"
-          accessibilityLabel={act.label}
-          style={[
-            ACT_SHAPE,
-            {
-              height: POP_LIFT.actHeightPx,
-              paddingLeft: 9,
-              paddingRight: 11,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5,
-              backgroundColor: night ? fill.night : fill.day,
-              borderColor: ink,
-              borderWidth: 2.5,
-            },
-          ]}
-        >
-          {act.icon?.(colour)}
-          <Text style={[POP_FACE, { fontSize: 12, color: colour }]}>{act.label}</Text>
-        </Pressable>
-      </Animated.View>
+      <PopMoveSticker kind={act.kind} label={act.label} icon={act.icon} ink={ink} night={night} size="act" onPress={onPress} dropStyle={dropStyle} faceStyle={faceStyle} />
     </Animated.View>
   );
 }
 
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
+const HIDDEN_FILL = { ...FILL, opacity: 0 } as const;
 /** A row keeps this much room under its sticker for the sticker's drop. */
 const STICKER_ROOM = 5;
 const ACT_SHAPE = { borderTopLeftRadius: 16, borderTopRightRadius: 19, borderBottomRightRadius: 15, borderBottomLeftRadius: 20 } as const;

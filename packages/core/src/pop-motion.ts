@@ -341,6 +341,179 @@ export const POP_PEEL = {
   closeMs: 180,
 } as const;
 
+/** Corner radii of the move stickers (top left, top right, bottom right, bottom left): the mock's hand-cut shapes. */
+/** How a view comes onto the page by itself: from this look to its own, on one tween. */
+export interface PopEnter {
+  ms: number;
+  /** cubic-bezier control points. */
+  bezier: readonly [number, number, number, number];
+  from: { opacity: number; dy?: number; scale?: number; rotateDeg?: number };
+}
+
+/**
+ * Where moved rows land (Guy's picks, Dec 8, pick page "Where moved rows land"):
+ * a finished row peels off, the rows close up, and it comes back at the foot of
+ * its day, faded (finish A). The page's own numbers.
+ */
+export const POP_ROW_BACK: PopEnter = { ms: 320, bezier: [0.3, 1.4, 0.5, 1], from: { opacity: 0, dy: 10, scale: 0.96 } };
+
+/** A day line that is not on the page sticks on when a row is carried to it (noline B). */
+export const POP_DAY_LINE_IN: PopEnter = { ms: 320, bezier: [0.3, 1.6, 0.5, 1], from: { opacity: 0, scale: 0.6, rotateDeg: -6 } };
+
+export const POP_MOVE_CORNERS = {
+  act: [16, 19, 15, 20] as const,
+  cmd: [15, 18, 14, 19] as const,
+};
+
+/**
+ * The peel as the mock draws it (30-phone.js swipeOpen, foldAt, peelSet, cmdPut,
+ * swipeEnd, swipeDo, stampCmd). The sticker never moves: a fold line comes in
+ * from the pulled side, what is behind it is hidden, and a strip of the
+ * sticker's back lies folded over in front of it. Commands land one by one on
+ * the tray as the fold uncovers them.
+ */
+export const POP_PEEL_FOLD = {
+  /** Not the mock's: a stamped row still on the page this long after the hit did not finish, so it comes back down. */
+  giveUpMs: 3000,
+  /** The pull that lands each command (the mock's SW_T + 2), whatever its word's width. */
+  armPx: 74,
+  /** A command lands once the fold is this far past its far edge, and leaves once the fold is back within `leavePx`. */
+  landPx: 10,
+  leavePx: 2,
+  /** An open line rests this far past its last command. Past it a pull only gives `give` of itself. */
+  linePx: 16,
+  give: 0.3,
+  /** The fold line leans: `leanPx` + `leanExtraPx` of sideways run at the start, down to `leanPx` once the fold is `leanOverPx` in. */
+  leanPx: 4,
+  leanExtraPx: 7,
+  leanOverPx: 90,
+  /** The folded strip: `lipPx` wide, plus `lipPer` of the fold, up to `lipMaxPx`. */
+  lipPx: 5,
+  lipPer: 0.1,
+  lipMaxPx: 22,
+  /** The sticker's outline for the folded strip, a rounded box of this radius. */
+  cornerPx: 21,
+  /** The strip's shadow, offset from it. */
+  lipShadow: [3, 4] as const,
+  /** A command: its height, the gap between two, its drop at rest. */
+  cmdHeightPx: 40,
+  cmdGapPx: 7,
+  cmdDrop: [3, 4] as const,
+  /** It lands from half size and three times its lean, and pops away the same way. */
+  cmdFromScale: 0.5,
+  cmdTiltDeg: [-4, 3] as const,
+  cmdIn: popSpring(0.6, 0.5),
+  cmdOut: popSpring(0.4, 1),
+  /** Armed (one showing): it grows 13% and turns to -6 degrees. */
+  cmdArm: popSpring(0.5, 0.5),
+  armGrow: 0.13,
+  armTiltDeg: -6,
+  /** Let go: back down, out to the open line, or (Done) the rest peels off past the far side. */
+  back: popSpring(1, 0.86),
+  park: popSpring(1),
+  off: popSpring(0.9, 1),
+  offPastPx: 40,
+  /** A flick this fast (px a second) past `flickFoldPx` does the first command even before it is armed. */
+  flickPxS: 1000,
+  flickFoldPx: 30,
+  /** The sticker thuds as it goes back down from a pull longer than this. */
+  thudPastPx: 30,
+  thud: 0.45,
+  /** Done: the command hops to the middle of the place and is stamped there. */
+  stampHop: popSpring(0.7, 0.85),
+  stampMs: 210,
+  stampUpAt: 0.45,
+  stampUp: 1.5,
+  stampDown: 0.9,
+  stampTiltDeg: -7,
+  stampSettleMs: 105,
+  stampOver: 1.05,
+  stampDust: 9,
+  /** After the hit: the peel has this long to finish, then the place waits and closes. */
+  offRaceMs: 420,
+  goneWaitMs: 430,
+} as const;
+
+/** Where the fold is after a pull of `a` px. `fs` are the folds that land each command, `line` the open line's rest. */
+export function popPeelFoldAt(a: number, fs: readonly number[], line: number): number {
+  'worklet';
+  const arm = POP_PEEL_FOLD.armPx;
+  const f0 = fs.length > 0 ? fs[0] : arm;
+  const m = fs.length > 1 ? (fs[1] - fs[0]) / arm : 1;
+  const f = a <= arm ? (a * f0) / arm : f0 + (a - arm) * m;
+  return f <= line ? f : line + (f - line) * POP_PEEL_FOLD.give;
+}
+
+/** The fold line where it crosses the sticker's middle, and its lean in radians. Measured from the pulled side. */
+export function popPeelEdge(f: number, h: number): { x: number; lean: number } {
+  'worklet';
+  const P = POP_PEEL_FOLD;
+  const sl = P.leanPx + P.leanExtraPx * (1 - Math.min(1, Math.max(0, f / P.leanOverPx)));
+  const tx = f + sl - 6;
+  const L = Math.hypot(h, 2 * sl);
+  const e = 1.25 / (h / L);
+  return { x: tx - e - sl, lean: Math.atan2(2 * sl, h) };
+}
+
+/**
+ * The folded strip of the sticker's back, as an SVG path in the sticker's own
+ * box (`dir` 1 for a pull to the right). Empty while there is none.
+ */
+export function popPeelLip(f: number, w: number, h: number, dir: number): string {
+  'worklet';
+  const P = POP_PEEL_FOLD;
+  if (f < 0.5 || w <= 0 || h <= 0) return '';
+  const sl = P.leanPx + P.leanExtraPx * (1 - Math.min(1, Math.max(0, f / P.leanOverPx)));
+  const tx = f + sl - 6;
+  const L = Math.hypot(h, 2 * sl);
+  const nx = h / L;
+  const ny = (2 * sl) / L;
+  const sd = (x: number, y: number) => (x - tx) * nx + y * ny;
+  // The sticker's outline, clockwise from the left end of its top left corner (the mock's rrPts, 5 steps a corner).
+  const r = Math.min(P.cornerPx, w / 2, h / 2);
+  const out: number[][] = [];
+  const arc = (cx: number, cy: number, a0: number) => {
+    for (let i = 0; i <= 5; i++) {
+      const a = a0 + ((i / 5) * Math.PI) / 2;
+      out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+  };
+  arc(r, r, Math.PI);
+  arc(w - r, r, -Math.PI / 2);
+  arc(w - r, h - r, 0);
+  arc(r, h - r, Math.PI / 2);
+  // The part of a polygon where sd >= k (above) or sd <= k.
+  const cut = (poly: number[][], k: number, above: boolean) => {
+    const res: number[][] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const sa = sd(a[0], a[1]) - k;
+      const sb = sd(b[0], b[1]) - k;
+      const ia = above ? sa >= 0 : sa <= 0;
+      const ib = above ? sb >= 0 : sb <= 0;
+      if (ia) res.push(a);
+      if (ia !== ib) {
+        const t = sa / (sa - sb);
+        res.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+    }
+    return res;
+  };
+  const lw = Math.min(P.lipMaxPx, Math.max(P.lipPx, P.lipPx + f * P.lipPer));
+  const band = cut(cut(out, 0, false), -lw, true);
+  if (band.length < 3) return '';
+  let d = '';
+  for (let i = 0; i < band.length; i++) {
+    const p = band[i];
+    const s2 = 2 * sd(p[0], p[1]);
+    const x = p[0] - s2 * nx;
+    const y = p[1] - s2 * ny;
+    d += (i ? 'L' : 'M') + (dir > 0 ? x : w - x).toFixed(1) + ' ' + y.toFixed(1);
+  }
+  return d + 'Z';
+}
+
 /**
  * The tab sweep (Guy's pick "tabs" A, 2026-12-07): the marker is dragged
  * across the bar to the tapped tab, its glyph hops, and the bar takes the new

@@ -6,11 +6,15 @@
 // row consumer (groceries, the Today hero, and future ones).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { POP_PEEL, isPopTheme } from '@homeup/core';
+import { POP_PEEL_FOLD, isPopTheme, popPeelFoldAt, popPeelLip } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { tick } from '@/lib/haptics';
 import { useTheme } from '@/components/theme-provider';
-import { PeelLine, type PeelCommand } from './peel-line';
+import { PeelLine, PeelSpring, PeelTray, peelShownWeb, type PeelCommand, type PeelCommandMove } from './peel-line';
+
+const PF = POP_PEEL_FOLD;
+/** Before the commands are laid out: where their far edges roughly are. */
+const EDGES_GUESS = [72, 150];
 
 export interface SwipeConfig {
   /** Background tint shown while dragging below the trigger threshold. */
@@ -65,34 +69,122 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   // The commands each side shows under the peel. The first is what the row
   // already does on a swipe; a second one keeps the line open for a tap.
   const lineRight = useMemo<PeelCommand[]>(
-    () => rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, tone: 'go' }] : []),
+    () => rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, kind: 'done' }] : []),
     [rightLine, right, onSwipeRight]
   );
   const lineLeft = useMemo<PeelCommand[]>(
-    () => leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, tone: 'stop' }] : []),
+    () => leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, kind: 'more' }] : []),
     [leftLine, left, onSwipeLeft]
   );
   const peels = pop && (lineRight.length > 0 || lineLeft.length > 0);
+  // Which commands finish the row: chosen, Done is stamped on the place while the rest of the sticker
+  // peels off. Only a line that says so; a row's plain swipe closes and then acts.
+  const stampRight = (rightLine ?? []).map((c) => c.kind === 'done');
+  const stampLeft = (leftLine ?? []).map((c) => c.kind === 'done');
+
+  // The peel (the mock's peelSet): the sticker stays where it is and a fold comes in from the pulled side.
+  const fold = useRef(new PeelSpring(0)).current;
+  const [side, setSide] = useState(0);
+  const sideRef = useRef(0);
+  const moves = useRef<PeelCommandMove[]>([]);
+  const shown = useRef(0);
+  const edges = useRef<number[]>([]);
+  const boxes = useRef<{ x: number; width: number }[]>([]);
+  const chosen = useRef(-1);
+  const card = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const size = useRef({ w: 0, h: 0 });
+  const [, setFrame] = useState(0);
+  const raf = useRef<number | null>(null);
+  const last = useRef(0);
+  const run = useCallback(() => {
+    if (raf.current != null) return;
+    last.current = performance.now();
+    const tickFrame = (now: number) => {
+      const dt = Math.min(48, now - last.current);
+      last.current = now;
+      let busy = fold.step(dt);
+      for (const m of moves.current) {
+        if (m.t.step(dt)) busy = true;
+        if (m.a.step(dt)) busy = true;
+        if (m.stamp) {
+          m.stamp.ms += dt;
+          m.stamp.hop.step(dt);
+          if (m.stamp.ms < PF.stampMs + PF.stampSettleMs) busy = true;
+        }
+      }
+      if (chosen.current < 0) showFor(fold.x);
+      setFrame((f) => f + 1);
+      raf.current = busy ? requestAnimationFrame(tickFrame) : null;
+    };
+    raf.current = requestAnimationFrame(tickFrame);
+    // showFor is stable (refs only).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => () => { if (raf.current != null) cancelAnimationFrame(raf.current); }, []);
+  /** cmdsSet: the commands that show follow the fold. */
+  const showFor = useCallback((f: number, feel = false) => {
+    const known = edges.current.length ? edges.current : EDGES_GUESS.slice(0, moves.current.length);
+    const was = shown.current;
+    const mask = peelShownWeb(f, known, was);
+    if (mask === was) return;
+    shown.current = mask;
+    moves.current.forEach((m, i) => {
+      const on = !!((mask >> i) & 1);
+      if (on !== m.on) {
+        m.on = on;
+        m.t.go(on ? 1 : 0, on ? PF.cmdIn : PF.cmdOut, m.t.v);
+      }
+      const armed = mask === 1 && i === 0;
+      if ((m.a.to === 1) !== armed) m.a.go(armed ? 1 : 0, PF.cmdArm, m.a.v);
+    });
+    if (feel && mask > was) tick();
+    run();
+  }, [run]);
+  const startSide = useCallback((d: number) => {
+    sideRef.current = d;
+    setSide(d);
+    const count = d > 0 ? lineRight.length : d < 0 ? lineLeft.length : 0;
+    moves.current = Array.from({ length: count }, () => ({ t: new PeelSpring(0), a: new PeelSpring(0), on: false, stamp: null }));
+    shown.current = 0;
+    edges.current = [];
+    boxes.current = [];
+    chosen.current = -1;
+    fold.set(0);
+  }, [fold, lineLeft.length, lineRight.length]);
+  const noteBox = useCallback((at: number, x: number, width: number) => {
+    boxes.current[at] = { x, width };
+    const n = moves.current.length;
+    const all = Array.from({ length: n }, (_, i) => boxes.current[i]);
+    const w = size.current.w;
+    if (!n || all.some((b) => !b) || !w) return;
+    const fromLeft = sideRef.current > 0;
+    edges.current = all.map((b) => (fromLeft ? b.x + b.width : w - b.x));
+  }, []);
+  const lineEnd = () => Math.max(...(edges.current.length ? edges.current : EDGES_GUESS.slice(0, Math.max(1, moves.current.length)))) + PF.linePx;
+
   /** Which side's line is open for a tap, if any. */
   const [openSide, setOpenSide] = useState<'right' | 'left' | null>(null);
   const closeRef = useRef<() => void>(() => {});
+  const backDown = useCallback((v = 0, then?: () => void) => {
+    fold.go(0, PF.back, v, (finished) => {
+      // A new touch can cut the spring short: a chosen command still runs.
+      if (finished) startSide(0);
+      then?.();
+    });
+    run();
+  }, [fold, run, startSide]);
   const closeLine = useCallback(() => {
     if (openLineNow === closeRef.current) openLineNow = null;
     setOpenSide(null);
+    if (chosen.current < 0 && sideRef.current) backDown();
     setOffset(0);
-  }, []);
+  }, [backDown]);
   closeRef.current = closeLine;
-  /** The open side's commands, measured: an open line rests clear of all of them. */
-  const lineWidth = useRef(0);
-  const noteLineWidth = useCallback((width: number) => {
-    lineWidth.current = width;
-  }, []);
-  const openLine = useCallback((side: 'right' | 'left', at: number) => {
+  const openLine = useCallback((d: number) => {
     closeOpenPeelLine();
     openLineNow = closeRef.current;
-    setOpenSide(side);
-    const to = Math.sign(at) * Math.min(POP_PEEL.maxPx, Math.max(Math.abs(at), lineWidth.current + POP_PEEL.openGapPx));
-    setOffset(to);
+    setOpenSide(d > 0 ? 'right' : 'left');
   }, []);
   // A line that is open goes away when the page moves under it.
   useEffect(() => {
@@ -102,10 +194,83 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     return () => window.removeEventListener('scroll', close, { capture: true });
   }, [openSide, closeLine]);
   useEffect(() => () => { if (openLineNow === closeRef.current) openLineNow = null; }, []);
-  const withClose = useCallback(
-    (commands: PeelCommand[]) => commands.map((c) => ({ ...c, onPress: () => { closeRef.current(); c.onPress(); } })),
-    []
-  );
+  // A touch anywhere else on the page puts an open line away, and does nothing more (the mock's
+  // page pointerdown). The click that ends that touch is eaten before it reaches what was under it.
+  useEffect(() => {
+    if (!openSide) return;
+    const eat = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const down = (e: PointerEvent) => {
+      if (root.current && e.target instanceof Node && root.current.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.addEventListener('click', eat, { capture: true, once: true });
+      // A touch that never clicks (a drag) must not leave the next real click eaten.
+      setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 600);
+      closeLine();
+    };
+    window.addEventListener('pointerdown', down, { capture: true });
+    return () => window.removeEventListener('pointerdown', down, { capture: true });
+  }, [openSide, closeLine]);
+
+  const hitTimer = useRef<number | null>(null);
+  const giveUpTimer = useRef<number | null>(null);
+  const clearTimers = useCallback(() => {
+    if (hitTimer.current != null) window.clearTimeout(hitTimer.current);
+    if (giveUpTimer.current != null) window.clearTimeout(giveUpTimer.current);
+    hitTimer.current = giveUpTimer.current = null;
+  }, []);
+  useEffect(() => clearTimers, [clearTimers]);
+  const fireAt = useCallback((d: number, at: number) => {
+    const line = d > 0 ? lineRight : lineLeft;
+    if (at === 0 && !line[0]) (d > 0 ? onSwipeRight : onSwipeLeft)?.();
+    else line[at]?.onPress();
+  }, [lineLeft, lineRight, onSwipeLeft, onSwipeRight]);
+  /** swipeDo: Done peels the rest off and is stamped on the place; every other command closes first, then acts. */
+  const lastTapAt = useRef(0);
+  const choose = useCallback((at: number, vd = 0) => {
+    const d = sideRef.current;
+    if (!d || chosen.current >= 0) return;
+    // A fast second tap lands before the line is drawn shut: one tap, one command.
+    const now = Date.now();
+    if (now - lastTapAt.current < 500) return;
+    lastTapAt.current = now;
+    if (openLineNow === closeRef.current) openLineNow = null;
+    setOpenSide(null);
+    const stamps = d > 0 ? stampRight[at] : stampLeft[at];
+    if (!stamps) return backDown(0, () => fireAt(d, at));
+    chosen.current = at;
+    const m = moves.current[at];
+    moves.current.forEach((o, i) => { if (i !== at) o.t.go(0, PF.cmdOut, o.t.v); });
+    const far = size.current.w + PF.offPastPx;
+    fold.go(far, PF.off, Math.min(Math.max(vd, 0), 9 * (far - fold.x)));
+    if (m) {
+      const b = boxes.current[at];
+      const x1 = b ? size.current.w / 2 - (b.x + b.width / 2) : 0;
+      const hop = new PeelSpring(0);
+      hop.go(x1, PF.stampHop);
+      m.stamp = { ms: 0, hop, s0: 1 + PF.armGrow * m.a.x, r0: 0 };
+      const rot = PF.cmdTiltDeg[at % PF.cmdTiltDeg.length];
+      m.stamp.r0 = rot * 0.35 + (PF.armTiltDeg - rot * 0.35) * m.a.x;
+    }
+    run();
+    // The hit: the count goes, and the line's work is done.
+    clearTimers();
+    hitTimer.current = window.setTimeout(() => {
+      hitTimer.current = null;
+      fireAt(d, at);
+      // Still here long after: the finish did not take, so the sticker comes back down (as on the phone).
+      giveUpTimer.current = window.setTimeout(() => {
+        giveUpTimer.current = null;
+        chosen.current = -1;
+        backDown();
+      }, PF.giveUpMs);
+    }, PF.stampMs);
+  }, [backDown, clearTimers, fireAt, fold, run, stampLeft, stampRight]);
+  const vx = useRef({ x: 0, t: 0, v: 0 });
+
   const startX = useRef<number | null>(null);
   const isSwiping = useRef(false);
   const didSwipe = useRef(false);
@@ -145,6 +310,24 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     }
     if (!isSwiping.current) return;
     e.preventDefault();
+    if (peels) {
+      if (chosen.current >= 0) return;
+      const d = dx > 0 ? (lineRight.length ? 1 : 0) : dx < 0 ? (lineLeft.length ? -1 : 0) : 0;
+      if (d !== sideRef.current) {
+        // Pulled across to the other side: that side starts from nothing.
+        startSide(d);
+        if (!d) return;
+      }
+      if (card.current) size.current = { w: card.current.offsetWidth, h: card.current.offsetHeight };
+      const known = edges.current.length ? edges.current : EDGES_GUESS.slice(0, moves.current.length);
+      fold.set(popPeelFoldAt(Math.abs(dx), known.map((x) => x + PF.landPx), lineEnd()));
+      showFor(fold.x, true);
+      const now = performance.now();
+      const was = vx.current;
+      if (now > was.t) vx.current = { x: e.clientX, t: now, v: ((e.clientX - was.x) / (now - was.t)) * 1000 };
+      setFrame((f) => f + 1);
+      return;
+    }
     // Only allow directions that have a handler.
     const next = dx > 0 ? (onSwipeRight ? dx : 0) : (onSwipeLeft ? dx : 0);
     // Hearth §9: a tick right as the drag crosses the trigger threshold — the
@@ -163,20 +346,26 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     didSwipe.current = isSwiping.current;
     const o = offset;
     if (peels) {
-      // One sticker showing is armed: let go and it is done in one move. Two
-      // showing and the line stays open, for a tap. A sticker lands a lead
-      // ahead of the finger, so what is armed is what can be seen.
-      const line = o > 0 ? lineRight.length : lineLeft.length;
-      const shown = Math.min(line, Math.floor((Math.abs(o) + POP_PEEL.leadPx) / POP_PEEL.stepPx));
-      if (shown >= 2) {
-        openLine(o > 0 ? 'right' : 'left', (o > 0 ? 1 : -1) * (POP_PEEL.stepPx * 2 - POP_PEEL.leadPx));
+      const d = sideRef.current;
+      if (!d || chosen.current >= 0) return;
+      const f = fold.x;
+      const mask = shown.current;
+      let n = 0;
+      for (let k = 0; k < 4; k++) n += (mask >> k) & 1;
+      const vd = (performance.now() - vx.current.t < 100 ? vx.current.v : 0) * d;
+      // One command showing is armed: let go and it is done. A quick flick does the first one too.
+      if (n === 1 || (vd > PF.flickPxS && f > PF.flickFoldPx && n < 2)) return choose(0, vd);
+      // Two showing: the line stays open, for a tap.
+      if (n >= 2) {
+        const line = lineEnd();
+        const span = Math.max(1, Math.abs(line - f));
+        fold.go(line, PF.park, Math.min(Math.max(vd, -8 * span), 8 * span));
+        run();
+        openLine(d);
         return;
       }
-      if (shown === 1) {
-        if (o > 0) (lineRight[0] ?? { onPress: () => onSwipeRight?.() }).onPress();
-        else (lineLeft[0] ?? { onPress: () => onSwipeLeft?.() }).onPress();
-      }
-      setOffset(0);
+      // Nothing chosen: the sticker goes back down onto its place.
+      backDown(f > 1 ? Math.min(Math.max(-vd, -8 * f), 8 * f) : 0);
       return;
     }
     if (o >= TRIGGER) onSwipeRight?.();
@@ -206,20 +395,33 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   const active = abs >= TRIGGER;
   const cfg = offset > 0 ? right : offset < 0 ? left : undefined;
 
+  // The fold, as the mock's peelSet draws it: what is behind the fold line is clipped away, and a
+  // strip of the sticker's back lies folded over in front of it.
+  const f = peels ? fold.x : 0;
+  const { w, h } = size.current;
+  let clipPath: string | undefined;
+  let lip = '';
+  if (peels && side && f >= 0.5 && w > 0 && h > 0) {
+    const sl = PF.leanPx + PF.leanExtraPx * (1 - Math.min(1, Math.max(0, f / PF.leanOverPx)));
+    const tx = f + sl - 6;
+    const nx = h / Math.hypot(h, 2 * sl);
+    const e = 1.25 / nx;
+    const xAt = (y: number) => tx - (2 * sl * y) / h;
+    const pts = [[xAt(-14) - e, -14], [w + 14, -14], [w + 14, h + 14], [xAt(h + 14) - e, h + 14]];
+    clipPath = `polygon(${pts.map((pt) => `${(side > 0 ? pt[0] : w - pt[0]).toFixed(1)}px ${pt[1].toFixed(1)}px`).join(',')})`;
+    lip = popPeelLip(f, w, h, side);
+  }
+  const lineSide = side > 0 ? lineRight : lineLeft;
+
   return (
     // data-swiping: a Pop row sticker that was pressed comes up at once when it is pulled (Hearth 8.2).
-    <div className="relative overflow-hidden rounded-2xl" data-swiping={offset !== 0 ? '' : undefined}>
-      {/* Pop: the hatched tray with this side's commands on it. */}
-      {peels && (offset !== 0 || openSide !== null) && (
-        <PeelLine
-          pull={offset}
-          commands={withClose(offset >= 0 ? lineRight : lineLeft)}
-          fromLeft={offset >= 0}
-          night={night}
-          open={openSide !== null}
-          onWidth={noteLineWidth}
-        />
-      )}
+    <div
+      ref={root}
+      className={cn('relative rounded-2xl', peels ? 'overflow-visible' : 'overflow-hidden')}
+      data-swiping={offset !== 0 || (peels && side !== 0) ? '' : undefined}
+    >
+      {/* Pop: the hatched place under the sticker. */}
+      {peels && side !== 0 && <PeelTray night={night} />}
       {/* Background action layer */}
       {!peels && abs > START && cfg && (
         <div
@@ -243,18 +445,17 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
         </div>
       )}
 
-      {/* Sliding card */}
+      {/* The card: it slides on a plain swipe; under Pop it stays where it is and folds. */}
       <div
-        style={{
-          transform: `translateX(${offset}px)${peels ? ` rotate(${Math.max(-1, Math.min(1, offset / POP_PEEL.stepPx)) * POP_PEEL.foldDeg * 0.18}deg)` : ''}`,
-          // The pulled side lifts, so the row turns about the other edge.
-          transformOrigin: peels ? (offset > 0 ? 'right center' : 'left center') : undefined,
-          transition: startX.current
-            ? 'none'
-            : peels
-              ? 'transform var(--pop-spring-ms,330ms) var(--pop-spring,ease-out)'
-              : 'transform var(--motion-base) var(--motion-ease-out)',
-        }}
+        ref={card}
+        style={
+          peels
+            ? { clipPath }
+            : {
+                transform: `translateX(${offset}px)`,
+                transition: startX.current ? 'none' : 'transform var(--motion-base) var(--motion-ease-out)',
+              }
+        }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -264,6 +465,24 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       >
         {children}
       </div>
+      {lip && (
+        <svg aria-hidden className="pointer-events-none absolute left-0 top-0 z-[15] overflow-visible" width={w} height={h}>
+          <path d={lip} fill={night ? 'rgba(6,0,14,.45)' : 'rgba(22,22,22,.24)'} transform={`translate(${PF.lipShadow[0]},${PF.lipShadow[1]})`} />
+          <path d={lip} fill={night ? '#eadcff' : '#fff'} stroke="var(--pop-ink, #161616)" strokeWidth={2.5} strokeLinejoin="round" />
+        </svg>
+      )}
+      {peels && side !== 0 && (
+        <PeelLine
+          key={side}
+          commands={lineSide}
+          moves={moves.current}
+          fromLeft={side > 0}
+          night={night}
+          open={openSide !== null}
+          onChoose={(at) => choose(at)}
+          onBox={noteBox}
+        />
+      )}
     </div>
   );
 }

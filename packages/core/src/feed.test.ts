@@ -4,6 +4,7 @@ import {
   NOW_QUEUE_MAX,
   earnedAllClear,
   feedDayLabel,
+  feedLandingAfter,
   feedRowWhen,
   groupFeedItems,
   heroItemEndsAt,
@@ -388,5 +389,28 @@ describe("compareHeroItems", () => {
       item({ id: "mon-early", dueDate: "2026-10-19", dueTime: "08:00" }),
     ];
     expect(sorted(items, false)).toEqual(["mon-early", "mon-late", "tue", "undated"]);
+  });
+});
+
+describe("feedLandingAfter", () => {
+  const TOMORROW = "2026-10-19";
+  const car = item({ id: "car", title: "Take the car in", dueDate: TOMORROW, dueTime: "08:00" });
+  const bins = item({ id: "bins", title: "Bins out", dueDate: TOMORROW, dueTime: "19:00" });
+  it("lands in its sorted place by time", () => {
+    const vet = item({ id: "vet", title: "Book the vet", dueDate: TOMORROW, dueTime: "09:00" });
+    expect(feedLandingAfter([car, bins], vet, false)).toBe("car");
+  });
+  it("lands at the top before every timed row when it has no time", () => {
+    const filters = item({ id: "f", title: "Clean filters", dueDate: TOMORROW });
+    expect(feedLandingAfter([car, bins], filters, false)).toBeNull();
+  });
+  it("lands last when it sorts last, and skips itself", () => {
+    const late = item({ id: "late", title: "Lock up", dueDate: TOMORROW, dueTime: "22:00" });
+    expect(feedLandingAfter([car, late, bins], late, false)).toBe("bins");
+  });
+  it("lands above done rows", () => {
+    const done = item({ id: "d", title: "Water plants", dueDate: TOMORROW, done: true });
+    const late = item({ id: "late", title: "Lock up", dueDate: TOMORROW, dueTime: "22:00" });
+    expect(feedLandingAfter([car, bins, done], late, false)).toBe("bins");
   });
 });

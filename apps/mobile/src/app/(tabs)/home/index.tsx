@@ -26,7 +26,7 @@
 import * as React from 'react';
 import { Image, Linking, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import { useRouter, type Href } from 'expo-router';
+import { useIsFocused, useRouter, type Href } from 'expo-router';
 import {
   Settings2,
   Settings,
@@ -86,12 +86,16 @@ import {
   PopShrinkHeader,
   PopShrinkPart,
   PopRowLeave,
+  popRowLeaveWaitMs,
   PopStickerRow,
   usePendingDone,
   usePendingAdd,
   setPopPageScroller,
   usePopLiftPlace,
-  usePopLiftRoom,
+  PopLiftRoom,
+  usePopLiftPlaceCall,
+  PopLiftSlot,
+  PopEnterView,
   DropIn,
   useThemeMaterial,
   PeopleRow,
@@ -183,7 +187,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -254,16 +258,38 @@ type TypeFilter = HeroTypeFilter;
 // the danger hue (status hue as text, H2).
 // A day's header also carries a small + (web's FeedHeader twin): it opens
 // the add menu for that day, anchored to the button.
-function FeedHeader({ groupKey, label, onAdd }: { groupKey: string; label: string; onAdd?: (anchor: ActionMenuAnchor) => void }) {
+function FeedHeader({
+  groupKey,
+  label,
+  onAdd,
+  landAfter,
+  called = false,
+  ids,
+}: {
+  groupKey: string;
+  label: string;
+  onAdd?: (anchor: ActionMenuAnchor) => void;
+  /** Tomorrow: the row a carried row lands right under (its sorted place), or null for first. */
+  landAfter?: (id: string) => string | null | undefined;
+  /** Put up for a row carried here while the day had nothing on it: the line sticks on. */
+  called?: boolean;
+  /** The day's rows: a carried row among them shuts its room in the same draw. */
+  ids?: readonly string[];
+}) {
   const ref = React.useRef<View>(null);
-  // Pop: a row lifted and sent to tomorrow is carried here and put down under this line.
+  // Pop: a row lifted and sent to tomorrow is carried here and put down in its sorted place.
   // Tomorrow's rows are plain stickers (no fill of their own): a row carried here takes that look on the way.
-  const place = usePopLiftPlace(label === 'Tomorrow' ? 'tomorrow' : null, FEED_HEADER_GAP, ROW_STICKER_GAP.gap, 'plain');
-  const room = usePopLiftRoom(label === 'Tomorrow' ? 'tomorrow' : null);
+  // Home stays mounted behind other tabs: its place is only offered while it is on screen.
+  const focused = useIsFocused();
+  const place = usePopLiftPlace(label === 'Tomorrow' && focused ? 'tomorrow' : null, FEED_HEADER_GAP, ROW_STICKER_GAP.gap, 'plain', landAfter);
   return (
     // A day's line is one of the page's stickers when the page is swept.
     <ArriveView>
-    <View ref={place} collapsable={false} className="flex-row items-center justify-between px-1 pt-1">
+    {/* The place is measured outside the line's pop-in: measured while it scaled in, a carried
+        row was aimed too high and sat over the line's words (848l). */}
+    <View ref={place} collapsable={false}>
+    <PopEnterView enter={POP_DAY_LINE_IN} play={called}>
+    <View className="flex-row items-center justify-between px-1 pt-1">
       <Text className={`text-micro-label uppercase ${groupKey === 'earlier' ? 'text-destructive' : 'text-muted-foreground'}`}>{label}</Text>
       {onAdd && (
         <Pressable
@@ -278,9 +304,19 @@ function FeedHeader({ groupKey, label, onAdd }: { groupKey: string; label: strin
         </Pressable>
       )}
     </View>
-    <Animated.View pointerEvents="none" style={room} />
+    </PopEnterView>
+    </View>
+    <PopLiftRoom name={label === 'Tomorrow' ? 'tomorrow' : null} ids={ids} />
     </ArriveView>
   );
+}
+
+/** The feed's groups with an empty one for `day` added in date order, when it has none (a day line put up for a carried row). */
+function withCalledDay<T extends { key: string; label: string; items: unknown[] }>(groups: T[], day: string | null, label: string): T[] {
+  if (!day || groups.some((g) => g.key === day)) return groups;
+  const at = groups.findIndex((g) => g.key === 'none' || (g.key !== 'earlier' && g.key > day));
+  const line = { key: day, label, items: [] } as unknown as T;
+  return at < 0 ? [...groups, line] : [...groups.slice(0, at), line, ...groups.slice(at)];
 }
 
 // The day line's More button: the other kinds for that day (event,
@@ -760,6 +796,24 @@ function HomeSectionBody() {
     [heroItems, feedFilter, isHeroToday]
   );
   const rangeCounts = React.useMemo(() => heroRangeCounts(heroItemsFor, feedFilter), [heroItemsFor, feedFilter]);
+  const tomorrowISO = addDaysISO(todayISOStr, 1);
+  // Pop (Guy's pick, Dec 8): a row carried to Tomorrow when nothing is on tomorrow puts the line up.
+  const [tomorrowCalled, setTomorrowCalled] = React.useState(false);
+  const tomorrowTakesRef = React.useRef<(id: string) => boolean>(() => true);
+  const callTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => () => { if (callTimer.current) clearTimeout(callTimer.current); }, []);
+  const focused = useIsFocused();
+  usePopLiftPlaceCall(
+    material.pop && !isHeroToday && focused ? 'tomorrow' : null,
+    () => {
+      setTomorrowCalled(true);
+      if (callTimer.current) clearTimeout(callTimer.current);
+      // Its row shows up under it by then; if the move did not take, the empty line goes again.
+      callTimer.current = setTimeout(() => setTomorrowCalled(false), 8000);
+    },
+    'plain',
+    (id) => tomorrowTakesRef.current(id)
+  );
 
   // HOUP-172: people line (item 3) — today-scoped (independent of the range
   // picker), mirrors web's peopleLine in summary-hero.tsx.
@@ -929,7 +983,10 @@ function HomeSectionBody() {
     // told first and drawn, then the write follows, because the write can
     // hold the phone for a moment and would take the move with it.
     notePendingDone(task.id);
-    afterNextFrame(write);
+    // A peeled row's place is held while its stamp shows: the write waits until the row has left it.
+    const wait = popRowLeaveWaitMs(task.id);
+    if (wait > 0) setTimeout(write, wait);
+    else afterNextFrame(write);
   };
 
   // The slide is deliberate, but a slip is still one tap from undone: the
@@ -1214,7 +1271,24 @@ function HomeSectionBody() {
       ),
     };
   });
-  const feedGroups = groupFeedItems(visibleHeroItems, todayISOStr);
+  const feedGroups = withCalledDay(groupFeedItems(visibleHeroItems, todayISOStr), tomorrowCalled ? tomorrowISO : null, feedDayLabel(tomorrowISO, todayISOStr));
+  const tomorrowIds = feedGroups.find((g) => g.key === tomorrowISO)?.items.map((i) => i.id);
+  // Where a row carried to Tomorrow lands: its sorted place among tomorrow's rows.
+  // Undefined: the row does not land under Tomorrow (not on this page, or it moves to a later day).
+  const tomorrowDueOf = (id: string) => {
+    const item = visibleHeroItems.find((i) => i.id === id);
+    if (!item) return undefined;
+    const dueDate = item.task ? taskSnoozePatch(item.task, '1d', todayISOStr).due_date ?? item.dueDate : tomorrowISO;
+    return dueDate === tomorrowISO ? { item, dueDate } : undefined;
+  };
+  tomorrowTakesRef.current = (id: string) => !!tomorrowDueOf(id);
+  const tomorrowLandAfter = (id: string) => {
+    const due = tomorrowDueOf(id);
+    if (!due) return undefined;
+    const { item, dueDate } = due;
+    const rows = feedGroups.find((g) => g.key === tomorrowISO)?.items ?? [];
+    return feedLandingAfter(rows, { ...item, dueDate, overdue: false }, isHeroToday);
+  };
 
   return (
     // Hearth v2: an open lens borrows its section's glow.
@@ -1527,6 +1601,9 @@ function HomeSectionBody() {
                   <FeedHeader
                     groupKey={feedGroup.key}
                     label={feedGroup.label}
+                    landAfter={feedGroup.key === tomorrowISO ? tomorrowLandAfter : undefined}
+                    called={tomorrowCalled && feedGroup.key === tomorrowISO && feedGroup.items.length === 0}
+                    ids={feedGroup.key === tomorrowISO ? tomorrowIds : undefined}
                     onAdd={
                       !/^\d{4}-\d{2}-\d{2}$/.test(feedGroup.key) || !addOnDayItems(feedGroup.key).length
                         ? undefined
@@ -1554,13 +1631,16 @@ function HomeSectionBody() {
                         const night = material.scheme === 'dark';
                         return (
                           <PopRowLeave key={item.id} id={item.id} open={!item.done} gap={ROW_STICKER_GAP.gap}>
-                            <RowSticker
-                              fill={tone ? POP_DUE_FILL[tone][night ? 'night' : 'day'] : null}
-                              bands={memberColors(item, memberIds, night)}
-                              night={night}
-                            >
-                              {renderHeroRow(item)}
-                            </RowSticker>
+                            {/* Tomorrow's rows: a row carried there lands in its sorted place, under one of them. */}
+                            <PopLiftSlot place={feedGroup.key === tomorrowISO ? 'tomorrow' : null} id={item.id} ids={feedGroup.key === tomorrowISO ? tomorrowIds : undefined}>
+                              <RowSticker
+                                fill={tone ? POP_DUE_FILL[tone][night ? 'night' : 'day'] : null}
+                                bands={memberColors(item, memberIds, night)}
+                                night={night}
+                              >
+                                {renderHeroRow(item)}
+                              </RowSticker>
+                            </PopLiftSlot>
                           </PopRowLeave>
                         );
                       })}

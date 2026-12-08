@@ -31,7 +31,7 @@ import {
   ListItemBody,
 } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
-import { Repeat, CalendarClock, Sparkles, MessageSquare, Check, ListTodo, AlarmClock, RotateCcw } from 'lucide-react';
+import { Repeat, CalendarClock, Sparkles, MessageSquare, Check, ListTodo, AlarmClock, RotateCcw, User, CornerUpRight, Clock } from 'lucide-react';
 import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu } from '@homeup/core';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';
@@ -827,12 +827,12 @@ export function TaskRow({
           // Pop's peel line: Done then Mine on one side, Tomorrow then Later
           // on the other. The first of each is still the one-move finish.
           rightLine={[
-            { label: 'Done', onPress: exit.startComplete, tone: 'go' },
-            { label: 'Mine', onPress: () => handleReassign(currentUserId ?? ''), tone: 'cool' },
+            { label: 'Done', kind: 'done', icon: <Check size={16} strokeWidth={3} />, onPress: exit.startComplete },
+            { label: 'Mine', kind: 'mine', icon: <User size={16} strokeWidth={2.5} />, onPress: () => handleReassign(currentUserId ?? '') },
           ]}
           leftLine={[
-            { label: 'Tomorrow', onPress: () => exit.startSnooze('1d'), tone: 'warm' },
-            { label: 'Later', onPress: () => setShowSnooze(true), tone: 'stop' },
+            { label: 'Tomorrow', kind: 'tomorrow', icon: <CornerUpRight size={16} strokeWidth={2.5} />, onPress: () => exit.startSnooze('1d') },
+            { label: 'Later', kind: 'more', icon: <Clock size={16} strokeWidth={2.5} />, onPress: () => setShowSnooze(true) },
           ]}
         >
           {row}

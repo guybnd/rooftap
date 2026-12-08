@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { POP_PEEL } from '@homeup/core';
+import { POP_PEEL_FOLD } from '@homeup/core';
 import { stubModule } from './stub-module';
 
 const pans: Record<string, (event: unknown, success?: boolean) => void>[] = [];
@@ -41,7 +41,7 @@ vi.mock('react-native-gesture-handler', async () => {
   );
 });
 
-const { PopRowFrameContext, SwipeActions, Text, ThemeProvider, closeOpenPeelLine } = await import('@homeup/ui');
+const { PopLiftHost, PopRowFrameContext, SwipeActions, Text, ThemeProvider, closeOpenPeelLine } = await import('@homeup/ui');
 
 // A Pop row sticker: the peel only belongs to a row drawn as one (the Tasks
 // and Home rows), which is what the frame says.
@@ -60,12 +60,13 @@ function Row({ log, label = 'Row' }: { log: string[]; label?: string }) {
         onSwipeRight={() => log.push('right')}
         onSwipeLeft={() => log.push('left')}
         rightLine={[
-          { label: 'Done', onPress: () => log.push('done'), tone: 'go' },
-          { label: 'Mine', onPress: () => log.push('mine'), tone: 'cool' },
+          // Not 'done': Done is stamped first, on the UI thread, which these tests do not run.
+          { label: 'Done', onPress: () => log.push('done'), kind: 'mine' },
+          { label: 'Mine', onPress: () => log.push('mine'), kind: 'mine' },
         ]}
         leftLine={[
-          { label: 'Tomorrow', onPress: () => log.push('tomorrow'), tone: 'warm' },
-          { label: 'Later', onPress: () => log.push('later'), tone: 'stop' },
+          { label: 'Tomorrow', onPress: () => log.push('tomorrow'), kind: 'tomorrow' },
+          { label: 'Later', onPress: () => log.push('later'), kind: 'more' },
         ]}
       >
         <Text>{label}</Text>
@@ -86,8 +87,8 @@ const pull = async (px: number, at = 0) => {
   });
 };
 
-/** How far the finger goes for `n` commands to have landed. */
-const forCommands = (n: number) => POP_PEEL.stepPx * n - POP_PEEL.leadPx + 1;
+/** How far the finger goes for `n` commands to have landed: the mock lands one every `armPx` of pull. */
+const forCommands = (n: number) => POP_PEEL_FOLD.armPx * n + 1;
 
 describe("Pop's peel swipe", () => {
   it('fires the first command in one move while only that one shows', async () => {
@@ -119,7 +120,7 @@ describe("Pop's peel swipe", () => {
   it('does nothing for a pull too short to land a command', async () => {
     const log: string[] = [];
     render(<Row log={log} />);
-    await pull(POP_PEEL.stepPx - POP_PEEL.leadPx - 8);
+    await pull(POP_PEEL_FOLD.armPx - 8);
     expect(log).toEqual([]);
   });
 
@@ -143,5 +144,29 @@ describe("Pop's peel swipe", () => {
       closeOpenPeelLine();
     });
     expect(r.container.textContent).not.toContain('Mine');
+  });
+
+  it('puts an open line away when a touch lands anywhere else on the page, and the touch does nothing else', async () => {
+    const log: string[] = [];
+    const r = render(
+      <>
+        <Row log={log} />
+        <PopLiftHost />
+      </>
+    );
+    await pull(forCommands(2));
+    // The page round the row is covered while the line is open (the row's place is measured first).
+    await act(async () => {
+      await new Promise((go) => setTimeout(go, 30));
+    });
+    const catches = r.getAllByTestId('pop-peel-catch');
+    expect(catches).toHaveLength(4);
+    await act(async () => {
+      fireEvent.touchStart(catches[0], { touches: [{ pageX: 5, pageY: 5 }], changedTouches: [{ pageX: 5, pageY: 5 }] });
+      fireEvent.mouseDown(catches[0], { button: 0 });
+    });
+    expect(log).toEqual([]);
+    expect(r.container.textContent).not.toContain('Mine');
+    expect(r.queryAllByTestId('pop-peel-catch')).toHaveLength(0);
   });
 });

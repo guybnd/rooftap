@@ -5,6 +5,11 @@ import { FlatList, Image, ScrollView, Text, View } from 'react-native';
 import { stubModule } from './stub-module';
 
 const id = <T,>(v: T) => v;
+/** An animation jumps to its end, and says it finished. */
+const ends = <T,>(v: T, _config?: unknown, done?: (finished: boolean) => void) => {
+  done?.(true);
+  return v;
+};
 const animated = {
   View,
   Text,
@@ -53,8 +58,8 @@ export function reanimatedStub() {
     useAnimatedReaction: () => {},
     useReducedMotion: () => true,
     useFrameCallback: () => ({ setActive: () => {} }),
-    withTiming: id,
-    withSpring: id,
+    withTiming: ends,
+    withSpring: ends,
     withDelay: (_ms: number, v: unknown) => v,
     withSequence: (...v: unknown[]) => v[v.length - 1],
     withRepeat: id,

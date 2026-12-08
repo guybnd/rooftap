@@ -457,3 +457,19 @@ export function compareHeroItems(a: HeroItem, b: HeroItem, isToday: boolean): nu
   if (at !== bt) return at < bt ? -1 : 1;
   return compareStrings(a.title, b.title);
 }
+
+/**
+ * Where a row carried to another day lands among that day's rows (Guy's pick,
+ * Dec 8: "lands in its sorted place"): the id of the row it goes right under,
+ * or null for the top of the day. `rows` are the day's rows in feed order;
+ * `carried` is the row as it will be once moved (its new date).
+ */
+export function feedLandingAfter(rows: readonly HeroItem[], carried: HeroItem, isToday: boolean): string | null {
+  let after: string | null = null;
+  for (const row of rows) {
+    if (row.id === carried.id) continue;
+    if (compareHeroItems(row, carried, isToday) <= 0) after = row.id;
+    else break;
+  }
+  return after;
+}

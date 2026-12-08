@@ -28,7 +28,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
 import * as SecureStore from 'expo-secure-store';
-import { AlarmClock, Check, ChevronRight, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles, User } from 'lucide-react-native';
+import { AlarmClock, Check, ChevronRight, Clock, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles, User } from 'lucide-react-native';
 import {
   Text,
   AssigneePicker,
@@ -491,7 +491,7 @@ function TaskRowView({
     <>
       <Animated.View style={exit.animatedStyle}>
         {task.done ? (
-          <SwipeActions
+          <SwipeActions key="done"
             onSwipeRight={() => {
               haptics.select();
               onToggleComplete(task);
@@ -504,7 +504,7 @@ function TaskRowView({
             {rowContent}
           </SwipeActions>
         ) : (
-          <SwipeActions
+          <SwipeActions key="open"
             onSwipeRight={exit.startComplete}
             onSwipeLeft={() => setShowSnooze(true)}
             right={DONE_CFG}
@@ -512,12 +512,12 @@ function TaskRowView({
             // Pop's peel line: Done then Mine on one side, Tomorrow then Later
             // on the other. The first of each is still the one-move finish.
             rightLine={[
-              { label: 'Done', onPress: exit.startComplete, tone: 'go' },
-              { label: 'Mine', onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); }, tone: 'cool' },
+              { label: 'Done', kind: 'done', icon: (c) => <Check size={16} strokeWidth={3} color={c} />, onPress: exit.startComplete, onPeel: () => onToggleComplete(task) },
+              { label: 'Mine', kind: 'mine', icon: (c) => <User size={16} strokeWidth={2.5} color={c} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
             ]}
             leftLine={[
-              { label: 'Tomorrow', onPress: () => exit.startSnooze('1d'), tone: 'warm' },
-              { label: 'Later', onPress: () => setShowSnooze(true), tone: 'stop' },
+              { label: 'Tomorrow', kind: 'tomorrow', icon: (c) => <CornerUpRight size={16} strokeWidth={2.5} color={c} />, onPress: () => exit.startSnooze('1d') },
+              { label: 'Later', kind: 'more', icon: (c) => <Clock size={16} strokeWidth={2.5} color={c} />, onPress: () => setShowSnooze(true) },
             ]}
             liftActs={liftActs}
             liftId={task.id}
@@ -772,7 +772,7 @@ function HeroTaskRowView({
     <>
       <Animated.View style={exit.animatedStyle}>
         {task.done ? (
-          <SwipeActions
+          <SwipeActions key="done"
             onSwipeRight={() => {
               haptics.select();
               onToggleComplete(task);
@@ -785,21 +785,21 @@ function HeroTaskRowView({
             {rowContent}
           </SwipeActions>
         ) : (
-          <SwipeActions
+          <SwipeActions key="open"
             onSwipeRight={exit.startComplete}
             onSwipeLeft={opensElsewhere ? undefined : () => setShowSnooze(true)}
             right={DONE_CFG}
             left={opensElsewhere ? undefined : SNOOZE_CFG}
             rightLine={[
-              { label: 'Done', onPress: exit.startComplete, tone: 'go' },
-              { label: 'Mine', onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); }, tone: 'cool' },
+              { label: 'Done', kind: 'done', icon: (c) => <Check size={16} strokeWidth={3} color={c} />, onPress: exit.startComplete, onPeel: () => onToggleComplete(task) },
+              { label: 'Mine', kind: 'mine', icon: (c) => <User size={16} strokeWidth={2.5} color={c} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
             ]}
             leftLine={
               opensElsewhere
                 ? undefined
                 : [
-                    { label: 'Tomorrow', onPress: () => exit.startSnooze('1d'), tone: 'warm' },
-                    { label: 'Later', onPress: () => setShowSnooze(true), tone: 'stop' },
+                    { label: 'Tomorrow', kind: 'tomorrow', icon: (c) => <CornerUpRight size={16} strokeWidth={2.5} color={c} />, onPress: () => exit.startSnooze('1d') },
+                    { label: 'Later', kind: 'more', icon: (c) => <Clock size={16} strokeWidth={2.5} color={c} />, onPress: () => setShowSnooze(true) },
                   ]
             }
             liftActs={opensElsewhere ? undefined : liftActs}

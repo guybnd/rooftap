@@ -8,20 +8,27 @@ import { Pressable, Text, View, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
+  useAnimatedProps,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { POP_HOLD, POP_LIFT, POP_PEEL, popHoldShake, springPhysics } from '@homeup/core';
+import Svg, { G, Path } from 'react-native-svg';
+import { POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popHoldShake, popPeelEdge, popPeelFoldAt, popPeelLip, springPhysics } from '@homeup/core';
+import { useRedrawOnScreen } from '../lib/redraw-on-screen';
 import { cn } from '../lib/cn';
-import { select, tick } from '../lib/haptics';
-import { popPressLetGo, usePopPress } from '../primitives/pop-press';
+import { commit, select, tick } from '../lib/haptics';
+import { popPressLetGo, popPressThud, usePopPress } from '../primitives/pop-press';
 import { popHoldPopUp, popHoldShakeOn, popHoldUnwind, usePopHold } from '../primitives/pop-hold';
-import { notePopRowArrived, openPopLift, usePopNudge, type LiftAct, type LiftHandle } from './pop-lift';
+import { callPopLiftPlace, notePopRowArrived, nudgeRowsAround, openPopLift, setPopPeelCatch, usePopNudge, type LiftAct, type LiftHandle } from './pop-lift';
+import { holdPopRowLeave } from './pop-row-leave';
 import { usePopBoxFill, usePopInk, usePopPage, usePopRowFrame } from '../theme/sketch';
 import { PopRowFace } from './pop-row-face';
-import { PeelLine, type PeelCommand } from './peel-line';
+import { PeelLine, PeelTray, peelShown, type PeelCommand, type PeelState } from './peel-line';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const POP_SWIPE_GO = '#8EF0B4';
 const POP_SWIPE_STOP = '#FF7FC0';
@@ -92,8 +99,19 @@ export function closeOpenPeelLine(): void {
 }
 
 const TRIGGER = 72; // px past which the action fires on release
-const FOLD = springPhysics(POP_PEEL.fold);
-const BACK = springPhysics(POP_PEEL.back);
+const PF = POP_PEEL_FOLD;
+// Taps on an open line closer than this are one tap.
+const TAP_AGAIN_MS = 500;
+const FOLD_BACK = springPhysics(PF.back);
+const FOLD_PARK = springPhysics(PF.park);
+const FOLD_OFF = springPhysics(PF.off);
+/** Room around the sticker for the fold's clip, which turns: wide enough that only the fold line ever cuts. */
+const CLIP_PAD_X = 120;
+const CLIP_PAD_Y = 220;
+/** Before the commands are laid out: where their far edges roughly are. */
+const EDGES_GUESS = [72, 150];
+/** A chosen Done that never left (the store said no): the sticker comes back after this long. */
+const DONE_GIVE_UP_MS = POP_PEEL_FOLD.giveUpMs;
 const MAX = 200; // px clamp
 const LONG_PRESS_SLOP_PX = 10; // matches Gesture.LongPress's own default maxDistance
 
@@ -152,52 +170,210 @@ export function SwipeActions({
   // Pop: holding a sticker shakes it, buzzes up and pops it free, in place
   // of the fill the other themes draw (Guy's pick "hold" A).
   const popRow = !!frame;
+  const rootRef = React.useRef<View>(null);
   // The commands each side shows under the peel. The first is what the row
   // already does on a swipe; a second one keeps the line open for a tap.
   const lineRight = React.useMemo<PeelCommand[]>(
-    () => rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, tone: 'go' }] : []),
+    () => rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, kind: 'done' }] : []),
     [rightLine, right, onSwipeRight]
   );
   const lineLeft = React.useMemo<PeelCommand[]>(
-    () => leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, tone: 'stop' }] : []),
+    () => leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, kind: 'more' }] : []),
     [leftLine, left, onSwipeLeft]
   );
   const peels = popRow && (lineRight.length > 0 || lineLeft.length > 0);
-  /** Every command closes the line behind it, whether tapped or armed. */
-  const withClose = React.useCallback(
-    (commands: PeelCommand[]) => commands.map((command) => ({ ...command, onPress: () => { closeLineRef.current(); command.onPress(); } })),
-    []
+  // Which commands finish the row: chosen, Done is stamped on the place while the rest of the sticker
+  // peels off. Only a line that says so; a row's plain swipe (directions, hide) closes and then acts.
+  const stampRight = (rightLine ?? []).map((c) => c.kind === 'done');
+  const stampLeft = (leftLine ?? []).map((c) => c.kind === 'done');
+  const countRight = lineRight.length;
+  const countLeft = lineLeft.length;
+
+  // The peel (the mock's peelSet): the sticker stays where it is and a fold
+  // comes in from the pulled side. `side` is 1 for a pull to the right.
+  const fold = useSharedValue(0);
+  const side = useSharedValue(0);
+  const shown = useSharedValue(0);
+  const edges = useSharedValue<number[]>([]);
+  // 1 while the line rests open. Its place came from the commands' measured ends, or from a guess when
+  // they were not measured yet (a busy phone): when they come in, the line moves to clear them all.
+  const parked = useSharedValue(0);
+  // Declared before any worklet that reads it: a worklet takes its values when it is made.
+  const chosen = useSharedValue(-1);
+  useAnimatedReaction(
+    () => (parked.value && edges.value.length > 0 ? Math.max(...edges.value) + PF.linePx : -1),
+    (line, was) => {
+      if (line < 0 || line === was || chosen.value >= 0) return;
+      if (Math.abs(fold.value - line) > 0.5) fold.value = withSpring(line, FOLD_PARK);
+    }
   );
+  const trayWidth = useSharedValue(0);
+  const face = useSharedValue({ w: 0, h: 0 });
+  const peel = React.useMemo<PeelState>(() => ({ fold, shown, edges, chosen, width: trayWidth, side, parked }), [fold, shown, edges, chosen, trayWidth, side, parked]);
+  /** Which side's tray is drawn, on the JS side: only while a row is pulled. */
+  const [peelSide, setPeelSide] = React.useState<'right' | 'left' | null>(null);
+  /** The finger is down on a peeling row: its tray and lip are drawn ahead, so
+   *  a pull shows them from its first frame, not after a busy JS thread
+   *  answers which side it is. Cleared when the finger lifts with no pull. */
+  const [primed, setPrimed] = React.useState(false);
   /** Which side's line is open for a tap, if any. */
   const [openSide, setOpenSide] = React.useState<'right' | 'left' | null>(null);
+  const showSide = React.useCallback((d: number) => {
+    setPeelSide(d > 0 ? 'right' : d < 0 ? 'left' : null);
+    if (d === 0) {
+      setOpenSide(null);
+      setPrimed(false);
+    }
+  }, []);
   const closeLineRef = React.useRef<() => void>(() => {});
   const closeLine = React.useCallback(() => {
+    parked.value = 0;
     if (openLineNow === closeLineRef.current) openLineNow = null;
+    setPopPeelCatch(null, closeLineRef.current);
     setOpenSide(null);
-    offset.value = withSpring(0, BACK);
+    if (fold.value > 0 && chosen.value < 0) {
+      fold.value = withSpring(0, FOLD_BACK, (done) => {
+        if (done) {
+          side.value = 0;
+          runOnJS(showSide)(0);
+        }
+      });
+    }
+    offset.value = withSpring(0, FOLD_BACK);
     setDisplayOffset(0);
-    // offset and its React twin are the same value, read on two threads.
+    // The shared values never change identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   closeLineRef.current = closeLine;
-  /** The open side's commands, measured: an open line rests clear of all of them. */
-  const lineWidth = React.useRef(0);
-  const noteLineWidth = React.useCallback((width: number) => {
-    lineWidth.current = width;
-  }, []);
-  const openLine = React.useCallback((side: 'right' | 'left', at: number) => {
+  const openLine = React.useCallback((d: number) => {
     // Only one line is open anywhere, so opening this one puts the last away.
     closeOpenPeelLine();
     openLineNow = closeLineRef.current;
-    setOpenSide(side);
-    // Long words (Tomorrow, Later) are wider than two steps: rest past them.
-    const to = Math.sign(at) * Math.min(POP_PEEL.maxPx, Math.max(Math.abs(at), lineWidth.current + POP_PEEL.openGapPx));
-    offset.value = withSpring(to, FOLD);
-    setDisplayOffset(to);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setOpenSide(d > 0 ? 'right' : 'left');
+    // A touch anywhere else on the page puts the line away, and does nothing more.
+    const close = closeLineRef.current;
+    rootRef.current?.measureInWindow((x, y, width, height) => {
+      if (openLineNow === close) setPopPeelCatch({ rect: { x, y, width, height }, close }, close);
+    });
   }, []);
   // A line that is open is put away when the list under it moves.
-  React.useEffect(() => () => { if (openLineNow === closeLineRef.current) openLineNow = null; }, []);
+  React.useEffect(
+    () => () => {
+      if (openLineNow === closeLineRef.current) openLineNow = null;
+      setPopPeelCatch(null, closeLineRef.current);
+    },
+    []
+  );
+
+  /** Lifts the row bare and runs a carrying move at once. False when there is no lift host. */
+  const carryRef = React.useRef<(act: LiftAct) => boolean>(() => false);
+  const fireAt = React.useCallback(
+    (d: number, at: number) => {
+      const line = d > 0 ? lineRight : lineLeft;
+      const command = line[at];
+      // A move the held row carries (Tomorrow): the row is lifted and carried there, as the mock's swipeDo does.
+      const carried = command?.kind ? liftActs?.find((a) => a.kind === command.kind && a.leave === 'carry') : undefined;
+      if (carried && carryRef.current(carried)) return;
+      if (at === 0 && !command) (d > 0 ? onSwipeRight : onSwipeLeft)?.();
+      else (command?.onPeel ?? command?.onPress)?.();
+    },
+    [lineLeft, lineRight, onSwipeLeft, onSwipeRight, liftActs]
+  );
+  // A carry's place is asked for as soon as the move is chosen, not when the sticker is back down:
+  // a screen that has to put its day line up (a whole redraw on a busy phone) does so while the
+  // fold goes back, and the carry does not wait on it after (film 848e: 6.5 s from let-go to carry).
+  const callCarryPlace = React.useCallback(
+    (d: number, at: number) => {
+      const command = (d > 0 ? lineRight : lineLeft)[at];
+      const carried = command?.kind ? liftActs?.find((a) => a.kind === command.kind && a.leave === 'carry') : undefined;
+      if (carried) callPopLiftPlace(carried.carryTo, liftId);
+    },
+    [lineLeft, lineRight, liftActs, liftId]
+  );
+  // Chosen at the let-go: the line is drawn if it was not yet (a quick flick), and if its stamp
+  // never hits (the line could not draw in time) the move is done anyway, so the row is never left gone.
+  const hitGuard = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hitOnce = React.useRef(false);
+  const stampHitRef = React.useRef<(d: number, at: number) => void>(() => {});
+  React.useEffect(() => () => { if (hitGuard.current) clearTimeout(hitGuard.current); }, []);
+  const noteChosen = React.useCallback(
+    (d: number) => {
+      hitOnce.current = false;
+      showSide(d);
+      if (hitGuard.current) clearTimeout(hitGuard.current);
+      hitGuard.current = setTimeout(() => {
+        hitGuard.current = null;
+        stampHitRef.current(d, 0);
+      }, CHOSEN_HIT_GUARD_MS);
+    },
+    [showSide]
+  );
+  // Done: the stamp's hit. The count goes, the rows round it nudge, and the
+  // place stays a beat with the stamp on it before it closes (the mock's swipeDo).
+  const giveUp = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => () => { if (giveUp.current) clearTimeout(giveUp.current); }, []);
+  const stampHit = React.useCallback(
+    (d: number, at: number) => {
+      if (hitGuard.current) clearTimeout(hitGuard.current);
+      hitGuard.current = null;
+      // Once per choice: the guard and a late stamp must never finish it twice (a second finish undoes it).
+      if (hitOnce.current) return;
+      hitOnce.current = true;
+      commit();
+      if (liftId) holdPopRowLeave(liftId, PF.offRaceMs + PF.goneWaitMs);
+      rootRef.current?.measureInWindow((x, y, width, height) => nudgeRowsAround({ x, y, width, height }, { px: -3, waitMs: 0 }, [{ px: 4, waitMs: 0 }]));
+      fireAt(d, at);
+      if (giveUp.current) clearTimeout(giveUp.current);
+      // Still here long after: the finish did not take, so the sticker comes back down.
+      giveUp.current = setTimeout(() => {
+        hitOnce.current = false;
+        chosen.value = -1;
+        fold.value = withSpring(0, FOLD_BACK);
+        side.value = 0;
+        setPeelSide(null);
+        setOpenSide(null);
+      }, DONE_GIVE_UP_MS);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fireAt, liftId]
+  );
+  stampHitRef.current = stampHit;
+
+  /** A command on an open line, tapped. */
+  const lastTapAt = React.useRef(0);
+  const chooseTapped = React.useCallback(
+    (at: number) => {
+      const d = side.value;
+      if (!d || chosen.value >= 0) return;
+      // A fast second tap lands before the line is drawn shut: one tap, one command (review).
+      const now = Date.now();
+      if (now - lastTapAt.current < TAP_AGAIN_MS) return;
+      lastTapAt.current = now;
+      hitOnce.current = false;
+      parked.value = 0;
+      if (openLineNow === closeLineRef.current) openLineNow = null;
+      setPopPeelCatch(null, closeLineRef.current);
+      setOpenSide(null);
+      const stamps = d > 0 ? stampRight[at] : stampLeft[at];
+      if (stamps) {
+        chosen.value = at;
+        fold.value = withSpring(face.value.w + PF.offPastPx, FOLD_OFF);
+        return;
+      }
+      // Every other command needs the whole sticker, so it goes back down first.
+      callCarryPlace(d, at);
+      fold.value = withSpring(0, FOLD_BACK, (done) => {
+        // A new touch can cut the spring short: the command still runs (it was chosen).
+        if (done) {
+          side.value = 0;
+          runOnJS(showSide)(0);
+        }
+        runOnJS(fireAt)(d, at);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fireAt, showSide, callCarryPlace, stampLeft.join(), stampRight.join()]
+  );
   const hold = usePopHold();
   const { clock: holdClock, shake: holdShake, lift: holdLift, still: holdStill } = hold;
   const holdBegin = React.useCallback(() => hold.begin(), [hold]);
@@ -208,44 +384,131 @@ export function SwipeActions({
     .enabled(!disabled)
     .activeOffsetX([-8, 8])
     .failOffsetY([-16, 16])
+    .onBegin(() => {
+      'worklet';
+      if (!peels) return;
+      // A close that was cut short (two closes racing after a tap on Mine) can leave the side set
+      // and the fold a pixel or two out: invisible until a press sinks the row and shows the tray's
+      // edge above it (films 848e and 848f, a plain tap). Nothing open and nothing chosen: it is shut.
+      if (!parked.value && chosen.value < 0 && fold.value < 3 && side.value !== 0) {
+        fold.value = 0;
+        side.value = 0;
+        runOnJS(showSide)(0);
+      }
+      runOnJS(setPrimed)(true);
+    })
+    .onFinalize(() => {
+      'worklet';
+      if (!peels) return;
+      // No pull and no open line: a side left over from a close that was cut short goes too.
+      if (side.value !== 0 && chosen.value < 0 && !parked.value && fold.value < 0.5) {
+        side.value = 0;
+        runOnJS(showSide)(0);
+      }
+      if (side.value === 0) runOnJS(setPrimed)(false);
+    })
     .onStart(() => {
       'worklet';
       popPressLetGo(sink, pulled);
       runOnJS(holdEnd)();
+      if (peels && chosen.value < 0) {
+        // A pull on a row whose line is open goes on from where its fold is.
+        if (openLineNow) runOnJS(closeOpenPeelLine)();
+        return;
+      }
       runOnJS(closeLine)();
     })
     .onUpdate((event) => {
       'worklet';
+      if (peels) {
+        if (chosen.value >= 0) return;
+        parked.value = 0;
+        const x = event.translationX;
+        const d = x > 0 ? (countRight > 0 ? 1 : 0) : x < 0 ? (countLeft > 0 ? -1 : 0) : 0;
+        if (d !== side.value) {
+          // Pulled across to the other side: that side starts from nothing.
+          side.value = d;
+          shown.value = 0;
+          edges.value = [];
+          fold.value = 0;
+          runOnJS(showSide)(d);
+          if (!d) return;
+        }
+        if (!d) return;
+        const known = edges.value.length > 0 ? edges.value : EDGES_GUESS.slice(0, d > 0 ? countRight : countLeft);
+        const fs = known.map((e) => e + PF.landPx);
+        const line = Math.max(...known) + PF.linePx;
+        const f = popPeelFoldAt(Math.abs(x), fs, line);
+        fold.value = f;
+        const was = shown.value;
+        const mask = peelShown(f, known, was);
+        if (mask !== was) {
+          shown.value = mask;
+          // A buzz as a command lands, and a firmer one as the first arms.
+          if (mask > was) runOnJS(mask === 1 ? tick : select)();
+        }
+        return;
+      }
       const next = event.translationX > 0 ? (onSwipeRight ? event.translationX : 0) : onSwipeLeft ? event.translationX : 0;
-      const cap = peels ? POP_PEEL.maxPx : MAX;
-      const clamped = Math.max(-cap, Math.min(cap, next));
+      const clamped = Math.max(-MAX, Math.min(MAX, next));
       offset.value = clamped;
       runOnJS(syncDisplayOffset)(clamped);
     })
-    .onEnd(() => {
+    .onEnd((event) => {
       'worklet';
-      const o = offset.value;
       if (peels) {
-        // One sticker showing is armed: let go and it is done in one move.
-        // Two showing and the line stays open, for a tap.
-        const step = POP_PEEL.stepPx;
-        const line = o > 0 ? lineRight.length : lineLeft.length;
-        const far = Math.abs(o);
-        // A sticker lands a lead ahead of the finger (PeelLine draws it by the
-        // same sum), so what is armed is what can be seen.
-        const shown = Math.min(line, Math.floor((far + POP_PEEL.leadPx) / step));
-        if (shown >= 2) {
-          runOnJS(openLine)(o > 0 ? 'right' : 'left', (o > 0 ? 1 : -1) * (step * 2 - POP_PEEL.leadPx));
+        const d = side.value;
+        if (!d || chosen.value >= 0) return;
+        const f = fold.value;
+        const mask = shown.value;
+        let n = 0;
+        for (let i = 0; i < 4; i++) n += (mask >> i) & 1;
+        // Moving at vd px a second the way it was pulled.
+        const vd = event.velocityX * d;
+        // One command showing is armed: let go and it is done. A quick flick does the first one too.
+        if (n === 1 || (vd > PF.flickPxS && f > PF.flickFoldPx && n < 2)) {
+          const stamps = d > 0 ? stampRight[0] : stampLeft[0];
+          if (stamps) {
+            chosen.value = 0;
+            // A quick flick can end before the JS side drew the line: draw it now, so Done is stamped.
+            runOnJS(noteChosen)(d);
+            const far = face.value.w + PF.offPastPx;
+            fold.value = withSpring(far, { ...FOLD_OFF, velocity: Math.min(Math.max(vd, 0), 9 * (far - f)) });
+            return;
+          }
+          runOnJS(callCarryPlace)(d, 0);
+          fold.value = withSpring(0, { ...FOLD_BACK, velocity: 0 }, (done) => {
+            // A new touch can cut the spring short: the command still runs (it was chosen).
+            if (done) {
+              side.value = 0;
+              runOnJS(showSide)(0);
+            }
+            runOnJS(fireAt)(d, 0);
+          });
           return;
         }
-        if (shown === 1) {
-          if (o > 0) runOnJS(fireRight)();
-          else runOnJS(fireLeft)();
+        // Two showing: the line stays open, for a tap.
+        if (n >= 2) {
+          const known = edges.value.length > 0 ? edges.value : EDGES_GUESS;
+          const line = Math.max(...known) + PF.linePx;
+          const span = Math.max(1, Math.abs(line - f));
+          fold.value = withSpring(line, { ...FOLD_PARK, velocity: Math.min(Math.max(vd, -8 * span), 8 * span) });
+          parked.value = 1;
+          runOnJS(openLine)(d);
+          return;
         }
-        offset.value = withSpring(0, BACK);
-        runOnJS(syncDisplayOffset)(0);
+        // Nothing chosen: the sticker goes back down onto its place.
+        const v = f > 1 ? Math.min(Math.max(-vd, -8 * f), 8 * f) : 0;
+        fold.value = withSpring(0, { ...FOLD_BACK, velocity: v }, (done) => {
+          if (!done) return;
+          side.value = 0;
+          // The mock's swipeClose: the thud comes once the sticker is back down on its place.
+          if (f > PF.thudPastPx) popPressThud(sink, PF.thud);
+          runOnJS(showSide)(0);
+        });
         return;
       }
+      const o = offset.value;
       if (o >= TRIGGER) runOnJS(fireRight)();
       else if (o <= -TRIGGER) runOnJS(fireLeft)();
       offset.value = withTiming(0, { duration: 200 });
@@ -285,11 +548,12 @@ export function SwipeActions({
   // is a pan that only starts once the finger has rested, so the same finger
   // can slide onto one of the stickers and let go there.
   const lifts = popRow && !!liftActs && liftActs.length > 0;
-  const rootRef = React.useRef<View>(null);
   const [lifted, setLifted] = React.useState(false);
   // The rows next to a sticker that pops or lands get a nudge.
   const nudgeStyle = usePopNudge(rootRef, popRow);
-  React.useEffect(() => notePopRowArrived(liftId), [liftId]);
+  // Before the row is painted: the copy's room closes in the same frame the row shows, not a few
+  // frames after (film 848h: the row and its carried copy showed one under the other for 0.1 s).
+  React.useLayoutEffect(() => notePopRowArrived(liftId), [liftId]);
   const liftHandle = React.useRef<LiftHandle | null>(null);
   // Where the row is, measured as the finger lands: the pop must not wait for a measure.
   const heldAt = React.useRef<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -298,7 +562,7 @@ export function SwipeActions({
   // The lift drawn ahead while the hold still shakes, so the pop does not wait for its first draw.
   const ahead = React.useRef<{ handle: LiftHandle | null; timer: ReturnType<typeof setTimeout> | null }>({ handle: null, timer: null });
   const openLift = React.useCallback(
-    (x: number, y: number, width: number, height: number, waitFor?: typeof liftGo) => {
+    (x: number, y: number, width: number, height: number, waitFor?: typeof liftGo, pickNow?: LiftAct) => {
       const sits = frame && !frame.flat;
       // The root keeps room for the sticker's drop (FRAME_ROOM): the sticker itself is inside it.
       const rect = sits ? { x: x + 1, y: y + 1, width: width - 4, height: height - 5 } : { x, y, width, height };
@@ -308,8 +572,9 @@ export function SwipeActions({
         frame,
         pressed: sink.value,
         node: children,
-        acts: liftActs ?? [],
+        acts: pickNow ? [] : liftActs ?? [],
         waitFor,
+        pickNow,
         onClosed: (gone) => {
           liftHandle.current = null;
           // The copy has settled where the row rests: the row, hidden under it all along, is put
@@ -325,6 +590,18 @@ export function SwipeActions({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [children, frame, hold, liftActs, liftId]
   );
+  carryRef.current = (act: LiftAct) => {
+    const node = rootRef.current;
+    if (!node) return false;
+    callPopLiftPlace(act.carryTo, liftId);
+    node.measureInWindow((x, y, width, height) => {
+      const opened = openLift(x, y, width, height, undefined, act);
+      if (!opened) return act.onPress();
+      liftHandle.current = opened;
+      setLifted(true);
+    });
+    return true;
+  };
   const dropAhead = React.useCallback(() => {
     const a = ahead.current;
     if (a.timer) clearTimeout(a.timer);
@@ -411,24 +688,68 @@ export function SwipeActions({
 
   const composedGesture = lifts ? Gesture.Race(pan, liftPan) : onLongPress ? Gesture.Race(pan, longPress) : pan;
 
+  // The strip of the sticker's back that lies folded over in front of it.
+  // The lip mounts as the pull starts: worked out again once it is on the screen (redraw-on-screen.ts).
+  const lipDrawn = useRedrawOnScreen();
+  // A tray drawn ahead at touch-down stays hidden until the row is pulled:
+  // a plain press sinks the face onto its drop and would show the hatch.
+  // Every peel style reads it: a redraw of the row from the store (Mine's avatar coming in) put
+  // the fold's clip and face back to an old answer, the line's place, with the fold at 0
+  // (848u-848w logs: a plain tap showed an empty strip of the line's width, for good).
+  const trayDrawn = useRedrawOnScreen();
   const cardStyle = useAnimatedStyle(() => {
-    const k = hold.shake.value;
+    const k = (trayDrawn.drawn.value, hold.shake.value);
     const j = popHoldShake(hold.clock.value);
     const up = hold.lift.value;
-    const o = offset.value;
-    // The pulled side lifts off the tray: the sticker leans about its far
-    // edge, so the near edge comes up like a peeled corner.
-    const fold = peels ? Math.max(-1, Math.min(1, o / POP_PEEL.stepPx)) * POP_PEEL.foldDeg : 0;
+    // A peeling row never moves: only its fold does (below).
+    const o = peels ? 0 : offset.value;
     return {
-      transformOrigin: o > 0 ? 'right center' : 'left center',
       transform: [
         { translateX: o + k * j.x },
         { translateY: k * j.y - up * POP_HOLD.liftPx },
-        { rotate: `${k * j.deg + fold * 0.18}deg` },
+        { rotate: `${k * j.deg}deg` },
         { scale: 1 + up * (POP_HOLD.liftScale - 1) },
       ],
     };
   });
+  // The fold's clip: a box, far bigger than the sticker, whose near edge is
+  // the fold line. It is moved to the line and turned to its lean, and the
+  // sticker inside is moved back the other way, so it stays where it is and
+  // only what lies behind the fold is cut off (the mock's clip-path).
+  const clipStyle = useAnimatedStyle(() => {
+    const f = (trayDrawn.drawn.value, fold.value);
+    const d = side.value;
+    if (!peels || f < 0.5 || !d) return { transform: [{ translateX: 0 }, { rotate: '0rad' }] };
+    const edge = popPeelEdge(f, face.value.h);
+    const t = d * (edge.x + CLIP_PAD_X);
+    return { transformOrigin: d > 0 ? 'left center' : 'right center', transform: [{ translateX: t }, { rotate: `${d * edge.lean}rad` }] };
+  });
+  const faceStyle = useAnimatedStyle(() => {
+    const f = (trayDrawn.drawn.value, fold.value);
+    const d = side.value;
+    const { w, h } = face.value;
+    if (!peels || f < 0.5 || !d) return { transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0rad' }] };
+    const edge = popPeelEdge(f, h);
+    const t = d * (edge.x + CLIP_PAD_X);
+    const phi = d * edge.lean;
+    return {
+      transformOrigin: [d > 0 ? -CLIP_PAD_X : w + CLIP_PAD_X, h / 2, 0],
+      transform: [{ translateX: -t * Math.cos(phi) }, { translateY: t * Math.sin(phi) }, { rotate: `${-phi}rad` }],
+    };
+  });
+  // Only while the sticker is folded back: a press sinks the row and would show the tray's edge
+  // above it (film 848e, a plain tap after Mine). The mock has no tray until a pull starts.
+  const trayStyle = useAnimatedStyle(() => ({ opacity: trayDrawn.drawn.value >= 0 && side.value !== 0 && fold.value > 0.5 ? 1 : 0 }));
+  // A redraw of the row (the line mounting or closing) can put an animated box back to its first
+  // look on a phone (the tray hidden, the lip empty) with nothing on the UI side changing after it:
+  // work both out again once each redraw is on the screen.
+  // Every redraw, not only the peel's own: the row's data can redraw it too.
+  React.useEffect(() => {
+    if (!peels) return;
+    trayDrawn.onScreen();
+    lipDrawn.onScreen();
+  });
+  const lipProps = useAnimatedProps(() => ({ d: lipDrawn.drawn.value >= 0 && peels && side.value !== 0 ? popPeelLip(fold.value, face.value.w, face.value.h, side.value) || 'M0 0' : 'M0 0' }));
 
   React.useEffect(() => {
     const past = Math.abs(displayOffset) >= TRIGGER;
@@ -471,19 +792,12 @@ export function SwipeActions({
       // A lifted row is drawn above the app by the lift host: its place stays, empty.
       style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
     >
-      {/* Only while the row is pulled or its line is open: a tray under every
-          row at rest would be ninety hatch stripes and two buttons each. */}
-      {peels && (displayOffset !== 0 || openSide !== null) && (
-        <PeelLine
-          pull={offset}
-          commands={withClose(displayOffset >= 0 ? lineRight : lineLeft)}
-          fromLeft={displayOffset >= 0}
-          ink={popInk}
-          night={night}
-          radius={16}
-          open={openSide !== null}
-          onWidth={noteLineWidth}
-        />
+      {/* Always under a peeling row (one view and one drawn pattern), so a pull shows it from its
+          first frame; hidden until the row is pulled. */}
+      {peels && (
+        <Animated.View pointerEvents="none" style={[FILL_ABS, frame && !frame.flat ? FRAME_UNDERLAY : null, trayStyle]} onLayout={trayDrawn.onScreen}>
+          <PeelTray state={peel} ink={popInk} night={night} />
+        </Animated.View>
       )}
       {!peels && entry && (
         <Animated.View
@@ -536,11 +850,35 @@ export function SwipeActions({
           // A Home row sticker: the sliding layer carries the sticker itself
           // (outline, fill, corners, drop, pill), so the whole sticker slides
           // off a mint block of the same size.
-          <Animated.View style={cardStyle}>
-            <PopRowFace frame={frame} press={press}>
-              {children}
-              {openSide !== null && <LineCatch onPress={closeLine} />}
-            </PopRowFace>
+          <Animated.View style={[CARD_OVER_TRAY, cardStyle]}>
+            {peels ? (
+              <>
+                <Animated.View pointerEvents="box-none" style={[CLIP_BOX, clipStyle]}>
+                  <Animated.View
+                    style={faceStyle}
+                    onLayout={(e) => (face.value = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+                  >
+                    <PopRowFace frame={frame} press={press}>
+                      {children}
+                      {openSide !== null && <LineCatch onPress={closeLine} />}
+                    </PopRowFace>
+                  </Animated.View>
+                </Animated.View>
+                {(peelSide !== null || primed) && (
+                  <Svg pointerEvents="none" style={LIP_BOX} width="100%" height="100%" onLayout={lipDrawn.onScreen}>
+                    <G x={LIP_ROOM} y={LIP_ROOM}>
+                      <AnimatedPath animatedProps={lipProps} fill={night ? 'rgba(6,0,14,0.45)' : 'rgba(22,22,22,0.24)'} translateX={PF.lipShadow[0]} translateY={PF.lipShadow[1]} />
+                      <AnimatedPath animatedProps={lipProps} fill={night ? '#eadcff' : '#FFFFFF'} stroke={popInk} strokeWidth={2.5} strokeLinejoin="round" />
+                    </G>
+                  </Svg>
+                )}
+              </>
+            ) : (
+              <PopRowFace frame={frame} press={press}>
+                {children}
+                {openSide !== null && <LineCatch onPress={closeLine} />}
+              </PopRowFace>
+            )}
           </Animated.View>
         ) : (
           <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>
@@ -549,6 +887,28 @@ export function SwipeActions({
           </Animated.View>
         )}
       </GestureDetector>
+      {/* The lines are drawn at touch-down, both sides, so the commands land with the pull and do not
+          wait for the JS side to hear which way it went. Each shows only while its side is pulled. */}
+      {peels && (peelSide !== null || primed) && (
+        <View pointerEvents="box-none" style={[FILL_ABS, frame && !frame.flat ? FRAME_UNDERLAY : null]}>
+          {(['right', 'left'] as const).map((s) =>
+            (s === 'right' ? lineRight : lineLeft).length > 0 ? (
+              <PeelLine
+                key={s}
+                state={peel}
+                commands={s === 'right' ? lineRight : lineLeft}
+                fromLeft={s === 'right'}
+                forSide={s === 'right' ? 1 : -1}
+                ink={popInk}
+                night={night}
+                open={openSide === s}
+                onChoose={chooseTapped}
+                onHit={(at) => stampHit(s === 'right' ? 1 : -1, at)}
+              />
+            ) : null
+          )}
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -561,3 +921,23 @@ function LineCatch({ onPress }: { onPress: () => void }) {
   return <Pressable accessibilityLabel="Close the commands" onPress={onPress} style={CATCH} />;
 }
 const CATCH = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
+const FILL_ABS = CATCH;
+/** The fold's clip box: the sticker with room all round (see clipStyle). */
+const CLIP_BOX = {
+  overflow: 'hidden',
+  marginLeft: -CLIP_PAD_X,
+  marginRight: -CLIP_PAD_X,
+  marginTop: -CLIP_PAD_Y,
+  marginBottom: -CLIP_PAD_Y,
+  paddingLeft: CLIP_PAD_X,
+  paddingRight: CLIP_PAD_X,
+  paddingTop: CLIP_PAD_Y,
+  paddingBottom: CLIP_PAD_Y,
+} as const;
+/** The folded strip is drawn over the sticker, with room for its outline and its shadow. */
+// The sticker sits over the tray and its commands (the commands come up over it only while open).
+const CARD_OVER_TRAY = { zIndex: 1 } as const;
+/** How long after a let-go that chose Done its stamp may take to hit before the move is done without it. */
+const CHOSEN_HIT_GUARD_MS = 2500;
+const LIP_ROOM = 6;
+const LIP_BOX = { position: 'absolute', left: -LIP_ROOM, top: -LIP_ROOM, right: -LIP_ROOM, bottom: -LIP_ROOM } as const;
