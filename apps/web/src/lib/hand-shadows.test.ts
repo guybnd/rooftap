@@ -54,6 +54,34 @@ describe('hand-written hard shadows', () => {
     expect(found, 'Use Sticker / stickerStyle (phone) or stickerAttrs (web) with a drop from core POP_DROPS').toEqual([]);
   });
 
+  // Soft shadows have one source too (core SOFT_DROPS, theme-kit.ts) so a
+  // soft theme (Graphite) keeps the same rule. A blurred shadow written in a
+  // screen ("0 6px 18px ...", or Tailwind's "shadow-[0_6px_18px_...]") fails,
+  // except these older ones, which only leave this list.
+  it('no screen or component writes a soft shadow by hand', () => {
+    const SOFT_BASELINE = [
+      'apps/web/src/components/ui/card.tsx',
+      'apps/web/src/components/cook/cook-heads.tsx',
+      'apps/web/src/app/rewards/card-face.tsx',
+    ];
+    const SOFT_SHADOW = /(?:^|[^\w.-])-?\d+(?:px)?[ _]-?\d+px[ _][1-9]\d*px/;
+    const files: string[] = [];
+    for (const root of ROOTS) walk(path.join(repoRoot, root), files);
+    const found = new Set<string>();
+    for (const file of files) {
+      const rel = path.relative(repoRoot, file).split(path.sep).join('/');
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line) => {
+          const code = line.replace(/\/\/.*$/, '');
+          if (/^\s*\*/.test(code)) return;
+          if (SOFT_SHADOW.test(code)) found.add(rel);
+        });
+    }
+    expect([...found].filter((f) => !SOFT_BASELINE.includes(f)), 'Use Sticker (kind soft) or the --soft-drop-* variables, from core SOFT_DROPS').toEqual([]);
+    expect(SOFT_BASELINE.filter((f) => !found.has(f)), 'This file no longer writes a soft shadow: drop it from SOFT_BASELINE').toEqual([]);
+  });
+
   it('globals.css writes each named drop size as its variable', () => {
     const css = readFileSync(path.join(repoRoot, 'apps/web/src/app/globals.css'), 'utf8');
     const found: string[] = [];

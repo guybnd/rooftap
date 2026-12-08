@@ -17,18 +17,19 @@ import { stickerStyle, type StickerLook } from '../lib/sticker-style';
 
 export { stickerStyle, type StickerLook };
 
-/** `stickerStyle` with day or night read from the theme. */
+/** `stickerStyle` with day or night, and hard or soft (the theme kit), read from the theme. */
 export function useStickerStyle(look: StickerLook): ViewStyle {
   const material = useThemeMaterial();
   const night = material.pop && material.scheme === 'dark';
   const { fill, drop, line, ink, dropColor, tone, shape } = look;
+  const kind = look.kind ?? (material.kit.sticker === 'soft' ? 'soft' : 'hard');
   const dropKey = Array.isArray(drop) ? drop.join('x') : drop;
   const shapeKey = typeof shape === 'object' ? JSON.stringify(shape) : shape;
   return React.useMemo(
-    () => stickerStyle({ fill, drop, line, ink, dropColor, tone, shape }, night),
+    () => stickerStyle({ fill, drop, line, ink, dropColor, tone, shape, kind }, night),
     // The look's parts, not the object, so a fresh literal does not rebuild it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fill, dropKey, line, ink, dropColor, tone, shapeKey, night]
+    [fill, dropKey, line, ink, dropColor, tone, shapeKey, night, kind]
   );
 }
 
@@ -45,8 +46,8 @@ export type StickerProps =
  * `className`; the look goes in the look props.
  */
 export const Sticker = React.forwardRef<View, StickerProps>(function Sticker(props, ref) {
-  const { fill, drop, line, ink, dropColor, tone, shape, style, ...rest } = props;
-  const look = useStickerStyle({ fill, drop, line, ink, dropColor, tone, shape });
+  const { fill, drop, line, ink, dropColor, tone, shape, kind, style, ...rest } = props;
+  const look = useStickerStyle({ fill, drop, line, ink, dropColor, tone, shape, kind });
   if (rest.onPress) return <PopPressable ref={ref} style={[look, style]} {...(rest as Omit<PopPressableProps, 'style'>)} />;
   return <View ref={ref} style={[look, style]} {...(rest as ViewProps)} />;
 });

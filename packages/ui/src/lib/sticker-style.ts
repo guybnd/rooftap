@@ -1,7 +1,7 @@
 // The pure half of the Pop sticker (components/sticker.tsx): its style from
 // its look. Plain data in and out, so it is tested without a renderer.
 import type { ViewStyle } from 'react-native';
-import { popDropShadow, popTone, type PopDrop, type PopStickerTone } from '@homeup/core';
+import { popDropShadow, popTone, softDropShadow, type PopDrop, type PopStickerTone } from '@homeup/core';
 
 /** What a sticker looks like. Every field is optional; the defaults are a white pill with an ink outline and an `m` drop. */
 export interface StickerLook {
@@ -19,6 +19,13 @@ export interface StickerLook {
   tone?: PopStickerTone;
   /** The corners: 'pill' (default), 'none', a radius, or a style with per-corner radii. */
   shape?: 'pill' | 'none' | number | ViewStyle;
+  /**
+   * How the drop is drawn: 'hard' (Pop: an ink outline and a hard offset
+   * drop) or 'soft' (Graphite: no outline unless `line` is given, and the
+   * soft drop of the same size, core SOFT_DROPS). Default: the theme kit's
+   * `sticker`, through useStickerStyle.
+   */
+  kind?: 'hard' | 'soft';
 }
 
 /** Pop's outline width, in dp (the same as `SKETCH_LINE`). */
@@ -26,6 +33,7 @@ const LINE = 2.5;
 
 /** A sticker's style. Pure, so it is tested without a renderer. */
 export function stickerStyle(look: StickerLook, night: boolean | undefined): ViewStyle {
+  if (look.kind === 'soft') return softStickerStyle(look);
   const outline = popTone('ink', !!night);
   const ink = look.ink ?? outline;
   const dropColor = look.dropColor ?? (look.tone ? popTone(look.tone, !!night) : (look.ink ?? outline));
@@ -40,3 +48,14 @@ export function stickerStyle(look: StickerLook, night: boolean | undefined): Vie
   };
 }
 
+/** A soft sticker: the fill, the corners, an outline only when asked for, and a soft drop. */
+function softStickerStyle(look: StickerLook): ViewStyle {
+  const shape = look.shape ?? 'pill';
+  const corners: ViewStyle = shape === 'pill' ? { borderRadius: 999 } : shape === 'none' ? {} : typeof shape === 'number' ? { borderRadius: shape } : shape;
+  return {
+    ...(look.line && look.ink ? { borderWidth: look.line, borderColor: look.ink } : null),
+    ...corners,
+    ...(look.fill !== undefined ? { backgroundColor: look.fill } : null),
+    boxShadow: softDropShadow(look.drop ?? 'm'),
+  };
+}

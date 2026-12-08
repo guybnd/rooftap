@@ -13,6 +13,8 @@ import {
   customSectionHues,
   hueSwatch,
   STILL_THEME_IDS,
+  THEME_IDS,
+  themeKit,
   SKETCH_NIGHT_QUIET_FILL,
   sketchNightFill,
   type GlowAuraLayer,
@@ -100,6 +102,11 @@ export function sectionHueCss(): string {
       rules.push(`[data-theme="${theme}"] .section-glow{background:${WASH},${layers}}`);
       rules.push(`@media (min-width:768px){[data-theme="${theme}"] .section-glow{background:${WASH_WIDE},${layers}}}`);
     }
+  }
+  // The theme kit (core theme-kit.ts): a theme whose section colour is not
+  // the page glow (Graphite's edge light) hides the wash.
+  for (const theme of THEME_IDS) {
+    if (themeKit(theme).glow === "edge") rules.push(`[data-theme="${theme}"] .section-glow{display:none}`);
   }
   rules.push(...sketchRules(hues));
   rules.push(popCss(hues));

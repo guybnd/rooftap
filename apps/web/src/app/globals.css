@@ -1135,6 +1135,16 @@
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
 }
+/* The soft sticker (theme kit `sticker: 'soft'`, core theme-kit.ts): under
+   Graphite the same .pop-press element wears the soft drop of its size
+   (--soft-drop-*, core SOFT_DROPS) and no outline. Its press (the lean)
+   comes with the lean press. */
+[data-theme="graphite"] .pop-press { box-shadow: var(--soft-drop-m); }
+[data-theme="graphite"] .pop-press[data-drop="s"] { box-shadow: var(--soft-drop-s); }
+[data-theme="graphite"] .pop-press[data-drop="l"] { box-shadow: var(--soft-drop-l); }
+[data-theme="graphite"] .pop-press[data-drop="xl"] { box-shadow: var(--soft-drop-xl); }
+[data-theme="graphite"] .pop-press[data-drop="xxl"] { box-shadow: var(--soft-drop-xxl); }
+
 /* The web's one sticker (`Sticker` in components/ui/sticker.tsx, the twin of
    the phone's): .pop-press draws the hard drop in --press-drop and sinks onto
    it. `data-drop` picks a size from core POP_DROPS (default m); the press

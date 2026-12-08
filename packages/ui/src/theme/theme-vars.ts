@@ -2,7 +2,7 @@
 // property record the Tailwind preset's `var(--color-x)` / `var(--radius-x)`
 // references resolve against (see ../../tailwind-preset.js). This is the
 // runtime half of the token bridge — the preset only ever declares names.
-import { deriveRadiusScale, isHueSetId, isPopTheme, isSketchTheme, isStillTheme, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
+import { deriveRadiusScale, isHueSetId, themeKit, type ThemeKit, isPopTheme, isSketchTheme, isStillTheme, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
 import { isLightOklch, resolveBoxShadowOklch, resolveOklchToRgba, resolveOklchToRgbTriplet } from './resolve-color';
 
 export type ThemeVars = Record<
@@ -134,6 +134,8 @@ export interface ResolvedThemeMaterial {
    * Read it through useStillMotion(), which ORs the two.
    */
   still: boolean;
+  /** Which variant of each shared part this theme wears (core theme-kit.ts). */
+  kit: ThemeKit;
 }
 
 function textureColorOf(triplet: string): string {
@@ -156,7 +158,8 @@ export function themeMaterial(themeId: ThemeId): ResolvedThemeMaterial {
     statusBarStyle: isLightOklch(THEME_TOKENS[themeId].colors.background) ? 'dark' : 'light',
     background: `rgb(${vars['--color-background'].split(' ').join(', ')})`,
     scheme: isStillTheme(themeId) ? 'ink' : isHueSetId(themeId) ? themeId : isLightOklch(THEME_TOKENS[themeId].colors.background) ? 'light' : 'dark',
-    sectionGlow: !isStillTheme(themeId) && !isSketchTheme(themeId) && !isPopTheme(themeId),
+    sectionGlow: themeKit(themeId).glow === 'page',
+    kit: themeKit(themeId),
     still: isStillTheme(themeId),
     sketch: isSketchTheme(themeId) || isPopTheme(themeId),
     pop: isPopTheme(themeId),

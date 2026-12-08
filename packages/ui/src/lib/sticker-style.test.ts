@@ -37,3 +37,16 @@ describe('stickerStyle', () => {
     expect(stickerStyle({ drop: 'none', shape: corners, line: 0 }, false)).toEqual({ ...corners, boxShadow: 'none' });
   });
 });
+
+describe('stickerStyle, soft (Graphite)', () => {
+  const REST = 'inset 0 1px 0 rgba(255,255,255,0.11), inset 0 0 0 1px rgba(255,255,255,0.045), 0 1px 1px rgba(0,0,0,0.7), 0 3px 8px rgba(0,0,0,0.5)';
+
+  it('draws no outline and the mock resting shadow for every size', () => {
+    expect(stickerStyle({ kind: 'soft', fill: '#1D1D21', shape: 24 }, true)).toEqual({ backgroundColor: '#1D1D21', borderRadius: 24, boxShadow: REST });
+    expect(stickerStyle({ kind: 'soft', drop: 'xl' }, false)).toEqual({ borderRadius: 999, boxShadow: REST });
+  });
+
+  it('keeps an outline only when it is asked for, and lies flat with no drop', () => {
+    expect(stickerStyle({ kind: 'soft', line: 1, ink: '#333', drop: 'none', shape: 'none' }, true)).toEqual({ borderWidth: 1, borderColor: '#333', boxShadow: 'none' });
+  });
+});
