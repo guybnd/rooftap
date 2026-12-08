@@ -39,6 +39,11 @@ export interface PopHold {
   pop: () => void;
   /** The finger left, or something else took the touch: put it back. */
   end: () => void;
+  /**
+   * Back at rest at once, with no move: for a row that was hidden while its lifted copy
+   * was on the page (the mock's lift puts the row at rest as the copy takes over).
+   */
+  rest: () => void;
 }
 
 // The moves themselves run on the UI thread, straight from the gesture: a
@@ -98,5 +103,18 @@ export function usePopHold(): PopHold {
     lift.value = still ? 0 : withSpring(0, LIFT);
   }, [clear, clock, lift, shake, still]);
 
-  return React.useMemo(() => ({ clock, shake, lift, still, begin, pop, end }), [clock, shake, lift, still, begin, pop, end]);
+  const rest = React.useCallback(() => {
+    clear();
+    cancelAnimation(clock);
+    cancelAnimation(shake);
+    cancelAnimation(lift);
+    clock.value = 0;
+    shake.value = 0;
+    lift.value = 0;
+  }, [clear, clock, lift, shake]);
+
+  return React.useMemo(
+    () => ({ clock, shake, lift, still, begin, pop, end, rest }),
+    [clock, shake, lift, still, begin, pop, end, rest]
+  );
 }

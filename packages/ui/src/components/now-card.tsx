@@ -24,7 +24,7 @@
 // and turning the page folds it too. `progress` gives such a card its own
 // segmented meter under the meta line (H3: the meter sits with its list).
 import * as React from 'react';
-import { Pressable, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type AnimatedStyle } from 'react-native-reanimated';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
@@ -32,6 +32,8 @@ import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
 import { EdgeLight } from './edge-light';
+import { Text } from './text';
+import { usePopBlockIconInk } from '../theme/pop-ink';
 import { PopSinkBox, popPressEnd, popPressRest, usePopPress, type PopPress } from '../primitives/pop-press';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { usePopInk, usePopPage, useSketchBox, useSketchHeading } from '../theme/sketch';
@@ -103,6 +105,12 @@ const EYEBROW_TONE: Record<NonNullable<NowCardProps['eyebrowTone']>, string> = {
   warning: 'text-warning',
   danger: 'text-destructive',
 };
+
+/** The fold chevron: muted, or soft ink on a Vapor block (an icon is not Text, so it reads the block itself). */
+function FoldChevron() {
+  const ink = usePopBlockIconInk();
+  return ink ? <ChevronDown size={20} color={ink} /> : <ChevronDown size={20} className="text-muted-foreground" />;
+}
 
 export function NowCard(props: NowCardProps) {
   const [expanded, setExpanded] = React.useState(false);
@@ -192,7 +200,7 @@ export function NowCardFrame({
         </View>
         {opensInPlace && (
           <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
-            <ChevronDown size={20} className="text-muted-foreground" />
+            <FoldChevron />
           </View>
         )}
       </View>

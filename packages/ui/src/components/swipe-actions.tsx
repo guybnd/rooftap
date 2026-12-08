@@ -312,7 +312,10 @@ export function SwipeActions({
         waitFor,
         onClosed: (gone) => {
           liftHandle.current = null;
-          hold.end();
+          // The copy has settled where the row rests: the row, hidden under it all along, is put
+          // at rest before it shows again. Letting it spring down from its pop here made it
+          // judder back into place after the copy had already landed.
+          hold.rest();
           // A row that has left stays out of sight while the list lets go of it.
           if (gone) setTimeout(() => setLifted(false), 600);
           else setLifted(false);

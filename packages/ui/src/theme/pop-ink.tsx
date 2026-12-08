@@ -26,3 +26,13 @@ export function usePopBlockInk(className: string | undefined): { color: string }
   if (!block) return null;
   return className && /(^|\s)text-muted-foreground/.test(className) ? block.soft : block.ink;
 }
+
+/**
+ * An icon's colour on a bright block: ink (soft ink for a muted icon), or
+ * null off one. Icons are not Text, so they read the block here.
+ */
+export function usePopBlockIconInk(muted = true): string | null {
+  const block = React.useContext(PopOnBlockContext);
+  if (!block) return null;
+  return muted ? block.soft.color : block.ink.color;
+}

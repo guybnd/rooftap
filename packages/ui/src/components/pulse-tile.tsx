@@ -12,12 +12,13 @@
 // tile into that same scale+bg affordance; display-only tiles (appointments/
 // costs/groceries/setup KPI strips) omit it and stay a plain View.
 import { type ComponentType, type ReactNode } from 'react';
-import { Text, View, type PressableProps, type ViewProps } from 'react-native';
+import { View, type PressableProps, type ViewProps } from 'react-native';
+import { Text } from './text';
 import { cn } from '../lib/cn';
 import { ProgressBar } from './progress-bar';
 import { PopPressable } from '../primitives/pop-press';
 import { usePopSmallCard } from '../theme/sketch';
-import { PopOnBlock } from '../theme/pop-ink';
+import { PopOnBlock, usePopBlockIconInk } from '../theme/pop-ink';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 export type PulseTileIcon = ComponentType<{ size?: number; className?: string }>;
@@ -59,11 +60,12 @@ export interface PulseTileProps extends ViewProps {
 export function PulseTile({ label, Icon, value, meter, tone = 'neutral', className, onPress, selected, section, style, ...props }: PulseTileProps) {
   const pop = usePopSmallCard(section, !!selected, !!onPress);
   const material = useThemeMaterial();
-  // Vapor: the tile is a bright block, so its text is ink.
+  // Vapor: the tile is a bright block, so its text is ink. The shared Text
+  // reads the block (an RN Text kept the night's white: HOUP-724).
   const content = (
     <PopOnBlock on={material.pop && material.scheme === 'dark'}>
       <View className="flex-row items-center gap-1">
-        {Icon && <Icon size={12} className="shrink-0 text-muted-foreground" />}
+        {Icon && <PulseTileGlyph Icon={Icon} />}
         <Text numberOfLines={1} className="text-micro-label uppercase text-muted-foreground">
           {label}
         </Text>
@@ -114,4 +116,11 @@ export function PulseTile({ label, Icon, value, meter, tone = 'neutral', classNa
       {content}
     </View>
   );
+}
+
+/** The label's glyph: muted, or soft ink on a Vapor block. */
+function PulseTileGlyph({ Icon }: { Icon: PulseTileIcon }) {
+  const ink = usePopBlockIconInk();
+  const Glyph = Icon as ComponentType<{ size?: number; className?: string; color?: string }>;
+  return ink ? <Glyph size={12} color={ink} className="shrink-0" /> : <Glyph size={12} className="shrink-0 text-muted-foreground" />;
 }

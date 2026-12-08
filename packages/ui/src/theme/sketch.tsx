@@ -87,6 +87,7 @@ const noBlock = () => null;
  * fill, and `bright` marks it as a light fill that takes ink text at night.
  */
 export function PopFillScope({ fill, bright, children }: { fill: string; bright: boolean; children?: React.ReactNode }) {
+  const { pop } = useThemeMaterial();
   const group = React.useMemo<SketchGroup>(
     () => ({
       block: () => (bright ? fill : null),
@@ -98,6 +99,9 @@ export function PopFillScope({ fill, bright, children }: { fill: string; bright:
     }),
     [fill, bright]
   );
+  // Off Pop (Graphite, Ember) the scope is nothing: a white fill here painted
+  // every row that slides white under the theme's light text (HOUP-723).
+  if (!pop) return <>{children}</>;
   return (
     <SketchGroupContext.Provider value={group}>
       <PopOnBlock on={bright}>{children}</PopOnBlock>
