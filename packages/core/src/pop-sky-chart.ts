@@ -58,6 +58,36 @@ export const POP_SKY_CHART = {
   grow: { from: 0.6, to: 1 },
 } as const;
 
+type Widen<T> = T extends number ? number : T extends string ? string : T extends { from: number; to: number } ? { from: number; to: number } : T extends object ? { [K in keyof T]: Widen<T[K]> } : T;
+/** A chart's look: Pop's (POP_SKY_CHART) or another theme's. */
+export type PopSkyChartLook = { [K in keyof typeof POP_SKY_CHART]: Widen<(typeof POP_SKY_CHART)[K]> };
+
+/**
+ * Graphite's folded chart (HOUP-760): the Graphite frame of the same pick page (chart A), drawn 150 by 40 pt
+ * next to a 24 pt temperature with an 18 pt sun, an amber Now dot with no ring and a pale blue rain band.
+ * The spans over the fold are Pop's.
+ */
+export const GRAPHITE_SKY_CHART: PopSkyChartLook = {
+  ...POP_SKY_CHART,
+  width: 150,
+  height: 40,
+  foot: 14,
+  mockHeaderWidth: 372,
+  dotFill: '#f5b83d',
+  dotRing: 0,
+  bandFoot: 13,
+  bandRadius: 5,
+  bandFill: '#7cb8ff',
+  bandOpacity: 0.18,
+  rainInk: '#7cb8ff',
+  label: 9,
+  labelOpacity: 0.55,
+  gap: 12,
+  iconPx: 18,
+  tempPx: 24,
+  tempGap: 5,
+};
+
 function span(p: number, r: { from: number; to: number }): number {
   'worklet';
   const t = Math.min(Math.max((p - r.from) / (r.to - r.from), 0), 1);
@@ -81,8 +111,7 @@ export function popSkyBare(p: number): number {
  * digit count). The mock had one width (412 pt): on a narrower screen or with a wider count the chart gives up
  * that room, so it never runs into "to do today" (the design did not cover other widths).
  */
-export function popSkyChartWidth(headerWidth: number, labelWiden: number = 0): number {
-  const c = POP_SKY_CHART;
+export function popSkyChartWidth(headerWidth: number, labelWiden: number = 0, c: PopSkyChartLook = POP_SKY_CHART): number {
   if (!(headerWidth > 0)) return c.width;
   return Math.round(Math.min(c.width, Math.max(c.minWidth, c.width + headerWidth - c.mockHeaderWidth - labelWiden)));
 }
@@ -118,11 +147,12 @@ export function popSkyHour(iso: string): string {
 }
 
 /** The chart for the next hours, or null when fewer than two hours are known. */
-export function popSkyChart(ahead: PopSkyChartHours | undefined, width: number = POP_SKY_CHART.width, height: number = POP_SKY_CHART.height): PopSkyChartGeometry | null {
+export function popSkyChart(ahead: PopSkyChartHours | undefined, width: number = POP_SKY_CHART.width, height: number = POP_SKY_CHART.height, look: PopSkyChartLook = POP_SKY_CHART): PopSkyChartGeometry | null {
   if (!ahead) return null;
+  const L = look;
   // The forecast can hold null hours (Open-Meteo): keep only hours with a real temperature.
   const keep: number[] = [];
-  for (let i = 0; i < ahead.times.length && keep.length < POP_SKY_CHART.hours; i++) {
+  for (let i = 0; i < ahead.times.length && keep.length < L.hours; i++) {
     if (Number.isFinite(ahead.tempC[i])) keep.push(i);
   }
   const n = keep.length;
@@ -130,23 +160,23 @@ export function popSkyChart(ahead: PopSkyChartHours | undefined, width: number =
   const temps = keep.map((i) => ahead.tempC[i]);
   const rain = keep.map((i) => ahead.precipitationProbability[i] ?? 0);
   const times = keep.map((i) => ahead.times[i]);
-  const lo = Math.min(...temps) - POP_SKY_CHART.marginC;
-  const hi = Math.max(...temps) + POP_SKY_CHART.marginC;
+  const lo = Math.min(...temps) - L.marginC;
+  const hi = Math.max(...temps) + L.marginC;
   const range = Math.max(hi - lo, 1e-6);
-  const x0 = POP_SKY_CHART.padX;
-  const x1 = width - POP_SKY_CHART.padX;
+  const x0 = L.padX;
+  const x1 = width - L.padX;
   const xs = temps.map((_, i) => x0 + ((x1 - x0) * i) / (n - 1));
-  const points = temps.map((t, i) => ({ x: xs[i], y: POP_SKY_CHART.top + ((hi - t) / range) * (height - POP_SKY_CHART.top - POP_SKY_CHART.foot) }));
-  const rainy = xs.filter((_, i) => rain[i] >= POP_SKY_CHART.rainAt);
+  const points = temps.map((t, i) => ({ x: xs[i], y: L.top + ((hi - t) / range) * (height - L.top - L.foot) }));
+  const rainy = xs.filter((_, i) => rain[i] >= L.rainAt);
   let band: PopSkyChartGeometry['band'] = null;
   if (rainy.length) {
-    const bx0 = Math.max(rainy[0] - POP_SKY_CHART.bandPad, 0);
-    const bx1 = Math.min(rainy[rainy.length - 1] + POP_SKY_CHART.bandPad, width);
-    band = { x: bx0, width: bx1 - bx0, height: height - POP_SKY_CHART.bandFoot };
+    const bx0 = Math.max(rainy[0] - L.bandPad, 0);
+    const bx1 = Math.min(rainy[rainy.length - 1] + L.bandPad, width);
+    band = { x: bx0, width: bx1 - bx0, height: height - L.bandFoot };
   }
   // "rain" sits under the band, unless it would run into "Now" or the last hour's label.
   const mid = rainy.length ? (rainy[0] + rainy[rainy.length - 1]) / 2 : null;
-  const rainX = mid !== null && mid >= POP_SKY_CHART.rainClear.start && mid <= width - POP_SKY_CHART.rainClear.end ? mid : null;
+  const rainX = mid !== null && mid >= L.rainClear.start && mid <= width - L.rainClear.end ? mid : null;
   return {
     points,
     band,

@@ -3,15 +3,16 @@
 // it counts in words beside it: "3 of 7 left today", "12 to buy". At most one
 // per surface, and it is the lede: rows and tiles below never restate it.
 import * as React from 'react';
-import { Text, View, type ViewProps } from 'react-native';
+import { StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { GRAPHITE_HEAD, HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
+import { GRAPHITE_HEAD, graphiteHeaderLabelMute, HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { SKETCH_MONEY_FACE, usePopPage } from '../theme/sketch';
 import { PopMarker } from './pop-marker';
 import { ArriveView } from './arrive';
+import { PopShrinkPart, usePopShrinkProgress } from './pop-shrink-header';
 
 const SWIFT_OUT = Easing.bezier(0.16, 1, 0.3, 1);
 
@@ -99,32 +100,57 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
  */
 function NumberHead({ value, label, caption, meter, tone = 'neutral', ticked, className, ...props }: Omit<HeroLedeProps, 'size' | 'layout' | 'trailing'>) {
   const H = GRAPHITE_HEAD;
+  const fold = usePopShrinkProgress();
+  const muteStyle = useAnimatedStyle(() => ({ opacity: fold ? graphiteHeaderLabelMute(fold.value) : 0 }));
+  const openStyle = useAnimatedStyle(() => ({ opacity: fold ? 1 - graphiteHeaderLabelMute(fold.value) : 1 }));
+  const labelFace = { fontSize: H.label.size, lineHeight: H.label.lineHeight, fontWeight: H.label.weight, letterSpacing: H.label.tracking * H.label.size } as const;
   return (
-    <ArriveView className={className} {...props}>
-      <View className="flex-row items-end" style={{ gap: H.label.gap }}>
-        <TickedValue ticked={ticked}>
-          <HeroValue
-            value={value}
-            className={cn('text-hero', TONE_CLASS[tone ?? 'neutral'])}
-            style={{ fontSize: H.number.size, lineHeight: H.number.lineHeight, fontWeight: H.number.weight, letterSpacing: H.number.tracking * H.number.size }}
-          />
-        </TickedValue>
+    <ArriveView className={className} pointerEvents="box-none" {...props}>
+      <View className="flex-row items-end" style={{ gap: H.label.gap }} pointerEvents="box-none">
+        {/* Inside Home's folding header (HOUP-760) each piece is a part of the fold; anywhere else the parts hold still. */}
+        <PopShrinkPart part="num" fontPx={H.number.size} pointerEvents="none">
+          <TickedValue ticked={ticked}>
+            <HeroValue
+              value={value}
+              className={cn('text-hero', TONE_CLASS[tone ?? 'neutral'])}
+              style={{ fontSize: H.number.size, lineHeight: H.number.lineHeight, fontWeight: H.number.weight, letterSpacing: H.number.tracking * H.number.size }}
+            />
+          </TickedValue>
+        </PopShrinkPart>
         {(label != null || caption != null) && (
-          <View className="min-w-0 flex-1" style={{ paddingBottom: H.label.lift }}>
+          <View className="min-w-0 flex-1" style={{ paddingBottom: H.label.lift }} pointerEvents="box-none">
             {label != null && (
-              <Text className="font-heading text-foreground" style={{ fontSize: H.label.size, lineHeight: H.label.lineHeight, fontWeight: H.label.weight, letterSpacing: H.label.tracking * H.label.size }}>
-                {label}
-              </Text>
+              <PopShrinkPart part="label" fontPx={H.label.size} pointerEvents="none" className="self-start">
+                <Animated.View style={fold ? openStyle : null}>
+                  <Text className="font-heading text-foreground" style={labelFace}>
+                    {label}
+                  </Text>
+                </Animated.View>
+                {/* Folded, the label is the mock's plain muted one (HOUP-760): the two cross-fade. */}
+                {fold ? (
+                  <Animated.View style={[StyleSheet.absoluteFill, muteStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Text className="text-muted-foreground" style={[labelFace, { fontWeight: '400' }]}>
+                      {label}
+                    </Text>
+                  </Animated.View>
+                ) : null}
+              </PopShrinkPart>
             )}
             {caption != null && (
-              <Text className="text-muted-foreground" style={{ fontSize: H.label.caption, marginTop: 3, fontVariant: ['tabular-nums'] }}>
-                {caption}
-              </Text>
+              <PopShrinkPart part="fade" pointerEvents="none">
+                <Text className="text-muted-foreground" style={{ fontSize: H.label.caption, marginTop: 3, fontVariant: ['tabular-nums'] }}>
+                  {caption}
+                </Text>
+              </PopShrinkPart>
             )}
           </View>
         )}
       </View>
-      {meter && <SegmentMeter head done={meter.done} total={meter.total} style={{ marginTop: H.segments.top }} />}
+      {meter && (
+        <PopShrinkPart part="meter" pointerEvents="none" style={{ marginTop: H.segments.top }}>
+          <SegmentMeter head done={meter.done} total={meter.total} />
+        </PopShrinkPart>
+      )}
     </ArriveView>
   );
 }

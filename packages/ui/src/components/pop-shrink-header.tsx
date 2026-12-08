@@ -17,6 +17,11 @@ import { Pressable, View, type LayoutChangeEvent, type ViewProps } from 'react-n
 import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnJS, runOnUI, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { popStageScale } from '../primitives/pop-stage';
 import {
+  GRAPHITE_HEADER,
+  GRAPHITE_SKY_CHART,
+  graphiteHeaderBarBottom,
+  graphiteHeaderLabelWiden,
+  graphiteHeaderMove,
   POP_HEADER,
   POP_INK,
   VAPOR,
@@ -32,7 +37,9 @@ import {
   popTints,
   sectionHue,
   type PopHeaderPart,
+  type PopSkyChartLook,
 } from '@homeup/core';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeMaterial } from '../theme/theme-provider';
 import * as haptics from '../lib/haptics';
 
@@ -53,6 +60,18 @@ interface ShrinkState {
   noteNumWidth: (width: number) => void;
   /** The folded bar's weather chart width (core popSkyChartWidth). */
   skyChartWidth: number;
+  /** Graphite's head (theme kit head 'number', HOUP-760): parts go in a straight line to the Graphite bar. */
+  graphite: boolean;
+  /** The folded chart's look for this theme. */
+  skyLook: PopSkyChartLook;
+  /** Graphite: the header's width, the count's place at rest and the font sizes of the count and label. */
+  hostW: SharedValue<number>;
+  numX: SharedValue<number>;
+  numY: SharedValue<number>;
+  numH: SharedValue<number>;
+  numPx: SharedValue<number>;
+  labelPx: SharedValue<number>;
+  noteNumPx: (px: number) => void;
 }
 
 const ShrinkContext = React.createContext<ShrinkState | null>(null);
@@ -85,15 +104,27 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const host = React.useRef<View>(null);
   const height = useSharedValue(0);
   const numWidth = useSharedValue(0);
+  const hostW = useSharedValue(0);
+  const numX = useSharedValue(0);
+  const numY = useSharedValue(0);
+  const numH = useSharedValue(0);
+  const numPx = useSharedValue(0);
+  const labelPx = useSharedValue(0);
+  const [numPxJS, noteNumPx] = React.useState(0);
   const [layoutTick, setLayoutTick] = React.useState(0);
   // How far the page's padding sits the header in from the screen's sides (the ground runs edge to edge).
   const [sidePx, setSidePx] = React.useState(0);
   const [hostWidth, setHostWidth] = React.useState(0);
   const [numWidthJS, noteNumWidth] = React.useState(0);
-  const skyChartWidth = popSkyChartWidth(hostWidth, popHeaderLabelWiden(numWidthJS));
+  // Graphite (HOUP-760) folds its own head the same way, onto the Graphite mock's bar.
+  const graphite = !material.pop && material.kit.head === 'number';
+  const skyLook = graphite ? GRAPHITE_SKY_CHART : POP_SKY_CHART;
+  const skyChartWidth = graphite
+    ? popSkyChartWidth(hostWidth, graphiteHeaderLabelWiden(numWidthJS, numPxJS), GRAPHITE_SKY_CHART)
+    : popSkyChartWidth(hostWidth, popHeaderLabelWiden(numWidthJS));
   const statusBottom = -belowStatusPx;
-  const barBottom = popHeaderBarBottom(statusBottom);
-  const on = enabled && material.pop;
+  const barBottom = graphite ? graphiteHeaderBarBottom(statusBottom) : popHeaderBarBottom(statusBottom);
+  const on = enabled && (material.pop || graphite);
   const night = material.scheme === 'dark';
   const ground = popTints(popPage(sectionHue(sectionId), night)).ground;
   // The mock's p: the scroll over the header's height less the bar.
@@ -119,10 +150,11 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
       height.value = e.nativeEvent.layout.height;
       setSidePx(e.nativeEvent.layout.x);
       setHostWidth(e.nativeEvent.layout.width);
+      hostW.value = e.nativeEvent.layout.width;
       setLayoutTick((n) => n + 1);
       onLayout?.(e);
     },
-    [height, onLayout],
+    [height, hostW, onLayout],
   );
 
   // The page's real offset, read from where the content sits on screen. Some scrolls send no event (the
@@ -185,11 +217,15 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   });
   // The ground shrinks from the whole header to the bar, so its foot stays on the top of the page under it.
   // It starts at the status bar's foot: the status scrim covers the clock above it.
-  const groundStyle = useAnimatedStyle(() => ({ height: belowStatusPx + height.value - (height.value - barBottom) * progress.value }));
+  // The ground reaches up behind the status bar too (the mocks' bars cover it): the page scrolled on under it before (HOUP-760 film).
+  const statusPx = useSafeAreaInsets().top;
+  const groundStyle = useAnimatedStyle(() => ({ height: statusPx + belowStatusPx + height.value - (height.value - barBottom) * progress.value }));
   const lineStyle = useAnimatedStyle(() => ({ opacity: popHeaderLineOpacity(progress.value) }));
 
-  const state = React.useMemo<ShrinkState>(() => ({ host, progress, statusBottom, layoutTick, on, numWidth, noteNumWidth, skyChartWidth }),
-    [progress, statusBottom, layoutTick, on, numWidth, skyChartWidth]);
+  const state = React.useMemo<ShrinkState>(
+    () => ({ host, progress, statusBottom, layoutTick, on, numWidth, noteNumWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx, noteNumPx }),
+    [progress, statusBottom, layoutTick, on, numWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx],
+  );
 
   // The same views whether it folds or not, so turning it on (the weather loads after the first paint) remounts nothing.
   return (
@@ -197,10 +233,19 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
       <Animated.View ref={host} onLayout={handleLayout} pointerEvents="box-none" style={[style, on ? { zIndex: 10 } : null, pin]} {...props}>
         {/* The ground under the header, from the top of the screen: it hides the page that scrolls under the bar. */}
         {on ? (
-          <Animated.View style={[{ position: 'absolute', top: -belowStatusPx, left: -sidePx, right: -sidePx, backgroundColor: ground }, groundStyle]}>
+          <Animated.View
+            // Graphite: the page's own ground and a 1 px line in the border colour (the Graphite mock's bar).
+            className={graphite ? 'bg-background' : undefined}
+            style={[{ position: 'absolute', top: -belowStatusPx - statusPx, left: -sidePx, right: -sidePx }, graphite ? null : { backgroundColor: ground }, groundStyle]}
+          >
             <Animated.View
               pointerEvents="none"
-              style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: POP_HEADER.line.px, backgroundColor: night ? VAPOR.divider : POP_INK }, lineStyle]}
+              className={graphite ? 'bg-border' : undefined}
+              style={[
+                { position: 'absolute', left: 0, right: 0, bottom: 0, height: graphite ? GRAPHITE_HEADER.line.px : POP_HEADER.line.px },
+                graphite ? null : { backgroundColor: night ? VAPOR.divider : POP_INK },
+                lineStyle,
+              ]}
             />
           </Animated.View>
         ) : null}
@@ -229,6 +274,17 @@ export function usePopSkyChartWidth(): number {
   return React.useContext(ShrinkContext)?.skyChartWidth ?? POP_SKY_CHART.width;
 }
 
+/** The folded chart's look for this header's theme (Pop's outside one). */
+export function usePopSkyChartLook(): PopSkyChartLook {
+  return React.useContext(ShrinkContext)?.skyLook ?? POP_SKY_CHART;
+}
+
+/** True inside a Graphite header that folds: its sky part does not shrink. */
+export function usePopShrinkGraphite(): boolean {
+  const shrink = React.useContext(ShrinkContext);
+  return !!shrink?.on && shrink.graphite;
+}
+
 export function usePopShrinkProgress(): SharedValue<number> | null {
   const shrink = React.useContext(ShrinkContext);
   return shrink?.on ? shrink.progress : null;
@@ -239,17 +295,20 @@ const ANCHOR = { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opa
 export interface PopShrinkPartProps extends ViewProps {
   /** Which of the mock's parts this is: its path as the header folds. */
   part: PopHeaderPart;
+  /** Graphite: the font size the count or label is drawn at, so it ends at the mock's size. */
+  fontPx?: number;
 }
 
 /** One part of a PopShrinkHeader, moved along the mock's path as the header folds. Outside one, or with it off, it holds still. */
 /** How small a faded part is made so it takes no touches (a tiny box at its top left corner, already clear). */
 const POP_HEADER_GONE_SCALE = 0.001;
 
-export function PopShrinkPart({ part, children, onLayout, style, ...props }: PopShrinkPartProps) {
+export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...props }: PopShrinkPartProps) {
   const shrink = React.useContext(ShrinkContext);
   const ref = React.useRef<View>(null);
   const fixX = useSharedValue(0);
   const fixY = useSharedValue(0);
+  const place = useSharedValue({ x: 0, y: 0, width: 0, height: 0 });
   // A part that fades out stops taking touches once it is gone, so the page under the bar can be tapped.
   // It is shrunk to nothing on the UI thread: no React render mid-scroll (one re-render per fade left
   // some parts drawn with stale values after a fast fling on the phone). Not moved off the screen:
@@ -260,16 +319,27 @@ export function PopShrinkPart({ part, children, onLayout, style, ...props }: Pop
     const me = ref.current;
     if (!shrink?.on || !host || !me) return;
     // measureLayout reads the layout, not the transforms, so it is the part's place at rest.
-    me.measureLayout(host, (x, y, width) => {
-      const fix = popHeaderCorrection(part, { x, y, width }, shrink.statusBottom);
-      fixX.value = fix.x;
-      fixY.value = fix.y;
+    me.measureLayout(host, (x, y, width, height) => {
+      place.value = { x, y, width, height };
+      if (!shrink.graphite) {
+        const fix = popHeaderCorrection(part, { x, y, width }, shrink.statusBottom);
+        fixX.value = fix.x;
+        fixY.value = fix.y;
+      }
       if (part === 'num') {
         shrink.numWidth.value = width;
+        shrink.numX.value = x;
+        shrink.numY.value = y;
+        shrink.numH.value = height;
         shrink.noteNumWidth(Math.round(width));
+        if (fontPx) {
+          shrink.numPx.value = fontPx;
+          shrink.noteNumPx(fontPx);
+        }
       }
+      if (part === 'label' && fontPx) shrink.labelPx.value = fontPx;
     });
-  }, [shrink, part, fixX, fixY]);
+  }, [shrink, part, fontPx, fixX, fixY, place]);
 
   React.useEffect(() => {
     measure();
@@ -277,9 +347,32 @@ export function PopShrinkPart({ part, children, onLayout, style, ...props }: Pop
 
   const progress = shrink?.on ? shrink.progress : undefined;
   const numWidth = shrink?.numWidth;
+  const graphite = !!shrink?.graphite;
+  // Only shared values go into the worklet (a whole context object with refs and functions must not be captured).
+  const statusBottom = shrink?.statusBottom ?? 0;
+  const hostW = shrink?.hostW;
+  const numX = shrink?.numX;
+  const numY = shrink?.numY;
+  const numH = shrink?.numH;
+  const numPx = shrink?.numPx;
+  const labelPx = shrink?.labelPx;
   const move = useAnimatedStyle(() => {
     if (!progress) return { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const p = progress.value;
+    if (graphite && hostW && numX && numY && numH && numPx && labelPx && numWidth) {
+      const m = graphiteHeaderMove(part, p, place.value, {
+        statusBottom,
+        hostWidth: hostW.value,
+        num: { x: numX.value, y: numY.value, width: numWidth.value, height: numH.value },
+        numPx: numPx.value,
+        labelPx: labelPx.value,
+      });
+      const gone = fades && p >= GRAPHITE_HEADER.fade.to;
+      return {
+        opacity: m.opacity,
+        transform: [{ translateX: m.x }, { translateY: m.y }, { scale: gone ? POP_HEADER_GONE_SCALE : m.scale }, { scaleY: m.scaleY ?? 1 }],
+      };
+    }
     const widen = part === 'label' && numWidth ? popHeaderLabelWiden(numWidth.value) : 0;
     const m = popHeaderMove(part, p, { x: fixX.value + widen, y: fixY.value });
     const gone = fades && p >= POP_HEADER.fade.to;

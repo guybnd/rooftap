@@ -10,15 +10,29 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { POP_HEADER, POP_SKY_CHART, popSkyChart, type PopSkyChartHours } from "@homeup/core";
-import { usePopSkyChartWidth } from "./pop-shrink-header";
+import { POP_HEADER, POP_SKY_CHART, popSkyChart, type PopSkyChartHours, type PopSkyChartLook } from "@homeup/core";
+import { usePopSkyChartWidth, usePopSkyFoldLook } from "./pop-shrink-header";
 
-const UP = 1 / POP_HEADER.sky.scale;
+/** Pop's sky part shrinks at the end of the fold, so its insides are drawn that much larger. Graphite's keeps its size. */
+const POP_UP = 1 / POP_HEADER.sky.scale;
 
 /** The chart of the next hours (core POP_SKY_CHART, the pick page's mock), drawn `scale` times its size. */
-export function PopSkyChart({ hours, ink, scale = 1, width = POP_SKY_CHART.width }: { hours: PopSkyChartHours | undefined; ink: string; scale?: number; width?: number }) {
-  const c = POP_SKY_CHART;
-  const chart = popSkyChart(hours, width, c.height);
+export function PopSkyChart({
+  hours,
+  ink,
+  scale = 1,
+  look = POP_SKY_CHART,
+  width = look.width,
+}: {
+  hours: PopSkyChartHours | undefined;
+  ink: string;
+  scale?: number;
+  /** The theme's chart look (Graphite's: core GRAPHITE_SKY_CHART). */
+  look?: PopSkyChartLook;
+  width?: number;
+}) {
+  const c = look;
+  const chart = popSkyChart(hours, width, c.height, c);
   if (!chart) return null;
   const first = chart.points[0];
   const y = c.height - 1;
@@ -33,7 +47,7 @@ export function PopSkyChart({ hours, ink, scale = 1, width = POP_SKY_CHART.width
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <circle cx={first.x} cy={first.y} r={c.dot} fill={c.dotFill} stroke={ink} strokeWidth={c.dotRing} />
+      <circle cx={first.x} cy={first.y} r={c.dot} fill={c.dotFill} stroke={c.dotRing > 0 ? ink : undefined} strokeWidth={c.dotRing} />
       <text x={first.x} y={y} fontSize={c.label} fontFamily="Geist, system-ui, sans-serif" fill={ink} opacity={c.labelOpacity}>
         Now
       </text>
@@ -51,11 +65,30 @@ export function PopSkyChart({ hours, ink, scale = 1, width = POP_SKY_CHART.width
 }
 
 /** The sticker, and its bare temperature with the chart for when the header is folded. */
-export function PopSkyFold({ children, Icon, tempC, hours, ink }: { children: ReactNode; Icon: LucideIcon; tempC: number; hours: PopSkyChartHours | undefined; ink: string }) {
-  const c = POP_SKY_CHART;
+export function PopSkyFold({
+  children,
+  Icon,
+  tempC,
+  hours,
+  ink,
+  iconInk,
+  tempStyle,
+}: {
+  children: ReactNode;
+  Icon: LucideIcon;
+  tempC: number;
+  hours: PopSkyChartHours | undefined;
+  ink: string;
+  /** The bare icon's colour when it is not the ink (Graphite's sun). */
+  iconInk?: string;
+  /** The bare temperature's face (Pop's by default). */
+  tempStyle?: CSSProperties;
+}) {
+  const { look: c, graphite } = usePopSkyFoldLook();
+  const UP = graphite ? 1 : POP_UP;
   const chartW = usePopSkyChartWidth();
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div style={{ opacity: "calc(1 - var(--pop-sky-out, 0))", visibility: "var(--pop-sky-sticker, visible)" as CSSProperties["visibility"] }}>{children}</div>
       <div
         aria-hidden
@@ -65,13 +98,13 @@ export function PopSkyFold({ children, Icon, tempC, hours, ink }: { children: Re
         {hours ? (
           <div className="relative overflow-hidden" style={{ height: c.height * UP, width: `calc(var(--pop-sky-grow, 0) * ${chartW * UP}px)` }}>
             <div className="absolute right-0 top-0">
-              <PopSkyChart hours={hours} ink={ink} scale={UP} width={chartW} />
+              <PopSkyChart hours={hours} ink={ink} look={c} scale={UP} width={chartW} />
             </div>
           </div>
         ) : null}
         <span className="flex items-center" style={{ gap: c.tempGap * UP }}>
-          <Icon style={{ width: c.iconPx * UP, height: c.iconPx * UP }} aria-hidden />
-          <span className="tabular-nums" style={{ fontFamily: "var(--pop-font)", fontSize: c.tempPx * UP, lineHeight: 1.15 }}>
+          <Icon style={{ width: c.iconPx * UP, height: c.iconPx * UP, color: iconInk }} aria-hidden />
+          <span className="tabular-nums" style={{ fontFamily: "var(--pop-font)", ...tempStyle, fontSize: c.tempPx * UP, lineHeight: 1.15 }}>
             {Math.round(tempC)}°
           </span>
         </span>

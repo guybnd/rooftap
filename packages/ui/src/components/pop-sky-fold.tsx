@@ -8,16 +8,15 @@ import * as React from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
-import { POP_HEADER, POP_SKY_CHART, popSkyBare, popSkyGrow, popSkyStickerOut, type PopSkyChartHours } from '@homeup/core';
-import { usePopShrinkProgress, usePopSkyChartWidth } from './pop-shrink-header';
+import { POP_HEADER, popSkyBare, popSkyGrow, popSkyStickerOut, type PopSkyChartHours } from '@homeup/core';
+import { usePopShrinkGraphite, usePopShrinkProgress, usePopSkyChartLook, usePopSkyChartWidth } from './pop-shrink-header';
 import { PopSkyChart } from './pop-sky-chart';
 import { Text } from './text';
 
-/** The sky part's scale at the end of the fold: everything here is drawn 1 / that larger. */
-const UP = 1 / POP_HEADER.sky.scale;
-const CHART_H = POP_SKY_CHART.height * UP;
-/** The bare row's own width: wider than the sticker, so a narrow sticker never squeezes the chart (it runs out to the left). */
-const ROW_EXTRA = 160 * UP;
+/** Pop's sky part's scale at the end of the fold: everything here is drawn 1 / that larger. Graphite's does not shrink. */
+const POP_UP = 1 / POP_HEADER.sky.scale;
+/** The bare row's own width past the chart: wider than the sticker, so a narrow sticker never squeezes the chart (it runs out to the left). */
+const ROW_EXTRA = 160;
 
 export interface PopSkyFoldProps {
   /** The weather sticker as it shows on the open header. */
@@ -29,35 +28,45 @@ export interface PopSkyFoldProps {
   ink: string;
   /** The face the sticker's temperature uses (the bare one keeps it). */
   faceStyle: object;
+  /** The bare icon's colour when it is not the ink (Graphite's sun hue). */
+  iconInk?: string;
 }
 
 /** Outside a folding header it is just the sticker. */
-export function PopSkyFold({ children, Icon, tempC, hours, ink, faceStyle }: PopSkyFoldProps) {
+export function PopSkyFold({ children, Icon, tempC, hours, ink, faceStyle, iconInk }: PopSkyFoldProps) {
   const progress = usePopShrinkProgress();
   const chartW = usePopSkyChartWidth();
+  const look = usePopSkyChartLook();
+  const graphite = usePopShrinkGraphite();
+  const UP = graphite ? 1 : POP_UP;
   const CHART_W = chartW * UP;
-  const stickerStyle = useAnimatedStyle(() => ({ opacity: progress ? 1 - popSkyStickerOut(progress.value) : 1 }));
+  const CHART_H = look.height * UP;
+  // Graphite's sky part keeps its size, so once faded out the sticker is made tiny to take no touches (as the header's faded parts).
+  const stickerStyle = useAnimatedStyle(() => {
+    const out = progress ? popSkyStickerOut(progress.value) : 0;
+    return { opacity: 1 - out, transform: [{ scale: graphite && out >= 1 ? 0.001 : 1 }] };
+  }, [graphite]);
   const bareStyle = useAnimatedStyle(() => ({ opacity: progress ? popSkyBare(progress.value) : 0 }));
   const growStyle = useAnimatedStyle(() => ({ width: progress ? CHART_W * popSkyGrow(progress.value) : 0 }), [CHART_W]);
   // The same views with or without a folding header, so the sticker never remounts when the header turns on or off.
   return (
-    <View>
-      <Animated.View style={stickerStyle}>{children}</Animated.View>
+    <View style={FOLD_ROOT}>
+      <Animated.View style={[{ transformOrigin: 'left top' }, stickerStyle]}>{children}</Animated.View>
       {progress ? (
       <Animated.View
         pointerEvents="none"
-        style={[{ position: 'absolute', top: 0, bottom: 0, right: 0, width: CHART_W + ROW_EXTRA, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: POP_SKY_CHART.gap * UP }, bareStyle]}
+        style={[{ position: 'absolute', top: 0, bottom: 0, right: 0, width: CHART_W + ROW_EXTRA * UP, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: look.gap * UP }, bareStyle]}
       >
         {hours ? (
           <Animated.View style={[{ height: CHART_H, overflow: 'hidden', flexShrink: 0 }, growStyle]}>
             <View style={{ position: 'absolute', right: 0, top: 0, width: CHART_W, height: CHART_H }}>
-              <PopSkyChart hours={hours} ink={ink} width={chartW} drawWidth={CHART_W} drawHeight={CHART_H} />
+              <PopSkyChart hours={hours} ink={ink} look={look} width={chartW} drawWidth={CHART_W} drawHeight={CHART_H} />
             </View>
           </Animated.View>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: POP_SKY_CHART.tempGap * UP }}>
-          <Icon size={POP_SKY_CHART.iconPx * UP} color={ink} />
-          <Text style={[faceStyle, { fontSize: POP_SKY_CHART.tempPx * UP, lineHeight: POP_SKY_CHART.tempPx * UP * 1.15, color: ink, fontVariant: ['tabular-nums'] }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: look.tempGap * UP }}>
+          <Icon size={look.iconPx * UP} color={iconInk ?? ink} />
+          <Text style={[faceStyle, { fontSize: look.tempPx * UP, lineHeight: look.tempPx * UP * 1.15, color: ink, fontVariant: ['tabular-nums'] }]}>
             {`${Math.round(tempC)}°`}
           </Text>
         </View>
@@ -66,3 +75,6 @@ export function PopSkyFold({ children, Icon, tempC, hours, ink, faceStyle }: Pop
     </View>
   );
 }
+
+/** It may shrink in a row, as the sticker alone did. */
+const FOLD_ROOT = { minWidth: 0, flexShrink: 1 } as const;

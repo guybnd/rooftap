@@ -55,6 +55,8 @@ export interface PopHeaderMove {
   y: number;
   scale: number;
   opacity: number;
+  /** Graphite: a further squash of the height only (the segments end 3 px tall). */
+  scaleY?: number;
 }
 
 /** How far the header is folded (0 open, 1 a bar) after the page scrolled `scrollY`. */
@@ -143,4 +145,114 @@ export function popHeaderLineOpacity(p: number): number {
 export function popHeaderLabelWiden(numWidth: number): number {
   'worklet';
   return Math.max(0, POP_HEADER.num.scale * (numWidth - POP_HEADER.num.width));
+}
+
+// ── Graphite (HOUP-760) ─────────────────────────────────────────────────────
+// Under Graphite (theme kit head 'number') Home's head folds the same way:
+// it follows the finger, the same parts fade over the same span, and each
+// moving part goes in a straight line to its place on the folded bar. The
+// bar is the Graphite mock Guy picked on Dec 8 (weather chart page, chart A,
+// its Graphite frame): it drew only the folded end, so the way there is
+// Pop's (the design did not cover it).
+
+/** The Graphite mock's folded bar. Px, measured from the status bar's foot. */
+export const GRAPHITE_HEADER = {
+  /** The bar ends this far under the status bar, with a 1 px line in the border colour. */
+  barPx: 92,
+  line: { px: 1, from: POP_HEADER.line.from, to: POP_HEADER.line.to },
+  fade: POP_HEADER.fade,
+  /** The top row: it starts 10 px under the status bar and is 52 px tall. */
+  rowTop: 10,
+  rowPx: 52,
+  /** The count is 44 px; the label 14 px, 8 px after the count, its box on the count's foot. */
+  num: { px: 44 },
+  label: { px: 14, gap: 8, lift: 0, muteFrom: 0.96 },
+  /** The segments sit 12 px under the row and end 3 px tall. */
+  meter: { gap: 12, px: 3 },
+  /** The count the mock drew ("9" at 44 px) and how wide it was. */
+  mockNumWidth: 25,
+} as const;
+
+/** Where a part sits at rest, in the header's px. */
+export interface GraphiteHeaderPlace {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What the fold of one part needs to know besides its own place. */
+export interface GraphiteHeaderContext {
+  /** The status bar's foot in the header's px. */
+  statusBottom: number;
+  /** The header's own width (its right edge is the bar's right margin). */
+  hostWidth: number;
+  /** The count at rest, and the font size it is drawn at (the label follows it). */
+  num: GraphiteHeaderPlace;
+  numPx: number;
+  /** The label's font size at rest. */
+  labelPx: number;
+}
+
+/** The scale of a part at the end of the fold. */
+function graphiteEndScale(part: PopHeaderPart, ctx: GraphiteHeaderContext): number {
+  'worklet';
+  if (part === 'num') return ctx.numPx > 0 ? GRAPHITE_HEADER.num.px / ctx.numPx : 1;
+  if (part === 'label') return ctx.labelPx > 0 ? GRAPHITE_HEADER.label.px / ctx.labelPx : 1;
+  return 1;
+}
+
+/** A part's move under Graphite at fold `p`: a straight line to its place on the bar. */
+export function graphiteHeaderMove(part: PopHeaderPart, p: number, place: GraphiteHeaderPlace, ctx: GraphiteHeaderContext): PopHeaderMove {
+  'worklet';
+  const G = GRAPHITE_HEADER;
+  if (part === 'fade' || part === 'chips') {
+    return { x: 0, y: 0, scale: 1, opacity: 1 - popSstep(G.fade.from, G.fade.to, p) };
+  }
+  const s = graphiteEndScale(part, ctx);
+  const rowMid = ctx.statusBottom + G.rowTop + G.rowPx / 2;
+  let toX = place.x;
+  let toY = place.y;
+  if (part === 'num') {
+    // Centred on the row, on its own left edge.
+    toY = rowMid - (place.height * s) / 2;
+  } else if (part === 'label') {
+    // After the folded count, its foot on the count's foot.
+    const sn = graphiteEndScale('num', ctx);
+    const numTop = rowMid - (ctx.num.height * sn) / 2;
+    toX = ctx.num.x + ctx.num.width * sn + G.label.gap;
+    toY = numTop + ctx.num.height * sn - G.label.lift - place.height * s;
+  } else if (part === 'sky') {
+    // Flush right, as far in from the right as the count is from the left (the mock's 20 px either side), centred on the row.
+    toX = ctx.hostWidth - Math.max(0, ctx.num.x) - place.width;
+    toY = rowMid - place.height / 2;
+  } else if (part === 'meter') {
+    toY = ctx.statusBottom + G.rowTop + G.rowPx + G.meter.gap;
+    const sy = place.height > 0 ? G.meter.px / place.height : 1;
+    return { x: 0, y: (toY - place.y) * p, scale: 1, opacity: 1, scaleY: lerp(1, sy, p) };
+  }
+  return { x: (toX - place.x) * p, y: (toY - place.y) * p, scale: lerp(1, s, p), opacity: 1 };
+}
+
+/**
+ * How far the folded label has turned into the mock's plain muted one (0 the open label, 1 the mock's). The two
+ * faces differ in width, so they cross-fade only over the last 4% of the fold (at 10% a slow drag still showed both for 2 to 3 frames):
+ * a longer cross-fade showed the words doubled mid-fold (HOUP-760 phone film).
+ */
+export function graphiteHeaderLabelMute(p: number): number {
+  'worklet';
+  return popSstep(GRAPHITE_HEADER.label.muteFrom, 1, p);
+}
+
+/** Where Graphite's bar ends, in the header's px. */
+export function graphiteHeaderBarBottom(statusBottom: number): number {
+  'worklet';
+  return statusBottom + GRAPHITE_HEADER.barPx;
+}
+
+/** How much further right the folded label sits for a count wider than the mock's one digit (the chart gives up that room). */
+export function graphiteHeaderLabelWiden(numWidth: number, numPx: number): number {
+  'worklet';
+  if (!(numPx > 0)) return 0;
+  return Math.max(0, (numWidth * GRAPHITE_HEADER.num.px) / numPx - GRAPHITE_HEADER.mockNumWidth);
 }

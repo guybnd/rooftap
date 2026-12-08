@@ -13,8 +13,14 @@
 // The same elements render whether it folds or not, so turning it on (the
 // weather loads after the first paint) remounts nothing.
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import {
+  GRAPHITE_HEADER,
+  GRAPHITE_SKY_CHART,
+  graphiteHeaderBarBottom,
+  graphiteHeaderLabelMute,
+  graphiteHeaderLabelWiden,
+  graphiteHeaderMove,
   POP_HEADER,
   popHeaderBarBottom,
   popHeaderCorrection,
@@ -28,6 +34,7 @@ import {
   popSkyGrow,
   popSkyStickerOut,
   type PopHeaderPart,
+  type PopSkyChartLook,
 } from "@homeup/core";
 import { cn } from "@/lib/utils";
 
@@ -35,12 +42,18 @@ interface PartEntry {
   part: PopHeaderPart;
   el: HTMLElement;
   fix: { x: number; y: number };
+  /** Graphite: the part's place at rest and the font size it is drawn at (count and label). */
+  place: { x: number; y: number; width: number; height: number };
+  fontPx?: number;
 }
 
 interface ShrinkValue {
   on: boolean;
   /** The folded bar's weather chart width (core popSkyChartWidth). */
   skyChartWidth: number;
+  /** Graphite's head (HOUP-760): parts go in a straight line to the Graphite bar, and the sky part keeps its size. */
+  graphite: boolean;
+  skyLook: PopSkyChartLook;
   register: (entry: PartEntry) => () => void;
 }
 
@@ -61,30 +74,58 @@ function clearPart(e: PartEntry) {
   e.el.style.visibility = "";
 }
 
-export function PopShrinkHeader({ enabled = true, className, children }: { enabled?: boolean; className?: string; children: ReactNode }) {
+export function PopShrinkHeader({
+  enabled = true,
+  graphite = false,
+  className,
+  children,
+}: {
+  enabled?: boolean;
+  /** Graphite's number head (theme kit head "number"): folds onto the Graphite mock's bar (HOUP-760). */
+  graphite?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLButtonElement>(null);
   const parts = useRef(new Set<PartEntry>());
   const scroller = useRef<HTMLElement | null>(null);
-  const geo = useRef({ height: 0, statusBottom: 0, measured: false, numWidth: 0 });
-  const [skyChartWidth, setSkyChartWidth] = useState<number>(POP_SKY_CHART.width);
+  const geo = useRef({ height: 0, statusBottom: 0, measured: false, numWidth: 0, hostWidth: 0 });
+  const skyLook = graphite ? GRAPHITE_SKY_CHART : POP_SKY_CHART;
+  const [skyChartWidth, setSkyChartWidth] = useState<number>(skyLook.width);
+  const barBottomOf = useCallback((statusBottom: number) => (graphite ? graphiteHeaderBarBottom(statusBottom) : popHeaderBarBottom(statusBottom)), [graphite]);
 
   const apply = useCallback(() => {
     const sc = scroller.current;
     if (!sc) return;
-    const { height, statusBottom, numWidth } = geo.current;
-    const range = height - popHeaderBarBottom(statusBottom);
+    const { height, statusBottom, numWidth, hostWidth } = geo.current;
+    const range = height - barBottomOf(statusBottom);
     const p = popHeaderProgress(sc.scrollTop, range);
     const widen = popHeaderLabelWiden(numWidth);
+    let num: PartEntry | undefined;
+    let label: PartEntry | undefined;
     for (const e of parts.current) {
-      const m = popHeaderMove(e.part, p, e.part === "label" ? { x: e.fix.x + widen, y: e.fix.y } : e.fix);
-      e.el.style.transform = `translate(${m.x}px, ${m.y}px) scale(${m.scale})`;
+      if (e.part === "num") num = e;
+      if (e.part === "label") label = e;
+    }
+    const ctx = {
+      statusBottom,
+      hostWidth,
+      num: num?.place ?? { x: 0, y: 0, width: 0, height: 0 },
+      numPx: num?.fontPx ?? 0,
+      labelPx: label?.fontPx ?? 0,
+    };
+    for (const e of parts.current) {
+      const m = graphite
+        ? graphiteHeaderMove(e.part, p, e.place, ctx)
+        : popHeaderMove(e.part, p, e.part === "label" ? { x: e.fix.x + widen, y: e.fix.y } : e.fix);
+      e.el.style.transform = `translate(${m.x}px, ${m.y}px) scale(${m.scale})${m.scaleY !== undefined ? ` scaleY(${m.scaleY})` : ""}`;
       e.el.style.opacity = String(m.opacity);
       if (e.part === "fade" || e.part === "chips") {
         // Gone: no pointer, and out of the tab order and the screen reader too.
-        const gone = p >= POP_HEADER.fade.to;
+        const gone = p >= (graphite ? GRAPHITE_HEADER.fade.to : POP_HEADER.fade.to);
         e.el.style.pointerEvents = gone ? "none" : "";
         e.el.style.visibility = gone ? "hidden" : "";
       }
@@ -94,6 +135,8 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
     // The weather fades to its bare temperature and its chart grows out (HOUP-750, pop-sky-fold.tsx).
     const h = host.current;
     if (h) {
+      // Graphite: the folded label turns to the muted ink (HOUP-760).
+      h.style.setProperty("--pop-label-mute", String(graphite ? graphiteHeaderLabelMute(p) : 0));
       const out = popSkyStickerOut(p);
       h.style.setProperty("--pop-sky-out", String(out));
       // Once it has faded out the sticker leaves the tab order too: the folded bar never opens the weather.
@@ -103,7 +146,7 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
     }
     // Past half folded, a press anywhere on the bar takes the page back to its top.
     if (top.current) top.current.style.display = p > POP_HEADER_BAR_PRESS_AT ? "" : "none";
-  }, []);
+  }, [graphite, barBottomOf]);
 
   // Where everything sits at rest: transforms off, read, back on.
   const measure = useCallback(() => {
@@ -117,21 +160,30 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
     // top of the page, where the header is not pinned yet; later reads keep it.
     const statusBottom = sc.scrollTop === 0 || !geo.current.measured ? -(hr.top - cr.top + sc.scrollTop) : geo.current.statusBottom;
     let numWidth = 0;
+    let numPx = 0;
     for (const e of parts.current) {
       const r = e.el.getBoundingClientRect();
+      e.place = { x: r.left - hr.left, y: r.top - hr.top, width: r.width, height: r.height };
       e.fix = popHeaderCorrection(e.part, { x: r.left - hr.left, y: r.top - hr.top, width: r.width }, statusBottom);
-      if (e.part === "num") numWidth = r.width;
+      if (e.part === "num") {
+        numWidth = r.width;
+        numPx = e.fontPx ?? 0;
+      }
     }
-    geo.current = { height: h.offsetHeight, statusBottom, measured: true, numWidth };
-    setSkyChartWidth(popSkyChartWidth(hr.width, popHeaderLabelWiden(numWidth)));
+    geo.current = { height: h.offsetHeight, statusBottom, measured: true, numWidth, hostWidth: hr.width };
+    setSkyChartWidth(
+      graphite
+        ? popSkyChartWidth(hr.width, graphiteHeaderLabelWiden(numWidth, numPx), GRAPHITE_SKY_CHART)
+        : popSkyChartWidth(hr.width, popHeaderLabelWiden(numWidth)),
+    );
     h.style.top = `${-statusBottom}px`;
     if (ground.current) ground.current.style.top = `${statusBottom}px`;
     if (top.current) {
       top.current.style.top = `${statusBottom}px`;
-      top.current.style.height = `${popHeaderBarBottom(statusBottom) - statusBottom}px`;
+      top.current.style.height = `${barBottomOf(statusBottom) - statusBottom}px`;
     }
     apply();
-  }, [apply]);
+  }, [apply, graphite, barBottomOf]);
 
   const register = useCallback(
     (entry: PartEntry) => {
@@ -161,6 +213,7 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
       scroller.current = null;
       for (const e of parts.current) clearPart(e);
       h.style.top = "";
+      h.style.removeProperty("--pop-label-mute");
       h.style.removeProperty("--pop-sky-out");
       h.style.removeProperty("--pop-sky-sticker");
       h.style.removeProperty("--pop-sky-bare");
@@ -170,7 +223,7 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
     };
   }, [enabled, apply, measure]);
 
-  const value = useMemo<ShrinkValue>(() => ({ on: enabled, register, skyChartWidth }), [enabled, register, skyChartWidth]);
+  const value = useMemo<ShrinkValue>(() => ({ on: enabled, register, skyChartWidth, graphite, skyLook }), [enabled, register, skyChartWidth, graphite, skyLook]);
 
   return (
     <ShrinkContext.Provider value={value}>
@@ -178,7 +231,12 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
       <div ref={host} className={cn(enabled && "pointer-events-none sticky z-[15]")}>
         {/* The ground from the top of the page: it hides the page that scrolls under the bar. */}
         <div ref={ground} aria-hidden className={cn("absolute -left-4 -right-4", enabled ? "pointer-events-auto bg-background" : "hidden")}>
-          <div ref={line} className="absolute inset-x-0 bottom-0 opacity-0" style={{ height: POP_HEADER.line.px, background: "var(--pop-ink, var(--foreground))" }} />
+          <div
+            ref={line}
+            className="absolute inset-x-0 bottom-0 opacity-0"
+            // Graphite: a 1 px line in the border colour (the Graphite mock's bar).
+            style={graphite ? { height: GRAPHITE_HEADER.line.px, background: "var(--border)" } : { height: POP_HEADER.line.px, background: "var(--pop-ink, var(--foreground))" }}
+          />
         </div>
         {/* The page's own layout (a grid on a wide screen) is on this box, so the children stay its items. */}
         <div className={cn("relative", className)}>{children}</div>
@@ -204,12 +262,18 @@ const POP_HEADER_BAR_PRESS_AT = 0.5;
 /** One part of a PopShrinkHeader. Outside one, or with it off, it holds still. */
 export function PopShrinkPart({
   part,
+  fontPx,
+  as: Tag = "div",
   className,
   style,
   children,
   ...aria
 }: {
   part: PopHeaderPart;
+  /** Graphite: the font size the count or label is drawn at, so it ends at the mock's size. */
+  fontPx?: number;
+  /** A span inside a heading (phrasing content only); drawn as a block either way. */
+  as?: "div" | "span";
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -221,16 +285,27 @@ export function PopShrinkPart({
   const register = shrink?.register;
   useEffect(() => {
     if (!on || !register || !ref.current) return;
-    return register({ part, el: ref.current, fix: { x: 0, y: 0 } });
-  }, [on, register, part]);
+    return register({ part, el: ref.current, fix: { x: 0, y: 0 }, place: { x: 0, y: 0, width: 0, height: 0 }, fontPx });
+  }, [on, register, part, fontPx]);
   return (
-    <div ref={ref} className={cn(on && "pointer-events-auto origin-top-left will-change-transform", className)} style={style} {...aria}>
+    <Tag
+      ref={ref as RefObject<HTMLDivElement & HTMLSpanElement>}
+      className={cn(Tag === "span" && "block", on && "pointer-events-auto origin-top-left will-change-transform", className)}
+      style={style}
+      {...aria}
+    >
       {children}
-    </div>
+    </Tag>
   );
 }
 
 /** The folded bar's weather chart width for this header (the mock's 180 pt, less on a narrow screen). */
 export function usePopSkyChartWidth(): number {
   return useContext(ShrinkContext)?.skyChartWidth ?? POP_SKY_CHART.width;
+}
+
+/** The folded chart's look for this header's theme, and whether its sky part keeps its size (Graphite). */
+export function usePopSkyFoldLook(): { look: PopSkyChartLook; graphite: boolean } {
+  const shrink = useContext(ShrinkContext);
+  return { look: shrink?.skyLook ?? POP_SKY_CHART, graphite: !!shrink?.on && !!shrink.graphite };
 }

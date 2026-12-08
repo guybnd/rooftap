@@ -13,6 +13,7 @@ import { GRAPHITE_HEAD, HERO_ROLL_MS, MOTION_EASE, heroRollDirection, isMoneyTex
 import { useTheme } from "@/components/theme-provider";
 import { prefersStillMotion } from "@/lib/still-motion";
 import { cn } from "@/lib/utils";
+import { PopShrinkPart } from "./pop-shrink-header";
 
 const TONE_CLASS = {
   neutral: "text-foreground",
@@ -53,28 +54,45 @@ export function HeroLede({
     const H = GRAPHITE_HEAD;
     return (
       <div className={cn("flex flex-col", className)}>
+        {/* Inside Home's folding header (HOUP-760) each piece is a part of the fold; anywhere else they hold still. */}
         <h1 className="flex items-end" style={{ gap: H.label.gap }}>
-          <HeroValue
-            value={value}
-            className={TONE_CLASS[tone]}
-            style={{ fontSize: H.number.size, lineHeight: `${H.number.lineHeight}px`, fontWeight: Number(H.number.weight), letterSpacing: `${H.number.tracking}em` }}
-          />
+          <PopShrinkPart as="span" part="num" fontPx={H.number.size} className="pointer-events-none">
+            <HeroValue
+              value={value}
+              className={TONE_CLASS[tone]}
+              style={{ fontSize: H.number.size, lineHeight: `${H.number.lineHeight}px`, fontWeight: Number(H.number.weight), letterSpacing: `${H.number.tracking}em` }}
+            />
+          </PopShrinkPart>
           {(label != null || caption != null) && (
             <span className="flex min-w-0 flex-1 flex-col" style={{ paddingBottom: H.label.lift }}>
               {label != null && (
-                <span className="font-heading text-foreground" style={{ fontSize: H.label.size, lineHeight: `${H.label.lineHeight}px`, fontWeight: Number(H.label.weight), letterSpacing: `${H.label.tracking}em` }}>
-                  {label}
-                </span>
+                <PopShrinkPart as="span" part="label" fontPx={H.label.size} className="pointer-events-none self-start">
+                  {/* Folded, the label is the mock's plain muted one (HOUP-760, the header writes --pop-label-mute): the two cross-fade. */}
+                  <span className="relative block">
+                    <span className="font-heading block text-foreground" style={{ opacity: "calc(1 - var(--pop-label-mute, 0))", fontSize: H.label.size, lineHeight: `${H.label.lineHeight}px`, fontWeight: Number(H.label.weight), letterSpacing: `${H.label.tracking}em` }}>
+                      {label}
+                    </span>
+                    <span aria-hidden className="absolute inset-0 text-muted-foreground" style={{ opacity: "var(--pop-label-mute, 0)", fontSize: H.label.size, lineHeight: `${H.label.lineHeight}px`, fontWeight: 400, letterSpacing: `${H.label.tracking}em` }}>
+                      {label}
+                    </span>
+                  </span>
+                </PopShrinkPart>
               )}
               {caption != null && (
-                <span className="tabular-nums text-muted-foreground" style={{ fontSize: H.label.caption, marginTop: 3 }}>
-                  {caption}
-                </span>
+                <PopShrinkPart as="span" part="fade" className="pointer-events-none" style={{ marginTop: 3 }}>
+                  <span className="tabular-nums text-muted-foreground" style={{ fontSize: H.label.caption }}>
+                    {caption}
+                  </span>
+                </PopShrinkPart>
               )}
             </span>
           )}
         </h1>
-        {meter && <SegmentMeter head style={{ marginTop: H.segments.top }} done={meter.done} total={meter.total} />}
+        {meter && (
+          <PopShrinkPart part="meter" className="pointer-events-none" style={{ marginTop: H.segments.top }}>
+            <SegmentMeter head done={meter.done} total={meter.total} />
+          </PopShrinkPart>
+        )}
       </div>
     );
   }

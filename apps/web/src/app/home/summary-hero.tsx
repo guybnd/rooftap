@@ -47,6 +47,8 @@ import {
   whosOnHookBuckets,
   type HeroModuleGroup,
   useMinuteClock,
+  GRAPHITE_COLORS,
+  GRAPHITE_SKY_CHART,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel } from '@/app/setup/member-label';
@@ -69,6 +71,7 @@ import {
 } from './hero-modules';
 import { HeroCustomizeSheet } from './hero-customize-sheet';
 import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-header';
+import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
 import { DayRibbon, PopSkySticker, PopTipLine, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
 
@@ -332,7 +335,9 @@ export function SummaryHero({
           under the coral glow. */}
       {/* Pop on a phone-width Home (round 2 "header", picked A): the header folds into a slim bar as the page scrolls. */}
       <PopShrinkHeader
-        enabled={popSide && !lens && phoneWidth}
+        // Graphite's number head folds too (HOUP-760).
+        enabled={(popSide || (numberHead && !wide && countEnabled)) && !lens && phoneWidth}
+        graphite={numberHead && !popSide}
         className={cn(
           aside && !bandCols && 'grid grid-cols-12 items-start gap-x-10 gap-y-4',
           bandCols && 'grid items-start gap-x-8 gap-y-4',
@@ -353,18 +358,31 @@ export function SummaryHero({
               </p>
             )}
           </PopShrinkPart>
-          <PopShrinkPart part="fade" className={cn('flex min-w-0 items-center', numberHead ? 'gap-2.5' : 'shrink-0 gap-2')}>
+          <div className={cn('flex min-w-0 items-center', numberHead ? 'gap-2.5' : 'shrink-0 gap-2')}>
+            {/* HOUP-760: the pill is the fold's sky part; it fades into the bare temperature and the hourly chart. */}
             {sky && numberHead && (
-              <WeatherPill
-                Icon={iconAndLabelForCode(sky.weatherCode).Icon}
-                label={iconAndLabelForCode(sky.weatherCode).label}
-                temp={Math.round(sky.tempC)}
-                headline={headline}
-                open={ribbonOpen}
-                // The wide band always shows the ribbon in its own column, so the pill only opens it on narrow screens.
-                onToggle={!wide && ribbon.length > 0 ? toggleRibbon : undefined}
-              />
+              <PopShrinkPart part="sky" className="min-w-0 shrink">
+                <PopSkyFold
+                  Icon={iconAndLabelForCode(sky.weatherCode).Icon}
+                  tempC={sky.tempC}
+                  hours={sky.ahead}
+                  ink={GRAPHITE_COLORS.text}
+                  iconInk={GRAPHITE_SKY_CHART.dotFill}
+                  tempStyle={GRAPHITE_SKY_FACE}
+                >
+                  <WeatherPill
+                    Icon={iconAndLabelForCode(sky.weatherCode).Icon}
+                    label={iconAndLabelForCode(sky.weatherCode).label}
+                    temp={Math.round(sky.tempC)}
+                    headline={headline}
+                    open={ribbonOpen}
+                    // The wide band always shows the ribbon in its own column, so the pill only opens it on narrow screens.
+                    onToggle={!wide && ribbon.length > 0 ? toggleRibbon : undefined}
+                  />
+                </PopSkyFold>
+              </PopShrinkPart>
             )}
+            <PopShrinkPart part="fade" className={cn('flex items-center', numberHead ? 'gap-2.5' : 'shrink-0 gap-2')}>
             {sky && !popSide && !numberHead && (
               <SkyBlock compact weather={sky} headline={headline} open={ribbonOpen} onToggle={toggleRibbon} canExpand={!wide && ribbon.length > 0} />
             )}
@@ -380,7 +398,8 @@ export function SummaryHero({
             >
               <Settings className={numberHead ? 'h-[19px] w-[19px]' : 'h-4 w-4'} />
             </button>
-          </PopShrinkPart>
+            </PopShrinkPart>
+          </div>
         </div>
         {popSide && (
           <>
@@ -443,7 +462,8 @@ export function SummaryHero({
         )}
         {!popSide && (lede || showSky || skyNote) && (
           <div className="relative z-10 flex items-end justify-between gap-3">
-            <div className="min-w-0 flex-1">{lede}</div>
+            {/* Graphite's folding head: All clear has no count to fold, so it fades with the date (HOUP-760). */}
+            <div className="min-w-0 flex-1">{lede && progress.left === 0 ? <PopShrinkPart part="fade">{lede}</PopShrinkPart> : lede}</div>
             {sky && !numberHead && (
               <SkyBlock
                 weather={sky}
@@ -453,7 +473,11 @@ export function SummaryHero({
                 canExpand={!wide && ribbon.length > 0}
               />
             )}
-            {skyNote && <SkyNote reason={skyNote} />}
+            {skyNote && (
+              <PopShrinkPart part="fade">
+                <SkyNote reason={skyNote} />
+              </PopShrinkPart>
+            )}
           </div>
         )}
         {!wide && ribbonNode && <PopShrinkPart part="fade">{ribbonNode}</PopShrinkPart>}
@@ -464,9 +488,9 @@ export function SummaryHero({
           </PopShrinkPart>
         )}
         {!popSide && renderedTips.map((t) => (
-          <div key={t.key} className="relative z-10">
+          <PopShrinkPart part="fade" key={t.key} className="relative z-10">
             {t.node}
-          </div>
+          </PopShrinkPart>
         ))}
         {shortcuts.length > 0 && (
           <PopShrinkPart part="fade" className="relative z-10 grid grid-cols-3 gap-2 [&>*]:bg-card/70" aria-label="Shortcuts">
@@ -546,3 +570,6 @@ function EventCardFooter({ item, onOpen }: { item: HeroItem; onOpen?: () => void
     </div>
   );
 }
+
+/** Graphite's bare temperature on the folded bar (the Graphite mock: weight 600, -0.02 em). */
+const GRAPHITE_SKY_FACE = { fontFamily: 'inherit', fontWeight: 600, letterSpacing: '-0.02em' } as const;

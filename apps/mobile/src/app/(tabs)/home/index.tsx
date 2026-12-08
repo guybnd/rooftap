@@ -59,6 +59,7 @@ import {
   Card,
   HeroLede,
   POP_FACE,
+  PopSkyFold,
   SegmentMeter,
   LeadingTile,
   ListItem,
@@ -164,6 +165,8 @@ import {
   BILLS_DUE_MAX_ROWS,
   type HeroTipGlyph,
   type TaskRepeatFields,
+  GRAPHITE_COLORS,
+  GRAPHITE_SKY_CHART,
 } from '@homeup/core';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
@@ -1315,7 +1318,8 @@ function HomeSectionBody() {
         <PopShrinkHeader
           scrollY={pageScrollY}
           belowStatusPx={16}
-          enabled={popSide && !shownLens}
+          // Graphite's number head folds too (HOUP-760), onto the Graphite mock's bar.
+          enabled={(popSide || (numberHead && countEnabled)) && !shownLens}
           onBarPress={() => pageRef.current?.scrollTo({ y: 0, animated: true })}
           pageTopRef={pageTop}
         >
@@ -1335,9 +1339,19 @@ function HomeSectionBody() {
                   </Text>
                 </ArriveView>
                 </PopShrinkPart>
-                <PopShrinkPart part="fade" className="min-w-0 shrink">
-                <ArriveView className="min-w-0 shrink flex-row items-center gap-2.5">
+                <View className="min-w-0 shrink flex-row items-center gap-2.5" pointerEvents="box-none">
+                  {/* HOUP-760: the pill is the fold's sky part; it fades into the bare temperature and the hourly chart. */}
                   {sky && (
+                    <PopShrinkPart part="sky" className="min-w-0 shrink">
+                    <ArriveView className="min-w-0 shrink">
+                    <PopSkyFold
+                      Icon={iconAndLabelForCode(sky.weatherCode).Icon}
+                      tempC={sky.tempC}
+                      hours={sky.ahead}
+                      ink={GRAPHITE_COLORS.text}
+                      iconInk={GRAPHITE_SKY_CHART.dotFill}
+                      faceStyle={GRAPHITE_SKY_FACE}
+                    >
                     <WeatherPill
                       Icon={iconAndLabelForCode(sky.weatherCode).Icon}
                       label={iconAndLabelForCode(sky.weatherCode).label}
@@ -1346,7 +1360,12 @@ function HomeSectionBody() {
                       open={ribbonOpen}
                       onToggle={ribbon.length > 0 ? toggleRibbon : undefined}
                     />
+                    </PopSkyFold>
+                    </ArriveView>
+                    </PopShrinkPart>
                   )}
+                  <PopShrinkPart part="fade">
+                  <ArriveView>
                   <Pressable
                     onPress={() => setCustomizeOpen(true)}
                     accessibilityRole="button"
@@ -1357,8 +1376,9 @@ function HomeSectionBody() {
                   >
                     <Settings size={19} className="text-muted-foreground" />
                   </Pressable>
-                </ArriveView>
-                </PopShrinkPart>
+                  </ArriveView>
+                  </PopShrinkPart>
+                </View>
               </>
             ) : (
               <>
@@ -1456,15 +1476,18 @@ function HomeSectionBody() {
             </>
           )}
           {!popSide && (countEnabled || sky || skyNote) && (
-            <View className="flex-row items-end justify-between gap-3">
-              <View className="min-w-0 flex-1">
+            <View className="flex-row items-end justify-between gap-3" pointerEvents="box-none">
+              <View className="min-w-0 flex-1" pointerEvents="box-none">
                 {countEnabled &&
                   (progress.left === 0 && !material.pop ? (
+                    // Graphite's folding head: All clear has no count to fold, so it fades with the date (HOUP-760).
+                    <PopShrinkPart part="fade">
                     <HeroLede
                       size="section"
                       value="All clear"
                       caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'}
                     />
+                    </PopShrinkPart>
                   ) : (
                     <PendingProgress progress={progress} openIds={openTodayIds}>
                       {(shown) => (
@@ -1484,7 +1507,11 @@ function HomeSectionBody() {
               {sky && !popTop && !numberHead && (
                 <SkyBlock weather={sky} headline={skyLine} open={ribbonOpen} onToggle={toggleRibbon} canExpand={ribbon.length > 0} />
               )}
-              {skyNote && <SkyNote reason={skyNote} onSetLocation={() => router.push('/settings/house')} />}
+              {skyNote && (
+                <PopShrinkPart part="fade">
+                  <SkyNote reason={skyNote} onSetLocation={() => router.push('/settings/house')} />
+                </PopShrinkPart>
+              )}
             </View>
           )}
           {sky && ribbonOpen && ribbon.length > 0 && (
@@ -1518,12 +1545,12 @@ function HomeSectionBody() {
             </PopShrinkPart>
           )}
           {!popSide && tips.map((tip) => (
-            <View key={tip.key} className="flex-row items-center gap-2.5">
+            <PopShrinkPart part="fade" key={tip.key} className="flex-row items-center gap-2.5">
               <View className="h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-muted" style={tipChip}>
                 <tip.Icon size={15} className="text-foreground" color={tipChip ? popInk : undefined} />
               </View>
               <Text className="min-w-0 flex-1 text-body text-foreground">{tip.text}</Text>
-            </View>
+            </PopShrinkPart>
           ))}
           {/* Hearth v2: the home-group pulse tiles are opt-in shortcuts, one
               compact row of at most SHORTCUTS_CAP (web summary-hero.tsx). */}
@@ -1833,3 +1860,6 @@ function HomeSectionBody() {
     </ScreenBackground>
   );
 }
+
+/** Graphite's bare temperature on the folded bar (the Graphite mock: weight 600, -0.02 em). */
+const GRAPHITE_SKY_FACE = { fontWeight: '600', letterSpacing: -0.02 * GRAPHITE_SKY_CHART.tempPx } as const;

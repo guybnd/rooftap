@@ -3,7 +3,7 @@
 // folds. Geometry and colours are core POP_SKY_CHART (the pick page's mock).
 import * as React from 'react';
 import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import { POP_SKY_CHART, popSkyChart, type PopSkyChartHours } from '@homeup/core';
+import { POP_SKY_CHART, popSkyChart, type PopSkyChartHours, type PopSkyChartLook } from '@homeup/core';
 
 export interface PopSkyChartProps {
   hours: PopSkyChartHours | undefined;
@@ -14,13 +14,15 @@ export interface PopSkyChartProps {
   /** Drawn at this size (the chart scaled up whole: lines and labels too). Defaults to width and height. */
   drawWidth?: number;
   drawHeight?: number;
+  /** The theme's chart look (Graphite's: core GRAPHITE_SKY_CHART). */
+  look?: PopSkyChartLook;
 }
 
 /** Draws nothing when fewer than two hours are known. */
-export function PopSkyChart({ hours, ink, width = POP_SKY_CHART.width, height = POP_SKY_CHART.height, drawWidth, drawHeight }: PopSkyChartProps) {
-  const chart = React.useMemo(() => popSkyChart(hours, width, height), [hours, width, height]);
+export function PopSkyChart({ hours, ink, look = POP_SKY_CHART, width = look.width, height = look.height, drawWidth, drawHeight }: PopSkyChartProps) {
+  const chart = React.useMemo(() => popSkyChart(hours, width, height, look), [hours, width, height, look]);
   if (!chart) return null;
-  const c = POP_SKY_CHART;
+  const c = look;
   const first = chart.points[0];
   const labelY = height - 1;
   // Two texts, not two spans: on Android react-native-svg drew the bold span as a speck. The phone loads
@@ -40,7 +42,7 @@ export function PopSkyChart({ hours, ink, width = POP_SKY_CHART.width, height = 
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <Circle cx={first.x} cy={first.y} r={c.dot} fill={c.dotFill} stroke={ink} strokeWidth={c.dotRing} />
+      <Circle cx={first.x} cy={first.y} r={c.dot} fill={c.dotFill} stroke={c.dotRing > 0 ? ink : undefined} strokeWidth={c.dotRing} />
       <SvgText x={first.x} y={labelY} fontSize={c.label} fontFamily="Geist_500Medium" fill={ink} opacity={c.labelOpacity}>
         Now
       </SvgText>
