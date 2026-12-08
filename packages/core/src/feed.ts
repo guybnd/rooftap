@@ -283,7 +283,8 @@ export const ALL_CLEAR_MOMENT_STORAGE_KEY = 'homeup-all-clear-shown';
 
 /**
  * Whether finishing `finishedId` earns today's All clear moment: it is the
- * last open item on today's list, and the moment hasn't shown yet today.
+ * last open item on today's list (with `now`, events that are over do not
+ * count, as in the count), and the moment hasn't shown yet today.
  * Checked when the person finishes something (not on render), so opening an
  * already-clear day never fires it.
  */
@@ -291,10 +292,12 @@ export function earnedAllClear(
   todayItems: HeroItem[],
   finishedId: string,
   lastShownISO: string | null,
-  todayISO: string
+  todayISO: string,
+  now?: Date
 ): boolean {
   if (lastShownISO === todayISO) return false;
-  const open = todayItems.filter((i) => !i.done);
+  // The same rule as the count (todayProgress): an event that is over is not open.
+  const open = todayItems.filter((i) => !i.done && !(now && heroItemEnded(i, now)));
   return open.length === 1 && open[0].id === finishedId;
 }
 

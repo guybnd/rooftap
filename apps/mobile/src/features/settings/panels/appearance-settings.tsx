@@ -114,6 +114,7 @@ export function HapticsSettings() {
 const NAV_SPEED_CHOICES: { id: NavSpeed; title: string; description: string }[] = [
   { id: 'fast', title: 'Fast', description: 'Pages snap into place.' },
   { id: 'smooth', title: 'Smooth', description: 'Pages and the colour glow glide in a little slower.' },
+  { id: 'plain', title: 'Plain', description: 'Pages just shift over. The tab bar still marks where you are.' },
 ];
 
 /** Hearth §8 "Navigation speed": how fast pages move when you switch spaces, on this device. */

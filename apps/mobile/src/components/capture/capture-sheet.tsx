@@ -54,6 +54,7 @@ import {
   useThemeMaterial,
   usePopPage,
   PopMarker,
+ holdForPopSlap,
 } from '@homeup/ui';
 import { VAPOR } from '@homeup/core';
 import {
@@ -103,7 +104,7 @@ import { NewRecipeSheet } from '@/features/recipes/new-recipe-sheet';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { RooftapTile } from '@/components/brand/rooftap-mark';
 import { launcherColumns } from '@homeup/core';
-import { useRows, readableRows, MOTION_DURATIONS_MS } from '@homeup/core';
+import { noteJustAdded, notePendingAdd, useRows, readableRows, MOTION_DURATIONS_MS } from '@homeup/core';
 
 /** Rows of `size` for the launcher grid. */
 /**
@@ -175,6 +176,14 @@ export function CaptureSheet() {
   // the form sheet on these re-seeds it without a resync effect.
   const [editingTask, setEditingTask] = React.useState<HouseholdTask | undefined>();
   const [newTaskTitle, setNewTaskTitle] = React.useState('');
+  const slapHeld = React.useRef(false);
+  // Counts the times the to-do sheet has opened (set while drawing, as the sheet opens).
+  const [todoRun, setTodoRun] = React.useState(0);
+  const [todoWasOpen, setTodoWasOpen] = React.useState(false);
+  if ((activeModal === 'todo') !== todoWasOpen) {
+    setTodoWasOpen(activeModal === 'todo');
+    if (activeModal === 'todo') setTodoRun(todoRun + 1);
+  }
   const [editingGrocery, setEditingGrocery] = React.useState<GroceryItem | undefined>();
   const [newGroceryName, setNewGroceryName] = React.useState('');
   const [editingCost, setEditingCost] = React.useState<CostItem | undefined>();
@@ -628,7 +637,9 @@ export function CaptureSheet() {
       {groupId && (
         <>
           <HouseholdTaskModal
-            key={`todo-${editingTask?.id ?? `new-${newTaskTitle}`}-${activeModal === 'todo'}`}
+            // A new sheet each time it opens, and the same one while it closes: it slides away, and a
+            // sticker that lifted off its field (the Pop slap) is drawn in its window until it lands.
+            key={`todo-${todoRun}`}
             open={activeModal === 'todo'}
             task={editingTask}
             groupId={groupId}
@@ -637,7 +648,19 @@ export function CaptureSheet() {
             memberProfiles={memberProfiles}
             defaultTitle={newTaskTitle || undefined}
             onClose={() => { setActiveModal(null); setEditingTask(undefined); setNewTaskTitle(''); }}
-            onSave={(task) => { writeTask(task); setActiveModal(null); setEditingTask(undefined); setNewTaskTitle(''); }}
+            onSave={(task) => {
+              const close = () => { setActiveModal(null); setEditingTask(undefined); setNewTaskTitle(''); };
+              if (editingTask) { writeTask(task); return close(); }
+              // A second Done while the sheet waits for its sticker to lift off saves nothing more.
+              if (slapHeld.current) return;
+              noteJustAdded(task.id);
+              // Pop: the new to-do flies out of the field, so the sheet stays until the row is ready to go.
+              const held = holdForPopSlap(task.id, () => { slapHeld.current = false; close(); });
+              slapHeld.current = held;
+              if (held) notePendingAdd(task.id);
+              writeTask(task);
+              if (!held) close();
+            }}
           />
           <GroceryItemFormSheet
             key={`grocery-${editingGrocery?.id ?? `new-${newGroceryName}`}-${activeModal === 'grocery'}`}

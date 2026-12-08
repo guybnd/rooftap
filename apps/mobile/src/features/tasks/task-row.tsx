@@ -28,7 +28,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
 import * as SecureStore from 'expo-secure-store';
-import { AlarmClock, Check, ChevronRight, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles } from 'lucide-react-native';
+import { AlarmClock, Check, ChevronRight, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles, User } from 'lucide-react-native';
 import {
   Text,
   AssigneePicker,
@@ -63,6 +63,9 @@ import {
   usePopRoundCheck,
   PopOnBlockContext,
   useThemeMaterial,
+  type LiftAct,
+  PopMineIn,
+  notePopRowMine,
   memoRow,
 } from '@homeup/ui';
 import {
@@ -288,6 +291,14 @@ function TaskRowView({
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
+  // Pop: the moves a held row shows around it once it has lifted (ui pop-lift.tsx).
+  const liftActs: LiftAct[] = [
+    { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task) },
+    { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d') },
+    { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
+    { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openQuickMenuRef.current('main') },
+  ];
+  const openQuickMenuRef = React.useRef<(mode?: QuickMenuMode) => void>(() => {});
 
   // Real data caught up (or a snooze changed the due date while mid-exit,
   // HOUP-8 parity) — drop the optimistic phase rather than double-fire.
@@ -357,6 +368,9 @@ function TaskRowView({
     setQuickMenuToken((t) => t + 1);
     setQuickMenuOpen(true);
   };
+  React.useEffect(() => {
+    openQuickMenuRef.current = openQuickMenu;
+  });
 
   // A plain JSX value (NOT a nested function component) — declaring a
   // component function inside another component's render body would give
@@ -485,15 +499,17 @@ function TaskRowView({
 
       <ListItemTrailing>
         {exit.phase === 'done-settling' ? <DoneStamp /> : null}
-        <AssigneePicker
-          value={task.assigned_to}
-          groupMembers={groupMembers}
-          memberProfiles={memberProfiles}
-          currentUserId={currentUserId}
-          onChange={(userId) => onReassign(task, userId || null)}
-          isPrivate={!!task.private}
-          onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
-        />
+        <PopMineIn id={task.id} who={task.assigned_to}>
+          <AssigneePicker
+            value={task.assigned_to}
+            groupMembers={groupMembers}
+            memberProfiles={memberProfiles}
+            currentUserId={currentUserId}
+            onChange={(userId) => onReassign(task, userId || null)}
+            isPrivate={!!task.private}
+            onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
+          />
+        </PopMineIn>
       </ListItemTrailing>
     </ListItem>
   );
@@ -520,6 +536,18 @@ function TaskRowView({
             onSwipeLeft={() => setShowSnooze(true)}
             right={DONE_CFG}
             left={SNOOZE_CFG}
+            // Pop's peel line: Done then Mine on one side, Tomorrow then Later
+            // on the other. The first of each is still the one-move finish.
+            rightLine={[
+              { label: 'Done', onPress: exit.startComplete, tone: 'go' },
+              { label: 'Mine', onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); }, tone: 'cool' },
+            ]}
+            leftLine={[
+              { label: 'Tomorrow', onPress: () => exit.startSnooze('1d'), tone: 'warm' },
+              { label: 'Later', onPress: () => setShowSnooze(true), tone: 'stop' },
+            ]}
+            liftActs={liftActs}
+            liftId={task.id}
             onLongPress={() => openQuickMenu('main')}
             onHoldStart={holdFill.start}
             onHoldEnd={holdFill.stop}
@@ -696,6 +724,14 @@ function HeroTaskRowView({
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
+  // Pop: the moves a held row shows around it once it has lifted (ui pop-lift.tsx).
+  const liftActs: LiftAct[] = [
+    { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task) },
+    { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d') },
+    { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
+    { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openQuickMenuRef.current('main') },
+  ];
+  const openQuickMenuRef = React.useRef<(mode?: QuickMenuMode) => void>(() => {});
   const isDone = task.done || exit.pendingDone;
 
   React.useEffect(() => {
@@ -713,6 +749,9 @@ function HeroTaskRowView({
     setQuickMenuToken((t) => t + 1);
     setQuickMenuOpen(true);
   };
+  React.useEffect(() => {
+    openQuickMenuRef.current = openQuickMenu;
+  });
 
   const tileSection = heroItemSectionId(item);
   const Icon = heroRowIcon(item, tileSection);
@@ -780,24 +819,26 @@ function HeroTaskRowView({
       </ListItemContent>
       <ListItemTrailing>
         {exit.phase === 'done-settling' ? <DoneStamp /> : null}
-        {opensElsewhere ? (
-          assigneesOf(task).length > 1 ? (
-            <AvatarStack ids={assigneesOf(task)} profiles={memberProfiles} size={22} max={2} />
-          ) : task.assigned_to ? (
-            <Avatar userId={task.assigned_to} profiles={memberProfiles} size={22} ringed={task.assigned_to === currentUserId} />
-          ) : null
-        ) : (
-          <AssigneePicker
-            value={task.assigned_to}
-            people={assigneesOf(task)}
-            groupMembers={groupMembers}
-            memberProfiles={memberProfiles}
-            currentUserId={currentUserId}
-            onChange={(userId) => onReassign(task, userId || null)}
-            isPrivate={!!task.private}
-            onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
-          />
-        )}
+        <PopMineIn id={task.id} who={task.assigned_to}>
+          {opensElsewhere ? (
+            assigneesOf(task).length > 1 ? (
+              <AvatarStack ids={assigneesOf(task)} profiles={memberProfiles} size={22} max={2} />
+            ) : task.assigned_to ? (
+              <Avatar userId={task.assigned_to} profiles={memberProfiles} size={22} ringed={task.assigned_to === currentUserId} />
+            ) : null
+          ) : (
+            <AssigneePicker
+              value={task.assigned_to}
+              people={assigneesOf(task)}
+              groupMembers={groupMembers}
+              memberProfiles={memberProfiles}
+              currentUserId={currentUserId}
+              onChange={(userId) => onReassign(task, userId || null)}
+              isPrivate={!!task.private}
+              onTogglePrivate={onTogglePrivate && canTogglePrivate(task, currentUserId) ? () => onTogglePrivate(task) : undefined}
+            />
+          )}
+        </PopMineIn>
       </ListItemTrailing>
     </ListItem>
   );
@@ -824,6 +865,20 @@ function HeroTaskRowView({
             onSwipeLeft={opensElsewhere ? undefined : () => setShowSnooze(true)}
             right={DONE_CFG}
             left={opensElsewhere ? undefined : SNOOZE_CFG}
+            rightLine={[
+              { label: 'Done', onPress: exit.startComplete, tone: 'go' },
+              { label: 'Mine', onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); }, tone: 'cool' },
+            ]}
+            leftLine={
+              opensElsewhere
+                ? undefined
+                : [
+                    { label: 'Tomorrow', onPress: () => exit.startSnooze('1d'), tone: 'warm' },
+                    { label: 'Later', onPress: () => setShowSnooze(true), tone: 'stop' },
+                  ]
+            }
+            liftActs={opensElsewhere ? undefined : liftActs}
+            liftId={task.id}
             onLongPress={opensElsewhere ? undefined : () => openQuickMenu('main')}
             onHoldStart={opensElsewhere ? undefined : holdFill.start}
             onHoldEnd={opensElsewhere ? undefined : holdFill.stop}

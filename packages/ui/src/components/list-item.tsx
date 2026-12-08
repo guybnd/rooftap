@@ -15,14 +15,14 @@
 // so ListItem is always a Pressable; consumers pass `onPress` (or omit it).
 import * as React from 'react';
 import { Pressable, Text, View, type PressableProps, type TextProps, type ViewProps } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { cva } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
 import { EdgeLight } from './edge-light';
 import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
-import { POP_PRESS } from '@homeup/core';
+import { POP_INK, POP_LIFT, POP_PRESS, VAPOR } from '@homeup/core';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { PopPressContext, PopSinkBox, usePopPress, usePopPressScope } from '../primitives/pop-press';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -193,15 +193,42 @@ function ListItemContent({ className, ...props }: ViewProps) {
   return <View className={cn('relative min-w-0 flex-1 flex-col gap-0.5', className)} {...props} />;
 }
 
+/**
+ * Pop: a row that is being stamped Done has a pen line drawn through its
+ * words. Whoever stamps it (the lifted row) gives how far the line has run, 0 to 1.
+ */
+export const PopPenLineContext = React.createContext<SharedValue<number> | null>(null);
+
+function PenLine({ run }: { run: SharedValue<number> }) {
+  const night = useThemeMaterial().scheme === 'dark';
+  const line = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, run.value)) * 100}%` }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ position: 'absolute', left: 0, top: `${POP_LIFT.pen.at * 100}%`, height: POP_LIFT.pen.px, backgroundColor: night ? VAPOR.ink : POP_INK }, line]}
+    />
+  );
+}
+
 function ListItemTitle({ className, children, ...props }: TextProps & { children?: React.ReactNode }) {
+  const pen = React.useContext(PopPenLineContext);
+  // The children stay inline in each branch: the raw text scan reads a local built from them as a View.
   return (
     <View className="min-w-0 flex-row items-center gap-1.5">
-      {shouldWrapTitleChildren(children) ? (
+      {!shouldWrapTitleChildren(children) ? (
+        children
+      ) : pen ? (
+        // The line is as long as the words, so they sit in a box of their own.
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} className={cn('font-medium text-foreground', className)} {...props}>
+            {children}
+          </Text>
+          <PenLine run={pen} />
+        </View>
+      ) : (
         <Text numberOfLines={1} className={cn('font-medium text-foreground', className)} {...props}>
           {children}
         </Text>
-      ) : (
-        children
       )}
     </View>
   );

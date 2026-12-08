@@ -35,7 +35,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { DialogHost, ToastHost } from '@homeup/ui';
+import { DialogHost, PopLiftHost, ToastHost } from '@homeup/ui';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { CaptureProvider } from '@/components/capture/capture-context';
 import { CaptureSheet } from '@/components/capture/capture-sheet';
@@ -205,6 +205,8 @@ function AppShell() {
                 {/* Turn on notifications, once per phone, after the welcome
                     flow and What's new (core notification-ask.ts). */}
                 <NotificationAsk />
+                {/* Pop: a held row is drawn here, above the whole app, while it is lifted. */}
+                <PopLiftHost />
                 <RouteToastHost />
                 <DialogHost />
               </CaptureProvider>

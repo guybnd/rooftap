@@ -26,7 +26,7 @@ import { useCapture } from "@/components/capture/capture-context";
 import { getCaptureLauncherCurrentKey } from "@/components/capture/launcher-current";
 import { useSectionSettings } from "@/lib/use-section";
 import { getEnabledModules, getEnabledSections, getSectionByPath, hiddenWithDisabledModules, isCaptureCategoryEnabled, isFeatureEnabled, looksLikeQuestion, listSetupStores, openAssistantPopup, useAssistantUnread, sectionHue, syncedGroupId, useModules, useReconnectSync, useStoreHelpers, householdTasks$, groceryItems$, costItems$, setupItems$, recipes$ as recipesStore$, checklists$ as checklistsStore$, shopperWants$ } from "@homeup/core";
-import { dialog, launcherColumns } from "@homeup/core";
+import { dialog, launcherColumns, noteJustAdded } from "@homeup/core";
 import { useGlobalSearchIndex, resolveGlobalHitAction, type GlobalHit } from "@/hooks/use-global-search-index";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from "@/hooks/use-overdue-task-count";
@@ -1387,7 +1387,7 @@ export function CaptureSheet() {
           groupId={groupId}
           defaultTitle={newTaskTitle || undefined}
           onClose={() => { setTaskModalOpen(false); setEditingTask(undefined); setNewTaskTitle(""); }}
-          onSave={(task) => { const isNew = !editingTask; writeTask(task); setTaskModalOpen(false); setEditingTask(undefined); setNewTaskTitle(""); bumpBadge(); if (isNew) toastItemAdded(task.title, () => { setEditingTask(task); setTaskModalOpen(true); }); }}
+          onSave={(task) => { const isNew = !editingTask; if (isNew) noteJustAdded(task.id); writeTask(task); setTaskModalOpen(false); setEditingTask(undefined); setNewTaskTitle(""); bumpBadge(); if (isNew) toastItemAdded(task.title, () => { setEditingTask(task); setTaskModalOpen(true); }); }}
           onDelete={(taskId) => { softDeleteTask(taskId); setTaskModalOpen(false); setEditingTask(undefined); setNewTaskTitle(""); bumpBadge(); }}
         />
         <GroceryItemModal

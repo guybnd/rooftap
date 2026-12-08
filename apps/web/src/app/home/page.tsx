@@ -36,7 +36,7 @@ import { EventModal } from '@/app/calendar/event-modal';
 import { Moment } from '@/components/ui/moment';
 import { HouseholdTaskModal } from '@/app/tasks/household-task-modal';
 import { todayISO, addDaysISO } from '@/app/tasks/moving-tasks';
-import { applyTaskCompletion } from '@homeup/core';
+import { applyTaskCompletion, noteJustAdded } from '@homeup/core';
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from '@/hooks/use-overdue-task-count';
 import { buildHeroItems, heroRangeWindow, parseLocalISODate, type HeroItem, type HeroRange } from './hub-shared';
 import { TodayHero, type AddOnDayKind } from './today-hero';
@@ -393,7 +393,7 @@ function HomeHub() {
     } catch {
       // Storage blocked: the moment may show again today, which is harmless.
     }
-    if (!earnedAllClear(todayHeroItems, finishedId, lastShown, today)) return;
+    if (!earnedAllClear(todayHeroItems, finishedId, lastShown, today, new Date())) return;
     try {
       localStorage.setItem(ALL_CLEAR_MOMENT_STORAGE_KEY, today);
     } catch {
@@ -465,6 +465,8 @@ function HomeHub() {
       return;
     }
     moduleAgenda.complete(item);
+    // Another module's item can be the day's last one too.
+    maybeShowAllClear(item.id);
     toastUndoAction(item.module?.doneLabel ?? 'Done', () => moduleAgenda.undo(item));
   };
   const onHeroSnooze = (item: HeroItem, dur: TaskSnooze) => {
@@ -736,6 +738,7 @@ function HomeHub() {
         }}
         onSave={(task) => {
           const isNew = !editingTask;
+          if (isNew) noteJustAdded(task.id);
           writeTask(task);
           setNewTaskDue(undefined);
           setIsTaskModalOpen(false);

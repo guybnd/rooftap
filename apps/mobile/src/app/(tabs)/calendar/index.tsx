@@ -24,7 +24,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { useLocalSearchParams } from 'expo-router';
 import { Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, LayoutList, ListPlus, Plus } from 'lucide-react-native';
-import { Text, ActionMenu, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, toast, GroupLabel } from '@homeup/ui';
+import { Text, ActionMenu, ArriveView, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, toast, GroupLabel } from '@homeup/ui';
 import {
   calendarRangeOf,
   useCalendarEntries,
@@ -458,7 +458,7 @@ export default function CalendarSectionScreen() {
     <ScreenBackground style={{ paddingTop: insets.top + 16 }}>
       <View className="gap-2 px-4 pb-3">
         <HeroLede value={spanCount} label={spanLede} className="pb-1" />
-        <View className="flex-row items-center justify-between">
+        <ArriveView className="flex-row items-center justify-between">
           {/* H1: the recessed track owns this row — month + Today live together
               as one control, not competing separate elements. */}
           <View className="flex-row items-center gap-0.5 rounded-lg bg-muted/50 p-1">
@@ -494,11 +494,11 @@ export default function CalendarSectionScreen() {
               </Button>
             </View>
           </View>
-        </View>
+        </ArriveView>
 
         {/* Span on the left, the list toggle on the right (H6: controls
             live with what they control). */}
-        <View className="flex-row items-center gap-2">
+        <ArriveView className="flex-row items-center gap-2">
           {/* The segmented control stretches to fill its row; boxed in
               flex-1 so the Agenda toggle keeps its place beside it. */}
           <View className="min-w-0 flex-1">
@@ -529,10 +529,10 @@ export default function CalendarSectionScreen() {
             <LayoutList size={14} className={listMode ? 'text-primary' : 'text-muted-foreground'} />
             <Text className={cn('text-xs font-medium', listMode ? 'text-primary' : 'text-muted-foreground')}>Agenda</Text>
           </Pressable>
-        </View>
+        </ArriveView>
 
         {span === 'day' ? (
-          <View className="flex-row items-center gap-1">
+          <ArriveView className="flex-row items-center gap-1">
           <Pressable
               onPress={() => shiftWeek(-7)}
               accessibilityRole="button"
@@ -595,9 +595,9 @@ export default function CalendarSectionScreen() {
             >
               <ChevronRight size={16} className="text-muted-foreground" />
             </Pressable>
-          </View>
+          </ArriveView>
         ) : (
-          <View className="flex-row items-center justify-between">
+          <ArriveView className="flex-row items-center justify-between">
             <Pressable
               onPress={() => shiftSpan(-1)}
               accessibilityRole="button"
@@ -617,7 +617,7 @@ export default function CalendarSectionScreen() {
             >
               <ChevronRight size={16} className="text-muted-foreground" />
             </Pressable>
-          </View>
+          </ArriveView>
         )}
       </View>
 
@@ -658,7 +658,7 @@ export default function CalendarSectionScreen() {
         </GestureDetector>
       ) : span === 'week' ? (
         <GestureDetector gesture={spanPan}>
-          <View className="flex-1">
+          <ArriveView className="flex-1">
             <WeekView
               days={weekDays}
               selectedDay={currentDate}
@@ -678,12 +678,12 @@ export default function CalendarSectionScreen() {
               onPressCalendarEvent={setSelectedCalendarEvent}
               onLongPressSlot={openChooserAt}
             />
-          </View>
+          </ArriveView>
         </GestureDetector>
       ) : span === 'month' ? (
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
           <GestureDetector gesture={spanPan}>
-            <View>
+            <ArriveView>
               <MonthView
                 month={currentDate}
                 selectedDay={currentDate}
@@ -693,7 +693,7 @@ export default function CalendarSectionScreen() {
                 taskCountFor={taskCountFor}
                 onPressDay={setCurrentDate}
               />
-            </View>
+            </ArriveView>
           </GestureDetector>
           {/* The picked day's agenda, under the grid. */}
           <View className="gap-1.5 px-4 pt-4">
@@ -730,6 +730,7 @@ export default function CalendarSectionScreen() {
             <Text className="px-4 pb-2 pt-1 text-xs text-muted-foreground">Nothing scheduled. Hold a slot to add.</Text>
           )}
           <ScrollView ref={dayScrollRef} className="flex-1" contentContainerStyle={{ paddingBottom: 16 }}>
+            <ArriveView>
             <DayGrid
               day={currentDate}
               appointments={dayAppointments}
@@ -743,6 +744,7 @@ export default function CalendarSectionScreen() {
               onLongPressSlot={openChooserAt}
               focusId={focusId}
             />
+            </ArriveView>
           </ScrollView>
         </>
       )}

@@ -298,6 +298,7 @@ export * from './modules/assistant/use-thread-window';
 export * from './brand-mark';
 export * from './word-pop';
 export * from './touches';
+export * from './pending-done';
 export * from './row-actions';
 export * from './modules/assistant/assistant-thread';
 export * from './modules/assistant/use-composer-photos';

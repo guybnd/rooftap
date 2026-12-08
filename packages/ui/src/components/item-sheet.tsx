@@ -47,7 +47,8 @@ import {
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, select, tick, warn } from '../lib/haptics';
-import { useStillMotion } from '../theme/theme-provider';
+import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { notePopSlapField, usePopSlapHeld } from './pop-lift';
 import { BottomSheet } from './bottom-sheet';
 import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
 import { Button } from './button';
@@ -173,6 +174,9 @@ export function ItemSheet({
   const [tray, setTray] = React.useState<string | null>(null);
   const [trayHeight, setTrayHeight] = React.useState(lastKeyboardHeight);
   const titleRef = React.useRef<TextInput>(null);
+  const pop = useThemeMaterial().pop;
+  // Pop: the words have lifted off the field as a sticker, so the field is empty under it.
+  const wordsGone = usePopSlapHeld() && !editing;
   const { height: windowHeight } = useWindowDimensions();
   const still = useStillMotion();
 
@@ -260,8 +264,14 @@ export function ItemSheet({
 
   const submit = React.useCallback(() => {
     if (!editing) commit();
-    onSubmit();
-  }, [editing, onSubmit]);
+    // Pop: a new thing flies out of this field onto the list (pop-lift.tsx), so the field says where it is.
+    const field = titleRef.current;
+    if (editing || !pop || !field) return onSubmit();
+    field.measureInWindow((x, y, width, height) => {
+      if (width > 0) notePopSlapField({ x, y, width, height });
+      onSubmit();
+    });
+  }, [editing, onSubmit, pop]);
 
   const openTray = (id: string) => {
     select();
@@ -358,6 +368,7 @@ export function ItemSheet({
             onSubmitEditing={editing ? undefined : submit}
             onFocus={() => setTray(null)}
             className="px-4 pb-3 pt-1 font-heading text-display text-foreground placeholder:text-muted-foreground"
+            style={wordsGone ? { opacity: 0 } : undefined}
           >
             <TitleSpans title={title} marks={titleMarks ?? []} popping={pops} />
           </TextInput>

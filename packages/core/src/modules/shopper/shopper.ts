@@ -99,7 +99,8 @@ export function dailyLows(snapshots: readonly Pick<ShopperPriceSnapshot, 'captur
     const prev = byDay.get(s.captured_on);
     if (prev === undefined || s.price_cents < prev) byDay.set(s.captured_on, s.price_cents);
   }
-  return Array.from(byDay, ([day, cents]) => ({ day, cents })).sort((a, b) => compareStrings(a.day, b.day));
+  // Days are ISO dates, so a plain compare orders them (localeCompare was most of this sum's cost).
+  return Array.from(byDay, ([day, cents]) => ({ day, cents })).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
 /** Days within `days` of `today` (inclusive), from a sorted daily series. */

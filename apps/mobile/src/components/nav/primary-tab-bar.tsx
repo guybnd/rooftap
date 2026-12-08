@@ -24,16 +24,24 @@ import * as React from 'react';
 import { Pressable, View, type LayoutRectangle } from 'react-native';
 import Animated, {
   Easing,
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { MoreHorizontal } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { PopTabSweep, type SweepBox } from './pop-tab-sweep';
+import { setSweepDirection } from './pop-page-sweep';
 import {
   MOTION_DURATIONS_MS,
+  POP_HOP,
+  POP_TABS,
+  springPhysics,
   assignTabSlot,
   holdChoices,
   initRecentSections,
@@ -67,6 +75,12 @@ import { SectionSwitcherSheet } from './section-switcher-sheet';
 import { TabSlotPickerSheet } from './tab-slot-picker-sheet';
 import { useTabBarSections } from './use-tab-bar-sections';
 
+const HOP_AT = [...POP_HOP.at];
+const HOP_Y = [...POP_HOP.y];
+const HOP_SX = [...POP_HOP.scaleX];
+const HOP_SY = [...POP_HOP.scaleY];
+/** The hop turns on the glyph's foot. */
+const HOP_FOOT = { transformOrigin: '50% 100%' } as const;
 const SWIFT_OUT = Easing.bezier(0.16, 1, 0.3, 1);
 
 // The More sheet's Recent strip reads this device's list from the
@@ -118,23 +132,53 @@ function TabFace({
   const faceMaterial = useThemeMaterial();
   const vaporNight = faceMaterial.pop && faceMaterial.scheme === 'dark';
   const pop = useSharedValue(1);
+  // Pop: the glyph hops as the marker arrives under it, instead of a plain pop.
+  const hop = useSharedValue(0);
+  const popTab = !!popMark;
   const wasActive = React.useRef(active);
+  // The marker is penned in once the smear has landed, so the bar shows one
+  // move and not two.
+  const [markIn, setMarkIn] = React.useState(active);
   React.useEffect(() => {
-    if (active && !wasActive.current && !reduceMotion) {
-      pop.value = withSequence(
-        withTiming(1.14, { duration: MOTION_DURATIONS_MS.fast, easing: SWIFT_OUT }),
-        withTiming(1, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT })
-      );
+    const arrived = active && !wasActive.current;
+    if (arrived && !reduceMotion) {
+      if (popTab) {
+        // The mock's hop: crouch, jump, land, by core POP_HOP's keys over hopMs.
+        hop.value = 0;
+        hop.value = withDelay(POP_TABS.hopAtMs, withTiming(1, { duration: POP_TABS.hopMs, easing: Easing.linear }));
+      } else {
+        pop.value = withSequence(
+          withTiming(1.14, { duration: MOTION_DURATIONS_MS.fast, easing: SWIFT_OUT }),
+          withTiming(1, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT })
+        );
+      }
     }
     wasActive.current = active;
-  }, [active, reduceMotion, pop]);
-  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+    if (!active) {
+      setMarkIn(false);
+      return;
+    }
+    if (!arrived || reduceMotion || !popTab) {
+      setMarkIn(true);
+      return;
+    }
+    setMarkIn(false);
+    const timer = setTimeout(() => setMarkIn(true), POP_TABS.smearMs);
+    return () => clearTimeout(timer);
+  }, [active, reduceMotion, pop, hop, popTab]);
+  const popStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(hop.value, HOP_AT, HOP_Y) * POP_TABS.hopBy },
+      { scaleX: interpolate(hop.value, HOP_AT, HOP_SX) },
+      { scaleY: pop.value * interpolate(hop.value, HOP_AT, HOP_SY) },
+    ],
+  }));
 
   return (
     <>
       <View className="relative h-7 w-12 items-center justify-center">
-        {active && popMark && <PopMarker color={popMark} seed={5} lines={3} tight={false} inset={{ top: -1, bottom: -1, left: 1, right: 1 }} tilt={-2} penIn />}
-        <Animated.View style={popStyle}>
+        {active && popMark && markIn && <PopMarker color={popMark} seed={5} lines={3} tight={false} inset={{ top: -1, bottom: -1, left: 1, right: 1 }} tilt={-2} penIn />}
+        <Animated.View style={[popTab ? HOP_FOOT : null, popStyle]}>
           {Icon && (hue ? <Icon size={20} color={hue.glyph} /> : <Icon size={20} className="text-muted-foreground" />)}
         </Animated.View>
         {badge != null && <OverdueBadge count={badge} />}
@@ -211,10 +255,14 @@ export function PrimaryTabBar() {
   const moreHasOverdueBadge =
     overdueCount > 0 && overflow.some((s) => s.navItems.some((i) => i.badge === 'overdueTasks'));
 
+  const sweepToward = React.useRef<(key: string) => void>(() => {});
   const goTo = (section: Section) => {
     // HOUP-203: re-tapping the tab you're already on shouldn't replay a full
     // navigation (remount + transition) — no-op, matching native tab bars.
     if (section.basePath === pathname) return;
+    // Which way the finger went, for the page's own sweep. Said at the tap:
+    // the pages hear of the change (focus, blur) before the bar draws again.
+    sweepToward.current(primary.some((p) => p.id === section.id) ? section.id : 'more');
     perfMark('nav:press', section.basePath);
     perfWatchJs(section.basePath, 2500);
     // HOUP-240 stacked a new screen instance per tab tap; `navigate` didn't
@@ -256,10 +304,11 @@ export function PrimaryTabBar() {
   // behind it). Tabs report their boxes relative to their group, the groups
   // relative to the bar, which together place the active face.
   const [slots, setSlots] = React.useState<Record<string, Slot>>({});
-  // Marker sketch and Pop draw no pebble, so their tabs' boxes go unused:
-  // recording them re-rendered the whole bar mid-slide whenever the picked
-  // tab's bolder label changed its width.
-  const glides = !tabBarMaterial.sketch;
+  // Marker sketch draws no pebble, so its tabs' boxes go unused: recording
+  // them re-rendered the whole bar mid-slide whenever the picked tab's bolder
+  // label changed its width. Pop needs them: its marker is dragged from the
+  // old tab's box to the new one's, and the page sweeps the same way.
+  const glides = !tabBarMaterial.sketch || tabBarMaterial.pop;
   const recordSlot = React.useCallback((key: string, { x, y, width, height }: LayoutRectangle) => {
     if (!glides) return;
     setSlots((prev) => {
@@ -282,6 +331,29 @@ export function PrimaryTabBar() {
         }
       : null;
   const glideHue = sectionHueSwatch(activeOverflow?.id ?? currentSectionId, scheme).tile;
+  // Pop: the marker is dragged from the tab that was picked to the one that
+  // is, so the sweep needs both boxes, in the bar's own coordinates.
+  const boxFor = (key: string | null): SweepBox | null => {
+    if (!key) return null;
+    const tab = slots[`tab:${key}`];
+    const group = slots[leftTabs.some((s) => s.id === key) || key === 'more' ? (key === 'more' ? 'group:right' : 'group:left') : 'group:right'];
+    if (!tab || !group) return null;
+    // The marker sits behind the glyph, which is the tab's own width less its
+    // label's overhang: the icon box (w-12) is what it covers.
+    return { cx: group.x + tab.x + tab.width / 2, width: Math.min(tab.width, 48) };
+  };
+  React.useEffect(() => {
+    sweepToward.current = (key: string) => {
+      const was = boxFor(activeKey);
+      const now = boxFor(key);
+      if (was && now && now.cx !== was.cx) setSweepDirection(now.cx > was.cx ? 1 : -1);
+    };
+  });
+  // One sweep per tab change, set while drawing: the frame that shows the new
+  // tab as picked is the sweep's first frame.
+  const [sweep, setSweep] = React.useState<{ key: string | null; from: SweepBox | null; to: SweepBox | null; run: number }>({ key: activeKey, from: null, to: null, run: 0 });
+  if (activeKey !== sweep.key) setSweep({ key: activeKey, from: boxFor(sweep.key), to: boxFor(activeKey), run: sweep.run + 1 });
+  const { from: sweepFrom, to: sweepTo, run: sweepRun } = sweep;
   // Vapor (Pop night): a purple panel bar with a pink drop, white icons and labels.
   const popNight = tabBarMaterial.pop && tabBarMaterial.scheme === 'dark';
   const popTints = tabBarMaterial.pop ? corePopTints(popPage(sectionHue(currentSectionId), popNight)) : null;
@@ -374,7 +446,10 @@ export function PrimaryTabBar() {
             : { paddingBottom: insets.bottom })
         }
       >
-        {!sketch && <TabGlide target={glideTarget} color={glideHue} />}
+        {!sketch && !popTints && <TabGlide target={glideTarget} color={glideHue} />}
+        {popTints && (
+          <PopTabSweep from={sweepFrom} to={sweepTo} mark={popTints.markTab} fill={popTints.barFill} run={sweepRun} />
+        )}
         <View
           className="flex-1 flex-row justify-around"
           onLayout={(e) => recordSlot('group:left', e.nativeEvent.layout)}

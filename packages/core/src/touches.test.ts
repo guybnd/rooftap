@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHEER_BURST_MS, DROP_IN_DOT_MS, DROP_IN_POP_MS, cheerSparks, takeDropIn, heroNumber, heroRollDirection, isFreshReply, justCleared, roofDots } from './touches';
+import { CHEER_BURST_MS, DROP_IN_DOT_MS, DROP_IN_POP_MS, cheerSparks, takeDropIn, noteJustAdded, wasJustAdded, heroNumber, heroRollDirection, isFreshReply, justCleared, roofDots } from './touches';
 
 describe('heroNumber', () => {
   it('reads counts and amounts', () => {
@@ -85,5 +85,18 @@ describe('takeDropIn', () => {
   it('takes slow, then fast + base', () => {
     expect(DROP_IN_DOT_MS).toBe(300);
     expect(DROP_IN_POP_MS).toBe(350);
+  });
+});
+
+describe('noteJustAdded', () => {
+  it('holds a new row for a few seconds, then lets it go', () => {
+    expect(wasJustAdded('n1', 1000)).toBe(false);
+    noteJustAdded('n1', 1000);
+    expect(wasJustAdded('n1', 1000)).toBe(true);
+    expect(wasJustAdded('n1', 6500)).toBe(true);
+    expect(wasJustAdded('n1', 7500)).toBe(false);
+    noteJustAdded('n2', 20000);
+    expect(wasJustAdded('n1', 20000)).toBe(false);
+    expect(wasJustAdded('n2', 20000)).toBe(true);
   });
 });

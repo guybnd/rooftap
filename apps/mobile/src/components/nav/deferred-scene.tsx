@@ -14,7 +14,7 @@
 import * as React from 'react';
 import { Animated } from 'react-native';
 import { MOTION_DURATIONS_MS, useNavShiftMs } from '@homeup/core';
-import { ArriveScope, useStillMotion } from '@homeup/ui';
+import { ArriveScope, useStillMotion, useThemeMaterial } from '@homeup/ui';
 
 // Set once the app's first section root has mounted.
 let launched = false;
@@ -22,14 +22,17 @@ let launched = false;
 // Lands the mount even if the navigator never reports the slide's end.
 const FALLBACK_SLACK_MS = 150;
 
-type TransitionEvents = {
-  addListener: (type: 'transitionEnd', listener: () => void) => () => void;
+export type TransitionEvents = {
+  addListener: (type: 'transitionEnd' | 'focus' | 'blur', listener: () => void) => () => void;
 };
 
 export function DeferredScene({ navigation, children }: { navigation: TransitionEvents; children: React.ReactNode }) {
   const shiftMs = useNavShiftMs();
   const reduceMotion = useStillMotion();
   // Still motion (or a still theme) switches with no slide to wait behind.
+  const pop = useThemeMaterial().pop;
+  // The page the app opens on: under Pop it arrives too (its stickers land), though it has no slide to wait behind.
+  const [opens] = React.useState(() => !launched && pop && !reduceMotion);
   const [ready, setReady] = React.useState(() => {
     if (launched) return reduceMotion;
     launched = true;
@@ -50,7 +53,7 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
 
   // Whether this mount arrives (a first visit that waited for its slide),
   // fixed when the screen mounts.
-  const [arrives] = React.useState(() => !ready);
+  const [arrives] = React.useState(() => !ready || opens);
 
   React.useEffect(() => {
     if (!ready) return;
@@ -61,6 +64,8 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   }, [ready, fade]);
 
   if (!ready) return null;
-  const body = arrives ? <ArriveScope>{children}</ArriveScope> : children;
+  // The cascade starts when the page's first block shows, not when the page mounts: a page can
+  // sit on "Loading" for seconds (a cold start, a signed-in tree that mounts twice) before it has anything to show.
+  const body = arrives ? <ArriveScope fromFirst>{children}</ArriveScope> : children;
   return <Animated.View style={{ flex: 1, opacity: fade }}>{body}</Animated.View>;
 }

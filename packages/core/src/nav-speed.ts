@@ -9,12 +9,12 @@ import { useSyncExternalStore } from 'react';
 import { MOTION_DURATIONS_MS } from './tokens';
 import { deviceKeyValue } from './data/store-environment';
 
-export type NavSpeed = 'fast' | 'smooth';
+export type NavSpeed = 'fast' | 'smooth' | 'plain';
 
-export const NAV_SPEEDS: readonly NavSpeed[] = ['fast', 'smooth'];
+export const NAV_SPEEDS: readonly NavSpeed[] = ['fast', 'smooth', 'plain'];
 
 /** How long a page shift (and the pebble and glow with it) takes, per speed. */
-export const NAV_SPEED_MS: Record<NavSpeed, number> = { fast: MOTION_DURATIONS_MS.slow, smooth: 550 };
+export const NAV_SPEED_MS: Record<NavSpeed, number> = { fast: MOTION_DURATIONS_MS.slow, smooth: 550, plain: MOTION_DURATIONS_MS.slow };
 
 export const DEFAULT_NAV_SPEED: NavSpeed = 'fast';
 
@@ -24,7 +24,9 @@ let current: NavSpeed | null = null;
 const listeners = new Set<() => void>();
 
 export function parseNavSpeed(raw: string | null | undefined): NavSpeed {
-  return raw === 'smooth' ? 'smooth' : DEFAULT_NAV_SPEED;
+  if (raw === 'smooth') return 'smooth';
+  if (raw === 'plain') return 'plain';
+  return DEFAULT_NAV_SPEED;
 }
 
 /** The speed this device uses, read from the device store the first time. */

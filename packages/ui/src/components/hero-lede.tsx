@@ -154,34 +154,19 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
   const still = useStillMotion();
   const material = useThemeMaterial();
   const pop = material.pop;
-  const [shown, setShown] = React.useState(value);
-  const [leaving, setLeaving] = React.useState<{ value: React.ReactNode; dir: -1 | 1 } | null>(null);
   const [height, setHeight] = React.useState(0);
-  const roll = useSharedValue(1);
-  const dir = useSharedValue(0);
-  const h = useSharedValue(0);
-  React.useEffect(() => {
-    if (value === shown) return;
+  // The roll is decided while drawing, not in an effect: an effect set the spring going on the
+  // UI thread before the new number was on the screen, so the old number moved first and the
+  // count read 3, 2, 3, then rolled to 2 (phone frames). Each roll is a new pair of texts that
+  // mounts with its first frame right (old in place, new out of sight) and starts once laid out.
+  const [roll, setRoll] = React.useState<{ n: number; from: React.ReactNode; to: React.ReactNode; dir: -1 | 1 } | null>(null);
+  const [shown, setShown] = React.useState(value);
+  if (value !== shown) {
     const d = heroRollDirection(shown, value);
     setShown(value);
-    if (d === 0 || still || height === 0) {
-      setLeaving(null);
-      return;
-    }
-    setLeaving({ value: shown, dir: d });
-    dir.value = d;
-    h.value = height;
-    roll.value = 0;
-    const done = (finished?: boolean) => {
-      'worklet';
-      if (finished) runOnJS(setLeaving)(null);
-    };
-    roll.value = pop ? withSpring(1, ROLL_SPRING, done) : withTiming(1, { duration: HERO_ROLL_MS, easing: SWIFT_OUT }, done);
-    // Only a new value starts a roll.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-  const inStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - roll.value) * dir.value * h.value }] }));
-  const outStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -roll.value * dir.value * h.value }] }));
+    setRoll(d === 0 || still || height === 0 ? null : { n: (roll?.n ?? 0) + 1, from: shown, to: value, dir: d });
+  }
+  const end = React.useCallback((n: number) => setRoll((was) => (was && was.n === n ? null : was)), []);
   // Marker sketch: a highlighter stroke behind the number's lower half;
   // money keeps the straight heading face and no stroke (Hearth 10.4).
   const page = usePopPage();
@@ -195,26 +180,67 @@ function HeroValue({ value, className }: { value: React.ReactNode; className: st
         { fontVariant: ['tabular-nums' as const], color: VAPOR.lemon, textShadowColor: VAPOR.pink, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 }
       : { fontVariant: ['tabular-nums' as const] };
   return (
-    <View style={leaving ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+    <View style={roll ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {/* Pop: three marker strokes in the page's accent, bigger than the number. */}
       {material.pop && !page.night && <PopMarker color={page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
       {material.sketch && !material.pop && !money && (
         <View pointerEvents="none" style={{ position: 'absolute', left: -2, right: -2, top: '58%', bottom: '10%', backgroundColor: material.sketchHighlight }} />
       )}
-      <Animated.Text accessibilityRole="header" className={className} style={[text, inStyle]}>
-        {shown}
-      </Animated.Text>
-      {leaving && (
-        <Animated.Text
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          className={className}
-          style={[text, { position: 'absolute', left: 0, top: 0 }, outStyle]}
-        >
-          {leaving.value}
-        </Animated.Text>
+      {roll ? (
+        <HeroRoll key={roll.n} roll={roll} height={height} pop={pop} className={className} text={text} onEnd={end} />
+      ) : (
+        <Text accessibilityRole="header" className={className} style={text}>
+          {shown}
+        </Text>
       )}
     </View>
+  );
+}
+
+/** One roll: the old number goes, the new one comes, on one clock that starts once both are laid out. */
+function HeroRoll({
+  roll,
+  height,
+  pop,
+  className,
+  text,
+  onEnd,
+}: {
+  roll: { n: number; from: React.ReactNode; to: React.ReactNode; dir: -1 | 1 };
+  height: number;
+  pop: boolean;
+  className: string;
+  text: object | object[];
+  onEnd: (n: number) => void;
+}) {
+  const t = useSharedValue(0);
+  const { dir, n } = roll;
+  const started = React.useRef(false);
+  const go = React.useCallback(() => {
+    if (started.current) return;
+    started.current = true;
+    const done = (finished?: boolean) => {
+      'worklet';
+      if (finished) runOnJS(onEnd)(n);
+    };
+    t.value = pop ? withSpring(1, ROLL_SPRING, done) : withTiming(1, { duration: HERO_ROLL_MS, easing: SWIFT_OUT }, done);
+  }, [n, onEnd, pop, t]);
+  const inStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - t.value) * dir * height }] }), [dir, height]);
+  const outStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -t.value * dir * height }] }), [dir, height]);
+  return (
+    <>
+      <Animated.Text accessibilityRole="header" className={className} style={[text, inStyle]} onLayout={go}>
+        {roll.to}
+      </Animated.Text>
+      <Animated.Text
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        className={className}
+        style={[text, { position: 'absolute', left: 0, top: 0 }, outStyle]}
+      >
+        {roll.from}
+      </Animated.Text>
+    </>
   );
 }
 

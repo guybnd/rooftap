@@ -210,25 +210,47 @@ export const POP_COUNT_ROLL = popSpring(0.9);
  * stamp off.
  */
 export const POP_ALL_CLEAR = {
-  /** The stamp drops in: it starts this much bigger and leaning, and lands on this spring. */
+  /**
+   * The stamp slams on, as the mock's slam(st, 180, 2.6, -13, -7): after
+   * `waitMs` it comes down from `fromScale` and `fromTiltDeg` to `squashTo`
+   * and `tiltDeg` in `slamMs` (t squared), showing by `fadeBy` of the way.
+   * That is the hit. Then in `backMs` it goes out to `overTo` by `overAt`
+   * and back to 1.
+   */
+  waitMs: 180,
   fromScale: 2.6,
-  fromTiltDeg: -16,
+  fromTiltDeg: -13,
   tiltDeg: -7,
-  dropMs: 280,
-  /** Where in the drop it hits the page. The buzz and everything below start here. */
-  hitAt: 0.66,
-  land: popSpring(0.44, 0.52),
+  slamMs: 195,
+  squashTo: 0.86,
+  fadeBy: 1.4,
+  backMs: 105,
+  overTo: 1.04,
+  overAt: 0.55,
   /** Ink flying off the stamp's edge on the hit. */
-  dust: { count: 12, ms: 320, gap: 10, grow: 0.6, fadeAt: 0.45 },
+  dust: { count: 12, ms: 280, gap: 9, grow: 0.5, fadeAt: 0.45 },
   /** Three marker ticks are drawn by the count, each one after the last. */
   ticks: { count: 3, drawMs: 180, gapMs: 90, afterMs: 120, tiltDeg: [-64, -29, 6] as const },
-  /** The streak sticker slaps down after the stamp. */
+  /** The streak sticker springs on after the hit, turning about a point near its left end. */
   streakAfterMs: 330,
-  streakFromScale: 1.5,
-  /** The stamp peels off on a tap. */
-  peelMs: 240,
-  peelTiltDeg: 14,
-  peelRise: 120,
+  streakFadeMs: 100,
+  streak: popSpring(0.8, 0.55),
+  streakFromScale: 0.3,
+  streakTiltDeg: [14, 4] as const,
+  streakOrigin: '15% 50%',
+  /**
+   * A tap peels the stamp off: the streak fades, the stamp lifts (its drop
+   * grows by `peelDropPx`), then it flies off to the right and up.
+   */
+  streakOutMs: 140,
+  peelLiftMs: 150,
+  peelLiftTiltDeg: -12,
+  peelScale: 1.06,
+  peelDropPx: [8, 9] as const,
+  peelFlyMs: 240,
+  peelPastPx: 60,
+  peelRisePx: 170,
+  peelFlyTiltDeg: 12,
 } as const;
 
 /** From the hit until the card has left and, when it was the last one, its place has closed. */
@@ -243,10 +265,20 @@ export const POP_CARD_LEAVE_MS = POP_CARD_STAMP.holdMs + POP_CARD_STAMP.liftMs +
 export const POP_HOLD = {
   /** How long the hold takes from the finger landing to the pop. */
   ms: 420,
-  /** The shake: how far it leans each way, and how long one lean takes. */
+  /** The web's shake until its twin of `popHoldShake` is built: a fixed lean each way. */
   shakeDeg: 1.4,
   shakePx: 2,
   shakeStepMs: 52,
+  /**
+   * The shake as the mock draws it (30-phone.js holdCharge): still for the
+   * first `quietMs`, so a tap never trembles, then it trembles faster and
+   * harder as the hold fills, `hz[0]` swings a second at first and `hz[1]`
+   * at the end. Let go early and it unwinds in `unwindMs`.
+   */
+  quietMs: 120,
+  hz: [13, 24] as const,
+  swing: { x: 3.1, y: 1.1, deg: 1.15 },
+  unwindMs: 150,
   /**
    * The buzz under it is the + button's zipper ramp, squeezed into the hold
    * by `askHoldZipperMs`, so it starts quiet and a tap makes no sound.
@@ -258,6 +290,22 @@ export const POP_HOLD = {
   liftScale: 1.03,
   lift: popSpring(0.34, 0.6),
 } as const;
+
+/**
+ * Where the hold's shake puts a sticker `t` ms after the finger landed: the
+ * mock's own sum, with the swing count integrated so it is a plain function
+ * of time. Runs on the UI thread on the phone.
+ */
+export function popHoldShake(t: number): { x: number; y: number; deg: number } {
+  'worklet';
+  const { ms, quietMs, hz, swing } = POP_HOLD;
+  const span = ms - quietMs;
+  const over = Math.min(Math.max(t - quietMs, 0), span);
+  const p = over / span;
+  const a = p * (0.25 + 0.75 * p);
+  const ang = ((2 * Math.PI) / 1000) * (hz[0] * Math.min(Math.max(t, 0), ms) + ((hz[1] - hz[0]) * over * over) / (2 * span));
+  return { x: a * swing.x * Math.sin(ang), y: a * swing.y * Math.sin(ang * 1.31 + 0.7), deg: a * swing.deg * Math.sin(ang + 1.2) };
+}
 
 /**
  * The peel swipe under Pop (pick "swipe" A, 2026-12-07). Pulling a row no
@@ -272,7 +320,9 @@ export const POP_PEEL = {
   /** The pull that lands the first command sticker, and each one after it. */
   stepPx: 72,
   /** How far a pull can go. */
-  maxPx: 190,
+  maxPx: 200,
+  /** An open line rests this far past its last command, clear of the row's lifted edge. */
+  openGapPx: 10,
   /** The fold runs ahead of the finger by this much, so a sticker lands on the step. */
   leadPx: 18,
   /** The peeled side lifts: its lean at a full step, and the shadow it throws. */
@@ -289,4 +339,212 @@ export const POP_PEEL = {
   slapFromScale: 1.35,
   /** An open line closes over this long, on a tap elsewhere or a scroll. */
   closeMs: 180,
+} as const;
+
+/**
+ * The tab sweep (Guy's pick "tabs" A, 2026-12-07): the marker is dragged
+ * across the bar to the tapped tab, its glyph hops, and the bar takes the new
+ * page's colour from under that tab. His note on it: "Just allow to c cancel
+ * it with the animation settings", so the page's own sweep can be switched
+ * off while the bar keeps its move.
+ */
+/**
+ * A hop (the picked mock's HOP): a thing crouches, jumps and lands. Key
+ * times, then how far up it is (px, negative is up) and how wide and tall it
+ * is at each. Linear between the keys.
+ */
+export const POP_HOP = {
+  at: [0, 0.15, 0.45, 0.75, 1],
+  y: [0, 0, -10, 0, 0],
+  scaleX: [1, 1.08, 0.96, 1.05, 1],
+  scaleY: [1, 0.9, 1.06, 0.94, 1],
+} as const;
+
+/**
+ * A page arrives (Guy's round 2 pick "arrive" A, the mock's enter): its
+ * stickers land one after another from a little above, a little big, on the
+ * spring at 0.8 of Punchy, each fading in over `fadeMs`.
+ */
+export const POP_ARRIVE = { fromPx: -16, fromScale: 1.07, fadeMs: 110, firstMs: 70, stepMs: 72, spring: popSpring(0.8) } as const;
+
+/** One hop takes this long. */
+export const POP_HOP_MS = 500;
+
+/**
+ * All clear's hit on the page (the picked mock's allClear): the page drops
+ * `joltPx` over `joltMs` and springs back, and every sticker on screen hops
+ * once, each `hopPerPx` ms later for every px it is from the stamp's middle.
+ */
+export const POP_CLEAR_HIT = { joltPx: 7, joltMs: 60, back: popSpring(0.8, 0.32), hopPerPx: 0.55 } as const;
+
+export const POP_TABS = {
+  /** The smear: how long the whole drag takes. */
+  smearMs: 330,
+  /** The leading edge is there by halfway; the trailing edge sets off later. */
+  leadBy: 0.5,
+  tailFrom: 0.22,
+  /** The new colour is fully mixed in by this point of the smear. */
+  colourBy: 1 / 1.4,
+  /** The glyph's hop: when it starts and how long it takes. It turns on its foot and goes `hopBy` of POP_HOP's height. */
+  hopAtMs: 120,
+  hopMs: 460,
+  hopBy: 0.7,
+  /** The bar's new colour floods out from the tapped tab. */
+  floodMs: 380,
+  floodPx: 430,
+  /** The page's own sweep: the old page's stickers leave, the new ones land. */
+  outMs: 150,
+  outStepMs: 16,
+  outPx: 70,
+  outTiltDeg: 2,
+  inPx: 64,
+  inTiltDeg: 2.5,
+  inStepMs: 44,
+  inFadeMs: 100,
+  /** A sticker lands on the spring at 0.8 of its response (the mock's `spr(.., { rs: 0.8 })`), with Punchy's own damping. */
+  in: popSpring(0.8),
+  /** No sticker waits longer than this many steps to leave; the new page starts landing `outWaitMs` after the last one set off. */
+  outCap: 7,
+  outWaitMs: 160,
+} as const;
+
+/**
+ * The slap (Guy's pick "slap" A, 2026-12-07): a to-do just added comes down
+ * onto the list as a sticker, held a little above it and tilted, and is
+ * slapped on. It squashes as it hits and the stickers under it are knocked
+ * down a touch. Distances are px, angles degrees.
+ */
+export const POP_SLAP = {
+  /** Where the sticker starts: this far above its place, this big, at this tilt. */
+  fromPx: 46,
+  fromScale: 1.05,
+  fromTiltDeg: -4,
+  /** The tilt it has swung to just before it hits. */
+  hitTiltDeg: 2.5,
+  /** The way down, then the hit. */
+  flyMs: 300,
+  hitMs: 70,
+  /** The squash at the hit: wider and flatter, back to rest over `squashMs`. */
+  squashX: 1.035,
+  squashY: 0.92,
+  squashMs: 180,
+  /** It fades in over this share of the way down. */
+  fadeBy: 0.3,
+  /**
+   * From the Add sheet (the picked mock's addItem): the words lift off the
+   * field as a sticker, the sheet goes away under it, the list makes room,
+   * the sticker flies over in an arc and is slapped on.
+   */
+  field: {
+    /** Lifting off the field: up to `fromScale` and `fromTiltDeg`, its shadow out to `shadow` times, faded in by a third of the way. */
+    liftMs: 150,
+    shadow: 2,
+    fadeBy: 1 / 3,
+    /** The flight: this long, an arc this high, a little bigger at the top of it. */
+    flyMs: 430,
+    arcPx: 46,
+    arcScale: 0.03,
+    /** The list makes room this long after the flight starts. */
+    roomWaitMs: 130,
+    room: popSpring(0.8, 1),
+    /** The page moves so the place is between these two lines of the screen. */
+    viewTopPx: 150,
+    viewBottomPx: 500,
+  },
+  /** The landing: the shadow springs open, the rows under it get a nudge each a beat apart, the one above a small one. */
+  land: {
+    shadow: popSpring(0.7, 0.5),
+    belowPx: [5, 4, 3, 2] as const,
+    belowStepMs: 28,
+    abovePx: -3,
+    dustCount: 10,
+  },
+} as const;
+
+/**
+ * A held row lifts off the page (Guy's pick "peel" A, 2026-12-07): "hold a
+ * row and it peels up, with its moves as stickers around it". After the
+ * hold's pop the sticker comes up off its shadow, the page dims, and the
+ * row's moves fly out of it into a line above it. Phone and web read the
+ * same numbers. Distances are px, angles degrees.
+ */
+export const POP_LIFT = {
+  /** The sticker comes up: how far, how much bigger, its lean, and the kick it starts with. */
+  risePx: { x: 3, y: 4 },
+  scale: 1.03,
+  tiltDeg: -1.2,
+  kick: popSpring(0.6, 0.42),
+  kickVelocity: 4,
+  /** Its hard shadow gets this much longer when lifted (1.4 = 2.4 times). */
+  shadowGrow: 1.4,
+  /** The shake lets go in one last wobble. */
+  wobbleDeg: 1.5,
+  wobble: popSpring(0.5, 0.3),
+  /** Dropping back onto the page. */
+  settle: popSpring(0.7, 0.5),
+  /** Made mine: the person's mark springs in on the row. */
+  mine: popSpring(0.7, 0.5),
+  /** The page washes out under it, as far as the sticker is up. */
+  scrim: { day: 'rgba(239,250,247,0.76)', night: 'rgba(4,0,10,0.62)' },
+  /** Ink flies off as it pops. */
+  dust: { count: 10, ms: 280, gap: 9, grow: 0.5, fadeAt: 0.45 },
+  /** The rows next to it get a nudge: the one above, the one below, and the one after that a beat later. */
+  nudge: { abovePx: -4, belowPx: 5, nextPx: 2.5, nextWaitMs: 30, spring: popSpring(0.6, 0.5) },
+  /** The line of moves: above the row, or below a row this near the top. */
+  barRisePx: 62,
+  barDropPx: 20,
+  barFlipPx: 170,
+  /** A move sticker: its height, the gap between two, its drop, and how far the drop springs past its size. */
+  actHeightPx: 44,
+  actGapPx: 8,
+  actDropMax: 1.25,
+  /** Each move flies out of the row: the first after `actFirstMs`, the rest `actStepMs` apart. */
+  actFirstMs: 40,
+  actStepMs: 38,
+  actFadeMs: 90,
+  actFromScale: 0.4,
+  act: popSpring(0.75, 0.6),
+  /** Its lean when out; it starts at three times that and rests at half. */
+  actTiltDeg: [-5, 3, -3, 5] as const,
+  /** The moves' colours: the sticker by day, then the sticker and its drop at night. */
+  actFill: {
+    done: { day: '#c4f030', night: '#f7ed6c', nightDrop: '#ff7fc0' },
+    tomorrow: { day: '#bcdcff', night: '#45dcfc', nightDrop: '#ff7fc0' },
+    mine: { day: '#ffe566', night: '#c09aff', nightDrop: '#35f3b5' },
+    more: { day: '#ffffff', night: '#ff7fc0', nightDrop: '#45dcfc' },
+  },
+  /** Reach of a move for the finger that slides onto it. */
+  actReachPx: { x: 5, y: 12 },
+  /** A picked move: a beat, the moves go back in, then the sticker leaves. */
+  pickWaitMs: 110,
+  /**
+   * Not the mock's (the mock draws in a browser that is never behind): the app draws the
+   * lift this long into a hold, unseen, so it is ready at the pop. Past the shake's quiet
+   * start, so a tap or a scroll never pays for it.
+   */
+  aheadMs: 150,
+  actsOutMs: 130,
+  /** Done: the stamp waits this long, the stamped sticker is held after the hit, then peels off. */
+  stampWaitMs: 120,
+  /** The pen line through the words as the stamp sets off: its thickness, where it runs on the words' height, how long it takes to draw. */
+  pen: { px: 1.8, at: 0.58, ms: 150 },
+  stampHoldMs: 520,
+  /** Peeling off the page: its bottom left corner stays, the rest lifts, then it is gone past the edge. */
+  peelLiftMs: 150,
+  peelLiftPx: 10,
+  peelLiftTiltDeg: -5,
+  peelLiftScale: 0.04,
+  peelShadow: 2.4,
+  peelFlyMs: 240,
+  peelPastPx: 90,
+  peelRisePx: 150,
+  peelSpinDeg: 21,
+  /** Tomorrow: the sticker is carried over to tomorrow in an arc and put down there. */
+  carryMs: 440,
+  /** This far into the carry the sticker takes the look of the rows where it is going (the mock's class 'w' at 230 ms). */
+  carryLookMs: 230,
+  carryUp: 1.25,
+  carryArcPx: 26,
+  carryTiltDeg: 2,
+  carryLandMs: 70,
 } as const;

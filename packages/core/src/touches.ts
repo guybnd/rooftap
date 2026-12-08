@@ -197,3 +197,27 @@ export function takeDropIn(id: string): boolean {
   dropped.add(id);
   return true;
 }
+
+/** Whether row `id` has had its arrival already (see takeDropIn). */
+export function dropInTaken(id: string): boolean {
+  return dropped.has(id);
+}
+
+const justAdded = new Map<string, number>();
+/** How long a row counts as just added, in ms. */
+const JUST_ADDED_MS = 6000;
+
+/**
+ * Notes that row `id` was added a moment ago from a sheet that is not the
+ * list's own screen (the Add sheet), so the list it lands in can drop it in.
+ */
+export function noteJustAdded(id: string, now = Date.now()): void {
+  justAdded.set(id, now);
+  for (const [key, at] of justAdded) if (now - at > JUST_ADDED_MS) justAdded.delete(key);
+}
+
+/** Whether row `id` was added within the last few seconds (see noteJustAdded). */
+export function wasJustAdded(id: string, now = Date.now()): boolean {
+  const at = justAdded.get(id);
+  return at !== undefined && now - at <= JUST_ADDED_MS;
+}

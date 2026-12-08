@@ -58,13 +58,21 @@ export interface PeelLineProps {
   radius: number;
   /** Taps only count once the line is open. */
   open: boolean;
+  /** How wide the commands are together, so an open line can rest clear of them all. */
+  onWidth?: (width: number) => void;
 }
 
-export function PeelLine({ pull, commands, fromLeft, ink, night, radius, open }: PeelLineProps) {
+export function PeelLine({ pull, commands, fromLeft, ink, night, radius, open, onWidth }: PeelLineProps) {
   return (
     <View pointerEvents={open ? 'box-none' : 'none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius, overflow: 'hidden' }}>
       <PopHatch night={night} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: fromLeft ? 'row' : 'row-reverse', alignItems: 'center', paddingHorizontal: 8, gap: 8 }}>
+      <View
+        onLayout={onWidth ? (e) => onWidth(e.nativeEvent.layout.width) : undefined}
+        style={[
+          { position: 'absolute', top: 0, bottom: 0, flexDirection: fromLeft ? 'row' : 'row-reverse', alignItems: 'center', paddingHorizontal: 8, gap: 8 },
+          fromLeft ? { left: 0 } : { right: 0 },
+        ]}
+      >
         {commands.map((command, at) => (
           <CommandSticker key={command.label} command={command} at={at} pull={pull} fromLeft={fromLeft} ink={ink} night={night} open={open} />
         ))}

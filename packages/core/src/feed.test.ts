@@ -208,6 +208,12 @@ describe("finished events", () => {
     expect(todayProgress(items, at("21:40"))).toEqual({ left: 1, done: 1, total: 2 });
     expect(todayProgress(items, at("12:00"))).toEqual({ left: 2, done: 0, total: 2 });
   });
+
+  it("does not hold back All clear once it is over", () => {
+    const items = [groupEvent("10:00", "17:00"), item({ id: "todo" })];
+    expect(earnedAllClear(items, "todo", null, TODAY, at("21:40"))).toBe(true);
+    expect(earnedAllClear(items, "todo", null, TODAY, at("12:00"))).toBe(false);
+  });
 });
 
 describe("nowQueueIndex", () => {

@@ -5,10 +5,11 @@
 // POP_ALL_CLEAR.dust).
 import * as React from 'react';
 import { View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useStillMotion } from '../theme/theme-provider';
 
 const DUST_EASE = Easing.bezier(0.16, 1, 0.3, 1);
+const DUST_EASE_AT = Easing.bezierFn(0.16, 1, 0.3, 1);
 
 export interface InkDustShape {
   /** How many ticks leave the stamp. */
@@ -23,12 +24,40 @@ export interface InkDustShape {
   fadeAt: number;
 }
 
-export function InkDust({ width, height, colour, shape }: { width: number; height: number; colour: string; shape: InkDustShape }) {
+/**
+ * `waitMs`: the ticks are there from the start and fly this much later, with no timer in between.
+ * `clock` (ms) and `atMs`: the ticks fly when a host's own clock passes `atMs`, so they keep time
+ * with the host's move however late it starts.
+ */
+export function InkDust({
+  width,
+  height,
+  colour,
+  shape,
+  waitMs = 0,
+  clock,
+  atMs = 0,
+}: {
+  width: number;
+  height: number;
+  colour: string;
+  shape: InkDustShape;
+  waitMs?: number;
+  clock?: SharedValue<number>;
+  atMs?: number;
+}) {
   const still = useStillMotion();
-  const fly = useSharedValue(0);
+  const own = useSharedValue(0);
   React.useEffect(() => {
-    fly.value = withTiming(1, { duration: shape.ms, easing: DUST_EASE });
-  }, [fly, shape.ms]);
+    if (clock) return;
+    const go = withTiming(1, { duration: shape.ms, easing: DUST_EASE });
+    own.value = waitMs > 0 ? withDelay(waitMs, go) : go;
+  }, [own, shape.ms, waitMs, clock]);
+  const fly = useDerivedValue(() => {
+    if (!clock) return own.value;
+    const p = (clock.value - atMs) / shape.ms;
+    return p <= 0 ? 0 : p >= 1 ? 1 : DUST_EASE_AT(p);
+  });
   if (still) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: width / 2, top: height / 2, width: 0, height: 0 }}>

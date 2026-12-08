@@ -25,7 +25,7 @@
 // after cold boot.
 import * as React from 'react';
 import { Image, Linking, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useRouter, type Href } from 'expo-router';
 import {
   Settings2,
@@ -81,7 +81,15 @@ import {
   usePopIconChip,
   useSketchBox,
   PopRowFrameContext,
+  ArriveView,
+  PopRowLeave,
   PopStickerRow,
+  usePendingDone,
+  usePendingAdd,
+  setPopPageScroller,
+  usePopLiftPlace,
+  usePopLiftRoom,
+  DropIn,
   useThemeMaterial,
   Avatar as UiAvatar,
   usePopInk,
@@ -132,6 +140,11 @@ import {
   nowCardTiming,
   useHomeData,
   todayProgress,
+  heroItemEnded,
+  countPendingDone,
+  notePendingDone,
+  clearPendingDone,
+  type TodayProgress,
   compareHeroItems,
   heroTips,
   isModuleShown,
@@ -142,6 +155,8 @@ import {
   type HeroTipGlyph,
   type TaskRepeatFields,
 } from '@homeup/core';
+import Animated from 'react-native-reanimated';
+import { hitPopPage } from '@/components/nav/pop-page-sweep';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -158,7 +173,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -230,8 +245,14 @@ type TypeFilter = HeroTypeFilter;
 // the add menu for that day, anchored to the button.
 function FeedHeader({ groupKey, label, onAdd }: { groupKey: string; label: string; onAdd?: (anchor: ActionMenuAnchor) => void }) {
   const ref = React.useRef<View>(null);
+  // Pop: a row lifted and sent to tomorrow is carried here and put down under this line.
+  // Tomorrow's rows are plain stickers (no fill of their own): a row carried here takes that look on the way.
+  const place = usePopLiftPlace(label === 'Tomorrow' ? 'tomorrow' : null, FEED_HEADER_GAP, ROW_STICKER_GAP.gap, 'plain');
+  const room = usePopLiftRoom(label === 'Tomorrow' ? 'tomorrow' : null);
   return (
-    <View className="flex-row items-center justify-between px-1 pt-1">
+    // A day's line is one of the page's stickers when the page is swept.
+    <ArriveView>
+    <View ref={place} collapsable={false} className="flex-row items-center justify-between px-1 pt-1">
       <Text className={`text-micro-label uppercase ${groupKey === 'earlier' ? 'text-destructive' : 'text-muted-foreground'}`}>{label}</Text>
       {onAdd && (
         <Pressable
@@ -246,6 +267,8 @@ function FeedHeader({ groupKey, label, onAdd }: { groupKey: string; label: strin
         </Pressable>
       )}
     </View>
+    <Animated.View pointerEvents="none" style={room} />
+    </ArriveView>
   );
 }
 
@@ -292,6 +315,8 @@ const HIDDEN = { display: 'none' } as const;
 /** The screen column's `gap-4`: one rem, which is 14 px on the phone and 16 on web. */
 const COLUMN_GAP = Platform.OS === 'web' ? 16 : 14;
 const ROW_STICKER_GAP = { gap: 9 } as const;
+/** The room between a day's line and its first row (`gap-1.5` at the phone's 14 px rem). */
+const FEED_HEADER_GAP = 5.25;
 
 /**
  * Pop, Home feed: one row as its own sticker (sketch useSketchBox rowSticker).
@@ -304,6 +329,23 @@ const ROW_STICKER_GAP = { gap: 9 } as const;
  * (ui PopRowFace). Either way the sticker sinks while its row is pressed.
  * Every row keeps the same left inset, pill or not, so the rows line up.
  */
+/** Runs `fn` once the frame that is being drawn now is on screen. */
+function afterNextFrame(fn: () => void) {
+  requestAnimationFrame(() => setTimeout(fn, 0));
+}
+
+/**
+ * Today's count with the items already finished on screen taken off (Pop: the
+ * count rolls at the stamp's hit). Its own component, so a hit draws the
+ * count again and not all of Home.
+ */
+function PendingProgress({ progress, openIds, children }: { progress: TodayProgress; openIds: readonly string[]; children: (now: TodayProgress) => React.ReactNode }) {
+  const n = countPendingDone(openIds, usePendingDone());
+  // A new to-do still flying out of the Add sheet counts when it lands.
+  const coming = countPendingDone(openIds, usePendingAdd());
+  return <>{children(n || coming ? { left: progress.left - n - coming, done: progress.done + n, total: progress.total - coming } : progress)}</>;
+}
+
 function RowSticker({ fill, bands, night, children }: { fill?: string | null; bands?: readonly string[]; night?: boolean; children: React.ReactNode }) {
   const box = useSketchBox({ rowSticker: true, rowFill: fill });
   const ink = night ? VAPOR.ink : POP_INK;
@@ -495,7 +537,22 @@ function HomeSectionBody() {
   // Ticks each minute: a finished event counts as done and leaves the Now
   // card while the screen stays open (core heroItemEnded).
   const clock = useMinuteClock();
+  // Pop: a sticker on its way to the list asks the page to bring its landing place into view.
+  const pageRef = React.useRef<KeyboardAwareScrollViewRef>(null);
+  const pageAt = React.useRef({ y: 0, view: 0, content: 0 });
+  React.useEffect(
+    () =>
+      setPopPageScroller((dy) => {
+        const { y, view, content } = pageAt.current;
+        const to = Math.max(0, Math.min(Math.max(0, content - view), y + dy));
+        if (to !== y) pageRef.current?.scrollTo({ y: to, animated: true });
+        return to - y;
+      }),
+    []
+  );
   const progress = React.useMemo(() => todayProgress(todayItems, clock), [todayItems, clock]);
+  // The open ones, by id: the count takes off those already finished on screen (PendingProgress).
+  const openTodayIds = React.useMemo(() => todayItems.filter((i) => !i.done && !heroItemEnded(i, clock)).map((i) => i.id), [todayItems, clock]);
 
   // Hearth v2 (day ribbon): the sky block beside the Hero and its hourly
   // ribbon (features/home/sky.tsx); open/closed is remembered per device.
@@ -529,6 +586,7 @@ function HomeSectionBody() {
   // Hearth v2 moment: finishing today's last open item shows All clear,
   // once a day (core earnedAllClear; the day it last showed is kept on device).
   const [allClearOpen, setAllClearOpen] = React.useState(false);
+  const [allClearDelay, setAllClearDelay] = React.useState(0);
   const allClearTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(
     () => () => {
@@ -538,6 +596,10 @@ function HomeSectionBody() {
   );
   // `afterMs`: Pop's big card is still being stamped and peeling off when its
   // item is finished, so All clear waits until the card has left.
+  // Read through a ref: the finish can come from a handler that was made on an earlier draw
+  // (a memoised row or card), and that draw's list may still hold items finished since.
+  const todayItemsNow = React.useRef(todayItems);
+  todayItemsNow.current = todayItems;
   const maybeShowAllClear = (finishedId: string, afterMs = 0) => {
     let lastShown: string | null = null;
     try {
@@ -545,7 +607,7 @@ function HomeSectionBody() {
     } catch {
       // kv-store unavailable: the moment may show again today, which is harmless.
     }
-    if (!earnedAllClear(todayItems, finishedId, lastShown, todayISOStr)) return;
+    if (!earnedAllClear(todayItemsNow.current, finishedId, lastShown, todayISOStr, new Date())) return;
     try {
       nativeStoreEnvironment.keyValue.setItem(ALL_CLEAR_MOMENT_STORAGE_KEY, todayISOStr);
     } catch {
@@ -557,7 +619,11 @@ function HomeSectionBody() {
       // The finish already landed pop(); the moment answers with the roll.
       haptics.celebrate();
     };
-    if (afterMs > 0) allClearTimer.current = setTimeout(show, afterMs);
+    // Pop opens its stamp at once and the stamp waits out the card on the UI clock (AllClearStamp delayMs).
+    if (material.pop) {
+      setAllClearDelay(afterMs);
+      setAllClearOpen(true);
+    } else if (afterMs > 0) allClearTimer.current = setTimeout(show, afterMs);
     else show();
   };
 
@@ -821,10 +887,19 @@ function HomeSectionBody() {
   const showIf = (on: boolean) => (on ? undefined : HIDDEN);
 
   const handleToggleComplete = (task: HouseholdTask, allClearAfterMs = 0) => {
-    const { update, createNextOccurrence } = applyTaskCompletion(task, !task.done, { nextId: randomUUID() });
-    patchRow(task.id, update);
-    if (createNextOccurrence) writeRow(createNextOccurrence);
-    if (!task.done) maybeShowAllClear(task.id, allClearAfterMs);
+    const write = () => {
+      const { update, createNextOccurrence } = applyTaskCompletion(task, !task.done, { nextId: randomUUID() });
+      patchRow(task.id, update);
+      if (createNextOccurrence) writeRow(createNextOccurrence);
+      if (!task.done) maybeShowAllClear(task.id, allClearAfterMs);
+    };
+    if (task.done) clearPendingDone(task.id);
+    if (!material.pop || task.done) return write();
+    // Pop: the count rolls and the row leaves at the stamp's hit. The screen is
+    // told first and drawn, then the write follows, because the write can
+    // hold the phone for a moment and would take the move with it.
+    notePendingDone(task.id);
+    afterNextFrame(write);
   };
 
   // The slide is deliberate, but a slip is still one tap from undone: the
@@ -840,10 +915,15 @@ function HomeSectionBody() {
   // Another module's item (bin night): finishing it goes through its source, and Undo takes it back.
   const finishModuleItem = (item: HeroItem) => {
     if (item.done || !moduleAgenda.canComplete(item)) return;
-    moduleAgenda.complete(item);
+    if (material.pop) {
+      notePendingDone(item.id);
+      afterNextFrame(() => moduleAgenda.complete(item));
+    } else moduleAgenda.complete(item);
+    // Another module's item can be the day's last one too.
+    maybeShowAllClear(item.id, material.pop ? POP_CARD_LEAVE_MS : 0);
     toast.message(item.module?.doneLabel ?? 'Done', {
       duration: 4000,
-      action: { label: 'Undo', onPress: () => moduleAgenda.undo(item) },
+      action: { label: 'Undo', onPress: () => { clearPendingDone(item.id); moduleAgenda.undo(item); } },
     });
   };
 
@@ -921,8 +1001,8 @@ function HomeSectionBody() {
   const renderHeroRow = (item: HeroItem) => {
     if (item.task) {
       return (
+        <DropIn key={item.id} id={item.task.id} when={wasJustAdded(item.task.id)}>
         <HeroTaskRow
-          key={item.id}
           item={item}
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}
@@ -939,6 +1019,7 @@ function HomeSectionBody() {
           checklistsById={taskChecklistsVisible ? checklistsById : undefined}
           checklistItemsByChecklistId={taskChecklistsVisible ? checklistItemsByChecklistId : undefined}
         />
+        </DropIn>
       );
     }
     // Inert appointment row (no data source is 'calendar' yet — HOUP-164
@@ -1109,12 +1190,18 @@ function HomeSectionBody() {
     // Hearth v2: an open lens borrows its section's glow.
     <ScreenBackground sectionId={shownLens ? HOME_LENS_META[shownLens].sectionId : undefined}>
       <KeyboardAwareScrollView
+        ref={pageRef}
         className="flex-1"
         contentContainerClassName="gap-4 p-4"
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}
         keyboardShouldPersistTaps="handled"
         // An open peel line is put away as soon as the page moves.
         onScrollBeginDrag={closeOpenPeelLine}
+        // Where the page is, for a sticker that needs its landing place in view (setPopPageScroller).
+        onScroll={(e) => { pageAt.current.y = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={32}
+        onLayout={(e) => { pageAt.current.view = e.nativeEvent.layout.height; }}
+        onContentSizeChange={(_w, h) => { pageAt.current.content = h; }}
       >
         {/* H1: one lede. Hearth v2 (Pulse): the Hero count sits on the ground
             under the coral glow; no card around it. */}
@@ -1122,8 +1209,11 @@ function HomeSectionBody() {
           {/* HOUP-305: `gap-3` + shrink/truncate on the hint side, so a long
               location hint truncates instead of running into the date. */}
           <View className="flex-row items-center justify-between gap-3">
-            <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
-            <View className="min-w-0 shrink flex-row items-center gap-2">
+            {/* Each part of the header is a sticker of its own on a tab change (the mock's date, gear, number, label, sky, meter). */}
+            <ArriveView>
+              <Text className="text-caption text-muted-foreground">{todayLabel}</Text>
+            </ArriveView>
+            <ArriveView className="min-w-0 shrink flex-row items-center gap-2">
               <Pressable
                 onPress={() => setCustomizeOpen(true)}
                 accessibilityRole="button"
@@ -1132,7 +1222,7 @@ function HomeSectionBody() {
               >
                 <Settings2 size={16} className="text-muted-foreground" />
               </Pressable>
-            </View>
+            </ArriveView>
           </View>
           {/* Hearth v2 (day ribbon): the weather sits in the top right beside
               the Hero and opens the hourly ribbon under it (features/home/sky.tsx). */}
@@ -1148,35 +1238,49 @@ function HomeSectionBody() {
                       across it, because the stamp already says the words. */}
                   {countEnabled && (
                     <>
-                      <HeroLede size="home" value={progress.left} ticked={progress.left === 0} />
-                      <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
-                        {'to do\ntoday'}
-                      </Text>
+                      <PendingProgress progress={progress} openIds={openTodayIds}>
+                        {(shown) => <HeroLede size="home" value={shown.left} ticked={shown.left === 0} />}
+                      </PendingProgress>
+                      <ArriveView>
+                        <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
+                          {'to do\ntoday'}
+                        </Text>
+                      </ArriveView>
                     </>
                   )}
                 </View>
                 <View className="w-[172px] shrink-0 justify-center gap-2.5">
                   {sky && (
-                    <PopSkySticker
-                      weather={sky}
-                      headline={skyLine}
-                      open={ribbonOpen}
-                      onToggle={toggleRibbon}
-                      canExpand={ribbon.length > 0}
-                      now={now}
-                    />
+                    <ArriveView>
+                      <PopSkySticker
+                        weather={sky}
+                        headline={skyLine}
+                        open={ribbonOpen}
+                        onToggle={toggleRibbon}
+                        canExpand={ribbon.length > 0}
+                        now={now}
+                      />
+                    </ArriveView>
                   )}
                   {skyNote && <SkyNote side reason={skyNote} onSetLocation={() => router.push('/settings/house')} />}
                   {tips.length > 0 && (
-                    <View className="gap-1.5">
+                    <ArriveView className="gap-1.5">
                       {tips.map((tip) => (
                         <PopTipLine key={tip.key} glyph={tip.glyph} Icon={tip.Icon} text={tip.short} />
                       ))}
-                    </View>
+                    </ArriveView>
                   )}
                 </View>
               </View>
-              {countEnabled && progress.left > 0 && <SegmentMeter done={progress.done} total={progress.total} />}
+              {/* Pop keeps the meter at full once the day is done, as the mock does: taken away at 0,
+                  everything under it jumped up a line just before All clear. It moves with the count. */}
+              {countEnabled && (progress.left > 0 || (material.pop && progress.total > 0)) && (
+                <ArriveView>
+                  <PendingProgress progress={progress} openIds={openTodayIds}>
+                    {(shown) => <SegmentMeter done={shown.done} total={shown.total} />}
+                  </PendingProgress>
+                </ArriveView>
+              )}
             </>
           )}
           {!popSide && (countEnabled || sky || skyNote) && (
@@ -1190,13 +1294,17 @@ function HomeSectionBody() {
                       caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'}
                     />
                   ) : (
-                    <HeroLede
-                      size="home"
-                      value={progress.left}
-                      label="to do today"
-                      ticked={progress.left === 0}
-                      meter={{ done: progress.done, total: progress.total }}
-                    />
+                    <PendingProgress progress={progress} openIds={openTodayIds}>
+                      {(shown) => (
+                        <HeroLede
+                          size="home"
+                          value={shown.left}
+                          label="to do today"
+                          ticked={shown.left === 0}
+                          meter={{ done: shown.done, total: shown.total }}
+                        />
+                      )}
+                    </PendingProgress>
                   ))}
               </View>
               {sky && !popTop && (
@@ -1286,6 +1394,7 @@ function HomeSectionBody() {
           // Hearth v2 (Feed, H4): the feed sits on the ground and each day is
           // its own card under a micro-label day header, mirroring web.
           <View className="gap-3" style={showIf(!shownLens)}>
+            <ArriveView>
             <FeedControls
               range={heroRange}
               onRangeChange={setHeroRange}
@@ -1300,6 +1409,7 @@ function HomeSectionBody() {
               onPrivateChange={setPrivateOnly}
               filtered={isHeroFeedFiltered(feedFilter)}
             />
+            </ArriveView>
 
             {visibleHeroItems.length === 0 ? (
               <Card className="rounded-3xl px-4">
@@ -1339,18 +1449,19 @@ function HomeSectionBody() {
                   {material.pop ? (
                     // Pop: each row is its own sticker (Guy, Dec 5: "C only for home dashboard").
                     <View style={ROW_STICKER_GAP}>
-                      {feedGroup.items.map((item, k) => {
+                      {feedGroup.items.map((item) => {
                         const tone = item.done ? null : feedGroupTone(feedGroup.key, todayISOStr);
                         const night = material.scheme === 'dark';
                         return (
-                          <RowSticker
-                            key={k}
-                            fill={tone ? POP_DUE_FILL[tone][night ? 'night' : 'day'] : null}
-                            bands={memberColors(item, memberIds, night)}
-                            night={night}
-                          >
-                            {renderHeroRow(item)}
-                          </RowSticker>
+                          <PopRowLeave key={item.id} id={item.id} open={!item.done} gap={ROW_STICKER_GAP.gap}>
+                            <RowSticker
+                              fill={tone ? POP_DUE_FILL[tone][night ? 'night' : 'day'] : null}
+                              bands={memberColors(item, memberIds, night)}
+                              night={night}
+                            >
+                              {renderHeroRow(item)}
+                            </RowSticker>
+                          </PopRowLeave>
                         );
                       })}
                     </View>
@@ -1409,24 +1520,6 @@ function HomeSectionBody() {
               <HomeSpace key={space.key} spaceKey={space.key} {...spaceProps} expanded={false} />
             ))}
         </View>
-
-        {/* Pop stamps All clear across Home; the other themes take the
-            screen of their own (Guy's pick "clear", 2026-12-07). */}
-        {material.pop ? (
-          <AllClearStamp
-            open={allClearOpen}
-            onDismiss={() => setAllClearOpen(false)}
-            streak={heroOn('streak') && streak >= 1 ? `${streak + 1}-day all-clear streak` : undefined}
-          />
-        ) : (
-          <Moment
-            open={allClearOpen}
-            onDismiss={() => setAllClearOpen(false)}
-            title="All clear"
-            caption="Everything on today is done."
-            detail={heroOn('streak') && streak >= 1 ? `${streak + 1}-day all-clear streak` : undefined}
-          />
-        )}
 
         <HeroCustomizeSheet
           open={customizeOpen}
@@ -1536,6 +1629,27 @@ function HomeSectionBody() {
           />
         )}
       </KeyboardAwareScrollView>
+      {/* Pop stamps All clear across Home; the other themes take the
+          screen of their own (Guy's pick "clear", 2026-12-07). It is drawn over the
+          screen, outside the page that scrolls: inside it the stamp sat in the middle of
+          the whole page, far below what is on screen. */}
+      {material.pop ? (
+        <AllClearStamp
+          open={allClearOpen}
+          onDismiss={() => setAllClearOpen(false)}
+          streak={heroOn('streak') && streak >= 1 ? `${streak + 1} days in a row` : undefined}
+          onHit={hitPopPage}
+          delayMs={allClearDelay}
+        />
+      ) : (
+        <Moment
+          open={allClearOpen}
+          onDismiss={() => setAllClearOpen(false)}
+          title="All clear"
+          caption="Everything on today is done."
+          detail={heroOn('streak') && streak >= 1 ? `${streak + 1}-day all-clear streak` : undefined}
+        />
+      )}
     </ScreenBackground>
   );
 }

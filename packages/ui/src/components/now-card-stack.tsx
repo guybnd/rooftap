@@ -39,6 +39,7 @@ import { POP_CARD_STAMP, POP_INK, POP_STACK, VAPOR, nowQueueIndex, popTile, sect
 import { popPressThud, usePopPress, type PopPress } from '../primitives/pop-press';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_CORNERS, SKETCH_LINE, usePopPage } from '../theme/sketch';
+import { ArriveView } from './arrive';
 import { DoneStamp } from './done-stamp';
 import { InkDust } from './ink-dust';
 import { NowCardFrame, NowCardStrip, type NowCardPagerItem, type NowCardPagerProps } from './now-card';
@@ -431,16 +432,27 @@ export function NowCardStack({ items, className, style, gap = 16 }: NowCardPager
         if (count > 0) {
           setStep(rank + 1);
           setAnchor(anchorAt(to, list));
-        } else {
-          // The big card's place has closed. Open it again for the next card that comes.
-          close.value = 0;
-          hOn.value = 0;
-          deck.outRank.value = NO_RANK;
         }
+        // With no card left, the place stays closed and the card stays where it flew: it is reset when
+        // the next card comes (below). Reset here, the UI thread put the gone card back at rest one
+        // frame before React took it away, and on a busy phone it showed again for a moment.
       },
       waitMs + liftMs + flyMs + (left > 0 ? 0 : closeMs)
     );
   };
+
+  // The big card's place closed when the last card left: open it again when the next card comes.
+  const hadCards = React.useRef(n > 0);
+  React.useLayoutEffect(() => {
+    if (n > 0 && !hadCards.current && !leaving) {
+      close.value = 0;
+      hOn.value = 0;
+      deck.outRank.value = NO_RANK;
+    }
+    hadCards.current = n > 0 || !!leaving;
+    // The shared values are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n, leaving]);
 
   // ── The flick ──────────────────────────────────────────────────────────
   // Claimed on the top card's head only (never the slide track): a clearly
@@ -569,7 +581,8 @@ export function NowCardStack({ items, className, style, gap = 16 }: NowCardPager
   const live = !busy && !leaving;
 
   return (
-    <View className={className} style={style}>
+    // The stack is one of its page's stickers: it is swept off and lands with them (arrive.tsx).
+    <ArriveView className={className} style={style}>
       <Animated.View onLayout={onLayout} style={deckStyle}>
         {/* Every card and edge keeps its key for the life of the stack, and a
             card keeps its item for as long as it can be seen. The three cards
@@ -622,7 +635,7 @@ export function NowCardStack({ items, className, style, gap = 16 }: NowCardPager
           return <StackCard key={`card:${slot}`} {...shared} item={prevItem} role="in" inPlay={copyOn} rank={step - 1} stacked={false} live={false} strip={stripFor((((index - 1) % Math.max(1, n)) + n) % Math.max(1, n), n)} />;
         })}
       </Animated.View>
-    </View>
+    </ArriveView>
   );
 }
 

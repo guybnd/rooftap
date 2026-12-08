@@ -48,7 +48,7 @@ import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { DropIn } from '@/components/ui/drop-in';
-import { useRows } from '@homeup/core';
+import { useRows, wasJustAdded } from '@homeup/core';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
 // FLUX-60: Household tasks & reminders — generic recurring tasks + moving template
@@ -352,7 +352,7 @@ export default function TasksPage() {
         </h2>
         <ListGroup>
           {items.map((task) => (
-            <DropIn key={task.id} id={task.id} when={newSet.has(task.id)}>
+            <DropIn key={task.id} id={task.id} when={newSet.has(task.id) || wasJustAdded(task.id)}>
               <TaskRow task={task} focused={task.id === focusId} {...cardProps} />
             </DropIn>
           ))}

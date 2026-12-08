@@ -48,7 +48,7 @@
 // frame instead, and the wrappers shrink so an over-tall body scrolls in a
 // BottomSheetScrollView rather than overflowing the cap.
 import * as React from 'react';
-import { Modal, Pressable, useWindowDimensions, View, type ViewProps } from 'react-native';
+import { Keyboard, Modal, Pressable, useWindowDimensions, View, type ViewProps } from 'react-native';
 import {
   Gesture,
   GestureDetector,
@@ -63,6 +63,7 @@ import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -72,7 +73,9 @@ import { tick } from '../lib/haptics';
 import { useKeyboardOffset } from '../hooks/use-keyboard-offset';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
-import { POP_INK, VAPOR } from '@homeup/core';
+import { PopFlyHost } from './pop-lift';
+import { PopSweepContext } from './arrive';
+import { POP_INK, POP_SLAP, VAPOR } from '@homeup/core';
 
 // HOUP-247: shares the live inner-scroll offset (and the scroller's own
 // native gesture) between `BottomSheet`'s whole-surface dismiss pan and
@@ -285,10 +288,41 @@ function SheetBody({
     [scrollOffset, nativeGesture]
   );
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
+  // A sticker that lifted off this sheet's field is drawn in this sheet's
+  // window: the window stays, with the sheet gone, until it has landed.
+  const flying = React.useRef(false);
+  const gone = React.useRef(false);
   const hide = React.useCallback(() => {
+    if (flying.current) {
+      gone.current = true;
+      return;
+    }
     setVisible(false);
     onHidden();
   }, [onHidden]);
+  const onFly = React.useCallback(
+    (busy: boolean) => {
+      flying.current = busy;
+      if (!busy && gone.current) {
+        gone.current = false;
+        hide();
+      }
+    },
+    [hide]
+  );
+  // The sheet goes away under the sticker as it comes off the field: set going as the sticker is
+  // first drawn, on the UI thread's clock (the owner's own close can be a long way behind a busy JS thread).
+  const onFlyLift = React.useCallback(() => {
+    // The keyboard goes once the sticker is down. Left to the owner's close it stayed up for seconds
+    // over the page; put away as the sticker lifts, it resized this window under the flight and
+    // the phone drew almost none of it.
+    setTimeout(() => Keyboard.dismiss(), POP_SLAP.field.liftMs + POP_SLAP.field.flyMs + POP_SLAP.hitMs + 120);
+    // A whole window down: with the keyboard up the sheet floats above it and is capped shorter,
+    // so its own height was not far enough and it stayed in view until the owner closed it.
+    const offscreen = offscreenFallback;
+    translateY.value = withDelay(POP_SLAP.field.liftMs, withTiming(offscreen, { duration: MOTION_EXIT_MS, easing: EASE_IN }));
+    scrimOpacity.value = withDelay(POP_SLAP.field.liftMs, withTiming(0, { duration: MOTION_FAST_MS, easing: EASE_IN }));
+  }, [offscreenFallback, translateY, scrimOpacity]);
   const fireTick = React.useCallback(() => tick(), []);
 
   // The open slide starts once the sheet has been laid out in its window:
@@ -303,6 +337,7 @@ function SheetBody({
 
   React.useEffect(() => {
     if (open) {
+      gone.current = false;
       setVisible(true);
       // Reopened while closing: it is laid out already.
       if (sheetHeight.value > 0) {
@@ -317,7 +352,8 @@ function SheetBody({
       return () => clearTimeout(fallback);
     } else {
       slideInPending.current = false;
-      const offscreen = sheetHeight.value || offscreenFallback;
+      // After a slap the sheet is already a whole window down: never bring it back up to slide it away again.
+      const offscreen = Math.max(sheetHeight.value || offscreenFallback, translateY.value);
       translateY.value = withTiming(offscreen, { duration: MOTION_EXIT_MS, easing: EASE_IN }, (finished) => {
         if (finished) runOnJS(hide)();
       });
@@ -478,11 +514,15 @@ function SheetBody({
                 </View>
               )}
               <View style={{ flexShrink: 1, paddingBottom: insets.bottom }}>
-                <BottomSheetContext.Provider value={bottomSheetContext}>{children}</BottomSheetContext.Provider>
+                {/* A sheet is not one of its page's stickers: nothing in it sweeps or lands with the page. */}
+                <PopSweepContext.Provider value={null}>
+                  <BottomSheetContext.Provider value={bottomSheetContext}>{children}</BottomSheetContext.Provider>
+                </PopSweepContext.Provider>
               </View>
             </Animated.View>
           </Animated.View>
         </GestureDetector>
+        {material.pop && <PopFlyHost onBusy={onFly} onLift={onFlyLift} />}
       </GestureHandlerRootView>
     </Modal>
   );

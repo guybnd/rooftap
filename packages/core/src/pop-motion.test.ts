@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POP_PRESS, POP_SPRING, popSpring, springAt, springCss, springOvershoot, springPhysics, springSettleSeconds } from './pop-motion';
+import { POP_PRESS, POP_SPRING, popHoldShake, popSpring, springAt, springCss, springOvershoot, springPhysics, springSettleSeconds } from './pop-motion';
 
 /** A spring stepped by hand (unit mass), to check the closed form against the physics the phone runs. */
 function stepped(stiffness: number, damping: number, seconds: number): number {
@@ -93,5 +93,27 @@ describe('Pop press', () => {
     expect(POP_PRESS.restMs).toBe(100);
     expect(POP_PRESS.slopPx).toBe(4);
     expect(POP_PRESS.letGo.response).toBeLessThan(POP_PRESS.down.response);
+  });
+});
+
+describe('popHoldShake', () => {
+  it('is still for the quiet start, so a tap never trembles', () => {
+    for (const t of [0, 60, 120]) { const s = popHoldShake(t); expect(Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.deg)).toBe(0); }
+  });
+  it('matches the mock stepped at 1 ms', () => {
+    // 30-phone.js holdCharge, with its running angle.
+    let ang = 0;
+    let last = 0;
+    for (let t = 1; t <= 420; t++) {
+      const p = Math.min(Math.max((t - 120) / 300, 0), 1);
+      // The swing count at the middle of the step: the mock's frames are a coarser sum of the same curve.
+      const mid = Math.min(Math.max((t - 0.5 - 120) / 300, 0), 1);
+      ang += ((t - last) / 1000) * 2 * Math.PI * (13 + 11 * mid);
+      last = t;
+      const a = p * (0.25 + 0.75 * p);
+      const got = popHoldShake(t);
+      expect(got.x).toBeCloseTo(a * 3.1 * Math.sin(ang), 1);
+      expect(got.deg).toBeCloseTo(a * 1.15 * Math.sin(ang + 1.2), 1);
+    }
   });
 });

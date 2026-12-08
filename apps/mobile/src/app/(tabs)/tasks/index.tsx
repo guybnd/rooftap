@@ -128,6 +128,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
+import { wasJustAdded } from '@homeup/core';
 import { DropIn, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
@@ -786,7 +787,7 @@ export default function TasksSectionScreen() {
       }
       const task = item.item;
       return (
-        <DropIn id={task.id} when={newTaskIds.includes(task.id)} style={popFrame(item.pos)} className={cn(groupFrameClass(item.pos), spacing)}>
+        <DropIn id={task.id} when={newTaskIds.includes(task.id) || wasJustAdded(task.id)} style={popFrame(item.pos)} className={cn(groupFrameClass(item.pos), spacing)}>
           <TaskRowFrame task={task} pos={item.pos} memberIds={memberIds}>
           <TaskRow
             task={task}

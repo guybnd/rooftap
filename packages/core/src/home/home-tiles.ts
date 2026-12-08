@@ -4,6 +4,7 @@
 // progress, the next viewing and best listing, and the Shopper watch list.
 // The tiles keep their own rendering and navigation.
 
+import { useMemo } from 'react';
 import type { Appointment, ApartmentWithScore, SetupItem } from '../types';
 import { useReconnectSync } from '../data/create-group-store';
 import { setupItems$, shopperPriceSnapshots$, shopperWants$ } from '../data/stores';
@@ -79,5 +80,7 @@ export function useShopperGlance(groupId: string): ShopperGlance {
   useReconnectSync(snaps$);
   const wants = useRows(wants$, (w) => w.status === 'watching');
   const snaps = useRows(snaps$);
-  return shopperGlance(wants, snaps, todayISO());
+  const today = todayISO();
+  // Home draws again on every change to any of its stores: the price sums only run when these rows change.
+  return useMemo(() => shopperGlance(wants, snaps, today), [wants, snaps, today]);
 }

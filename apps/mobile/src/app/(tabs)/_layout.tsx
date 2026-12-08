@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { Tabs } from 'expo-router';
 import { Easing, useWindowDimensions } from 'react-native';
-import { NAV_EASE_POINTS, TAB_SHIFT_FADE_AT, TAB_SHIFT_FRACTION, getSectionByPath, glowDriftX, useNavShiftMs } from '@homeup/core';
-import { SectionProvider, TabGround, useStillMotion } from '@homeup/ui';
+import { NAV_EASE_POINTS, TAB_SHIFT_FADE_AT, TAB_SHIFT_FRACTION, getSectionByPath, glowDriftX, useNavShiftMs, useNavSpeed } from '@homeup/core';
+import { SectionProvider, TabGround, useStillMotion, useThemeMaterial } from '@homeup/ui';
 import { DeferredScene } from '@/components/nav/deferred-scene';
+import { PopPageSweep } from '@/components/nav/pop-page-sweep';
 import { useTabBarSections } from '@/components/nav/use-tab-bar-sections';
 import { perfMark } from '@/lib/perf-log';
 import { tabScreenOrder } from '@/lib/tab-routes';
@@ -34,7 +35,9 @@ const Scene = React.memo(
     perfMark('scene:render', route.name);
     return (
       <SectionProvider sectionId={getSectionByPath(`/${route.name}`).id}>
-        <DeferredScene navigation={navigation}>{children}</DeferredScene>
+        <DeferredScene navigation={navigation}>
+          <PopPageSweep navigation={navigation}>{children}</PopPageSweep>
+        </DeferredScene>
       </SectionProvider>
     );
   },
@@ -114,6 +117,10 @@ const TabsNavigator = React.memo(function TabsNavigator({ screens }: { screens: 
   // pebble and the glow so all three move as one.
   const shiftMs = useNavShiftMs();
   const shift = Math.round(width * TAB_SHIFT_FRACTION);
+  // Pop sweeps the page itself, unless the animation setting says Plain.
+  const material = useThemeMaterial();
+  const navSpeed = useNavSpeed();
+  const sweeps = material.pop && !reduceMotion && navSpeed !== 'plain';
 
   const screenOptions = React.useMemo<React.ComponentProps<typeof Tabs>['screenOptions']>(
     () => ({
@@ -134,25 +141,29 @@ const TabsNavigator = React.memo(function TabsNavigator({ screens }: { screens: 
         animation: 'timing',
         config: { duration: shiftMs, easing: NAV_EASE },
       },
-      sceneStyleInterpolator: ({ current }) => ({
-        sceneStyle: {
-          opacity: current.progress.interpolate({
-            inputRange: [-1, -TAB_SHIFT_FADE_AT, 0, TAB_SHIFT_FADE_AT, 1],
-            outputRange: [0, 0, 1, 0, 0],
-          }),
-          transform: [
-            {
-              translateX: current.progress.interpolate({
-                inputRange: [-1, 0, 1],
-                outputRange: [-shift, 0, shift],
+      // Under Pop with the sweep on, the page's own move is the sweep
+      // (PopPageSweep): the navigator holds both scenes still while it runs.
+      sceneStyleInterpolator: sweeps
+        ? () => ({ sceneStyle: { opacity: 1 } })
+        : ({ current }) => ({
+            sceneStyle: {
+              opacity: current.progress.interpolate({
+                inputRange: [-1, -TAB_SHIFT_FADE_AT, 0, TAB_SHIFT_FADE_AT, 1],
+                outputRange: [0, 0, 1, 0, 0],
               }),
+              transform: [
+                {
+                  translateX: current.progress.interpolate({
+                    inputRange: [-1, 0, 1],
+                    outputRange: [-shift, 0, shift],
+                  }),
+                },
+              ],
             },
-          ],
-        },
-      }),
+          }),
       sceneStyle: { backgroundColor: 'transparent' },
     }),
-    [reduceMotion, shift, shiftMs]
+    [reduceMotion, shift, shiftMs, sweeps]
   );
 
   return (

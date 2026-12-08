@@ -13,11 +13,12 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { POP_HOLD, POP_PEEL, springPhysics } from '@homeup/core';
+import { POP_HOLD, POP_LIFT, POP_PEEL, popHoldShake, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
 import { popPressLetGo, usePopPress } from '../primitives/pop-press';
-import { usePopHold } from '../primitives/pop-hold';
+import { popHoldPopUp, popHoldShakeOn, popHoldUnwind, usePopHold } from '../primitives/pop-hold';
+import { notePopRowArrived, openPopLift, usePopNudge, type LiftAct, type LiftHandle } from './pop-lift';
 import { usePopBoxFill, usePopInk, usePopPage, usePopRowFrame } from '../theme/sketch';
 import { PopRowFace } from './pop-row-face';
 import { PeelLine, type PeelCommand } from './peel-line';
@@ -68,6 +69,14 @@ export interface SwipeActionsProps extends ViewProps {
    */
   rightLine?: PeelCommand[];
   leftLine?: PeelCommand[];
+  /**
+   * Pop only: the row's moves, shown as stickers around the row once a hold
+   * has lifted it (pop-lift.tsx). Given these, a hold lifts the row and does
+   * not call `onLongPress`: give a "More" move that opens the menu.
+   */
+  liftActs?: LiftAct[];
+  /** The row's id, so a row carried to another day is known when it shows up there. */
+  liftId?: string;
 }
 
 /**
@@ -116,6 +125,8 @@ export function SwipeActions({
   onHoldEnd,
   rightLine,
   leftLine,
+  liftActs,
+  liftId,
   className,
   ...props
 }: SwipeActionsProps) {
@@ -169,11 +180,18 @@ export function SwipeActions({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   closeLineRef.current = closeLine;
-  const openLine = React.useCallback((side: 'right' | 'left', to: number) => {
+  /** The open side's commands, measured: an open line rests clear of all of them. */
+  const lineWidth = React.useRef(0);
+  const noteLineWidth = React.useCallback((width: number) => {
+    lineWidth.current = width;
+  }, []);
+  const openLine = React.useCallback((side: 'right' | 'left', at: number) => {
     // Only one line is open anywhere, so opening this one puts the last away.
     closeOpenPeelLine();
     openLineNow = closeLineRef.current;
     setOpenSide(side);
+    // Long words (Tomorrow, Later) are wider than two steps: rest past them.
+    const to = Math.sign(at) * Math.min(POP_PEEL.maxPx, Math.max(Math.abs(at), lineWidth.current + POP_PEEL.openGapPx));
     offset.value = withSpring(to, FOLD);
     setDisplayOffset(to);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,6 +199,7 @@ export function SwipeActions({
   // A line that is open is put away when the list under it moves.
   React.useEffect(() => () => { if (openLineNow === closeLineRef.current) openLineNow = null; }, []);
   const hold = usePopHold();
+  const { clock: holdClock, shake: holdShake, lift: holdLift, still: holdStill } = hold;
   const holdBegin = React.useCallback(() => hold.begin(), [hold]);
   const holdPopNow = React.useCallback(() => hold.pop(), [hold]);
   const holdEnd = React.useCallback(() => hold.end(), [hold]);
@@ -242,12 +261,18 @@ export function SwipeActions({
     .maxDistance(LONG_PRESS_SLOP_PX)
     .onBegin(() => {
       'worklet';
-      if (popRow) runOnJS(holdBegin)();
-      else runOnJS(fireHoldStart)();
+      if (popRow) {
+        if (!holdStill) popHoldShakeOn(holdClock, holdShake);
+        runOnJS(holdBegin)();
+      } else runOnJS(fireHoldStart)();
     })
     .onStart(() => {
       'worklet';
-      if (popRow) runOnJS(holdPopNow)();
+      if (popRow) {
+        if (holdStill) holdLift.value = 1;
+        else popHoldPopUp(holdClock, holdShake, holdLift);
+        runOnJS(holdPopNow)();
+      }
       runOnJS(fireLongPress)();
     })
     .onFinalize(() => {
@@ -256,10 +281,136 @@ export function SwipeActions({
       else runOnJS(fireHoldEnd)();
     });
 
-  const composedGesture = onLongPress ? Gesture.Race(pan, longPress) : pan;
+  // Pop, with moves to show: the hold lifts the row (pop-lift.tsx). The hold
+  // is a pan that only starts once the finger has rested, so the same finger
+  // can slide onto one of the stickers and let go there.
+  const lifts = popRow && !!liftActs && liftActs.length > 0;
+  const rootRef = React.useRef<View>(null);
+  const [lifted, setLifted] = React.useState(false);
+  // The rows next to a sticker that pops or lands get a nudge.
+  const nudgeStyle = usePopNudge(rootRef, popRow);
+  React.useEffect(() => notePopRowArrived(liftId), [liftId]);
+  const liftHandle = React.useRef<LiftHandle | null>(null);
+  // Where the row is, measured as the finger lands: the pop must not wait for a measure.
+  const heldAt = React.useRef<{ x: number; y: number; width: number; height: number } | null>(null);
+  // Turns 1 on the UI thread's frame of the pop: a lift drawn ahead shows then.
+  const liftGo = useSharedValue(0);
+  // The lift drawn ahead while the hold still shakes, so the pop does not wait for its first draw.
+  const ahead = React.useRef<{ handle: LiftHandle | null; timer: ReturnType<typeof setTimeout> | null }>({ handle: null, timer: null });
+  const openLift = React.useCallback(
+    (x: number, y: number, width: number, height: number, waitFor?: typeof liftGo) => {
+      const sits = frame && !frame.flat;
+      // The root keeps room for the sticker's drop (FRAME_ROOM): the sticker itself is inside it.
+      const rect = sits ? { x: x + 1, y: y + 1, width: width - 4, height: height - 5 } : { x, y, width, height };
+      return openPopLift({
+        id: liftId,
+        rect,
+        frame,
+        pressed: sink.value,
+        node: children,
+        acts: liftActs ?? [],
+        waitFor,
+        onClosed: (gone) => {
+          liftHandle.current = null;
+          hold.end();
+          // A row that has left stays out of sight while the list lets go of it.
+          if (gone) setTimeout(() => setLifted(false), 600);
+          else setLifted(false);
+        },
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [children, frame, hold, liftActs, liftId]
+  );
+  const dropAhead = React.useCallback(() => {
+    const a = ahead.current;
+    if (a.timer) clearTimeout(a.timer);
+    a.timer = null;
+    a.handle?.cancel();
+    a.handle = null;
+  }, []);
+  const liftBegin = React.useCallback(() => {
+    hold.begin();
+    heldAt.current = null;
+    dropAhead();
+    rootRef.current?.measureInWindow((x, y, width, height) => (heldAt.current = { x, y, width, height }));
+    ahead.current.timer = setTimeout(() => {
+      ahead.current.timer = null;
+      const at = heldAt.current;
+      if (!at || liftHandle.current) return;
+      ahead.current.handle = openLift(at.x, at.y, at.width, at.height, liftGo);
+    }, POP_LIFT.aheadMs);
+  }, [dropAhead, hold, liftGo, openLift]);
+  const liftNow = React.useCallback(() => {
+    hold.pop();
+    const a = ahead.current;
+    if (a.timer) clearTimeout(a.timer);
+    a.timer = null;
+    if (a.handle) {
+      // Drawn ahead: it went on the UI thread at the pop already.
+      liftHandle.current = a.handle;
+      a.handle = null;
+      setLifted(true);
+      return;
+    }
+    const open = (x: number, y: number, width: number, height: number) => {
+      const opened = openLift(x, y, width, height);
+      if (!opened) {
+        // No host in this window: the menu opens, as it did.
+        onLongPress?.();
+        return;
+      }
+      liftHandle.current = opened;
+      setLifted(true);
+    };
+    const at = heldAt.current;
+    if (at) open(at.x, at.y, at.width, at.height);
+    else rootRef.current?.measureInWindow(open);
+  }, [hold, onLongPress, openLift]);
+  const liftCancel = React.useCallback(() => {
+    dropAhead();
+    hold.end();
+  }, [dropAhead, hold]);
+  React.useEffect(() => dropAhead, [dropAhead]);
+  const liftHover = React.useCallback((x: number, y: number) => liftHandle.current?.hover(x, y), []);
+  const liftRelease = React.useCallback(() => {
+    if (liftHandle.current) liftHandle.current.release();
+    else hold.end();
+  }, [hold]);
+  const liftPan = Gesture.Pan()
+    .enabled(!disabled && lifts)
+    .activateAfterLongPress(POP_HOLD.ms)
+    .onBegin(() => {
+      'worklet';
+      liftGo.value = 0;
+      if (!holdStill) popHoldShakeOn(holdClock, holdShake);
+      runOnJS(liftBegin)();
+    })
+    .onStart(() => {
+      'worklet';
+      liftGo.value = 1;
+      if (holdStill) holdLift.value = 1;
+      else popHoldPopUp(holdClock, holdShake, holdLift);
+      runOnJS(liftNow)();
+    })
+    .onUpdate((event) => {
+      'worklet';
+      if (Math.abs(event.translationX) + Math.abs(event.translationY) > LONG_PRESS_SLOP_PX) runOnJS(liftHover)(event.absoluteX, event.absoluteY);
+    })
+    .onFinalize((_event, success) => {
+      'worklet';
+      if (success) runOnJS(liftRelease)();
+      else {
+        popHoldUnwind(holdClock, holdShake, holdLift);
+        runOnJS(liftCancel)();
+      }
+    });
+
+  const composedGesture = lifts ? Gesture.Race(pan, liftPan) : onLongPress ? Gesture.Race(pan, longPress) : pan;
 
   const cardStyle = useAnimatedStyle(() => {
     const k = hold.shake.value;
+    const j = popHoldShake(hold.clock.value);
     const up = hold.lift.value;
     const o = offset.value;
     // The pulled side lifts off the tray: the sticker leans about its far
@@ -268,9 +419,9 @@ export function SwipeActions({
     return {
       transformOrigin: o > 0 ? 'right center' : 'left center',
       transform: [
-        { translateX: o + k * POP_HOLD.shakePx },
-        { translateY: -up * POP_HOLD.liftPx },
-        { rotate: `${k * POP_HOLD.shakeDeg + fold * 0.18}deg` },
+        { translateX: o + k * j.x },
+        { translateY: k * j.y - up * POP_HOLD.liftPx },
+        { rotate: `${k * j.deg + fold * 0.18}deg` },
         { scale: 1 + up * (POP_HOLD.liftScale - 1) },
       ],
     };
@@ -309,7 +460,14 @@ export function SwipeActions({
     : undefined;
 
   return (
-    <View className={cn('relative overflow-hidden rounded-2xl', className)} {...props} style={[frame && !frame.flat ? FRAME_ROOM : null, props.style]}>
+    <Animated.View
+      ref={rootRef}
+      collapsable={false}
+      className={cn('relative overflow-hidden rounded-2xl', className)}
+      {...props}
+      // A lifted row is drawn above the app by the lift host: its place stays, empty.
+      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
+    >
       {/* Only while the row is pulled or its line is open: a tray under every
           row at rest would be ninety hatch stripes and two buttons each. */}
       {peels && (displayOffset !== 0 || openSide !== null) && (
@@ -321,6 +479,7 @@ export function SwipeActions({
           night={night}
           radius={16}
           open={openSide !== null}
+          onWidth={noteLineWidth}
         />
       )}
       {!peels && entry && (
@@ -387,7 +546,7 @@ export function SwipeActions({
           </Animated.View>
         )}
       </GestureDetector>
-    </View>
+    </Animated.View>
   );
 }
 

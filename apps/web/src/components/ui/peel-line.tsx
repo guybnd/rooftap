@@ -46,9 +46,11 @@ interface Props {
   night: boolean;
   /** Taps only count once the line is open. */
   open: boolean;
+  /** How wide the commands are together, so an open line can rest clear of them all. */
+  onWidth?: (width: number) => void;
 }
 
-export function PeelLine({ pull, commands, fromLeft, night, open }: Props) {
+export function PeelLine({ pull, commands, fromLeft, night, open, onWidth }: Props) {
   const far = fromLeft ? pull : -pull;
   return (
     <div
@@ -63,7 +65,10 @@ export function PeelLine({ pull, commands, fromLeft, night, open }: Props) {
       }}
     >
       <div
-        className={cn('absolute inset-0 flex items-center gap-2 px-2', fromLeft ? 'flex-row' : 'flex-row-reverse')}
+        ref={(el) => {
+          if (el && onWidth) onWidth(el.offsetWidth);
+        }}
+        className={cn('absolute inset-y-0 flex items-center gap-2 px-2', fromLeft ? 'left-0 flex-row' : 'right-0 flex-row-reverse')}
       >
         {commands.map((command, at) => {
           const landed = POP_PEEL.stepPx * (at + 1) - POP_PEEL.leadPx;

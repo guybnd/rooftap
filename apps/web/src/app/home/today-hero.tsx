@@ -75,6 +75,7 @@ import { HeroTaskRow, useRowLongPress, type SnoozeDuration } from '../tasks/task
 import { TaskQuickAdd } from '../tasks/task-quick-add';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import type { Checklist, ChecklistTaskItem, GroupEvent, GroupMember, HouseholdTask } from '@homeup/core';
+import { slapIn } from '@/components/ui/drop-in';
 import {
   HERO_RANGES,
   HERO_RANGE_LABEL,
@@ -571,7 +572,7 @@ export function TodayHero({
                     ...(band ? { '--row-band': band, '--row-band-night': blockBandCss(memberColors(item, memberIds, true), VAPOR.ink) ?? band } : {}),
                   } as CSSProperties;
                   return (
-                    <div key={item.id} className="pop-row" data-due={tone ?? undefined} data-band={band ? '' : undefined} style={vars}>
+                    <div key={item.id} ref={(el) => slapIn(el, item.task?.id)} className="pop-row" data-due={tone ?? undefined} data-band={band ? '' : undefined} style={vars}>
                       {band && <span aria-hidden className="pop-row-band" />}
                       <HeroRow item={item} {...rowProps} />
                     </div>

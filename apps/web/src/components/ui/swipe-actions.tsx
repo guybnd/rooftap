@@ -82,10 +82,16 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     setOffset(0);
   }, []);
   closeRef.current = closeLine;
-  const openLine = useCallback((side: 'right' | 'left', to: number) => {
+  /** The open side's commands, measured: an open line rests clear of all of them. */
+  const lineWidth = useRef(0);
+  const noteLineWidth = useCallback((width: number) => {
+    lineWidth.current = width;
+  }, []);
+  const openLine = useCallback((side: 'right' | 'left', at: number) => {
     closeOpenPeelLine();
     openLineNow = closeRef.current;
     setOpenSide(side);
+    const to = Math.sign(at) * Math.min(POP_PEEL.maxPx, Math.max(Math.abs(at), lineWidth.current + POP_PEEL.openGapPx));
     setOffset(to);
   }, []);
   // A line that is open goes away when the page moves under it.
@@ -211,6 +217,7 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
           fromLeft={offset >= 0}
           night={night}
           open={openSide !== null}
+          onWidth={noteLineWidth}
         />
       )}
       {/* Background action layer */}
