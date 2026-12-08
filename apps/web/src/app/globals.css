@@ -1401,6 +1401,25 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   border: 2px solid var(--pop-ink) !important;
   box-shadow: var(--pop-drop-m, 3px 4px) 0 0 var(--pop-accent);
 }
+/* Pop's floating Add sheet (HOUP-756, core POP_SHEET_FLOAT, the mock's .ph-sheet.cap): on a phone-wide
+   screen an inset card, 10px from the sides and the foot, round on every corner, ink border and a hard drop.
+   Wider screens keep the docked card. */
+@media (max-width: 767px) {
+  [data-theme^="pop-"] .pop-float-sheet {
+    --pop-float-gap: 10px;
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    border: 2.5px solid var(--pop-ink);
+    border-radius: 26px;
+    box-shadow: var(--pop-drop-xl, 5px 6px) 0 0 var(--pop-ink);
+    padding-bottom: 1rem;
+  }
+  [data-theme="pop-night"] .pop-float-sheet {
+    background: #300d55;
+    box-shadow: var(--pop-drop-xl, 5px 6px) 0 0 #ff7fc0;
+  }
+}
 /* Blocks shown only under Pop, and the ones Pop replaces. */
 .pop-only {
   display: none;

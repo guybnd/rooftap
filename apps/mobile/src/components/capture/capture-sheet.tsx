@@ -168,6 +168,9 @@ interface LauncherAction {
   run: () => void;
 }
 
+/** Longer than the sheet's close (a 250 ms slide, or the grow's spring back into the +). */
+const CLEAR_AFTER_CLOSE_MS = 700;
+
 export function CaptureSheet() {
   const { open, setOpen, closeCapture } = useCapture();
   const { group, isOnline, currentUserId, groupMembers, memberProfiles, userSettings } = useDataCache();
@@ -203,8 +206,30 @@ export function CaptureSheet() {
   const [recipeMounted, setRecipeMounted] = React.useState(false);
 
   const [q, setQ] = React.useState('');
+  // Cleared once the sheet has gone: cleared at once, the closing sheet swapped to the empty Add grid while it
+  // shrank back into the + (phone frames, HOUP-756).
+  // The results stay too, so the sheet keeps what it showed while it closes.
+  const [heldOpen, setHeld] = React.useState(open);
+  const held = open || heldOpen;
+  // Reopened before the clear ran: it opens empty, as it always did.
+  const pendingClear = React.useRef(false);
+  // In render, so the reopened sheet never paints the old query for a frame.
+  if (open && pendingClear.current) {
+    pendingClear.current = false;
+    setQ('');
+  }
   React.useEffect(() => {
-    if (!open) setQ('');
+    if (open) {
+      setHeld(true);
+      return;
+    }
+    pendingClear.current = true;
+    const t = setTimeout(() => {
+      pendingClear.current = false;
+      setQ('');
+      setHeld(false);
+    }, CLEAR_AFTER_CLOSE_MS);
+    return () => clearTimeout(t);
   }, [open]);
 
   // Anything inside the sheet that navigates (a task's "from Costs" link, a
@@ -277,16 +302,16 @@ export function CaptureSheet() {
   useReconnectSync(shopper$store);
   useReconnectSync(documents$store);
   const recipesList = use$(() =>
-    open ? Object.values(recipes$store.get() ?? {}).filter((r): r is Recipe => !!r && !r.deleted) : []
+    held ? Object.values(recipes$store.get() ?? {}).filter((r): r is Recipe => !!r && !r.deleted) : []
   );
   const checklistsList = use$(() =>
-    open ? Object.values(checklists$store.get() ?? {}).filter((c): c is Checklist => !!c && !c.deleted) : []
+    held ? Object.values(checklists$store.get() ?? {}).filter((c): c is Checklist => !!c && !c.deleted) : []
   );
   const shopperList = use$(() =>
-    open ? Object.values(shopper$store.get() ?? {}).filter((w): w is ShopperWant => !!w && !w.deleted) : []
+    held ? Object.values(shopper$store.get() ?? {}).filter((w): w is ShopperWant => !!w && !w.deleted) : []
   );
   const documentRows = use$(() =>
-    open ? Object.values(documents$store.get() ?? {}).filter((d): d is Document => !!d && !d.deleted) : []
+    held ? Object.values(documents$store.get() ?? {}).filter((d): d is Document => !!d && !d.deleted) : []
   );
 
   // getCurrentSupabaseClient() throws before the app's cold-boot binds a
@@ -297,7 +322,7 @@ export function CaptureSheet() {
   // The index is built once the sheet has slid up (or at the first letter
   // typed), not in the tap that opens it: building it there held the open
   // slide for about a quarter of a second.
-  const indexOn = useAfterOpen(open, MOTION_DURATIONS_MS.slow) || (open && q.trim() !== '');
+  const indexOn = useAfterOpen(open, MOTION_DURATIONS_MS.slow) || (held && q.trim() !== '');
   const { index: searchIndex, docsLoading } = useGlobalSearchIndex({
     supabase: boundSupabase as SupabaseClient,
     groupId: indexOn ? (groupId ?? '') : '',
@@ -458,7 +483,13 @@ export function CaptureSheet() {
   const capMaterial = useThemeMaterial();
   const capPage = usePopPage();
   const popBand = capMaterial.pop
-    ? { backgroundColor: capPage.tints.ground, borderBottomWidth: 2, borderColor: capMaterial.scheme === 'dark' ? '#43236B' : '#161616' }
+    ? {
+        backgroundColor: capPage.tints.ground,
+        borderBottomWidth: 2,
+        borderColor: capMaterial.scheme === 'dark' ? '#43236B' : '#161616',
+        // The floating Pop sheet has no grabber, so the head keeps its own room under the top edge.
+        paddingTop: 12,
+      }
     : undefined;
   const cellRule = capMaterial.pop ? { borderLeftWidth: 2, borderColor: capMaterial.scheme === 'dark' ? '#43236B' : '#161616' } : undefined;
 
@@ -471,7 +502,7 @@ export function CaptureSheet() {
 
   return (
     <>
-      <BottomSheet open={open} onOpenChange={setOpen} handleClassName="bg-muted/40">
+      <BottomSheet open={open} onOpenChange={setOpen} handleClassName="bg-muted/40" popFloat>
         {/* The Ask sheet's look (Hearth §13 "Ask sheet"): the field sits on a
             tinted band under the handle, and everything below is one group
             with hairlines, so the sheet keeps a single border level (H4). */}

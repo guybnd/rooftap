@@ -159,3 +159,17 @@ export function popGrowRelease(p: number, vy: number, span: number): { close: bo
   const v0 = Math.min(Math.max(-vy / span, -POP_GROW.maxFlick), POP_GROW.maxFlick);
   return { close: p < POP_GROW.closeBelow || vy > POP_GROW.closeFlickPx, v0 };
 }
+
+/**
+ * The Add sheet floats in Pop (HOUP-756, Guy: "Yes, in a follow-up PR", Dec 8): the mock's `.ph-pop .ph-sheet.cap`
+ * is a card inset 10 px from the sides and the foot (left 10, width 392, foot at 770 of 780), round on all
+ * corners, with a 2.5 px ink border and a hard 5 x 6 ink drop (night: the panel, ink border, pink drop).
+ */
+export const POP_SHEET_FLOAT = {
+  inset: 10,
+  radius: 26,
+  border: 2.5,
+  drop: { x: 5, y: 6 },
+  night: { fill: '#300D55', drop: '#FF7FC0' },
+} as const;
+

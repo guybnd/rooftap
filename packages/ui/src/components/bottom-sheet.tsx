@@ -77,7 +77,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
 import { PopFlyHost } from './pop-lift';
 import { PopSweepContext } from './arrive';
-import { POP_GROW, POP_INK, POP_SLAP, VAPOR, popGrowDrag, popGrowFrame, popGrowFromRadius, popGrowGhost, popGrowRelease, popGrowSpan, springPhysics, type PopGrowShape } from '@homeup/core';
+import { POP_GROW, POP_INK, POP_SHEET_FLOAT, POP_SLAP, VAPOR, popGrowDrag, popGrowFrame, popGrowFromRadius, popGrowGhost, popGrowRelease, popGrowSpan, springPhysics, type PopGrowShape } from '@homeup/core';
 import { takePopGrowSource, type PopGrowSource } from '../primitives/pop-grow-source';
 import { PopGrowContext, type PopGrowState } from './pop-grow';
 import { popStageScale } from '../primitives/pop-stage';
@@ -161,6 +161,8 @@ export interface BottomSheetProps extends ViewProps {
   keyboardGrows?: boolean;
   /** Replaces the backdrop tap's close (the item sheet puts the keyboard away first). */
   onBackdropPress?: () => void;
+  /** Pop: a card inset from the sides and the foot, round on every corner (the Add sheet; core POP_SHEET_FLOAT). */
+  popFloat?: boolean;
 }
 
 /** Sheet's resting cap — 88% of the window, absent any keyboard. */
@@ -289,6 +291,7 @@ function SheetBody({
   keyboardAware = true,
   keyboardGrows = false,
   onBackdropPress,
+  popFloat = false,
   animateIn,
   onHidden,
   ...props
@@ -423,7 +426,21 @@ function SheetBody({
     [growP, growActive, growFab, measureBadge]
   );
   const windowH = frame.height || windowHeight;
-  const sheetFill = material.pop ? (material.scheme === 'dark' ? VAPOR.ground : popPage.tints.ground) : material.glassBg;
+  // Pop's floating Add sheet: inset from the sides and the foot (above the system bar), round on every corner.
+  const float = material.pop && popFloat;
+  const floatX = float ? POP_SHEET_FLOAT.inset : 0;
+  const floatFoot = float ? insets.bottom + POP_SHEET_FLOAT.inset : 0;
+  const radiusTop = float ? POP_SHEET_FLOAT.radius : POP_SHEET_RADIUS;
+  const radiusFoot = float ? POP_SHEET_FLOAT.radius : 0;
+  /** The outer box's border above and below its insides (the clip caps the insides only). */
+  const edgeY = float ? 2 * POP_SHEET_FLOAT.border : material.pop ? 3 : 0;
+  const sheetFill = material.pop
+    ? material.scheme === 'dark'
+      ? float
+        ? POP_SHEET_FLOAT.night.fill
+        : VAPOR.ground
+      : popPage.tints.ground
+    : material.glassBg;
   const startGrow = React.useCallback(
     (to: { x: number; y: number; width: number; height: number }) => {
       const src = growSource.current;
@@ -434,8 +451,9 @@ function SheetBody({
         from: src.rect,
         fromRadius: popGrowFromRadius(src.fab, src.rect.width, src.radius),
         to,
-        toRadiusTop: POP_SHEET_RADIUS,
-        toRadiusBottom: 0,
+        toRadiusTop: radiusTop,
+        toRadiusBottom: radiusFoot,
+        // 0: the whole box, border and all, is scaled by the width ratio (a border here made it narrower than the +).
         border: 0,
         fab: src.fab,
       };
@@ -455,7 +473,7 @@ function SheetBody({
         runOnJS(setGrowResting)(true);
       });
     },
-    [growShape, growP, growActive, growClosing, growFade, growFab, measureBadge, setGrowResting]
+    [growShape, growP, growActive, growClosing, growFade, growFab, measureBadge, setGrowResting, radiusTop, radiusFoot]
   );
   const endGrow = React.useCallback(() => {
     growJS.current = { on: false, shaped: false, resting: false };
@@ -547,8 +565,8 @@ function SheetBody({
               // The sheet rests on the window's foot. Its measured top can still carry the slide's
               // translate from an earlier close (it came out below the screen on the phone), so the top is
               // taken from its height, which no translate changes.
-              const top = Math.max(0, windowH - height);
-              startGrow({ x: 0, y: top, width, height });
+              const top = Math.max(0, windowH - floatFoot - height);
+              startGrow({ x: floatX, y: top, width, height });
             }
           });
           // It stops itself once the grow started, the sheet closed or another source took over.
@@ -615,7 +633,8 @@ function SheetBody({
     } else {
       slideInPending.current = false;
       // After a slap the sheet is already a whole window down: never bring it back up to slide it away again.
-      const offscreen = Math.max(sheetHeight.value || offscreenFallback, translateY.value);
+      // A floating sheet's foot sits above the window's: it goes that much further, drop and all.
+      const offscreen = Math.max((sheetHeight.value || offscreenFallback) + floatFoot + (float ? POP_SHEET_FLOAT.drop.y : 0), translateY.value);
       if (growJS.current.on) {
         // Closed before it was laid out, or after a slap took it away: nothing to shrink back. Off the
         // screen first, so dropping the grow does not draw the sheet at rest for a frame.
@@ -754,8 +773,10 @@ function SheetBody({
       return {
         opacity: 1,
         backgroundColor: sheetFill,
-        borderTopLeftRadius: POP_SHEET_RADIUS,
-        borderTopRightRadius: POP_SHEET_RADIUS,
+        borderTopLeftRadius: radiusTop,
+        borderTopRightRadius: radiusTop,
+        borderBottomLeftRadius: radiusFoot,
+        borderBottomRightRadius: radiusFoot,
         transformOrigin: 'left top',
         transform: [{ translateX: 0 }, { translateY: translateY.value - keyboardOffset.value }, { scale: 1 }],
       };
@@ -765,21 +786,30 @@ function SheetBody({
     if (!shape) return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const f = popGrowFrame(shape, growP.value);
     const s = f.insideScale;
-    // The sheet is laid out on the window's foot, clipped to this height: its top is there.
+    // The sheet is laid out on the window's foot (a floating one that far above it), clipped to this height:
+    // its top is there.
     const clipped = f.height / s;
-    const top = windowH - clipped;
+    const top = windowH - floatFoot - clipped;
     return {
       opacity: f.boxOpacity * growFade.value,
       backgroundColor: growColor.value ? interpolateColor(f.sourceColour, [0, 1], [sheetFill, growColor.value]) : sheetFill,
       borderTopLeftRadius: f.radiusTop / s,
       borderTopRightRadius: f.radiusTop / s,
+      borderBottomLeftRadius: f.radiusBottom / s,
+      borderBottomRightRadius: f.radiusBottom / s,
       transformOrigin: 'left top',
-      transform: [{ translateX: f.x }, { translateY: f.y - top - keyboardOffset.value }, { scale: s }],
+      transform: [{ translateX: f.x - floatX }, { translateY: f.y - top - keyboardOffset.value }, { scale: s }],
     };
   });
+  const innerR = float ? POP_SHEET_FLOAT.radius - POP_SHEET_FLOAT.border : 0;
   const growInsideStyle = useAnimatedStyle(() => {
     const shape = growOn.value && growActive.value ? growShape.value : null;
-    return { opacity: shape ? popGrowFrame(shape, growP.value).insideOpacity : 1 };
+    if (!shape) return { opacity: 1, borderTopLeftRadius: innerR, borderTopRightRadius: innerR, borderBottomLeftRadius: innerR, borderBottomRightRadius: innerR };
+    const f = popGrowFrame(shape, growP.value);
+    // The clip follows the box's corners as it grows (in the insides' own scale).
+    const t = float ? Math.max(0, f.radiusTop / f.insideScale - POP_SHEET_FLOAT.border) : 0;
+    const b = float ? Math.max(0, f.radiusBottom / f.insideScale - POP_SHEET_FLOAT.border) : 0;
+    return { opacity: f.insideOpacity, borderTopLeftRadius: t, borderTopRightRadius: t, borderBottomLeftRadius: b, borderBottomRightRadius: b };
   });
   const growCloneStyle = useAnimatedStyle(() => {
     const shape = growOn.value && growActive.value ? growShape.value : null;
@@ -800,12 +830,14 @@ function SheetBody({
     if (shape) {
       // Grown out of a sticker: clipped to the grow's height.
       const f = popGrowFrame(shape, growP.value);
-      return { maxHeight: Math.min(windowHeight, f.height / f.insideScale) };
+      // The outer box adds its border above and below the clipped insides: the clip leaves room for it.
+      return { maxHeight: Math.min(windowHeight, Math.max(0, f.height / f.insideScale - edgeY)) };
     }
     const offset = keyboardOffset.value;
     if (offset === 0) return { maxHeight: windowHeight };
     const restingCap = !keyboardGrows && restingHeight.value > 0 ? restingHeight.value : windowHeight * MAX_HEIGHT_FRACTION;
-    return { maxHeight: Math.min(restingCap, windowHeight - offset - insets.top) };
+    // A floating sheet sits that far above the keyboard too: its top stays under the status bar.
+    return { maxHeight: Math.min(restingCap, windowHeight - offset - insets.top - floatFoot - edgeY - (float ? POP_SHEET_FLOAT.inset : 0)) };
   });
   const backdropStyle = useAnimatedStyle(() => {
     // At rest too: the grow set the plain scrim to 0, so a resting grown sheet keeps the grow's scrim.
@@ -866,13 +898,37 @@ function SheetBody({
               material.pop
                 ? { backgroundColor: material.scheme === 'dark' ? VAPOR.ground : popPage.tints.ground, borderTopWidth: 3, borderTopColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK, boxShadow: 'none' }
                 : null,
+              // Pop's floating Add sheet (the mock's .ph-sheet.cap): an inset card with an ink border and a hard drop.
+              float
+                ? {
+                    left: floatX,
+                    right: floatX,
+                    bottom: floatFoot,
+                    maxHeight: Math.min(windowH * MAX_HEIGHT_FRACTION, windowH - floatFoot - insets.top - POP_SHEET_FLOAT.inset),
+                    backgroundColor: sheetFill,
+                    borderWidth: POP_SHEET_FLOAT.border,
+                    borderTopWidth: POP_SHEET_FLOAT.border,
+                    borderColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK,
+                    borderTopColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK,
+                    boxShadow: `${POP_SHEET_FLOAT.drop.x}px ${POP_SHEET_FLOAT.drop.y}px 0 ${material.scheme === 'dark' ? POP_SHEET_FLOAT.night.drop : POP_INK}`,
+                  }
+                : null,
               style,
             ]}
             className={cn('absolute inset-x-0 bottom-0 max-h-[88%] rounded-t-2xl border-t', className)}
             {...props}
           >
-            <Animated.View style={[{ flexShrink: 1 }, material.pop ? { overflow: 'hidden' } : null, keyboardCapStyle, growInsideStyle]}>
-              {showHandle && (
+            <Animated.View
+              style={[
+                { flexShrink: 1 },
+                material.pop ? { overflow: 'hidden' } : null,
+                // The floating card clips its insides to its own round corners (a head panel ran square over them).
+                keyboardCapStyle,
+                growInsideStyle,
+              ]}
+            >
+              {/* The floating Add sheet has no grabber in the mock (its head is the handle). */}
+              {showHandle && !float && (
                 <View className={cn('items-center py-3', handleClassName)}>
                   <View
                     className={cn('h-1.5 w-12 rounded-full bg-foreground/20', handleIndicatorClassName)}
@@ -881,7 +937,7 @@ function SheetBody({
                   />
                 </View>
               )}
-              <View style={{ flexShrink: 1, paddingBottom: insets.bottom }}>
+              <View style={{ flexShrink: 1, paddingBottom: float ? 0 : insets.bottom }}>
                 {/* A sheet is not one of its page's stickers: nothing in it sweeps or lands with the page. */}
                 <PopSweepContext.Provider value={null}>
                   <BottomSheetContext.Provider value={bottomSheetContext}>
