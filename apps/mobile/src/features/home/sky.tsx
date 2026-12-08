@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { POP_FACE, PopMarker, PopOnBlock, PopPressable, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
+import { POP_FACE, PopMarker, PopOnBlock, PopPressable, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
 import { VAPOR, isSkyDark, popSkyFill, popSkyName, popTipSky, hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
 import type { LucideIcon } from 'lucide-react-native';
 import { iconAndLabelForCode } from './weather-icons';
@@ -152,7 +152,8 @@ export function PopSkySticker({
     </PopOnBlock>
   );
   const a11y = `${temp} degrees, ${label}. ${headline}`;
-  return canExpand ? (
+  // Folded into the bar (HOUP-750), it fades to its bare temperature with the next hours' chart beside it.
+  const sticker = canExpand ? (
     // The sticker sinks onto its drop while pressed (Hearth 8.2).
     <PopPressable
       onPress={onToggle}
@@ -169,6 +170,11 @@ export function PopSkySticker({
     <View className="gap-0.5 px-3 py-2" style={box} accessible accessibilityLabel={a11y}>
       {body}
     </View>
+  );
+  return (
+    <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={ink} faceStyle={POP_FACE}>
+      {sticker}
+    </PopSkyFold>
   );
 }
 

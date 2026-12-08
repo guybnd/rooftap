@@ -13,8 +13,8 @@
 // the header keeps its full height while folded, and a plain View in it would
 // take the taps meant for the page under the bar.
 import * as React from 'react';
-import { View, type LayoutChangeEvent, type ViewProps } from 'react-native';
-import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnUI, type SharedValue } from 'react-native-reanimated';
+import { Pressable, View, type LayoutChangeEvent, type ViewProps } from 'react-native';
+import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnJS, runOnUI, type SharedValue } from 'react-native-reanimated';
 import { popStageScale } from '../primitives/pop-stage';
 import {
   POP_HEADER,
@@ -23,6 +23,8 @@ import {
   popHeaderBarBottom,
   popHeaderCorrection,
   popHeaderLabelWiden,
+  popSkyChartWidth,
+  POP_SKY_CHART,
   popHeaderLineOpacity,
   popHeaderMove,
   popHeaderProgress,
@@ -32,6 +34,7 @@ import {
   type PopHeaderPart,
 } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
+import * as haptics from '../lib/haptics';
 
 interface ShrinkState {
   /** The header's view, to measure parts against. */
@@ -46,6 +49,10 @@ interface ShrinkState {
   on: boolean;
   /** The count's width at rest: the label keeps the mock's gap to a count wider than the mock's one digit. */
   numWidth: SharedValue<number>;
+  /** The count's width at rest, on JS (the sky chart's room). */
+  noteNumWidth: (width: number) => void;
+  /** The folded bar's weather chart width (core popSkyChartWidth). */
+  skyChartWidth: number;
 }
 
 const ShrinkContext = React.createContext<ShrinkState | null>(null);
@@ -59,10 +66,16 @@ export interface PopShrinkHeaderProps extends ViewProps {
   sectionId?: string;
   /** Off: the header scrolls away with the page, as before. */
   enabled?: boolean;
+  /**
+   * A press anywhere on the folded bar (HOUP-750, Guy: "Pressing on the top bar should just bring us up to
+   * the top no matter where i press"): the page scrolls back to its top. Past half folded, the bar takes
+   * every touch on it.
+   */
+  onBarPress?: () => void;
 }
 
 /** A page header that folds into a bar on scroll (Pop). Off, it holds still and scrolls with the page. */
-export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', enabled = true, children, onLayout, style, ...props }: PopShrinkHeaderProps) {
+export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', enabled = true, onBarPress, children, onLayout, style, ...props }: PopShrinkHeaderProps) {
   const material = useThemeMaterial();
   const host = React.useRef<View>(null);
   const height = useSharedValue(0);
@@ -70,6 +83,9 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const [layoutTick, setLayoutTick] = React.useState(0);
   // How far the page's padding sits the header in from the screen's sides (the ground runs edge to edge).
   const [sidePx, setSidePx] = React.useState(0);
+  const [hostWidth, setHostWidth] = React.useState(0);
+  const [numWidthJS, noteNumWidth] = React.useState(0);
+  const skyChartWidth = popSkyChartWidth(hostWidth, popHeaderLabelWiden(numWidthJS));
   const statusBottom = -belowStatusPx;
   const barBottom = popHeaderBarBottom(statusBottom);
   const on = enabled && material.pop;
@@ -78,10 +94,26 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   // The mock's p: the scroll over the header's height less the bar.
   const progress = useDerivedValue(() => (on ? popHeaderProgress(scrollY.value, height.value - barBottom) : 0));
 
+  // The bar takes presses once the header is more than half folded: one React render at the crossing.
+  const [folded, setFolded] = React.useState(false);
+  const pressable = !!onBarPress;
+  useAnimatedReaction(
+    () => progress.value > POP_HEADER_BAR_PRESS_AT,
+    (now, was) => {
+      if (now !== was && pressable) runOnJS(setFolded)(now);
+    },
+    [pressable],
+  );
+  const pressBar = React.useCallback(() => {
+    haptics.tick();
+    onBarPress?.();
+  }, [onBarPress]);
+
   const handleLayout = React.useCallback(
     (e: LayoutChangeEvent) => {
       height.value = e.nativeEvent.layout.height;
       setSidePx(e.nativeEvent.layout.x);
+      setHostWidth(e.nativeEvent.layout.width);
       setLayoutTick((n) => n + 1);
       onLayout?.(e);
     },
@@ -147,7 +179,8 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const groundStyle = useAnimatedStyle(() => ({ height: belowStatusPx + height.value - (height.value - barBottom) * progress.value }));
   const lineStyle = useAnimatedStyle(() => ({ opacity: popHeaderLineOpacity(progress.value) }));
 
-  const state = React.useMemo<ShrinkState>(() => ({ host, progress, statusBottom, layoutTick, on, numWidth }), [progress, statusBottom, layoutTick, on, numWidth]);
+  const state = React.useMemo<ShrinkState>(() => ({ host, progress, statusBottom, layoutTick, on, numWidth, noteNumWidth, skyChartWidth }),
+    [progress, statusBottom, layoutTick, on, numWidth, skyChartWidth]);
 
   // The same views whether it folds or not, so turning it on (the weather loads after the first paint) remounts nothing.
   return (
@@ -163,11 +196,33 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
           </Animated.View>
         ) : null}
         {children}
+        {on && folded && onBarPress ? (
+          <Pressable
+            onPress={pressBar}
+            accessibilityRole="button"
+            accessibilityLabel="Back to the top"
+            style={{ position: 'absolute', top: statusBottom, left: -sidePx, right: -sidePx, height: barBottom - statusBottom }}
+          />
+        ) : null}
       </Animated.View>
       {/* Still at the top of the page's content (absolute: no room in the page's flow, and the header stays its first child). */}
       {on ? <Animated.View ref={anchor} pointerEvents="none" collapsable={false} style={ANCHOR} /> : null}
     </ShrinkContext.Provider>
   );
+}
+
+/** Past this much of the fold, a press on the bar takes the page back to its top. */
+const POP_HEADER_BAR_PRESS_AT = 0.5;
+
+/** How far the header around this part is folded (0 to 1), or null outside a folding header. */
+/** The folded bar's weather chart width for this header (the mock's 180 pt, less on a narrow screen). */
+export function usePopSkyChartWidth(): number {
+  return React.useContext(ShrinkContext)?.skyChartWidth ?? POP_SKY_CHART.width;
+}
+
+export function usePopShrinkProgress(): SharedValue<number> | null {
+  const shrink = React.useContext(ShrinkContext);
+  return shrink?.on ? shrink.progress : null;
 }
 
 const ANCHOR = { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opacity: 0 } as const;
@@ -200,7 +255,10 @@ export function PopShrinkPart({ part, children, onLayout, style, ...props }: Pop
       const fix = popHeaderCorrection(part, { x, y, width }, shrink.statusBottom);
       fixX.value = fix.x;
       fixY.value = fix.y;
-      if (part === 'num') shrink.numWidth.value = width;
+      if (part === 'num') {
+        shrink.numWidth.value = width;
+        shrink.noteNumWidth(Math.round(width));
+      }
     });
   }, [shrink, part, fixX, fixY]);
 

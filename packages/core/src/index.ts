@@ -312,3 +312,4 @@ export * from './auth/account';
 export * from './data/household-invites';
 export * from './pop-header';
 export * from './pop-grow';
+export * from './pop-sky-chart';

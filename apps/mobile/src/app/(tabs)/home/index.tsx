@@ -1224,7 +1224,12 @@ function HomeSectionBody() {
         {/* H1: one lede. Hearth v2 (Pulse): the Hero count sits on the ground
             under the coral glow; no card around it. */}
         {/* Pop (round 2 "header", picked A): the big header folds into a slim bar as the page scrolls (ui pop-shrink-header). */}
-        <PopShrinkHeader scrollY={pageScrollY} belowStatusPx={16} enabled={popSide && !shownLens}>
+        <PopShrinkHeader
+          scrollY={pageScrollY}
+          belowStatusPx={16}
+          enabled={popSide && !shownLens}
+          onBarPress={() => pageRef.current?.scrollTo({ y: 0, animated: true })}
+        >
         <View className="relative gap-3 px-1" pointerEvents="box-none">
           {/* HOUP-305: `gap-3` + shrink/truncate on the hint side, so a long
               location hint truncates instead of running into the date. */}

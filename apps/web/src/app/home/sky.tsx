@@ -20,6 +20,7 @@ import type { RibbonHour } from '@homeup/core';
 import { POP_INK, SKY_RIBBON_OPEN_STORAGE_KEY, VAPOR, describeDayRibbon, isSkyDark, popSkyFill, popSkyName, popTipSky, smoothPath } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { stickerAttrs } from '@/components/ui/sticker';
+import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { iconAndLabelForCode, type WeatherData } from './use-weather';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 
@@ -184,7 +185,8 @@ export function PopSkySticker({
   );
   const className = 'flex flex-col items-start gap-0.5 rounded-2xl px-3 py-2 text-left';
   const a11y = `${temp} degrees, ${label}. ${headline}`;
-  return canExpand ? (
+  // Folded into the bar (HOUP-750), it fades to its bare temperature with the next hours' chart beside it.
+  const sticker = canExpand ? (
     <button
       type="button"
       onClick={onToggle}
@@ -200,6 +202,11 @@ export function PopSkySticker({
     <div className={className} style={face} role="img" aria-label={a11y}>
       {body}
     </div>
+  );
+  return (
+    <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={ink}>
+      {sticker}
+    </PopSkyFold>
   );
 }
 

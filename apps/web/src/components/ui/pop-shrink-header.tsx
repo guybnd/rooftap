@@ -13,15 +13,20 @@
 // The same elements render whether it folds or not, so turning it on (the
 // weather loads after the first paint) remounts nothing.
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   POP_HEADER,
   popHeaderBarBottom,
   popHeaderCorrection,
   popHeaderLabelWiden,
+  popSkyChartWidth,
+  POP_SKY_CHART,
   popHeaderLineOpacity,
   popHeaderMove,
   popHeaderProgress,
+  popSkyBare,
+  popSkyGrow,
+  popSkyStickerOut,
   type PopHeaderPart,
 } from "@homeup/core";
 import { cn } from "@/lib/utils";
@@ -34,6 +39,8 @@ interface PartEntry {
 
 interface ShrinkValue {
   on: boolean;
+  /** The folded bar's weather chart width (core popSkyChartWidth). */
+  skyChartWidth: number;
   register: (entry: PartEntry) => () => void;
 }
 
@@ -58,9 +65,11 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
   const host = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLButtonElement>(null);
   const parts = useRef(new Set<PartEntry>());
   const scroller = useRef<HTMLElement | null>(null);
   const geo = useRef({ height: 0, statusBottom: 0, measured: false, numWidth: 0 });
+  const [skyChartWidth, setSkyChartWidth] = useState<number>(POP_SKY_CHART.width);
 
   const apply = useCallback(() => {
     const sc = scroller.current;
@@ -82,6 +91,18 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
     }
     if (ground.current) ground.current.style.height = `${-statusBottom + height - range * p}px`;
     if (line.current) line.current.style.opacity = String(popHeaderLineOpacity(p));
+    // The weather fades to its bare temperature and its chart grows out (HOUP-750, pop-sky-fold.tsx).
+    const h = host.current;
+    if (h) {
+      const out = popSkyStickerOut(p);
+      h.style.setProperty("--pop-sky-out", String(out));
+      // Once it has faded out the sticker leaves the tab order too: the folded bar never opens the weather.
+      h.style.setProperty("--pop-sky-sticker", out >= 1 ? "hidden" : "visible");
+      h.style.setProperty("--pop-sky-bare", String(popSkyBare(p)));
+      h.style.setProperty("--pop-sky-grow", String(popSkyGrow(p)));
+    }
+    // Past half folded, a press anywhere on the bar takes the page back to its top.
+    if (top.current) top.current.style.display = p > POP_HEADER_BAR_PRESS_AT ? "" : "none";
   }, []);
 
   // Where everything sits at rest: transforms off, read, back on.
@@ -102,8 +123,13 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
       if (e.part === "num") numWidth = r.width;
     }
     geo.current = { height: h.offsetHeight, statusBottom, measured: true, numWidth };
+    setSkyChartWidth(popSkyChartWidth(hr.width, popHeaderLabelWiden(numWidth)));
     h.style.top = `${-statusBottom}px`;
     if (ground.current) ground.current.style.top = `${statusBottom}px`;
+    if (top.current) {
+      top.current.style.top = `${statusBottom}px`;
+      top.current.style.height = `${popHeaderBarBottom(statusBottom) - statusBottom}px`;
+    }
     apply();
   }, [apply]);
 
@@ -135,11 +161,16 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
       scroller.current = null;
       for (const e of parts.current) clearPart(e);
       h.style.top = "";
+      h.style.removeProperty("--pop-sky-out");
+      h.style.removeProperty("--pop-sky-sticker");
+      h.style.removeProperty("--pop-sky-bare");
+      h.style.removeProperty("--pop-sky-grow");
+      if (top.current) top.current.style.display = "none";
       geo.current.measured = false;
     };
   }, [enabled, apply, measure]);
 
-  const value = useMemo<ShrinkValue>(() => ({ on: enabled, register }), [enabled, register]);
+  const value = useMemo<ShrinkValue>(() => ({ on: enabled, register, skyChartWidth }), [enabled, register, skyChartWidth]);
 
   return (
     <ShrinkContext.Provider value={value}>
@@ -151,10 +182,24 @@ export function PopShrinkHeader({ enabled = true, className, children }: { enabl
         </div>
         {/* The page's own layout (a grid on a wide screen) is on this box, so the children stay its items. */}
         <div className={cn("relative", className)}>{children}</div>
+        {/* Guy (HOUP-750): "Pressing on the top bar should just bring us up to the top no matter where i press". */}
+        <button
+          ref={top}
+          type="button"
+          aria-label="Back to the top"
+          className="pointer-events-auto absolute -left-4 -right-4 z-10 cursor-pointer"
+          style={{ display: "none" }}
+          onClick={() =>
+            scroller.current?.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+          }
+        />
       </div>
     </ShrinkContext.Provider>
   );
 }
+
+/** Past this much of the fold, a press on the bar takes the page back to its top (as on the phone). */
+const POP_HEADER_BAR_PRESS_AT = 0.5;
 
 /** One part of a PopShrinkHeader. Outside one, or with it off, it holds still. */
 export function PopShrinkPart({
@@ -183,4 +228,9 @@ export function PopShrinkPart({
       {children}
     </div>
   );
+}
+
+/** The folded bar's weather chart width for this header (the mock's 180 pt, less on a narrow screen). */
+export function usePopSkyChartWidth(): number {
+  return useContext(ShrinkContext)?.skyChartWidth ?? POP_SKY_CHART.width;
 }
