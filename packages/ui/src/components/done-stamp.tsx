@@ -25,9 +25,36 @@ export interface DoneStampProps {
   delayMs?: number;
   /** Called as the stamp hits, or at once when motion is still. */
   onHit?: () => void;
+  /**
+   * Under theme kit `done: 'flare'` there is no stamp and the hit is at once,
+   * with one firm haptic. A row that already fired its own haptic at the tick
+   * passes `quiet`, so the two do not double.
+   */
+  quiet?: boolean;
 }
 
-export function DoneStamp({ play = true, big = false, delayMs = DONE_STAMP.delayMs, onHit }: DoneStampProps) {
+export function DoneStamp(props: DoneStampProps) {
+  // Theme kit `done: 'flare'` (Graphite) marks a tick with DoneTick's flare
+  // instead: no stamp, and the hit is at once.
+  const flare = useThemeMaterial().kit.done === 'flare';
+  if (flare) return <NoStamp play={props.play ?? true} quiet={props.quiet} onHit={props.onHit} />;
+  return <Stamp {...props} />;
+}
+
+function NoStamp({ play, quiet, onHit }: { play: boolean; quiet?: boolean; onHit?: () => void }) {
+  const hitRef = React.useRef(onHit);
+  hitRef.current = onHit;
+  React.useEffect(() => {
+    if (!play) return;
+    if (!quiet) commit();
+    hitRef.current?.();
+    // The hit happens once, as the stamp would.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
+  return null;
+}
+
+function Stamp({ play = true, big = false, delayMs = DONE_STAMP.delayMs, onHit }: DoneStampProps) {
   const material = useThemeMaterial();
   const still = useStillMotion();
   const animate = play && !still;

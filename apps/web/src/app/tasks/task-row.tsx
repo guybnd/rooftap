@@ -1,5 +1,6 @@
 'use client';
 import { DoneStamp } from '@/components/done-stamp';
+import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
 // FLUX-234: the shared task row. Hold-to-edit and swipe (right = done/undo,
 // left = Snooze) gesture wiring — previously duplicated (Tasks had hold-only,
@@ -16,7 +17,7 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
-import { LeadingTile } from '@/components/ui/leading-tile';
+import { LeadingTile, leadingTileShape } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
@@ -39,7 +40,7 @@ import { EntityComments } from '@/components/entity-comments';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { completion } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
-import { POP_DUE_FILL, POP_INK, VAPOR, blockBandCss, memberColors, taskDueTone } from '@homeup/core';
+import { GRAPHITE_DONE, POP_DUE_FILL, POP_INK, VAPOR, blockBandCss, memberColors, taskDueTone } from '@homeup/core';
 import type { CSSProperties } from 'react';
 import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
 import { memberLabel } from '../setup/member-label';
@@ -85,8 +86,15 @@ const ROW_EXIT_MS = 240; // mirrors --motion-settle
 
 type RowExitPhase = 'idle' | 'done-settling' | 'collapsing' | 'snoozing';
 
+// The Home row's icon tile is its tick: the done face covers it (theme kit `done: 'flare'`).
+const TILE_FACE = leadingTileShape('lg');
+const TILE_FACE_DONE = { ...TILE_FACE, done: true };
+
 function useRowExit(onComplete: () => void, onSnoozed: (dur: SnoozeDuration) => void) {
   const [phase, setPhase] = useState<RowExitPhase>('idle');
+  // Theme kit `done: 'flare'` (Graphite): the ticked row leaves after 700 ms (GRAPHITE_DONE) and sinks meanwhile (`sink`).
+  const flare = useDoneFlare();
+  const beatMs = flare ? GRAPHITE_DONE.leaveAfterMs : COMPLETE_BEAT_MS;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const clearTimers = useCallback(() => {
@@ -104,11 +112,11 @@ function useRowExit(onComplete: () => void, onSnoozed: (dur: SnoozeDuration) => 
         setTimeout(() => {
           setPhase('collapsing');
           timers.current.push(setTimeout(onComplete, ROW_EXIT_MS));
-        }, COMPLETE_BEAT_MS)
+        }, beatMs)
       );
       return 'done-settling';
     });
-  }, [onComplete]);
+  }, [onComplete, beatMs]);
 
   const cancelComplete = useCallback(() => {
     clearTimers();
@@ -150,7 +158,8 @@ function useRowExit(onComplete: () => void, onSnoozed: (dur: SnoozeDuration) => 
     }),
   };
 
-  return { phase, pendingDone: phase === 'done-settling' || phase === 'collapsing', startComplete, cancelComplete, startSnooze, exitStyle };
+  const sink = flare && (phase === 'done-settling' || phase === 'collapsing') ? '' : undefined;
+  return { phase, pendingDone: phase === 'done-settling' || phase === 'collapsing', startComplete, cancelComplete, startSnooze, exitStyle, sink };
 }
 
 function SnoozePicker({ onPick, onClose }: { onPick: (dur: SnoozeDuration) => void; onClose: () => void }) {
@@ -542,6 +551,7 @@ export function TaskRow({
     onUpdate({ ...task, priority: nextPriority });
   };
 
+  const doneFlare = useDoneFlare();
   const exit = useRowExit(
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
@@ -654,24 +664,28 @@ export function TaskRow({
       {/* Complete checkbox — done rows swap it for a filled check (Hearth §6),
           same footprint so toggling done causes no layout shift. */}
       <ListItemLeading>
+        <DoneTick play={exit.pendingDone} className="mt-1">
         {isDoneVisual ? (
           <button
             type="button"
             onClick={() => (task.done ? onToggleComplete(task) : exit.cancelComplete())}
-            className="mt-1 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-success text-success-foreground"
+            className={cn(!doneFlare && 'mt-1', 'flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-success text-success-foreground')}
             aria-label="Mark as not done"
           >
-            <Check className="h-2.5 w-2.5" />
+            <DonePop play={exit.pendingDone}>
+              <Check className="h-2.5 w-2.5" />
+            </DonePop>
           </button>
         ) : (
           <input
             type="checkbox"
             checked={false}
             onChange={() => exit.startComplete()}
-            className="mt-1 h-4 w-4 rounded accent-primary flex-shrink-0 cursor-pointer"
+            className={cn(!doneFlare && 'mt-1', 'h-4 w-4 rounded accent-primary flex-shrink-0 cursor-pointer')}
             aria-label="Mark as done"
           />
         )}
+        </DoneTick>
       </ListItemLeading>
 
       {/* Title + meta */}
@@ -776,7 +790,7 @@ export function TaskRow({
           resting chrome — see the portal chip above and the hold/right-click
           menu below. */}
       <ListItemTrailing>
-        {exit.phase === 'done-settling' && <DoneStamp />}
+        {exit.phase === 'done-settling' && <DoneStamp quiet />}
         <AssigneePicker
           value={task.assigned_to}
           people={assigneesOf(task)}
@@ -810,7 +824,7 @@ export function TaskRow({
       style={{ ...popVars, ...exit.exitStyle }}
     >
     {band && <span aria-hidden className="pop-row-band" />}
-    <div ref={rootRef} className="relative min-h-0">
+    <div ref={rootRef} className="relative min-h-0" data-done-sink={exit.sink}>
       {/* FLUX-234: swipe right = done/undo, swipe left = Snooze — same gesture
           contract as the Today hero. The checkbox + hold/right-click menu are
           the non-gesture path (FLUX-198 guardrail). */}
@@ -1102,7 +1116,9 @@ export function HeroTaskRow({
       )}
     >
       <ListItemLeading>
-        <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
+        <DoneTick play={exit.pendingDone} face={isDone ? TILE_FACE_DONE : TILE_FACE}>
+          <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
+        </DoneTick>
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle>
@@ -1146,7 +1162,7 @@ export function HeroTaskRow({
         </ListItemMeta>
       </ListItemContent>
       <ListItemTrailing>
-        {exit.phase === 'done-settling' && <DoneStamp />}
+        {exit.phase === 'done-settling' && <DoneStamp quiet />}
         {opensElsewhere ? (
           item.assignedTo ? <AvatarBubble userId={item.assignedTo} profiles={profiles} size={22} /> : null
         ) : onUpdate ? (
@@ -1170,7 +1186,7 @@ export function HeroTaskRow({
 
   return (
     <div style={exit.exitStyle}>
-    <div className="relative min-h-0">
+    <div className="relative min-h-0" data-done-sink={exit.sink}>
       {isDone ? (
         // FLUX-180: done rows undo on swipe-right (Home has no tap-to-undo);
         // no swipe-left (snooze) on a done task.

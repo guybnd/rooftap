@@ -90,6 +90,8 @@ export * from './components/person-chip';
 export * from './components/weather-pill';
 export * from './components/pop-marker';
 export * from './components/done-stamp';
+export { DoneTick, DonePop, useDoneFlare } from './components/done-flare';
+export type { DoneTickProps } from './components/done-flare';
 export * from './components/sheet-row';
 export * from './components/scratch-off';
 export * from './components/slide-to-complete';

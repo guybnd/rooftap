@@ -141,6 +141,25 @@ export const GRAPHITE_VARIANTS = {
   press: 'tilt',
 } as const;
 
+/**
+ * Round 3 pick "done B, green flare" (mock moves.js S.done.B): ticking a row
+ * grows a flare from the tick (a 60 px circle of the done colour, 35% at 55%
+ * of its radius, clear at the edge) to 9x on the check spring while its
+ * opacity rises to .45 over the first quarter of 520 ms and falls to 0 (linear).
+ * The tick's done face (the done colour, a dark check) pops from .3 on the check spring, the strike draws in 260 ms (ease
+ * out), the row sinks 2 px and to .985 with its text to .55 over 300 ms (ease
+ * out), and the row leaves 700 ms after the tick.
+ */
+export const GRAPHITE_DONE = {
+  flare: { size: 60, scale: 9, peak: 0.45, peakAt: 0.25, fadeMs: 520, mid: 0.35, midAt: 0.55 },
+  checkFrom: 0.3,
+  /** The tick's done face (mock .tick .ok): the done colour with a dark check at half the tick's size. */
+  ok: { ink: '#07140C', icon: 0.5 },
+  strikeMs: 260,
+  sink: { y: 2, scale: 0.985, textTo: 0.55, ms: 300 },
+  leaveAfterMs: 700,
+} as const;
+
 /** The mock's moves. */
 export const GRAPHITE_MOTION = {
   /** A press scales the card to 0.955 and leans it up to `tiltDeg` toward the finger. */

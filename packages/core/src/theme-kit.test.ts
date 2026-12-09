@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_IDS } from './theme-colors';
-import { GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_GROUP, GRAPHITE_SHADOWS } from './graphite-theme';
+import { GRAPHITE_DONE, GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_GROUP, GRAPHITE_SHADOWS } from './graphite-theme';
 import { POP_DROPS } from './pop-sticker';
 import { SOFT_DROPS, softDropCssVars, softDropShadow, themeKit } from './theme-kit';
 
@@ -19,6 +19,7 @@ describe('themeKit', () => {
       type: 'sans',
       head: 'number',
       groups: 'cards',
+      done: 'flare',
     });
   });
 
@@ -33,6 +34,18 @@ describe('themeKit', () => {
     expect(GRAPHITE_GROUP).toMatchObject({ radius: 24, gapTop: 12, head: { top: 14, x: 16, bottom: 6, icon: 16 }, row: { x: 16, minHeight: 54, gap: 13 }, divider: { left: 53, right: 14 }, tick: 26 });
     // The ring, top light and drop together are the rest shadow, split over the card's slices.
     expect(GRAPHITE_SHADOWS.rest).toBe(`${GRAPHITE_GROUP.topLight}, inset 0 0 0 1px ${GRAPHITE_GROUP.ring}, ${GRAPHITE_GROUP.drop}`);
+  });
+
+  it('flares the done moment only under Graphite, with the mock values', () => {
+    for (const id of THEME_IDS) expect(themeKit(id).done).toBe(id === 'graphite' ? 'flare' : 'stamp');
+    expect(GRAPHITE_DONE).toEqual({
+      flare: { size: 60, scale: 9, peak: 0.45, peakAt: 0.25, fadeMs: 520, mid: 0.35, midAt: 0.55 },
+      checkFrom: 0.3,
+      ok: { ink: '#07140C', icon: 0.5 },
+      strikeMs: 260,
+      sink: { y: 2, scale: 0.985, textTo: 0.55, ms: 300 },
+      leaveAfterMs: 700,
+    });
   });
 
   it('has a kit for every theme', () => {

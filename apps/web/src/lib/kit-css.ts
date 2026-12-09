@@ -2,7 +2,7 @@
 // per theme whose kit has them, so a new theme's raised faces, lit ground and
 // type need no CSS of their own. The phone draws the same values through
 // ui Card (`face`), ui KitGround (`ground`) and theme-vars (`type`).
-import { GRAPHITE_GLOW, GRAPHITE_GROUP, GRAPHITE_HEAD, groundLightCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
+import { GRAPHITE_COLORS, GRAPHITE_DONE, GRAPHITE_GLOW, GRAPHITE_GROUP, GRAPHITE_HEAD, GRAPHITE_MOTION, groundLightCss, springCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
 import { POP_CARD } from "./pop-css";
 
 /** Headings and the big number: the theme's face, or Geist 600 under a 'sans' kit. */
@@ -68,6 +68,10 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
       rules.push(`${card} [data-slot="list-group"]>*+*,${card} [data-slot="group-card-add"]{position:relative}`);
       rules.push(`${card} [data-slot="list-group"]>*+*:not([data-tier]):not([data-tier]+*)::before,${card} [data-slot="list-group"]+[data-slot="group-card-add"]::before{content:"";position:absolute;left:${G.divider.left}px;right:${G.divider.right}px;top:0;height:1px;background:${G.divider.color}}`);
     }
+    // The done moment as a flare (components/done-flare.tsx, mock moves.js HK.done B): the flare grows on the check
+    // spring while its opacity rises and falls in a straight line, the check pops from .3, the words fade to .55
+    // and the row sinks over 300 ms, and the strike draws in 260 ms.
+    if (kit.done === "flare") rules.push(...doneFlareRules(theme));
     // A face with no photo under soft stickers: the person's colour, dark initial (mock .ini).
     if (kit.sticker === "soft") {
       const a = GRAPHITE_HEAD.avatar;
@@ -79,4 +83,31 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
     }
   }
   return rules.join("");
+}
+
+const QUAD_OUT = "cubic-bezier(.25,.46,.45,.94)";
+
+function doneFlareRules(theme: string): string[] {
+  const D = GRAPHITE_DONE;
+  const F = D.flare;
+  const check = springCss(GRAPHITE_MOTION.check);
+  const done = GRAPHITE_COLORS.done;
+  const half = F.size / 2;
+  return [
+    `${theme} [data-slot="done-flare"]{position:absolute;left:50%;top:50%;width:${F.size}px;height:${F.size}px;margin:-${half}px 0 0 -${half}px;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(closest-side,${done},color-mix(in srgb,${done} ${Math.round(F.mid * 100)}%,transparent) ${Math.round(F.midAt * 100)}%,transparent)}`,
+    `${theme} [data-slot="done-face"]{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;background:${done};color:${D.ok.ink}}`,
+    `${theme} .scratch-off.is-done>*{opacity:${D.sink.textTo}}`,
+    `@media (prefers-reduced-motion: no-preference){`
+      + `${theme} [data-slot="done-flare"]{animation:done-flare-glow ${F.fadeMs}ms linear both,done-flare-grow ${check.ms}ms ${check.easing} both}`
+      + `${theme} [data-done-pop]{animation:done-pop ${check.ms}ms ${check.easing} both}`
+      + `${theme} .scratch-off.is-fresh.is-done>*{animation:done-text ${D.sink.ms}ms ${QUAD_OUT} both}`
+      + `${theme} .scratch-off.is-fresh.is-done::after{animation-duration:${D.strikeMs}ms}`
+      + `${theme} [data-done-sink]{animation:done-sink ${D.sink.ms}ms ${QUAD_OUT} both}`
+      + `}`,
+    `@keyframes done-flare-glow{0%{opacity:0}${Math.round(F.peakAt * 100)}%{opacity:${F.peak}}100%{opacity:0}}`,
+    `@keyframes done-flare-grow{from{transform:scale(1)}to{transform:scale(${F.scale})}}`,
+    `@keyframes done-pop{from{transform:scale(${D.checkFrom});opacity:0}to{transform:scale(1);opacity:1}}`,
+    `@keyframes done-text{from{opacity:1}to{opacity:${D.sink.textTo}}}`,
+    `@keyframes done-sink{from{transform:none}to{transform:translateY(${D.sink.y}px) scale(${D.sink.scale})}}`,
+  ];
 }

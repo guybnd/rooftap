@@ -18,6 +18,19 @@ const SIZE_CLASS: Record<LeadingTileSize, { box: string; icon: string }> = {
   xl: { box: "size-14 rounded-[17px]", icon: "size-[26px]" },
 };
 
+const SHAPES: Record<LeadingTileSize, { size: number; radius: number }> = {
+  xs: { size: 20, radius: 6 },
+  sm: { size: 28, radius: 9 },
+  md: { size: 36, radius: 11 },
+  lg: { size: 42, radius: 13 },
+  xl: { size: 56, radius: 17 },
+};
+
+/** A tile's box and corner radius for a size, e.g. for a layer drawn over it. */
+export function leadingTileShape(size: LeadingTileSize = "lg"): { size: number; radius: number } {
+  return SHAPES[size];
+}
+
 export function LeadingTile({
   sectionId,
   hue,

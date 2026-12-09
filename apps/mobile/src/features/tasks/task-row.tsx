@@ -56,6 +56,9 @@ import {
   useRowExit,
   ScratchOff,
   DoneStamp,
+  DoneTick,
+  DonePop,
+  leadingTileShape,
   type PortalChipDef,
   type PeelCommand,
   type SwipeConfig,
@@ -115,6 +118,10 @@ const REMINDER_ORIGIN: Partial<Record<string, { label: string; route: Href; feat
   cost: { label: 'Costs', route: '/costs' as Href, feature: 'tasks.from-cost' },
   document: { label: 'Documents', route: '/documents' as Href, feature: 'tasks.from-document' },
 };
+
+// The Home row's icon tile is its tick: the done face covers it (theme kit `done: 'flare'`).
+const TILE_FACE = leadingTileShape('lg');
+const TILE_FACE_DONE = { ...TILE_FACE, done: true };
 
 function formatTime(time: string): string {
   const m = /^(\d{1,2}):(\d{2})/.exec(time);
@@ -355,28 +362,33 @@ function TaskRowView({
       className={cn(focused && 'bg-primary/10')}
     >
       <ListItemLeading>
-        <Pressable
-          onPress={() => {
-            if (task.done) {
-              haptics.select();
-              onToggleComplete(task);
-            } else if (exit.phase === 'done-settling') {
-              haptics.select();
-              exit.cancelComplete();
-            } else {
-              exit.startComplete();
-            }
-          }}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: task.done || exit.pendingDone }}
-          accessibilityLabel={task.done ? 'Mark as not done' : 'Mark as done'}
-          hitSlop={8}
-          className={roundCheck ? 'items-center justify-center' : `h-4 w-4 items-center justify-center rounded-full ${task.done || exit.pendingDone ? 'bg-success' : 'border border-border'}`}
-          style={roundCheck?.(task.done || exit.pendingDone).box}
-        >
-          {(task.done || exit.pendingDone) &&
-            (roundCheck ? <Check size={13} strokeWidth={3.5} color={roundCheck(true).check} /> : <Check size={10} className="text-success-foreground" />)}
-        </Pressable>
+        <DoneTick play={exit.pendingDone}>
+          <Pressable
+            onPress={() => {
+              if (task.done) {
+                haptics.select();
+                onToggleComplete(task);
+              } else if (exit.phase === 'done-settling') {
+                haptics.select();
+                exit.cancelComplete();
+              } else {
+                exit.startComplete();
+              }
+            }}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: task.done || exit.pendingDone }}
+            accessibilityLabel={task.done ? 'Mark as not done' : 'Mark as done'}
+            hitSlop={8}
+            className={roundCheck ? 'items-center justify-center' : `h-4 w-4 items-center justify-center rounded-full ${task.done || exit.pendingDone ? 'bg-success' : 'border border-border'}`}
+            style={roundCheck?.(task.done || exit.pendingDone).box}
+          >
+            {(task.done || exit.pendingDone) && (
+              <DonePop play={exit.pendingDone}>
+                {roundCheck ? <Check size={13} strokeWidth={3.5} color={roundCheck(true).check} /> : <Check size={10} className="text-success-foreground" />}
+              </DonePop>
+            )}
+          </Pressable>
+        </DoneTick>
       </ListItemLeading>
 
       <ListItemContent>
@@ -471,7 +483,7 @@ function TaskRowView({
       </ListItemContent>
 
       <ListItemTrailing>
-        {exit.phase === 'done-settling' ? <DoneStamp /> : null}
+        {exit.phase === 'done-settling' ? <DoneStamp quiet /> : null}
         <PopMineIn id={task.id} who={task.assigned_to}>
           <AssigneePicker
             value={task.assigned_to}
@@ -705,7 +717,9 @@ function HeroTaskRowView({
   const rowContent = (
     <ListItem holdProgress={holdFill.progress} onPress={handlePress} className="gap-3 py-2.5">
       <ListItemLeading className="mt-0">
-        <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
+        <DoneTick play={exit.pendingDone} face={isDone ? TILE_FACE_DONE : TILE_FACE}>
+          <LeadingTile sectionId={tileSection} Icon={isDone ? Check : Icon} keyword={isDone ? null : item.title} />
+        </DoneTick>
       </ListItemLeading>
       <ListItemContent>
         <ScratchOff done={isDone} animate={exit.pendingDone}>
@@ -743,7 +757,7 @@ function HeroTaskRowView({
         </ListItemMeta>
       </ListItemContent>
       <ListItemTrailing>
-        {exit.phase === 'done-settling' ? <DoneStamp /> : null}
+        {exit.phase === 'done-settling' ? <DoneStamp quiet /> : null}
         <PopMineIn id={task.id} who={task.assigned_to}>
           {opensElsewhere ? (
             assigneesOf(task).length > 1 ? (

@@ -30,6 +30,11 @@ export function usePopKeywordGlyph(text: string | null | undefined): LeadingTile
 
 export type LeadingTileSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
+/** A tile's box and corner radius for a size, e.g. for a layer drawn over it. */
+export function leadingTileShape(size: LeadingTileSize = 'lg'): { size: number; radius: number } {
+  return { size: SIZES[size].box, radius: SIZES[size].radius };
+}
+
 // lg is the feed row's 42px tile; xl heads an item sheet; xs is a strip of a
 // set's tiles in the first-run picker.
 const SIZES: Record<LeadingTileSize, { box: number; radius: number; icon: number }> = {

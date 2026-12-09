@@ -72,12 +72,19 @@ export interface ThemeKit {
    * inside and its add row at the bottom (GRAPHITE_GROUP).
    */
   groups: 'list' | 'cards';
+  /**
+   * The done moment when a row is ticked. 'stamp' = a Done sticker slams onto
+   * the row's end (DONE_STAMP). 'flare' = Graphite: a green flare grows from
+   * the tick and fades, the check pops, the row sinks a little, and it leaves
+   * sooner (GRAPHITE_DONE).
+   */
+  done: 'stamp' | 'flare';
 }
 
-const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list' };
+const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
-const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list' };
+const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp' };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
   press: GRAPHITE_VARIANTS.press === 'tilt' ? 'lean' : 'plain',
@@ -89,6 +96,7 @@ const GRAPHITE: ThemeKit = {
   type: 'sans',
   head: GRAPHITE_VARIANTS.hero === 'number' ? 'number' : 'plain',
   groups: 'cards',
+  done: 'flare',
 };
 
 /** The kit a theme wears. */

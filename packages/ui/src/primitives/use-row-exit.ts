@@ -8,8 +8,10 @@
 // because it shares swipe-actions.tsx's `useSharedValue`/`withTiming`
 // mutation pattern — any row wired to `SwipeActions` can reuse it.
 import * as React from 'react';
-import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { GRAPHITE_DONE } from '@homeup/core';
 import { success } from '../lib/haptics';
+import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 
 const COMPLETE_BEAT_MS = 1200;
 const ROW_EXIT_MS = 240;
@@ -21,6 +23,12 @@ export function useRowExit<TSnoozeReason = void>(onComplete: () => void, onSnooz
   const timers = React.useRef<ReturnType<typeof setTimeout>[]>([]);
   const opacity = useSharedValue(1);
   const translateX = useSharedValue(0);
+  // Theme kit `done: 'flare'` (Graphite): the ticked row sinks into the page
+  // (2 px down, to .985) over 300 ms and leaves after 700 ms (GRAPHITE_DONE).
+  const flare = useThemeMaterial().kit.done === 'flare';
+  const still = useStillMotion();
+  const sink = useSharedValue(0);
+  const beatMs = flare ? GRAPHITE_DONE.leaveAfterMs : COMPLETE_BEAT_MS;
 
   const clearTimers = React.useCallback(() => {
     timers.current.forEach(clearTimeout);
@@ -33,22 +41,24 @@ export function useRowExit<TSnoozeReason = void>(onComplete: () => void, onSnooz
     setPhase((p) => {
       if (p !== 'idle') return p;
       success();
+      if (flare && !still) sink.value = withTiming(1, { duration: GRAPHITE_DONE.sink.ms, easing: Easing.out(Easing.quad) });
       timers.current.push(
         setTimeout(() => {
           setPhase('collapsing');
           opacity.value = withTiming(0, { duration: ROW_EXIT_MS });
           timers.current.push(setTimeout(onComplete, ROW_EXIT_MS));
-        }, COMPLETE_BEAT_MS)
+        }, beatMs)
       );
       return 'done-settling';
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onComplete]);
+  }, [onComplete, beatMs, flare, still]);
 
   const cancelComplete = React.useCallback(() => {
     clearTimers();
     opacity.value = withTiming(1, { duration: ROW_EXIT_MS });
     translateX.value = withTiming(0, { duration: ROW_EXIT_MS });
+    sink.value = withTiming(0, { duration: ROW_EXIT_MS });
     setPhase('idle');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clearTimers]);
@@ -69,7 +79,11 @@ export function useRowExit<TSnoozeReason = void>(onComplete: () => void, onSnooz
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
-    transform: [{ translateX: translateX.value }],
+    transform: [
+      { translateX: translateX.value },
+      { translateY: sink.value * GRAPHITE_DONE.sink.y },
+      { scale: 1 + (GRAPHITE_DONE.sink.scale - 1) * sink.value },
+    ],
   }));
 
   return {
