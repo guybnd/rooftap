@@ -34,6 +34,7 @@ import {
   popTile,
   popTints,
   popDropCssVars,
+  popToneCssVars,
   softDropCssVars,
   springCss,
   type PopPage,
@@ -108,7 +109,9 @@ export function popCss(hues: readonly SectionHue[]): string {
   const rules: string[] = [];
   const both = `${DAY},${NIGHT}`;
   // The sticker drop sizes (core pop-sticker.ts), on :root so every theme's rules can read them.
-  rules.push(`:root{${popDropCssVars()};${softDropCssVars()}}`);
+  rules.push(`:root{${popDropCssVars()};${softDropCssVars()};${popToneCssVars(false)}}`);
+  // The sticker tones (core POP_STICKER_TONES): a night rule never repeats a drop just to change its colour.
+  rules.push(`${NIGHT}{${popToneCssVars(true)}}`);
   rules.push(`${both}{${popMarkerMasks()}}`);
   const springs = popSpringVars();
   rules.push(`${both}{${springs.moving}}`);

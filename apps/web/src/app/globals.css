@@ -1181,7 +1181,7 @@
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 16px 20px 14px 22px / 20px 14px 22px 16px;
   background-color: var(--pop-field);
-  box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-ink);
+  box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow);
 }
 /* Segmented controls and filter rows: loose stickers, the picked one in the accent. */
 [data-theme^="pop-"] [data-slot="segmented"] {
@@ -1412,12 +1412,11 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
     bottom: calc(10px + env(safe-area-inset-bottom));
     border: 2.5px solid var(--pop-ink);
     border-radius: 26px;
-    box-shadow: var(--pop-drop-xl, 5px 6px) 0 0 var(--pop-ink);
+    box-shadow: var(--pop-drop-xl, 5px 6px) 0 0 var(--pop-tone-glow);
     padding-bottom: 1rem;
   }
   [data-theme="pop-night"] .pop-float-sheet {
     background: #300d55;
-    box-shadow: var(--pop-drop-xl, 5px 6px) 0 0 #ff7fc0;
   }
 }
 /* Blocks shown only under Pop, and the ones Pop replaces. */
@@ -1704,7 +1703,7 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 24px;
   background-color: var(--pop-bar);
-  box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-ink);
+  box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow);
   backdrop-filter: none;
   overflow: visible;
 }
@@ -1839,9 +1838,6 @@ html[data-theme="pop-night"] body {
 [data-theme="pop-night"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) * {
   color: var(--pop-btn-text);
 }
-[data-theme="pop-night"] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"], div[class~="rounded-xl"][class~="border-border"][class~="bg-card"]) {
-  box-shadow: var(--pop-drop-l, 4px 5px) 0 0 oklch(0.76 0.19 350);
-}
 [data-theme="pop-night"] input::placeholder {
   color: oklch(0.916 0.049 303.6);
 }
@@ -1892,10 +1888,6 @@ html[data-theme="pop-night"] body {
 }
 [data-theme="pop-night"] svg polyline {
   stroke: var(--card-foreground);
-}
-/* Bottom bar and desktop top bar: purple panels with a pink drop. */
-[data-theme="pop-night"] [data-slot="tab-bar"] {
-  box-shadow: var(--pop-drop-l, 4px 5px) 0 0 oklch(0.76 0.19 350);
 }
 [data-theme="pop-night"] [data-slot="tab-bar"] button[aria-current="page"],
 [data-theme="pop-night"] [data-slot="tab-bar"] button[aria-current="page"] * {
@@ -2908,7 +2900,6 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-theme="pop-night"] [data-slot="segmented"]:not(:has(> :nth-child(5))) {
   border-color: #1a0b3a;
   background-color: #45dcfc;
-  box-shadow: var(--pop-drop-m, 3px 4px) 0 0 #1a0b3a;
 }
 [data-theme="pop-night"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button,
 [data-theme="pop-night"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button:not([aria-checked="true"]) {
@@ -2960,9 +2951,9 @@ html:not([data-layout="classic"]) .desk-classic {
 /* The big stamp, on Home's card as it is finished (Hearth 8.2). */
 [data-theme^="pop-"] .done-stamp.is-big {
   height: 58px; padding: 0 17px; margin-left: 0; border-width: 3px; border-radius: 13px;
-  box-shadow: var(--pop-drop-l, 4px 5px) 0 #161616; font-size: 32px; letter-spacing: -0.9px;
+  box-shadow: var(--pop-drop-l, 4px 5px) 0 var(--stamp-drop, #161616); font-size: 32px; letter-spacing: -0.9px;
 }
-[data-theme="pop-night"] .done-stamp.is-big { box-shadow: var(--pop-drop-l, 4px 5px) 0 #0d0020; }
+[data-theme="pop-night"] .done-stamp.is-big { --stamp-drop: #0d0020; }
 @keyframes done-stamp {
   0% { opacity: 0; transform: rotate(-14deg) scale(2.3); }
   65% { opacity: 1; transform: rotate(-8deg) scale(.86); }
@@ -3006,8 +2997,7 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-theme^="pop-"] [data-slot="stat-tile"][data-fill] { background: var(--tile-fill) !important; }
 [data-theme^="pop-"] [data-slot="stat-tile"][data-fill] :is(p, span) { color: #1a0b3a; }
 [data-theme^="pop-"] [data-slot="stat-tile"][data-fill] :is(.text-muted-foreground) { color: #3d3456; }
-[data-theme^="pop-"] [data-person-card] { border: 2px solid var(--pop-ink) !important; box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-ink) !important; }
-[data-theme="pop-night"] [data-person-card] { box-shadow: var(--pop-drop-l, 4px 5px) 0 0 #ff7fc0 !important; }
+[data-theme^="pop-"] [data-person-card] { border: 2px solid var(--pop-ink) !important; box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow) !important; }
 /* The tick takes the place of a labelled segment's own icon. */
 [data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] [data-seg-icon] { display: none; }
 /* press A: a field lies flat; only what you tap casts a shadow. */
@@ -3214,7 +3204,7 @@ html:not([data-layout="classic"]) .desk-classic {
   --cal-fill: #d9deff;
   background: var(--cal-fill) !important;
   border: 2px solid var(--pop-ink) !important;
-  box-shadow: var(--pop-drop-s, 2px 3px) 0 0 var(--pop-ink);
+  box-shadow: var(--pop-drop-s, 2px 3px) 0 0 var(--pop-tone-glow);
   color: #161616 !important;
 }
 [data-theme^="pop-"] [data-cal-block] * { color: #161616 !important; }
@@ -3228,7 +3218,6 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-theme^="pop-"] [data-cal-block="work"] { --cal-fill: #ffd3a8; }
 [data-theme="pop-night"] [data-cal-block] {
   border-color: #1a0b3a !important;
-  box-shadow: var(--pop-drop-s, 2px 3px) 0 0 #ff7fc0;
   color: #1a0b3a !important;
 }
 [data-theme="pop-night"] [data-cal-block] * { color: #1a0b3a !important; }

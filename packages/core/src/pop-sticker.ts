@@ -53,6 +53,15 @@ export function popTone(tone: PopStickerTone, night: boolean): string {
 }
 
 /**
+ * The tones as CSS custom properties for the web, one block per scheme:
+ * `--pop-tone-ink` and `--pop-tone-glow`. A sticker rule reads
+ * `var(--pop-drop-m) 0 0 var(--pop-tone-glow)`, so night needs no rule of its own.
+ */
+export function popToneCssVars(night: boolean): string {
+  return (Object.keys(POP_STICKER_TONES) as PopStickerTone[]).map((t) => `--pop-tone-${t}:${popTone(t, night)}`).join(';');
+}
+
+/**
  * The drop sizes as CSS custom properties for the web: `--pop-drop-m:3px 4px`
  * for a shadow, and `--pop-drop-m-x` / `-y` for the press that moves by it.
  */

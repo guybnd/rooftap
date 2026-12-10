@@ -93,4 +93,24 @@ describe('hand-written hard shadows', () => {
     });
     expect(found).toEqual([]);
   });
+
+  it('a Pop night rule never repeats a sticker drop just to change its colour', () => {
+    // Night colours come from the tone variables (core popToneCssVars): a
+    // drop reads var(--pop-tone-glow) and is right in both schemes.
+    // Comments blanked (same length, so line numbers hold): a comment that names pop-night is not a selector.
+    const css = readFileSync(path.join(repoRoot, 'apps/web/src/app/globals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+    const found: string[] = [];
+    const sizes = Object.keys(POP_DROPS).join('|');
+    const drop = new RegExp(`box-shadow:[^;]*var\\(--pop-drop-(?:${sizes})\\b`);
+    const rule = /([^{}]+)\{([^{}]*)\}/g;
+    for (const m of css.matchAll(rule)) {
+      if (!m[1].includes('[data-theme="pop-night"]')) continue;
+      // A sized drop (--pop-drop-m); the press colour --pop-drop-ink is not a drop.
+      if (drop.test(m[2])) {
+        const line = css.slice(0, m.index).split('\n').length;
+        found.push(`globals.css:${line}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
 });
