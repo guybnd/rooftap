@@ -137,6 +137,8 @@ export interface ResolvedThemeMaterial {
   ink: string;
   /** Quiet control surface under sketch: the card by day, muted by night. */
   sketchSurface: string;
+  /** `rgb(r, g, b)` of the theme's `--color-primary`: a sketch main button's fill, painted on its face layer. */
+  sketchPrimary: string;
   /** The Hero number's highlighter under sketch. */
   sketchHighlight: string;
   /**
@@ -177,6 +179,7 @@ export function themeMaterial(themeId: ThemeId): ResolvedThemeMaterial {
     pop: isPopTheme(themeId),
     ink: textureColorOf(vars['--color-border']),
     sketchSurface: textureColorOf(isLightOklch(THEME_TOKENS[themeId].colors.background) ? vars['--color-card'] : vars['--color-muted']),
+    sketchPrimary: textureColorOf(vars['--color-primary']),
     sketchHighlight: isLightOklch(THEME_TOKENS[themeId].colors.background) ? '#FFD24A' : '#FF6A4A',
   };
 }

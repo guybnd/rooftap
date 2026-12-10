@@ -7,6 +7,9 @@ import { SOFT_DROPS, softDropCssVars, softDropShadow, themeKit } from './theme-k
 describe('themeKit', () => {
   it('gives Pop hard stickers and the sink press, Graphite soft stickers, the lean press and the edge light', () => {
     expect(themeKit('pop-day')).toMatchObject({ sticker: 'hard', press: 'sink', now: 'stack', tabbar: 'sticker' });
+    // Marker sketch sinks its stickers through the shared press at once (snap), and keeps the Hearth parts otherwise.
+    expect(themeKit('marker-day')).toMatchObject({ press: 'snap', glow: 'none', now: 'card', tabbar: 'bar' });
+    expect(themeKit('e-ink').press).toBe('plain');
     expect(themeKit('pop-night')).toEqual(themeKit('pop-day'));
     expect(themeKit('graphite')).toEqual({
       sticker: 'soft',

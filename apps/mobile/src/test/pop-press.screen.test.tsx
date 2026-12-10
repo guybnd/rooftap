@@ -16,6 +16,8 @@ import {
   PopPressable,
   PopSinkBox,
   SegmentedControl,
+  StickerPressable,
+  usePopPress,
   ThemeProvider,
   popPressDown,
   popPressEnd,
@@ -120,6 +122,68 @@ describe('a sticker that sinks', () => {
     expect(after).toBe(before);
     expect(after.children).toHaveLength(1);
     expect(after.children[0]).toBe(label);
+    r.unmount();
+  });
+
+  it.each(['marker-day', 'marker-night'] as const)('a %s button sinks onto its drop through the shared press (theme kit press snap)', (themeId) => {
+    const r = render(
+      <ThemeProvider themeId={themeId}>
+        <Button>Save</Button>
+        <Button variant="outline">Later</Button>
+      </ThemeProvider>,
+    );
+    // The drop, the shadow under it and the face, then the label.
+    for (const b of r.getAllByRole('button')) {
+      expect(b.children).toHaveLength(4);
+      // The face keeps the button's fill (the box itself is see-through once split).
+      const face = getComputedStyle(b.children[2] as Element).backgroundColor;
+      expect(face).not.toBe('');
+      expect(face).not.toBe('transparent');
+      expect(face).not.toBe('rgba(0, 0, 0, 0)');
+    }
+    r.unmount();
+  });
+
+  it('a Marker main button dims its face to 80% while sunk, as its active class did', () => {
+    function Held() {
+      const press = usePopPress(true);
+      press.sink.value = 1;
+      return (
+        <StickerPressable accessibilityRole="button" press={press} pressedFill="rgba(10, 20, 30, 0.8)" style={{ borderWidth: 2, borderRadius: 14, backgroundColor: 'rgb(10, 20, 30)', boxShadow: '0px 4px 0 0 #161616' }}>
+          <Text>Save</Text>
+        </StickerPressable>
+      );
+    }
+    const r = render(
+      <ThemeProvider themeId="marker-day">
+        <Held />
+      </ThemeProvider>,
+    );
+    expect(getComputedStyle(r.getByRole('button').children[2] as Element).backgroundColor).toBe('rgba(10, 20, 30, 0.8)');
+    // The drop behind the see-through face is hidden while sunk, or it would show through.
+    expect(getComputedStyle(r.getByRole('button').children[0] as Element).opacity).toBe('0');
+    r.unmount();
+  });
+
+  it('under Marker only a Button snaps: any other PopPressable stays a plain Pressable', () => {
+    const r = render(
+      <ThemeProvider themeId="marker-day">
+        <PopPressable accessibilityRole="button" style={{ borderWidth: 2, borderRadius: 14, backgroundColor: '#fff', boxShadow: '3px 4px 0 0 #161616' }}>
+          <Text>Tab</Text>
+        </PopPressable>
+      </ThemeProvider>,
+    );
+    expect(r.getByRole('button').children).toHaveLength(1);
+    r.unmount();
+  });
+
+  it('an Ember button presses as Hearth does: no drop layers', () => {
+    const r = render(
+      <ThemeProvider themeId="ember-day">
+        <Button>Save</Button>
+      </ThemeProvider>,
+    );
+    expect(r.getByRole('button').children).toHaveLength(1);
     r.unmount();
   });
 

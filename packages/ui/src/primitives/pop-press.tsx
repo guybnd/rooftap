@@ -122,12 +122,31 @@ export function popPressEnd(sink: SharedValue<number>, pulled: SharedValue<numbe
   else popPressUp(sink, pulled);
 }
 
-/** A press for one sticker. Stable for the component's life. */
-export function usePopPress(): PopPress {
+/** Marker sketch (theme kit press 'snap'): the sticker is on its drop at once, and off it at once. */
+function popPressSnap(sink: SharedValue<number>, pulled: SharedValue<number>, down: boolean): void {
+  'worklet';
+  pulled.value = 0;
+  sink.value = down ? 1 : 0;
+}
+
+/** A press for one sticker. Stable for the component's life. `snap`: no spring (theme kit press 'snap'). */
+export function usePopPress(snap = false): PopPress {
   const sink = useSharedValue(0);
   const pulled = useSharedValue(0);
-  return React.useMemo(
-    () => ({
+  return React.useMemo((): PopPress => {
+    if (snap) {
+      return {
+        sink,
+        pulled,
+        pressIn: () => {
+          notePopGrowSource(null);
+          runOnUI(popPressSnap)(sink, pulled, true);
+        },
+        pressOut: () => runOnUI(popPressSnap)(sink, pulled, false),
+        letGo: () => runOnUI(popPressSnap)(sink, pulled, false),
+      };
+    }
+    return {
       sink,
       pulled,
       pressIn: () => {
@@ -137,9 +156,8 @@ export function usePopPress(): PopPress {
       },
       pressOut: () => runOnUI(popPressUp)(sink, pulled),
       letGo: () => runOnUI(popPressLetGo)(sink, pulled),
-    }),
-    [sink, pulled]
-  );
+    };
+  }, [sink, pulled, snap]);
 }
 
 /**
@@ -279,6 +297,8 @@ export interface PopPressableProps extends Omit<PressableProps, 'children'> {
   immediate?: boolean;
   /** A press owned elsewhere (a gesture also drives it). Its own by default. */
   press?: PopPress;
+  /** The face's fill while sunk, for a sticker whose fill dims under the finger (Marker's main button). */
+  pressedFill?: string;
 }
 
 /**
@@ -288,10 +308,12 @@ export interface PopPressableProps extends Omit<PressableProps, 'children'> {
  * or not its style has a shadow just now (a disabled sticker has none), so
  * gaining or losing one never remounts it.
  */
-export const PopPressable = React.forwardRef<View, PopPressableProps>(function PopPressable({ immediate, press, ...props }, ref) {
+export const PopPressable = React.forwardRef<View, PopPressableProps>(function PopPressable({ immediate, press, pressedFill, ...props }, ref) {
   const material = useThemeMaterial();
-  if (!material.pop || typeof props.style === 'function') return <Pressable ref={ref} {...props} />;
-  return <StickerPressable ref={ref} immediate={immediate} press={press} {...props} />;
+  // Only a theme whose kit press is 'sink' (Pop) sinks every sticker; the rest press as Hearth does.
+  // Marker's 'snap' reaches only the parts that ask for it (Button, through StickerPressable).
+  if (material.kit.press !== 'sink' || typeof props.style === 'function') return <Pressable ref={ref} {...props} />;
+  return <StickerPressable ref={ref} immediate={immediate} press={press} pressedFill={pressedFill} {...props} />;
 });
 
 /** A cheap fingerprint of a style prop, so an equal style does not split again. */
@@ -300,11 +322,17 @@ function styleKey(style: unknown): string {
   return `${kept.length}:${JSON.stringify(flat)}`;
 }
 
-const StickerPressable = React.forwardRef<View, PopPressableProps>(function StickerPressable(
-  { style, immediate, press: given, onPressIn, onPressOut, onTouchCancel, children, ...props },
+/**
+ * The sinking Pressable itself, with no theme gate: a part that has decided it
+ * sinks (Button under Pop or Marker) uses it directly. Under a kit press of
+ * 'snap' it sinks at once, with no spring and no press delay.
+ */
+export const StickerPressable = React.forwardRef<View, PopPressableProps>(function StickerPressable(
+  { style, immediate, press: given, pressedFill, onPressIn, onPressOut, onTouchCancel, children, ...props },
   ref
 ) {
-  const own = usePopPress();
+  const snap = useThemeMaterial().kit.press === 'snap';
+  const own = usePopPress(snap);
   const press = given ?? own;
   const key = styleKey(style);
   const split = React.useMemo(() => {
@@ -324,11 +352,20 @@ const StickerPressable = React.forwardRef<View, PopPressableProps>(function Stic
   const reach = split ? -split.parts.outline : 0;
   const cover = React.useMemo(() => ({ left: reach, top: reach, right: reach, bottom: reach }), [reach]);
   const underStyle = useUnderStyle(press.sink);
+  const restFill = split ? (split.parts.face.backgroundColor as string | undefined) : undefined;
+  const sink = press.sink;
+  const faceFill = useAnimatedStyle(
+    () => (pressedFill && restFill ? { backgroundColor: sink.value > 0.5 ? pressedFill : restFill } : {}),
+    [pressedFill, restFill, sink]
+  );
+  // A see-through pressed face would show the drop behind it (a dark strip along its foot): the drop goes while sunk.
+  const dropGone = useAnimatedStyle(() => (pressedFill ? { opacity: sink.value > 0.5 ? 0 : 1 } : {}), [pressedFill, sink]);
   const under = React.useMemo(() => ({ left: reach + dx, top: reach + dy, right: reach - dx, bottom: reach - dy }), [reach, dx, dy]);
   return (
     <AnimatedPressable
       ref={ref}
-      unstable_pressDelay={immediate ? 0 : REST_MS}
+      // Marker's snap presses at the touch, as its buttons always did.
+      unstable_pressDelay={immediate || snap ? 0 : REST_MS}
       onPressIn={(e: GestureResponderEvent) => {
         if (split) press.pressIn();
         onPressIn?.(e);
@@ -347,9 +384,9 @@ const StickerPressable = React.forwardRef<View, PopPressableProps>(function Stic
       {split ? (
         <>
           {/* The drop stays where it is while the box slides onto it. */}
-          <Animated.View pointerEvents="none" style={[LAYER, cover, split.parts.corners as ViewStyle, { boxShadow: hardShadow(split.drop) }, stay]} />
+          <Animated.View pointerEvents="none" style={[LAYER, cover, split.parts.corners as ViewStyle, { boxShadow: hardShadow(split.drop) }, stay, dropGone]} />
           <Animated.View pointerEvents="none" style={[LAYER, under, split.parts.corners as ViewStyle, { backgroundColor: split.drop.color }, underStyle]} />
-          <View pointerEvents="none" style={[LAYER, cover, split.parts.face as ViewStyle]} />
+          <Animated.View pointerEvents="none" style={[LAYER, cover, split.parts.face as ViewStyle, faceFill]} />
         </>
       ) : null}
       {children}

@@ -27,10 +27,11 @@ export interface ThemeKit {
   sticker: 'hard' | 'soft' | 'plain';
   /**
    * What a press does. 'sink' = Pop: the sticker sinks onto its drop
-   * (POP_PRESS). 'lean' = Graphite: the card scales down and leans toward
+   * (POP_PRESS). 'snap' = Marker sketch: the same sink, at once with no
+   * spring, as its buttons always pressed. 'lean' = Graphite: the card scales down and leans toward
    * the finger (GRAPHITE_MOTION.press). 'plain' = the Hearth press.
    */
-  press: 'sink' | 'lean' | 'plain';
+  press: 'sink' | 'snap' | 'lean' | 'plain';
   /**
    * The section colour. 'page' = the glow at the top of a page (Hearth).
    * 'edge' = Graphite's edge light on each card. 'none' = no glow.
@@ -108,6 +109,8 @@ export interface ThemeKit {
 const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp', page: 'shift', hold: 'menu', swipe: 'plain' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
+/** Marker sketch: no glow; its stickers sink onto their drop through the shared press, at once (no spring). */
+const MARKER: ThemeKit = { ...NO_GLOW, press: 'snap' };
 const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp', page: 'sweep', hold: 'lift', swipe: 'peel' };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
@@ -130,7 +133,8 @@ const GRAPHITE: ThemeKit = {
 export function themeKit(themeId: ThemeId): ThemeKit {
   if (isPopTheme(themeId)) return POP;
   if (isGraphiteTheme(themeId)) return GRAPHITE;
-  if (isStillTheme(themeId) || isSketchTheme(themeId)) return NO_GLOW;
+  if (isSketchTheme(themeId)) return MARKER;
+  if (isStillTheme(themeId)) return NO_GLOW;
   return HEARTH;
 }
 

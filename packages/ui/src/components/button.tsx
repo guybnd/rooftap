@@ -4,10 +4,10 @@
 // button-group context) are dropped rather than blindly ported — re-expressed
 // below as plain size/variant-driven className switches instead.
 import * as React from 'react';
-import { Pressable, Text, type GestureResponderEvent, type PressableProps } from 'react-native';
+import { Pressable, Text, type PressableProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
-import { PopPressable, type PopPressableProps } from '../primitives/pop-press';
+import { PopPressable, StickerPressable, type PopPressableProps } from '../primitives/pop-press';
 import { POP_FACE, POP_ON_BLOCK_FILL, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
 import { POP_DAY_INK, PopOnBlock } from '../theme/pop-ink';
 import { Text as UiText } from './text';
@@ -98,13 +98,13 @@ function Button({
   ...props
 }: ButtonProps) {
   // Marker sketch (Hearth 10.4): primary and quiet buttons get an ink
-  // outline and a hard drop that collapses while pressed.
+  // outline and a hard drop.
   const material = useThemeMaterial();
-  const [pressed, setPressed] = React.useState(false);
   const sketchKind = !material.sketch ? null : variant === 'default' ? 'primary' : variant === 'outline' || variant === 'secondary' ? 'quiet' : null;
-  // Pop (Hearth 8.2): a sticker button sinks onto its drop and springs back
-  // (PopPressable moves it on the UI thread, so a press never re-renders it).
-  const popSinks = material.pop && !!sketchKind;
+  // Pop and Marker (Hearth 8.2, theme kit press 'sink' or 'snap'): a sticker
+  // button sinks onto its drop (PopPressable moves it on the UI thread, so a
+  // press never re-renders it). Pop springs; Marker snaps, as it always did.
+  const popSinks = (material.kit.press === 'sink' || material.kit.press === 'snap') && !!sketchKind;
   const page = usePopPage();
   // Pop (Hearth 10.5): stickers. The main button is filled with the page's
   // accent and lettered in ink; quiet ones wear the page's button tint.
@@ -144,9 +144,9 @@ function Button({
         borderWidth: SKETCH_LINE,
         borderColor: material.ink,
         ...SKETCH_PILL_CORNERS,
-        ...(sketchKind === 'quiet' ? { backgroundColor: material.sketchSurface } : null),
-        boxShadow: pressed ? 'none' : sketchKind === 'primary' ? popDropShadow([0, 4], material.ink) : popDropShadow('m', material.ink),
-        transform: pressed ? (sketchKind === 'primary' ? [{ translateY: 4 }] : [{ translateX: 3 }, { translateY: 4 }]) : [],
+        // The fill goes in the style, not only the class: the shared press paints it on its face layer.
+        backgroundColor: sketchKind === 'quiet' ? material.sketchSurface : material.sketchPrimary,
+        boxShadow: sketchKind === 'primary' ? popDropShadow([0, 4], material.ink) : popDropShadow('m', material.ink),
       }
     : null;
   // M2 44px floor: `xs`/`icon-xs` are 24dp visual and `sm`/`icon-sm` are 36dp
@@ -155,33 +155,24 @@ function Button({
   // growing the visual footprint further.
   const compactHitSlop =
     size === 'xs' || size === 'icon-xs' ? 10 : size === 'sm' || size === 'icon-sm' ? 4 : undefined;
-  // Marker sketch keeps its pressed state in React; Pop does not need one.
-  const tracksPress = !!sketchKind && !popSinks;
   const rootProps = {
     className: cn(buttonVariants({ variant, size }), className),
     accessibilityRole: 'button' as const,
     hitSlop: hitSlop ?? compactHitSlop,
     style: sketchStyle && typeof style !== 'function' ? [sketchStyle, style] : style,
-    onPressIn: tracksPress
-      ? (e: GestureResponderEvent) => {
-          setPressed(true);
-          onPressIn?.(e);
-        }
-      : onPressIn,
-    onPressOut: tracksPress
-      ? (e: GestureResponderEvent) => {
-          setPressed(false);
-          onPressOut?.(e);
-        }
-      : onPressOut,
+    onPressIn,
+    onPressOut,
     ...props,
   };
-  // Under Pop a sticker button sinks onto its drop (Hearth 8.2). The children
+  // Under Pop and Marker a sticker button sinks onto its drop (Hearth 8.2). The children
   // stay inline here, behind their `typeof` checks, so the raw text scan can
   // see that a bare string is wrapped in Text.
-  const Root: React.ComponentType<PopPressableProps> = popSinks ? PopPressable : Pressable;
+  // Marker's main button dims to 80% under the finger, as its `active:bg-primary/80` class did before the press was shared.
+  // The press hides the drop behind a sunk face with a pressedFill, so only the ground shows through, as on main.
+  const pressedFill = material.kit.press === 'snap' && sketchKind === 'primary' ? material.sketchPrimary.replace('rgb(', 'rgba(').replace(')', ', 0.8)') : undefined;
+  const Root: React.ComponentType<PopPressableProps> = !popSinks || typeof style === 'function' ? Pressable : material.kit.press === 'snap' ? StickerPressable : PopPressable;
   return (
-    <Root {...rootProps}>
+    <Root {...rootProps} {...(pressedFill && Root === StickerPressable ? { pressedFill } : null)}>
       {/* Vapor: every lit sticker is lettered in ink, so a label passed as
           its own Text (not a bare string) gets ink too. */}
       <PopOnBlock on={!!popLit} ink={night ? 'night' : 'day'}>
