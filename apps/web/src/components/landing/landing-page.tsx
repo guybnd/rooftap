@@ -5,6 +5,7 @@ import { sectionHue } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { AndroidBeta, ANDROID_BETA_ID } from "./android-beta";
 import { HeroDoodles, RooftapIcon } from "./brand";
+import { MarginDoodles } from "./doodles";
 import { SectionTile } from "./cards";
 import { APK_URL, COMPARE, HERO_FACTS, HERO_TILES, HOUSEHOLD_FAQ, WEB_APP_URL } from "./content";
 import { HeroPhone } from "./hero-phone";
@@ -146,7 +147,8 @@ export function LandingPage({
         </div>
       </section>
 
-      <section id="fits" className={styles.section} aria-labelledby="fits-title">
+      <section id="fits" className={cn(styles.section, styles.doodled)} aria-labelledby="fits-title">
+        <MarginDoodles seed={0} />
         <div className={styles.wrap}>
           <SectionHead
             id="fits"
@@ -160,12 +162,16 @@ export function LandingPage({
         </div>
       </section>
 
+      {/* Doodles run down every section's margins (seed = place on the page,
+          so sides alternate); the run itself is covered by its sticky stage,
+          which carries its own pair. */}
       {/* The use cases, start to end (Guy's picks, Dec 5 and Dec 10). Every
           tile's own story is on the Tiles page, linked under the table. */}
       <div id="stories">
-        <StoryPlayer stories={CHAIN_STORIES} eager />
+        <StoryPlayer stories={CHAIN_STORIES} eager doodles />
       </div>
-      <section id="compare" className={cn(styles.section, styles.compareSection)} data-tint="home" aria-labelledby="compare-title">
+      <section id="compare" className={cn(styles.section, styles.compareSection, styles.doodled)} data-tint="home" aria-labelledby="compare-title">
+        <MarginDoodles seed={2} />
         <div className={styles.wrap}>
           <SectionHead id="compare" title="One app, not twelve">
             <p className={styles.compareTilesLink}>
@@ -200,7 +206,8 @@ export function LandingPage({
         </div>
       </section>
 
-      <section id="price" className={styles.section} data-tint="tasks" aria-labelledby="price-title">
+      <section id="price" className={cn(styles.section, styles.doodled)} data-tint="tasks" aria-labelledby="price-title">
+        <MarginDoodles seed={3} />
         <div className={styles.wrap}>
           <SectionHead
             id="price"
@@ -215,7 +222,8 @@ export function LandingPage({
         </div>
       </section>
 
-      <section id="faq" className={styles.section} data-tint="groceries" aria-labelledby="faq-title">
+      <section id="faq" className={cn(styles.section, styles.doodled)} data-tint="groceries" aria-labelledby="faq-title">
+        <MarginDoodles seed={4} />
         <div className={styles.wrap}>
           <SectionHead id="faq" title="Questions" />
           <Faq items={HOUSEHOLD_FAQ} />
@@ -224,7 +232,7 @@ export function LandingPage({
 
       {/* Temporary, until the Play release (android-beta.tsx). Last, so the
           page colours of the sections above stay the same. */}
-      <AndroidBeta tint="costs" />
+      <AndroidBeta tint="costs" doodles={5} />
     </LandingShell>
   );
 }

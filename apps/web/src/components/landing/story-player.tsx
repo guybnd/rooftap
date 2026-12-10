@@ -5,6 +5,7 @@ import { sectionHue } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { SectionTile } from "./cards";
 import styles from "./landing.module.css";
+import { StageDoodles } from "./doodles";
 import { ringAround, SCREEN_ALT, SCREEN_H, SCREEN_W, screenSrc, type MarkRect, type ScreenId } from "./screens";
 import { clamp, cssColorToHex, lerp, type Pointer } from "./scenes/shared";
 import type { Rect as PxRect, StreamsScene } from "./scenes/streams";
@@ -383,7 +384,7 @@ const STAGE_LIGHT = false;
  * draws the light behind: the hue, the motes, and the streams from one phone
  * to the other. Without WebGL the screens, captions and timelines still play.
  */
-export function StoryPlayer({ stories, eager = false }: { stories: readonly Story[]; eager?: boolean }) {
+export function StoryPlayer({ stories, eager = false, doodles = false }: { stories: readonly Story[]; eager?: boolean; doodles?: boolean }) {
   const flat = useMemo<Flat[]>(() => stories.flatMap((story, storyIndex) => story.steps.map((step) => ({ story, storyIndex, step }))), [stories]);
   /** One screen of scroll per story. */
   const n = stories.length;
@@ -649,6 +650,8 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
         <span key={st.id} id={storyAnchor(st)} className={styles.storyAnchor} style={{ top: `${((i + 0.5) / n) * (n * 100 + RUN_TAIL - 100)}svh` }} />
       ))}
       <div ref={stageRef} className={cn(styles.stage, gl && styles.stageGl)} data-hue={sectionHue(story.room)} data-tint={story.tint} role="group" aria-label={story.label}>
+        {/* The front page's doodles: a pair that stays with the stage. */}
+        {doodles && <StageDoodles />}
         {/* A chip per module, the current one lit; a tap scrolls to it. Under it, the module's steps. */}
         <div className={styles.stageTop}>
           <div ref={railRef} className={styles.rail}>

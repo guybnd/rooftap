@@ -2804,6 +2804,87 @@ button.liveHint:focus-visible {
   pointer-events: none;
 }
 
+/* Doodles down the whole page (Guy's pick B, Dec 10): a section's side
+   margins and the story stage. Sizes and places are the mock's. */
+.doodled {
+  position: relative;
+  isolation: isolate;
+}
+.marginDoodles,
+.stageDoodles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* hidden first for browsers without clip (Safari before 16). */
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+  --dd-w: 210px;
+  --dd-h: 250px;
+  --dd-edge: 10px;
+  --dd-top: 70px;
+  --dd-stage: 90px;
+  --dd-fade: 1;
+}
+@media (max-width: 700px) {
+  .marginDoodles,
+  .stageDoodles {
+    --dd-w: 120px;
+    --dd-h: 140px;
+    --dd-edge: -50px;
+    --dd-top: 20px;
+    --dd-stage: 60px;
+    --dd-fade: 0.7;
+  }
+}
+.doodle {
+  position: absolute;
+  width: var(--dd-w);
+  height: var(--dd-h);
+  overflow: visible;
+  /* --doodles: the look's doodle strength, a token from HOUP-799 (PR 902); 1 until then. */
+  opacity: calc(var(--dd-fade) * var(--doodles, 1));
+}
+.doodle[data-side="left"] {
+  left: var(--dd-edge);
+}
+.doodle[data-side="right"] {
+  right: var(--dd-edge);
+}
+.marginDoodles .doodle {
+  top: calc(var(--k, 0) * 650px + var(--dd-top));
+}
+.stageDoodles .doodle[data-side="left"] {
+  top: var(--dd-stage);
+}
+.stageDoodles .doodle[data-side="right"] {
+  bottom: var(--dd-stage);
+}
+/* Drawn in like a marker when it scrolls into view. */
+.doodle path,
+.doodle circle {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.doodle > g > :nth-child(2) {
+  transition-delay: 120ms;
+}
+.doodle > g > :nth-child(3) {
+  transition-delay: 240ms;
+}
+.doodle[data-wait] path,
+.doodle[data-wait] circle {
+  stroke-dashoffset: 600;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .doodle path,
+  .doodle circle {
+    transition: none;
+  }
+}
+
 /* Five tiles and a count, still (Guy's pick, Dec 10: no rolling row). */
 .heroChipsShort {
   max-width: none;

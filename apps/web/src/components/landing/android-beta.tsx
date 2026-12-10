@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { LEGAL_CONTACT_EMAIL } from "./legal-page";
 import { SectionHead } from "./shell";
 import styles from "./landing.module.css";
+import { MarginDoodles } from "./doodles";
 
 // TEMPORARY: the Android closed test on Google Play. Link people straight to
 // it with #android-beta on the front page. To remove it after the public
@@ -33,14 +34,15 @@ const STEPS = [
 ] as const;
 
 /** The front page's section on how to join the Android beta. */
-export function AndroidBeta({ tint }: { tint?: string } = {}) {
+export function AndroidBeta({ tint, doodles }: { tint?: string; doodles?: number } = {}) {
   return (
     <section
       id={ANDROID_BETA_ID}
-      className={styles.section}
+      className={cn(styles.section, doodles !== undefined && styles.doodled)}
       data-tint={tint}
       aria-labelledby={`${ANDROID_BETA_ID}-title`}
     >
+      {doodles !== undefined && <MarginDoodles seed={doodles} />}
       <div className={styles.wrap}>
         <SectionHead
           id={ANDROID_BETA_ID}
