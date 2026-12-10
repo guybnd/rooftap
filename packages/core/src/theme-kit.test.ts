@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_IDS } from './theme-colors';
-import { GRAPHITE_DONE, GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_GROUP, GRAPHITE_SHADOWS } from './graphite-theme';
+import { GRAPHITE_DONE, GRAPHITE_MOTION, GRAPHITE_PAGE, GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_GROUP, GRAPHITE_SHADOWS } from './graphite-theme';
 import { POP_DROPS } from './pop-sticker';
 import { SOFT_DROPS, softDropCssVars, softDropShadow, themeKit } from './theme-kit';
 
@@ -20,6 +20,7 @@ describe('themeKit', () => {
       head: 'number',
       groups: 'cards',
       done: 'flare',
+      page: 'rise',
     });
   });
 
@@ -71,5 +72,13 @@ describe('kit fills', () => {
     expect(GRAPHITE_FILLS.face).toBe('linear-gradient(180deg, #26262B, #1D1D21)');
     expect(GRAPHITE_FILLS.ground).toBe('linear-gradient(180deg, #111114 0px, #08080A 340px)');
     for (const id of THEME_IDS) if (id !== 'graphite') expect(themeKit(id)).toMatchObject({ face: null, ground: null, type: 'theme' });
+  });
+
+  it('sweeps the page under Pop, rises it under Graphite and shifts it elsewhere, with the mock page B values', () => {
+    for (const id of THEME_IDS) expect(themeKit(id).page).toBe(id === 'graphite' ? 'rise' : id.startsWith('pop-') ? 'sweep' : 'shift');
+    expect(GRAPHITE_PAGE).toMatchObject({ outMs: 120, outEase: [0.16, 1, 0.3, 1], fadeGain: 1.2 });
+    // Page B arrives on the theme's own arrive (moves.js `M.arrive`): Graphite A1 wears Obsidian's motion.
+    expect(GRAPHITE_PAGE.arrive).toBe(GRAPHITE_MOTION.arrive);
+    expect(GRAPHITE_MOTION.arrive).toEqual({ staggerMs: 55, y: 34, scale: 0.94, spring: { response: 0.62, damping: 0.74 } });
   });
 });

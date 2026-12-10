@@ -11,7 +11,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus, Star } from 'lucide-react-native';
 import Animated from 'react-native-reanimated';
-import { BottomSheet, Button, HoldFillOverlay, ListGroup, ListItem, ListItemTitle, Text, haptics, useHoldFill, usePopOut, usePopKeywordGlyph, usePopPage, usePopInk, useThemeMaterial, usePopGhostSticker, cn } from '@homeup/ui';
+import { ArriveView, BottomSheet, Button, HoldFillOverlay, ListGroup, ListItem, ListItemTitle, Text, haptics, useHoldFill, usePopOut, usePopKeywordGlyph, usePopPage, usePopInk, useThemeMaterial, usePopGhostSticker, cn } from '@homeup/ui';
 import {
   RE_ADD_CHIP_CAP,
   GROCERY_DISMISS_ACTIONS,
@@ -77,7 +77,8 @@ export function ReAddSuggestions({
     ]);
 
   return (
-    <View className="gap-2">
+    // One part of Graphite's page rise (theme kit page 'rise'); a plain View elsewhere.
+    <ArriveView only="rise" className="gap-2">
       {variant === 'group' ? (
         <View className="min-h-9 flex-row items-center gap-1.5 px-1">
           <Text className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-foreground">Might be running low</Text>
@@ -187,7 +188,7 @@ export function ReAddSuggestions({
           </>
         )}
       </BottomSheet>
-    </View>
+    </ArriveView>
   );
 }
 

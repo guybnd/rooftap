@@ -38,6 +38,7 @@ export function reanimatedStub() {
     default: animated,
     ...animated,
     useSharedValue,
+    makeMutable: <T,>(value: T) => ({ value }),
     useDerivedValue: (fn: () => unknown) => ({ value: fn() }),
     useAnimatedStyle: (fn: () => object) => {
       try {

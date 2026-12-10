@@ -24,4 +24,12 @@ describe("kitCss", () => {
     expect(css).not.toContain("[data-theme=");
     expect(css).toContain(".edge-light{display:none}");
   });
+
+  it("fades the page out over 120 ms on a Graphite tab change and holds the new one for its rise", () => {
+    const css = kitCss(["graphite"]);
+    expect(css).toContain(`html[data-theme="graphite"][data-nav-transition^="shift-"]::view-transition-old(route-content){animation:kit-page-out 120ms cubic-bezier(0.16,1,0.3,1) both}`);
+    expect(css).toContain(`html[data-theme="graphite"][data-nav-transition^="shift-"]::view-transition-new(route-content){animation:kit-page-hold 120ms linear both}`);
+    expect(css).toContain(`html[data-theme="graphite"][data-nav-transition^="shift-"]::view-transition-group(route-content){animation-duration:120ms}`);
+    expect(kitCss(THEME_IDS.filter((id) => id !== "graphite"))).not.toContain("kit-page-out");
+  });
 });

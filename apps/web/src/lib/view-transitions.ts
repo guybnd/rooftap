@@ -10,7 +10,7 @@
 
 import type { MouseEvent } from "react";
 import type { useRouter } from "next/navigation";
-import { ARRIVE, arriveDelayMs } from "@homeup/core";
+import { ARRIVE, GRAPHITE_PAGE, THEME_IDS, arriveDelayMs, springAt, themeKit, type ThemeId } from "@homeup/core";
 import { prefersStillMotion } from "./still-motion";
 
 export type NavTransitionType = "crossfade" | "shift-forward" | "shift-back" | "descend" | "back" | "portal";
@@ -142,8 +142,44 @@ function arriveBlocks(root: HTMLElement): HTMLElement[] {
     .slice(0, ARRIVE_MAX_BLOCKS);
 }
 
+/** The theme on the page, when it is one of ours. */
+function pageTheme(): ThemeId | null {
+  const id = document.documentElement.dataset.theme;
+  return id && (THEME_IDS as readonly string[]).includes(id) ? (id as ThemeId) : null;
+}
+
+/**
+ * Graphite's rise (theme kit page 'rise', mock moves.js page B, the phone's
+ * ArriveView clock mode 3), as keyframes: on the arrive spring each block
+ * rises `y` px into place from `scale`, its opacity 1.2 times the spring's
+ * progress, so the curve is sampled rather than eased.
+ */
+function riseKeyframes(): Keyframe[] {
+  const A = GRAPHITE_PAGE.arrive;
+  const steps = 30;
+  const frames: Keyframe[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const v = i === steps ? 1 : springAt(A.spring, (GRAPHITE_PAGE.settleMs / 1000) * (i / steps));
+    frames.push({
+      offset: i / steps,
+      opacity: Math.min(1, v * GRAPHITE_PAGE.fadeGain),
+      translate: `0 ${((1 - v) * A.y).toFixed(2)}px`,
+      scale: String(A.scale + (1 - A.scale) * v),
+    });
+  }
+  return frames;
+}
+
 function revealCascade(region: HTMLElement): void {
   if (prefersStillMotion() || typeof region.animate !== "function") return;
+  const theme = pageTheme();
+  if (theme && themeKit(theme).page === "rise") {
+    const frames = riseKeyframes();
+    arriveBlocks(region).forEach((el, i) => {
+      el.animate(frames, { duration: GRAPHITE_PAGE.settleMs, delay: i * GRAPHITE_PAGE.arrive.staggerMs, easing: "linear", fill: "backwards" });
+    });
+    return;
+  }
   arriveBlocks(region).forEach((el, i) => {
     el.animate(
       [

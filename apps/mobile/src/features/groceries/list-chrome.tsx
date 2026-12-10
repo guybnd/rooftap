@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { ArrowUpDown, MoreHorizontal, Plus, Receipt, RotateCcw, Search, WalletCards } from 'lucide-react-native';
-import { AddButton, Text, type ActionMenuAnchor, Button, Card, cn, HeroLede, Input, SectionSearchBar, SegmentedControl } from '@homeup/ui';
+import { AddButton, ArriveView, Text, type ActionMenuAnchor, Button, Card, cn, HeroLede, Input, SectionSearchBar, SegmentedControl } from '@homeup/ui';
 import { CUSTOM_AISLE_COLOR_KEYS, getAisleColor, type GroceryShowFilter, formatMoney, MOTION_DURATIONS_MS, type GrocerySortMode, type SuggestReAddItem, type GroceryDismissAction } from '@homeup/core';
 import { ReAddSuggestions } from '@/features/groceries/re-add-suggestions';
 import { SwipeHintCard } from '@/features/groceries/swipe-hint-card';
@@ -205,7 +205,8 @@ export function GroceriesListBar({
   onShowChange: (show: GroceryShowFilter) => void;
 }) {
   return (
-    <View className="flex-row items-center justify-between gap-2 pt-1">
+    // One part of Graphite's page rise (theme kit page 'rise'); a plain View elsewhere.
+    <ArriveView only="rise" className="flex-row items-center justify-between gap-2 pt-1">
       <SegmentedControl
         accessibilityLabel="Show"
         fitContent
@@ -228,7 +229,7 @@ export function GroceriesListBar({
         value={sortMode}
         onChange={onSortModeChange}
       />
-    </View>
+    </ArriveView>
   );
 }
 

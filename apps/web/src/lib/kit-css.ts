@@ -2,7 +2,7 @@
 // per theme whose kit has them, so a new theme's raised faces, lit ground and
 // type need no CSS of their own. The phone draws the same values through
 // ui Card (`face`), ui KitGround (`ground`) and theme-vars (`type`).
-import { GRAPHITE_COLORS, GRAPHITE_DONE, GRAPHITE_GLOW, GRAPHITE_GROUP, GRAPHITE_HEAD, GRAPHITE_MOTION, groundLightCss, springCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
+import { GRAPHITE_COLORS, GRAPHITE_DONE, GRAPHITE_GLOW, GRAPHITE_GROUP, GRAPHITE_HEAD, GRAPHITE_MOTION, GRAPHITE_PAGE, groundLightCss, springCss, THEME_IDS, themeKit, type ThemeId } from "@homeup/core";
 import { POP_CARD } from "./pop-css";
 
 /** Headings and the big number: the theme's face, or Geist 600 under a 'sans' kit. */
@@ -72,6 +72,9 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
     // spring while its opacity rises and falls in a straight line, the check pops from .3, the words fade to .55
     // and the row sinks over 300 ms, and the strike draws in 260 ms.
     if (kit.done === "flare") rules.push(...doneFlareRules(theme));
+    // A tab change as a rise (mock moves.js page B; view-transitions.ts revealCascade): the page you leave fades
+    // out over 120 ms, the new one is held empty until then and its blocks rise in. Its edge lights mount with the page and ignite.
+    if (kit.page === "rise") rules.push(...pageRiseRules(theme));
     // A face with no photo under soft stickers: the person's colour, dark initial (mock .ini).
     if (kit.sticker === "soft") {
       const a = GRAPHITE_HEAD.avatar;
@@ -86,6 +89,20 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
 }
 
 const QUAD_OUT = "cubic-bezier(.25,.46,.45,.94)";
+
+function pageRiseRules(theme: string): string[] {
+  const P = GRAPHITE_PAGE;
+  const shift = `html${theme}[data-nav-transition^="shift-"]`;
+  return [
+    `${shift}::view-transition-old(route-content){animation:kit-page-out ${P.outMs}ms cubic-bezier(${P.outEase.join(",")}) both}`,
+    // The new page is held empty while the old one fades; it keeps a 120 ms clock so the tab pebble (navShiftElapsedMs) follows it.
+    `${shift}::view-transition-new(route-content){animation:kit-page-hold ${P.outMs}ms linear both}`,
+    // The transition ends with the fade, so the rise starts at 120 ms, not after the default 250 ms group move.
+    `${shift}::view-transition-group(route-content){animation-duration:${P.outMs}ms}`,
+    `@keyframes kit-page-out{from{opacity:1}to{opacity:0}}`,
+    `@keyframes kit-page-hold{from{opacity:1}to{opacity:1}}`,
+  ];
+}
 
 function doneFlareRules(theme: string): string[] {
   const D = GRAPHITE_DONE;

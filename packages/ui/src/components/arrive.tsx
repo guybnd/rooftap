@@ -7,13 +7,15 @@
 // the UI thread only. Web twin: apps/web/src/lib/view-transitions.ts.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import Animated, { Easing, interpolate, runOnJS, runOnUI, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
-import { ARRIVE, POP_ARRIVE, POP_HOP, POP_HOP_MS, POP_TABS, arriveDelayMs, springAt, springPhysics } from '@homeup/core';
+import Animated, { Easing, interpolate, makeMutable, runOnJS, runOnUI, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { ARRIVE, GRAPHITE_PAGE, POP_ARRIVE, POP_HOP, POP_HOP_MS, POP_TABS, arriveDelayMs, springAt, springPhysics } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 interface ArriveState {
   until: number;
   count: { n: number };
+  /** The turn each group of blocks took (the slices of one card share one), and when its first block mounted. */
+  groups?: Map<string, { turn: number; at: number }>;
 }
 
 const ArriveContext = React.createContext<ArriveState | null>(null);
@@ -40,14 +42,32 @@ export function ArriveScope({ counter, fromFirst, children }: { counter?: Arrive
   return <ArriveContext.Provider value={state}>{children}</ArriveContext.Provider>;
 }
 
-/** This block's place in its page's cascade, or -1 when it doesn't arrive. Fixed for the block's life. */
-function useArriveSlot(): number {
+/**
+ * How long after a group's first block another block of it still joins its turn. It draws from the group's
+ * one rise (GroupRise), so it is in step however late it mounts; past this the card is long at rest.
+ */
+const GROUP_JOIN_MS = 2500;
+
+/**
+ * This block's place in its page's cascade, or -1 when it doesn't arrive. Fixed for the block's life.
+ * Blocks of one `group` share the first one's place; a block that is `off` takes none.
+ */
+function useArriveSlot(group: string | undefined, off: boolean): number {
   const state = React.useContext(ArriveContext);
   const [slot] = React.useState(() => {
-    if (!state) return -1;
+    if (!state || off) return -1;
     // The first block of a scope that waits for it opens the window.
     if (state.until === 0) state.until = Date.now() + ARRIVE.windowMs;
-    return Date.now() < state.until ? state.count.n++ : -1;
+    // A slice of a card that already took its turn joins it, also after the window: a list mounts a card's lower rows
+    // after its head (on a slow first visit, seconds after). It draws from the card's one rise, so it stays in step.
+    const had = group == null ? undefined : state.groups?.get(group);
+    if (had != null) return Date.now() - had.at < GROUP_JOIN_MS ? had.turn : -1;
+    if (Date.now() >= state.until) return -1;
+    if (group == null) return state.count.n++;
+    const groups = (state.groups ??= new Map());
+    const turn = state.count.n++;
+    groups.set(group, { turn, at: Date.now() });
+    return turn;
   });
   return slot;
 }
@@ -87,6 +107,8 @@ const POP_ARRIVE_SPRING = springPhysics(POP_ARRIVE.spring);
 export interface SweepBlock {
   /** The block's own number: the page's clock names it by this. */
   id: number;
+  /** Blocks of one group (the slices of one card) take one turn together. */
+  group?: string;
   /** Where the block is in the window, or null when it has no box. */
   measure: (then: (box: { x: number; y: number; width: number; height: number } | null) => void) => void;
   /** Hops once on its foot, `waitMs` from now (All clear: every sticker hops). */
@@ -97,7 +119,7 @@ export interface SweepBlock {
 
 /**
  * One page's sweep, told once for all its stickers: which way (`mode` 0 at
- * rest, 1 leaving, 2 landing), the finger's side (`dir`), the time since it
+ * rest, 1 leaving, 2 landing, 3 rising into place under the kit's 'rise'), the finger's side (`dir`), the time since it
  * began in ms (`t`, under 0 while a landing waits) and each sticker's turn
  * by its id (`orders`). Every sticker works out its own place from these on
  * the UI thread, so a tab change sends a handful of values across, not a
@@ -111,6 +133,11 @@ export interface PopSweepClock {
 }
 
 export interface PopSweep {
+  /**
+   * How the page's blocks come on. 'sweep' (Pop, the default): they land from the tap's side and,
+   * on the app's opening, from above. 'rise' (Graphite, GRAPHITE_PAGE): they rise into place one by one.
+   */
+  kind?: 'sweep' | 'rise';
   add: (block: SweepBlock) => () => void;
   /** For a block that mounts while its page is landing: which way, and how long until the landing starts. Null otherwise. */
   landing: () => { dir: 1 | -1; waitMs: number } | null;
@@ -138,16 +165,86 @@ const HOP_Y = [...POP_HOP.y];
 const HOP_SX = [...POP_HOP.scaleX];
 const HOP_SY = [...POP_HOP.scaleY];
 const SWEEP_IN = springPhysics(POP_TABS.in);
+// Graphite's rise (theme kit page 'rise', mock moves.js page B): every block comes on this way, on a
+// tab change and on the app's opening alike, as the mock's arrive() and HK.tab both run M.arrive.
+const RISE = GRAPHITE_PAGE.arrive;
+const RISE_SPRING = springPhysics(RISE.spring);
+/** How a block comes on from above (the opening) or from below (a rise): where from, and its turn's step. */
+const POP_FROM = { fromPx: POP_ARRIVE.fromPx, fromScale: POP_ARRIVE.fromScale, firstMs: POP_ARRIVE.firstMs, stepMs: POP_ARRIVE.stepMs };
+const RISE_FROM = { fromPx: RISE.y, fromScale: RISE.scale, firstMs: 0, stepMs: RISE.staggerMs };
+/**
+ * One rise for every block of a group (the slices of a group card): the first slice to set its rise going
+ * drives `drop`, and every slice draws from it, so a card whose lower slices mount later never tears.
+ */
+interface GroupRise {
+  /** Its own number, so a spring that ends late reaches this rise and no later one. */
+  id: number;
+  drop: SharedValue<number>;
+  started: boolean;
+  done: boolean;
+  /** The slices waiting to hear the rise is over (their `rested`). */
+  rest: Set<() => void>;
+  users: number;
+}
+// Per page (a page drawn again gets its own), and by number for the spring's end.
+const groupRises = new WeakMap<PopSweep, Map<string, GroupRise>>();
+const risesById = new Map<number, GroupRise>();
+let nextRiseId = 1;
+
+function groupRiseDone(id: number) {
+  const g = risesById.get(id);
+  if (!g) return;
+  g.done = true;
+  g.rest.forEach((tell) => tell());
+  g.rest.clear();
+}
+
+/** The group's shared rise, kept while any of its blocks is mounted. Null for a block with no group. */
+function useGroupRise(sweep: PopSweep, key: string | undefined): GroupRise | null {
+  // Fixed for the block's life, with the rise: a recycled list cell that shows another card keeps its first card's rise.
+  const [mine] = React.useState(() => {
+    if (key == null) return null;
+    let page = groupRises.get(sweep);
+    if (!page) groupRises.set(sweep, (page = new Map()));
+    let found = page.get(key);
+    if (!found) {
+      found = { id: nextRiseId++, drop: makeMutable(1), started: false, done: false, rest: new Set(), users: 0 };
+      page.set(key, found);
+      risesById.set(found.id, found);
+    }
+    return { g: found, key, page };
+  });
+  React.useEffect(() => {
+    if (!mine) return;
+    const { g, key: k, page } = mine;
+    g.users++;
+    if (!page.has(k)) page.set(k, g);
+    risesById.set(g.id, g);
+    return () => {
+      if (--g.users > 0) return;
+      if (page.get(k) === g) page.delete(k);
+      risesById.delete(g.id);
+    };
+  }, [mine]);
+  return mine?.g ?? null;
+}
+
 /** A block at rest, as React draws it (see `rested` in SweepingView). */
 const RESTED = { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scaleX: 1 }, { scaleY: 1 }] };
 
-function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { sweep: PopSweep; slot: number }) {
+function SweepingView({ sweep, slot, group, style, onLayout, ...props }: ViewProps & { sweep: PopSweep; slot: number; group?: string }) {
   const ref = React.useRef<View>(null);
+  // Read when the page asks for turns: a recycled list cell can change cards without remounting.
+  const groupNow = React.useRef(group);
+  groupNow.current = group;
   const id = React.useRef(0);
   if (!id.current) id.current = nextBlockId++;
   const mine = id.current;
   const own = React.useRef(0);
   const { mode, dir, t, orders } = sweep.clock;
+  // Fixed for the block's life: a theme change remounts the page.
+  const rise = sweep.kind === 'rise';
+  const from = rise ? RISE_FROM : POP_FROM;
   // How it comes on, decided as it is first drawn, so its very first frame is already off its
   // place and clear: a block that waited for an effect showed at rest for one frame.
   const [born] = React.useState(() => {
@@ -156,13 +253,13 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     const order = sweep.opening?.() ?? -1;
     return order >= 0 ? { land: null, order } : null;
   });
-  const x = useSharedValue(born?.land ? born.land.dir * POP_TABS.inPx : 0);
-  const tilt = useSharedValue(born?.land ? born.land.dir * POP_TABS.inTiltDeg : 0);
+  const x = useSharedValue(born?.land && !rise ? born.land.dir * POP_TABS.inPx : 0);
+  const tilt = useSharedValue(born?.land && !rise ? born.land.dir * POP_TABS.inTiltDeg : 0);
   const fade = useSharedValue(born ? 0 : 1);
   const hop = useSharedValue(0);
   const tall = useSharedValue(0);
-  // 1 while the sticker is still above its place on a first arrival, 0 at rest.
-  const drop = useSharedValue(born && !born.land ? 1 : 0);
+  // 1 while the sticker is still off its place on a first arrival (above it; below it under a rise), 0 at rest.
+  const drop = useSharedValue(born && (!born.land || rise) ? 1 : 0);
   // The block's height as React last heard it, read on the JS thread. Not `tall.value`: a shared
   // value written from JS is set on the UI thread later, so read back at once it can still say 0.
   // When the layout came before the effect below, the landing then never started and the block
@@ -172,6 +269,19 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
   // out before the native view is put on the screen: the UI thread's last frame is then lost, and the view
   // kept the clear first frame React drew it with (blank areas on Home, every value saying "shown").
   const [rested, setRested] = React.useState(!born);
+  // Under a rise, a group card's slices share one rise (GroupRise); a block on its own has its own `drop`.
+  const groupKey = rise && born && group != null ? group : undefined;
+  const shared = useGroupRise(sweep, groupKey);
+  const sharedDrop = shared?.drop ?? null;
+  /** Joins the group's rise: the first slice sets it going (true), the rest only wait for it to end. */
+  const joinGroup = (): boolean => {
+    if (!shared || groupKey == null) return false;
+    if (shared.done) setRested(true);
+    else shared.rest.add(() => setRested(true));
+    const lead = !shared.started;
+    shared.started = true;
+    return lead;
+  };
   const started = React.useRef(false);
   // A landing from above that waits for the sticker to be on the screen: its turn, or -1.
   const waits = React.useRef(-1);
@@ -187,20 +297,42 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     if (late > ARRIVE_LATE_MS) {
       fade.value = 1;
       drop.value = 0;
+      if (shared && sharedDrop) {
+        // The card's rise is over before it began: every slice of it is just there.
+        shared.started = true;
+        sharedDrop.value = 0;
+        groupRiseDone(shared.id);
+      }
       setRested(true);
       return;
     }
-    const wait = Math.max(0, POP_ARRIVE.firstMs + order * POP_ARRIVE.stepMs - late);
+    const wait = Math.max(0, from.firstMs + order * from.stepMs - late);
+    const grouped = !!shared;
+    const lead = joinGroup();
+    const riseId = shared?.id ?? 0;
+    const gDrop = sharedDrop;
     // Set going two frames into the UI thread's own run: while the phone is still putting a big page
     // on the screen it draws no frames, and a landing started on the clock had run by the first one.
     runOnUI(() => {
       'worklet';
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          fade.value = withDelay(wait, withTiming(1, { duration: POP_ARRIVE.fadeMs, easing: Easing.linear }));
+          // A rise fades with its own spring (the style below), so only the drop moves.
+          fade.value = rise ? 1 : withDelay(wait, withTiming(1, { duration: POP_ARRIVE.fadeMs, easing: Easing.linear }));
+          if (grouped) {
+            if (lead && gDrop) {
+              gDrop.value = withDelay(
+                wait,
+                withSpring(0, RISE_SPRING, (done) => {
+                  if (done) runOnJS(groupRiseDone)(riseId);
+                })
+              );
+            }
+            return;
+          }
           drop.value = withDelay(
             wait,
-            withSpring(0, POP_ARRIVE_SPRING, (done) => {
+            withSpring(0, rise ? RISE_SPRING : POP_ARRIVE_SPRING, (done) => {
               if (done) runOnJS(setRested)(true);
             })
           );
@@ -211,7 +343,31 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
   React.useEffect(() => {
     // A block that mounts while its page lands missed the page's clock: it lands on its own.
     const land = (order: number, dir: 1 | -1, waitMs: number) => {
-      const wait = waitMs + order * POP_TABS.inStepMs;
+      const wait = waitMs + order * (rise ? RISE.staggerMs : POP_TABS.inStepMs);
+      if (rise) {
+        fade.value = 1;
+        if (shared) {
+          // A card's slices rise as one: the first sets the card's rise going, the later ones draw from it.
+          if (joinGroup() && sharedDrop) {
+            const riseId = shared.id;
+            sharedDrop.value = withDelay(
+              wait,
+              withSpring(0, RISE_SPRING, (done) => {
+                if (done) runOnJS(groupRiseDone)(riseId);
+              })
+            );
+          }
+          return;
+        }
+        drop.value = 1;
+        drop.value = withDelay(
+          wait,
+          withSpring(0, RISE_SPRING, (done) => {
+            if (done) runOnJS(setRested)(true);
+          })
+        );
+        return;
+      }
       fade.value = 0;
       x.value = dir * POP_TABS.inPx;
       tilt.value = dir * POP_TABS.inTiltDeg;
@@ -232,7 +388,7 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     if (now) {
       land(order, now.dir, now.waitMs);
       // It lands on its own: the page's clock leaves it out until it has.
-      own.current = Date.now() + now.waitMs + order * POP_TABS.inStepMs + POP_SWEEP_SETTLE_MS;
+      own.current = Date.now() + now.waitMs + order * (rise ? RISE.staggerMs : POP_TABS.inStepMs) + (rise ? GRAPHITE_PAGE.settleMs : POP_SWEEP_SETTLE_MS);
     }
     else if (first ? !!born : slot >= 0) {
       // The page arrives with no tab tap behind it (the app opens on it): its stickers land from above.
@@ -245,6 +401,9 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     }
     return sweep.add({
       id: mine,
+      get group() {
+        return groupNow.current;
+      },
       measure: (then) => {
         const view = ref.current;
         if (!view || Date.now() < own.current) return then(null);
@@ -261,6 +420,7 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
         tilt.value = 0;
         fade.value = 1;
         drop.value = 0;
+        if (sharedDrop) sharedDrop.value = 0;
       },
     });
     // The shared values are stable.
@@ -271,6 +431,9 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     let sx = 0;
     let st = 0;
     let sf = 1;
+    // A rise from the clock: below its place and smaller, 0 at rest.
+    let sy = 0;
+    let sk = 1;
     const how = mode.value;
     const order = how ? orders.value[mine] : undefined;
     if (order !== undefined) {
@@ -281,6 +444,18 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
         sx = -side * POP_TABS.outPx * e;
         st = -side * POP_TABS.outTiltDeg * e;
         sf = 1 - e;
+      } else if (how === 3) {
+        const at = t.value - order * RISE.staggerMs;
+        if (at < 0) {
+          sy = RISE.y;
+          sk = RISE.scale;
+          sf = 0;
+        } else if (at < GRAPHITE_PAGE.settleMs) {
+          const v = springAt(RISE.spring, at / 1000);
+          sy = (1 - v) * RISE.y;
+          sk = RISE.scale + (1 - RISE.scale) * v;
+          sf = Math.min(1, v * GRAPHITE_PAGE.fadeGain);
+        }
       } else {
         const at = t.value - order * POP_TABS.inStepMs;
         if (at < 0) {
@@ -297,10 +472,13 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
     }
     const tx = x.value + sx;
     // A hop turns on the sticker's foot: scaling about the middle, that is half the lost height further down.
-    const ty = interpolate(hop.value, HOP_AT, HOP_Y) + ((1 - interpolate(hop.value, HOP_AT, HOP_SY)) * tall.value) / 2 + drop.value * POP_ARRIVE.fromPx;
+    const dv = sharedDrop ? sharedDrop.value : drop.value;
+    const ty = interpolate(hop.value, HOP_AT, HOP_Y) + ((1 - interpolate(hop.value, HOP_AT, HOP_SY)) * tall.value) / 2 + dv * from.fromPx + sy;
     const r = tilt.value + st;
-    const kx = interpolate(hop.value, HOP_AT, HOP_SX) * (1 + (POP_ARRIVE.fromScale - 1) * drop.value);
-    const ky = interpolate(hop.value, HOP_AT, HOP_SY) * (1 + (POP_ARRIVE.fromScale - 1) * drop.value);
+    const kx = interpolate(hop.value, HOP_AT, HOP_SX) * (1 + (from.fromScale - 1) * dv) * sk;
+    const ky = interpolate(hop.value, HOP_AT, HOP_SY) * (1 + (from.fromScale - 1) * dv) * sk;
+    // A rise's opacity follows its own spring (the mock's clamp(v * 1.2)); a sweep's has its own fade.
+    const rf = rise ? Math.min(1, Math.max(0, (1 - dv) * GRAPHITE_PAGE.fadeGain)) : 1;
     // Every sticker of the page reads the page's clock, so this runs for all of them on every frame of a
     // sweep, the ones at rest too. Reanimated compares the style it gets with the last one key by key,
     // and a new transform array is never the same, so every sticker's props were sent each frame (34 a
@@ -312,7 +490,7 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
       kept = { k, a: [{ translateX: tx }, { translateY: ty }, { rotate: `${r}deg` }, { scaleX: kx }, { scaleY: ky }] };
       cache[mine] = kept;
     }
-    return { opacity: fade.value * sf, transform: kept.a as any };
+    return { opacity: fade.value * sf * rf, transform: kept.a as any };
   });
   return (
     <Animated.View
@@ -330,14 +508,29 @@ function SweepingView({ sweep, slot, style, onLayout, ...props }: ViewProps & { 
   );
 }
 
+export interface ArriveViewProps extends ViewProps {
+  /** 'rise': a block only where the theme kit's page move is 'rise' (Graphite); a plain View elsewhere. */
+  only?: 'rise';
+  /**
+   * Blocks that are one piece on screen (the slices of a group card) share
+   * a group: they take one turn together, so the piece moves as one.
+   */
+  group?: string;
+}
+
 /**
  * A drop-in `View` for a block's root (Card, ListGroup, HeroLede): it
  * cascades in when its page is arriving and is a plain View otherwise. On a
  * page that sweeps (Pop) it is one of the page's stickers instead.
  */
-export function ArriveView({ children, ...props }: ViewProps) {
-  const slot = useArriveSlot();
+export function ArriveView({ children, only, group, ...props }: ArriveViewProps) {
+  // A part that takes part only in Graphite's rise is a plain View under every other kit, so Pop's sweep and the Hearth cascade stay as they were.
+  const page = useThemeMaterial().kit.page;
   const sweep = React.useContext(PopSweepContext);
+  // Off also under Graphite when the rise is not running (Plain animation speed, still motion): no cascade instead.
+  const off = only === 'rise' && (page !== 'rise' || !sweep);
+  const slot = useArriveSlot(group, off);
+  if (off) return <View {...props}>{children}</View>;
   // Blocks inside this one arrive with it.
   const inner = (
     <ArriveContext.Provider value={null}>
@@ -346,7 +539,7 @@ export function ArriveView({ children, ...props }: ViewProps) {
   );
   if (sweep) {
     return (
-      <SweepingView sweep={sweep} slot={slot} {...props}>
+      <SweepingView sweep={sweep} slot={slot} group={group} {...props}>
         {inner}
       </SweepingView>
     );

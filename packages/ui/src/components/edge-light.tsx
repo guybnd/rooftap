@@ -8,7 +8,7 @@
 // its opacity moves, so it costs no layout.
 import * as React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { GRAPHITE_GLOW, edgeLineCss, hueSwatch, sectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
@@ -32,7 +32,32 @@ export interface EdgeLightProps {
    * slices join into one light. Only the top slice draws the lit line.
    */
   top?: number;
+  /**
+   * The card's one light, 0 to 1, for a card drawn in slices: the card
+   * ignites it (igniteLight) and every slice reads it, so the card lights as
+   * one. Default: this layer lights on its own.
+   */
+  level?: SharedValue<number>;
 }
+
+/** How far below a card's top its light reaches. */
+export const EDGE_LIGHT_REACH = E.y + E.ry * E.stop;
+
+const ignition = () => withDelay(GRAPHITE_GLOW.igniteMs, withTiming(1, { duration: GRAPHITE_GLOW.fadeMs, easing: FADE }));
+
+/** Lights a card's shared `level` from dark. */
+export function igniteLight(level: SharedValue<number>) {
+  level.value = 0;
+  level.value = ignition();
+}
+
+/**
+ * The page's light, 0 to 1, given by a page that rises in on a tab change
+ * (the theme kit's page 'rise'): it goes dark as the page lands and ignites
+ * again (GRAPHITE_GLOW.igniteMs, fadeMs), as the mock's `light(to)` does.
+ * Every edge light on the page wears it on top of its own.
+ */
+export const PageLightContext = React.createContext<SharedValue<number> | null>(null);
 
 /** Whether this theme lights its cards' edges. */
 export function useEdgeLight(): boolean {
@@ -48,23 +73,28 @@ export function useEdgeHue(sectionId: string): string {
 export function EdgeLight(props: EdgeLightProps) {
   if (!useEdgeLight()) return null;
   // A slice below the light's reach draws nothing.
-  if ((props.top ?? 0) >= E.y + E.ry * E.stop) return null;
+  if ((props.top ?? 0) >= EDGE_LIGHT_REACH) return null;
   return <EdgeLightLayer {...props} />;
 }
 
 let nextId = 0;
 
-function EdgeLightLayer({ sectionId, className, breathe, top = 0 }: EdgeLightProps) {
+function EdgeLightLayer({ sectionId, className, breathe, top = 0, level }: EdgeLightProps) {
   const hue = useEdgeHue(sectionId);
   const still = useStillMotion();
   const [id] = React.useState(() => `edge-light-${nextId++}`);
-  const opacity = useSharedValue(still ? 1 : 0);
+  const own = useSharedValue(still ? 1 : 0);
+  const opacity = level ?? own;
+  const page = React.useContext(PageLightContext);
   React.useEffect(() => {
+    // The card lights it.
+    if (level) return;
     if (still) {
       opacity.value = 1;
       return;
     }
-    const lit = withDelay(GRAPHITE_GLOW.igniteMs, withTiming(1, { duration: GRAPHITE_GLOW.fadeMs, easing: FADE }));
+    opacity.value = 0;
+    const lit = ignition();
     if (!breathe) {
       opacity.value = lit;
     } else {
@@ -78,8 +108,8 @@ function EdgeLightLayer({ sectionId, className, breathe, top = 0 }: EdgeLightPro
       );
     }
     return () => cancelAnimation(opacity);
-  }, [still, breathe, opacity]);
-  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  }, [still, breathe, opacity, level]);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value * (page ? page.value : 1) }));
   const line = React.useMemo(
     () => ({ position: 'absolute' as const, left: L.left, right: `${L.rightPct * 100}%` as const, top: 0, height: 1, opacity: L.opacity, experimental_backgroundImage: edgeLineCss(hue) }),
     [hue]

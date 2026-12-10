@@ -13,7 +13,7 @@
 // find the screen already mounted.
 import * as React from 'react';
 import { Animated } from 'react-native';
-import { MOTION_DURATIONS_MS, useNavShiftMs } from '@homeup/core';
+import { MOTION_DURATIONS_MS, useNavShiftMs, useNavSpeed } from '@homeup/core';
 import { ArriveScope, useStillMotion, useThemeMaterial } from '@homeup/ui';
 
 // Set once the app's first section root has mounted.
@@ -30,9 +30,13 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   const shiftMs = useNavShiftMs();
   const reduceMotion = useStillMotion();
   // Still motion (or a still theme) switches with no slide to wait behind.
-  const pop = useThemeMaterial().pop;
-  // The page the app opens on: under Pop it arrives too (its stickers land), though it has no slide to wait behind.
-  const [opens] = React.useState(() => !launched && pop && !reduceMotion);
+  // A page move of the theme's own (theme kit `page`: Pop's sweep, Graphite's rise).
+  const page = useThemeMaterial().kit.page;
+  const navSpeed = useNavSpeed();
+  // Graphite's rise follows the Plain animation choice, as its tab change does (Pop's opening keeps its old rule).
+  const moves = page === 'sweep' || (page === 'rise' && navSpeed !== 'plain');
+  // The page the app opens on: under Pop it arrives too (its stickers land; Graphite's parts rise), though it has no slide to wait behind.
+  const [opens] = React.useState(() => !launched && moves && !reduceMotion);
   const [ready, setReady] = React.useState(() => {
     if (launched) return reduceMotion;
     launched = true;
@@ -53,7 +57,9 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
 
   // Whether this mount arrives (a first visit that waited for its slide),
   // fixed when the screen mounts.
-  const [arrives] = React.useState(() => !ready || opens);
+  // Not on Graphite with the Plain animation choice: most of its parts take turns only in the rise, so the
+  // few older blocks (the Hero number) cascaded in alone after the rest. The page fades in whole instead.
+  const [arrives] = React.useState(() => (page === 'rise' && !moves ? false : !ready || opens));
 
   React.useEffect(() => {
     if (!ready) return;

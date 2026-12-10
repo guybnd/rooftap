@@ -117,10 +117,10 @@ const TabsNavigator = React.memo(function TabsNavigator({ screens }: { screens: 
   // pebble and the glow so all three move as one.
   const shiftMs = useNavShiftMs();
   const shift = Math.round(width * TAB_SHIFT_FRACTION);
-  // Pop sweeps the page itself, unless the animation setting says Plain.
+  // Pop sweeps the page itself and Graphite rises it (theme kit `page`), unless the animation setting says Plain.
   const material = useThemeMaterial();
   const navSpeed = useNavSpeed();
-  const sweeps = material.pop && !reduceMotion && navSpeed !== 'plain';
+  const sweeps = material.kit.page !== 'shift' && !reduceMotion && navSpeed !== 'plain';
 
   const screenOptions = React.useMemo<React.ComponentProps<typeof Tabs>['screenOptions']>(
     () => ({
@@ -141,8 +141,8 @@ const TabsNavigator = React.memo(function TabsNavigator({ screens }: { screens: 
         animation: 'timing',
         config: { duration: shiftMs, easing: NAV_EASE },
       },
-      // Under Pop with the sweep on, the page's own move is the sweep
-      // (PopPageSweep): the navigator holds both scenes still while it runs.
+      // Under Pop with the sweep on (Graphite: the rise), the page's own move
+      // is the sweep (PopPageSweep): the navigator holds both scenes still while it runs.
       sceneStyleInterpolator: sweeps
         ? () => ({ sceneStyle: { opacity: 1 } })
         : ({ current }) => ({

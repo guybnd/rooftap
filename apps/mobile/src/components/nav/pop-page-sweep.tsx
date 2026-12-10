@@ -8,11 +8,18 @@
 // with the animation settings", so Settings > Appearance > Animation speed
 // has a Plain choice that leaves the page to shift the way it always has.
 // The bar's own marker move is not part of this (pop-tab-sweep.tsx).
+//
+// Graphite (theme kit page 'rise', round 3 pick "page B", core
+// GRAPHITE_PAGE) runs the same clock another way: the page you leave fades
+// out whole over 120 ms, then the page you land on builds itself up, each
+// block on screen rising into place 55 ms after the one above it (ui
+// ArriveView, clock mode 3), and its edge lights go dark and ignite again
+// (ui PageLightContext). The Plain animation choice turns it off the same way.
 import * as React from 'react';
 import { Dimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { ARRIVE, POP_CLEAR_HIT, POP_TABS, springPhysics, useNavSpeed } from '@homeup/core';
-import { POP_SWEEP_SETTLE_MS, PopSweepContext, useStillMotion, useThemeMaterial, type PopSweep, type SweepBlock } from '@homeup/ui';
+import { ARRIVE, GRAPHITE_GLOW, GRAPHITE_PAGE, POP_CLEAR_HIT, POP_TABS, springPhysics, useNavSpeed } from '@homeup/core';
+import { POP_SWEEP_SETTLE_MS, PageLightContext, PopSweepContext, useStillMotion, useThemeMaterial, type PopSweep, type SweepBlock } from '@homeup/ui';
 
 /**
  * Which way the last tap went: 1 for a tab to the right of the one you were
@@ -109,11 +116,18 @@ function onScreen(blocks: Set<SweepBlock>, then: (shown: SweepBlock[]) => void) 
   );
 }
 
+const PAGE_OUT = Easing.bezier(...GRAPHITE_PAGE.outEase);
+const LIGHT_IN = Easing.bezier(...GRAPHITE_GLOW.fadeEase);
+
 export function PopPageSweep({ navigation, children }: { navigation: SceneFocus; children: React.ReactNode }) {
   const material = useThemeMaterial();
   const still = useStillMotion();
   const speed = useNavSpeed();
-  const sweeps = material.pop && !still && speed !== 'plain';
+  const kind = material.kit.page;
+  const rise = kind === 'rise';
+  const sweeps = kind !== 'shift' && !still && speed !== 'plain';
+  // Under a rise: the page's edge lights, dark while it lands, then ignited again.
+  const lit = useSharedValue(1);
   // The page as a whole only steps: there while its stickers leave, gone after, back when the new ones land.
   const shown = useSharedValue(1);
   const blocks = React.useRef(new Set<SweepBlock>()).current;
@@ -127,6 +141,7 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
   const orders = useSharedValue<Record<number, number>>({});
   const page = React.useMemo<PopSweep>(
     () => ({
+      kind: rise ? 'rise' : 'sweep',
       add: (block) => {
         blocks.add(block);
         return () => {
@@ -144,19 +159,31 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
       shownAt: { at: 0 },
       clock: { mode, dir: dirNow, t, orders },
     }),
-    [blocks, mode, dirNow, t, orders]
+    [blocks, mode, dirNow, t, orders, rise]
   );
 
   React.useEffect(() => {
     if (!sweeps) {
       shown.value = 1;
       mode.value = 0;
+      lit.value = 1;
       blocks.forEach((b) => b.rest());
       return;
     }
+    // Each block's turn, top to bottom. Blocks of one group (a group card's slices) share the first one's turn.
     const turns = (list: SweepBlock[]) => {
       const turn: Record<number, number> = {};
-      list.forEach((block, i) => (turn[block.id] = i));
+      const groups = new Map<string, number>();
+      let n = 0;
+      list.forEach((block) => {
+        if (block.group == null) {
+          turn[block.id] = n++;
+          return;
+        }
+        let at = groups.get(block.group);
+        if (at == null) groups.set(block.group, (at = n++));
+        turn[block.id] = at;
+      });
       return turn;
     };
     // Each leave and each land is a turn: an answer that comes back after a later turn began is dropped,
@@ -174,6 +201,13 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
         shown.value = 0;
         mode.value = 0;
         now.say(Date.now());
+        return;
+      }
+      if (rise) {
+        // The page fades out whole; its blocks stay where they are.
+        mode.value = 0;
+        shown.value = withTiming(0, { duration: GRAPHITE_PAGE.outMs, easing: PAGE_OUT });
+        now.say(Date.now() + GRAPHITE_PAGE.outMs);
         return;
       }
       onScreen(blocks, (out) => {
@@ -217,11 +251,18 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
           if (mine !== turn) return;
           const left = Math.max(0, outAt - Date.now());
           showsAt = Date.now() + left;
-          const whole = Math.max(0, inn.length - 1) * POP_TABS.inStepMs + POP_SWEEP_SETTLE_MS;
+          const whole = rise
+            ? Math.max(0, inn.length - 1) * GRAPHITE_PAGE.arrive.staggerMs + GRAPHITE_PAGE.settleMs
+            : Math.max(0, inn.length - 1) * POP_TABS.inStepMs + POP_SWEEP_SETTLE_MS;
           orders.value = turns(inn);
           dirNow.value = dir;
           t.value = -left;
-          mode.value = 2;
+          mode.value = rise ? 3 : 2;
+          if (rise) {
+            // The mock's light(to): dark as the page lands, lit `igniteMs` later.
+            lit.value = 0;
+            lit.value = withDelay(left + GRAPHITE_GLOW.igniteMs, withTiming(1, { duration: GRAPHITE_GLOW.fadeMs, easing: LIGHT_IN }));
+          }
           t.value = withTiming(whole, { duration: whole + left, easing: Easing.linear });
           shown.value = withDelay(left, withTiming(1, { duration: 0 }));
         });
@@ -248,14 +289,15 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
       offBlur();
       pages.delete(mine);
     };
-  }, [navigation, sweeps, shown, blocks, jolt, mode, dirNow, t, orders]);
+  }, [navigation, sweeps, rise, shown, blocks, jolt, mode, dirNow, t, orders, lit]);
 
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: jolt.value }] }));
 
-  if (!material.pop) return <>{children}</>;
-  return (
+  if (kind === 'shift') return <>{children}</>;
+  const body = (
     <PopSweepContext.Provider value={sweeps ? page : null}>
       <Animated.View style={[{ flex: 1 }, style]}>{children}</Animated.View>
     </PopSweepContext.Provider>
   );
+  return rise ? <PageLightContext.Provider value={lit}>{body}</PageLightContext.Provider> : body;
 }

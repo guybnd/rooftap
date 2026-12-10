@@ -79,12 +79,20 @@ export interface ThemeKit {
    * sooner (GRAPHITE_DONE).
    */
   done: 'stamp' | 'flare';
+  /**
+   * A tab change. 'sweep' = Pop: the old page's stickers are swept off and
+   * the new page's land one by one from the tap's side (POP_TABS). 'rise' =
+   * Graphite: the old page fades out, the new page's parts rise into place
+   * one by one and its edge light ignites (GRAPHITE_PAGE). 'shift' = the
+   * navigator's own shift and fade.
+   */
+  page: 'sweep' | 'rise' | 'shift';
 }
 
-const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp' };
+const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp', page: 'shift' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
-const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp' };
+const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp', page: 'sweep' };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
   press: GRAPHITE_VARIANTS.press === 'tilt' ? 'lean' : 'plain',
@@ -97,6 +105,7 @@ const GRAPHITE: ThemeKit = {
   head: GRAPHITE_VARIANTS.hero === 'number' ? 'number' : 'plain',
   groups: 'cards',
   done: 'flare',
+  page: 'rise',
 };
 
 /** The kit a theme wears. */

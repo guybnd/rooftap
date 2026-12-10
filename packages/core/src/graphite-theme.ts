@@ -210,6 +210,25 @@ export const GRAPHITE_GLOW = {
   },
 } as const;
 
+/**
+ * Round 3 pick "page B, rise and fade" (mock moves.js S.page.B): on a tab
+ * change the page you leave fades out over `outMs` on `outEase`. Then the
+ * page you land on builds itself up the way Home does on arrival
+ * (GRAPHITE_MOTION.arrive): each part on screen, `staggerMs` after the one
+ * above it, rises `y` px into place from `scale`, its opacity 1.2 times the
+ * spring's progress. Its edge light goes dark and ignites again
+ * (GRAPHITE_GLOW.igniteMs, fadeMs). A part's spring is followed for
+ * `settleMs`: past that it is at rest.
+ */
+export const GRAPHITE_PAGE = {
+  outMs: 120,
+  outEase: [0.16, 1, 0.3, 1],
+  arrive: GRAPHITE_MOTION.arrive,
+  /** The part's opacity is this times the spring's progress, up to 1. */
+  fadeGain: 1.2,
+  settleMs: 1000,
+} as const;
+
 /** A hex colour (#rrggbb) at an opacity, as #rrggbbaa. */
 export function hexAlpha(hex: string, alpha: number): string {
   const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).padStart(2, '0');

@@ -1557,9 +1557,10 @@ function HomeSectionBody() {
           {shortcuts.length > 0 && (
             <PopShrinkPart part="fade" className="flex-row gap-2">
               {shortcuts.map((tile) => (
-                <View key={tile.key} className="min-w-0 flex-1">
+                // Each tile is one part of Graphite's page rise; a plain View elsewhere.
+                <ArriveView only="rise" key={tile.key} className="min-w-0 flex-1">
                   {tile.node}
-                </View>
+                </ArriveView>
               ))}
             </PopShrinkPart>
           )}

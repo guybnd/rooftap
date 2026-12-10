@@ -6,6 +6,7 @@ import * as React from 'react';
 import { Pressable, View, type TextStyle } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import { Input } from './input';
+import { ArriveView } from './arrive';
 import { cn } from '../lib/cn';
 import { useSketchControl } from '../theme/sketch';
 
@@ -32,7 +33,8 @@ export function SectionSearchBar({
 }: SectionSearchBarProps) {
   const sketch = useSketchControl(false, false) as TextStyle | undefined;
   return (
-    <View className={cn('relative flex-row items-center', className)}>
+    // One part of Graphite's page rise (theme kit page 'rise'); a plain View elsewhere.
+    <ArriveView only="rise" className={cn('relative flex-row items-center', className)}>
       <Search size={14} className="absolute left-3 top-1/2 z-10 -mt-[7px] text-muted-foreground/50" />
       <Input
         value={value}
@@ -60,6 +62,6 @@ export function SectionSearchBar({
           <X size={12} className="text-muted-foreground" />
         </Pressable>
       )}
-    </View>
+    </ArriveView>
   );
 }

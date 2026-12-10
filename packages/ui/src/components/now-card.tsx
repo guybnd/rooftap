@@ -32,6 +32,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
+import { ArriveView } from './arrive';
 import { EdgeLight } from './edge-light';
 import { Text } from './text';
 import { usePopBlockIconInk } from '../theme/pop-ink';
@@ -598,7 +599,8 @@ export function NowCardStrip({ items, className, style }: NowCardPagerProps) {
     />
   );
   return (
-    <View className={cn('gap-2', className)} style={style}>
+    // Graphite's page rise moves the card as one part (theme kit page 'rise'); a plain View elsewhere.
+    <ArriveView only="rise" className={cn('gap-2', className)} style={style}>
       <Animated.View onLayout={onLayout} style={[wrapperStyle, heightStyle]}>
         {width === 0 ? (
           renderCard(items[index], index)
@@ -624,7 +626,7 @@ export function NowCardStrip({ items, className, style }: NowCardPagerProps) {
         )}
       </Animated.View>
       {count > 1 && !pagerPop && controls}
-    </View>
+    </ArriveView>
   );
 }
 

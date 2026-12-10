@@ -6,6 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from './text';
+import { ArriveView } from './arrive';
 import { GRAPHITE_HEAD } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
@@ -74,7 +75,12 @@ export function PeopleRow({ children }: { children: React.ReactNode }) {
   const head = useThemeMaterial().kit.head;
   if (head === 'number') {
     const C = GRAPHITE_HEAD.chip;
-    return <View className="flex-row flex-wrap items-center" style={{ gap: C.rowGap }}>{children}</View>;
+    // The row is one part of Graphite's page rise (theme kit page 'rise').
+    return (
+      <ArriveView only="rise" className="flex-row flex-wrap items-center" style={{ gap: C.rowGap }}>
+        {children}
+      </ArriveView>
+    );
   }
   return <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">{children}</View>;
 }
