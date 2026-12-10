@@ -77,7 +77,7 @@ import {
   setCachedSession,
   startSessionFetch,
 } from '@/features/groceries/session-fetch-freshness';
-import { GroupCardSlice, groupFrameClass, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
+import { GroupCardSlice, ListSlice, groupFrameClass, listCards, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { GroceriesListHeader, GroceriesTripSummary, GroceriesCollapsedBar, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
@@ -1045,6 +1045,18 @@ export default function GroceriesSectionScreen() {
     return () => clearTimeout(timer);
   }, [focusId, flatData]);
 
+  // Each row's card, so a card moves as one in the page's arrive (HOUP-783): in the aisle view an aisle's
+  // head, rows and add row are one card; in One list the rows' places say it. Aisle cards (Graphite) are blocks already.
+  const rowCards = React.useMemo(() => {
+    const out = listCards(flatData.map((r) => ({ id: r.id, pos: r.kind === 'item' || r.kind === 'tier-label' ? r.pos : undefined })));
+    let aisle: string | null = null;
+    for (const r of flatData) {
+      if (r.kind === 'aisle-header') aisle = r.aisleKey;
+      if (aisle != null) out.set(r.id, `aisle:${aisle}`);
+    }
+    return out;
+  }, [flatData]);
+
   const renderItem = React.useCallback<ListRenderItem<GroceryRow>>(
     ({ item: row, index }) => {
       const prev = index > 0 ? flatData[index - 1] : undefined;
@@ -1100,7 +1112,7 @@ export default function GroceriesSectionScreen() {
       }
       if (row.kind === 'aisle-header') {
         return (
-          <View className={cn('flex-row items-center gap-1.5 px-1', spacing)}>
+          <ListSlice card={rowCards.get(row.id) ?? row.id} className={cn('flex-row items-center gap-1.5 px-1', spacing)}>
             <Pressable onPress={() => toggleAisleCollapsed(row.aisleKey)} className="flex-1 flex-row items-center gap-1.5">
               {row.collapsed ? (
                 <ChevronRight size={14} className="text-muted-foreground" />
@@ -1138,7 +1150,7 @@ export default function GroceriesSectionScreen() {
                 <Trash2 size={13} className="text-muted-foreground/70" />
               </Pressable>
             )}
-          </View>
+          </ListSlice>
         );
       }
       if (row.kind === 'tier-label' && row.card) {
@@ -1160,7 +1172,7 @@ export default function GroceriesSectionScreen() {
         // it shares the card with its neighbours, styled per virtual-list.ts's
         // `SectionRow`'s `group-header` typography/tone.
         return (
-          <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing, 'flex-row items-center gap-1.5 px-3 py-2', row.recessed && 'bg-muted')}>
+          <ListSlice card={rowCards.get(row.id) ?? row.id} pos={row.pos} className={cn(spacing, 'flex-row items-center gap-1.5 px-3 py-2', row.recessed && 'bg-muted')}>
             <Text className="cap-inscription text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
               {row.label}
             </Text>
@@ -1169,11 +1181,11 @@ export default function GroceriesSectionScreen() {
                 {row.count}
               </Text>
             )}
-          </View>
+          </ListSlice>
         );
       }
       if (row.kind === 'item') {
-        return (
+        const body = (
           <PopIn active={arrivals.ids.has(row.item.id)} style={row.card ? undefined : popFrame(row.pos)} className={row.card ? spacing : cn(groupFrameClass(row.pos), spacing)}>
             <CardSliceOr card={row.card}>
             <FocusTarget focused={row.item.id === focusId} afterMs={FOCUS_SCROLL_MS}>
@@ -1199,6 +1211,14 @@ export default function GroceriesSectionScreen() {
             </FocusTarget>
             </CardSliceOr>
           </PopIn>
+        );
+        // In an aisle card the card slice is the block; otherwise the row's slice of its card, whose frame PopIn draws (it pops on its own when added).
+        return row.card ? (
+          body
+        ) : (
+          <ListSlice card={rowCards.get(row.id) ?? row.id} pos={row.pos} frame={false}>
+            {body}
+          </ListSlice>
         );
       }
       // quick-add
@@ -1248,7 +1268,7 @@ export default function GroceriesSectionScreen() {
         );
       }
       return (
-        <View className={spacing}>
+        <ListSlice card={rowCards.get(row.id) ?? row.id} className={spacing}>
           <View className="flex-row items-center gap-2 px-1">
             {/* h-11 + explicit lineHeight: the default h-8 Input clipped
                 descenders on native (Android in particular) — mirrors the M2
@@ -1285,11 +1305,12 @@ export default function GroceriesSectionScreen() {
               clearDraft();
             }}
           />
-        </View>
+        </ListSlice>
       );
     },
     [
       flatData,
+      rowCards,
       focusId,
       customAisles,
       libMap,

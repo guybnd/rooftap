@@ -23,7 +23,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react-native';
-import { BottomSheet, LeadingTile, Text, cn, haptics, toast, MeterTrack, CardBox } from '@homeup/ui';
+import { ArriveView, BottomSheet, LeadingTile, Text, cn, haptics, toast, MeterTrack, CardBox } from '@homeup/ui';
 import {
   COST_INSIGHT_GROUPS,
   formatMoney,
@@ -101,7 +101,7 @@ export function CostInsightsCard(props: CostInsightsCardProps) {
   };
 
   return (
-    <View className={props.bare ? undefined : 'gap-2'}>
+    <ArriveView className={props.bare ? undefined : 'gap-2'}>
       {props.bare ? null : <Text className={cn(LABEL, 'px-1')}>Worth a look</Text>}
       <View className={props.bare ? undefined : CARD}>
         {insights.slice(0, SHOWN).map((i, n) => (
@@ -152,7 +152,7 @@ export function CostInsightsCard(props: CostInsightsCardProps) {
           })}
         </View>
       </BottomSheet>
-    </View>
+    </ArriveView>
   );
 }
 

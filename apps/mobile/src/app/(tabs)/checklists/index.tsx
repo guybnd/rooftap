@@ -26,11 +26,10 @@ import {
   EmptyState,
   HeroLede,
   ScreenBackground,
-  cn,
+  ListSlice,
   flattenGroups,
-  groupFrameClass,
-  usePopGroupFrame,
   rowSpacingClassName,
+  useListCards,
   type SectionRow,
 } from '@homeup/ui';
 import {
@@ -53,7 +52,6 @@ import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 
 export default function ChecklistsSectionScreen() {
-  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, loading: cacheLoading } = useDataCache();
@@ -106,6 +104,8 @@ export default function ChecklistsSectionScreen() {
       ),
     [active, completed]
   );
+  // Each row's card, so a card moves as one in the page's arrive (HOUP-783).
+  const cards = useListCards(flatData);
 
   // "Start again": clone a completed list into a fresh unchecked run, archive
   // the source, re-link a dashboard to-do if it had one, and open the new run.
@@ -171,21 +171,21 @@ export default function ChecklistsSectionScreen() {
     const spacing = rowSpacingClassName(prev, row);
     if (row.kind === 'group-header') {
       return (
-        <Text className={cn('cap-inscription px-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground', spacing)}>
-          {row.label}
-        </Text>
+        <ListSlice card={cards.get(row.id) ?? row.id} className={spacing}>
+          <Text className="cap-inscription px-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">{row.label}</Text>
+        </ListSlice>
       );
     }
     const list = row.item;
     return (
-      <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
+      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
         <ChecklistRow
           list={list}
           items={itemsByList.get(list.id) ?? []}
           onPress={() => router.push(`/checklists/${list.id}` as Href)}
           onStartAgain={list.completed_at ? () => startAgain(list) : undefined}
         />
-      </View>
+      </ListSlice>
     );
   };
 

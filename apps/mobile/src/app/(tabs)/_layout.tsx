@@ -36,7 +36,9 @@ const Scene = React.memo(
     return (
       <SectionProvider sectionId={getSectionByPath(`/${route.name}`).id}>
         <DeferredScene navigation={navigation}>
-          <PopPageSweep navigation={navigation}>{children}</PopPageSweep>
+          <PopPageSweep navigation={navigation} routeKey={route.key}>
+            {children}
+          </PopPageSweep>
         </DeferredScene>
       </SectionProvider>
     );

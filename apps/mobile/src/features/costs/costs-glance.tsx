@@ -8,7 +8,7 @@
 // always turns the page. Web twin: apps/web/src/app/costs/costs-glance.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
-import { CardBox, PopOnBlock, PopPressable, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { ArriveView, CardBox, PopOnBlock, PopPressable, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import {
   VAPOR,
   vaporFill,
@@ -148,10 +148,11 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
   if (!pages.length) return null;
   if (pages.length === 1) {
     return (
-      <View className="gap-2">
+      // Label and card are one block, so the label moves with its card in the page's arrive (HOUP-783).
+      <ArriveView className="gap-2">
         <Text className={cn(LABEL, bare ? 'px-4' : 'px-1')}>{pages[0].label}</Text>
         <GlanceBox bare={bare}>{pages[0].node}</GlanceBox>
-      </View>
+      </ArriveView>
     );
   }
 
@@ -173,7 +174,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
   };
 
   return (
-    <View className="gap-2">
+    <ArriveView className="gap-2">
       {/* Pop: the page tabs are the joined pick-one switch, so they read as
           something to press, with the picked one clear (Guy, Dec 5). */}
       {tabsPop ? (
@@ -248,7 +249,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
           )
         )}
       </View>
-    </View>
+    </ArriveView>
   );
 }
 

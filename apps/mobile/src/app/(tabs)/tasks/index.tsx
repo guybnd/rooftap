@@ -129,7 +129,7 @@ import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
 import { wasJustAdded } from '@homeup/core';
-import { DropIn, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, type SectionRow, type SectionTone } from '@homeup/ui';
+import { ArriveView, DropIn, ListSlice, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, useListCards, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
@@ -242,7 +242,8 @@ function TasksListHeader({
           under the section's glow; the actions sit on the label row above
           it. HOUP-173: no extra px-1 inset — aligns to the same edge as the
           section headers and card below. */}
-      <View className="flex-row items-center justify-between">
+      {/* The page's chrome rows are blocks too, so they move with the page's arrive (HOUP-783). */}
+      <ArriveView className="flex-row items-center justify-between">
         <Text className="text-micro-label uppercase text-muted-foreground">Tasks</Text>
         <View className="flex-row items-center gap-2">
           {hasTasks && (
@@ -272,7 +273,7 @@ function TasksListHeader({
             <Text className="text-sm font-medium text-primary-foreground">Add</Text>
           </Button>
         </View>
-      </View>
+      </ArriveView>
       <HeroLede
         value={openCount}
         label="open"
@@ -338,7 +339,7 @@ function TasksListHeader({
           HOUP-173: both controls use `fitContent` so they size to their
           own labels instead of each stretching to a full-width row — all
           three controls now share one line before content. */}
-      <View className="flex-row items-center gap-2">
+      <ArriveView className="flex-row items-center gap-2">
         <SegmentedControl
           options={WHO_OPTIONS}
           value={whoFilter}
@@ -368,10 +369,14 @@ function TasksListHeader({
             Completed
           </Text>
         </Pressable>
-      </View>
+      </ArriveView>
 
       {/* Quick-add: the one-line add (task-quick-add.tsx), also on Home's day headings. */}
-      {groupId && <TaskQuickAdd groupId={groupId} onAdd={onQuickAdd} />}
+      {groupId && (
+        <ArriveView>
+          <TaskQuickAdd groupId={groupId} onAdd={onQuickAdd} />
+        </ArriveView>
+      )}
     </View>
   );
 }
@@ -737,6 +742,9 @@ export default function TasksSectionScreen() {
     ];
   }, [groupBy, visibleTasks, newTaskIds, effectiveShowDone, effectiveShowLater, currentUserId, groupMembers, memberProfiles, justAdded, buckets, upcoming, later, pendingIds]);
 
+  // Each row's card, so a card's rows (and its label) move as one in the page's arrive (HOUP-783).
+  const cards = useListCards(flatData);
+
   // Deep-link focus (/tasks?focus=<id>): scroll the focused row into view once
   // it's mounted. Index-based (FlashListRef.scrollToIndex) replaces the old
   // measure()+scrollTo() worklet — `viewPosition: 0, viewOffset: -24` reproduces
@@ -760,33 +768,37 @@ export default function TasksSectionScreen() {
       if (item.kind === 'group-header' && item.id === LATER_HEADER_ID) {
         const Chevron = effectiveShowLater ? ChevronDown : ChevronRight;
         return (
-          <Pressable
-            onPress={() => setShowLater(!effectiveShowLater)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: effectiveShowLater }}
-            accessibilityLabel={effectiveShowLater ? 'Hide later tasks' : 'Show later tasks'}
-            hitSlop={8}
-            className={cn('flex-row items-center gap-1 self-start', spacing)}
-          >
-            <Chevron size={12} className="text-muted-foreground" />
-            <Text className={cn('cap-inscription text-[10.5px] font-medium uppercase tracking-[0.1em]', TONE_CLASS.muted)}>
-              {item.label}
-              {typeof item.count === 'number' && <Text className="text-muted-foreground"> ({item.count})</Text>}
-            </Text>
-          </Pressable>
+          <ListSlice card={cards.get(item.id) ?? item.id} className={cn('self-start', spacing)}>
+            <Pressable
+              onPress={() => setShowLater(!effectiveShowLater)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: effectiveShowLater }}
+              accessibilityLabel={effectiveShowLater ? 'Hide later tasks' : 'Show later tasks'}
+              hitSlop={8}
+              className="flex-row items-center gap-1"
+            >
+              <Chevron size={12} className="text-muted-foreground" />
+              <Text className={cn('cap-inscription text-[10.5px] font-medium uppercase tracking-[0.1em]', TONE_CLASS.muted)}>
+                {item.label}
+                {typeof item.count === 'number' && <Text className="text-muted-foreground"> ({item.count})</Text>}
+              </Text>
+            </Pressable>
+          </ListSlice>
         );
       }
       if (item.kind === 'group-header') {
         return (
-          <View className={spacing}>
+          <ListSlice card={cards.get(item.id) ?? item.id} className={spacing}>
             <GroupLabel count={typeof item.count === 'number' ? item.count : null} textClassName={TONE_CLASS[item.tone]}>
               {item.label}
             </GroupLabel>
-          </View>
+          </ListSlice>
         );
       }
       const task = item.item;
       return (
+        // The row's own drop in moves its frame, so the slice around it draws none.
+        <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
         <DropIn id={task.id} when={newTaskIds.includes(task.id) || wasJustAdded(task.id)} style={popFrame(item.pos)} className={cn(groupFrameClass(item.pos), spacing)}>
           <TaskRowFrame task={task} pos={item.pos} memberIds={memberIds}>
           <TaskRow
@@ -812,6 +824,7 @@ export default function TasksSectionScreen() {
           />
         </TaskRowFrame>
         </DropIn>
+        </ListSlice>
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -827,6 +840,7 @@ export default function TasksSectionScreen() {
       checklistItemsMap,
       taskCommentCounts.counts,
       taskCommentCounts.refresh,
+      cards,
     ]
   );
 

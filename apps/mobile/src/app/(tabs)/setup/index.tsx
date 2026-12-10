@@ -62,7 +62,7 @@ import { SetupItemSheet } from '@/features/setup/setup-item-sheet';
 import { QuickAddRow } from '@/features/setup/quick-add-row';
 import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { BulkActionsSheet } from '@/features/setup/bulk-actions-sheet';
-import { groupFrameClass, usePopGroupFrame, type RowPos } from '@homeup/ui';
+import { ListSlice, type RowPos } from '@homeup/ui';
 import { SetupListHeader, SetupBudgetFooter, money } from '@/features/setup/list-header';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 
@@ -87,7 +87,6 @@ function setupRowSpacing(prev: SetupRow | undefined, current: SetupRow): string 
 }
 
 export default function SetupSectionScreen() {
-  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const { group, currentUserId, memberProfiles, groupMembers, loading: cacheLoading } = useDataCache();
   const supabase = getCurrentSupabaseClient();
@@ -303,11 +302,13 @@ export default function SetupSectionScreen() {
       const spacing = setupRowSpacing(prev, row);
       if (row.kind === 'room-header') {
         return (
+          // A room's head, rows and add row move as one card in the page's arrive (HOUP-783).
+          <ListSlice card={row.room} className={spacing}>
           <Pressable
             onPress={() => toggleRoomCollapsed(row.room)}
             accessibilityRole="button"
             accessibilityState={{ expanded: !row.collapsed }}
-            className={cn('min-h-11 flex-row items-center gap-1.5 px-1', spacing)}
+            className="min-h-11 flex-row items-center gap-1.5 px-1"
           >
             {row.collapsed ? <ChevronRight size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
             <Text className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
@@ -322,12 +323,13 @@ export default function SetupSectionScreen() {
               {row.outstanding > 0 && <Text> · {row.outstanding} to buy</Text>}
             </Text>
           </Pressable>
+          </ListSlice>
         );
       }
       if (row.kind === 'item') {
         const roomItems = groupedByRoom.get(row.room) ?? [];
         return (
-          <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
+          <ListSlice card={row.room} pos={row.pos} className={spacing}>
             <FocusTarget focused={row.item.id === focusId} afterMs={FOCUS_SCROLL_MS}>
               <SetupItemCard
                 item={row.item}
@@ -354,14 +356,14 @@ export default function SetupSectionScreen() {
                 memberProfiles={memberProfiles}
               />
             </FocusTarget>
-          </View>
+          </ListSlice>
         );
       }
       // quick-add
       return (
-        <View className={spacing}>
+        <ListSlice card={row.room} className={spacing}>
           <QuickAddRow groupId={group?.id ?? ''} room={row.room} onCreated={(item) => writeRow(item)} />
-        </View>
+        </ListSlice>
       );
     },
     [

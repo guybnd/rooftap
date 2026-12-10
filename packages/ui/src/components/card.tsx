@@ -51,10 +51,11 @@ function Card({ className, size = 'default', style, children, sectionId, ...prop
 function CardBox({ style, children, ...props }: ViewProps) {
   const material = useThemeMaterial();
   const sketch = useSketchBox();
+  // A block of its page like Card (HOUP-783): it moves with the page's arrive. As a plain View, Costs snapped in.
   return (
-    <View style={[{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, style]} {...props}>
+    <ArriveView style={[{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, style]} {...props}>
       <sketch.Group>{children}</sketch.Group>
-    </View>
+    </ArriveView>
   );
 }
 

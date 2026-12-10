@@ -15,7 +15,7 @@ import {
   User,
   ArrowLeft,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect } from "react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { DataCacheProvider } from "@/lib/data-cache";
@@ -35,7 +35,7 @@ import { useSectionSettings } from "@/lib/use-section";
 import { useOverdueTaskCount } from "@/hooks/use-overdue-task-count";
 import { useAnySheetOpen } from "@/hooks/use-sheet-gestures";
 import { flushSync } from "react-dom";
-import { runNavTransition, notifyRouteSettled } from "@/lib/view-transitions";
+import { arriveOnPageChange, runNavTransition, notifyRouteSettled } from "@/lib/view-transitions";
 import { CaptureProvider } from "@/components/capture/capture-context";
 import { CaptureSheet } from "@/components/capture/capture-sheet";
 import { DesktopCaptureButton, DockCaptureFab } from "@/components/capture/capture-buttons";
@@ -152,6 +152,12 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     notifyRouteSettled(pathname);
     setNavTarget(null);
+  }, [pathname]);
+
+  // HOUP-783: a page reached without the bar (a Home tile, a row's link,
+  // search) arrives the way a bar tap brings it in, before it first paints.
+  useLayoutEffect(() => {
+    arriveOnPageChange(pathname);
   }, [pathname]);
 
   // A real navigation always supersedes the in-place menu state — whether the

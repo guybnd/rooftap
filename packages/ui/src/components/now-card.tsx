@@ -116,7 +116,13 @@ function FoldChevron() {
 
 export function NowCard(props: NowCardProps) {
   const [expanded, setExpanded] = React.useState(false);
-  return <NowCardFrame {...props} expanded={expanded} onToggleExpanded={() => setExpanded((open) => !open)} />;
+  // A block of its page (HOUP-783), so a card on its own (Insurance's renewal card) moves with the page's arrive.
+  // Inside another block (a stack, a Home part) it moves with that one.
+  return (
+    <ArriveView>
+      <NowCardFrame {...props} expanded={expanded} onToggleExpanded={() => setExpanded((open) => !open)} />
+    </ArriveView>
+  );
 }
 
 export function NowCardFrame({

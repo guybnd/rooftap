@@ -22,22 +22,30 @@ import { ARRIVE, GRAPHITE_GLOW, GRAPHITE_PAGE, POP_CLEAR_HIT, POP_TABS, springPh
 import { POP_SWEEP_SETTLE_MS, PageLightContext, PopSweepContext, useStillMotion, useThemeMaterial, type PopSweep, type SweepBlock } from '@homeup/ui';
 
 /**
- * Which way the last tap went: 1 for a tab to the right of the one you were
- * on, -1 for one to the left. The bar sets it as it switches, which also
- * starts the sweep's clock: the page that leaves says how long its stickers
- * take, and the page that lands waits for that.
+ * Which way the last page change went: 1 for a tab to the right of the one
+ * you were on, -1 for one to the left. Setting it starts the sweep's clock:
+ * the page that leaves says how long its stickers take, and the page that
+ * lands waits for that. The bar sets it as it switches (from the two tabs'
+ * places); any other way to a page (More, a Home tile, search, Back) starts
+ * one as the old page leaves, from the two pages' places in the tab order
+ * (HOUP-783: those pages used to snap in).
  */
 let went: 1 | -1 = 1;
 // `outAt`: the moment the old page's stickers have left, as that page says it (a clock time, so a late start on a slow phone moves the landing with it).
-let sweep: { at: number; outAt: Promise<number>; say: (at: number) => void } | null = null;
+// `left`: a page has left on this clock already, so the next page change needs a clock of its own.
+let sweep: { at: number; outAt: Promise<number>; say: (at: number) => void; left: boolean } | null = null;
 export function setSweepDirection(dir: 1 | -1): void {
   went = dir;
   let say: (at: number) => void = () => {};
   const outAt = new Promise<number>((resolve) => {
     say = resolve;
   });
-  sweep = { at: Date.now(), outAt, say };
+  sweep = { at: Date.now(), outAt, say, left: false };
 }
+/** How long after a move should have ended the net checks that the page on screen is shown. */
+const NET_MS = 600;
+/** A clock the bar started this long ago and no page left on is not this page change's. */
+const STALE_SWEEP_MS = 1000;
 
 // The app's opening: the first page to show any sticker at all lands them from above, for
 // ARRIVE.windowMs from its first one. It can be seconds after launch (the page waits for its
@@ -88,7 +96,12 @@ export function hitPopPage(cx: number, cy: number, inMs: number | (() => number)
 }
 
 /** What the navigator tells a scene: it is coming on screen, or leaving it. */
-export type SceneFocus = { addListener: (type: 'focus' | 'blur' | 'transitionEnd', listener: () => void) => () => void; isFocused?: () => boolean };
+export type SceneFocus = {
+  addListener: (type: 'focus' | 'blur' | 'transitionEnd', listener: () => void) => () => void;
+  isFocused?: () => boolean;
+  /** The tab navigator's state: which tab is on screen, and every tab's key in the bar's order. */
+  getState?: () => { index: number; routes: readonly { key: string }[] };
+};
 
 /** How long after its page landed a block that mounts still lands from the tap's side. */
 const LATE_LANDING_MS = 1500;
@@ -119,7 +132,7 @@ function onScreen(blocks: Set<SweepBlock>, then: (shown: SweepBlock[]) => void) 
 const PAGE_OUT = Easing.bezier(...GRAPHITE_PAGE.outEase);
 const LIGHT_IN = Easing.bezier(...GRAPHITE_GLOW.fadeEase);
 
-export function PopPageSweep({ navigation, children }: { navigation: SceneFocus; children: React.ReactNode }) {
+export function PopPageSweep({ navigation, routeKey, children }: { navigation: SceneFocus; routeKey?: string; children: React.ReactNode }) {
   const material = useThemeMaterial();
   const still = useStillMotion();
   const speed = useNavSpeed();
@@ -192,9 +205,46 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
     let turn = 0;
     // When the page is (or will be) on screen again after a landing: before that it has nothing to sweep off.
     let showsAt = 0;
+    // Left because a screen came over the tabs (Settings, a sheet route), not for another page: it comes back as it was.
+    // When it was covered: a page change started after that (a bar tap while a screen covered the tabs, which
+    // sends this page no blur of its own) still brings it in with a move.
+    let covered = false;
+    let coveredAt = 0;
+    // The net under every move: a page that is the tab on screen is never left hidden. A hide or a landing
+    // that loses its way (a leave heard while the page is still the focused tab, a landing whose clock never
+    // comes back) left the whole page blank under the bar on the emulator, once in a dozen opens.
+    const nets = new Set<ReturnType<typeof setTimeout>>();
+    const net = (ms: number, evenWhileLanding = false) => {
+      const id = setTimeout(() => {
+        nets.delete(id);
+        if (navigation.isFocused?.() !== true) return;
+        // A landing under way has its own net at its end; the early one is only for a landing that never started.
+        if (evenWhileLanding ? showsAt !== Infinity : Date.now() < showsAt) return;
+        showsAt = Math.min(showsAt, Date.now());
+        if (shown.value !== 1 || mode.value === 1) {
+          mode.value = 0;
+          shown.value = 1;
+          blocks.forEach((b) => b.rest());
+        }
+      }, ms);
+      nets.add(id);
+    };
     const leave = () => {
+      const tabs = navigation.getState?.();
+      const me = tabs && routeKey ? tabs.routes.findIndex((r) => r.key === routeKey) : -1;
+      if (tabs && me >= 0) {
+        if (tabs.index === me) {
+          covered = true;
+          coveredAt = Date.now();
+          return;
+        }
+        // Not from a tap on the bar: this page change starts its own clock, the way the tab order goes.
+        if (!sweep || sweep.left || Date.now() - sweep.at > STALE_SWEEP_MS) setSweepDirection(tabs.index > me ? 1 : -1);
+      }
+      covered = false;
       const now = sweep;
       if (!now) return;
+      now.left = true;
       const dir = went;
       const mine = ++turn;
       if (Date.now() < showsAt) {
@@ -202,6 +252,7 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
         shown.value = 0;
         mode.value = 0;
         now.say(Date.now());
+        net(NET_MS);
         return;
       }
       if (rise) {
@@ -209,6 +260,7 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
         mode.value = 0;
         shown.value = withTiming(0, { duration: GRAPHITE_PAGE.outMs, easing: PAGE_OUT });
         now.say(Date.now() + GRAPHITE_PAGE.outMs);
+        net(GRAPHITE_PAGE.outMs + NET_MS);
         return;
       }
       onScreen(blocks, (out) => {
@@ -216,9 +268,12 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
           now.say(Date.now());
           return;
         }
-        const ms = out.length ? POP_TABS.outWaitMs + Math.min(out.length - 1, POP_TABS.outCap) * POP_TABS.outStepMs : 0;
+        // Counted in turns, not blocks: the rows of one card leave on one turn.
+        const order = turns(out);
+        const count = new Set(Object.values(order)).size;
+        const ms = count ? POP_TABS.outWaitMs + Math.min(count - 1, POP_TABS.outCap) * POP_TABS.outStepMs : 0;
         const whole = POP_TABS.outCap * POP_TABS.outStepMs + POP_TABS.outMs;
-        orders.value = turns(out);
+        orders.value = order;
         dirNow.value = dir;
         t.value = 0;
         mode.value = 1;
@@ -227,23 +282,30 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
         // Off screen from here; its stickers are at rest again when the page has gone.
         shown.value = withDelay(ms, withTiming(0, { duration: 0 }));
         mode.value = withDelay(Math.max(ms, whole) + 80, withTiming(0, { duration: 0 }));
+        net(Math.max(ms, whole) + NET_MS);
       });
     };
     const land = () => {
       const now = sweep;
       const mine = ++turn;
-      if (!now) {
-        // In focus with no tab tap behind it: just there.
+      const stillCovered = covered && !(now && now.at > coveredAt);
+      covered = false;
+      if (!now || stillCovered) {
+        // In focus with no page change behind it (the app opening, or back from under a screen over the tabs): just there.
         mode.value = 0;
         shown.value = 1;
         showsAt = 0;
         return;
       }
       const dir = went;
+      // This page change has used the clock: the next one, from any page, starts its own.
+      now.left = true;
       shown.value = 0;
       showsAt = Infinity;
       // A page with nothing to sweep (or that never hears it left) does not hold this one up.
       setTimeout(() => now.say(Date.now()), 120);
+      // If this landing never gets as far as showing the page, the net shows it.
+      net(NET_MS + 1500, true);
       now.outAt.then((outAt) => {
         landing.current = { dir, at: Math.max(Date.now(), outAt) };
         // The clock is set while the page is still off screen, so its first frame back already has every sticker off its place.
@@ -266,6 +328,7 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
           }
           t.value = withTiming(whole, { duration: whole + left, easing: Easing.linear });
           shown.value = withDelay(left, withTiming(1, { duration: 0 }));
+          net(left + whole + NET_MS);
         });
       });
     };
@@ -289,16 +352,20 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
       offFocus();
       offBlur();
       pages.delete(mine);
+      nets.forEach(clearTimeout);
     };
-  }, [navigation, sweeps, rise, shown, blocks, jolt, mode, dirNow, t, orders, lit]);
+  }, [navigation, routeKey, sweeps, rise, shown, blocks, jolt, mode, dirNow, t, orders, lit]);
 
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: jolt.value }] }));
 
-  if (kind === 'shift') return <>{children}</>;
-  const body = (
-    <PopSweepContext.Provider value={sweeps ? page : null}>
-      <Animated.View style={[{ flex: 1 }, style]}>{children}</Animated.View>
-    </PopSweepContext.Provider>
+  // One tree under every theme, so a live theme change never remounts the page: a page remounted from
+  // under a plain shift (Marker sketch) into Graphite or Pop stayed blank until the app restarted.
+  // Under a shift the wrapper only ever shows the page (`shown` 1, no jolt).
+  return (
+    <PageLightContext.Provider value={rise ? lit : null}>
+      <PopSweepContext.Provider value={sweeps ? page : null}>
+        <Animated.View style={[{ flex: 1 }, style]}>{children}</Animated.View>
+      </PopSweepContext.Provider>
+    </PageLightContext.Provider>
   );
-  return rise ? <PageLightContext.Provider value={lit}>{body}</PageLightContext.Provider> : body;
 }

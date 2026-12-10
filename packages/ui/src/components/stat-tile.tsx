@@ -3,9 +3,9 @@
 // caption. Status hues colour only the number (Hearth H2). Two to a row by
 // default. Web twin: apps/web/src/components/ui/stat-tile.tsx.
 import * as React from 'react';
-import { View } from 'react-native';
 import { cn } from '../lib/cn';
 import { Text } from './text';
+import { ArriveView } from './arrive';
 import { SKETCH_MONEY_FACE, useSketchSmall, usePopPage } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopOnBlock } from '../theme/pop-ink';
@@ -43,7 +43,8 @@ export function StatTile({
   const sketch = filled ? { ...flat, backgroundColor: fill } : flat;
   return (
     <PopOnBlock on={filled} ink={night ? 'night' : 'day'}>
-    <View className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)} style={sketch}>
+    {/* A block of its page, so a dashboard's tiles move with the page's arrive (HOUP-783). */}
+    <ArriveView className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)} style={sketch}>
       <Text numberOfLines={1} className="text-xs text-muted-foreground">
         {label}
       </Text>
@@ -61,7 +62,7 @@ export function StatTile({
         </Text>
       ) : null}
       {children}
-    </View>
+    </ArriveView>
     </PopOnBlock>
   );
 }

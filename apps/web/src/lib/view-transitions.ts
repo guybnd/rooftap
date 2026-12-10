@@ -200,6 +200,29 @@ function revealCascade(region: HTMLElement): void {
   });
 }
 
+// The section the last route was in, to tell a page change from a move inside one section.
+let settledSection: string | null = null;
+
+/**
+ * HOUP-783: a page reached any other way than the bar (a Home tile, a link in
+ * a row, search, Back) changed with no move at all, while a bar tap slides it
+ * and cascades it in (Graphite: rises it). Call it from a layout effect on
+ * every route change, before the new page paints: when the section changed
+ * and no transition of ours is running (that one runs its own arrive), the
+ * new page arrives the same way a bar tap brings it in.
+ */
+export function arriveOnPageChange(pathname: string): void {
+  const section = pathname.split("/")[1] ?? "";
+  const was = settledSection;
+  settledSection = section;
+  // The first page, and a move inside one section (descend and back have their own moves).
+  if (was === null || was === section) return;
+  const root = document.documentElement;
+  if (root.dataset.navTransition || root.dataset.navHold !== undefined) return;
+  const region = document.querySelector<HTMLElement>(".route-transition-region");
+  if (region) revealCascade(region);
+}
+
 /**
  * Run `navigate` (a router.push/replace/back call) inside a View Transition
  * tagged `type`. `type` is written to `<html data-nav-transition>` for the

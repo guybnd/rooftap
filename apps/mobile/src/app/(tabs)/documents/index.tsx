@@ -21,7 +21,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, SearchX, Trash2, X } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, type RowPos } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
 import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useStoreHelpers, listCostItems, listDocumentTags, listLinksForGroup, listUnifiedDocuments, listDocumentFolders, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, documentReminderMap, groupDocumentsByCost, useDocumentListView, isFilable, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref, type CostItem, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
@@ -725,15 +725,23 @@ export default function DocumentsSectionScreen() {
     }
     return rows;
   }, [childFolders, sections, costIdByKey]);
+  // Each row's card, so a section's label and rows move as one in the page's arrive (HOUP-783).
+  // The rows draw their own frame slice (they move on their own when filed away), so the slice around them draws none.
+  const cards = useListCards(flatData);
 
   const renderItem = React.useCallback<ListRenderItem<DocRow>>(
     ({ item, index }) => {
       if (item.kind === 'label') {
-        return <DocumentsSectionLabel label={item.label} count={item.count} first={item.first} />;
+        return (
+          <ListSlice card={cards.get(item.id) ?? item.id}>
+            <DocumentsSectionLabel label={item.label} count={item.count} first={item.first} />
+          </ListSlice>
+        );
       }
       if (item.kind === 'folder') {
         const f = item.folder;
         return (
+          <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
           <FolderRow
             key={item.pos}
             folder={f}
@@ -748,6 +756,7 @@ export default function DocumentsSectionScreen() {
             leaving={leavingKey === `folder:${f.id}`}
             receiving={receivingFolderId === f.id}
           />
+          </ListSlice>
         );
       }
       const { doc: d } = item;
@@ -756,6 +765,7 @@ export default function DocumentsSectionScreen() {
         // corner radii change, so a row that went from "only" to "first" in
         // its card (a search adding a row under it) drew blank. A new slice
         // gets a fresh view.
+        <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
         <MoveMotion key={item.pos} className={docFrameClass(item.pos)} style={popFrame(item.pos)} leaving={leavingKey === item.id} receiving={false}>
           <DocumentRow
             doc={d}
@@ -782,10 +792,11 @@ export default function DocumentsSectionScreen() {
             onToggleSelect={toggleSelect}
           />
         </MoveMotion>
+        </ListSlice>
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flatData, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, docs, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, selecting, selectedKeys, openingKey]
+    [flatData, cards, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, docs, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, selecting, selectedKeys, openingKey]
   );
 
   // Stable memoized element (never an inline `() => <Header/>` closure) so the

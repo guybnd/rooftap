@@ -13,7 +13,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List, type LucideIcon } from 'lucide-react-native';
-import { AddButton, BottomSheet, CardBox, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
+import { AddButton, ArriveView, BottomSheet, CardBox, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
 
 // Pop: the month bar is the thick one (the mock's Costs bar).
 const POP_COST_BAR = { height: 20 } as const;
@@ -246,7 +246,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   return (
     <FocusLineContext.Provider value={props.focusId ?? null}>
     <View className="gap-4">
-      <View className="flex-row items-center gap-1">
+      <ArriveView className="flex-row items-center gap-1">
         {scope ? (
           <View accessibilityRole="radiogroup" accessibilityLabel="Whose costs" className="flex-1 flex-row items-center gap-4">
             {SCOPES.map((o) => {
@@ -279,7 +279,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         >
           <MoreHorizontal size={20} className="text-foreground" />
         </Pressable>
-      </View>
+      </ArriveView>
 
       {!ready ? (
         <Waiting />
@@ -327,7 +327,7 @@ export function CostsOverview(props: CostsOverviewProps) {
             {data || items.length ? `Nothing in ${name} yet.` : 'No costs yet. Add your rent, bills and shopping, or connect a bank in Settings.'}
           </Text>
         ) : (
-          <View className="gap-2">
+          <ArriveView className="gap-2">
             <View className="flex-row justify-between px-1">
               <Text className={LABEL}>Categories</Text>
               <Text className={LABEL}>{month.when === 'past' ? 'Paid' : 'Paid · to come'}</Text>
@@ -353,7 +353,7 @@ export function CostsOverview(props: CostsOverviewProps) {
                 />
               ))}
             </CardBox>
-          </View>
+          </ArriveView>
         )}
 
         {month.income ? (
@@ -475,7 +475,8 @@ function Hero({
   // Hearth §8 "Cheer burst": a finished month under its goal cheers once per device.
   const cheer = useUnderGoalCheer(month, goalCents);
   return (
-    <View className="gap-2">
+    // A block of the page, so the hero moves with the page's arrive (HOUP-783).
+    <ArriveView className="gap-2">
       <Text className={LABEL}>{month.when === 'future' ? `Expected in ${name}` : `Spent in ${name}`}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Change the monthly goal" disabled={!onEditGoal} onPress={onEditGoal ?? undefined} className="flex-row items-baseline gap-2">
         <Cheer play={cheer}>
@@ -520,7 +521,7 @@ function Hero({
           <Stat label={flow.leftLabel} value={signedMoney(flow.left)} hint={flow.leftHint} tone={flow.left < 0 ? 'danger' : 'success'} />
         </View>
       ) : null}
-    </View>
+    </ArriveView>
   );
 }
 
@@ -564,7 +565,7 @@ function MonthChart({
   const foldColour = (k: CostCategory | null | 'rest') => (k === 'rest' ? '#FFFFFF' : CATEGORY_POP[k ?? 'rest']);
   const focusLabel = focus ? costCategoryLabel(focus === 'none' ? null : (focus as CostCategory)) : null;
   return (
-    <View accessibilityLabel="Costs by month" className="gap-1">
+    <ArriveView accessibilityLabel="Costs by month" className="gap-1">
       {focusLabel ? (
         <View className="flex-row items-center justify-between gap-2">
           <Text className="text-caption font-semibold text-foreground" style={TABULAR}>
@@ -635,7 +636,7 @@ function MonthChart({
           ))}
         </View>
       ) : null}
-    </View>
+    </ArriveView>
   );
 }
 

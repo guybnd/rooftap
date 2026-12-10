@@ -22,10 +22,10 @@ import {
   ListItemTitle,
   ScreenBackground,
   SegmentedControl,
+  ListSlice,
   flattenGroups,
-  groupFrameClass,
-  usePopGroupFrame,
   toast,
+  useListCards,
   type SectionRow, GroupLabel } from '@homeup/ui';
 import {
   shopperWants$,
@@ -71,7 +71,6 @@ const TABS: { value: ShopperWantStatus; label: string }[] = [
 ];
 
 export default function ShopperScreen() {
-  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
@@ -124,6 +123,8 @@ export default function ShopperScreen() {
     () => flattenGroups<ShopperRowSummary>([{ rows: shown }], (r) => r.want.id),
     [shown],
   );
+  // Each row's card, so the list moves as one card in the page's arrive (HOUP-783).
+  const cards = useListCards(flatData);
 
   const watching = rows.filter((r) => r.want.status === 'watching');
   const goodNow = watching.filter(isGoodNow).length;
@@ -269,9 +270,9 @@ export default function ShopperScreen() {
   const renderItem: ListRenderItem<SectionRow<ShopperRowSummary>> = ({ item: row }) => {
     if (row.kind === 'group-header') return null;
     return (
-      <View style={popFrame(row.pos)} className={groupFrameClass(row.pos)}>
+      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos}>
         <WantRow row={row.item} currency={currency} onPress={() => router.push(`/shopper/${row.item.want.id}` as Href)} />
-      </View>
+      </ListSlice>
     );
   };
 

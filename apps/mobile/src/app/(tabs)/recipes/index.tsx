@@ -32,10 +32,11 @@ import {
   SectionSearchBar,
   SegmentedControl,
   cn,
+  ArriveView,
+  ListSlice,
   flattenGroups,
-  groupFrameClass,
-  usePopGroupFrame,
   toast,
+  useListCards,
   type SectionRow,
   useRowMenuSheet,
 } from '@homeup/ui';
@@ -76,7 +77,6 @@ import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 
 export default function RecipesSectionScreen() {
-  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, isOnline, loading: cacheLoading, memberProfiles, groupMembers } = useDataCache();
@@ -197,6 +197,8 @@ export default function RecipesSectionScreen() {
     () => flattenGroups<Recipe>([{ rows: filtered }], (r) => r.id),
     [filtered]
   );
+  // Each row's card, so the list moves as one card in the page's arrive (HOUP-783).
+  const cards = useListCards(flatData);
 
   const toggleIn = (set: Set<string>, setter: (s: Set<string>) => void, value: string) => {
     const next = new Set(set);
@@ -432,7 +434,8 @@ export default function RecipesSectionScreen() {
       {/* H1: one lede. Hearth v2 (Pulse): the recipe count is a Hero number
           under the section's glow; scan/gallery/new sit on the label row
           above it (§11 section screen head). Rows never restate it. */}
-      <View className="flex-row items-center justify-between gap-3">
+      {/* The page's chrome rows are blocks too, so they move with the page's arrive (HOUP-783). */}
+      <ArriveView className="flex-row items-center justify-between gap-3">
         <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
           Recipes
         </Text>
@@ -471,8 +474,8 @@ export default function RecipesSectionScreen() {
             <Text className="text-sm font-medium text-primary-foreground">New</Text>
           </Button>
         </View>
-      </View>
-      {tabs}
+      </ArriveView>
+      {tabs && <ArriveView>{tabs}</ArriveView>}
       <HeroLede
         value={recipes.length}
         label={recipes.length === 1 ? 'recipe' : 'recipes'}
@@ -509,7 +512,7 @@ export default function RecipesSectionScreen() {
       {/* Filters: chips are chrome, so words only, no method emoji (the
           emoji is a recipe's own glyph, shown on its row). Active = coral (H2). */}
       {(recipes.length > 0 || toTry.length > 0) && (
-        <View className="flex-row flex-wrap items-center gap-2">
+        <ArriveView className="flex-row flex-wrap items-center gap-2">
           {/* To try: a filter for the tagged ideas, with a count. */}
           {toTryOn && (
             <Pressable
@@ -585,7 +588,7 @@ export default function RecipesSectionScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ArriveView>
       )}
 
       {/* HOUP-231: web always shows a "New recipe" path from the empty state
@@ -630,7 +633,7 @@ export default function RecipesSectionScreen() {
   const renderItem: ListRenderItem<SectionRow<Recipe>> = ({ item: row }) => {
     if (row.kind === 'group-header') return null;
     return (
-      <View style={popFrame(row.pos)} className={groupFrameClass(row.pos)}>
+      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos}>
         <RecipeRow
           recipe={row.item}
           ingredients={ingredientsByRecipe.get(row.item.id) ?? []}
@@ -640,7 +643,7 @@ export default function RecipesSectionScreen() {
           onPress={() => router.push(`/recipes/${row.item.id}` as Href)}
           onLongPress={() => openRowMenu(row.item)}
         />
-      </View>
+      </ListSlice>
     );
   };
 

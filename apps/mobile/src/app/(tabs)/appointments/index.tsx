@@ -38,7 +38,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { CalendarDays, ChevronDown, Plus } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, groupFrameClass, usePopGroupFrame, type RowPos, GroupLabel } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel } from '@homeup/ui';
 import {
   agents$,
   apartments$,
@@ -83,7 +83,6 @@ function appointmentRowSpacing(prev: AppointmentFlatRow | undefined, current: Ap
 }
 
 export default function AppointmentsSectionScreen() {
-  const popFrame = usePopGroupFrame();
   const insets = useSafeAreaInsets();
   const { group, currentUserId, userSettings, loading: cacheLoading } = useDataCache();
 
@@ -155,6 +154,8 @@ export default function AppointmentsSectionScreen() {
     return rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [upcomingGroups, past, showPast, apartmentById]);
+  // Each row's card, so a day's viewings (and its label) move as one in the page's arrive (HOUP-783).
+  const cards = useListCards(flatData);
 
   if (cacheLoading || (!storeLoaded && appointments.length === 0)) {
     return (
@@ -235,20 +236,21 @@ export default function AppointmentsSectionScreen() {
     const spacing = appointmentRowSpacing(prev, row);
     if (row.kind === 'day-header') {
       return (
-        <View className={cn('flex-row items-baseline gap-1.5 px-1', spacing)}>
+        <ListSlice card={cards.get(row.id) ?? row.id} className={cn('flex-row items-baseline gap-1.5 px-1', spacing)}>
           {/* Hearth v2 (H2): muted like the Home feed's day headers; coral means interactive. */}
           <GroupLabel>{row.label}</GroupLabel>
           <Text className="text-xs text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
             {row.count} viewing{row.count !== 1 ? 's' : ''}
           </Text>
-        </View>
+        </ListSlice>
       );
     }
     if (row.kind === 'past-toggle') {
       return (
+        <ListSlice card={cards.get(row.id) ?? row.id} className={cn('self-start', spacing)}>
         <Pressable
           onPress={() => setShowPast((v) => !v)}
-          className={cn('min-h-[44px] flex-row items-center gap-2 self-start px-1', spacing)}
+          className="min-h-[44px] flex-row items-center gap-2 px-1"
           accessibilityRole="button"
           accessibilityState={{ expanded: showPast }}
         >
@@ -262,6 +264,7 @@ export default function AppointmentsSectionScreen() {
             {row.count}
           </Text>
         </Pressable>
+        </ListSlice>
       );
     }
     if (row.kind === 'past') {
@@ -269,20 +272,23 @@ export default function AppointmentsSectionScreen() {
       if (!apt) return null;
       const date = new Date(row.appointment.scheduled_at);
       return (
-        <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), 'min-h-[44px] flex-row items-center gap-3 px-4 py-2.5 opacity-60', spacing)}>
+        // The dimming sits inside the slice: the slice's own opacity is the page move's.
+        <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
+          <View className="min-h-[44px] flex-row items-center gap-3 px-4 py-2.5 opacity-60">
           <Text className="flex-1 text-body text-foreground" numberOfLines={1}>
             {apt.address}
           </Text>
           <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
             {formatRelativeDay(date)} · {appointmentClockTime(date)}
           </Text>
-        </View>
+          </View>
+        </ListSlice>
       );
     }
     // upcoming
     const apt = apartmentById(row.appointment.apartment_id);
     return (
-      <View style={popFrame(row.pos)} className={cn(groupFrameClass(row.pos), spacing)}>
+      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
         <AppointmentRow
           appointment={row.appointment}
           apartment={apt}
@@ -290,7 +296,7 @@ export default function AppointmentsSectionScreen() {
           onEdit={(a) => { setEditingAppointment(a); setModalOpen(true); }}
           onDelete={(a) => softDeleteRow(a.id)}
         />
-      </View>
+      </ListSlice>
     );
   };
 

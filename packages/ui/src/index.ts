@@ -27,6 +27,7 @@ export * from './components/empty-state';
 export * from './components/button';
 export * from './components/add-button';
 export * from './components/arrive';
+export * from './components/list-slice';
 export * from './components/card';
 export * from './components/edge-light';
 export * from './components/group-card';
