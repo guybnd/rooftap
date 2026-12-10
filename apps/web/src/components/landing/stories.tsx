@@ -103,7 +103,7 @@ export const GROCERIES_STORY: Story = {
     {
       title: "Your aisles, in your store's order",
       features: [
-        play("Aisle sort.", "Items group by aisle, in the order you set for your store. One list shows every item in one list.", [
+        play("Aisle sort.", "Items group by aisle, in the order you set for your store. Or switch to one list of every item.", [
           { at: 300, tap: m("groceries-aisles", "oneList") },
           { at: 700, show: { a: "groceries-flat" } },
           { at: 2600, tap: m("groceries-flat", "aisles") },
@@ -154,7 +154,7 @@ export const GROCERIES_STORY: Story = {
     {
       title: "The trip lands in Costs",
       features: [
-        play("Done.", "Done confirms the total and the receipt, and writes the trip to Costs as one line with its total and date.", [
+        play("Finish the shop.", "Done confirms the total and the receipt. The trip goes to Costs as one line with its total and date.", [
           { at: 300, tap: m("groceries-shopping", "done") },
           { at: 900, show: { b: "costs-groceries" } },
           { at: 900, pop: "b" },

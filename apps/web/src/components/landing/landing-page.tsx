@@ -152,7 +152,7 @@ export function LandingPage({
           <SectionHead
             id="fits"
             title="One thing you do updates the rest"
-            lede="Plan to buy a TV and you get a to-do and a line in the budget. Finish a shopping trip and its total goes to Costs. You do not update each tile by hand. Hover or tap a line to see what it does."
+            lede="Plan to buy a TV and you get a to-do and a line in the budget. Finish a shopping trip and its total goes to Costs. You do not update each tile by hand."
           />
         </div>
         {/* The map takes more of a wide screen than the text above it. */}

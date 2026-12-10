@@ -260,7 +260,7 @@ export const ASSISTANT_FACTS: ReadonlyArray<[string, string]> = [
 
 /** The household page's questions: no servers, keys or licences here. */
 export const HOUSEHOLD_FAQ: ReadonlyArray<[question: string, answer: string]> = [
-  ["What does it cost?", "The app is free, and what is free now stays free. Later, a paid plan will add the things that cost us money to run, such as extra document storage and Assistant credits. Bring your own AI key, or run Rooftap on your own server, and all of it is free."],
+  ["What does it cost?", "Nothing. Every tile is free, and what is free now stays free. Price, above, says what a later Plus plan adds."],
   ["Who sees what we add?", "The people in your household. You can keep some things to yourself."],
   ["How does my partner join?", "Send them an invite link from Settings, or let them scan the QR code. They join your household in one tap."],
   ["Which phones?", "A native Android app, and the web app on any phone or computer. On an iPhone, open the web app in Safari, tap Share, then Add to Home Screen. It then opens like an app and sends notifications (iOS 16.4 or later)."],

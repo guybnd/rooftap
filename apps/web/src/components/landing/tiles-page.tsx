@@ -48,7 +48,7 @@ export function TilesPage({
             title="What each tile does"
             lede={
               <>
-                Turn on the tiles your home needs. Each one below plays on the real app. <a href={WEB_APP_URL}>Use the app</a>.
+                Turn on the tiles your home needs. Each one below shows the real app. <a href={WEB_APP_URL}>Use the app</a>.
               </>
             }
           />
