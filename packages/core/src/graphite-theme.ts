@@ -349,3 +349,32 @@ export const GRAPHITE_SWIPE = {
 export function swipeLeakCss(color: string): string {
   return `radial-gradient(closest-side, ${hexAlpha(color, GRAPHITE_SWIPE.leak.alpha)}, transparent)`;
 }
+
+/**
+ * The website's Graphite shadows (the Graphite site mock), beside the app's.
+ * `color` is the section or accent colour the glow takes (a CSS colour or var).
+ * The site's tokens (apps/web landing site-tokens.ts) read these; no shadow is
+ * written there by hand.
+ */
+export const GRAPHITE_SITE_SHADOWS = {
+  /** The main button: a light top line, a dark base and the accent glow under it. */
+  button: (color: string) =>
+    `inset 0 1px 0 rgba(255,255,255,0.25), 0 1px 1px rgba(0,0,0,0.7), 0 10px 26px -8px color-mix(in srgb, ${color} 55%, transparent)`,
+  /** A sunk well (a switch track, a segmented control). */
+  well: 'inset 0 1px 2px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06)',
+  /** An app icon: a rim, the lift and the accent glow. */
+  icon: (color: string) =>
+    `0 0 0 1px rgba(255,255,255,0.1), ${GRAPHITE_SHADOWS.lift}, 0 0 40px -6px color-mix(in srgb, ${color} 45%, transparent)`,
+  /** The ring round a feature's spot on a screen. */
+  ringSpot: (color: string) => `0 0 0 2px ${color}, 0 0 26px 2px color-mix(in srgb, ${color} 60%, transparent)`,
+  /** A phone frame's rim and top light (the lift and glow go under it). */
+  phoneRim: '0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.14)',
+  /** A code block's hairline ring. */
+  codeRing: `inset 0 0 0 1px ${GRAPHITE_COLORS.hairline}`,
+  /** The glow under a marked title word. */
+  markGlow: (color: string) => `0 0 36px color-mix(in srgb, ${color} 22%, transparent)`,
+  /** The glow on the map's lit string (a CSS filter). */
+  stringGlow: (color: string) => `drop-shadow(0 0 6px ${color})`,
+  /** The section colour's glow under a device frame. */
+  frameGlow: (color: string) => `0 0 90px -20px color-mix(in srgb, ${color} 55%, transparent)`,
+} as const;

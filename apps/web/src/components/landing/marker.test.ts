@@ -29,7 +29,7 @@ describe("site title markers", () => {
 
   it("are set on every page root", () => {
     // Page roots are SitePage, which writes the look's block with the marks.
-    for (const look of SITE_LOOKS) for (const name of ["home", "tasks", "groceries", "costs"]) expect(siteLookCss(look)).toContain(`--mark-${name}:url(`);
+    for (const look of SITE_LOOKS) for (const name of ["home", "tasks", "groceries", "costs"]) expect(siteLookCss(look)).toContain(`--mark-${name}:`);
     // Any other root would get no tokens at all: no ink, paper or drops.
     const files = readdirSync(__dirname, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f) && !f.endsWith("site-page.tsx") && !/\.test\.tsx?$/.test(f));
     for (const file of files) expect([file, /styles(\.page\b|\[["'`]page["'`]\])/.test(readFileSync(join(__dirname, file), "utf8"))]).toEqual([file, false]);

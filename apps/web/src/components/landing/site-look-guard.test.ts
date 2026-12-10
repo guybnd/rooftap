@@ -60,6 +60,13 @@ describe("site looks are tokens, not forks", () => {
     expect(css).not.toMatch(/data-site-look|\bgraphite\b/i);
   });
 
+  // The CSS build (lightningcss) keeps only the -webkit- line when both are
+  // written, and Chromium reads only the plain one: the top bar lost its blur.
+  // Write the plain property; the build adds the prefix.
+  it("writes backdrop-filter plain, never with its -webkit- twin", () => {
+    expect(css.match(/-webkit-backdrop-filter[^;]*;/g) ?? []).toEqual([]);
+  });
+
   it("page code never checks which look is on", () => {
     const allowed = /^(site-look|site-look-context|site-tokens|screen-marks)\.ts$|\.test\.tsx?$/;
     const checks = /["'`](graphite|pop)["'`](?!\s+in\b)|look\s*[!=]==|[!=]==\s*look\b|DEFAULT_SITE_LOOK|SITE_LOOKS\s*(\[|\.indexOf)|SITE_TOKENS|SITE_LOOK_DATA\[\s*["'`]|look\.(startsWith|includes)\(|case\s+["'`]/;

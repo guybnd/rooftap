@@ -49,7 +49,6 @@
   padding-bottom: 10px;
   background: color-mix(in oklab, var(--background) 78%, transparent);
   backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
 }
 .navInner {
@@ -638,9 +637,11 @@
 }
 .pinOn {
   opacity: 1;
+  /* The spot keeps the glyph colour of where it is drawn, or takes the
+     section colour, like the line to it (--pointer-pc). */
   box-shadow:
-    0 0 0 2px var(--hue-glyph),
-    0 0 24px 2px var(--hue-glow);
+    0 0 0 2px color-mix(in srgb, var(--pc) var(--pointer-pc), var(--hue-glyph)),
+    0 0 var(--pin-blur) 2px color-mix(in srgb, color-mix(in srgb, var(--pc) 60%, transparent) var(--pointer-pc), var(--hue-glow));
 }
 
 @media (max-width: 899px) {
@@ -2357,52 +2358,55 @@ button.liveHint:focus-visible {
   /* The look's values (colours, drops, title font, outlines, section
      colours) come from site-tokens.ts, written on the page root by
      SitePage. */
-  --background: var(--paper);
+  --background: var(--ground);
   --foreground: var(--ink);
-  --border: var(--ink);
-  background: var(--paper);
+  --border: var(--border-ink);
+  background: var(--ground);
   color: var(--ink);
 }
 .page.page {
   --muted-foreground: var(--ink-2);
 }
 .page > main > * {
-  background: color-mix(in oklab, var(--gc) 9%, var(--paper));
+  background: var(--section-bg);
+  box-shadow: inset 0 1px 0 var(--section-edge);
 }
 
 .display,
 .wordmark {
   font-family: var(--site-font);
-  font-weight: 400;
-  letter-spacing: -0.025em;
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
   color: var(--ink);
   /* Archivo Black has tall ascenders and descenders: tighter than this, a
      two-line title's marker stroke on one line paints over the letters of
      the next. */
-  line-height: 1.08;
+  line-height: var(--title-leading);
 }
 .heroTitle {
-  line-height: 1.02;
+  line-height: var(--title-leading-hero);
 }
 .sectionLede,
 .captionBody,
 .features,
 .mapCardText {
   color: var(--ink-2);
-  font-weight: 500;
+  font-weight: var(--body-weight);
 }
 
 /* A marker stroke behind a title: the app's label stroke (core
    POP_LABEL_STROKE, audit pick "tags" D, set from marker.ts), one thick
    organic stroke per line. */
 .mark {
-  padding: 0 0.14em;
+  padding: var(--mark-pad);
   /* Each line of a wrapped title gets its own stroke (clone). The stroke
      covers the body of the letters only, from about the x-height to just
      under the baseline, so it never reaches the line above or below. */
   background: var(--mark) 0 62% / 100% 64% no-repeat;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+  color: var(--mark-ink);
+  text-shadow: var(--mark-glow);
 }
 .markHero {
   background-image: var(--mark-hero);
@@ -2410,15 +2414,14 @@ button.liveHint:focus-visible {
 
 /* Top bar. */
 .nav {
-  background: var(--paper);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border-bottom: var(--line) solid var(--ink);
+  background: var(--nav-bg);
+  backdrop-filter: var(--nav-blur);
+  border-bottom: var(--rule);
 }
 .navLink,
 .navMenu > summary {
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: var(--label-weight);
+  color: var(--nav-ink);
 }
 
 /* Sticker buttons: pill, ink outline, a ring in their own colour, a hard
@@ -2427,21 +2430,24 @@ button.liveHint:focus-visible {
 .button,
 .buttonAlt,
 .ghost {
-  --sticker: var(--ac);
-  height: 50px;
+  --sticker: var(--accent-fill);
+  height: var(--button-h);
   padding: 0 26px;
-  border: var(--line) solid var(--ink);
+  border: var(--outline);
   border-radius: 999px;
   font-size: 16px;
-  font-weight: 800;
-  color: var(--ink);
+  font-weight: var(--button-weight);
+  color: var(--on-accent);
   background: var(--sticker);
-  box-shadow: 0 0 0 3px var(--sticker), var(--drop-button);
+  box-shadow: 0 0 0 var(--button-ring) var(--sticker), var(--drop-button);
   transition: transform 120ms ease;
 }
 .buttonAlt,
 .ghost {
   --sticker: oklch(from var(--bc) 0.92 0.07 h);
+  color: var(--ink);
+  background: var(--face), var(--sticker);
+  box-shadow: 0 0 0 var(--button-ring) var(--sticker), var(--drop-button-alt);
 }
 .button:active,
 .buttonAlt:active,
@@ -2457,26 +2463,26 @@ button.liveHint:focus-visible {
 }
 .heroCtaLink {
   color: var(--ink);
-  font-weight: 700;
-  text-decoration-thickness: 2.5px;
-  text-decoration-color: var(--pc);
+  font-weight: var(--label-weight);
+  text-decoration-thickness: var(--link-thick);
+  text-decoration-color: var(--link-rule);
   text-underline-offset: 5px;
 }
 .heroFacts {
-  color: var(--ink-2);
-  font-weight: 600;
+  color: var(--ink-3);
+  font-weight: var(--facts-weight);
 }
 
 /* Hero: no glow, the section's tint instead. */
 .hero,
 .selfHostSection {
-  background: color-mix(in oklab, var(--gc) 9%, var(--paper));
+  background: var(--section-bg);
 }
 .heroChips li {
-  border: var(--line-thin) solid var(--ink);
-  background: oklch(from var(--hue-tile) 0.9 0.08 h);
+  border: var(--outline-thin);
+  background: var(--face), oklch(from var(--hue-tile) 0.9 0.08 h);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--label-weight);
   box-shadow: var(--drop-chip);
 }
 .heroChips li.heroChipMore {
@@ -2489,35 +2495,36 @@ button.liveHint:focus-visible {
 /* Phones and browser frames: an ink body and a hard shadow in the page
    colour. */
 .phone {
-  background: var(--ink);
-  box-shadow: 0 0 0 var(--line) var(--ink), var(--drop-phone);
+  background: var(--phone-body);
+  box-shadow: var(--drop-phone);
 }
 .phoneScreen {
-  background: var(--paper);
+  background: var(--screen);
 }
 .browser {
-  border: var(--line) solid var(--ink);
+  border: var(--frame-line);
   box-shadow: var(--drop-frame);
 }
 .deviceSwitch {
-  border: var(--line) solid var(--ink);
-  background: var(--paper);
-  box-shadow: var(--drop-control);
+  border: var(--outline);
+  background: var(--well);
+  box-shadow: var(--drop-well);
 }
 .deviceOption {
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--option-ink);
+  font-weight: var(--label-weight);
 }
 .deviceOn {
-  background: var(--ac);
-  box-shadow: 0 0 0 2px var(--ink);
+  color: var(--pick-ink);
+  background: var(--pick-bg);
+  box-shadow: var(--drop-pick);
 }
 .liveHint,
 .fullButton {
-  border: var(--line) solid var(--ink);
-  background: oklch(from var(--bc) 0.92 0.07 h);
+  border: var(--outline);
+  background: var(--face), oklch(from var(--bc) 0.92 0.07 h);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--label-weight);
   box-shadow: var(--drop-chip);
 }
 
@@ -2527,11 +2534,9 @@ button.liveHint:focus-visible {
 .mapBox {
   position: relative;
   padding: 30px 34px 18px;
-  border: var(--line-thick) solid var(--ink);
-  border-radius: 20px;
-  background:
-    radial-gradient(circle, color-mix(in oklab, var(--gc) 45%, var(--paper)) 1.4px, transparent 1.6px) 0 0 / 16px 16px,
-    color-mix(in oklab, var(--gc) 26%, var(--paper));
+  border: var(--outline-thick);
+  border-radius: var(--board-radius);
+  background: var(--board-bg);
   box-shadow: var(--drop-board);
 }
 .mapGlow,
@@ -2540,29 +2545,30 @@ button.liveHint:focus-visible {
 }
 .mapLine,
 .mapLines g:not([data-on]) .mapLine {
-  stroke: var(--pin);
-  stroke-width: 2;
-  opacity: 0.55;
-  filter: drop-shadow(1px 2px 0 var(--pin-drop));
+  stroke: var(--string);
+  stroke-width: var(--string-w);
+  opacity: var(--string-opacity);
+  filter: var(--string-shadow);
 }
 .mapLines g[data-on] .mapLine {
-  stroke: var(--pin);
-  stroke-width: 3.4;
+  stroke: var(--string-on);
+  stroke-width: var(--string-on-w);
   opacity: 1;
+  filter: var(--string-on-shadow);
 }
 .mapNode {
   height: auto;
   gap: 6px;
   padding: 8px 11px 7px 7px;
-  border: var(--line-thin) solid var(--ink);
-  border-radius: 3px;
-  background: oklch(from var(--note) 0.92 0.09 h);
+  border: var(--outline-thin);
+  border-radius: var(--note-radius);
+  background: var(--face), oklch(from var(--note) 0.92 0.09 h);
   color: var(--ink);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: var(--note-weight);
   opacity: 1;
   box-shadow: var(--drop-control);
-  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+  transform: translate(-50%, -50%) rotate(calc(var(--tilt, 0deg) * var(--tilt-k)));
   transition:
     transform var(--motion-fast, 150ms) ease,
     box-shadow var(--motion-fast, 150ms) ease,
@@ -2581,6 +2587,7 @@ button.liveHint:focus-visible {
   border-radius: 50%;
   background: var(--ac);
   box-shadow: 1px 2px 0 var(--pin-drop-strong);
+  display: var(--pin-show);
 }
 .mapNode[data-on],
 .mapNode:hover {
@@ -2591,8 +2598,8 @@ button.liveHint:focus-visible {
 .mapNode[data-chosen] {
   z-index: 4;
   border-color: var(--ink);
-  background: oklch(from var(--note) 0.84 0.15 h);
-  box-shadow: var(--drop-lift);
+  background: oklch(from var(--note) var(--chosen-l) var(--chosen-c) h);
+  box-shadow: var(--drop-lift), 0 0 var(--note-glow) -4px var(--note);
 }
 .map[data-layout="tall"] .mapNode {
   height: auto;
@@ -2609,31 +2616,33 @@ button.liveHint:focus-visible {
 }
 .mapTile,
 .tile {
-  border: var(--line-thin) solid var(--ink);
-  border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
+  border: var(--outline-thin);
+  border-radius: var(--tile-radius);
+  background: color-mix(in srgb, var(--hue-glyph, var(--accent-fill)) var(--tile-glyph), color-mix(in srgb, var(--paper) var(--tile-dark), var(--hue-tile)));
+  box-shadow: 0 0 0 var(--tile-ring) color-mix(in srgb, var(--hue-glyph, var(--ink)) 24%, transparent);
 }
 .mapCard {
   padding: 20px;
-  border: var(--line) solid var(--ink);
+  border: var(--outline);
   border-radius: var(--site-radius);
-  background: var(--paper);
+  background: var(--edge), var(--face), var(--paper);
   box-shadow: var(--drop-card);
 }
 .mapChip {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: var(--strong-weight);
 }
 .crop {
-  border: var(--line) solid var(--ink);
+  border: var(--outline);
   box-shadow: var(--drop-crop);
 }
 .mapHint {
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 
 /* Story stages. */
 .stage {
-  background: color-mix(in oklab, var(--gc) 9%, var(--paper));
+  background: var(--section-bg);
 }
 .stage::before,
 .stage::after,
@@ -2641,60 +2650,65 @@ button.liveHint:focus-visible {
   display: none;
 }
 .chip {
-  border: var(--line) solid var(--ink);
-  background: oklch(from var(--bc) 0.92 0.07 h);
+  border: var(--outline);
+  background: var(--face), oklch(from var(--bc) 0.92 0.07 h);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--label-weight);
   box-shadow: var(--drop-chip);
 }
 .chipOn {
-  background: var(--ac);
+  background: var(--accent-fill);
+  color: var(--on-accent);
 }
 .stepTab {
-  color: var(--ink-2);
-  font-weight: 700;
+  color: var(--ink-3);
+  font-weight: var(--label-weight);
 }
 .stepTabOn {
   color: var(--ink);
-  background: var(--ac);
-  box-shadow: 0 0 0 2px var(--ink);
+  background: var(--pick-bg);
+  box-shadow: var(--drop-pick);
 }
 .featureIdx {
-  color: var(--ink);
+  color: var(--idx-ink);
   font-family: var(--site-font);
 }
 .features b {
   color: var(--ink);
 }
 .featureOn {
-  background: var(--paper);
-  box-shadow: 0 0 0 var(--line) var(--ink), var(--drop-on);
+  background: var(--edge), var(--face), var(--paper);
+  box-shadow: var(--drop-on);
 }
 .line {
-  background: var(--ink);
+  /* The line keeps the glyph colour of where it is drawn, or takes the section colour. */
+  stroke: color-mix(in srgb, var(--pc) var(--pointer-pc), var(--hue-glyph));
+  background: var(--pointer);
+  box-shadow: var(--pointer-glow);
 }
 
 /* Table, questions and cards: comic panels. */
 .compareWrap {
-  border: var(--line) solid var(--ink);
+  border: var(--outline);
   border-radius: var(--site-radius);
-  background: var(--paper);
+  background: var(--edge), var(--face), var(--paper);
   box-shadow: var(--drop-card);
   overflow: hidden;
 }
 .compare th,
 .compare td {
   color: var(--ink);
-  border-color: var(--ink);
+  border-color: var(--grid);
 }
 /* Plain headings, bold, in normal case (Guy's pick, Dec 10). */
 .compare thead th {
   font-family: var(--font-sans), system-ui, sans-serif;
-  font-weight: 700;
+  font-weight: var(--head-weight);
   text-transform: none;
   font-size: 14px;
   letter-spacing: 0;
-  background: oklch(from var(--pc) 0.9 0.09 h);
+  background: var(--head-bg);
+  color: var(--head-ink);
 }
 .compare td:last-child {
   font-weight: 700;
@@ -2705,41 +2719,42 @@ button.liveHint:focus-visible {
 .faq > div {
   margin-bottom: 16px;
   padding: 16px 20px;
-  border: var(--line) solid var(--ink);
+  border: var(--outline);
   border-radius: var(--site-radius);
-  background: var(--paper);
+  background: var(--edge), var(--face), var(--paper);
   box-shadow: var(--drop-card-sm);
 }
 .faq dt {
-  font-weight: 800;
+  font-weight: var(--strong-weight);
   color: var(--ink);
 }
 .faq dd {
   color: var(--ink-2);
 }
 .hostStep {
-  border: var(--line) solid var(--ink);
+  border: var(--outline);
   border-radius: var(--site-radius);
-  background: var(--paper);
+  background: var(--edge), var(--face), var(--paper);
   box-shadow: var(--drop-card-sm);
 }
 .hostStepNum {
   font-family: var(--site-font);
-  color: var(--ink);
-  background: var(--ac);
-  border: var(--line-thin) solid var(--ink);
+  color: var(--on-accent);
+  background: var(--accent-fill);
+  border: var(--outline-thin);
 }
 .code {
-  border: var(--line-thin) solid var(--ink);
-  background: var(--ink);
+  border: var(--outline-thin);
+  background: var(--deep);
   color: var(--on-ink);
+  box-shadow: var(--code-ring);
 }
 
 /* Footer: ink. */
 .footer {
-  background: var(--ink);
+  background: var(--deep);
   color: var(--on-ink);
-  border-top: var(--line) solid var(--ink);
+  border-top: var(--rule);
 }
 .footer .wordmark,
 .footer p,
@@ -2747,27 +2762,24 @@ button.liveHint:focus-visible {
   color: var(--on-ink);
 }
 
-/* No brown: deep shades of warm hues read brown, so glyphs on warm tiles
-   are ink, and yellow-green chips lean toward lemon. */
-.page :is([data-hue="coral"], [data-hue="sun"], [data-hue="peach"], [data-hue="olive"]) {
-  --hue-glyph: var(--ink);
-}
+/* No brown: yellow-green chips lean toward lemon. Glyphs on warm tiles
+   take the look's warm glyph (site-tokens.ts warmGlyph). */
 .heroChips li:is([data-hue="sun"], [data-hue="olive"]) {
-  background: oklch(from var(--hue-tile) 0.93 0.13 calc(h + 14));
+  background: var(--face), oklch(from var(--hue-tile) 0.93 0.13 calc(h + 14));
 }
 .einkFrame {
   background: var(--wall);
-  border: var(--line) solid var(--ink);
-  box-shadow: var(--drop-frame);
+  border: var(--outline);
+  box-shadow: var(--drop-eink);
 }
 /* The camera scene: a cool dark table and a white page, never brown. */
 .camera {
   background: radial-gradient(80% 60% at 50% 40%, #33405a, #11151c 70%);
 }
 .paper {
-  background: var(--paper);
-  color: var(--ink);
-  border: var(--line-thin) solid var(--ink);
+  background: #fff;
+  color: #161616;
+  border: 2px solid #161616;
 }
 
 /* The app icon in the top bar and on the hero. */
@@ -2780,14 +2792,14 @@ button.liveHint:focus-visible {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  box-shadow: 0 0 0 var(--line-thin) var(--ink), var(--drop-icon-sm);
+  box-shadow: var(--drop-icon-sm);
 }
 .heroIcon {
   width: clamp(64px, 7vw, 92px);
   height: auto;
   border-radius: 22%;
-  box-shadow: 0 0 0 var(--line) var(--ink), var(--drop-icon);
-  transform: rotate(-6deg);
+  box-shadow: var(--drop-icon);
+  transform: rotate(var(--icon-tilt));
 }
 
 /* Marker doodles behind the hero. */
@@ -2802,6 +2814,7 @@ button.liveHint:focus-visible {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  opacity: var(--doodles);
 }
 
 /* Doodles down the whole page (Guy's pick B, Dec 10): a section's side
@@ -2905,7 +2918,7 @@ button.liveHint:focus-visible {
 }
 .heroChipsShort .tile {
   border-width: 1.5px;
-  background: var(--paper);
+  background: var(--face), var(--paper);
 }
 .heroChipsShort li.heroChipMore {
   padding-left: 4px;
@@ -2922,7 +2935,7 @@ button.liveHint:focus-visible {
 /* The rings on phone screens and map crops: ink with an accent edge, no glow. */
 .highlight,
 .cropRing {
-  box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--ac);
+  box-shadow: var(--ring-spot);
 }
 /* On a phone the live demo comes first: no hero icon (the top bar has
    it) and no fact line. The phone gets its own doodles. */
