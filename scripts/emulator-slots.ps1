@@ -8,6 +8,9 @@
 # When every slot is full it first stops emulators nobody owns (below). With
 # -FreeIdleLanes (emulator-check.ps1 passes it) it then shuts down one lane
 # that has had no command for 15 minutes (Free-IdleLane, below).
+#
+# It also holds the health probe that both scripts run before they use an
+# emulator (HOUP-729): Get-EmulatorProblem and Stop-EmulatorForRestart.
 
 # Every running emulator has one qemu-system-* process (emulator.exe is only
 # the launcher).
@@ -107,6 +110,67 @@ function Stop-OwnerlessEmulators {
         while ((Get-RunningEmulatorCount) -gt $want -and (Get-Date) -lt $end) { Start-Sleep 2 }
     }
     $stopped
+}
+
+# --- Health probe (HOUP-729) -------------------------------------------------
+# A long-running or overloaded emulator can look booted while its Android
+# system is hung: adb answers, but `am force-stop` never returns, and the run
+# then hangs for an hour. Each run probes the emulator it is about to use, and
+# restarts it when the probe fails.
+
+# Runs one adb command and gives up after $TimeoutSeconds, so a hung emulator
+# cannot hang the caller. Done is false when the command did not return.
+function Invoke-AdbBounded {
+    param([string]$Serial, [string[]]$AdbArgs, [int]$TimeoutSeconds = 10)
+    $adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+    $out = [IO.Path]::GetTempFileName()
+    $p = Start-Process -FilePath $adb -ArgumentList (@("-s", $Serial) + $AdbArgs) -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+    $done = $p.WaitForExit($TimeoutSeconds * 1000)
+    if (-not $done) { try { $p.Kill() } catch {} }
+    $text = "$(Get-Content $out -Raw -ErrorAction SilentlyContinue)".Trim()
+    Remove-Item $out, "$out.err" -Force -ErrorAction SilentlyContinue
+    [pscustomobject]@{ Done = $done; Output = $text }
+}
+
+# Returns why the emulator should not be used, or $null when it is healthy.
+# Hung: `am force-stop com.android.settings` does not return in $TimeoutSeconds.
+# Stale: up more than $StaleHours, or 1-minute load over $StaleLoad (0 = skip).
+function Get-EmulatorProblem {
+    param([string]$Serial, [int]$TimeoutSeconds = 10, [double]$StaleHours = 0, [double]$StaleLoad = 0)
+    $r = Invoke-AdbBounded -Serial $Serial -AdbArgs @("shell", "am", "force-stop", "com.android.settings") -TimeoutSeconds $TimeoutSeconds
+    if (-not $r.Done) { return "am force-stop did not return in $TimeoutSeconds s, so its Android system is hung" }
+    if ($StaleHours -le 0 -and $StaleLoad -le 0) { return $null }
+    $r = Invoke-AdbBounded -Serial $Serial -AdbArgs @("shell", "cat", "/proc/uptime", "/proc/loadavg") -TimeoutSeconds $TimeoutSeconds
+    if (-not $r.Done) { return "reading /proc/uptime did not return in $TimeoutSeconds s" }
+    # "<uptime> <idle>" then "<load1> <load5> <load15> <running>/<total> <lastpid>"
+    $n = @([regex]::Matches($r.Output, '\d+(\.\d+)?') | ForEach-Object { [double]::Parse($_.Value, [Globalization.CultureInfo]::InvariantCulture) })
+    if ($n.Count -lt 3) { return $null }
+    $hours = $n[0] / 3600; $load = $n[2]
+    if ($StaleHours -gt 0 -and $hours -gt $StaleHours) { return ("it is stale: up {0:n1} h (limit {1} h)" -f $hours, $StaleHours) }
+    if ($StaleLoad -gt 0 -and $load -gt $StaleLoad) { return ("it is stale: load {0:n1} (limit {1})" -f $load, $StaleLoad) }
+    $null
+}
+
+# Stops the emulator that runs $Avd: `emu kill` first, then, when its process
+# is still there after $WaitSeconds, ends that process. Only for an emulator
+# that belongs to the caller (the check's AVD, or the caller's own lane).
+function Stop-EmulatorForRestart {
+    param([string]$Serial, [string]$Avd, [int]$WaitSeconds = 60)
+    $null = Invoke-AdbBounded -Serial $Serial -AdbArgs @("emu", "kill") -TimeoutSeconds 15
+    $pattern = "-avd\s+`"?$([regex]::Escape($Avd))(`"|\s|$)"
+    $mine = { @(Get-CimInstance Win32_Process -Filter "Name LIKE 'qemu-system-%' OR Name = 'emulator.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { "$($_.CommandLine)" -match $pattern }) }
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+    while (@(& $mine).Count -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
+    foreach ($p in @(& $mine)) { Stop-DevTree ([int]$p.ProcessId) }
+    $deadline = (Get-Date).AddSeconds(30)
+    while (@(& $mine).Count -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
+    # On a lane, `emu kill` can save a quick-boot snapshot of the hung system,
+    # and the next boot then loads it and is hung again. Drop it, so the next
+    # boot is a cold boot. (The check boots with -no-snapshot-save.)
+    $snap = Join-Path $env:USERPROFILE ".android\avd\$Avd.avd\snapshots\default_boot"
+    if (-not @(& $mine).Count -and (Test-Path $snap)) { Remove-Item $snap -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # Shuts down the lane that has been idle longest, when it has had no lane
