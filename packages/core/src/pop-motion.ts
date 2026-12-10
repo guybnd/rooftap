@@ -395,6 +395,8 @@ export const POP_PEEL_FOLD = {
   cornerPx: 21,
   /** The strip's shadow, offset from it. */
   lipShadow: [3, 4] as const,
+  /** The strip's fill (the mock's `--flap`): white, light grey on a white sticker so the back reads, lilac at night. */
+  flap: { day: '#FFFFFF', dayOnWhite: '#e9ecf3', night: '#eadcff' } as const,
   /** A command: its height, the gap between two, its drop at rest. */
   cmdHeightPx: 40,
   cmdGapPx: 7,

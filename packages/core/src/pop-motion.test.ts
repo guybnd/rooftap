@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POP_PRESS, POP_SPRING, popHoldShake, popSpring, springAt, springCss, springOvershoot, springPhysics, springSettleSeconds } from './pop-motion';
+import { POP_PRESS, POP_SPRING, popHoldShake, popPeelLip, popSpring, springAt, springCss, springOvershoot, springPhysics, springSettleSeconds } from './pop-motion';
 
 /** A spring stepped by hand (unit mass), to check the closed form against the physics the phone runs. */
 function stepped(stiffness: number, damping: number, seconds: number): number {
@@ -115,5 +115,19 @@ describe('popHoldShake', () => {
       expect(got.x).toBeCloseTo(a * 3.1 * Math.sin(ang), 1);
       expect(got.deg).toBeCloseTo(a * 1.15 * Math.sin(ang + 1.2), 1);
     }
+  });
+});
+
+describe('popPeelLip room (Guy, Dec 10: the strip was cut flat above the row foot)', () => {
+  it('can hang past the sticker foot, within the 14 dp room the phone gives it', () => {
+    let below = 0;
+    for (let f = 1; f <= 260; f += 3) {
+      const d = popPeelLip(f, 383, 63.6, 1);
+      for (const m of d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)) below = Math.max(below, Number(m[2]) - 63.6);
+    }
+    // The strip leans out past the foot (the mock's reflection), so its box must not stop at the sticker.
+    expect(below).toBeGreaterThan(1);
+    // Room 14: the hang, the 3x4 shadow and half the 2.5 stroke fit.
+    expect(below + 4 + 1.25).toBeLessThanOrEqual(14);
   });
 });

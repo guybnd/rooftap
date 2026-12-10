@@ -263,6 +263,9 @@ export function SwipeActions({
   );
   const trayWidth = useSharedValue(0);
   const face = useSharedValue({ w: 0, h: 0 });
+  // The same size on the JS side: the lip's drawing box is sized in numbers. A "100%" box took the row's
+  // own height from its top 6 dp up, so the strip was cut off flat above the row's foot (Guy, Dec 10).
+  const [faceBox, setFaceBox] = React.useState({ w: 0, h: 0 });
   const peel = React.useMemo<PeelState>(() => ({ fold, shown, edges, chosen, width: trayWidth, side, parked }), [fold, shown, edges, chosen, trayWidth, side, parked]);
   /** Which side's tray is drawn, on the JS side: only while a row is pulled. */
   const [peelSide, setPeelSide] = React.useState<'right' | 'left' | null>(null);
@@ -1072,7 +1075,7 @@ export function SwipeActions({
       className={cn('relative overflow-hidden rounded-2xl', className)}
       {...props}
       // A lifted row is drawn above the app by the lift host: its place stays, empty.
-      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, placeRoot, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
+      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, frame && !frame.flat && (peelSide !== null || primed) ? PEELING_ROOT : null, placeRoot, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
       onLayout={(e) => {
         rowW.value = e.nativeEvent.layout.width - (place.reach && !peels ? place.reach.left + place.reach.right : 0);
         place.measure();
@@ -1166,7 +1169,11 @@ export function SwipeActions({
                 <Animated.View pointerEvents="box-none" style={[CLIP_BOX, clipStyle]}>
                   <Animated.View
                     style={faceStyle}
-                    onLayout={(e) => (face.value = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+                    onLayout={(e) => {
+                      const { width: w, height: h } = e.nativeEvent.layout;
+                      face.value = { w, h };
+                      setFaceBox((was) => (was.w === w && was.h === h ? was : { w, h }));
+                    }}
                   >
                     {/* A plain row in a list is see-through: while it peels it gets its box's ground, so the
                         tray's stripes never show through it (HOUP-774). At rest it is left as it is. */}
@@ -1180,10 +1187,10 @@ export function SwipeActions({
                   </Animated.View>
                 </Animated.View>
                 {(peelSide !== null || primed) && (
-                  <Svg pointerEvents="none" style={LIP_BOX} width="100%" height="100%" onLayout={lipDrawn.onScreen}>
+                  <Svg pointerEvents="none" style={LIP_BOX} width={faceBox.w + 2 * LIP_ROOM} height={faceBox.h + 2 * LIP_ROOM} onLayout={lipDrawn.onScreen}>
                     <G x={LIP_ROOM} y={LIP_ROOM}>
                       <AnimatedPath animatedProps={lipProps} fill={night ? 'rgba(6,0,14,0.45)' : 'rgba(22,22,22,0.24)'} translateX={PF.lipShadow[0]} translateY={PF.lipShadow[1]} />
-                      <AnimatedPath animatedProps={lipProps} fill={night ? '#eadcff' : '#FFFFFF'} stroke={popInk} strokeWidth={2.5} strokeLinejoin="round" />
+                      <AnimatedPath animatedProps={lipProps} fill={night ? PF.flap.night : isWhite(frame.sticker?.backgroundColor) ? PF.flap.dayOnWhite : PF.flap.day} stroke={popInk} strokeWidth={2.5} strokeLinejoin="round" />
                     </G>
                   </Svg>
                 )}
@@ -1268,5 +1275,10 @@ const CLIP_BOX = {
 const CARD_OVER_TRAY = { zIndex: 1 } as const;
 /** How long after a let-go that chose Done its stamp may take to hit before the move is done without it. */
 const CHOSEN_HIT_GUARD_MS = 2500;
-const LIP_ROOM = 6;
+// The mock's strip may hang past the sticker's foot (its reflection leans out) and casts a 3x4 shadow: room for both.
+const LIP_ROOM = 14;
+// No fill of its own: the row sits on its white list card (Tasks), so its back is grey too.
+const isWhite = (c: unknown) => c == null || (typeof c === 'string' && /^#fff(fff)?$/i.test(c));
+// A peeling sticker lets its strip hang past its foot, over the gap and the next row (drawn after it).
+const PEELING_ROOT = { overflow: 'visible', zIndex: 2 } as const;
 const LIP_BOX = { position: 'absolute', left: -LIP_ROOM, top: -LIP_ROOM, right: -LIP_ROOM, bottom: -LIP_ROOM } as const;
