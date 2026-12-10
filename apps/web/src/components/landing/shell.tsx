@@ -106,13 +106,14 @@ export function LandingShell({
 }
 
 /** A section's title and lede, the same on every section of both pages. */
-export function SectionHead({ id, title, lede }: { id: string; title: string; lede?: ReactNode }) {
+export function SectionHead({ id, title, lede, children }: { id: string; title: string; lede?: ReactNode; children?: ReactNode }) {
   return (
     <div className={styles.sectionHead}>
       <h2 id={`${id}-title`} className={cn(styles.display, styles.sectionTitle)}>
         <span className={styles.mark}>{title}</span>
       </h2>
       {lede && <p className={styles.sectionLede}>{lede}</p>}
+      {children}
     </div>
   );
 }

@@ -51,6 +51,9 @@ export type PlayEvent = { at: number } & (
   | { highlight: Spot | null }
 );
 
+/** Scroll, in svh, beyond one screen per story. Each story's scroll share is (n * 100 + RUN_TAIL - 100) / n. Guy's pick, Dec 10: was 60, which felt like a long empty run. */
+const RUN_TAIL = 15;
+
 export interface Feature {
   name: string;
   text: string;
@@ -635,10 +638,10 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
   highlightEl.current = null;
 
   return (
-    <div ref={runRef} className={styles.run} style={{ height: `${n * 100 + 60}svh` }}>
+    <div ref={runRef} className={styles.run} style={{ height: `${n * 100 + RUN_TAIL}svh` }}>
       {/* An anchor per story at its scroll offset, for the nav's module menu (goToStory's formula, in svh). */}
       {stories.map((st, i) => (
-        <span key={st.id} id={storyAnchor(st)} className={styles.storyAnchor} style={{ top: `${((i + 0.5) / n) * (n * 100 - 40)}svh` }} />
+        <span key={st.id} id={storyAnchor(st)} className={styles.storyAnchor} style={{ top: `${((i + 0.5) / n) * (n * 100 + RUN_TAIL - 100)}svh` }} />
       ))}
       <div ref={stageRef} className={cn(styles.stage, gl && styles.stageGl)} data-hue={sectionHue(story.room)} role="group" aria-label={story.label}>
         {/* A chip per module, the current one lit; a tap scrolls to it. Under it, the module's steps. */}

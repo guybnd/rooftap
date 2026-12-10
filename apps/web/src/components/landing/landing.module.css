@@ -1398,10 +1398,11 @@
   background: transparent;
   color: var(--muted-foreground);
 }
+/* Small print in the body font, not a typewriter (Guy's pick, Dec 10). */
 .heroFacts {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 13px;
-  letter-spacing: 0.02em;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0;
   color: var(--muted-foreground);
 }
 .heroFactsLine { display: block; }
@@ -1762,9 +1763,9 @@
   border-radius: 7px;
 }
 .mapHint {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 13px;
-  letter-spacing: 0.02em;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0;
   color: var(--muted-foreground);
 }
 .mapCard {
@@ -2330,10 +2331,18 @@ button.liveHint:focus-visible {
   grid-template-columns: minmax(220px, max-content);
 }
 
-/* The front page's link to the Tiles page, under the three chains. */
-.tilesLink {
-  display: flex;
-  justify-content: center;
+/* The table follows the use cases close, with the link to every tile under
+   its title (Guy's pick, Dec 10: no lone band with one button). */
+.section.compareSection {
+  padding-top: 40px;
+}
+.compareTilesLink {
+  margin-top: 10px;
+}
+.compareTilesLink a {
+  font-weight: 700;
+  color: var(--ink, var(--foreground));
+  text-decoration: underline;
 }
 
 
@@ -2365,7 +2374,8 @@ button.liveHint:focus-visible {
 .page.page {
   --muted-foreground: var(--ink-2);
 }
-/* The page colours, in turn down the page. */
+/* The page colours, in turn down the page. The data-tint rules below
+   repeat these values: change both together. */
 .page > main > :nth-child(4n + 2) {
   --pc: #8b6cf6;
   --ac: #f5ee22;
@@ -2383,6 +2393,41 @@ button.liveHint:focus-visible {
   --mark-hero: var(--mark-groceries-hero);
 }
 .page > main > :nth-child(4n) {
+  --pc: #ffc21f;
+  --ac: #7a5cff;
+  --gc: #7a5cff;
+  --bc: #7a5cff;
+  --mark: var(--mark-costs);
+  --mark-hero: var(--mark-costs-hero);
+}
+/* A section can name its page colour, so taking a section out does not
+   shift the colours of the ones after it. Same values as the nth-child
+   cycle above: change both together. */
+.page > main > [data-tint="home"] {
+  --pc: #ff5a6e;
+  --ac: #c4f030;
+  --gc: #12c4a4;
+  --bc: #ff5a6e;
+  --mark: var(--mark-home);
+  --mark-hero: var(--mark-home-hero);
+}
+.page > main > [data-tint="tasks"] {
+  --pc: #8b6cf6;
+  --ac: #f5ee22;
+  --gc: #8b6cf6;
+  --bc: #8b6cf6;
+  --mark: var(--mark-tasks);
+  --mark-hero: var(--mark-tasks-hero);
+}
+.page > main > [data-tint="groceries"] {
+  --pc: #22c46a;
+  --ac: #ff4fa3;
+  --gc: #22c46a;
+  --bc: #22c46a;
+  --mark: var(--mark-groceries);
+  --mark-hero: var(--mark-groceries-hero);
+}
+.page > main > [data-tint="costs"] {
   --pc: #ffc21f;
   --ac: #7a5cff;
   --gc: #7a5cff;
@@ -2711,12 +2756,13 @@ button.liveHint:focus-visible {
   color: var(--ink);
   border-color: var(--ink);
 }
+/* Plain headings, bold, in normal case (Guy's pick, Dec 10). */
 .compare thead th {
-  font-family: var(--pop-font);
-  font-weight: 400;
-  text-transform: uppercase;
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: none;
+  font-size: 14px;
+  letter-spacing: 0;
   background: oklch(from var(--pc) 0.9 0.09 h);
 }
 .compare td:last-child {

@@ -160,22 +160,18 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Three chains, start to end (Guy's pick q6 B, Dec 5). Every tile's
-          own story is on the Tiles page. */}
+      {/* The use cases, start to end (Guy's picks, Dec 5 and Dec 10). Every
+          tile's own story is on the Tiles page, linked under the table. */}
       <div id="stories">
         <StoryPlayer stories={CHAIN_STORIES} eager />
       </div>
-      <section className={styles.section} aria-label="Every tile">
-        <div className={cn(styles.wrap, styles.tilesLink)}>
-          <a href={tilesHref} className={styles.buttonAlt}>
-            See what each tile does
-          </a>
-        </div>
-      </section>
-
-      <section id="compare" className={styles.section} aria-labelledby="compare-title">
+      <section id="compare" className={cn(styles.section, styles.compareSection)} data-tint="home" aria-labelledby="compare-title">
         <div className={styles.wrap}>
-          <SectionHead id="compare" title="One app, not twelve" />
+          <SectionHead id="compare" title="One app, not twelve">
+            <p className={styles.compareTilesLink}>
+              <a href={tilesHref}>See what each tile does</a>
+            </p>
+          </SectionHead>
           <div className={styles.compareWrap}>
             <table className={styles.compare}>
               <thead>
@@ -204,7 +200,7 @@ export function LandingPage({
         </div>
       </section>
 
-      <section id="price" className={styles.section} aria-labelledby="price-title">
+      <section id="price" className={styles.section} data-tint="tasks" aria-labelledby="price-title">
         <div className={styles.wrap}>
           <SectionHead
             id="price"
@@ -219,7 +215,7 @@ export function LandingPage({
         </div>
       </section>
 
-      <section id="faq" className={styles.section} aria-labelledby="faq-title">
+      <section id="faq" className={styles.section} data-tint="groceries" aria-labelledby="faq-title">
         <div className={styles.wrap}>
           <SectionHead id="faq" title="Questions" />
           <Faq items={HOUSEHOLD_FAQ} />
@@ -228,7 +224,7 @@ export function LandingPage({
 
       {/* Temporary, until the Play release (android-beta.tsx). Last, so the
           page colours of the sections above stay the same. */}
-      <AndroidBeta />
+      <AndroidBeta tint="costs" />
     </LandingShell>
   );
 }

@@ -33,11 +33,12 @@ const STEPS = [
 ] as const;
 
 /** The front page's section on how to join the Android beta. */
-export function AndroidBeta() {
+export function AndroidBeta({ tint }: { tint?: string } = {}) {
   return (
     <section
       id={ANDROID_BETA_ID}
       className={styles.section}
+      data-tint={tint}
       aria-labelledby={`${ANDROID_BETA_ID}-title`}
     >
       <div className={styles.wrap}>
