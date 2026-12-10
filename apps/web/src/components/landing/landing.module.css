@@ -2716,6 +2716,16 @@ button.liveHint:focus-visible {
 .compare th:first-child {
   padding-left: 20px;
 }
+/* On a phone each row is a stacked card: keep the text 20px off the
+   panel's outline on both sides, as the wide table does. */
+@media (max-width: 640px) {
+  .compare tr {
+    padding-inline: 20px;
+  }
+  .compare th:first-child {
+    padding-left: 0;
+  }
+}
 .faq > div {
   margin-bottom: 16px;
   padding: 16px 20px;
