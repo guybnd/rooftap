@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import { sectionHue } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { AndroidBeta, ANDROID_BETA_ID } from "./android-beta";
-import { HeroDoodles, RooftapIcon } from "./brand";
+import { HeroDoodles, HeroGapDoodle, RooftapIcon } from "./brand";
 import { MarginDoodles } from "./doodles";
 import { SectionTile } from "./cards";
 import { APK_URL, COMPARE, HERO_FACTS, HERO_TILES, HOUSEHOLD_FAQ, WEB_APP_URL } from "./content";
@@ -100,6 +100,7 @@ export function LandingPage({
         <HeroDoodles />
         <div className={cn(styles.wrap, styles.heroInner)}>
           <div className={styles.heroText}>
+            <HeroGapDoodle at="roof" />
             <RooftapIcon className={styles.heroIcon} />
             <h1 id="hero-title" className={cn(styles.display, styles.heroTitle)}>
               Everything under <span className={cn(styles.mark, styles.markHero)}>one roof</span>.
@@ -114,12 +115,17 @@ export function LandingPage({
                 </li>
               ))}
               <li className={styles.heroChipMore}>and {HERO_TILES.length - HERO_CHIPS} more</li>
+              <li className={styles.heroChipGap} aria-hidden="true">
+                <HeroGapDoodle at="squiggle" />
+                <HeroGapDoodle at="squiggleShort" />
+              </li>
             </ul>
             <div className={styles.heroCtas}>
               <div className={cn(styles.heroCtaMain, styles.ctaOne)}>
                 <a href={WEB_APP_URL} className={styles.button}>
                   Use the app
                 </a>
+                <HeroGapDoodle at="marks" />
               </div>
               <div className={styles.heroCtaMore}>
                 <a href={APK_URL} className={styles.heroCtaLink}>
@@ -143,6 +149,7 @@ export function LandingPage({
               ))}
             </p>
           </div>
+          <HeroGapDoodle at="behindPhone" />
           <HeroPhone demoHref={demoHref} />
         </div>
       </section>

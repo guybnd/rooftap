@@ -3008,9 +3008,18 @@ button.liveHint:focus-visible {
   box-shadow: var(--ring-spot);
 }
 /* On a phone the live demo comes first: no hero icon (the top bar has
-   it) and no fact line. The phone gets its own doodles. */
-.doodlesPhone {
+   it) and no fact line. The phone gets its own doodles, each in a gap of
+   the hero (HeroGapDoodle), so none runs behind the text, the tiles or the
+   links (HOUP-811). */
+.gapDoodle,
+.heroChips > li.heroChipGap {
   display: none;
+}
+/* From about 480 px the title fits on one line up to the roof's corner. */
+@media (min-width: 480px) and (max-width: 700px) {
+  .gapDoodle[data-at="roof"] {
+    display: none;
+  }
 }
 @media (max-width: 700px) {
   .heroIcon,
@@ -3018,10 +3027,83 @@ button.liveHint:focus-visible {
   .doodlesWide {
     display: none;
   }
-  .doodlesPhone {
-    display: block;
-  }
   .hero {
     padding-top: 92px;
+  }
+  .heroText,
+  .heroInner {
+    position: relative;
+  }
+  .gapDoodle {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    overflow: visible;
+    opacity: var(--doodles, 1);
+  }
+  /* Above the title's end, under the top bar. */
+  .gapDoodle[data-at="roof"] {
+    top: -48px;
+    right: -8px;
+    width: 90px;
+    height: 80px;
+  }
+  /* What is left of the tiles' last row: never wider than that, never a row of its own. */
+  .heroChips > li.heroChipGap {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 120px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    align-self: center;
+    overflow: hidden;
+  }
+  .heroChipGap {
+    container-type: inline-size;
+  }
+  /* A whole squiggle in the room the row leaves: three waves, two, or none. */
+  .heroChipGap .gapDoodle {
+    position: static;
+    height: 36px;
+    display: none;
+  }
+  .heroChipGap .gapDoodle[data-at="squiggle"] {
+    width: 120px;
+  }
+  .heroChipGap .gapDoodle[data-at="squiggleShort"] {
+    width: 84px;
+  }
+  @container (min-width: 120px) {
+    .heroChipGap .gapDoodle[data-at="squiggle"] {
+      display: block;
+    }
+  }
+  @container (min-width: 84px) and (max-width: 119.98px) {
+    .heroChipGap .gapDoodle[data-at="squiggleShort"] {
+      display: block;
+    }
+  }
+  /* Beside the main button, in the room the button leaves. */
+  .heroCtaMain.ctaOne {
+    grid-template-columns: minmax(220px, max-content) minmax(0, 1fr);
+    position: relative;
+  }
+  .heroCtaMain .gapDoodle {
+    position: static;
+    justify-self: end;
+    width: 80px;
+    max-width: 100%;
+    height: 52px;
+  }
+  /* Low on the left, behind the phone. */
+  .gapDoodle[data-at="behindPhone"] {
+    left: -20px;
+    bottom: 120px;
+    width: 200px;
+    height: 420px;
   }
 }

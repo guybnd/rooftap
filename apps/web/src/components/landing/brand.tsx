@@ -23,32 +23,69 @@ export function RooftapIcon({ className }: { className?: string }) {
 
 /**
  * Marker doodles behind the hero, like tags on a wall: roofs, dots, a
- * squiggle and an arrow, in the page's colours. Decoration only.
+ * squiggle and an arrow, in the page's colours. Decoration only. Wide
+ * screens get one picture behind the whole hero; a phone gets small pieces
+ * that each sit in a gap of the hero (HeroGapDoodle), so none runs behind
+ * the text, the tiles or the links at any width (HOUP-811).
  */
 export function HeroDoodles() {
-  return (
-    <>
-      <WideDoodles />
-      <PhoneDoodles />
-    </>
-  );
+  return <WideDoodles />;
 }
 
-/** The phone's own set, laid out for a narrow hero around the text. */
-function PhoneDoodles() {
+/** One phone doodle and the gap it fills. Each is a fixed size, never scaled with the page. */
+const GAP_DOODLES = {
+  /** A small roof and its dot, top right, above the title's end. */
+  roof: {
+    box: "0 0 90 80",
+    shape: (
+      <>
+        <path d="M10 46 L50 8 L90 46" stroke="var(--pc)" strokeWidth="14" />
+        <path d="M13 52 L53 14 L93 52" stroke="var(--ink)" strokeWidth="2.5" />
+        <circle cx="52" cy="70" r="8" fill="var(--ac)" stroke="var(--ink)" strokeWidth="2.5" />
+      </>
+    ),
+  },
+  /** A squiggle in what is left of the tiles' last row: three waves, with room for the stroke. */
+  squiggle: {
+    box: "0 0 120 36",
+    shape: <path d="M6 18 q18 -14 36 0 t36 0 t36 0" stroke="var(--pc)" strokeWidth="6" />,
+  },
+  /** The same squiggle with two waves, for a tight row. */
+  squiggleShort: {
+    box: "0 0 84 36",
+    shape: <path d="M6 18 q18 -14 36 0 t36 0" stroke="var(--pc)" strokeWidth="6" />,
+  },
+  /** A cross and two dots beside the main button. */
+  marks: {
+    box: "0 0 80 70",
+    shape: (
+      <>
+        <path d="M52 8 l16 16 M68 8 l-16 16" stroke="var(--ink)" strokeWidth="4" />
+        <circle cx="30" cy="44" r="7" fill="var(--pc)" />
+        <circle cx="52" cy="60" r="4" fill="var(--ink)" />
+      </>
+    ),
+  },
+  /** A wide roof low on the left and a squiggle, behind the phone. */
+  behindPhone: {
+    box: "0 0 200 420",
+    shape: (
+      <>
+        <path d="M14 40 q18 -20 36 0 t36 0" stroke="var(--ac)" strokeWidth="7" opacity="0.8" />
+        <path d="M-40 400 L70 290 L180 400" stroke="var(--ac)" strokeWidth="30" opacity="0.6" />
+        <path d="M-36 406 L74 296 L184 406" stroke="var(--ink)" strokeWidth="3" opacity="0.5" />
+      </>
+    ),
+  },
+} as const;
+
+/** A phone doodle in one gap of the hero. Hidden on wide screens, which have their own set. */
+export function HeroGapDoodle({ at }: { at: keyof typeof GAP_DOODLES }) {
+  const { box, shape } = GAP_DOODLES[at];
   return (
-    <svg className={`${styles.doodles} ${styles.doodlesPhone}`} viewBox="0 0 390 900" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+    <svg className={styles.gapDoodle} data-at={at} viewBox={box} preserveAspectRatio="xMinYMid meet" aria-hidden="true">
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M300 92 L340 54 L380 92" stroke="var(--pc)" strokeWidth="14" />
-        <path d="M303 98 L343 60 L383 98" stroke="var(--ink)" strokeWidth="2.5" />
-        <circle cx="342" cy="124" r="9" fill="var(--ac)" stroke="var(--ink)" strokeWidth="2.5" />
-        <path d="M250 352 q18 -20 36 0 t36 0 t36 0" stroke="var(--pc)" strokeWidth="6" />
-        <path d="M-40 560 L70 450 L180 560" stroke="var(--ac)" strokeWidth="30" opacity="0.6" />
-        <path d="M-36 566 L74 456 L184 566" stroke="var(--ink)" strokeWidth="3" opacity="0.5" />
-        <path d="M352 470 l16 16 M368 470 l-16 16" stroke="var(--ink)" strokeWidth="4" />
-        <circle cx="330" cy="520" r="7" fill="var(--pc)" />
-        <circle cx="352" cy="540" r="4" fill="var(--ink)" />
-        <path d="M14 800 q18 -20 36 0 t36 0" stroke="var(--ac)" strokeWidth="7" opacity="0.8" />
+        {shape}
       </g>
     </svg>
   );
