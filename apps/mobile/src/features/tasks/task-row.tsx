@@ -284,8 +284,8 @@ function TaskRowView({
   };
   // Pop: the moves a held row shows around it once it has lifted (ui pop-lift.tsx).
   const liftActs: LiftAct[] = [
-    { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task) },
-    { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d') },
+    { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task), onOwn: exit.startComplete },
+    { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d'), onOwn: () => exit.startSnooze('1d') },
     { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
     { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];
@@ -674,8 +674,8 @@ function HeroTaskRowView({
   };
   // Pop: the moves a held row shows around it once it has lifted (ui pop-lift.tsx).
   const liftActs: LiftAct[] = [
-    { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task) },
-    { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d') },
+    { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task), onOwn: exit.startComplete },
+    { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d'), onOwn: () => exit.startSnooze('1d') },
     { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
     { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];

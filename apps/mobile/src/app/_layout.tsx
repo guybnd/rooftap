@@ -36,7 +36,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { clearPopGrowSource, DialogHost, PopLiftHost, PopStage, ToastHost } from '@homeup/ui';
+import { clearPopGrowSource, DialogHost, HoldTrayHost, PopLiftHost, PopStage, ToastHost } from '@homeup/ui';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { CaptureProvider } from '@/components/capture/capture-context';
 import { CaptureSheet } from '@/components/capture/capture-sheet';
@@ -220,6 +220,8 @@ function AppShell() {
                 <NotificationAsk />
                 {/* Pop: a held row is drawn here, above the whole app, while it is lifted. */}
                 <PopLiftHost />
+                {/* Graphite: a held row lifts into the tray (HOUP-730). */}
+                <HoldTrayHost />
                 <RouteToastHost />
                 <DialogHost />
               </CaptureProvider>

@@ -56,6 +56,7 @@ export * from './components/pop-move-sticker';
 export * from './components/swipe-actions';
 export * from './components/pop-row-face';
 export * from './components/pop-lift';
+export * from './components/graphite-hold-tray';
 export * from './components/pop-row-leave';
 export * from './components/pop-enter';
 export * from './components/sticker';

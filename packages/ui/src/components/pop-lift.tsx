@@ -61,6 +61,11 @@ export interface LiftAct {
   leave?: 'stamp' | 'carry';
   /** For `carry`: the name of the place it is carried to (see `usePopLiftPlace`). */
   carryTo?: string;
+  /**
+   * The move when no Pop lift carries the row (Graphite's tray): the row plays
+   * its own leave (its done moment, its snooze slide). Default `onPress`.
+   */
+  onOwn?: () => void;
 }
 
 export interface LiftSpec {

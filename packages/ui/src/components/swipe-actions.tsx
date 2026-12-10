@@ -16,7 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
-import { POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popHoldShake, popPeelEdge, popPeelFoldAt, popPeelLip, springPhysics } from '@homeup/core';
+import { GRAPHITE_HOLD, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popHoldShake, popPeelEdge, popPeelFoldAt, popPeelLip, springPhysics } from '@homeup/core';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
 import { cn } from '../lib/cn';
 import { commit, select, tick } from '../lib/haptics';
@@ -27,6 +27,10 @@ import { holdPopRowLeave } from './pop-row-leave';
 import { usePopBoxFill, usePopInk, usePopPage, usePopRowFrame } from '../theme/sketch';
 import { PopRowFace } from './pop-row-face';
 import { PeelLine, PeelTray, peelShown, type PeelCommand, type PeelState } from './peel-line';
+import { useThemeMaterial } from '../theme/theme-provider';
+import { openHoldTray, trayActsFrom } from './graphite-hold-tray';
+import { useBottomSheetContext } from './bottom-sheet';
+import { useSectionId } from './section-glow';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -686,7 +690,36 @@ export function SwipeActions({
       }
     });
 
-  const composedGesture = lifts ? Gesture.Race(pan, liftPan) : onLongPress ? Gesture.Race(pan, longPress) : pan;
+  // Graphite, with moves to show: the hold lifts the row into the tray (graphite-hold-tray.tsx).
+  const kitHold = useThemeMaterial().kit.hold;
+  // The tray's host is drawn in the app's window: a row inside a sheet (its own window) keeps its long press.
+  const inSheet = !!useBottomSheetContext();
+  const section = useSectionId();
+  const trays = !popRow && !inSheet && kitHold === 'tray' && !!liftActs && liftActs.length > 0;
+  const openTray = React.useCallback(() => {
+    const acts = trayActsFrom(liftActs ?? []);
+    const node = rootRef.current;
+    if (!node) return onLongPress?.();
+    node.measureInWindow((x, y, width, height) => {
+      // Not on the screen yet: nothing to lift, the sheet opens.
+      if (width <= 0 || height <= 0) return onLongPress?.();
+      const opened = openHoldTray({ rect: { x, y, width, height }, node: children, acts, sectionId: section ?? 'household', onClosed: () => setLifted(false) });
+      // No host in this window: the sheet opens, as it did.
+      if (!opened) return onLongPress?.();
+      setLifted(true);
+    });
+  }, [children, liftActs, onLongPress, section]);
+  const trayPress = Gesture.LongPress()
+    .enabled(!disabled && trays)
+    .minDuration(GRAPHITE_HOLD.holdMs)
+    .maxDistance(LONG_PRESS_SLOP_PX)
+    // No arming fill: the picked hold shows nothing until the row lifts (mock holdA).
+    .onStart(() => {
+      'worklet';
+      runOnJS(openTray)();
+    });
+
+  const composedGesture = lifts ? Gesture.Race(pan, liftPan) : trays ? Gesture.Race(pan, trayPress) : onLongPress ? Gesture.Race(pan, longPress) : pan;
 
   // The strip of the sticker's back that lies folded over in front of it.
   // The lip mounts as the pull starts: worked out again once it is on the screen (redraw-on-screen.ts).

@@ -191,6 +191,33 @@ export const GRAPHITE_WEATHER_FILL = {
   fadeDelayMs: 80,
 } as const;
 
+/**
+ * Round 3's picked hold, "lift + tray" (mock moves.js MOVE_SPEC.hold.A and
+ * holdA). After `holdMs` the row lifts (a copy over a black dim at `dim`,
+ * scale `lift.scale`, `lift.y` px up, on GRAPHITE_ALIVE.open) and its edge
+ * light fades in over `glowMs` (the mock's tween; its spec line says 450, the
+ * move it plays is 900). Round buttons rise under it (above it when there is
+ * no room: `roomPx` above the screen's foot), `tray.stagger` ms apart, from
+ * `tray.from`. Closing runs the buttons back `closeStagger` ms apart on
+ * `closeButtons`, and the lift on `closeLift`. A tap on the dim within
+ * `tapGuardMs` of the lift is ignored.
+ */
+export const GRAPHITE_HOLD = {
+  holdMs: 420,
+  lift: { scale: 1.03, y: -4, spring: s(0.45, 0.8) },
+  dim: 0.55,
+  glowMs: 900,
+  tray: { size: 56, gap: 14, below: 12, stagger: 28, from: { y: 14, scale: 0.6 }, labelGap: 6, label: 12, icon: 23, roomPx: 110, aboveExtra: 22, belowExtra: 30, drop: '0 10px 22px -8px rgba(0,0,0,0.8)' },
+  closeStagger: 14,
+  closeButtons: s(0.25, 1),
+  closeLift: s(0.28, 1),
+  /** The close looks settled by now (the lift is within a tenth of a px, the last button is down): the row shows and its move goes. */
+  settleMs: 280,
+  tapGuardMs: 450,
+  /** The lifted row's corners (mock --r-row). */
+  radius: GRAPHITE_RADIUS.row,
+} as const;
+
 /** Round 2's picked glow, "Edge light": the section hue lights the card's rim from one corner. */
 export const GRAPHITE_GLOW = {
   mode: 'edge',

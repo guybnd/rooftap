@@ -21,6 +21,7 @@ describe('themeKit', () => {
       groups: 'cards',
       done: 'flare',
       page: 'rise',
+      hold: 'tray',
     });
   });
 
