@@ -54,7 +54,8 @@ export function kitCss(themeIds: readonly ThemeId[] = THEME_IDS): string {
     if (kit.face) rules.push(`${theme} ${POP_CARD}{background-image:${kit.face}}`);
     if (kit.ground) {
       const layers = [kit.ground.light ? groundLightCss(kit.ground.light) : null, kit.ground.fill].filter(Boolean).join(",");
-      rules.push(`${theme} body{background-image:${layers};background-repeat:no-repeat}`);
+      // Fixed to the window, like the phone's TabGround; the folding header's ground draws the same layers, so the light runs on under it with no line (HOUP-763).
+      rules.push(`${theme} body,${theme} [data-slot="head-ground"]{background-image:${layers};background-repeat:no-repeat;background-attachment:fixed}`);
     }
     if (kit.glow === "edge") rules.push(...edgeRules(theme));
     // Groups as cards (components/ui/group-card.tsx): the mock's .gcard, its head inside, inset hairlines between rows.

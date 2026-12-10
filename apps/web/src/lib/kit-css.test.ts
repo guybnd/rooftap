@@ -7,7 +7,7 @@ describe("kitCss", () => {
     const css = kitCss(["graphite"]);
     expect(css).toContain(`[data-theme="graphite"] :is([data-slot="list-group"]`);
     expect(css).toContain(`{background-image:${GRAPHITE_FILLS.face}}`);
-    expect(css).toContain(`[data-theme="graphite"] body{background-image:radial-gradient(520px 320px at 50% -60px, rgba(255,255,255,0.055), transparent 70%),${GRAPHITE_FILLS.ground};background-repeat:no-repeat}`);
+    expect(css).toContain(`[data-theme="graphite"] body,[data-theme="graphite"] [data-slot="head-ground"]{background-image:radial-gradient(520px 320px at 50% -60px, rgba(255,255,255,0.055), transparent 70%),${GRAPHITE_FILLS.ground};background-repeat:no-repeat;background-attachment:fixed}`);
     expect(css).toContain(`[data-theme="graphite"] [class~="font-mono"]{font-family:var(--font-sans);font-variant-numeric:tabular-nums}`);
   });
 

@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
+import Animated, { Easing, Keyframe, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { SPLASH_ICON } from './splash-icon';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
@@ -15,54 +16,55 @@ const DURATION = 600;
 const SPLASH_BACKGROUND = '#030406';
 const SPLASH_ICON_SIZE = 76;
 
+/** The logo holds for this long after it is on screen, then fades over FADE_MS (the old keyframe: full to 20%, gone by 70% of 600 ms). */
+const HOLD_MS = 120;
+const FADE_MS = 300;
+/** If the logo never reports it is drawn, the overlay still goes after this long. */
+const GIVE_UP_MS = 4000;
+
+/**
+ * One view, mounted once: the native splash hands over only when the
+ * overlay's logo is actually drawn (expo-image `onDisplay`), and the same view
+ * then fades out (HOUP-763). Before, the native splash went on the overlay's
+ * first layout, while the logo image was still loading, so a slow start showed
+ * a black screen for seconds; then a second, newly mounted overlay brought the
+ * logo back over the app before it faded.
+ */
 export function AnimatedSplashOverlay() {
-  const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
+  const opacity = useSharedValue(1);
+  const handed = useRef(false);
+
+  const handOver = useCallback(() => {
+    if (handed.current) return;
+    handed.current = true;
+    SplashScreen.hideAsync().finally(() => {
+      // The rest state lives in React too: the overlay goes even if the fade's last frame is lost.
+      setTimeout(() => setVisible(false), HOLD_MS + FADE_MS + 500);
+      opacity.value = withDelay(
+        HOLD_MS,
+        withTiming(0, { duration: FADE_MS }, (finished) => {
+          'worklet';
+          if (finished) scheduleOnRN(setVisible, false);
+        })
+      );
+    });
+  }, [opacity]);
+
+  useEffect(() => {
+    // The overlay hands over even if the logo never reports it is drawn.
+    const giveUp = setTimeout(handOver, GIVE_UP_MS);
+    return () => clearTimeout(giveUp);
+  }, [handOver]);
+
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   if (!visible) return null;
-
-  const splashKeyframe = new Keyframe({
-    0: {
-      transform: [{ scale: 1 }],
-      opacity: 1,
-    },
-    20: {
-      opacity: 1,
-    },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
-    },
-    100: {
-      opacity: 0,
-      transform: [{ scale: 1 }],
-      easing: Easing.elastic(0.7),
-    },
-  });
-
-  const image = <Image style={styles.splashIcon} source={require('@/assets/images/splash-icon.png')} />;
-
-  return animate ? (
-    <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
-        'worklet';
-        if (finished) {
-          scheduleOnRN(setVisible, false);
-        }
-      })}
-      style={styles.splashOverlay}>
-      {image}
+  return (
+    // It takes touches until it is gone, as before, so a tap on the logo never lands on a row under it.
+    <Animated.View style={[styles.splashOverlay, fade]}>
+      <Image style={styles.splashIcon} source={SPLASH_ICON} onDisplay={handOver} />
     </Animated.View>
-  ) : (
-    <View
-      onLayout={() => {
-        SplashScreen.hideAsync().finally(() => {
-          setAnimate(true);
-        });
-      }}
-      style={styles.splashOverlay}>
-      {image}
-    </View>
   );
 }
 

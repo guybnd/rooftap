@@ -13,7 +13,7 @@
 // the header keeps its full height while folded, and a plain View in it would
 // take the taps meant for the page under the bar.
 import * as React from 'react';
-import { Pressable, View, type LayoutChangeEvent, type ViewProps } from 'react-native';
+import { Pressable, View, useWindowDimensions, type LayoutChangeEvent, type ViewProps } from 'react-native';
 import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnJS, runOnUI, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { popStageScale } from '../primitives/pop-stage';
 import {
@@ -41,6 +41,7 @@ import {
 } from '@homeup/core';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { KitGround } from './kit-ground';
 import * as haptics from '../lib/haptics';
 
 interface ShrinkState {
@@ -219,6 +220,7 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   // It starts at the status bar's foot: the status scrim covers the clock above it.
   // The ground reaches up behind the status bar too (the mocks' bars cover it): the page scrolled on under it before (HOUP-760 film).
   const statusPx = useSafeAreaInsets().top;
+  const windowH = useWindowDimensions().height;
   const groundStyle = useAnimatedStyle(() => ({ height: statusPx + belowStatusPx + height.value - (height.value - barBottom) * progress.value }));
   const lineStyle = useAnimatedStyle(() => ({ opacity: popHeaderLineOpacity(progress.value) }));
 
@@ -236,8 +238,14 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
           <Animated.View
             // Graphite: the page's own ground and a 1 px line in the border colour (the Graphite mock's bar).
             className={graphite ? 'bg-background' : undefined}
-            style={[{ position: 'absolute', top: -belowStatusPx - statusPx, left: -sidePx, right: -sidePx }, graphite ? null : { backgroundColor: ground }, groundStyle]}
+            style={[{ position: 'absolute', top: -belowStatusPx - statusPx, left: -sidePx, right: -sidePx, overflow: 'hidden' }, graphite ? null : { backgroundColor: ground }, groundStyle]}
           >
+            {/* Graphite: the page's lit ground drawn again from the top of the screen, so the light runs on under the header with no line where it ends (HOUP-763). */}
+            {graphite ? (
+              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: windowH }}>
+                <KitGround />
+              </View>
+            ) : null}
             <Animated.View
               pointerEvents="none"
               className={graphite ? 'bg-border' : undefined}
