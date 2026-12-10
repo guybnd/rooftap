@@ -77,7 +77,7 @@ import {
   setCachedSession,
   startSessionFetch,
 } from '@/features/groceries/session-fetch-freshness';
-import { GroupCardSlice, ListSlice, groupFrameClass, listCards, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
+import { GroupCardSlice, ListSlice, RowHost, groupFrameClass, listCards, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { GroceriesListHeader, GroceriesTripSummary, GroceriesCollapsedBar, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
@@ -1188,6 +1188,8 @@ export default function GroceriesSectionScreen() {
         const body = (
           <PopIn active={arrivals.ids.has(row.item.id)} style={row.card ? undefined : popFrame(row.pos)} className={row.card ? spacing : cn(groupFrameClass(row.pos), spacing)}>
             <CardSliceOr card={row.card}>
+            {/* An aisle card's slice is its rows' place already (GroupCardSlice); a framed row's slice is (HOUP-774). */}
+            <RowHost pos={row.pos} pass={!!row.card}>
             <FocusTarget focused={row.item.id === focusId} afterMs={FOCUS_SCROLL_MS}>
               <GroceryItemCard
                 item={row.item}
@@ -1209,6 +1211,7 @@ export default function GroceriesSectionScreen() {
                 showAisleDot={sortMode === 'flat'}
               />
             </FocusTarget>
+            </RowHost>
             </CardSliceOr>
           </PopIn>
         );

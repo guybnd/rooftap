@@ -35,9 +35,11 @@ export interface SwipeWellProps {
   active: boolean;
   /** What the pulled side does. */
   what: SwipeWellSide;
+  /** The well fills its row's place in a card edge to edge, so the card's own corners cut it: no corners of its own. */
+  square?: boolean;
 }
 
-export function SwipeWell({ offset, armed, hop, labelOn, drawn, side, active, what }: SwipeWellProps) {
+export function SwipeWell({ offset, armed, hop, labelOn, drawn, side, active, what, square }: SwipeWellProps) {
   const color = active ? (side > 0 ? W.colors.right : W.colors.left) : W.icon.dim;
   const accent = side > 0 ? W.colors.right : W.colors.left;
   // The mock's `--p`: how far along to the line the pull is, 0 to 1.
@@ -66,7 +68,7 @@ export function SwipeWell({ offset, armed, hop, labelOn, drawn, side, active, wh
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.well, { justifyContent: side > 0 ? 'flex-start' : 'flex-end' }, wellStyle]}
+      style={[styles.well, square ? SQUARE : null, { justifyContent: side > 0 ? 'flex-start' : 'flex-end' }, wellStyle]}
       accessible={!!what.label}
       accessibilityLabel={what.label}
     >
@@ -95,6 +97,8 @@ export function wellIcon(node: React.ReactNode, color: string): React.ReactNode 
     className: undefined,
   });
 }
+
+const SQUARE = { borderRadius: 0 } as const;
 
 const styles = StyleSheet.create({
   well: {

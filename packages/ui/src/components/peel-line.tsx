@@ -12,7 +12,7 @@
 // This file draws the tray and the commands. The fold itself, and what a
 // release means, are in swipe-actions.tsx.
 import * as React from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -190,12 +190,20 @@ export function PeelLine({ state, commands, fromLeft, forSide, ink, night, open,
 }
 
 /** The place a peeled row shows: outlined and hatched, under the sticker. */
-export function PeelTray({ state, ink, night }: { state: PeelState; ink: string; night: boolean }) {
+export function PeelTray({ state, ink, night, corners, reachPx = 0 }: {
+  state: PeelState;
+  ink: string;
+  night: boolean;
+  /** The row's place's corners (HOUP-774): a row in a group slice is square where the slice is. */
+  corners?: ViewStyle;
+  /** How much wider than the row the tray is drawn (its place in a card): the peel still works on the row's width. */
+  reachPx?: number;
+}) {
   return (
     <View
       pointerEvents="none"
-      onLayout={(e) => (state.width.value = e.nativeEvent.layout.width)}
-      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 2.5, borderColor: ink, borderRadius: P.cornerPx, overflow: 'hidden' }}
+      onLayout={(e) => (state.width.value = e.nativeEvent.layout.width - reachPx)}
+      style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 2.5, borderColor: ink, borderRadius: P.cornerPx, overflow: 'hidden' }, corners]}
     >
       <PopHatch night={night} />
     </View>

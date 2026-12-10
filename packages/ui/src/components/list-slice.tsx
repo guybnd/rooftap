@@ -13,6 +13,7 @@ import { cn } from '../lib/cn';
 import { groupFrameClass, type RowPos } from '../lib/virtual-list';
 import { usePopGroupFrame } from '../theme/sketch';
 import { listCards } from '../lib/list-cards';
+import { RowHost } from './row-host';
 
 export { listCards };
 
@@ -26,10 +27,15 @@ export interface ListSliceProps extends ViewProps {
 }
 
 /** A flattened list row: one block of its page, framed as its slice of the card. */
-export function ListSlice({ card, pos, frame = true, className, style, ...props }: ListSliceProps) {
+export function ListSlice({ card, pos, frame = true, className, style, children, ...props }: ListSliceProps) {
   const popFrame = usePopGroupFrame();
   const framed = frame && pos != null;
-  return <ArriveView group={`list:${card}`} className={cn(framed && groupFrameClass(pos), className)} style={[framed ? popFrame(pos) : null, style]} {...props} />;
+  return (
+    <ArriveView group={`list:${card}`} className={cn(framed && groupFrameClass(pos), className)} style={[framed ? popFrame(pos) : null, style]} {...props}>
+      {/* A framed slice is its row's place: a swiped row's fill wears the slice's corners (HOUP-774). */}
+      {framed ? <RowHost pos={pos}>{children}</RowHost> : children}
+    </ArriveView>
+  );
 }
 
 /** `listCards`, kept while the rows stay the same. */

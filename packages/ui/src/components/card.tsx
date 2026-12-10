@@ -16,6 +16,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { useSketchBox } from '../theme/sketch';
 import { ArriveView } from './arrive';
 import { EdgeLight } from './edge-light';
+import { RowHost } from './row-host';
 
 export interface CardProps extends ViewProps {
   size?: 'default' | 'sm';
@@ -38,7 +39,10 @@ function Card({ className, size = 'default', style, children, sectionId, ...prop
       {...props}
     >
       {sectionId ? <EdgeLight sectionId={sectionId} /> : null}
-      <sketch.Group>{children}</sketch.Group>
+      {/* A card clips its rows: a swiped row's fill reaches its sides and the card's corners cut it (HOUP-774). */}
+      <sketch.Group>
+        <RowHost>{children}</RowHost>
+      </sketch.Group>
     </ArriveView>
   );
 }
@@ -52,9 +56,13 @@ function CardBox({ style, children, ...props }: ViewProps) {
   const material = useThemeMaterial();
   const sketch = useSketchBox();
   // A block of its page like Card (HOUP-783): it moves with the page's arrive. As a plain View, Costs snapped in.
+  // Only a box that clips its rows is their place (HOUP-774): in one that does not, a fill out to its sides would show past its corners.
+  const clips = /\boverflow-hidden\b/.test((props as { className?: string }).className ?? '');
   return (
     <ArriveView style={[{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, style]} {...props}>
-      <sketch.Group>{children}</sketch.Group>
+      <sketch.Group>
+        <RowHost off={!clips}>{children}</RowHost>
+      </sketch.Group>
     </ArriveView>
   );
 }

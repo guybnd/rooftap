@@ -32,6 +32,7 @@ import { openHoldTray, trayActsFrom } from './graphite-hold-tray';
 import { useBottomSheetContext } from './bottom-sheet';
 import { useSectionId } from './section-glow';
 import { SwipeWell, wellIcon, type SwipeWellSide } from './swipe-well';
+import { cornerStyle, useRowPlace } from './row-host';
 import { kitFaceStyle } from '../lib/kit-face';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -231,6 +232,10 @@ export function SwipeActions({
     [leftLine, left, onSwipeLeft]
   );
   const peels = popRow && (lineRight.length > 0 || lineLeft.length > 0);
+  // The row's place in the box that holds it (HOUP-774): every fill and the sliding face reach out to the
+  // box's sides with the box's corners. A Home sticker (frame not flat) owns its place.
+  // A peeling row keeps its own width: its fold, tray and commands are measured from its own edges.
+  const place = useRowPlace(rootRef, !!frame && !frame.flat, !peels);
   // Which commands finish the row: chosen, Done is stamped on the place while the rest of the sticker
   // peels off. Only a line that says so; a row's plain swipe (directions, hide) closes and then acts.
   const stampRight = (rightLine ?? []).map((c) => c.kind === 'done');
@@ -969,11 +974,19 @@ export function SwipeActions({
   // look on a phone (the tray hidden, the lip empty) with nothing on the UI side changing after it:
   // work both out again once each redraw is on the screen.
   // Every redraw, not only the peel's own: the row's data can redraw it too.
+  // Not only peels: the sliding row's place (cardStyle) reads it too, so a redraw mid-slide or after a
+  // spring home never leaves a plain row standing out of its place (a Graphite Home row stuck open, HOUP-774).
   React.useEffect(() => {
     if (!peels) return;
     trayDrawn.onScreen();
     lipDrawn.onScreen();
   });
+  // A plain row: once it is back at rest (not on every drag frame's redraw), and when its place changes.
+  const atRest = displayOffset === 0;
+  React.useEffect(() => {
+    if (!peels && atRest) trayDrawn.onScreen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peels, atRest, place.reach, place.corners]);
   const lipProps = useAnimatedProps(() => ({ d: lipDrawn.drawn.value >= 0 && peels && side.value !== 0 ? popPeelLip(fold.value, face.value.w, face.value.h, side.value) || 'M0 0' : 'M0 0' }));
 
   React.useEffect(() => {
@@ -996,12 +1009,41 @@ export function SwipeActions({
   if (cfg) lastEntryRef.current = { cfg, positive: displayOffset > 0 };
   const entry = lastEntryRef.current;
 
-  const underlayStyle = useAnimatedStyle(() => ({ opacity: offset.value !== 0 ? 1 : 0 }));
+  const underlayStyle = useAnimatedStyle(() => ({ opacity: (trayDrawn.drawn.value, offset.value !== 0 ? 1 : 0) }));
   // The well's row wears the kit's face while it slides: at rest it is the card's.
   const slideFaceStyle = useAnimatedStyle(() => ({ opacity: (wellDrawn.drawn.value, offset.value !== 0 && !wellGone.value ? 1 : 0) }));
   const wellShownStyle = useAnimatedStyle(() => ({ opacity: (wellDrawn.drawn.value, wellGone.value ? 0 : 1) }));
   const wellShown = well && !!entry;
   const wellSideNow = entry?.positive;
+  // In a box that holds rows (RowHost), the row's place is the box's whole width: every fill and the
+  // sliding face reach out to the box's sides and wear its corners (a clipping card's own corners cut them).
+  const inPlace = place.reach != null;
+  // The root takes the place's whole width and corners and clips to them: the fills fill it, and a row that
+  // slides is cut at its place's edges, never past its card (HOUP-774).
+  const placeRoot = React.useMemo(
+    () =>
+      place.reach && place.corners && peels
+        ? // A peeling row keeps its own width, but its box wears the place's corners (a coloured Tasks row
+          // is square where its slice is): never the root's own round corners.
+          cornerStyle(place.corners)
+        : place.reach && place.corners
+        ? {
+            marginLeft: -place.reach.left,
+            marginRight: -place.reach.right,
+            paddingLeft: place.reach.left,
+            paddingRight: place.reach.right,
+            overflow: 'hidden' as const,
+            ...cornerStyle(place.corners),
+          }
+        : null,
+    [place.reach, place.corners, peels]
+  );
+  const placeStyle = React.useMemo(() => (place.corners && inPlace ? { overflow: 'hidden' as const, ...cornerStyle(place.corners) } : null), [place.corners, inPlace]);
+  // The sliding row's own ground, as wide as its place (it sits inside the root's side room).
+  const faceReach = React.useMemo(
+    () => (place.reach && placeStyle && !peels ? { ...placeStyle, left: -place.reach.left, right: -place.reach.right } : null),
+    [place.reach, placeStyle, peels]
+  );
   React.useEffect(() => {
     if (wellShown) wellDrawn.onScreen();
     // The well's styles are worked out again when it mounts or turns to the other side, not on every drag frame.
@@ -1030,22 +1072,29 @@ export function SwipeActions({
       className={cn('relative overflow-hidden rounded-2xl', className)}
       {...props}
       // A lifted row is drawn above the app by the lift host: its place stays, empty.
-      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
+      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, placeRoot, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
       onLayout={(e) => {
-        rowW.value = e.nativeEvent.layout.width;
+        rowW.value = e.nativeEvent.layout.width - (place.reach && !peels ? place.reach.left + place.reach.right : 0);
+        place.measure();
         props.onLayout?.(e);
       }}
     >
       {/* Always under a peeling row (one view and one drawn pattern), so a pull shows it from its
           first frame; hidden until the row is pulled. */}
       {peels && (
-        <Animated.View pointerEvents="none" style={[FILL_ABS, frame && !frame.flat ? FRAME_UNDERLAY : null, trayStyle]} onLayout={trayDrawn.onScreen}>
-          <PeelTray state={peel} ink={popInk} night={night} />
+        <Animated.View pointerEvents="none" style={[FILL_ABS, frame && !frame.flat ? FRAME_UNDERLAY : null, placeStyle, trayStyle]} onLayout={trayDrawn.onScreen}>
+          <PeelTray
+            state={peel}
+            ink={popInk}
+            night={night}
+            corners={place.corners ? cornerStyle(place.corners) : undefined}
+          />
         </Animated.View>
       )}
       {well && entry && (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, wellShownStyle]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, placeStyle, wellShownStyle]}>
           <SwipeWell
+            square={inPlace}
             offset={offset}
             armed={wellArmed}
             hop={wellHop}
@@ -1072,6 +1121,9 @@ export function SwipeActions({
                   opacity: active ? 1 : 0.85,
                 }
               : null,
+            // In its place the block fills the row's whole place: the box around it draws the outline.
+            placeStyle,
+            placeStyle && boxFill ? NO_OUTLINE : null,
           ]}
           className={cn(
             'absolute inset-0 flex-row items-center rounded-2xl',
@@ -1116,6 +1168,11 @@ export function SwipeActions({
                     style={faceStyle}
                     onLayout={(e) => (face.value = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
                   >
+                    {/* A plain row in a list is see-through: while it peels it gets its box's ground, so the
+                        tray's stripes never show through it (HOUP-774). At rest it is left as it is. */}
+                    {frame.flat && !frame.sticker && (peelSide !== null || primed) && (
+                      <View pointerEvents="none" className="bg-card" style={[StyleSheet.absoluteFill, place.corners ? cornerStyle(place.corners) : null, place.ground]} />
+                    )}
                     <PopRowFace frame={frame} press={press}>
                       {children}
                       {openSide !== null && <LineCatch onPress={closeLine} />}
@@ -1139,8 +1196,17 @@ export function SwipeActions({
             )}
           </Animated.View>
         ) : (
-          <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>
-            {well && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, WELL_ROOT, kitFaceStyle(material.kit.face), slideFaceStyle]} />}
+          <Animated.View style={[cardStyle, boxFill && !inPlace ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>
+            {well && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, faceReach ?? WELL_ROOT, kitFaceStyle(material.kit.face), slideFaceStyle]} />}
+            {/* In its place the sliding row is solid and as wide as its place, in its box's own ground: the fill
+                shows only beside it, never through it or past its far edge. Only while it slides. */}
+            {!well && faceReach && (
+              <Animated.View
+                pointerEvents="none"
+                className="bg-card"
+                style={[StyleSheet.absoluteFill, faceReach, place.ground, boxFill ? { backgroundColor: boxFill } : null, underlayStyle]}
+              />
+            )}
             {children}
             {openSide !== null && <LineCatch onPress={closeLine} />}
           </Animated.View>
@@ -1181,6 +1247,7 @@ function LineCatch({ onPress }: { onPress: () => void }) {
 }
 const CATCH = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 const WELL_ROOT = { borderRadius: GRAPHITE_SWIPE.well.radius } as const;
+const NO_OUTLINE = { borderWidth: 0 } as const;
 // The well keeps its own corners: while it slides, the row goes out past its place, as in the mock, cut only by its card.
 const WELL_SLIDING = { overflow: 'visible' } as const;
 const FILL_ABS = CATCH;

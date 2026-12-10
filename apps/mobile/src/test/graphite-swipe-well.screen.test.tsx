@@ -40,7 +40,8 @@ vi.mock('react-native-gesture-handler', async () => {
   );
 });
 
-const { SwipeActions, Text, ThemeProvider } = await import('@homeup/ui');
+const { SwipeActions, Text, ThemeProvider, RowHost, rowReach, rowSliceCorners } = await import('@homeup/ui');
+const { View } = await import('react-native');
 
 const CFG = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Text>icon</Text>, label: 'Go' };
 
@@ -171,5 +172,57 @@ describe("Graphite's lit well swipe (HOUP-731)", () => {
     render(<TaskRow log={log} themeId="ember-day" />);
     await pull(80);
     expect(log).toEqual(['done exit']);
+  });
+});
+
+describe("the well fills its row's place in a card with side room (Guy, Dec 10: the fill didn't match the row)", () => {
+  const hold = async (px: number) => {
+    await act(async () => {
+      pans[0].onStart?.({ translationX: 0, velocityX: 0 });
+      pans[0].onUpdate?.({ translationX: px, velocityX: 0 });
+    });
+  };
+
+  // A card 360 wide at x 0 with 14 px side room: the row is 332 wide at x 14 (Home's day card).
+  const placeOnScreen = () =>
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const host = this.getAttribute('data-testid') === 'row-host';
+      return { x: host ? 0 : 14, left: host ? 0 : 14, y: 0, top: 0, width: host ? 360 : 332, height: 60, right: host ? 360 : 346, bottom: 60, toJSON: () => ({}) } as DOMRect;
+    });
+
+  it('reaches out to its card edges, square, inside a card that clips', async () => {
+    const spy = placeOnScreen();
+    const view = render(
+      <View style={{ paddingHorizontal: 14 }}>
+        <RowHost>
+          <TaskRow log={[]} />
+        </RowHost>
+      </View>
+    );
+    await act(async () => vi.advanceTimersByTime(50));
+    await hold(-40);
+    const well = view.getByLabelText('Tomorrow');
+    expect(getComputedStyle(well).borderTopLeftRadius).toBe('0px');
+    // The row's box takes its place's whole width (the card's side room) and clips there; the well fills it.
+    const root = (well.parentElement as HTMLElement).parentElement as HTMLElement;
+    expect(getComputedStyle(root).marginLeft).toBe('-14px');
+    expect(getComputedStyle(root).paddingRight).toBe('14px');
+    expect(getComputedStyle(root).overflowX || getComputedStyle(root).overflow).toBe('hidden');
+    spy.mockRestore();
+  });
+
+  it('wears the corners of its slice in a group', () => {
+    expect(rowSliceCorners('first', 10.5)).toEqual({ tl: 10.5, tr: 10.5, br: 0, bl: 0 });
+    expect(rowSliceCorners('middle', 10.5)).toEqual({ tl: 0, tr: 0, br: 0, bl: 0 });
+    expect(rowSliceCorners('only', 24)).toEqual({ tl: 24, tr: 24, br: 24, bl: 24 });
+    expect(rowReach({ x: 0, width: 360 }, { x: 14, width: 332 })).toEqual({ left: 14, right: 14 });
+  });
+
+  it('keeps its own corners in a row with no side room', async () => {
+    const view = render(<TaskRow log={[]} />);
+    await hold(-40);
+    const well = view.getByLabelText('Tomorrow');
+    expect(getComputedStyle(well).borderTopLeftRadius).toBe(`${GRAPHITE_SWIPE.well.radius}px`);
+    expect(getComputedStyle(well.parentElement as HTMLElement).left).toBe('0px');
   });
 });

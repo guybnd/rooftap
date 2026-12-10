@@ -33,6 +33,7 @@ import { Text as UiText } from './text';
 import { usePopBlockInk } from '../theme/pop-ink';
 import { Pill } from './pill';
 import { ArriveView } from './arrive';
+import { RowHost } from './row-host';
 
 // H4: the outer `ListGroup` owns the single border level per view; rows
 // inside it are never individually bordered cards.
@@ -159,12 +160,16 @@ function ListGroup({ className, style, children, bordered = true, pressable = fa
   const rows = (
     <sketch.Group>
       {sectionId && bordered ? <EdgeLight sectionId={sectionId} /> : null}
-      {items.map((child, index) => (
-        <React.Fragment key={index}>
-          {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
-          {child}
-        </React.Fragment>
-      ))}
+      {/* A group is its rows' place (HOUP-774): square, so a bordered group's own corners cut the fill, and the
+          rows of an unframed one (a checklist inside an open task) stay in it, never reaching a card further out. */}
+      <RowHost>
+        {items.map((child, index) => (
+          <React.Fragment key={index}>
+            {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
+            {child}
+          </React.Fragment>
+        ))}
+      </RowHost>
     </sketch.Group>
   );
   if (material.pop && bordered && pressable) {

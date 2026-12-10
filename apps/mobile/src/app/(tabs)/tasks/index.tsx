@@ -129,7 +129,7 @@ import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
 import { wasJustAdded } from '@homeup/core';
-import { ArriveView, DropIn, ListSlice, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, useListCards, type SectionRow, type SectionTone } from '@homeup/ui';
+import { ArriveView, DropIn, ListSlice, RowHost, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, useListCards, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
@@ -800,6 +800,7 @@ export default function TasksSectionScreen() {
         // The row's own drop in moves its frame, so the slice around it draws none.
         <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
         <DropIn id={task.id} when={newTaskIds.includes(task.id) || wasJustAdded(task.id)} style={popFrame(item.pos)} className={cn(groupFrameClass(item.pos), spacing)}>
+          <RowHost pos={item.pos}>
           <TaskRowFrame task={task} pos={item.pos} memberIds={memberIds}>
           <TaskRow
             task={task}
@@ -823,6 +824,7 @@ export default function TasksSectionScreen() {
             onCommentsChanged={taskCommentCounts.refresh}
           />
         </TaskRowFrame>
+          </RowHost>
         </DropIn>
         </ListSlice>
       );

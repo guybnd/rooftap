@@ -83,6 +83,8 @@ export function themeVars(themeId: ThemeId): ThemeVars {
 
 /** Fully-resolved, RN-ready material values for the given theme — the shape `useThemeMaterial()` exposes via context. */
 export interface ResolvedThemeMaterial {
+  /** The theme's `rounded-xl` in px (`--radius-xl`): a framed group slice's corners. */
+  radiusXl: number;
   /** Alpha-preserving, comma-`rgba(...)` box-shadow string; `"none"` passes through unchanged. */
   cardShadow: string;
   glassBg: string;
@@ -156,6 +158,7 @@ export function themeMaterial(themeId: ThemeId): ResolvedThemeMaterial {
   const vars = themeVars(themeId);
   const { texture } = THEME_TOKENS[themeId].material;
   return {
+    radiusXl: parseFloat(vars['--radius-xl']),
     cardShadow: vars['--card-shadow'],
     glassBg: vars['--glass-bg'],
     glassBorder: vars['--glass-border'],

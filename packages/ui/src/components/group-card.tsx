@@ -13,6 +13,7 @@ import { PixelRatio, StyleSheet, View, type LayoutChangeEvent, type ViewProps, t
 import { makeMutable, type SharedValue } from 'react-native-reanimated';
 import { GRAPHITE_GROUP } from '@homeup/core';
 import { ArriveView } from './arrive';
+import { RowHost } from './row-host';
 import { EDGE_LIGHT_REACH, EdgeLight, igniteLight } from './edge-light';
 import { kitFaceStyle } from '../lib/kit-face';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -248,7 +249,10 @@ export function GroupCardSlice({ group, index, pos, sectionId, divider, style, c
         // At 1 px, below the slice above's 1 px reach, so it shows whichever cell paints last.
         <View pointerEvents="none" style={{ position: 'absolute', top: 1, left: G.divider.left, right: G.divider.right, height: 1, backgroundColor: G.divider.color }} />
       )}
-      <InGroupCard.Provider value>{children}</InGroupCard.Provider>
+      {/* A row slice is its row's place: square in the middle of the card (HOUP-774). */}
+      <RowHost pos={pos} radius={G.radius} ground={face ?? undefined}>
+        <InGroupCard.Provider value>{children}</InGroupCard.Provider>
+      </RowHost>
     </ArriveView>
   );
 }
