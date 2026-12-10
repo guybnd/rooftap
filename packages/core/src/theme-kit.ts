@@ -95,12 +95,20 @@ export interface ThemeKit {
    * always did (the to-do sheet).
    */
   hold: 'lift' | 'tray' | 'menu';
+  /**
+   * Swiping a row. 'peel' = Pop: the sticker peels back from the pulled side
+   * over a line of commands (peel-line.tsx). 'well' = Graphite: the row
+   * slides over a dark sunk well whose icon lights past the line, and flies
+   * out on a finish (GRAPHITE_SWIPE). 'plain' = the row slides over a tinted
+   * block with the action's icon and label.
+   */
+  swipe: 'peel' | 'well' | 'plain';
 }
 
-const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp', page: 'shift', hold: 'menu' };
+const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp', page: 'shift', hold: 'menu', swipe: 'plain' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
-const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp', page: 'sweep', hold: 'lift' };
+const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp', page: 'sweep', hold: 'lift', swipe: 'peel' };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
   press: GRAPHITE_VARIANTS.press === 'tilt' ? 'lean' : 'plain',
@@ -115,6 +123,7 @@ const GRAPHITE: ThemeKit = {
   done: 'flare',
   page: 'rise',
   hold: 'tray',
+  swipe: 'well',
 };
 
 /** The kit a theme wears. */

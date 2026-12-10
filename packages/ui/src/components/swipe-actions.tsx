@@ -4,7 +4,7 @@
 // react-native-gesture-handler's `Gesture.Pan` + Reanimated own the tracking,
 // threshold-crossing tick() haptic, and the clamp/spring-back.
 import * as React from 'react';
-import { Pressable, Text, View, type ViewProps } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -16,7 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
-import { GRAPHITE_HOLD, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popHoldShake, popPeelEdge, popPeelFoldAt, popPeelLip, springPhysics } from '@homeup/core';
+import { GRAPHITE_HOLD, GRAPHITE_SWIPE, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popHoldShake, popPeelEdge, popPeelFoldAt, popPeelLip, springPhysics } from '@homeup/core';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
 import { cn } from '../lib/cn';
 import { commit, select, tick } from '../lib/haptics';
@@ -31,6 +31,8 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { openHoldTray, trayActsFrom } from './graphite-hold-tray';
 import { useBottomSheetContext } from './bottom-sheet';
 import { useSectionId } from './section-glow';
+import { SwipeWell, wellIcon, type SwipeWellSide } from './swipe-well';
+import { kitFaceStyle } from '../lib/kit-face';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -117,6 +119,16 @@ const EDGES_GUESS = [72, 150];
 /** A chosen Done that never left (the store said no): the sticker comes back after this long. */
 const DONE_GIVE_UP_MS = POP_PEEL_FOLD.giveUpMs;
 const MAX = 200; // px clamp
+// Graphite's lit well (GRAPHITE_SWIPE): the row flies out on `fly`, or springs back on `back`.
+const WELL_FLY = springPhysics(GRAPHITE_SWIPE.fly);
+const WELL_BACK = springPhysics(GRAPHITE_SWIPE.back);
+const WELL_HOP = springPhysics(GRAPHITE_SWIPE.icon.hop);
+/** The fly's end, if its spring never says so (a lost UI-thread callback): the move runs anyway. */
+const WELL_FLY_NET_MS = 600;
+/** A move that keeps the row runs by now, if the back spring has not settled yet. */
+const WELL_KEEP_MS = 350;
+/** Moves that take the row off the list: a finish flies it out (the mock's Done and Tomorrow). */
+const WELL_LEAVES: readonly string[] = ['done', 'tomorrow'];
 const LONG_PRESS_SLOP_PX = 10; // matches Gesture.LongPress's own default maxDistance
 
 // A Home row sticker's drop (3x4) needs room inside the clipping root, and
@@ -175,6 +187,39 @@ export function SwipeActions({
   // of the fill the other themes draw (Guy's pick "hold" A).
   const popRow = !!frame;
   const rootRef = React.useRef<View>(null);
+  // Graphite: the row slides over a lit well and flies out on a finish (swipe-well.tsx).
+  const material = useThemeMaterial();
+  const well = !popRow && material.kit.swipe === 'well';
+  const trigger = well ? GRAPHITE_SWIPE.threshold : TRIGGER;
+  const rowW = useSharedValue(0);
+  const wellArmed = useSharedValue(0);
+  const wellHop = useSharedValue(1);
+  const wellLabel = useSharedValue(0);
+  // 1 once a flown row's move ran: its place stays empty until the list lets go of it.
+  const wellGone = useSharedValue(0);
+  const wellDrawn = useRedrawOnScreen();
+  /** The side a finish is flying the row out to (1 or -1), 0 when none is. */
+  const wellFlying = useSharedValue(0);
+  /** 1 from a finish's let-go until the row is back (give-up) or handed to another item: no new pull. */
+  const wellBusy = useSharedValue(0);
+  /** The row is out of its place (pulled, flying or springing home): the root lets it show past its edge. */
+  const [wellOut, setWellOut] = React.useState(false);
+  const wellOutUI = useSharedValue(0);
+  const flyRight = well && WELL_LEAVES.includes(rightLine?.[0]?.kind ?? '');
+  const flyLeft = well && WELL_LEAVES.includes(leftLine?.[0]?.kind ?? '');
+  useAnimatedReaction(
+    () => (well && Math.abs(offset.value) >= GRAPHITE_SWIPE.threshold ? 1 : 0),
+    (now, was) => {
+      if (was === null || now === was) return;
+      wellArmed.value = now;
+      // The mock's arm: the glyph hops from small to full, and the label fades in.
+      if (now) {
+        wellHop.value = GRAPHITE_SWIPE.icon.from;
+        wellHop.value = withSpring(1, WELL_HOP);
+      }
+      wellLabel.value = withTiming(now, { duration: GRAPHITE_SWIPE.label.fadeMs });
+    }
+  );
   // The commands each side shows under the peel. The first is what the row
   // already does on a swipe; a second one keeps the line open for a tap.
   const lineRight = React.useMemo<PeelCommand[]>(
@@ -378,6 +423,108 @@ export function SwipeActions({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fireAt, showSide, callCarryPlace, stampLeft.join(), stampRight.join()]
   );
+  // Graphite: a finish flies the row out, then its move runs: the line's first command, as the
+  // peel runs it (Done's onPeel marks it done with no second exit, the row is already gone).
+  const flyOnce = React.useRef(false);
+  const flyNet = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flyBack = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearFly = React.useCallback(() => {
+    if (flyNet.current) clearTimeout(flyNet.current);
+    if (flyBack.current) clearTimeout(flyBack.current);
+    flyNet.current = flyBack.current = null;
+    wellFlying.value = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const flyDone = React.useCallback(
+    (d: number) => {
+      if (flyNet.current) clearTimeout(flyNet.current);
+      flyNet.current = null;
+      wellFlying.value = 0;
+      if (flyOnce.current) return;
+      flyOnce.current = true;
+      wellGone.value = 1;
+      commit();
+      const command = (d > 0 ? rightLine : leftLine)?.[0];
+      (command?.onPeel ?? command?.onPress)?.();
+      // Still here long after: the move did not take, so the row comes back.
+      flyBack.current = setTimeout(() => {
+        flyBack.current = null;
+        flyOnce.current = false;
+        wellGone.value = 0;
+        wellBusy.value = 0;
+        offset.value = withSpring(0, WELL_BACK, (done) => {
+          if (done) {
+            wellOutUI.value = 0;
+            runOnJS(setWellOut)(false);
+          }
+        });
+        setDisplayOffset(0);
+      }, DONE_GIVE_UP_MS);
+    },
+    // The shared values never change identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rightLine, leftLine]
+  );
+  const flyStart = React.useCallback(
+    (d: number) => {
+      if (flyNet.current) clearTimeout(flyNet.current);
+      flyNet.current = setTimeout(() => flyDone(d), WELL_FLY_NET_MS);
+    },
+    [flyDone]
+  );
+  // A move that keeps the row runs once it is back, or after `WELL_KEEP_MS` (the row is nearly home by then).
+  const keepNet = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepSide = React.useRef(0);
+  const keepDone = React.useCallback(
+    (d: number) => {
+      if (!keepNet.current) return;
+      clearTimeout(keepNet.current);
+      keepNet.current = null;
+      (d > 0 ? fireRight : fireLeft)();
+    },
+    [fireRight, fireLeft]
+  );
+  const keepStart = React.useCallback(
+    (d: number) => {
+      // A move still waiting (a second swipe inside the wait) runs now: it is never dropped.
+      if (keepNet.current) {
+        const was = keepNet.current;
+        clearTimeout(was);
+        keepNet.current = null;
+        (keepSide.current > 0 ? fireRight : fireLeft)();
+      }
+      keepSide.current = d;
+      keepNet.current = setTimeout(() => keepDone(d), WELL_KEEP_MS);
+    },
+    [keepDone, fireRight, fireLeft]
+  );
+  React.useEffect(() => () => { if (keepNet.current) clearTimeout(keepNet.current); }, []);
+  // A list that hands this row to another item (a recycled cell) gets it back in its place.
+  React.useEffect(() => {
+    if (!well) return;
+    clearFly();
+    flyOnce.current = false;
+    wellGone.value = 0;
+    wellFlying.value = 0;
+    wellBusy.value = 0;
+    wellOutUI.value = 0;
+    setWellOut(false);
+    offset.value = 0;
+    setDisplayOffset(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liftId, well]);
+  React.useEffect(() => clearFly, [clearFly]);
+  // The mock's fly is done once the row is off its place (about 0.2 s): its move runs then, not
+  // when the spring's long tail settles (film houp731: the well stayed half a second after the row).
+  useAnimatedReaction(
+    () => (wellFlying.value !== 0 && Math.abs(offset.value) >= Math.max(1, rowW.value) ? wellFlying.value : 0),
+    (d, was) => {
+      if (!d || d === was) return;
+      wellFlying.value = 0;
+      runOnJS(flyDone)(d);
+    }
+  );
+
   const hold = usePopHold();
   const { clock: holdClock, shake: holdShake, lift: holdLift, still: holdStill } = hold;
   const holdBegin = React.useCallback(() => hold.begin(), [hold]);
@@ -415,6 +562,8 @@ export function SwipeActions({
       'worklet';
       popPressLetGo(sink, pulled);
       runOnJS(holdEnd)();
+      // A row that flew out and whose move ran takes no new pull while the list lets go of it.
+      if (well && (wellGone.value || wellBusy.value)) return;
       if (peels && chosen.value < 0) {
         // A pull on a row whose line is open goes on from where its fold is.
         if (openLineNow) runOnJS(closeOpenPeelLine)();
@@ -453,8 +602,15 @@ export function SwipeActions({
         }
         return;
       }
+      if (well && (wellGone.value || wellBusy.value)) return;
       const next = event.translationX > 0 ? (onSwipeRight ? event.translationX : 0) : onSwipeLeft ? event.translationX : 0;
-      const clamped = Math.max(-MAX, Math.min(MAX, next));
+      // The well's row follows the finger the whole way (the mock has no stop).
+      const lim = well ? Math.max(MAX, rowW.value) : MAX;
+      const clamped = Math.max(-lim, Math.min(lim, next));
+      if (well && clamped !== 0 && !wellOutUI.value) {
+        wellOutUI.value = 1;
+        runOnJS(setWellOut)(true);
+      }
       offset.value = clamped;
       runOnJS(syncDisplayOffset)(clamped);
     })
@@ -513,6 +669,42 @@ export function SwipeActions({
         return;
       }
       const o = offset.value;
+      if (well) {
+        if (wellGone.value || wellBusy.value) return;
+        // The mock's let-go: past the line, or a quick flick past part of it.
+        const T = GRAPHITE_SWIPE.threshold;
+        const v = event.velocityX;
+        const d = o > 0 ? 1 : -1;
+        // A flick counts only the way the row was pulled: flicked back toward its place, nothing runs.
+        const go = o !== 0 && (Math.abs(o) >= T || (v * d > GRAPHITE_SWIPE.flickPxS && Math.abs(o) > T * GRAPHITE_SWIPE.flickPart));
+        if (go && (d > 0 ? flyRight : flyLeft)) {
+          // Out past the edge at the finger's speed (the mock's |v| / W on a 0..1 spring), then the move.
+          const w = Math.max(1, rowW.value);
+          const to = d * (w + GRAPHITE_SWIPE.flyPastPx);
+          runOnJS(flyStart)(d);
+          wellFlying.value = d;
+          wellBusy.value = 1;
+          offset.value = withSpring(to, { ...WELL_FLY, velocity: ((d * Math.abs(v)) / w) * Math.abs(to - o) }, (done) => {
+            if (done && wellFlying.value) {
+              wellFlying.value = 0;
+              runOnJS(flyDone)(d);
+            }
+          });
+          return;
+        }
+        // A move that keeps the row (directions, undo): the row springs back, then it runs. Run at
+        // the let-go, a move that leaves the app (Maps) stopped the spring with the row still out (HOUP-772).
+        if (go) runOnJS(keepStart)(d);
+        offset.value = withSpring(0, WELL_BACK, (done) => {
+          if (go && done) runOnJS(keepDone)(d);
+          if (done) {
+            wellOutUI.value = 0;
+            runOnJS(setWellOut)(false);
+          }
+        });
+        runOnJS(syncDisplayOffset)(0);
+        return;
+      }
       if (o >= TRIGGER) runOnJS(fireRight)();
       else if (o <= -TRIGGER) runOnJS(fireLeft)();
       offset.value = withTiming(0, { duration: 200 });
@@ -691,7 +883,7 @@ export function SwipeActions({
     });
 
   // Graphite, with moves to show: the hold lifts the row into the tray (graphite-hold-tray.tsx).
-  const kitHold = useThemeMaterial().kit.hold;
+  const kitHold = material.kit.hold;
   // The tray's host is drawn in the app's window: a row inside a sheet (its own window) keeps its long press.
   const inSheet = !!useBottomSheetContext();
   const section = useSectionId();
@@ -785,15 +977,15 @@ export function SwipeActions({
   const lipProps = useAnimatedProps(() => ({ d: lipDrawn.drawn.value >= 0 && peels && side.value !== 0 ? popPeelLip(fold.value, face.value.w, face.value.h, side.value) || 'M0 0' : 'M0 0' }));
 
   React.useEffect(() => {
-    const past = Math.abs(displayOffset) >= TRIGGER;
+    const past = Math.abs(displayOffset) >= trigger;
     // Arming clicks firm; pulling back under the line clicks softer (disarmed).
     if (past && !crossedTrigger.current) fireTick();
     else if (!past && crossedTrigger.current && displayOffset !== 0) select();
     crossedTrigger.current = past;
-  }, [displayOffset, fireTick]);
+  }, [displayOffset, fireTick, trigger]);
 
   const abs = Math.abs(displayOffset);
-  const active = abs >= TRIGGER;
+  const active = abs >= trigger;
   const cfg = displayOffset > 0 ? right : displayOffset < 0 ? left : undefined;
 
   // Underlay content (icon/label/direction) is fine to lag slightly on JS
@@ -805,6 +997,21 @@ export function SwipeActions({
   const entry = lastEntryRef.current;
 
   const underlayStyle = useAnimatedStyle(() => ({ opacity: offset.value !== 0 ? 1 : 0 }));
+  // The well's row wears the kit's face while it slides: at rest it is the card's.
+  const slideFaceStyle = useAnimatedStyle(() => ({ opacity: (wellDrawn.drawn.value, offset.value !== 0 && !wellGone.value ? 1 : 0) }));
+  const wellShownStyle = useAnimatedStyle(() => ({ opacity: (wellDrawn.drawn.value, wellGone.value ? 0 : 1) }));
+  const wellShown = well && !!entry;
+  const wellSideNow = entry?.positive;
+  React.useEffect(() => {
+    if (wellShown) wellDrawn.onScreen();
+    // The well's styles are worked out again when it mounts or turns to the other side, not on every drag frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wellShown, wellSideNow]);
+  const wellSide = (positive: boolean, c: SwipeConfig): SwipeWellSide => {
+    const command = (positive ? rightLine : leftLine)?.[0];
+    const draw = command?.icon;
+    return { icon: (col) => wellIcon(draw ? draw(col) : c.icon, col), label: command?.label ?? c.label };
+  };
 
   // Pop: the sliding row covers the underlay with its box's own fill (the
   // row is otherwise see-through and the action showed under its icon), and
@@ -823,7 +1030,11 @@ export function SwipeActions({
       className={cn('relative overflow-hidden rounded-2xl', className)}
       {...props}
       // A lifted row is drawn above the app by the lift host: its place stays, empty.
-      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
+      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
+      onLayout={(e) => {
+        rowW.value = e.nativeEvent.layout.width;
+        props.onLayout?.(e);
+      }}
     >
       {/* Always under a peeling row (one view and one drawn pattern), so a pull shows it from its
           first frame; hidden until the row is pulled. */}
@@ -832,7 +1043,21 @@ export function SwipeActions({
           <PeelTray state={peel} ink={popInk} night={night} />
         </Animated.View>
       )}
-      {!peels && entry && (
+      {well && entry && (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, wellShownStyle]}>
+          <SwipeWell
+            offset={offset}
+            armed={wellArmed}
+            hop={wellHop}
+            labelOn={wellLabel}
+            drawn={wellDrawn.drawn}
+            side={entry.positive ? 1 : -1}
+            active={active}
+            what={wellSide(entry.positive, entry.cfg)}
+          />
+        </Animated.View>
+      )}
+      {!peels && !well && entry && (
         <Animated.View
           style={[
             underlayStyle,
@@ -915,6 +1140,7 @@ export function SwipeActions({
           </Animated.View>
         ) : (
           <Animated.View style={[cardStyle, boxFill ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>
+            {well && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, WELL_ROOT, kitFaceStyle(material.kit.face), slideFaceStyle]} />}
             {children}
             {openSide !== null && <LineCatch onPress={closeLine} />}
           </Animated.View>
@@ -954,6 +1180,9 @@ function LineCatch({ onPress }: { onPress: () => void }) {
   return <Pressable accessibilityLabel="Close the commands" onPress={onPress} style={CATCH} />;
 }
 const CATCH = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
+const WELL_ROOT = { borderRadius: GRAPHITE_SWIPE.well.radius } as const;
+// The well keeps its own corners: while it slides, the row goes out past its place, as in the mock, cut only by its card.
+const WELL_SLIDING = { overflow: 'visible' } as const;
 const FILL_ABS = CATCH;
 /** The fold's clip box: the sticker with room all round (see clipStyle). */
 const CLIP_BOX = {

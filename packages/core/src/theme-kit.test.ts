@@ -22,6 +22,7 @@ describe('themeKit', () => {
       done: 'flare',
       page: 'rise',
       hold: 'tray',
+      swipe: 'well',
     });
   });
 

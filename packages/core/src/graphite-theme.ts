@@ -311,3 +311,41 @@ export const GRAPHITE_ALIVE = {
   countdown: true,
   etaMs: 360000,
 } as const;
+
+/**
+ * Round 3's picked swipe, "lit well" (mock moves.js MOVE_SPEC.swipe.A and
+ * moves.css `.u-A`). The row slides over a dark sunk well (`well`); the
+ * pulled side's icon (`icon.px`, `dim` colour) grows from `icon.from` to 1
+ * with the pull and, past `threshold` px, takes the side's colour (done to
+ * the right, the event hue to the left) with a glow (`glowBlur`,
+ * `glowAlpha`) and hops from `icon.from` to 1 on GRAPHITE_ALIVE.hop; its
+ * label (`label` px, 600) fades in over `labelFadeMs`. A light (`leak`) of
+ * the colour follows the finger, as strong as the pull. Let go past the
+ * line (or faster than `flickPxS` past `flickPart` of it) and the row flies
+ * `flyPastPx` past the row's width on `fly`, at the finger's speed;
+ * otherwise it springs back on GRAPHITE_MOTION.release.
+ */
+export const GRAPHITE_SWIPE = {
+  threshold: 96,
+  flickPxS: 900,
+  flickPart: 0.4,
+  well: {
+    fill: GRAPHITE_COLORS.ground,
+    shadow: 'inset 0 2px 6px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.04)',
+    padX: 22,
+    gap: 9,
+    radius: GRAPHITE_RADIUS.row,
+  },
+  icon: { px: 22, from: 0.7, dim: GRAPHITE_COLORS.text3, glowBlur: 9, glowAlpha: 0.6, hop: GRAPHITE_ALIVE.hop },
+  label: { px: 14, weight: '600', fadeMs: 150 },
+  colors: { right: GRAPHITE_COLORS.done, left: GRAPHITE_HUES.event },
+  leak: { widthPx: 220, outPx: 60, overPct: 30, alpha: 0.25 },
+  fly: s(0.35, 1),
+  flyPastPx: 20,
+  back: GRAPHITE_MOTION.release,
+} as const;
+
+/** The well's light that follows the finger: a radial of the side's colour, gone at its edge. */
+export function swipeLeakCss(color: string): string {
+  return `radial-gradient(closest-side, ${hexAlpha(color, GRAPHITE_SWIPE.leak.alpha)}, transparent)`;
+}
