@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { POP_LABEL_STROKE } from "@homeup/core";
 import { SITE_MARKER_VARS } from "./marker";
+import { SITE_LOOKS } from "./site-look";
+import { siteLookCss } from "./site-tokens";
 
 describe("site title markers", () => {
   it("paint core's one-stroke label mark for every section", () => {
@@ -26,11 +28,10 @@ describe("site title markers", () => {
   });
 
   it("are set on every page root", () => {
-    for (const file of readdirSync(__dirname).filter((f) => f.endsWith(".tsx"))) {
-      const src = readFileSync(join(__dirname, file), "utf8");
-      for (const tag of src.match(/<div className=\{styles\.page\}[^>]*>/g) ?? []) {
-        expect(tag, file).toContain("style={SITE_MARKER_VARS}");
-      }
-    }
+    // Page roots are SitePage, which writes the look's block with the marks.
+    for (const look of SITE_LOOKS) for (const name of ["home", "tasks", "groceries", "costs"]) expect(siteLookCss(look)).toContain(`--mark-${name}:url(`);
+    // Any other root would get no tokens at all: no ink, paper or drops.
+    const files = readdirSync(__dirname, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f) && !f.endsWith("site-page.tsx") && !/\.test\.tsx?$/.test(f));
+    for (const file of files) expect([file, /styles(\.page\b|\[["'`]page["'`]\])/.test(readFileSync(join(__dirname, file), "utf8"))]).toEqual([file, false]);
   });
 });

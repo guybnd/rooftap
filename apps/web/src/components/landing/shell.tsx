@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { RooftapIcon } from "./brand";
 import styles from "./landing.module.css";
-import { SITE_MARKER_VARS } from "./marker";
+import { SitePage } from "./site-page";
 import { SignIn, SignInHref } from "./sign-in";
 
 /**
@@ -63,7 +63,7 @@ export function LandingShell({
   return (
     <SignInHref.Provider value={signInHref}>
       {/* Always the Pop day look, whatever the device scheme (Guy, Dec 5). */}
-      <div className={styles.page} data-theme="ember" data-hue="coral" style={SITE_MARKER_VARS}>
+      <SitePage>
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${NO_SCRIPT_CSS}</style>` }} />
         <header className={styles.nav}>
           <div className={cn(styles.wrap, styles.navInner)}>
@@ -100,7 +100,7 @@ export function LandingShell({
             </nav>
           </div>
         </footer>
-      </div>
+      </SitePage>
     </SignInHref.Provider>
   );
 }
