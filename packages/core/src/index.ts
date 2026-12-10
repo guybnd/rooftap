@@ -75,6 +75,7 @@ export * from './settings-layout';
 export * from './connector';
 export * from './connectors';
 export * from './recent-sections';
+export * from './warm-tabs';
 export * from './modules';
 export * from './first-run';
 export * from './welcome-flow';

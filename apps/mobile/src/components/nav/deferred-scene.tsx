@@ -9,8 +9,10 @@
 // @homeup/ui ArriveView).
 //
 // The first section the app opens on mounts at once, and so does every
-// section under still motion: there is no slide to wait for. Later visits
-// find the screen already mounted.
+// section under still motion: there is no slide to wait for. A section the
+// app opens in the background while it idles (tab-warmup.ts, HOUP-716)
+// mounts at once too: it is off screen, so there is no tap to keep quick.
+// Later visits find the screen already mounted.
 import * as React from 'react';
 import { Animated } from 'react-native';
 import { MOTION_DURATIONS_MS, useNavShiftMs, useNavSpeed } from '@homeup/core';
@@ -24,6 +26,7 @@ const FALLBACK_SLACK_MS = 150;
 
 export type TransitionEvents = {
   addListener: (type: 'transitionEnd' | 'focus' | 'blur', listener: () => void) => () => void;
+  isFocused?: () => boolean;
 };
 
 export function DeferredScene({ navigation, children }: { navigation: TransitionEvents; children: React.ReactNode }) {
@@ -38,6 +41,8 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   // The page the app opens on: under Pop it arrives too (its stickers land; Graphite's parts rise), though it has no slide to wait behind.
   const [opens] = React.useState(() => !launched && moves && !reduceMotion);
   const [ready, setReady] = React.useState(() => {
+    // Opened in the background (a warmed tab): nothing is on screen to wait for.
+    if (navigation.isFocused?.() === false) return true;
     if (launched) return reduceMotion;
     launched = true;
     return true;

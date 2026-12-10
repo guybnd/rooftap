@@ -74,6 +74,7 @@ import { CaptureFab } from './capture-fab';
 import { SectionSwitcherSheet } from './section-switcher-sheet';
 import { TabSlotPickerSheet } from './tab-slot-picker-sheet';
 import { useTabBarSections } from './use-tab-bar-sections';
+import { useTabWarmup } from './tab-warmup';
 
 const HOP_AT = [...POP_HOP.at];
 const HOP_Y = [...POP_HOP.y];
@@ -239,6 +240,8 @@ export function PrimaryTabBar() {
   const barSectionIds = new Set(primary.map((s) => s.id));
   // The bar's own are a tap away already, and so is the one you're on.
   const recentSections = pickRecentSections(recentIds, enabledSections, new Set([...barSectionIds, currentSectionId]));
+  // While the app idles after launch, the bar's pages and the recent ones open in the background (HOUP-716).
+  useTabWarmup({ bar: primary, recent: recentSections, current: currentSection, pathname, ready: !!group?.id });
   const leftTabs = primary.slice(0, 2);
   const rightPrimary = primary.slice(2);
   // The active section, when it lives behind More: the More tab then wears

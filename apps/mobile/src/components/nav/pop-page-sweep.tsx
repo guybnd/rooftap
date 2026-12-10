@@ -155,11 +155,12 @@ export function PopPageSweep({ navigation, children }: { navigation: SceneFocus;
         // A page whose content is drawn late (a slow first visit) still lands; a block that mounts long after that just appears.
         return waitMs > -LATE_LANDING_MS ? { dir: now.dir, waitMs: Math.max(0, waitMs) } : null;
       },
-      opening: openingTurn,
+      // A page opened in the background (tab-warmup.ts) takes no turn in the app's opening: Home does.
+      opening: () => (navigation.isFocused?.() === false ? -1 : openingTurn()),
       shownAt: { at: 0 },
       clock: { mode, dir: dirNow, t, orders },
     }),
-    [blocks, mode, dirNow, t, orders, rise]
+    [blocks, mode, dirNow, t, orders, rise, navigation]
   );
 
   React.useEffect(() => {

@@ -34,10 +34,12 @@ import { CrashPathTracker, useSendKeptCrashes } from '@/lib/crash-reports';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import type { GestureResponderEvent } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { clearPopGrowSource, DialogHost, HoldTrayHost, PopLiftHost, PopStage, ToastHost } from '@homeup/ui';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { noteTouch } from '@/components/nav/tab-warmup';
 import { CaptureProvider } from '@/components/capture/capture-context';
 import { CaptureSheet } from '@/components/capture/capture-sheet';
 import { DataErrorBanner } from '@/components/data-error-banner';
@@ -169,11 +171,22 @@ export default function RootLayout() {
   );
 }
 
+// The tab warm-up waits while a finger is on the screen (HOUP-716). Bubbled touches only: nothing is captured.
+// A cancel (a scroll or a gesture took the touch over) keeps the finger down: no end event follows it.
+const touchDown = (e: GestureResponderEvent) => noteTouch(e.nativeEvent.touches.length > 0);
+const touchUp = (e: GestureResponderEvent) => noteTouch(e.nativeEvent.touches.length > 0);
+const touchCancel = () => noteTouch(true);
+
 // Renders once per launch (no props, no route hooks); route-driven pieces
 // are leaves (RouteTabBar, RouteToastHost) so a navigation re-renders only them.
 function AppShell() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView
+      style={{ flex: 1 }}
+      onTouchStart={touchDown}
+      onTouchEnd={touchUp}
+      onTouchCancel={touchCancel}
+    >
       {/* HOUP-274: a single root-level KeyboardProvider observes the keyboard
           inside every window, including a BottomSheet's own Modal Dialog
           window (Android Modal support since keyboard-controller v1.13.0) —
