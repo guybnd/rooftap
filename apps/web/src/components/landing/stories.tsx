@@ -353,9 +353,9 @@ export const MCP_STORY: Story = {
           { at: 6800, highlight: null },
         ]),
         play("Every tile.", "The to-do lands in Tasks, due Saturday. Groceries, tasks, calendar events and costs each have tools to read and write.", [
-          { at: 300, show: { b: "tasks" } },
+          { at: 300, show: { b: "tasks-week" } },
           { at: 300, pop: "b" },
-          { at: 600, highlight: at("b", m("tasks", "sensor"), true) },
+          { at: 600, highlight: at("b", m("tasks-week", "sensor"), true) },
           { at: 3000, highlight: null },
         ]),
         fact("Scoped keys.", "Per key: read-only mode, a tool picker, an expiry. Each row records that the assistant created it."),
@@ -660,9 +660,9 @@ export const DOCUMENTS_STORY: Story = {
         ]),
         play("Expiry reminder.", "The warranty's expiry creates a task in Tasks before it runs out.", [
           { at: 300, tap: m("documents", "warranty") },
-          { at: 900, show: { b: "tasks" } },
+          { at: 900, show: { b: "tasks-week" } },
           { at: 900, pop: "b" },
-          { at: 1200, highlight: at("b", m("tasks", "warranty"), true) },
+          { at: 1200, highlight: at("b", m("tasks-week", "warranty"), true) },
           { at: 3400, highlight: null },
         ]),
         fact("Linked both ways.", "The task opens the document. The document shows the task."),
@@ -703,9 +703,9 @@ export const CHECKLISTS_STORY: Story = {
       features: [
         play("Date on dashboard.", "A dated checklist is a task in Tasks that day, on the calendar and in Upcoming.", [
           { at: 300, tap: m("checklist-hosting", "date") },
-          { at: 900, show: { b: "tasks" } },
+          { at: 900, show: { b: "tasks-week" } },
           { at: 900, pop: "b" },
-          { at: 1200, highlight: at("b", m("tasks", "hosting"), true) },
+          { at: 1200, highlight: at("b", m("tasks-week", "hosting"), true) },
           { at: 3400, highlight: null },
         ]),
         fact("Progress.", "The task shows the list's progress, 3 of 9."),

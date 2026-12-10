@@ -124,7 +124,7 @@ export const SCENES: Scene[] = [
     id: "home",
     path: "/home",
     page: Home,
-    marks: { count: ["text=left today", 2], weather: ["text=/^Rain at/ >> visible=true", 1], now: ["text=Bins out >> visible=true", 4], upcoming: ["text=Upcoming", 3], roof: ROOF },
+    marks: { count: [".sr-only:text(\"to do today\")", 5], weather: ["text=/^Rain at/ >> visible=true", 1], now: ["text=Slide to finish >> visible=true", 4], upcoming: ["text=Upcoming", 3], roof: ROOF },
   },
   // Capture: the + opens one sheet for every module; what's typed searches them all.
   {
@@ -152,9 +152,9 @@ export const SCENES: Scene[] = [
     id: "home-upcoming",
     path: "/home",
     page: Home,
-    actions: [{ scroll: 670 }, { wait: 400 }],
+    actions: [{ scroll: 970 }, { wait: 400 }],
     marks: {
-      dentist: '[class*="list-item"]:has-text("Dentist")',
+      dentist: '[class*="list-item"]:has(:text-is("Dentist"))',
       plumber: '[class*="list-item"]:has-text("Book the plumber")',
       warranty: '[class*="list-item"]:has-text("Renew Dishwasher warranty")',
       hosting: '[class*="list-item"]:has-text("Hosting Saturday")',
@@ -242,7 +242,9 @@ export const SCENES: Scene[] = [
   // Tasks, for the assistant's to-do.
   { id: "tasks", path: "/tasks", page: Tasks, marks: { warranty: "text=Renew Dishwasher warranty >> visible=true", gym: "text=Gym membership contract ends >> visible=true", hosting: "text=Hosting Saturday >> visible=true", sensor: "text=Replace hallway sensor battery >> visible=true", insurance: "text=Home insurance contract ends >> visible=true" } },
   // Tasks scrolled to the gym contract's renewal task, which sits under the fold.
-  { id: "tasks-gym", path: "/tasks", page: Tasks, actions: [{ scroll: 300 }, { wait: 400 }], marks: { gym: "text=Gym membership contract ends >> visible=true" } },
+  // Later this week: scrolled up, so the tab bar never covers the rows the stories point at.
+  { id: "tasks-week", path: "/tasks", page: Tasks, actions: [{ scroll: 340 }, { wait: 400 }], marks: { warranty: "text=Renew Dishwasher warranty >> visible=true", hosting: "text=Hosting Saturday >> visible=true", sensor: "text=Replace hallway sensor battery >> visible=true" } },
+  { id: "tasks-gym", path: "/tasks", page: Tasks, actions: [{ scroll: 360 }, { wait: 400 }], marks: { gym: "text=Gym membership contract ends >> visible=true" } },
   // Tasks before the other rooms added theirs: only the chores people wrote.
   {
     id: "tasks-plain",
@@ -288,6 +290,7 @@ export const SCENES: Scene[] = [
     path: "/tasks",
     page: Tasks,
     prepare: () => seed({ household_tasks: [planToBuyTask(), ...tasks] }),
+    actions: [{ scroll: 240 }, { wait: 400 }],
     marks: { buy: "text=Buy Roborock Q7 robot vacuum at JB Hi-Fi >> visible=true" },
   },
 
@@ -480,7 +483,7 @@ export const SCENES: Scene[] = [
   { id: "home-bins", prepare: withBins, path: "/home", page: Home, marks: { bins: "text=Bins out tonight >> nth=0", tonight: "text=/Tonight: Steak/" } },
   { id: "bins", prepare: withBins, path: "/bins", page: Bins, marks: { next: "text=Next two weeks", turn: "text=/^Tonight$/" } },
   { id: "bins-setup", prepare: withBins, path: "/bins", page: Bins, actions: [{ click: "button[aria-label=\"Edit days\"]" }, { wait: 500 }, { click: "text=Home Assistant >> visible=true" }, { wait: 400 }], marks: { ha: "text=Read from Waste Collection Schedule", council: "text=Council calendar" } },
-  { id: "setup-care", path: "/setup", page: Setup, actions: [{ click: "text=Care >> visible=true" }, { wait: 500 }], marks: { smoke: "text=Test smoke alarms", aircon: "text=Clean aircon filters", suggestions: "text=Suggestions" } },
+  { id: "setup-care", path: "/setup", page: Setup, actions: [{ click: "text=Care >> visible=true" }, { wait: 500 }, { scroll: 150 }, { wait: 400 }], marks: { smoke: "text=Test smoke alarms", aircon: "text=Clean aircon filters", suggestions: "text=Suggestions" } },
   // The Assistant: a web search for places near Ava.
   {
     id: "assistant-near-me",

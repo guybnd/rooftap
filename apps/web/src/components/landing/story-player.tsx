@@ -9,6 +9,7 @@ import MARKS from "./screen-marks.json";
 import { ringAround, SCREEN_ALT, SCREEN_H, SCREEN_W, screenSrc, type MarkRect, type ScreenId } from "./screens";
 import { clamp, cssColorToHex, lerp, type Pointer } from "./scenes/shared";
 import type { Rect as PxRect, StreamsScene } from "./scenes/streams";
+import { linePath } from "./line-path";
 
 // A story is a few steps. Each step puts one or two phones on the stage,
 // each showing a real app screen (or a drawn screen, for the chat), and a
@@ -362,37 +363,6 @@ interface Flat {
 }
 
 /**
- * A line from a feature to its spot on the phone. Side by side (desktop), it
- * leaves the right edge of the feature list (one x for every line) and
- * curves into the spot's facing edge, on its middle line. Stacked
- * (phone, the screens above the caption), it leaves the feature's corner,
- * runs up the margin beside the phone and turns into the spot's side, so it
- * never crosses the screen.
- */
-function linePath(from: PxRect, to: PxRect, within: PxRect, startX?: number): string {
-  const fromCx = from.x + from.w / 2;
-  const fromCy = from.y + from.h / 2;
-  const toCx = to.x + to.w / 2;
-  const toCy = to.y + to.h / 2;
-  if (Math.abs(toCx - fromCx) > Math.abs(toCy - fromCy) * 1.2) {
-    const dir = toCx > fromCx ? 1 : -1;
-    // Every line of a caption leaves from one x, the right edge of its list.
-    const x1 = dir > 0 ? (startX ?? from.x + from.w) + 4 : from.x - 4;
-    const x2 = dir > 0 ? to.x - 3 : to.x + to.w + 3;
-    const cx = (x1 + x2) / 2;
-    return `M${x1} ${fromCy} C${cx} ${fromCy} ${cx} ${toCy} ${x2} ${toCy}`;
-  }
-  // Up the left margin into the spot's left side, or up the right margin when the spot sits right of centre.
-  const right = toCx > within.w / 2;
-  const x0 = right ? from.x + from.w - 10 : from.x + 10;
-  const y1 = from.y - 2;
-  const x2 = right ? to.x + to.w + 3 : to.x - 3;
-  const r = Math.min(14, Math.abs(x2 - x0), Math.abs(y1 - toCy));
-  const sx = right ? -1 : 1;
-  return `M${x0} ${y1} L${x0} ${toCy + r} Q${x0} ${toCy} ${x0 + sx * r} ${toCy} L${x2} ${toCy}`;
-}
-
-/**
  * Whether three.js draws the coloured light behind the phones. Off since the
  * site moved to Pop (Dec 5 2026), which has no glow: the page then never
  * loads three.js.
@@ -572,18 +542,20 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
         const r = rectIn(list, inner);
         return r.x + r.w;
       };
+      // A spot on the second phone: the line runs around the first one.
+      const first = phoneB.current && phoneA.current ? rectIn(phoneA.current, inner) : undefined;
       pathEls.current.forEach((path, i) => {
         const li = featureEls.current[i];
         const pin = pinEls.current[i];
         if (!path) return;
-        if (li && pin) path.setAttribute("d", linePath(rectIn(li, inner), rectIn(pin, inner), box, listEdge(li)));
+        if (li && pin) path.setAttribute("d", linePath(rectIn(li, inner), rectIn(pin, inner), box, listEdge(li), first));
         else path.removeAttribute("d");
       });
       const live = livePath.current;
       if (live) {
         const li = litRef.current >= 0 ? featureEls.current[litRef.current] : null;
         const h = highlightEl.current;
-        if (li && h) live.setAttribute("d", linePath(rectIn(li, inner), rectIn(h, inner), box, listEdge(li)));
+        if (li && h) live.setAttribute("d", linePath(rectIn(li, inner), rectIn(h, inner), box, listEdge(li), first));
         else live.removeAttribute("d");
       }
 
@@ -632,6 +604,19 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
     setStepIndex(i);
     setRound((r) => r + 1);
   };
+
+  // The top bar's height, as --nav-h on the run, so the chips and the
+  // captions sit under it however tall it gets (a narrow window, big text).
+  useEffect(() => {
+    const run = runRef.current;
+    const nav = document.querySelector<HTMLElement>(`.${styles.nav}`);
+    if (!run || !nav) return;
+    const set = () => run.style.setProperty("--nav-h", `${Math.ceil(nav.getBoundingClientRect().height)}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(nav, { box: "border-box" });
+    return () => watch.disconnect();
+  }, []);
 
   // The rail keeps the story's chip in view, and the tabs (one sideways row on
   // a phone) the playing step's; each scrolls itself, never the page.
