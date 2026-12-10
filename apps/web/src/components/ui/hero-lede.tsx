@@ -97,23 +97,38 @@ export function HeroLede({
     );
   }
   if (layout === "inline") {
-    // One grid row: number | label over caption | actions. The h1 is
+    // The lede (number | label over caption) and the actions share one row
+    // while both fit. When they don't (a phone-width window with three
+    // buttons), the actions wrap to their own row instead of squeezing the
+    // label to "at a…" or pushing a button off screen (HOUP-809). The h1 is
     // `display: contents` so it still names the screen (number + label) while
     // its two children land in their own grid cells beside the caption.
+    const word = isWordValue(value);
     return (
-      <div className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3", className)}>
-        <h1 className="contents">
-          <HeroValue value={value} className={cn("row-span-2 self-center", size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])} />
-          {/* A short label ("to buy") wraps to a second line before it is ever cut to "to…". */}
-          {label != null && (
-            <span className={cn("col-start-2 line-clamp-2 font-heading text-base font-semibold leading-tight text-muted-foreground", caption == null && "row-span-2")}>
-              {label}
-            </span>
-          )}
-        </h1>
-        {caption != null && <p className="col-start-2 line-clamp-2 text-xs text-muted-foreground">{caption}</p>}
-        {trailing != null && <div className="col-start-3 row-span-2 row-start-1 flex items-center gap-2">{trailing}</div>}
-        {meter && <SegmentMeter className="col-span-3 mt-2" done={meter.done} total={meter.total} />}
+      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 [container-type:inline-size]", className)}>
+        <div
+          className="grid flex-[1_1_0%] items-center gap-x-3 font-heading text-base"
+          style={{ gridTemplateColumns: `auto minmax(${ledeTextCh(label, caption)}ch, 1fr)` }}
+        >
+          <h1 className="contents">
+            {/* A word ("Tomorrow") is far wider than a number: it scales with the head's width so the label keeps its room. */}
+            <HeroValue
+              value={value}
+              className={cn("row-span-2 self-center", size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])}
+              style={word ? WORD_VALUE_STYLE : undefined}
+            />
+            {/* A short label ("to buy") wraps to a second line before it is ever cut to "to…". */}
+            {label != null && (
+              <span className={cn("col-start-2 line-clamp-2 font-heading text-base font-semibold leading-tight text-muted-foreground", caption == null && "row-span-2")}>
+                {label}
+              </span>
+            )}
+          </h1>
+          {/* The caption never widens the row: it takes the room the label leaves, so it alone never wraps the actions. */}
+          {caption != null && <p className="col-start-2 line-clamp-2 font-sans text-xs font-normal tracking-normal text-muted-foreground [contain:inline-size]">{caption}</p>}
+        </div>
+        {trailing != null && <div className="ml-auto flex shrink-0 items-center gap-2">{trailing}</div>}
+        {meter && <SegmentMeter className="mt-0 basis-full" done={meter.done} total={meter.total} />}
       </div>
     );
   }
@@ -136,6 +151,36 @@ export function HeroLede({
     </div>
   );
 }
+
+/** A word value ("Tomorrow", "Tonight"), not a count or an amount. */
+export function isWordValue(value: ReactNode): boolean {
+  return typeof value === "string" && /\p{L}{3,}/u.test(value) && !/\d/.test(value) && !isMoneyText(value);
+}
+
+/**
+ * The room the inline head keeps for its words, in ch of the label's size:
+ * enough for the label and the caption on two lines each, and never less than
+ * the label's longest word, at most 14ch. ch is measured in the label's own
+ * heading face (the grid wears font-heading). Rich (non-string) words keep 6ch.
+ */
+const LEDE_TEXT_MAX_CH = 14;
+
+export function ledeTextCh(label: ReactNode, caption: ReactNode): number {
+  const words = (t: ReactNode, scale: number) => {
+    if (t == null) return 0;
+    if (typeof t !== "string" && typeof t !== "number") return 6;
+    const text = String(t);
+    const longest = Math.max(0, ...text.split(/\s+/).map((w) => w.length));
+    return Math.ceil(Math.max(longest, Math.ceil(text.length / 2) + 1) * scale);
+  };
+  // The caption is text-xs (12 px) under a text-base (16 px) label. Capped so
+  // a long label (a Rewards search typed into it) clamps instead of making the
+  // head wider than the page.
+  return Math.min(LEDE_TEXT_MAX_CH, Math.max(4, words(label, 1), words(caption, 0.75)));
+}
+
+/** A word Hero in the inline head: 36 to 64 px with the head's width (the number's own size is 64). */
+const WORD_VALUE_STYLE: CSSProperties = { fontSize: "clamp(2.25rem, 10cqi, 4rem)", lineHeight: 1 };
 
 /**
  * The Hero number. When it changes from one number to another it rolls like

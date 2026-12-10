@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HeroLede } from "./hero-lede";
+import { HeroLede, isWordValue, ledeTextCh } from "./hero-lede";
 
 // Hearth §8 "Hero roll": a number that changes rolls; words just show.
 describe("HeroLede", () => {
@@ -41,5 +41,30 @@ describe("HeroLede", () => {
     render("All clear");
     expect(animate).not.toHaveBeenCalled();
     expect(container.querySelector("[aria-hidden]")).toBeNull();
+  });
+
+  // HOUP-809: at phone width "Tomorrow" pushed Edit off screen and Shopper's label was cut to "at a…".
+  it("lets the actions wrap to their own row and scales a word value", () => {
+    act(() => root.render(<HeroLede layout="inline" value="Tomorrow" label="next collection" caption="Recycling" trailing={<button type="button">Edit</button>} />));
+    const head = container.firstElementChild as HTMLElement;
+    expect(head.className).toContain("flex-wrap");
+    const actions = container.querySelector("button")!.parentElement!;
+    // The actions are the head's own flex child, not a grid cell beside the label.
+    expect(actions.parentElement).toBe(head);
+  });
+
+  it("tells a word from a count or an amount", () => {
+    expect(isWordValue("Tomorrow")).toBe(true);
+    expect(isWordValue("12")).toBe(false);
+    expect(isWordValue("$259")).toBe(false);
+    expect(isWordValue(3)).toBe(false);
+    expect(isWordValue("3 left")).toBe(false);
+  });
+
+  it("keeps room for the words on two lines, never less than the longest word", () => {
+    expect(ledeTextCh("to buy", "12 have")).toBe(4);
+    expect(ledeTextCh("at a good price now", "6 watching · 1 hit your target")).toBe(12);
+    expect(ledeTextCh("next collection", undefined)).toBe(10);
+    expect(ledeTextCh("matching a very long search people typed", undefined)).toBe(14);
   });
 });
