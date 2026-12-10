@@ -2827,52 +2827,31 @@ button.liveHint:focus-visible {
   pointer-events: none;
 }
 
-/* The tiles roll past in one row. */
-.heroTicker {
-  display: flex;
-  width: 100%;
-  max-width: 600px;
-  overflow: hidden;
-  padding-block: 4px 8px;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 48px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 48px), transparent);
-}
-.heroTicker .heroChips {
-  flex: none;
-  flex-wrap: nowrap;
+/* Five tiles and a count, still (Guy's pick, Dec 10: no rolling row). */
+.heroChipsShort {
   max-width: none;
-  padding-right: 8px;
-  animation: heroTick 48s linear infinite;
+  flex-wrap: nowrap;
+  padding-block: 4px 8px;
 }
-.heroTicker:hover .heroChips {
-  animation-play-state: paused;
+@media (max-width: 1100px) {
+  .heroChipsShort {
+    flex-wrap: wrap;
+  }
 }
-.heroTicker .heroChips li {
+.heroChipsShort li {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 5px 13px 5px 6px;
   white-space: nowrap;
 }
-.heroTicker .heroChips .tile {
+.heroChipsShort .tile {
   border-width: 1.5px;
   background: #fff;
 }
-@keyframes heroTick {
-  to {
-    transform: translateX(-100%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .heroTicker {
-    overflow-x: auto;
-  }
-  .heroTicker .heroChips {
-    animation: none;
-  }
-  .heroTicker .heroChips[aria-hidden] {
-    display: none;
-  }
+.heroChipsShort li.heroChipMore {
+  padding-left: 4px;
+  font-weight: 700;
 }
 
 /* The comparison table leads each row with its tile. */

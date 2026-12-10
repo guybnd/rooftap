@@ -52,6 +52,9 @@ function TilesMenu({ tilesHref }: { tilesHref: string }) {
  * stack, the Assistant's setup, MCP, the licence) is on the self-host page
  * (self-host-page.tsx), which this page links to.
  */
+/** How many tiles the hero names before "and N more". */
+const HERO_CHIPS = 5;
+
 export function LandingPage({
   signInHref = "/login",
   privacyHref = "/privacy",
@@ -101,20 +104,16 @@ export function LandingPage({
               Everything under <span className={cn(styles.mark, styles.markHero)}>one roof</span>.
             </h1>
             <p className={styles.sectionLede}>Share it with the people you live with. Turn on the tiles you need.</p>
-            {/* The tiles roll past in one row, so the live demo still fits on
-                a phone. The second copy makes the loop seamless. */}
-            <div className={styles.heroTicker}>
-              {[false, true].map((copy) => (
-                <ul key={String(copy)} className={styles.heroChips} aria-label={copy ? undefined : "Tiles"} aria-hidden={copy || undefined}>
-                  {HERO_TILES.map(([label, section]) => (
-                    <li key={label} data-hue={sectionHue(section)}>
-                      <SectionTile sectionId={section} small />
-                      {label}
-                    </li>
-                  ))}
-                </ul>
+            {/* Five tiles and how many more, still, so the live demo still fits on a phone. */}
+            <ul className={cn(styles.heroChips, styles.heroChipsShort)} aria-label="Tiles">
+              {HERO_TILES.slice(0, HERO_CHIPS).map(([label, section]) => (
+                <li key={label} data-hue={sectionHue(section)}>
+                  <SectionTile sectionId={section} small />
+                  {label}
+                </li>
               ))}
-            </div>
+              <li className={styles.heroChipMore}>and {HERO_TILES.length - HERO_CHIPS} more</li>
+            </ul>
             <div className={styles.heroCtas}>
               <div className={cn(styles.heroCtaMain, styles.ctaOne)}>
                 <a href={WEB_APP_URL} className={styles.button}>
