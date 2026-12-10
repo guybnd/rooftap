@@ -24,6 +24,7 @@ import {
   POP_HEADER,
   popHeaderBarBottom,
   popHeaderCorrection,
+  popHeaderLabelBeside,
   popHeaderLabelWiden,
   popSkyChartWidth,
   POP_SKY_CHART,
@@ -103,13 +104,15 @@ export function PopShrinkHeader({
     const { height, statusBottom, numWidth, hostWidth } = geo.current;
     const range = height - barBottomOf(statusBottom);
     const p = popHeaderProgress(sc.scrollTop, range);
-    const widen = popHeaderLabelWiden(numWidth);
     let num: PartEntry | undefined;
     let label: PartEntry | undefined;
     for (const e of parts.current) {
       if (e.part === "num") num = e;
       if (e.part === "label") label = e;
     }
+    const widen = popHeaderLabelWiden(numWidth, num?.fontPx);
+    // A label beside the count at rest (HOUP-824) ends where one under it would.
+    const beside = num?.place && label?.place ? popHeaderLabelBeside(num.place.x, label.place.x) : 0;
     const ctx = {
       statusBottom,
       hostWidth,
@@ -120,7 +123,7 @@ export function PopShrinkHeader({
     for (const e of parts.current) {
       const m = graphite
         ? graphiteHeaderMove(e.part, p, e.place, ctx)
-        : popHeaderMove(e.part, p, e.part === "label" ? { x: e.fix.x + widen, y: e.fix.y } : e.fix);
+        : popHeaderMove(e.part, p, e.part === "label" ? { x: e.fix.x + widen + beside, y: e.fix.y } : e.fix, num?.fontPx);
       e.el.style.transform = `translate(${m.x}px, ${m.y}px) scale(${m.scale})${m.scaleY !== undefined ? ` scaleY(${m.scaleY})` : ""}`;
       e.el.style.opacity = String(m.opacity);
       if (e.part === "fade" || e.part === "chips") {
@@ -174,7 +177,7 @@ export function PopShrinkHeader({
     setSkyChartWidth(
       graphite
         ? popSkyChartWidth(hr.width, graphiteHeaderLabelWiden(numWidth, numPx), GRAPHITE_SKY_CHART)
-        : popSkyChartWidth(hr.width, popHeaderLabelWiden(numWidth)),
+        : popSkyChartWidth(hr.width, popHeaderLabelWiden(numWidth, numPx)),
     );
     h.style.top = `${-statusBottom}px`;
     if (ground.current) ground.current.style.top = `${statusBottom}px`;
@@ -189,7 +192,12 @@ export function PopShrinkHeader({
     (entry: PartEntry) => {
       parts.current.add(entry);
       requestAnimationFrame(measure);
+      // A part that changes size (the count going from 9 to 10) moves the ones beside it without
+      // resizing the header, so its own size change measures again (HOUP-824).
+      const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => requestAnimationFrame(measure));
+      ro?.observe(entry.el);
       return () => {
+        ro?.disconnect();
         parts.current.delete(entry);
         clearPart(entry);
       };

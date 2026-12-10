@@ -40,7 +40,7 @@ export const POP_HEADER = {
   /** Date, gear and the people line fade over the first 30% of the scroll. */
   fade: { from: 0, to: 0.3 },
   /** Each moving part: where it starts in the mock (x, y) and its move at the end (dx, dy, scale). */
-  num: { x: 20, y: 96, width: 56, dx: 2, dy: -56, scale: 0.4 },
+  num: { x: 20, y: 96, width: 56, px: 88, dx: 2, dy: -56, scale: 0.4 },
   label: { x: 20, y: 186, dx: 46, dy: -142, scale: 0.62, bend: 0.25, bendDx: 64, bendDy: -26 },
   sky: { x: 220, y: 131, dx: 69, dy: -93, scale: 0.6 },
   meter: { x: 20, y: 248, dx: 0, dy: -164, scale: 1 },
@@ -117,11 +117,36 @@ export function popHeaderCorrection(part: PopHeaderPart, place: PopHeaderPlace, 
   return { x: 0, y };
 }
 
+/**
+ * The count's size at rest against the mock's (1 when it is the mock's 88 px).
+ * The Pop Home header draws it at 64 px beside "to do today", so the strip is
+ * no taller than the weather pill (Guy, Dec 10, HOUP-824).
+ */
+export function popHeaderNumRest(numPx: number | undefined): number {
+  'worklet';
+  return numPx && numPx > 0 ? numPx / POP_HEADER.num.px : 1;
+}
+
 /** A part's move in the app at fold `p`: the mock's move plus `p` of its correction. */
-export function popHeaderMove(part: PopHeaderPart, p: number, fix: { x: number; y: number }): PopHeaderMove {
+export function popHeaderMove(part: PopHeaderPart, p: number, fix: { x: number; y: number }, numPx?: number): PopHeaderMove {
   'worklet';
   const m = popHeaderMockMove(part, p);
-  return { x: m.x + fix.x * p, y: m.y + fix.y * p, scale: m.scale, opacity: m.opacity };
+  // A count drawn smaller than the mock's (the strip beside the weather pill, HOUP-824) shrinks less, so it lands at the mock's size.
+  const scale = part === 'num' ? lerp(1, POP_HEADER.num.scale / popHeaderNumRest(numPx), p) : m.scale;
+  return { x: m.x + fix.x * p, y: m.y + fix.y * p, scale, opacity: m.opacity };
+}
+
+/** The count's size in the strip beside the weather pill: the hero-section step (packages/ui tailwind preset), 64 px. */
+export const POP_STRIP_NUM_PX = 64;
+
+/**
+ * The label's extra move when it sits beside the count at rest instead of
+ * under it: the fold's end was drawn for a label that starts where the count
+ * starts, so it moves back by the gap between them.
+ */
+export function popHeaderLabelBeside(numX: number, labelX: number): number {
+  'worklet';
+  return numX - labelX;
 }
 
 /** Where the bar ends in the app, in the header's px, from the status bar's foot (`statusBottom`). */
@@ -140,11 +165,12 @@ export function popHeaderLineOpacity(p: number): number {
  * The mock only drew a one-digit count (56 px wide). A wider count (10 or
  * more) would run into the label at the end of the fold, so the label keeps
  * the mock's gap to the shrunk number: it moves this much further right at
- * the end of the fold (0 for a count as wide as the mock's).
+ * the end of the fold (0 for a count as wide as the mock's). A count drawn
+ * smaller at rest (`numPx`) is measured at the mock's size.
  */
-export function popHeaderLabelWiden(numWidth: number): number {
+export function popHeaderLabelWiden(numWidth: number, numPx?: number): number {
   'worklet';
-  return Math.max(0, POP_HEADER.num.scale * (numWidth - POP_HEADER.num.width));
+  return Math.max(0, POP_HEADER.num.scale * (numWidth / popHeaderNumRest(numPx) - POP_HEADER.num.width));
 }
 
 // ── Graphite (HOUP-760) ─────────────────────────────────────────────────────

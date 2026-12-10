@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRAPHITE_HEADER, POP_HEADER, graphiteHeaderBarBottom, graphiteHeaderLabelWiden, graphiteHeaderMove, popHeaderCorrection, popHeaderLabelWiden, popHeaderLineOpacity, popHeaderMockMove, popHeaderMove, popHeaderProgress } from './pop-header';
+import { GRAPHITE_HEADER, POP_HEADER, graphiteHeaderBarBottom, graphiteHeaderLabelWiden, graphiteHeaderMove, popHeaderCorrection, popHeaderLabelBeside, popHeaderLabelWiden, popHeaderNumRest, POP_STRIP_NUM_PX, popHeaderLineOpacity, popHeaderMockMove, popHeaderMove, popHeaderProgress } from './pop-header';
 
 
 describe('pop header shrink', () => {
@@ -51,6 +51,33 @@ describe('pop header shrink', () => {
     expect(popHeaderLabelWiden(56)).toBe(0);
     expect(popHeaderLabelWiden(40)).toBe(0);
     expect(popHeaderLabelWiden(106)).toBeCloseTo(20, 5);
+  });
+});
+
+describe('Pop strip beside the weather pill (HOUP-824)', () => {
+  const rest = POP_STRIP_NUM_PX / POP_HEADER.num.px;
+
+  it('keeps the mock count as it was', () => {
+    expect(popHeaderNumRest(undefined)).toBe(1);
+    expect(popHeaderNumRest(POP_HEADER.num.px)).toBe(1);
+    expect(popHeaderMove('num', 1, { x: 0, y: 0 }).scale).toBeCloseTo(POP_HEADER.num.scale);
+  });
+
+  it('lands a smaller count at the mock folded size', () => {
+    const end = popHeaderMove('num', 1, { x: 0, y: 0 }, POP_STRIP_NUM_PX);
+    expect(end.scale * rest).toBeCloseTo(POP_HEADER.num.scale);
+    expect(popHeaderMove('num', 0, { x: 0, y: 0 }, POP_STRIP_NUM_PX).scale).toBe(1);
+  });
+
+  it('measures the label gap from a smaller count at the mock size', () => {
+    // A two-digit count 80 px wide at 64 px is 110 px at the mock 88 px.
+    expect(popHeaderLabelWiden(80, POP_STRIP_NUM_PX)).toBeCloseTo(popHeaderLabelWiden(110));
+    expect(popHeaderLabelWiden(40, POP_STRIP_NUM_PX)).toBe(0);
+  });
+
+  it('brings a label beside the count back to where one under it starts', () => {
+    expect(popHeaderLabelBeside(20, 70)).toBe(-50);
+    expect(popHeaderLabelBeside(20, 20)).toBe(0);
   });
 });
 

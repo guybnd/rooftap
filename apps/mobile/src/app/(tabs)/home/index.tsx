@@ -192,7 +192,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { addDaysISO, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, POP_STRIP_NUM_PX, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -1425,18 +1425,20 @@ function HomeSectionBody() {
               is not left blank. The meter runs under both. */}
           {popSide && (
             <>
-              <View className="flex-row items-stretch gap-3.5" pointerEvents="box-none">
-                <View className="min-w-0 flex-1 justify-end gap-1" pointerEvents="box-none">
+              {/* One strip as tall as the weather pill (Guy, Dec 10, HOUP-824): the count at the section size with
+                  "to do today" beside it, the pill at its own size on the right. Web twin: summary-hero.tsx. */}
+              <View className="flex-row items-center gap-3.5" pointerEvents="box-none">
+                <View className="min-w-0 flex-1 flex-row items-center gap-3.5" pointerEvents="box-none">
                   {/* All clear keeps the number and takes three marker ticks
                       across it, because the stamp already says the words. */}
                   {countEnabled && (
                     <>
-                      <PopShrinkPart part="num" pointerEvents="none" className="self-start">
+                      <PopShrinkPart part="num" fontPx={POP_STRIP_NUM_PX} pointerEvents="none">
                         <PendingProgress progress={progress} openIds={openTodayIds}>
-                          {(shown) => <HeroLede size="home" value={shown.left} ticked={shown.left === 0} />}
+                          {(shown) => <HeroLede size="section" value={shown.left} ticked={shown.left === 0} />}
                         </PendingProgress>
                       </PopShrinkPart>
-                      <PopShrinkPart part="label" pointerEvents="none" className="self-start">
+                      <PopShrinkPart part="label" pointerEvents="none">
                         <ArriveView>
                           <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
                             {'to do\ntoday'}
@@ -1446,9 +1448,11 @@ function HomeSectionBody() {
                     </>
                   )}
                 </View>
-                <View className="w-[172px] shrink-0 justify-center gap-2.5" pointerEvents="box-none">
+                {/* The weather gives way before the count does: a two-digit count and "today" need about 156 pt,
+                    which a 360 dp phone only has once this column narrows (it keeps 172 when there is room, so tips and the address note stay on one or two lines). */}
+                <View className="w-[172px] min-w-[112px] shrink gap-2.5" pointerEvents="box-none">
                   {sky && (
-                    <PopShrinkPart part="sky">
+                    <PopShrinkPart part="sky" className="self-end">
                       <ArriveView>
                         <PopSkySticker
                           weather={sky}

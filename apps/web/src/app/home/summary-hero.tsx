@@ -50,6 +50,7 @@ import {
   GRAPHITE_COLORS,
   GRAPHITE_SKY_CHART,
   weatherWaiting,
+  POP_STRIP_NUM_PX,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel } from '@/app/setup/member-label';
@@ -417,8 +418,10 @@ export function SummaryHero({
         </div>
         {popSide && (
           <>
-            <div className="relative z-10 flex items-stretch gap-3.5">
-              <div className="flex min-w-0 flex-1 flex-col justify-end gap-1">
+            {/* One strip as tall as the weather pill (Guy, Dec 10, HOUP-824): the count at the section size with
+                "to do today" beside it, the pill at its own size on the right. */}
+            <div className="relative z-10 flex items-center gap-3.5">
+              <div className="flex min-w-0 flex-1 items-center gap-1">
                 {countEnabled &&
                   (progress.left === 0 ? (
                     <PopShrinkPart part="num" className="pointer-events-none self-start">
@@ -426,10 +429,10 @@ export function SummaryHero({
                     </PopShrinkPart>
                   ) : (
                     <>
-                      <PopShrinkPart part="num" className="pointer-events-none self-start">
-                        <HeroLede size="home" value={progress.left} label={<span className="sr-only">to do today</span>} />
+                      <PopShrinkPart part="num" fontPx={POP_STRIP_NUM_PX} className="pointer-events-none shrink-0">
+                        <HeroLede size="section" value={progress.left} label={<span className="sr-only">to do today</span>} />
                       </PopShrinkPart>
-                      <PopShrinkPart part="label" className="pointer-events-none self-start">
+                      <PopShrinkPart part="label" className="pointer-events-none shrink-0">
                         <span aria-hidden className="text-[22px] leading-6 text-foreground" style={{ fontFamily: 'var(--pop-font)' }}>
                           to do
                           <br />
@@ -439,9 +442,11 @@ export function SummaryHero({
                     </>
                   ))}
               </div>
-              <div className="flex w-[172px] shrink-0 flex-col justify-center gap-2.5">
+              {/* The weather gives way before the count does: a two-digit count and "today" need about 156 px,
+                  which a 360 px phone only has once this column narrows (it keeps 172 when there is room, so tips and the address note stay on one or two lines). */}
+              <div className="flex w-[172px] min-w-[112px] shrink flex-col gap-2.5">
                 {sky && (
-                  <PopShrinkPart part="sky">
+                  <PopShrinkPart part="sky" className="self-end">
                     <PopSkySticker
                       weather={sky}
                       headline={headline}

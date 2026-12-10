@@ -27,6 +27,7 @@ import {
   VAPOR,
   popHeaderBarBottom,
   popHeaderCorrection,
+  popHeaderLabelBeside,
   popHeaderLabelWiden,
   popSkyChartWidth,
   POP_SKY_CHART,
@@ -122,7 +123,7 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const skyLook = graphite ? GRAPHITE_SKY_CHART : POP_SKY_CHART;
   const skyChartWidth = graphite
     ? popSkyChartWidth(hostWidth, graphiteHeaderLabelWiden(numWidthJS, numPxJS), GRAPHITE_SKY_CHART)
-    : popSkyChartWidth(hostWidth, popHeaderLabelWiden(numWidthJS));
+    : popSkyChartWidth(hostWidth, popHeaderLabelWiden(numWidthJS, numPxJS));
   const statusBottom = -belowStatusPx;
   const barBottom = graphite ? graphiteHeaderBarBottom(statusBottom) : popHeaderBarBottom(statusBottom);
   const on = enabled && (material.pop || graphite);
@@ -381,8 +382,11 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
         transform: [{ translateX: m.x }, { translateY: m.y }, { scale: gone ? POP_HEADER_GONE_SCALE : m.scale }, { scaleY: m.scaleY ?? 1 }],
       };
     }
-    const widen = part === 'label' && numWidth ? popHeaderLabelWiden(numWidth.value) : 0;
-    const m = popHeaderMove(part, p, { x: fixX.value + widen, y: fixY.value });
+    const restPx = numPx ? numPx.value : 0;
+    const widen = part === 'label' && numWidth ? popHeaderLabelWiden(numWidth.value, restPx) : 0;
+    // A label beside the count at rest (HOUP-824) ends where one under it would.
+    const beside = part === 'label' && numX ? popHeaderLabelBeside(numX.value, place.value.x) : 0;
+    const m = popHeaderMove(part, p, { x: fixX.value + widen + beside, y: fixY.value }, restPx);
     const gone = fades && p >= POP_HEADER.fade.to;
     return { opacity: m.opacity, transform: [{ translateX: m.x }, { translateY: m.y }, { scale: gone ? POP_HEADER_GONE_SCALE : m.scale }] };
   });
