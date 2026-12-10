@@ -84,6 +84,8 @@ export interface Story {
   label: string;
   /** The module's name, on its chip and in the nav's module menu. */
   name: string;
+  /** The page colour the stage takes while this story plays (coral is home's colours on a coral ground). Else the section's own. */
+  tint?: "home" | "coral" | "tasks" | "groceries" | "costs";
   steps: readonly Step[];
 }
 
@@ -646,7 +648,7 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
       {stories.map((st, i) => (
         <span key={st.id} id={storyAnchor(st)} className={styles.storyAnchor} style={{ top: `${((i + 0.5) / n) * (n * 100 + RUN_TAIL - 100)}svh` }} />
       ))}
-      <div ref={stageRef} className={cn(styles.stage, gl && styles.stageGl)} data-hue={sectionHue(story.room)} role="group" aria-label={story.label}>
+      <div ref={stageRef} className={cn(styles.stage, gl && styles.stageGl)} data-hue={sectionHue(story.room)} data-tint={story.tint} role="group" aria-label={story.label}>
         {/* A chip per module, the current one lit; a tap scrolls to it. Under it, the module's steps. */}
         <div className={styles.stageTop}>
           <div ref={railRef} className={styles.rail}>

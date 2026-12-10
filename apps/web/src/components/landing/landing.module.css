@@ -2400,10 +2400,11 @@ button.liveHint:focus-visible {
   --mark: var(--mark-costs);
   --mark-hero: var(--mark-costs-hero);
 }
-/* A section can name its page colour, so taking a section out does not
-   shift the colours of the ones after it. Same values as the nth-child
+/* A section, or a part of one such as the story stage, can name its page
+   colour, so taking a section out does not shift the colours of the ones
+   after it. Same values as the nth-child
    cycle above: change both together. */
-.page > main > [data-tint="home"] {
+.page main [data-tint="home"] {
   --pc: #ff5a6e;
   --ac: #c4f030;
   --gc: #12c4a4;
@@ -2411,7 +2412,16 @@ button.liveHint:focus-visible {
   --mark: var(--mark-home);
   --mark-hero: var(--mark-home-hero);
 }
-.page > main > [data-tint="tasks"] {
+/* Home's coral on a coral ground, for a use case (the mock's Recurring upkeep). */
+.page main [data-tint="coral"] {
+  --pc: #ff5a6e;
+  --ac: #c4f030;
+  --gc: #ff5a6e;
+  --bc: #ff5a6e;
+  --mark: var(--mark-home);
+  --mark-hero: var(--mark-home-hero);
+}
+.page main [data-tint="tasks"] {
   --pc: #8b6cf6;
   --ac: #f5ee22;
   --gc: #8b6cf6;
@@ -2419,7 +2429,7 @@ button.liveHint:focus-visible {
   --mark: var(--mark-tasks);
   --mark-hero: var(--mark-tasks-hero);
 }
-.page > main > [data-tint="groceries"] {
+.page main [data-tint="groceries"] {
   --pc: #22c46a;
   --ac: #ff4fa3;
   --gc: #22c46a;
@@ -2427,7 +2437,7 @@ button.liveHint:focus-visible {
   --mark: var(--mark-groceries);
   --mark-hero: var(--mark-groceries-hero);
 }
-.page > main > [data-tint="costs"] {
+.page main [data-tint="costs"] {
   --pc: #ffc21f;
   --ac: #7a5cff;
   --gc: #7a5cff;

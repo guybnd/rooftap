@@ -1,7 +1,7 @@
 "use client";
 
 import { CameraScreen, ChatScreen, HomeScreen, LockScreen, type ChatLine } from "./cards";
-import type { Feature, Mark, PlayEvent, Screen, Slot, Spot, Step, Story, Target } from "./story-player";
+import type { Feature, Mark, PlayEvent, Screen, Slot, Spot, Story, Target } from "./story-player";
 
 // The stories, one module each, told on the module's real screens. Every
 // link between modules named here exists in the app (packages/core
@@ -123,7 +123,7 @@ export const GROCERIES_STORY: Story = {
       a: "groceries-aisles",
     },
     {
-      title: "It notices what is running low",
+      title: "Restock before it runs out",
       features: [
         play("Shelf life.", "Each item learns how long it lasts in your house from its buy and got dates. The meter shows the days left.", [
           { at: 200, highlight: at("a", m("groceries-aisles", "onions"), true) },
@@ -213,7 +213,7 @@ export const CALENDAR_STORY: Story = {
       b: "calendar-no-jazz",
     },
     {
-      title: "It tells you when to leave",
+      title: "Leave on time",
       features: [
         play("Leave-by push.", "Sent one hour before the computed leave time, from the travel time and the forecast at the venue.", [{ at: 400, pop: "b" }]),
         fact("Day-before reminder.", "Includes the forecast for the event."),
@@ -332,7 +332,7 @@ export const MCP_STORY: Story = {
   label: "AI assistants over MCP: a chat that reads the groceries, and a sensor battery that becomes a grocery item and a to-do",
   steps: [
     {
-      title: "Your own AI reads and writes over MCP",
+      title: "Use your own AI",
       features: [
         play("Reads your data.", "Rooftap exposes its tiles as MCP tools. The assistant called get_grocery_items and answered from the real list and the recipes.", [
           { at: 300, show: { a: chat(chat1, "The assistant is typing", true) } },
@@ -373,7 +373,7 @@ export const SHOPPER_STORY: Story = {
   label: "Shopper: a watchlist with a deal rating per item, a price history, every store's price, a plan to buy that lands in Tasks and Costs, and Scout picks for a brief",
   steps: [
     {
-      title: "A watchlist with a deal rating",
+      title: "Buy when the price drops",
       features: [
         point("Good now.", "The count of watched items at a good price today, and how many hit your target.", at("a", m("shopper", "good"))),
         play("Deal rating.", "Great at the 90-day low or 15% under the usual price. Good at 5 to 15% under. Fair within 5%. Above usual over that.", [
@@ -528,7 +528,7 @@ export const ASSISTANT_STORY: Story = {
   label: "The Assistant: quick asks, named chats and a household thread, changes that wait for an OK, Home Assistant, trust and spending per household, and Telegram",
   steps: [
     {
-      title: "A household assistant in the app",
+      title: "Ask it in the app",
       features: [
         point("Quick asks.", "Ask from the top of the Assistant tile. A quick ask takes follow-ups for 30 minutes, then closes.", at("a", m("assistant", "quick"))),
         play("Named chats.", "Keep a conversation under a name. Pin it to keep it on top. This one added the lasagne's missing ingredients, wine on a checklist and a task for Noa.", [
@@ -652,7 +652,7 @@ export const DOCUMENTS_STORY: Story = {
   label: "Documents: a warranty that adds a dated reminder, and a contract that is a cost and a reminder",
   steps: [
     {
-      title: "A warranty reminds you before it ends",
+      title: "Claim before the warranty ends",
       features: [
         play("Typed forms.", "Warranty, insurance, vehicle and lease, each with its own fields and dates.", [
           { at: 200, highlight: at("a", m("documents", "warranty"), true) },
@@ -672,13 +672,13 @@ export const DOCUMENTS_STORY: Story = {
       b: "tasks-plain",
     },
     {
-      title: "Expiry dates and costs become reminders",
+      title: "Renew on time",
       features: [
         play("Contract cost.", "The gym contract carries its monthly fee and is a recurring line in Costs.", [
           { at: 200, highlight: at("a", m("documents", "gym"), true) },
           { at: 2200, highlight: null },
         ]),
-        play("Renewal task.", "Three weeks before the notice date, a task asks whether to keep it.", [
+        play("Renewal task.", "Two weeks before it ends, a task asks whether to keep it.", [
           { at: 200, pop: "b" },
           { at: 300, highlight: at("b", m("tasks-gym", "gym"), true) },
           { at: 2600, highlight: null },
@@ -699,7 +699,7 @@ export const CHECKLISTS_STORY: Story = {
   label: "Checklists: a dated list that becomes a to-do in Tasks, and a shopping list that logs its items in Costs",
   steps: [
     {
-      title: "A dated list becomes a to-do",
+      title: "Plan a party, tick as you go",
       features: [
         play("Date on dashboard.", "A dated checklist is a task in Tasks that day, on the calendar and in Upcoming.", [
           { at: 300, tap: m("checklist-hosting", "date") },
@@ -715,7 +715,7 @@ export const CHECKLISTS_STORY: Story = {
       b: "tasks-plain",
     },
     {
-      title: "A shopping list logs what it cost",
+      title: "See what the list cost",
       features: [
         play("Log checked items in Costs.", "With the switch on, each ticked item writes a cost line with its price.", [
           { at: 200, highlight: at("a", m("checklist-hosting", "logCosts"), true) },
@@ -753,8 +753,8 @@ export const OCCASIONS_STORY: Story = {
     {
       title: "Keep it a surprise",
       features: [
-        point("Kept from Noa.", "Noa does not see the plan, its gift ideas or their price watches. The database hides the rows from Noa's account.", at("a", m("occasions-noa", "kept"))),
-        point("Watch the price.", "A gift idea can go on the Shopper watchlist, kept from the same people.", at("a", m("occasions-noa", "watching"), true)),
+        point("Kept from Noa.", "Noa does not see the plan, its gift ideas or their price watches. The database hides the rows from Noa's account.", at("a", [18, 362, 354, 70])),
+        point("Watch the price.", "A gift idea can go on the Shopper watchlist, kept from the same people.", at("a", [18, 68, 354, 66])),
         fact("In the budget.", "A bought gift writes a Budget line named Gift until the day has passed."),
         fact("With the Assistant.", "Ask the Assistant to add gift ideas. In the household thread it does not mention a surprise."),
       ],
@@ -834,38 +834,103 @@ export const STORIES: readonly Story[] = [HOME_STORY, CAPTURE_STORY, GROCERIES_S
  */
 export const HOUSEHOLD_STORIES: readonly Story[] = STORIES.filter((s) => s !== MCP_STORY && s !== SHOPPER_STORY);
 
-/** One step of a story, by its title (a chain reuses a tile's own step). */
-function stepOf(story: Story, title: string): Step {
-  const step = story.steps.find((st) => st.title === title);
-  if (!step) throw new Error(`No step "${title}" in ${story.id}`);
-  return step;
-}
-
 /**
- * The front page's three chains (Guy's pick, Dec 5): one thing you do, and
- * what it does in the other tiles, start to end. Each reuses the tiles' own
- * steps, so the screens and marks stay the ones the shoot measured.
+ * The front page's use cases (Guy's pick C, Dec 10): what a person wants, said
+ * the way a person says it, with the facts in the small steps. Each one is
+ * built today and plays on screens the shoot already measured.
  */
 export const CHAIN_STORIES: readonly Story[] = [
   {
     id: "chain-dinner",
+    tint: "groceries",
     room: "recipes",
-    name: "Dinner to list to budget",
-    label: "A planned dinner puts its missing ingredients on the grocery list, and the shopping trip lands in Costs",
-    steps: [stepOf(RECIPES_STORY, "Missing ingredients go on the list"), stepOf(GROCERIES_STORY, "The trip lands in Costs")],
+    name: "Dinner",
+    label: "Plan dinner, shop once: a recipe from a photo or the Assistant, its missing ingredients on the grocery list, and the shop in Costs",
+    steps: [
+      {
+        title: "Plan dinner, shop once",
+        features: [
+          fact("Get the recipe in.", "Snap a cookbook page, or ask the Assistant to save one from a link."),
+          point("Add missing.", "One tap puts the 2 missing ingredients on the list, in their aisles, each with the recipe's name.", at("a", m("recipe-lasagne", "addMissing"))),
+          point("The shop lands in Costs.", "Done writes the trip to Costs as one line, in the Groceries budget.", at("b", m("costs-groceries", "trip"), true)),
+        ],
+        a: "recipe-lasagne",
+        b: "costs-groceries",
+      },
+    ],
   },
   {
-    id: "chain-warranty",
+    id: "chain-renewals",
+    tint: "tasks",
     room: "documents",
-    name: "A warranty that reminds you",
-    label: "A warranty's expiry date becomes a reminder in Tasks, and a contract becomes a cost line",
-    steps: [stepOf(DOCUMENTS_STORY, "A warranty reminds you before it ends"), stepOf(DOCUMENTS_STORY, "Expiry dates and costs become reminders")],
+    name: "Renewals",
+    label: "Know what's coming up: warranties, policies, leases and contracts keep their end dates, with a to-do before each one and the fee in Costs",
+    steps: [
+      {
+        title: "Know what's coming up",
+        features: [
+          point("End dates.", "A warranty, an insurance policy, a lease or a gym contract keeps its end or notice date.", at("a", m("documents", "warranty"), true)),
+          fact("A to-do in time.", "Tasks gets a reminder two weeks before each one ends, or before the lease notice date."),
+          point("A cost too.", "A contract fee or a policy premium is a line in Costs.", at("a", m("documents", "gym"), true)),
+        ],
+        a: "documents",
+      },
+    ],
+  },
+  {
+    id: "chain-upkeep",
+    tint: "coral",
+    room: "setup",
+    name: "Recurring upkeep",
+    label: "Keep track of the boring tasks you keep forgetting: home care jobs on a schedule, a to-do when each is due, and the next date set when you tick it",
+    steps: [
+      {
+        title: "Keep track of the boring tasks you keep forgetting",
+        features: [
+          point("Pick the jobs.", "Clean the aircon filters every 3 months. New smoke alarm batteries every year.", at("a", m("setup-care", "suggestions"))),
+          point("A to-do when it is due.", "On the day, or up to two weeks before. It shows on Home and in Calendar.", at("a", m("setup-care", "smoke"), true)),
+          fact("Tick it.", "The job moves to its next date by itself."),
+        ],
+        a: "setup-care",
+      },
+    ],
+  },
+  {
+    id: "chain-budget",
+    tint: "costs",
+    room: "costs",
+    name: "Budget",
+    label: "Keep an eye on your budget: each shop is a cost, Worth a look says when groceries run ahead of usual, and a weekly note says what the month is on track for",
+    steps: [
+      {
+        title: "Keep an eye on your budget",
+        features: [
+          point("Each shop is a cost.", "Done writes the trip to Costs, in Groceries.", at("a", m("costs-groceries", "trip"), true)),
+          point("Against your usual.", "Worth a look says when Groceries runs ahead of its usual pace this month.", at("b", m("costs", "worth"), true)),
+          fact("The month ahead.", "A weekly note says what the month is on track for."),
+        ],
+        a: "costs-groceries",
+        b: "costs",
+      },
+    ],
   },
   {
     id: "chain-birthday",
+    tint: "groceries",
     room: "occasions",
-    name: "A birthday kept secret",
-    label: "Gift plans for a birthday, kept from the person they are for, with the gift in the budget",
-    steps: [stepOf(OCCASIONS_STORY, "Keep it a surprise")],
+    name: "Birthdays",
+    label: "Keep it a surprise: gift plans for a birthday, hidden from the person they are for, with a price watch and the gift in the budget",
+    steps: [
+      {
+        title: "Keep it a surprise",
+        features: [
+          // Hand rects: the shot scrolls past Noa's plan, so its measured marks sit off screen.
+          point("Kept from Noa.", "Noa does not see the plan, its gift ideas or their price watches.", at("a", [18, 362, 354, 70])),
+          point("Watch the price.", "A gift idea can go on the Shopper watchlist, kept from the same people.", at("a", [18, 68, 354, 66])),
+          fact("In the budget.", "A bought gift is a Budget line named Gift until the day has passed."),
+        ],
+        a: "occasions-noa",
+      },
+    ],
   },
 ];
