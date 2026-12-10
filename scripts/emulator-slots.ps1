@@ -325,12 +325,39 @@ function Stop-LeftoverDevProcesses {
     $stopped
 }
 
+# A log file name in $Dir that a new process can write to: $Name.log, or
+# $Name-2.log and so on while another process holds it. An emulator that shuts
+# down starts "emulator -kill <its pid> -sleep 20", which inherits the log and
+# holds it for about 20 s. cmd.exe cannot open a held file for "> log", so it
+# exits and never runs the emulator. Its error goes to a hidden console, so
+# nobody sees it (HOUP-767).
+function Get-FreeLogPath([string]$Dir, [string]$Name) {
+    for ($i = 1; $i -le 20; $i++) {
+        $path = Join-Path $Dir $(if ($i -eq 1) { "$Name.log" } else { "$Name-$i.log" })
+        if (-not (Test-Path $path)) { return $path }
+        # The same access cmd.exe asks for: write, and no other writer.
+        try { [IO.File]::Open($path, "Open", "Write", "Read").Dispose(); return $path } catch {}
+    }
+    throw "Every $Name log in $Dir is held by another process."
+}
+
+# Waits until the qemu process that $Start launched shows, up to 60 s. $Launcher
+# is the PID $Start returned, if any: when it has ended, no qemu will come.
+function Wait-EmulatorSeen([int]$Before, [int]$Launcher) {
+    $seen = (Get-Date).AddSeconds(60)
+    while ((Get-RunningEmulatorCount) -le $Before -and (Get-Date) -lt $seen) {
+        if ($Launcher -and -not (Get-Process -Id $Launcher -ErrorAction SilentlyContinue)) { return }
+        Start-Sleep 1
+    }
+}
+
 # Runs $Start (the script block that launches one emulator) when fewer than
 # Get-MaxEmulators are running. A machine-wide mutex covers the check and the
 # start, so two scripts starting together cannot both take the last slot.
 # Waits up to $WaitMinutes for a slot, then throws. -FreeIdleLanes: while it
 # waits, shut down at most one idle lane (Free-IdleLane). Only emulator checks
-# pass it, so lanes never free each other.
+# pass it, so lanes never free each other. $Start may return the PID of the
+# launcher, so a launch that ends at once does not hold the slots lock for 60 s.
 function Start-EmulatorInSlot {
     param(
         [Parameter(Mandatory = $true)][scriptblock]$Start,
@@ -350,11 +377,10 @@ function Start-EmulatorInSlot {
         $before = Get-RunningEmulatorCount
         if ($before -lt $max) {
             try {
-                & $Start
+                $launcher = & $Start
                 # Hold the slot until the new qemu process shows, so the next
                 # caller counts it.
-                $seen = (Get-Date).AddSeconds(60)
-                while ((Get-RunningEmulatorCount) -le $before -and (Get-Date) -lt $seen) { Start-Sleep 1 }
+                Wait-EmulatorSeen $before $launcher
             } finally { $mutex.ReleaseMutex() }
             return
         }
@@ -369,9 +395,8 @@ function Start-EmulatorInSlot {
                 $freedLane = $true
                 try {
                     $count = Get-RunningEmulatorCount
-                    & $Start
-                    $seen = (Get-Date).AddSeconds(60)
-                    while ((Get-RunningEmulatorCount) -le $count -and (Get-Date) -lt $seen) { Start-Sleep 1 }
+                    $launcher = & $Start
+                    Wait-EmulatorSeen $count $launcher
                 } finally { $mutex.ReleaseMutex() }
                 return
             }
