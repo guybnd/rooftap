@@ -1,11 +1,11 @@
 "use client";
 
-import { useSiteLook } from "./site-look-context";
+import { LookDemoLink, LookScreen } from "./look-parts";
 import { cn } from "@/lib/utils";
 import { AskPanel } from "./ask";
 import { SectionTile } from "./cards";
 import { APK_URL, ASSISTANT_ENV, ASSISTANT_FACTS, FEATURE_GROUPS, LICENCE_URL, REPO_URL, SELF_HOST_FACTS, SELF_HOST_FAQ, SELF_HOST_STEPS } from "./content";
-import { DESKTOP_ALT, desktopScreenSrc } from "./screens";
+import { DESKTOP_ALT } from "./screens";
 import { Faq, GitHubMark, LandingShell, SectionHead } from "./shell";
 import styles from "./landing.module.css";
 
@@ -27,7 +27,6 @@ export function SelfHostPage({
   /** The live demo's address. Only the static site builds the demo. */
   demoHref?: string | null;
 }) {
-  const look = useSiteLook();
   return (
     <LandingShell
       signInHref={signInHref}
@@ -66,9 +65,9 @@ export function SelfHostPage({
               </div>
               <div className={styles.heroCtaMore}>
                 {demoHref && (
-                  <a href={demoHref} className={styles.heroCtaLink}>
+                  <LookDemoLink href={demoHref} className={styles.heroCtaLink}>
                     Try the live demo
-                  </a>
+                  </LookDemoLink>
                 )}
                 <a href={APK_URL} className={styles.heroCtaLink}>
                   Android app
@@ -83,8 +82,7 @@ export function SelfHostPage({
               <span />
             </div>
             <div className={styles.browserScreen}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={desktopScreenSrc("home", look)} alt={DESKTOP_ALT.home} width={1440} height={900} decoding="async" className={cn(styles.frame, styles.frameOn)} />
+              <LookScreen desktop id="home" alt={DESKTOP_ALT.home} width={1440} height={900} decoding="async" className={cn(styles.frame, styles.frameOn)} />
             </div>
           </div>
         </div>

@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { SectionTile } from "./cards";
 import styles from "./landing.module.css";
 import { StageDoodles } from "./doodles";
-import { ringAround, SCREEN_ALT, SCREEN_H, SCREEN_W, screenSrc, type MarkRect, type ScreenId } from "./screens";
+import { LookScreen } from "./look-parts";
+import { ringAround, SCREEN_ALT, SCREEN_H, SCREEN_W, type MarkRect, type ScreenId } from "./screens";
 import { clamp, cssColorToHex, lerp, type Pointer } from "./scenes/shared";
 import type { Rect as PxRect, StreamsScene } from "./scenes/streams";
 import { linePath } from "./line-path";
@@ -279,7 +280,6 @@ function Phone({
   eager: boolean;
 }) {
   const screenRef = useRef<HTMLDivElement>(null);
-  const look = useSiteLook();
   const popping = pop && pop.on === slot ? pop.key : 0;
   // The pop is a Web Animation on the same element, not a remount: a remount
   // would reload every frame in the stack and show black while they come back.
@@ -308,9 +308,9 @@ function Phone({
             // The frames are photographs of the app shot by scripts/landing-screens.mjs.
             // Every frame of the story loads at once, so a screen change never shows black.
             // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <LookScreen
               key={s}
-              src={screenSrc(s, look)}
+              id={s}
               alt=""
               width={SCREEN_W}
               height={SCREEN_H}

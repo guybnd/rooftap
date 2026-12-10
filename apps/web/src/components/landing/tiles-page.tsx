@@ -1,9 +1,9 @@
 "use client";
 
-import { useSiteLook } from "./site-look-context";
+import { LookScreen } from "./look-parts";
 import { cn } from "@/lib/utils";
 import { EINK_FACTS, LAYOUT_FACTS, WEB_APP_URL } from "./content";
-import { DESKTOP_ALT, EINK_ALT, EINK_H, EINK_W, SCREEN_ALT, desktopScreenSrc, einkScreenSrc, screenSrc } from "./screens";
+import { DESKTOP_ALT, EINK_ALT, EINK_H, EINK_W, SCREEN_ALT, einkScreenSrc } from "./screens";
 import { LandingShell, SectionHead } from "./shell";
 import styles from "./landing.module.css";
 import { HOUSEHOLD_STORIES } from "./stories";
@@ -26,7 +26,6 @@ export function TilesPage({
   privacyHref?: string;
   selfHostHref?: string;
 }) {
-  const look = useSiteLook();
   return (
     <LandingShell
       signInHref={signInHref}
@@ -73,14 +72,12 @@ export function TilesPage({
                   <span />
                 </div>
                 <div className={styles.browserScreen}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={desktopScreenSrc("home", look)} alt={DESKTOP_ALT.home} width={1440} height={900} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
+                  <LookScreen desktop id="home" alt={DESKTOP_ALT.home} width={1440} height={900} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
                 </div>
               </div>
               <div className={cn(styles.phone, styles.layoutsPhone)}>
                 <div className={styles.phoneScreen}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={screenSrc("home", look)} alt={SCREEN_ALT.home} width={390} height={844} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
+                  <LookScreen id="home" alt={SCREEN_ALT.home} width={390} height={844} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
                 </div>
               </div>
             </div>

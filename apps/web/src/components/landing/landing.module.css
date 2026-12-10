@@ -2187,6 +2187,66 @@ button.liveHint:focus-visible {
   background: color-mix(in oklab, var(--primary) 22%, transparent);
   color: var(--foreground);
 }
+/* ---------- the look switch, in the top bar ---------- */
+/* A fully rounded segmented control: a swatch and each look's name. */
+.segPill {
+  border-radius: 999px;
+  margin-right: 10px;
+}
+.segPill .deviceOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 12px 0 9px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: var(--button-weight);
+  white-space: nowrap;
+}
+.lookDot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+}
+/* Folded: one round button with a sun or a moon. */
+.lookFold {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 6px;
+  border: var(--outline);
+  border-radius: 999px;
+  background: var(--face), var(--paper);
+  box-shadow: var(--drop-chip);
+  color: var(--ink);
+  cursor: pointer;
+}
+.lookFold:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (max-width: 1100px) {
+  .lookWide {
+    display: none;
+  }
+  .lookFold {
+    display: inline-grid;
+  }
+}
+/* With Sign in beside it the bar needs about 140 px more. */
+@media (max-width: 1260px) {
+  .navLinks:has(> .button) .lookWide {
+    display: none;
+  }
+  .navLinks:has(> .button) .lookFold {
+    display: inline-grid;
+  }
+}
+
 /* The desktop layout needs room. On a wide screen the hero takes the
    screen's width: a short text column on the left and the browser frame
    fills the rest. Narrower, the text goes above it. */

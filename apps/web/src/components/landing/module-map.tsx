@@ -5,10 +5,11 @@ import { MODULES, hueSwatch, sectionHue } from "@homeup/core";
 import { LayoutGrid } from "lucide-react";
 import { sectionIcons } from "@/lib/section-icons";
 import styles from "./landing.module.css";
+import { LookScreen } from "./look-parts";
 import { MAP_LABEL, MAP_LINKS, MAP_MODULES, MAP_TALL, MAP_WIDE, POS, mapSection, type MapLink, type MapModule, type MapShot } from "./module-map-data";
 import { marksFor } from "./screen-marks";
 import { useSiteLook } from "./site-look-context";
-import { ringAround, SCREEN_H, SCREEN_W, screenSrc } from "./screens";
+import { ringAround, SCREEN_H, SCREEN_W } from "./screens";
 
 // The module map: every module, every link between two of them. Hover or tap
 // a line and the card beside it shows that link with its real screens. Hover
@@ -71,7 +72,7 @@ function Crop({ shot, hue }: { shot: MapShot; hue: string }) {
     <div className={styles.crop} data-hue={hue} style={{ aspectRatio: `${SCREEN_W} / ${CROP_H}` }}>
       {/* A percentage margin is a share of the width, so this moves the frame up by `top` points at any size. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={screenSrc(shot.scene, look)} alt="" loading="lazy" decoding="async" style={{ marginTop: `-${pct(top, SCREEN_W)}` }} />
+      <LookScreen id={shot.scene} alt="" loading="lazy" decoding="async" style={{ marginTop: `-${pct(top, SCREEN_W)}` }} />
       {ring && <span className={styles.cropRing} style={{ left: pct(ring[0], SCREEN_W), top: pct(ring[1] - top, CROP_H), width: pct(ring[2], SCREEN_W), height: pct(ring[3], CROP_H) }} aria-hidden="true" />}
     </div>
   );

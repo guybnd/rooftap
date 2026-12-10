@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { RooftapIcon } from "./brand";
 import styles from "./landing.module.css";
+import { LookSwitch } from "./look-switch";
 import { SitePage } from "./site-page";
 import { SignIn, SignInHref } from "./sign-in";
 
@@ -62,7 +63,7 @@ export function LandingShell({
 }) {
   return (
     <SignInHref.Provider value={signInHref}>
-      {/* Always the Pop day look, whatever the device scheme (Guy, Dec 5). */}
+      {/* Pop first; the top bar's switch picks Graphite and keeps the pick (Guy, Dec 10). */}
       <SitePage>
         <noscript dangerouslySetInnerHTML={{ __html: `<style>${NO_SCRIPT_CSS}</style>` }} />
         <header className={styles.nav}>
@@ -78,6 +79,7 @@ export function LandingShell({
                   {l.label}
                 </a>
               ))}
+              <LookSwitch />
               <SignIn />
             </nav>
           </div>

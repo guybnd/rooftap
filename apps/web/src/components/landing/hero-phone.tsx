@@ -6,26 +6,41 @@ import { flushSync } from "react-dom";
 import { Maximize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./landing.module.css";
-import { DESKTOP_ALT, DESKTOP_H, DESKTOP_SCREEN_IDS, DESKTOP_W, SCREEN_ALT, SCREEN_H, SCREEN_W, desktopScreenSrc, screenSrc, type ScreenId } from "./screens";
+import { LookScreen } from "./look-parts";
+import { Segmented } from "./segmented";
+import { lookDemoHref } from "./site-look";
+import { DESKTOP_ALT, DESKTOP_H, DESKTOP_SCREEN_IDS, DESKTOP_W, SCREEN_ALT, SCREEN_H, SCREEN_W, type ScreenId } from "./screens";
 
 /** The hero's phone: three real screens in turn, the first one at rest. A
  * switch above it shows the same app in its wide desktop layout instead. */
 const HERO_SCREENS: readonly ScreenId[] = ["home", "groceries-aisles", "calendar"];
 const HOLD_MS = 3600;
+const DEVICES = [
+  { value: "phone", label: "Phone" },
+  { value: "desktop", label: "Desktop" },
+] as const;
 
 /**
  * With a demo address (the static site builds the demo into ./demo), a tap
  * swaps the photographs for the real web app with the demo household. It
  * loads on that tap, not with the page.
  */
-export function HeroPhone({ demoHref = null }: { demoHref?: string | null }) {
+export function HeroPhone({ demoHref: href = null }: { demoHref?: string | null }) {
   const look = useSiteLook();
+  const demoHref = lookDemoHref(href, look);
   // Phone or desktop: the same app in its phone layout or its wide layout.
   const [device, setDevice] = useState<"phone" | "desktop">("phone");
   const desk = device === "desktop";
   const count = desk ? DESKTOP_SCREEN_IDS.length : HERO_SCREENS.length;
   const [shown, setShown] = useState(0);
   const [live, setLive] = useState(false);
+  // Once the demo runs, a look change does not reload it: it keeps what the
+  // visitor changed ("Changes stay until you reload"). The next start takes the look.
+  const [frameHref, setFrameHref] = useState<string | null>(null);
+  useEffect(() => {
+    if (live) setFrameHref((h) => h ?? demoHref);
+    else setFrameHref(null);
+  }, [live, demoHref]);
   const [scale, setScale] = useState(1);
   const screen = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -84,13 +99,7 @@ export function HeroPhone({ demoHref = null }: { demoHref?: string | null }) {
     );
 
   const switcher = (
-    <div className={styles.deviceSwitch} role="group" aria-label="Layout">
-      {(["phone", "desktop"] as const).map((d) => (
-        <button key={d} type="button" aria-pressed={device === d} onClick={() => pick(d)} className={cn(styles.deviceOption, device === d && styles.deviceOn)}>
-          {d === "phone" ? "Phone" : "Desktop"}
-        </button>
-      ))}
-    </div>
+    <Segmented label="Layout" value={device} options={DEVICES} onChange={pick} />
   );
 
   if (desk) {
@@ -103,13 +112,14 @@ export function HeroPhone({ demoHref = null }: { demoHref?: string | null }) {
         </div>
         <div ref={screen} className={styles.browserScreen}>
           {live && demoHref ? (
-            <iframe ref={frame} title="Rooftap demo" src={demoHref} className={styles.liveFrame} style={{ width: DESKTOP_W, height: DESKTOP_H, transform: `scale(${scale})` }} />
+            <iframe ref={frame} title="Rooftap demo" src={frameHref ?? demoHref ?? undefined} className={styles.liveFrame} style={{ width: DESKTOP_W, height: DESKTOP_H, transform: `scale(${scale})` }} />
           ) : (
             DESKTOP_SCREEN_IDS.map((id, i) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <LookScreen
                 key={id}
-                src={desktopScreenSrc(id, look)}
+                desktop
+                id={id}
                 alt=""
                 width={DESKTOP_W}
                 height={DESKTOP_H}
@@ -136,13 +146,13 @@ export function HeroPhone({ demoHref = null }: { demoHref?: string | null }) {
     <div className={cn(styles.phone, styles.heroPhone)} role={live ? undefined : "img"} aria-label={live ? undefined : SCREEN_ALT[HERO_SCREENS[shown]]}>
       <div ref={screen} className={styles.phoneScreen}>
         {live && demoHref ? (
-          <iframe ref={frame} title="Rooftap demo" src={demoHref} className={styles.liveFrame} style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${scale})` }} />
+          <iframe ref={frame} title="Rooftap demo" src={frameHref ?? demoHref ?? undefined} className={styles.liveFrame} style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${scale})` }} />
         ) : (
           HERO_SCREENS.map((id, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <LookScreen
               key={id}
-              src={screenSrc(id, look)}
+              id={id}
               alt=""
               width={SCREEN_W}
               height={SCREEN_H}
