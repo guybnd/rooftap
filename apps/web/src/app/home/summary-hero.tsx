@@ -49,6 +49,7 @@ import {
   useMinuteClock,
   GRAPHITE_COLORS,
   GRAPHITE_SKY_CHART,
+  weatherWaiting,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel } from '@/app/setup/member-label';
@@ -61,7 +62,7 @@ import { TaskChecklistPanel } from '@/app/tasks/task-checklist-panel';
 import { AvatarBubble, formatTime12h, type HeroItem, type MemberProfiles } from './hub-shared';
 import { iconAndLabelForCode, useWeather } from './use-weather';
 import { PeopleRow, PersonChip } from '@/components/ui/person-chip';
-import { WeatherPill } from '@/components/ui/weather-pill';
+import { WeatherPill, WeatherPillPlace } from '@/components/ui/weather-pill';
 import { useHeroModuleConfig } from './use-hero-module-config';
 import {
   HERO_MODULES,
@@ -213,6 +214,10 @@ export function SummaryHero({
   const [ribbonPref, toggleRibbon] = useSkyRibbonOpen();
   const ribbonOpen = wide || ribbonPref;
   const sky = isOn('weather') ? weather : null;
+  // The weather is on and has a place but has not loaded yet.
+  const skyWaiting = weatherWaiting(isOn('weather'), weather, !!weatherError, lat, lng);
+  // The pill grows out of its waiting place only when that place was on screen (HOUP-764).
+  const [skyGrow, setSkyGrow] = useState(false);
   const showSky = sky != null;
   const ribbon = sky ? buildDayRibbon(sky, todayItems.filter((i) => i.dueTime && !i.done).map((i) => `${today}T${i.dueTime}`), { long: wide }) : [];
   const headline = sky ? skyHeadline(sky, ctx.now).text : '';
@@ -252,6 +257,11 @@ export function SummaryHero({
   // Graphite (kit head "number", mock .hd/.hn): the weather pill and a round gear in the top row,
   // the done count and yours under the label beside the number.
   const numberHead = themeKit(theme).head === 'number';
+  // Only the number head draws the place; once the pill has mounted it has read `grow`, so the latch clears for a later mount.
+  if (numberHead && skyWaiting && !sky && !skyGrow) setSkyGrow(true);
+  useEffect(() => {
+    if (sky && skyGrow) setSkyGrow(false);
+  }, [sky, skyGrow]);
   const mine = ctx.currentUserId ? countFor(ctx.currentUserId) : 0;
   const lede = !countEnabled ? null : progress.left === 0 ? (
     <HeroLede value="All clear" caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'} />
@@ -360,8 +370,10 @@ export function SummaryHero({
           </PopShrinkPart>
           <div className={cn('flex min-w-0 items-center', numberHead ? 'gap-2.5' : 'shrink-0 gap-2')}>
             {/* HOUP-760: the pill is the fold's sky part; it fades into the bare temperature and the hourly chart. */}
-            {sky && numberHead && (
+            {(sky || skyWaiting) && numberHead && (
               <PopShrinkPart part="sky" className="min-w-0 shrink">
+                {/* HOUP-764: the pill keeps its place while the weather loads, so it arrives with the page. */}
+                {!sky ? <WeatherPillPlace /> : (
                 <PopSkyFold
                   Icon={iconAndLabelForCode(sky.weatherCode).Icon}
                   tempC={sky.tempC}
@@ -375,11 +387,13 @@ export function SummaryHero({
                     label={iconAndLabelForCode(sky.weatherCode).label}
                     temp={Math.round(sky.tempC)}
                     headline={headline}
+                    grow={skyGrow}
                     open={ribbonOpen}
                     // The wide band always shows the ribbon in its own column, so the pill only opens it on narrow screens.
                     onToggle={!wide && ribbon.length > 0 ? toggleRibbon : undefined}
                   />
                 </PopSkyFold>
+                )}
               </PopShrinkPart>
             )}
             <PopShrinkPart part="fade" className={cn('flex items-center', numberHead ? 'gap-2.5' : 'shrink-0 gap-2')}>

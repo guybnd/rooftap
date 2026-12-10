@@ -311,3 +311,13 @@ export function describeDayRibbon(hours: RibbonHour[]): string {
   if (sunset) parts.push(`sunset around ${sunset.label}`);
   return parts.join(', ');
 }
+
+/**
+ * Whether Home should keep the weather's place while it loads (HOUP-764): the
+ * weather is on, the home has a place, and nothing has come back yet, data or
+ * error. Phone and web draw an empty pill then, so the pill arrives with the
+ * page instead of popping in when the fetch is back.
+ */
+export function weatherWaiting(on: boolean, data: WeatherData | null, error: boolean, lat: number | null | undefined, lng: number | null | undefined): boolean {
+  return on && !data && !error && lat != null && lng != null;
+}

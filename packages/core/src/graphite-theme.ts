@@ -100,7 +100,8 @@ export const GRAPHITE_HEAD = {
   label: { size: 22, weight: '600', tracking: -0.02, lineHeight: 24, caption: 14, gap: 14, lift: 16 },
   /** One segment per item: the track is raised and sunk in, the done ones the accent. */
   segments: { max: 12, gap: 5, height: 6, radius: 3, top: 14, track: GRAPHITE_COLORS.raised, inset: 'inset 0px 1px 1px rgba(0, 0, 0, 0.5)', pulseMs: 1800, pulse: { low: 0.08, high: 0.42 } },
-  weather: { height: 38, padLeft: 11, padRight: 13, gap: 7, icon: 19, temp: 15, headline: 13 },
+  /** `waitWidth`: the empty pill that keeps the weather's place while it loads, so it rises with the page (HOUP-764). */
+  weather: { height: 38, padLeft: 11, padRight: 13, gap: 7, icon: 19, temp: 15, headline: 13, waitWidth: 116 },
   chip: { height: 32, padLeft: 5, padRight: 12, gap: 7, avatar: 22, text: 13.5, rowGap: 8, top: 16 },
   /** A face with no photo: a circle in the person's colour, dark initial at half its size (mock .ini). */
   avatar: { text: 0.5, weight: '700', ink: '#0B0B0C' },
@@ -176,6 +177,18 @@ export const GRAPHITE_MOTION = {
   deck: { spring: s(0.5, 0.78), back: [0.94, 0.88], gap: 20 },
   /** Rows rise from 0.94 over the first 180 px of scroll. */
   parallax: { from: 0.94, rows: 180 },
+} as const;
+
+/**
+ * The weather filling its waiting pill (HOUP-764). The mock never waits for
+ * the weather, so this is the one move it did not draw: the pill grows from
+ * `GRAPHITE_HEAD.weather.waitWidth` to the forecast's width on the number
+ * spring, and the forecast fades in over `fadeMs` after `fadeDelayMs`.
+ */
+export const GRAPHITE_WEATHER_FILL = {
+  spring: GRAPHITE_MOTION.number,
+  fadeMs: 200,
+  fadeDelayMs: 80,
 } as const;
 
 /** Round 2's picked glow, "Edge light": the section hue lights the card's rim from one corner. */

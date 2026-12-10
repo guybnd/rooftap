@@ -6,6 +6,7 @@ import {
   rainLaterLabel,
   sunsetInfo,
   weatherRecommendation,
+  weatherWaiting,
   type WeatherData,
 } from "./weather-tips";
 
@@ -113,5 +114,16 @@ describe("sunsetInfo", () => {
     const info = sunsetInfo(weather({ sunset: "2026-07-31T19:42" }));
     expect(info?.sunset).toBe("7:42 PM");
     expect(info?.goldenHour).toBe("7:05 PM");
+  });
+});
+
+describe('weatherWaiting', () => {
+  it('keeps the place only while the weather is on, placed and not back yet', () => {
+    expect(weatherWaiting(true, null, false, -33.9, 151.2)).toBe(true);
+    expect(weatherWaiting(false, null, false, -33.9, 151.2)).toBe(false);
+    expect(weatherWaiting(true, {} as WeatherData, false, -33.9, 151.2)).toBe(false);
+    expect(weatherWaiting(true, null, true, -33.9, 151.2)).toBe(false);
+    expect(weatherWaiting(true, null, false, null, 151.2)).toBe(false);
+    expect(weatherWaiting(true, null, false, 0, 0)).toBe(true);
   });
 });

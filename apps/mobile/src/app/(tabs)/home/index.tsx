@@ -102,6 +102,7 @@ import {
   PeopleRow,
   PersonChip,
   WeatherPill,
+  WeatherPillPlace,
   Avatar as UiAvatar,
   usePopInk,
 } from '@homeup/ui';
@@ -167,6 +168,7 @@ import {
   type TaskRepeatFields,
   GRAPHITE_COLORS,
   GRAPHITE_SKY_CHART,
+  weatherWaiting,
 } from '@homeup/core';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
@@ -627,6 +629,15 @@ function HomeSectionBody() {
   // ribbon (features/home/sky.tsx); open/closed is remembered per device.
   const [ribbonOpen, toggleRibbon] = useSkyRibbonOpen();
   const sky = heroOn('weather') ? weather : null;
+  // The weather is on and has a place but has not loaded yet (it is fetched afresh on every start).
+  const skyWaiting = weatherWaiting(heroOn('weather'), weather, !!weatherError, group?.home_lat, group?.home_lng);
+  // The pill grows out of its waiting place only when that place was on screen (HOUP-764); a pill that is there from the start just arrives.
+  const [skyGrow, setSkyGrow] = React.useState(false);
+  // Only the number head draws the place; once the pill has mounted it has read `grow`, so the latch clears for a later mount.
+  if (numberHead && skyWaiting && !sky && !skyGrow) setSkyGrow(true);
+  React.useEffect(() => {
+    if (sky && skyGrow) setSkyGrow(false);
+  }, [sky, skyGrow]);
   const skyLine = sky ? skyHeadline(sky, now).text : '';
   // Weather on but nothing to show: say why instead of leaving the spot empty.
   const skyNote: 'noLocation' | 'unavailable' | null =
@@ -1341,9 +1352,11 @@ function HomeSectionBody() {
                 </PopShrinkPart>
                 <View className="min-w-0 shrink flex-row items-center gap-2.5" pointerEvents="box-none">
                   {/* HOUP-760: the pill is the fold's sky part; it fades into the bare temperature and the hourly chart. */}
-                  {sky && (
+                  {(sky || skyWaiting) && (
                     <PopShrinkPart part="sky" className="min-w-0 shrink">
                     <ArriveView className="min-w-0 shrink">
+                    {/* HOUP-764: the pill keeps its place while the weather loads, so it rises with the page. */}
+                    {!sky ? <WeatherPillPlace /> : (
                     <PopSkyFold
                       Icon={iconAndLabelForCode(sky.weatherCode).Icon}
                       tempC={sky.tempC}
@@ -1359,8 +1372,10 @@ function HomeSectionBody() {
                       headline={skyLine}
                       open={ribbonOpen}
                       onToggle={ribbon.length > 0 ? toggleRibbon : undefined}
+                      grow={skyGrow}
                     />
                     </PopSkyFold>
+                    )}
                     </ArriveView>
                     </PopShrinkPart>
                   )}

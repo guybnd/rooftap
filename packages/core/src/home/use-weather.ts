@@ -19,7 +19,12 @@ export function useWeather(
   lng: number | null,
   fetchWeather: WeatherFetcher
 ): { data: WeatherData | null; error: boolean } {
-  const [data, setData] = useState<WeatherData | null>(null);
+  // A fresh cached reading is there on the first render, so a return to Home never shows the weather loading (HOUP-764).
+  const [data, setData] = useState<WeatherData | null>(() => {
+    if (lat == null || lng == null) return null;
+    const cached = cache.get(`${lat.toFixed(2)},${lng.toFixed(2)}`);
+    return cached && cached.expiresAt > Date.now() ? cached.data : null;
+  });
   const [error, setError] = useState(false);
   // The fetcher is usually an inline closure; only a new location refetches.
   const fetchRef = useRef(fetchWeather);

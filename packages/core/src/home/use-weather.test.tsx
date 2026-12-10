@@ -29,6 +29,20 @@ describe('useWeather', () => {
     expect(fetchWeather).toHaveBeenCalledTimes(1);
   });
 
+  it('has a fresh cached reading on the first render, so Home never shows the weather loading on a return (HOUP-764)', async () => {
+    const fetchWeather = vi.fn(async () => reading);
+    const first = renderHook(() => useWeather(-33.8688, 151.2093, fetchWeather));
+    await waitFor(() => expect(first.result.current.data).toEqual(reading));
+
+    const seen: (WeatherData | null)[] = [];
+    renderHook(() => {
+      const r = useWeather(-33.8688, 151.2093, fetchWeather);
+      seen.push(r.data);
+      return r;
+    });
+    expect(seen[0]).toEqual(reading);
+  });
+
   it('reports a failed fetch', async () => {
     const fetchWeather = vi.fn(async () => {
       throw new Error('down');
