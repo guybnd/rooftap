@@ -155,6 +155,14 @@ export interface PopSweep {
 export const POP_SWEEP_SETTLE_MS = 900;
 /** A sticker laid out this long after its page's first one does not land from above any more. */
 const ARRIVE_LATE_MS = 1500;
+/**
+ * How long after its landing should have ended a block is given its rest
+ * look by React anyway. A landing's end is heard only from the UI thread (a
+ * spring's done callback); when that never comes (a lost frame, a dropped
+ * worklet on a slow start), the block stayed clear: parts of Home missing for
+ * 25 s and more after a cold start.
+ */
+const REST_NET_MS = 2500;
 let nextBlockId = 1;
 
 export const PopSweepContext = React.createContext<PopSweep | null>(null);
@@ -269,6 +277,15 @@ function SweepingView({ sweep, slot, group, style, onLayout, ...props }: ViewPro
   // out before the native view is put on the screen: the UI thread's last frame is then lost, and the view
   // kept the clear first frame React drew it with (blank areas on Home, every value saying "shown").
   const [rested, setRested] = React.useState(!born);
+  // The safety net for a landing whose end never reaches React (REST_NET_MS).
+  const net = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restBy = (ms: number) => {
+    if (net.current) clearTimeout(net.current);
+    net.current = setTimeout(() => setRested(true), ms + REST_NET_MS);
+  };
+  React.useEffect(() => () => {
+    if (net.current) clearTimeout(net.current);
+  }, []);
   // Under a rise, a group card's slices share one rise (GroupRise); a block on its own has its own `drop`.
   const groupKey = rise && born && group != null ? group : undefined;
   const shared = useGroupRise(sweep, groupKey);
@@ -307,6 +324,7 @@ function SweepingView({ sweep, slot, group, style, onLayout, ...props }: ViewPro
       return;
     }
     const wait = Math.max(0, from.firstMs + order * from.stepMs - late);
+    restBy(wait);
     const grouped = !!shared;
     const lead = joinGroup();
     const riseId = shared?.id ?? 0;
@@ -344,6 +362,7 @@ function SweepingView({ sweep, slot, group, style, onLayout, ...props }: ViewPro
     // A block that mounts while its page lands missed the page's clock: it lands on its own.
     const land = (order: number, dir: 1 | -1, waitMs: number) => {
       const wait = waitMs + order * (rise ? RISE.staggerMs : POP_TABS.inStepMs);
+      restBy(wait);
       if (rise) {
         fade.value = 1;
         if (shared) {
