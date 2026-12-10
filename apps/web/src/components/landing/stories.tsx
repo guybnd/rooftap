@@ -215,13 +215,13 @@ export const CALENDAR_STORY: Story = {
     {
       title: "Leave on time",
       features: [
-        play("Leave-by push.", "Sent one hour before the computed leave time, from the travel time and the forecast at the venue.", [{ at: 400, pop: "b" }]),
+        play("Leave-by push.", "Sent one hour before the computed leave time, from the travel time to the venue.", [{ at: 400, pop: "b" }]),
         fact("Day-before reminder.", "Includes the forecast for the event."),
         fact("On Home too.", "The event waits in Upcoming with the same time."),
         fact("For the household.", "Everyone the event is shared with gets the push."),
       ],
       a: "calendar-event",
-      b: { node: <LockScreen time="18:00" title="Leave by 6:30 pm for Jazz at the Lighthouse" body="28 min to Lighthouse Bar. Rain from 7, take an umbrella." />, label: "A lock screen with a push from Rooftap: leave by 6:30 pm for Jazz at the Lighthouse, 28 minutes to Lighthouse Bar, rain from 7" },
+      b: { node: <LockScreen time="18:00" title="Leave by 6:30 pm for Jazz at the Lighthouse" body="20 min by car to Lighthouse Bar, starts 7:00pm" />, label: "A lock screen with a push from Rooftap: leave by 6:30 pm for Jazz at the Lighthouse, 20 minutes by car to Lighthouse Bar, starts at 7" },
     },
   ],
 };
@@ -930,6 +930,82 @@ export const CHAIN_STORIES: readonly Story[] = [
           fact("In the budget.", "A bought gift is a Budget line named Gift until the day has passed."),
         ],
         a: "occasions-noa",
+      },
+    ],
+  },
+  {
+    id: "chain-tickets",
+    room: "documents",
+    tint: "tasks",
+    name: "Tickets",
+    label: "Snap the ticket, skip the typing: a ticket fills in the event, its price goes to Costs, and the ticket stays with the event",
+    steps: [
+      {
+        title: "Snap the ticket, skip the typing",
+        features: [
+          fact("Snap or share it.", "A ticket photo or PDF fills in the event: title, time, place and price."),
+          point("In the budget.", "The price goes to Costs as Going out.", at("a", m("readme-event-ticket", "budget"))),
+          point("Kept with the event.", "The ticket sits in Documents and opens from the event.", at("b", [18, 380, 354, 70])),
+          fact("Leave on time.", "A push says when to leave, from the travel time."),
+        ],
+        a: "readme-event-ticket",
+        b: "readme-documents-tickets",
+      },
+    ],
+  },
+  {
+    id: "chain-lease",
+    room: "documents",
+    tint: "coral",
+    name: "Lease",
+    label: "Give notice on time: the lease in Documents, its dates in the home profile, and a to-do before the notice date",
+    steps: [
+      {
+        title: "Give notice on time",
+        features: [
+          point("Add the lease once.", "The lease goes in Documents. Its end date and notice period go in the home profile.", at("a", [18, 390, 354, 125])),
+          point("A to-do in time.", "Tasks gets \"Renew the lease or give notice\" before the notice date.", at("b", [18, 655, 354, 90])),
+          fact("The dates on the to-do.", "It says when the lease ends and how many days of notice you give."),
+        ],
+        a: "readme-documents-lease",
+        b: "readme-tasks-lease",
+      },
+    ],
+  },
+  {
+    id: "chain-ask",
+    room: "assistant",
+    tint: "groceries",
+    name: "Just ask",
+    label: "Text it like a housemate: a message to the house bot on Telegram puts items on the grocery list, and the household sees it",
+    steps: [
+      {
+        title: "Text it like a housemate",
+        features: [
+          point("Message the house bot.", "\"We need milk and eggs\" on Telegram, or in the app.", at("a", m("assistant-telegram", "noa"))),
+          point("Say yes.", "Once you OK it, the milk and eggs go on the grocery list.", at("a", m("assistant-telegram", "groceries"))),
+          fact("Everyone sees it.", "The message shows in the household thread."),
+        ],
+        a: "assistant-telegram",
+      },
+    ],
+  },
+  {
+    id: "chain-week",
+    room: "recipes",
+    tint: "tasks",
+    name: "Dinner plans",
+    label: "Let it plan the week: the Assistant fills the empty nights from your recipes, and the missing ingredients go on the list",
+    steps: [
+      {
+        title: "Let it plan the week",
+        features: [
+          point("Draft my week.", "The Assistant fills the empty nights from your recipes and what is in the house.", at("a", m("recipes-week", "draft"))),
+          fact("Busy nights.", "A dinner out on the calendar shows on its night."),
+          point("One tap.", "Say yes, and the missing ingredients go on the list.", at("b", [18, 312, 354, 84])),
+        ],
+        a: "recipes-week",
+        b: "readme-assistant-week",
       },
     ],
   },

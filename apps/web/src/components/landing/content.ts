@@ -140,7 +140,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     items: [
       ["Google Calendar", "two-way sync, per person"],
       ["Event from a link", "a page, a ticket photo or a calendar file"],
-      ["Leave-by pushes", "from travel time and weather"],
+      ["Leave-by pushes", "from the travel time"],
       ["Dated items", "tasks and checklists appear by themselves"],
     ],
   },
