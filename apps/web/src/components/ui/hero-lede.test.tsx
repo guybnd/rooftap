@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HeroLede, isWordValue, ledeTextCh } from "./hero-lede";
+import { HeroLede, isWordValue, ledeTextCh, wordValueStyle } from "./hero-lede";
 
 // Hearth §8 "Hero roll": a number that changes rolls; words just show.
 describe("HeroLede", () => {
@@ -66,5 +66,11 @@ describe("HeroLede", () => {
     expect(ledeTextCh("at a good price now", "6 watching · 1 hit your target")).toBe(12);
     expect(ledeTextCh("next collection", undefined)).toBe(10);
     expect(ledeTextCh("matching a very long search people typed", undefined)).toBe(14);
+  });
+
+  // HOUP-817: "Wednesday" in Pop at 360 px pushed its words off screen; a longer word gets a smaller size.
+  it("sizes a word by its length, at most half the head", () => {
+    expect(wordValueStyle("Wednesday").fontSize).toBe("clamp(1.5rem, calc(50cqi / 5.94), 4rem)");
+    expect(wordValueStyle("Today").fontSize).toBe("clamp(1.5rem, calc(50cqi / 3.30), 4rem)");
   });
 });

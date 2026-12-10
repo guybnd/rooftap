@@ -115,7 +115,7 @@ export function HeroLede({
             <HeroValue
               value={value}
               className={cn("row-span-2 self-center", size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])}
-              style={word ? WORD_VALUE_STYLE : undefined}
+              style={word ? wordValueStyle(value as string) : undefined}
             />
             {/* A short label ("to buy") wraps to a second line before it is ever cut to "to…". */}
             {label != null && (
@@ -179,8 +179,16 @@ export function ledeTextCh(label: ReactNode, caption: ReactNode): number {
   return Math.min(LEDE_TEXT_MAX_CH, Math.max(4, words(label, 1), words(caption, 0.75)));
 }
 
-/** A word Hero in the inline head: 36 to 64 px with the head's width (the number's own size is 64). */
-const WORD_VALUE_STYLE: CSSProperties = { fontSize: "clamp(2.25rem, 10cqi, 4rem)", lineHeight: 1 };
+/**
+ * A word Hero in the inline head takes at most half the head's width: its size
+ * follows the head's width and the word's length (about 0.66 em a letter in the
+ * widest heading face, Pop), from 24 px up to the number's own 64 px.
+ * "Wednesday" in Pop at 360 px no longer pushes its words off screen (HOUP-817).
+ */
+export function wordValueStyle(word: string): CSSProperties {
+  const em = Math.max(4, word.length) * 0.66;
+  return { fontSize: `clamp(1.5rem, calc(50cqi / ${em.toFixed(2)}), 4rem)`, lineHeight: 1 };
+}
 
 /**
  * The Hero number. When it changes from one number to another it rolls like
