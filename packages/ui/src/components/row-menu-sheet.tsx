@@ -206,14 +206,14 @@ export function RowMenuSheet({ menu, onClose }: RowMenuSheetProps) {
                 {rows.length > 0 && (
                   <ListGroup>
                     {rows.flat().map((a) => (
-                      <MenuItem key={a.id} action={a} onPress={() => pick(a)} />
+                      <RowMenuItem key={a.id} action={a} onPress={() => pick(a)} />
                     ))}
                   </ListGroup>
                 )}
                 {danger.length > 0 && (
                   <ListGroup>
                     {danger.map((a) => (
-                      <MenuItem key={a.id} action={a} onPress={() => pick(a)} />
+                      <RowMenuItem key={a.id} action={a} onPress={() => pick(a)} />
                     ))}
                   </ListGroup>
                 )}
@@ -234,6 +234,7 @@ function StripCell({ action, first, onPress }: { action: RowAction; first: boole
       accessibilityRole="menuitem"
       accessibilityLabel={action.value ? `${action.label}, ${action.value}` : action.label}
       accessibilityState={{ disabled: !!action.disabled }}
+      disabled={!!action.disabled}
       onPress={onPress}
       className={cn('flex-1 items-center gap-1.5 px-1 py-3 active:bg-muted/60', !first && 'border-l border-border', action.disabled && 'opacity-50')}
     >
@@ -245,13 +246,19 @@ function StripCell({ action, first, onPress }: { action: RowAction; first: boole
   );
 }
 
-function MenuItem({ action, onPress }: { action: RowAction; onPress: () => void }) {
+/**
+ * One action row of a hold menu: icon chip, label, value, and a chevron when
+ * it opens options. Every hold sheet draws its rows with this, so a theme
+ * changes them in one place.
+ */
+export function RowMenuItem({ action, onPress }: { action: RowAction; onPress: () => void }) {
   const Icon = action.icon ? ICONS[action.icon] : undefined;
   const danger = action.danger || action.group === 'danger';
   return (
     <Pressable
       accessibilityRole="menuitem"
       accessibilityState={{ disabled: !!action.disabled }}
+      disabled={!!action.disabled}
       onPress={onPress}
       className={cn('min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-muted/60', action.disabled && 'opacity-50')}
     >

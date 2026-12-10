@@ -5,20 +5,11 @@
 // Web twin: the right-click menu (components/ui/row-context-menu.tsx) and,
 // on touch, apps/web/src/app/costs/cost-row-sheet.tsx.
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { Archive, ArrowUpRight, EyeOff, MessageSquare, Pencil, type LucideIcon } from 'lucide-react-native';
-import { BottomSheet, Text, cn, haptics } from '@homeup/ui';
-import { arrangeRowActions, type CostCategory, type RowAction, type RowActionIcon, type RowMenu } from '@homeup/core';
+import { ScrollView, View } from 'react-native';
+import { BottomSheet, RowMenuItem, Text, cn, haptics } from '@homeup/ui';
+import { arrangeRowActions, type CostCategory, type RowAction, type RowMenu } from '@homeup/core';
 import { CategoryChip } from './cost-card';
 import { CategoryGrid } from './category-picker';
-
-const ICONS: Partial<Record<RowActionIcon, LucideIcon>> = {
-  open: ArrowUpRight,
-  comment: MessageSquare,
-  edit: Pencil,
-  archive: Archive,
-  hide: EyeOff,
-};
 
 export interface CostRowSheetState {
   menu: RowMenu;
@@ -78,7 +69,7 @@ export function CostRowSheet({ state, choices, onClose }: { state: CostRowSheetS
                       />
                     </View>
                   ) : (
-                    <MenuItem key={a.id} action={a} onPress={() => run(a)} />
+                    <RowMenuItem key={a.id} action={a} onPress={() => run(a)} />
                   ),
                 )}
               </View>
@@ -90,14 +81,3 @@ export function CostRowSheet({ state, choices, onClose }: { state: CostRowSheetS
   );
 }
 
-function MenuItem({ action, onPress }: { action: RowAction; onPress: () => void }) {
-  const Icon = action.icon ? ICONS[action.icon] : undefined;
-  const danger = action.danger || action.group === 'danger';
-  return (
-    <Pressable accessibilityRole="menuitem" onPress={onPress} className="min-h-11 flex-row items-center gap-2.5 rounded-lg px-3 py-2.5">
-      {Icon ? <Icon size={14} className={danger ? 'text-destructive' : 'text-muted-foreground'} /> : null}
-      <Text className={cn('flex-1 text-body', danger ? 'font-medium text-destructive' : 'text-foreground')}>{action.label}</Text>
-      {action.value ? <Text className="text-sm text-muted-foreground">{action.value}</Text> : null}
-    </Pressable>
-  );
-}

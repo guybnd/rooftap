@@ -9,13 +9,15 @@
 // The sheet's tinted ground lives in BottomSheet. Web twin: CSS under
 // `[data-theme^="pop-"]` in globals.css plus apps/web/src/components/ui/sheet-row.tsx.
 import * as React from 'react';
-import { Text, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { POP_INK, VAPOR } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { POP_FACE, usePopPage } from '../theme/sketch';
 import { LeadingTile } from './leading-tile';
+// Ui Text sets the theme's face (Pop's typeface); RN Text would fall back to the system font.
+import { Text as UiText } from './text';
 import { ListItem, ListItemContent, ListItemLeading, ListItemTitle, ListItemTrailing } from './list-item';
 import { stickerStyle } from '../lib/sticker-style';
 
@@ -109,6 +111,121 @@ export function SheetChoiceRow({
       </ListItemTrailing>
     </ListItem>
   );
+}
+
+/**
+ * One row of a sheet menu that goes somewhere (a screen's More sheet): icon
+ * chip, label, an optional hint line and value, and a chevron. It is a
+ * ListItem, so it presses like every row (Hearth 8.2). Wrap the rows in
+ * `ListGroup bordered={false}` for the dividers.
+ */
+export function SheetLinkRow({
+  Icon,
+  label,
+  hint,
+  value,
+  onPress,
+}: {
+  Icon: Glyph;
+  label: string;
+  hint?: string;
+  value?: string;
+  onPress: () => void;
+}) {
+  return (
+    <ListItem onPress={onPress} accessibilityRole="button" className="items-center">
+      <ListItemLeading className="mt-0">
+        <SheetIconChip Icon={Icon} />
+      </ListItemLeading>
+      <ListItemContent>
+        {/* A menu label wraps, as the old menu rows did, and keeps the body weight. */}
+        <ListItemTitle numberOfLines={0} className="font-normal">{label}</ListItemTitle>
+        {hint ? <UiText className="text-caption text-muted-foreground">{hint}</UiText> : null}
+      </ListItemContent>
+      <ListItemTrailing>
+        {value ? <UiText className="text-sm text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>{value}</UiText> : null}
+        <ChevronRight size={14} className="text-muted-foreground" />
+      </ListItemTrailing>
+    </ListItem>
+  );
+}
+
+/**
+ * One action in a sheet menu (a screen's overflow menu, a row's quick menu):
+ * an optional icon, the label, an optional trailing value, and a tick on the
+ * current choice. Every such menu draws its rows with this.
+ */
+export function SheetMenuItem({
+  icon,
+  label,
+  trailing,
+  onPress,
+  active,
+  danger,
+  disabled,
+  compact,
+}: {
+  icon?: React.ReactNode;
+  label: string;
+  trailing?: React.ReactNode;
+  onPress: () => void;
+  active?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  /** A small popover menu (the Assistant bubble's): a fixed 44 dp row and a smaller label. */
+  compact?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="menuitem"
+      accessibilityState={{ disabled: !!disabled, selected: !!active }}
+      onPress={onPress}
+      disabled={disabled}
+      className={cn(
+        'flex-row items-center justify-between gap-2',
+        compact ? 'h-11 rounded-xl px-2.5 active:bg-muted' : 'rounded-lg px-3 py-2.5',
+        disabled && 'opacity-40'
+      )}
+    >
+      <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
+        {icon}
+        <UiText className={cn('shrink', compact ? 'text-sm font-medium' : 'text-body', danger ? 'font-medium text-destructive' : 'text-foreground')}>{label}</UiText>
+      </View>
+      {trailing || active ? (
+        <View className="flex-row items-center gap-1.5">
+          {trailing}
+          {active ? <Check size={16} className="text-primary" /> : null}
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** The current value of a sheet menu row that opens a sub-panel: muted text and a chevron. */
+export function SheetMenuValue({ children }: { children: string }) {
+  return (
+    <View className="flex-row items-center gap-1">
+      <UiText numberOfLines={1} className="max-w-[9rem] text-body text-muted-foreground">
+        {children}
+      </UiText>
+      <ChevronRight size={14} className="text-muted-foreground" />
+    </View>
+  );
+}
+
+/** The row that leads back from a sheet menu's sub-panel to the menu. */
+export function SheetBackRow({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Back from ${label}`} className="flex-row items-center gap-2 rounded-lg px-3 py-2.5">
+      <ChevronLeft size={16} className="text-muted-foreground" />
+      <UiText className="text-body font-medium text-foreground">{label}</UiText>
+    </Pressable>
+  );
+}
+
+/** A hairline between groups of a sheet menu. */
+export function SheetMenuDivider({ className }: { className?: string }) {
+  return <View className={cn('my-1 h-px bg-border', className)} />;
 }
 
 /** A group label inside a sheet: a small marker sticker in Pop, the micro label elsewhere. */

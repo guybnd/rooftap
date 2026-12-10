@@ -10,7 +10,7 @@
 // shared menu primitive to lean on instead — same substitution that file's
 // header comment documents).
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import {
   Archive,
   Check,
@@ -23,7 +23,7 @@ import {
   Trash2,
   UserPlus,
 } from 'lucide-react-native';
-import { Text, BottomSheet, GroceryGlyph, cn, haptics, withSheetPresence } from '@homeup/ui';
+import { Text, BottomSheet, GroceryGlyph, SheetMenuDivider, SheetMenuItem, cn, haptics, withSheetPresence } from '@homeup/ui';
 import {
   AISLE_ORDER,
   formatMoney,
@@ -46,38 +46,6 @@ function MenuLabel({ children }: { children: string }) {
     <Text className="px-3 pb-1 pt-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
       {children}
     </Text>
-  );
-}
-
-function MenuDivider() {
-  return <View className="my-1 h-px bg-border" />;
-}
-
-function MenuItem({
-  icon,
-  label,
-  onPress,
-  active,
-  danger,
-}: {
-  icon?: React.ReactNode;
-  label: string;
-  onPress: () => void;
-  active?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="menuitem"
-      onPress={onPress}
-      className="flex-row items-center justify-between gap-2 rounded-lg px-3 py-2.5"
-    >
-      <View className="flex-row items-center gap-2.5">
-        {icon}
-        <Text className={danger ? 'text-body font-medium text-destructive' : 'text-body text-foreground'}>{label}</Text>
-      </View>
-      {active && <Check size={16} className="text-primary" />}
-    </Pressable>
   );
 }
 
@@ -171,37 +139,37 @@ function GroceryItemQuickMenuSheet({
         {/* Mark as — top of the menu (matches web's ordering rationale,
             page.tsx/grocery-item-card.tsx: most-used section goes first). */}
         {onNotNow && (
-          <MenuItem icon={<EyeOff size={14} className="text-muted-foreground" />} label="Not now" onPress={() => commit(onNotNow, haptics.remove)} />
+          <SheetMenuItem icon={<EyeOff size={14} className="text-muted-foreground" />} label="Not now" onPress={() => commit(onNotNow, haptics.remove)} />
         )}
         <MenuLabel>Mark as</MenuLabel>
-        <MenuItem
+        <SheetMenuItem
           active={item.status === 'needed'}
           icon={<Circle size={14} className="text-muted-foreground" />}
           label="Needed"
           onPress={() => commit(() => onSetDisposition('needed'), null)}
         />
-        <MenuItem
+        <SheetMenuItem
           active={bought}
           icon={<Check size={14} className="text-success" />}
           label="Bought"
           onPress={() => commit(() => onSetDisposition('bought'), null)}
         />
-        <MenuItem
+        <SheetMenuItem
           active={have}
           icon={<PackageCheck size={14} className="text-primary" />}
           label="Have it"
           onPress={() => commit(() => onSetDisposition('have'), null)}
         />
-        <MenuItem
+        <SheetMenuItem
           active={!!item.is_essential}
           icon={<Star size={14} className={cn(item.is_essential ? 'text-warning fill-current' : 'text-muted-foreground')} />}
           label={item.is_essential ? 'Essential' : 'Mark essential'}
           onPress={() => commit(onToggleEssential)}
         />
 
-        <MenuDivider />
+        <SheetMenuDivider />
 
-        <MenuItem
+        <SheetMenuItem
           icon={<Pencil size={14} className="text-muted-foreground" />}
           label="Edit details"
           onPress={() => {
@@ -210,7 +178,7 @@ function GroceryItemQuickMenuSheet({
           }}
         />
         {onClearRecipeNote && (
-          <MenuItem
+          <SheetMenuItem
             icon={<StickyNote size={14} className="text-muted-foreground" />}
             label="Remove recipe note"
             onPress={() => commit(onClearRecipeNote)}
@@ -220,7 +188,7 @@ function GroceryItemQuickMenuSheet({
             Delete below — mirrors web page.tsx's handleArchive). Hidden
             entirely (not a dead button) where the caller omitted it. */}
         {onArchive && (
-          <MenuItem
+          <SheetMenuItem
             icon={<Archive size={14} className="text-muted-foreground" />}
             label="Archive"
             onPress={() => commit(onArchive, haptics.remove)}
@@ -230,7 +198,7 @@ function GroceryItemQuickMenuSheet({
             mirrors web page.tsx's handleRequestDelete. Same hide-if-absent
             treatment as Archive. */}
         {onRequestDelete && (
-          <MenuItem
+          <SheetMenuItem
             danger
             icon={<Trash2 size={14} className="text-destructive" />}
             label="Delete"
@@ -243,18 +211,18 @@ function GroceryItemQuickMenuSheet({
           />
         )}
 
-        <MenuDivider />
+        <SheetMenuDivider />
 
         {/* Assign to — second from the bottom (matches web's ordering). */}
         <MenuLabel>Assign to</MenuLabel>
-        <MenuItem
+        <SheetMenuItem
           active={!item.assigned_to}
           icon={<UserPlus size={14} className="text-muted-foreground" />}
           label="Unassigned"
           onPress={() => commit(() => onAssign(null))}
         />
         {members.map(([id, p]) => (
-          <MenuItem
+          <SheetMenuItem
             key={id}
             active={item.assigned_to === id}
             icon={
@@ -269,13 +237,13 @@ function GroceryItemQuickMenuSheet({
           />
         ))}
 
-        <MenuDivider />
+        <SheetMenuDivider />
 
         {/* Move to aisle — bottom-most (longest, least-frequently-changed
             list, matches web's ordering). */}
         <MenuLabel>Move to aisle</MenuLabel>
         {allAisles.map((a) => (
-          <MenuItem
+          <SheetMenuItem
             key={a.id}
             active={item.aisle === a.id}
             icon={<View className={cn('h-2.5 w-2.5 rounded-full', a.dot)} />}

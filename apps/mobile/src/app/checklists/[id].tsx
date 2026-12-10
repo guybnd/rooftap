@@ -23,8 +23,6 @@ import {
   ArrowLeft,
   CalendarDays,
   RotateCcw,
-  Check,
-  ChevronLeft,
   ChevronRight,
   GripVertical,
   MoreHorizontal,
@@ -46,6 +44,9 @@ import {
   ReorderableList,
   ScreenBackground,
   SegmentedControl,
+  SheetBackRow,
+  SheetMenuItem,
+  SheetMenuValue,
   Switch,
   cn,
   haptics,
@@ -102,62 +103,8 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-// HOUP-327: header overflow menu rows — same MenuItem/BackRow/PropertyValue
-// idiom as apps/mobile/src/features/tasks/task-quick-menu.tsx (E1-E3:
-// current value shown as trailing text + chevron, selection as accent text +
-// a trailing check, a back row to return from a sub-panel).
-function PropertyValue({ children }: { children: string }) {
-  return (
-    <View className="flex-row items-center gap-1">
-      <Text numberOfLines={1} className="max-w-[9rem] text-body text-muted-foreground">
-        {children}
-      </Text>
-      <ChevronRight size={14} className="text-muted-foreground" />
-    </View>
-  );
-}
-
-function MenuItem({
-  label,
-  trailing,
-  onPress,
-  active,
-  danger,
-  disabled,
-}: {
-  label: string;
-  trailing?: React.ReactNode;
-  onPress: () => void;
-  active?: boolean;
-  danger?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="menuitem"
-      accessibilityState={{ disabled }}
-      onPress={onPress}
-      disabled={disabled}
-      className={`flex-row items-center justify-between gap-2 rounded-lg px-3 py-2.5 ${disabled ? 'opacity-40' : ''}`}
-    >
-      <Text className={danger ? 'text-body font-medium text-destructive' : 'text-body text-foreground'}>{label}</Text>
-      <View className="flex-row items-center gap-1.5">
-        {trailing}
-        {active && <Check size={16} className="text-primary" />}
-      </View>
-    </Pressable>
-  );
-}
-
-function BackRow({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} className="flex-row items-center gap-2 rounded-lg px-3 py-2.5">
-      <ChevronLeft size={16} className="text-muted-foreground" />
-      <Text className="text-body font-medium text-foreground">{label}</Text>
-    </Pressable>
-  );
-}
-
+// HOUP-327: header overflow menu rows come from the shared sheet menu parts
+// (SheetMenuItem, SheetMenuValue, SheetBackRow in packages/ui sheet-row.tsx).
 type MenuView = 'menu' | 'sort' | 'rename';
 
 export default function ChecklistDetailScreen() {
@@ -628,18 +575,18 @@ export default function ChecklistDetailScreen() {
             {menuView === 'menu' && (
               <>
                 <GroupLabel>List</GroupLabel>
-                <MenuItem
+                <SheetMenuItem
                   label="Sort"
-                  trailing={<PropertyValue>{CHECKLIST_SORT_LABELS[viewPrefs.sortMode]}</PropertyValue>}
+                  trailing={<SheetMenuValue>{CHECKLIST_SORT_LABELS[viewPrefs.sortMode]}</SheetMenuValue>}
                   onPress={() => setMenuView('sort')}
                 />
                 <View className="flex-row items-center justify-between gap-2 px-3 py-2.5">
                   <Text className="text-body text-foreground">Completed to bottom</Text>
                   <Switch checked={viewPrefs.completedToBottom} onChange={viewPrefs.setCompletedToBottom} />
                 </View>
-                <MenuItem
+                <SheetMenuItem
                   label="Rename"
-                  trailing={<PropertyValue>{checklist.title}</PropertyValue>}
+                  trailing={<SheetMenuValue>{checklist.title}</SheetMenuValue>}
                   onPress={() => {
                     setRenameDraft(checklist.title);
                     setMenuView('rename');
@@ -649,9 +596,9 @@ export default function ChecklistDetailScreen() {
                 <View className="my-1 h-px bg-border" />
 
                 <GroupLabel>Items</GroupLabel>
-                {openItems.length > 0 && <MenuItem label="Check all" onPress={checkAll} />}
-                {doneItems.length > 0 && <MenuItem label="Uncheck all" onPress={uncheckAll} />}
-                <MenuItem
+                {openItems.length > 0 && <SheetMenuItem label="Check all" onPress={checkAll} />}
+                {doneItems.length > 0 && <SheetMenuItem label="Uncheck all" onPress={uncheckAll} />}
+                <SheetMenuItem
                   label={`Clear completed · ${doneItems.length}`}
                   onPress={clearCompleted}
                   disabled={doneItems.length === 0}
@@ -661,7 +608,7 @@ export default function ChecklistDetailScreen() {
                   <>
                     <View className="my-1 h-px bg-border" />
                     {/* The defaults for every list; Sort and Completed to bottom above are this list's. */}
-                    <MenuItem
+                    <SheetMenuItem
                       label={settings.label}
                       onPress={() => {
                         setShowMenuSheet(false);
@@ -674,15 +621,15 @@ export default function ChecklistDetailScreen() {
                 <View className="my-1 h-px bg-border" />
 
                 <GroupLabel>Danger</GroupLabel>
-                <MenuItem label="Delete list" danger onPress={confirmDeleteList} />
+                <SheetMenuItem label="Delete list" danger onPress={confirmDeleteList} />
               </>
             )}
 
             {menuView === 'sort' && (
               <>
-                <BackRow label="Sort" onPress={() => setMenuView('menu')} />
+                <SheetBackRow label="Sort" onPress={() => setMenuView('menu')} />
                 {availableSortModes(checklist.type).map((mode) => (
-                  <MenuItem
+                  <SheetMenuItem
                     key={mode}
                     label={CHECKLIST_SORT_LABELS[mode]}
                     active={viewPrefs.sortMode === mode}
@@ -699,7 +646,7 @@ export default function ChecklistDetailScreen() {
 
             {menuView === 'rename' && (
               <>
-                <BackRow label="Rename" onPress={() => setMenuView('menu')} />
+                <SheetBackRow label="Rename" onPress={() => setMenuView('menu')} />
                 <View className="gap-2 px-3 py-2">
                   <Input
                     value={renameDraft}

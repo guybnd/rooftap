@@ -49,7 +49,7 @@ import {
   type ThreadTarget,
 } from '@homeup/core';
 import { useKeyboardHandler } from 'react-native-keyboard-controller';
-import { Button, LeadingTile, ListGroup, SpectrumEdge, Text, cn, haptics, toast, useKeyboardOffset, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { Button, LeadingTile, ListGroup, SheetMenuDivider, SheetMenuItem, SpectrumEdge, Text, cn, haptics, toast, useKeyboardOffset, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useOpenRoute } from '@/lib/tab-routes';
@@ -560,27 +560,29 @@ function BackToChat({
         accessibilityRole="menu"
       >
         {swap.map((c) => (
-          <Pressable
+          <SheetMenuItem
             key={c.helper ?? 'rooftap'}
+            compact
             onPress={() => {
               haptics.select();
               setMenu(false);
               openAssistantPopup(c.helper ? { helper: c.helper } : { plain: true });
             }}
-            accessibilityRole="menuitem"
-            className="h-11 flex-row items-center gap-2.5 rounded-xl px-2.5 active:bg-muted"
-          >
-            {c.helper ? <LeadingTile sectionId={c.helper} Icon={sectionIconFor(c.helper)} size="sm" /> : <RooftapTile size="sm" />}
-            <Text className="text-sm font-medium text-foreground">{c.label}</Text>
-          </Pressable>
+            icon={c.helper ? <LeadingTile sectionId={c.helper} Icon={sectionIconFor(c.helper)} size="sm" /> : <RooftapTile size="sm" />}
+            label={c.label}
+          />
         ))}
-        {swap.length ? <View className="mx-2.5 my-1 h-px bg-border" /> : null}
-        <Pressable onPress={close} accessibilityRole="menuitem" className="h-11 flex-row items-center gap-2.5 rounded-xl px-2.5 active:bg-muted">
-          <View className="h-7 w-7 items-center justify-center">
-            <X size={16} className="text-muted-foreground" />
-          </View>
-          <Text className="text-sm font-medium text-foreground">Close</Text>
-        </Pressable>
+        {swap.length ? <SheetMenuDivider className="mx-2.5" /> : null}
+        <SheetMenuItem
+          compact
+          onPress={close}
+          icon={
+            <View className="h-7 w-7 items-center justify-center">
+              <X size={16} className="text-muted-foreground" />
+            </View>
+          }
+          label="Close"
+        />
       </View>
     ) : null}
     </>

@@ -12,8 +12,8 @@
 // Web twin: apps/web/src/app/costs/costs-overview.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List, type LucideIcon } from 'lucide-react-native';
-import { AddButton, ArriveView, BottomSheet, CardBox, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
+import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List } from 'lucide-react-native';
+import { AddButton, ArriveView, BottomSheet, CardBox, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
 
 // Pop: the month bar is the thick one (the mock's Costs bar).
 const POP_COST_BAR = { height: 20 } as const;
@@ -413,27 +413,27 @@ export function CostsOverview(props: CostsOverviewProps) {
           {canArchive && !month.income ? (
             <>
               <Text className={cn(LABEL, 'px-1 pt-1')}>{name}</Text>
-              <View className="rounded-2xl bg-muted/40">
-                <MenuRow Icon={Wallet} label="Add income" hint="Pay or other money in. It never counts as a cost." onPress={() => { setMoreOpen(false); onAdd('income'); }} />
-              </View>
+              <ListGroup bordered={false} className="overflow-hidden rounded-2xl bg-muted/40">
+                <SheetLinkRow Icon={Wallet} label="Add income" hint="Pay or other money in. It never counts as a cost." onPress={() => { setMoreOpen(false); onAdd('income'); }} />
+              </ListGroup>
             </>
           ) : null}
           <Text className={cn(LABEL, 'px-1', canArchive && !month.income ? 'pt-3' : 'pt-1')}>Look closer</Text>
-          <View className="rounded-2xl bg-muted/40">
-            {onOpenPayments ? <MenuRow Icon={List} label="All payments" hint="Every payment as a list, to search and move." onPress={() => { setMoreOpen(false); onOpenPayments(); }} /> : null}
+          <ListGroup bordered={false} className="overflow-hidden rounded-2xl bg-muted/40">
+            {onOpenPayments ? <SheetLinkRow Icon={List} label="All payments" hint="Every payment as a list, to search and move." onPress={() => { setMoreOpen(false); onOpenPayments(); }} /> : null}
             {props.canSummarise ? (
-              <MenuRow Icon={Sparkles} label={`Summarise ${name}`} divided={!!onOpenPayments} onPress={() => { setMoreOpen(false); ask(costsSummaryAsk(name)); }} />
+              <SheetLinkRow Icon={Sparkles} label={`Summarise ${name}`} onPress={() => { setMoreOpen(false); ask(costsSummaryAsk(name)); }} />
             ) : null}
             {helper ? (
-              <MenuRow Icon={MessageSquare} label={helper.label} value={helper.detail ?? undefined} divided={!!onOpenPayments || !!props.canSummarise} onPress={() => { setMoreOpen(false); helper.open(); }} />
+              <SheetLinkRow Icon={MessageSquare} label={helper.label} value={helper.detail ?? undefined} onPress={() => { setMoreOpen(false); helper.open(); }} />
             ) : null}
-            <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise || !!helper} onPress={() => { setMoreOpen(false); ask(`Help me make sense of my costs in ${name}.`); }} />
-            <MenuRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." divided onPress={() => { setMoreOpen(false); setPanelsOpen(true); }} />
-          </View>
+            <SheetLinkRow Icon={MessageSquare} label="Ask the assistant" onPress={() => { setMoreOpen(false); ask(`Help me make sense of my costs in ${name}.`); }} />
+            <SheetLinkRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." onPress={() => { setMoreOpen(false); setPanelsOpen(true); }} />
+          </ListGroup>
           {onOpenSettings ? (
-            <View className="mt-3 rounded-2xl bg-muted/40">
-              <MenuRow Icon={Settings} label={onOpenSettings.label} onPress={() => { setMoreOpen(false); onOpenSettings.open(); }} />
-            </View>
+            <ListGroup bordered={false} className="mt-3 overflow-hidden rounded-2xl bg-muted/40">
+              <SheetLinkRow Icon={Settings} label={onOpenSettings.label} onPress={() => { setMoreOpen(false); onOpenSettings.open(); }} />
+            </ListGroup>
           ) : null}
         </View>
       </BottomSheet>
@@ -935,21 +935,5 @@ function ShopSheet({
         onShopMoved={refresh}
       />
     </>
-  );
-}
-
-/** What "Summarise <month>" asks the assistant. */
-function MenuRow({ Icon, label, hint, value, divided, onPress }: { Icon: LucideIcon; label: string; hint?: string; value?: string; divided?: boolean; onPress: () => void }) {
-  const rowRule = usePopRowRule();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} className={cn('min-h-12 flex-row items-center gap-3 px-3 py-2', divided && 'border-t border-border/60')} style={divided ? rowRule : undefined}>
-      <Icon size={16} className="text-muted-foreground" />
-      <View className="min-w-0 flex-1">
-        <Text className="text-body text-foreground">{label}</Text>
-        {hint ? <Text className="text-caption text-muted-foreground">{hint}</Text> : null}
-      </View>
-      {value ? <Text className="text-sm text-muted-foreground" style={TABULAR}>{value}</Text> : null}
-      <ChevronRight size={14} className="text-muted-foreground" />
-    </Pressable>
   );
 }
