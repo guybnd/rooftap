@@ -12,6 +12,10 @@ export type Action =
   | { fill: string; value: string }
   | { wait: number }
   | { scroll: number }
+  /** Scroll until the element sits `top` px below the top of the screen, so the shot frames it in every look. */
+  | { scrollTo: string; top: number }
+  /** Click `click` until `until` is on top (a deck or pager), at most 8 times. */
+  | { click: string; until: string }
   /** A finger drag on an element: selector, dx, dy, and whether the finger stays down for the shot. */
   | { drag: [string, number, number, boolean?] };
 
@@ -231,7 +235,7 @@ export const SCENES: Scene[] = [
   { id: "recipe-lasagne-steps", path: "/recipes/r-lasagne", params: { id: "r-lasagne" }, page: RecipeDetail, actions: [{ click: "text=/^Steps/ >> visible=true" }, { wait: 400 }, { scroll: 300 }, { wait: 300 }], marks: { bake: "text=/· 40 min/ >> visible=true" } },
 
   // 6. Costs.
-  { id: "costs", path: "/costs", page: Costs, marks: { spent: ["text=/of \\$4,200/", 1], status: ["text=Under goal so far.", 1], chart: ["text=/^Jan$/", 2], worth: ["text=Worth a look >> visible=true", 1], categories: "text=/paid · to come/i" } },
+  { id: "costs", path: "/costs", page: Costs, marks: { spent: ["text=/of \\$4,200/", 1], status: ["text=Under goal so far.", 1], chart: ["text=/^Jan$/", 2], worth: "text=Groceries running ahead >> visible=true", categories: "text=/paid · to come/i" } },
   { id: "costs-groceries", path: "/costs", page: Costs, actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^\\d+ costs$/ >> visible=true" }, { wait: 600 }], marks: { trip: "text=/^\\$64$/ >> visible=true" } },
   { id: "costs-groceries-before", path: "/costs", page: Costs, prepare: () => seed({ cost_items: costItems.filter((c) => c.id !== "c-trip-0") }), actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^\\d+ costs$/ >> visible=true" }, { wait: 600 }] },
 
@@ -243,11 +247,11 @@ export const SCENES: Scene[] = [
   { id: "checklist-hosting", path: "/checklists/cl-hosting", params: { id: "cl-hosting" }, page: ChecklistDetail, marks: { date: "text=Date on dashboard", wine: "text=Wine >> visible=true", logCosts: "text=Log checked items in Costs" } },
 
   // Tasks, for the assistant's to-do.
-  { id: "tasks", path: "/tasks", page: Tasks, marks: { warranty: "text=Renew Dishwasher warranty >> visible=true", gym: "text=Gym membership contract ends >> visible=true", hosting: "text=Hosting Saturday >> visible=true", sensor: "text=Replace hallway sensor battery >> visible=true", insurance: "text=Home insurance contract ends >> visible=true" } },
+  { id: "tasks", path: "/tasks", page: Tasks, actions: [{ scrollTo: "text=Renew Dishwasher warranty >> visible=true", top: 300 }, { wait: 400 }], marks: { warranty: "text=Renew Dishwasher warranty >> visible=true", gym: "text=Gym membership contract ends >> visible=true", hosting: "text=Hosting Saturday >> visible=true", sensor: "text=Replace hallway sensor battery >> visible=true", insurance: "text=Home insurance contract ends >> visible=true" } },
   // Tasks scrolled to the gym contract's renewal task, which sits under the fold.
   // Later this week: scrolled up, so the tab bar never covers the rows the stories point at.
   { id: "tasks-week", path: "/tasks", page: Tasks, actions: [{ scroll: 340 }, { wait: 400 }], marks: { warranty: "text=Renew Dishwasher warranty >> visible=true", hosting: "text=Hosting Saturday >> visible=true", sensor: "text=Replace hallway sensor battery >> visible=true" } },
-  { id: "tasks-gym", path: "/tasks", page: Tasks, actions: [{ scroll: 360 }, { wait: 400 }], marks: { gym: "text=Gym membership contract ends >> visible=true" } },
+  { id: "tasks-gym", path: "/tasks", page: Tasks, actions: [{ scrollTo: "text=Gym membership contract ends >> visible=true", top: 420 }, { wait: 400 }], marks: { gym: "text=Gym membership contract ends >> visible=true" } },
   // Tasks before the other rooms added theirs: only the chores people wrote.
   {
     id: "tasks-plain",
@@ -341,7 +345,7 @@ export const SCENES: Scene[] = [
     id: "rewards",
     path: "/rewards",
     page: Rewards,
-    marks: { search: "[placeholder='Which store are you at?']", chips: ["button:has-text('Ampol')", 1], flybuys: "button:has-text('Flybuys')", costco: "button:has-text('Costco') >> nth=1" },
+    marks: { search: "[placeholder='Which store are you at?']", everyday: "button:has-text('Everyday Rewards')", chips: ["button:has-text('Ampol')", 1], costco: "button:has-text('Costco') >> nth=1" },
   },
   {
     id: "rewards-store",
@@ -370,7 +374,7 @@ export const SCENES: Scene[] = [
     id: "assistant",
     path: "/assistant",
     page: Assistant,
-    marks: { pending: "text=/waits? on your OK/", ask: "textarea", household: '[class*="list-item"]:has-text("Household")', chats: '[class*="list-item"]:has-text("Hosting Saturday")', quick: '[class*="list-item"]:has-text("Dinner tonight")', house: '[class*="list-item"]:has-text("The house tonight")' },
+    marks: { pending: "text=/waits? on your OK/", ask: "textarea", household: '[class*="list-item"]:has-text("Household")', chats: '[class*="list-item"]:has-text("Hosting Saturday")', house: '[class*="list-item"]:has-text("The house tonight")' },
   },
   {
     id: "assistant-household",
@@ -429,14 +433,15 @@ export const SCENES: Scene[] = [
     path: "/settings/assistant",
     params: { key: "assistant" },
     page: Settings,
-    marks: { trust: ["text=What it may do", 3], models: ["text=Models", 3] },
+    marks: { trust: "text=Tasks & Reminders >> visible=true" },
   },
   {
     id: "assistant-spending",
     path: "/settings/assistant",
     params: { key: "assistant" },
     page: Settings,
-    actions: [{ scroll: 900 }, { wait: 400 }],
+    actions: [{ scrollTo: "text=Models >> visible=true", top: 420 }, { wait: 400 }],
+    marks: { models: ["text=Models >> visible=true", 3] },
   },
 
   // README journeys: frames the landing stories do not use.
@@ -448,12 +453,12 @@ export const SCENES: Scene[] = [
     actions: [...toSaturday, { click: "text=Agenda" }, { wait: 400 }, { click: "text=Jazz at the Lighthouse >> visible=true" }, { wait: 600 }, { scroll: 2000 }, { wait: 600 }],
     marks: { ticket: "text=Jazz at the Lighthouse ticket", budget: ["text=Kept in the Budget as Going out.", 1] },
   },
-  { id: "readme-documents-tickets", path: "/documents", page: Documents, prepare: withTicket },
-  { id: "readme-assistant-week", path: "/assistant/conv-week", params: { id: "conv-week" }, page: AssistantThread, actions: [{ scroll: 2000 }, { wait: 400 }] },
+  { id: "readme-documents-tickets", path: "/documents", page: Documents, prepare: withTicket, marks: { eventTickets: "text=Event tickets >> visible=true" } },
+  { id: "readme-assistant-week", path: "/assistant/conv-week", params: { id: "conv-week" }, page: AssistantThread, actions: [{ scroll: 2000 }, { wait: 400 }], marks: { addCard: ["text=Add a recipe's ingredients to Groceries >> visible=true", 3] } },
   { id: "readme-homesearch", path: "/homesearch", page: HomeSearch },
   { id: "readme-setup", path: "/setup", page: Setup },
-  { id: "readme-documents-lease", path: "/documents", page: Documents, actions: [{ click: "text=Leases >> visible=true" }, { wait: 400 }] },
-  { id: "readme-tasks-lease", path: "/tasks", page: Tasks, actions: [{ scroll: 800 }, { wait: 400 }] },
+  { id: "readme-documents-lease", path: "/documents", page: Documents, actions: [{ click: "text=Leases >> visible=true" }, { wait: 400 }], marks: { leaseCard: ["text=Lease agreement >> visible=true", 4] } },
+  { id: "readme-tasks-lease", path: "/tasks", page: Tasks, actions: [{ scroll: 800 }, { wait: 400 }], marks: { leaseTodo: "text=Renew the lease or give notice >> visible=true" } },
   { id: "readme-documents-vacuum", path: "/documents", page: Documents, prepare: () => seed({ documents: [...documents, vacuumWarranty] }), actions: [{ click: "text=Warranties >> visible=true" }, { wait: 400 }] },
 
   // The landing page's module map: one frame for each link the stories do not show.
@@ -466,7 +471,7 @@ export const SCENES: Scene[] = [
       HOUSEHOLD.userSettings.costs_hide_section_suggestions = false;
       seed({ cost_items: costItems.filter((c) => c.id !== "c-rent") });
     },
-    actions: [{ scroll: 640 }, { wait: 400 }],
+    actions: [{ scrollTo: "text=/chosen home/ >> visible=true", top: 300 }, { wait: 400 }],
     marks: { rent: "text=/chosen home/", setup: "text=/estimated$/" },
   },
   // Sunday's agenda: two viewings and a birthday from Google Calendar.
@@ -477,13 +482,15 @@ export const SCENES: Scene[] = [
   { id: "map-setup-doc", path: "/setup", page: Setup, prepare: withMapDocuments, actions: [{ wait: 400 }], marks: { doc: "text=/^Doc$/ >> visible=true" } },
 
   // Occasions: the next birthday's gift ideas, the list, a wishlist; a surprise kept from Noa.
-  { id: "occasions", path: "/occasions", page: Occasions, marks: { budget: "text=/of \\$250/", lunch: "text=Lunch at Rosa's", mum: "text=/^Mum's birthday$/", noa: "text=/^Noa's birthday$/", wishlist: "text=Le Creuset casserole, 26 cm" } },
-  { id: "occasions-noa", path: "/occasions", page: Occasions, actions: [{ click: "text=/^Noa's birthday$/" }, { wait: 600 }], marks: { kept: "text=/Kept from Noa/", watching: "text=Noise-cancelling headphones" } },
+  { id: "occasions", path: "/occasions", page: Occasions, marks: { budget: "text=/of \\$250/", lunch: "text=Lunch at Rosa's" } },
+  // The occasions list and a wishlist, under the people cards.
+  { id: "occasions-list", path: "/occasions", page: Occasions, actions: [{ scrollTo: "text=/^Mum's birthday$/ >> visible=true", top: 200 }, { wait: 400 }], marks: { mum: "text=/^Mum's birthday$/ >> visible=true", noa: "text=/^Noa's birthday$/ >> visible=true", wishlist: "text=Le Creuset casserole, 26 cm >> visible=true" } },
+  { id: "occasions-noa", path: "/occasions", page: Occasions, actions: [{ click: "text=/^Noa's birthday$/" }, { wait: 600 }], marks: { kept: "text=/kept from Noa$/ >> visible=true", watching: ["text=Noise-cancelling headphones >> nth=-1", 3] } },
   // Recipes: this week's dinners, and cook mode on the lasagne's bake step.
-  { id: "recipes-week", path: "/recipes", page: Recipes, actions: [{ click: "text=This week >> visible=true" }, { wait: 500 }], marks: { count: "text=dinners planned", draft: "text=Draft my week", curry: "text=Green curry", sat: "text=Lasagne + Banana bread", hint: "text=/Dinner at Sam/" } },
+  { id: "recipes-week", path: "/recipes", page: Recipes, actions: [{ click: "text=This week >> visible=true" }, { wait: 500 }, { scrollTo: "text=/Dinner at Sam/ >> visible=true", top: 700 }, { wait: 400 }], marks: { count: "text=dinners planned", draft: "text=Draft my week", curry: "text=Green curry", sat: "text=Lasagne + Banana bread", hint: "text=/Dinner at Sam/" } },
   { id: "cook-lasagne", path: "/recipes/cook/r-lasagne", params: { id: "r-lasagne" }, page: Cook, prepare: () => seed({ cook_sessions: cookSessions }), marks: { step: "text=/Top with the rest/", progress: "text=Step 4 of 5", timer: ["text=/27:00/", 1] } },
   // Around the house: the bin night card on Home, whose turn, Home Assistant as a source, and home care.
-  { id: "home-bins", prepare: withBins, path: "/home", page: Home, marks: { bins: "text=Bins out tonight >> nth=0", tonight: "text=/Tonight: Steak/" } },
+  { id: "home-bins", prepare: withBins, path: "/home", page: Home, actions: [{ click: "button[aria-label='Next item']", until: "text=Bins out tonight" }, { wait: 600 }], marks: { bins: "text=Bins out tonight >> nth=0", tonight: "text=/Tonight: Steak/" } },
   { id: "bins", prepare: withBins, path: "/bins", page: Bins, marks: { next: "text=Next two weeks", turn: "text=/^Tonight$/" } },
   { id: "bins-setup", prepare: withBins, path: "/bins", page: Bins, actions: [{ click: "button[aria-label=\"Edit days\"]" }, { wait: 500 }, { click: "text=Home Assistant >> visible=true" }, { wait: 400 }], marks: { ha: "text=Read from Waste Collection Schedule", council: "text=Council calendar" } },
   { id: "setup-care", path: "/setup", page: Setup, actions: [{ click: "text=Care >> visible=true" }, { wait: 500 }, { scroll: 150 }, { wait: 400 }], marks: { smoke: "text=Test smoke alarms", aircon: "text=Clean aircon filters", suggestions: "text=Suggestions" } },
@@ -498,7 +505,7 @@ export const SCENES: Scene[] = [
   },
   // The module map's frames for the new modules.
   { id: "map-calendar-bins", path: "/calendar", page: Calendar, prepare: withBins, actions: [{ click: `text=/^${tuesday.getDate()}$/ >> visible=true` }, { wait: 300 }, { click: "text=Agenda" }, { wait: 500 }], marks: { bins: "text=/Rubbish/ >> visible=true" } },
-  { id: "map-calendar-occasion", path: "/calendar", page: Calendar, actions: [{ tap: [360, 178] }, { wait: 400 }, { click: `text=/^${mumsDay.getDate()}$/` }, { wait: 300 }, { click: "text=Agenda" }, { wait: 500 }], marks: { birthday: "text=Mum's birthday >> visible=true" } },
+  { id: "map-calendar-occasion", path: "/calendar", page: Calendar, actions: [{ tap: [360, 178] }, { wait: 400 }, { click: `text=/^${mumsDay.getDate()}$/` }, { wait: 300 }, { click: "text=Agenda" }, { wait: 500 }], marks: { birthday: ["text=Mum's birthday >> visible=true", 1] } },
   { id: "map-costs-jazz", path: "/costs", page: Costs, actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^Going out$/ >> visible=true" }, { wait: 600 }], marks: { jazz: "text=Jazz at the Lighthouse >> visible=true" } },
   { id: "map-costs-gift", path: "/costs", page: Costs, prepare: () => seed({ cost_items: [...costItems, giftCost] }), actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^Purchase/ >> visible=true" }, { wait: 600 }], marks: { gift: "text=/^Gift$/ >> visible=true" } },
 ];

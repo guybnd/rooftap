@@ -302,7 +302,7 @@ export const MAP_LINKS: readonly MapLink[] = [
     b: "occasions",
     features: ["calendar.occasions"],
     text: "Birthdays and other occasions show on the calendar as all-day rows.",
-    shots: [{ scene: "map-calendar-occasion", mark: "birthday@row" }],
+    shots: [{ scene: "map-calendar-occasion", mark: "birthday" }],
   },
   {
     a: "occasions",

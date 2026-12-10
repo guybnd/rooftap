@@ -476,7 +476,7 @@ export const REWARDS_STORY: Story = {
     {
       title: "Which card works here",
       features: [
-        point("Your cards.", "Loyalty cards and memberships as card faces, each with its store count. A card is shared or just yours.", at("a", m("rewards", "flybuys"))),
+        point("Your cards.", "Loyalty cards and memberships as card faces, each with its store count. A card is shared or just yours.", at("a", m("rewards", "everyday"))),
         play("Store lookup.", "Type the store you are at. The cards that work there come first, best perk first.", [
           { at: 200, highlight: at("a", m("rewards", "search")) },
           { at: 1200, show: { a: "rewards-store" } },
@@ -530,7 +530,7 @@ export const ASSISTANT_STORY: Story = {
     {
       title: "Ask it in the app",
       features: [
-        point("Quick asks.", "Ask from the top of the Assistant tile. A quick ask takes follow-ups for 30 minutes, then closes.", at("a", m("assistant", "quick"))),
+        point("Quick asks.", "Ask from the top of the Assistant tile. A quick ask takes follow-ups for 30 minutes, then closes.", at("a", m("assistant", "ask"))),
         play("Named chats.", "Keep a conversation under a name. Pin it to keep it on top. This one added the lasagne's missing ingredients, wine on a checklist and a task for Noa.", [
           { at: 200, highlight: at("a", m("assistant", "chats")) },
           { at: 1200, tap: m("assistant", "chats") },
@@ -590,8 +590,8 @@ export const ASSISTANT_STORY: Story = {
     {
       title: "Trust, models and spending",
       features: [
-        point("Trust per tile.", "Read only looks things up. Ask first proposes each change. Act makes the change. A delete always asks.", at("a", m("assistant-settings", "trust"))),
-        point("Any model.", "Gemini, OpenAI, Anthropic, OpenRouter, or a local model in Ollama or LM Studio. Quick asks can use a cheaper model.", at("a", m("assistant-settings", "models"))),
+        point("Trust per tile.", "Read only looks things up. Ask first proposes each change. Act makes the change. A delete always asks.", at("a", m("assistant-settings", "trust"), true)),
+        point("Any model.", "Gemini, OpenAI, Anthropic, OpenRouter, or a local model in Ollama or LM Studio. Quick asks can use a cheaper model.", at("b", m("assistant-spending", "models"))),
         play("Spending.", "A monthly budget for the household and a limit per person. At the limit: warn, switch to the cheaper model, or stop.", [{ at: 300, pop: "b" }]),
         fact("Usage.", "Spend by person, by feature and by model. A local model counts as free."),
       ],
@@ -633,10 +633,10 @@ export const COSTS_STORY: Story = {
     {
       title: "The month against your goal",
       features: [
-        point("Spent and goal.", "$3,056 of a $4,200 goal this month.", at("a", m("costs", "spent"))),
+        point("Spent and goal.", "$2,865 of a $4,200 goal this month.", at("a", m("costs", "spent"))),
         point("On track.", "Under goal so far, and where the month ends with what is still to come.", at("a", m("costs", "status"))),
         point("The year in one chart.", "A bar per month, in the colours of the categories.", at("a", m("costs", "chart"))),
-        point("Worth a look.", "A category that runs ahead of usual, and plans that end soon, so you can look for a better deal.", at("a", m("costs", "worth"))),
+        point("Worth a look.", "A category that runs ahead of usual, and plans that end soon, so you can look for a better deal.", at("a", m("costs", "worth"), true)),
         fact("Paid and to come.", "Each category shows what is paid and what is still to come this month."),
         fact("From other tiles.", "Grocery trips, event tickets, checklist purchases, gifts and contracts in Documents write their own cost lines."),
       ],
@@ -740,21 +740,22 @@ export const OCCASIONS_STORY: Story = {
       title: "Birthdays and gifts",
       features: [
         play("Every occasion.", "Birthdays, anniversaries and holidays, each with a date, a person and a countdown. They repeat every year.", [
-          { at: 200, highlight: at("a", m("occasions", "mum"), true) },
-          { at: 1600, highlight: at("a", m("occasions", "noa"), true) },
+          { at: 200, highlight: at("b", m("occasions-list", "mum"), true) },
+          { at: 1600, highlight: at("b", m("occasions-list", "noa"), true) },
           { at: 3000, highlight: null },
         ]),
         point("Gift ideas and a budget.", "$180 of $250 for Mum. Each idea is an idea, watching, bought or booked.", at("a", m("occasions", "budget"))),
-        point("Wishlists.", "Each person keeps a wishlist that the household can read. The others take an item from it as a gift idea.", at("a", m("occasions", "wishlist"), true)),
+        point("Wishlists.", "Each person keeps a wishlist that the household can read. The others take an item from it as a gift idea.", at("b", m("occasions-list", "wishlist"), true)),
         fact("On the calendar.", "Birthdays show in Calendar as all-day rows."),
       ],
       a: "occasions",
+      b: "occasions-list",
     },
     {
       title: "Keep it a surprise",
       features: [
-        point("Kept from Noa.", "Noa does not see the plan, its gift ideas or their price watches. The database hides the rows from Noa's account.", at("a", [18, 362, 354, 70])),
-        point("Watch the price.", "A gift idea can go on the Shopper watchlist, kept from the same people.", at("a", [18, 68, 354, 66])),
+        point("Kept from Noa.", "Noa does not see the plan, its gift ideas or their price watches. The database hides the rows from Noa's account.", at("a", m("occasions-noa", "kept"), true)),
+        point("Watch the price.", "A gift idea can go on the Shopper watchlist, kept from the same people.", at("a", m("occasions-noa", "watching"), true)),
         fact("In the budget.", "A bought gift writes a Budget line named Gift until the day has passed."),
         fact("With the Assistant.", "Ask the Assistant to add gift ideas. In the household thread it does not mention a surprise."),
       ],
@@ -924,9 +925,8 @@ export const CHAIN_STORIES: readonly Story[] = [
       {
         title: "Keep it a surprise",
         features: [
-          // Hand rects: the shot scrolls past Noa's plan, so its measured marks sit off screen.
-          point("Kept from Noa.", "Noa does not see the plan, its gift ideas or their price watches.", at("a", [18, 362, 354, 70])),
-          point("Watch the price.", "A gift idea can go on the Shopper watchlist, kept from the same people.", at("a", [18, 68, 354, 66])),
+          point("Kept from Noa.", "Noa does not see the plan, its gift ideas or their price watches.", at("a", m("occasions-noa", "kept"), true)),
+          point("Watch the price.", "A gift idea can go on the Shopper watchlist, kept from the same people.", at("a", m("occasions-noa", "watching"), true)),
           fact("In the budget.", "A bought gift is a Budget line named Gift until the day has passed."),
         ],
         a: "occasions-noa",
@@ -945,7 +945,7 @@ export const CHAIN_STORIES: readonly Story[] = [
         features: [
           fact("Snap or share it.", "A ticket photo or PDF fills in the event: title, time, place and price."),
           point("In the budget.", "The price goes to Costs as Going out.", at("a", m("readme-event-ticket", "budget"))),
-          point("Kept with the event.", "The ticket sits in Documents and opens from the event.", at("b", [18, 380, 354, 70])),
+          point("Kept with the event.", "The ticket sits in Documents and opens from the event.", at("b", m("readme-documents-tickets", "eventTickets"), true)),
           fact("Leave on time.", "A push says when to leave, from the travel time."),
         ],
         a: "readme-event-ticket",
@@ -963,8 +963,8 @@ export const CHAIN_STORIES: readonly Story[] = [
       {
         title: "Give notice on time",
         features: [
-          point("Add the lease once.", "The lease goes in Documents. Its end date and notice period go in the home profile.", at("a", [18, 390, 354, 125])),
-          point("A to-do in time.", "Tasks gets \"Renew the lease or give notice\" before the notice date.", at("b", [18, 655, 354, 90])),
+          point("Add the lease once.", "The lease goes in Documents. Its end date and notice period go in the home profile.", at("a", m("readme-documents-lease", "leaseCard"))),
+          point("A to-do in time.", "Tasks gets \"Renew the lease or give notice\" before the notice date.", at("b", m("readme-tasks-lease", "leaseTodo"), true)),
           fact("The dates on the to-do.", "It says when the lease ends and how many days of notice you give."),
         ],
         a: "readme-documents-lease",
@@ -1002,7 +1002,7 @@ export const CHAIN_STORIES: readonly Story[] = [
         features: [
           point("Draft my week.", "The Assistant fills the empty nights from your recipes and what is in the house.", at("a", m("recipes-week", "draft"))),
           fact("Busy nights.", "A dinner out on the calendar shows on its night."),
-          point("One tap.", "Say yes, and the missing ingredients go on the list.", at("b", [18, 312, 354, 84])),
+          point("One tap.", "Say yes, and the missing ingredients go on the list.", at("b", m("readme-assistant-week", "addCard"), true)),
         ],
         a: "recipes-week",
         b: "readme-assistant-week",

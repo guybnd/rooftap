@@ -80,7 +80,21 @@ async function toWebp(png) {
 }
 
 async function act(page, action) {
-  if ("click" in action) await page.locator(action.click).first().click({ timeout: 5000 });
+  if ("until" in action) {
+    // Page a deck or pager until the element is on top: on the screen and not
+    // under another card (a stacked deck keeps its back cards in place).
+    const onScreen = () =>
+      page.locator(action.until).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + Math.min(r.width / 2, 20), r.y + r.height / 2);
+        return !!hit && (el === hit || el.contains(hit) || hit.contains(el));
+      }).catch(() => false);
+    for (let i = 0; i < 8 && !(await onScreen()); i++) {
+      await page.locator(action.click).first().click({ timeout: 5000 });
+      await page.waitForTimeout(500);
+    }
+    if (!(await onScreen())) throw new Error(`click until: ${action.until} never came on screen`);
+  } else if ("click" in action) await page.locator(action.click).first().click({ timeout: 5000 });
   else if ("tap" in action) await page.mouse.click(action.tap[0], action.tap[1]);
   else if ("drag" in action) {
     // A finger drag on an element: [selector, dx, dy, hold]. With hold, the
@@ -104,6 +118,11 @@ async function act(page, action) {
         if (el && el.scrollHeight > el.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollBy(0, n);
       }
     }, action.scroll);
+  else if ("scrollTo" in action) {
+    const box = await page.locator(action.scrollTo).first().boundingBox();
+    if (!box) throw new Error(`scrollTo: ${action.scrollTo} not found`);
+    await act(page, { scroll: Math.round(box.y - action.top) });
+  }
   else if ("wait" in action) await page.waitForTimeout(action.wait);
 }
 
@@ -156,6 +175,19 @@ function inkBox(el) {
   const painted = isFilled(cs) || cs.boxShadow !== "none" || ["INPUT", "TEXTAREA", "BUTTON", "IMG", "svg"].includes(el.tagName);
   const box = el.getBoundingClientRect();
   let [l, t, r, b] = painted ? [box.left, box.top, box.right, box.bottom] : [Infinity, Infinity, -Infinity, -Infinity];
+  // A part inside a clipping box (a swipe tray parked off the row's edge, say)
+  // paints only where that box lets it.
+  const clip = (node, q) => {
+    let [ql, qt, qr, qb] = [q.left, q.top, q.right, q.bottom];
+    for (let a = node.parentElement; a && a !== el.parentElement; a = a.parentElement) {
+      const ac = getComputedStyle(a);
+      if (ac.overflowX === "visible" && ac.overflowY === "visible") continue;
+      const c = a.getBoundingClientRect();
+      if (ac.overflowX !== "visible") [ql, qr] = [Math.max(ql, c.left), Math.min(qr, c.right)];
+      if (ac.overflowY !== "visible") [qt, qb] = [Math.max(qt, c.top), Math.min(qb, c.bottom)];
+    }
+    return new DOMRect(ql, qt, qr - ql, qb - qt);
+  };
   const add = (q) => {
     if (q.width < 1 || q.height < 1) return;
     l = Math.min(l, q.left);
@@ -163,10 +195,10 @@ function inkBox(el) {
     r = Math.max(r, q.right);
     b = Math.max(b, q.bottom);
   };
-  for (const [, q] of inkParts(el)) add(q);
-  for (const part of el.querySelectorAll("input, textarea, button, [role=progressbar], [role=meter]")) if (part.checkVisibility?.()) add(part.getBoundingClientRect());
+  for (const [node, q] of inkParts(el)) add(clip(node, q));
+  for (const part of el.querySelectorAll("input, textarea, button, [role=progressbar], [role=meter]")) if (part.checkVisibility?.()) add(clip(part, part.getBoundingClientRect()));
   // Filled or bordered children (chips, meters, cards) paint their whole box.
-  for (const child of el.querySelectorAll("*")) if (child.checkVisibility?.() && isFilled(getComputedStyle(child))) add(child.getBoundingClientRect());
+  for (const child of el.querySelectorAll("*")) if (child.checkVisibility?.() && isFilled(getComputedStyle(child))) add(clip(child, child.getBoundingClientRect()));
   if (l === Infinity) [l, t, r, b] = [box.left, box.top, box.right, box.bottom];
   return [l, t, r, b];
 }
@@ -265,16 +297,21 @@ async function main() {
   if (!wanted.length) throw new Error(`no scenes match ${only.join(", ")}`);
   const marks = existsSync(marksFile) ? JSON.parse(readFileSync(marksFile, "utf8")) : {};
 
+  const framingFailed = [];
   for (const id of wanted) {
     errors.length = 0;
     await page.goto(`http://127.0.0.1:${port}/?scene=${encodeURIComponent(id)}&theme=${eink ? "e-ink" : look.demoTheme}`, { waitUntil: "networkidle" });
     await page.waitForTimeout(400);
     const actions = await page.evaluate(() => window.__demo?.actions ?? []);
     for (const a of actions) {
+      // A scroll frames the phone shot only: the desktop shot shows the whole page.
+      if (desktop && "scrollTo" in a) continue;
       try {
         await act(page, a);
       } catch (e) {
         errors.push(`action ${JSON.stringify(a)} failed: ${String(e.message).split("\n")[0]}`);
+        // A framing action that misses leaves a wrong shot with wrong marks: fail the run.
+        if ("scrollTo" in a || "until" in a) framingFailed.push(id);
         break;
       }
     }
@@ -313,6 +350,10 @@ async function main() {
   if (!desktop) writeFileSync(marksFile, JSON.stringify(marks, null, 2) + "\n");
   await browser.close();
   server.close();
+  if (framingFailed.length) {
+    console.error(`framing action failed, shots are wrong: ${framingFailed.join(", ")}`);
+    process.exitCode = 1;
+  }
 }
 
 main().catch((e) => {
