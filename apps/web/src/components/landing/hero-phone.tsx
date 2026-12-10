@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLook } from "./site-look-context";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Maximize2 } from "lucide-react";
@@ -18,6 +19,7 @@ const HOLD_MS = 3600;
  * loads on that tap, not with the page.
  */
 export function HeroPhone({ demoHref = null }: { demoHref?: string | null }) {
+  const look = useSiteLook();
   // Phone or desktop: the same app in its phone layout or its wide layout.
   const [device, setDevice] = useState<"phone" | "desktop">("phone");
   const desk = device === "desktop";
@@ -107,7 +109,7 @@ export function HeroPhone({ demoHref = null }: { demoHref?: string | null }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={id}
-                src={desktopScreenSrc(id)}
+                src={desktopScreenSrc(id, look)}
                 alt=""
                 width={DESKTOP_W}
                 height={DESKTOP_H}
@@ -140,7 +142,7 @@ export function HeroPhone({ demoHref = null }: { demoHref?: string | null }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={id}
-              src={screenSrc(id)}
+              src={screenSrc(id, look)}
               alt=""
               width={SCREEN_W}
               height={SCREEN_H}

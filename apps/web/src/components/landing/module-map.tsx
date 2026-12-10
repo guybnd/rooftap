@@ -6,8 +6,9 @@ import { LayoutGrid } from "lucide-react";
 import { sectionIcons } from "@/lib/section-icons";
 import styles from "./landing.module.css";
 import { MAP_LABEL, MAP_LINKS, MAP_MODULES, MAP_TALL, MAP_WIDE, POS, mapSection, type MapLink, type MapModule, type MapShot } from "./module-map-data";
-import MARKS from "./screen-marks.json";
-import { ringAround, SCREEN_H, SCREEN_W, screenSrc, type MarkRect } from "./screens";
+import { marksFor } from "./screen-marks";
+import { useSiteLook } from "./site-look-context";
+import { ringAround, SCREEN_H, SCREEN_W, screenSrc } from "./screens";
 
 // The module map: every module, every link between two of them. Hover or tap
 // a line and the card beside it shows that link with its real screens. Hover
@@ -30,7 +31,6 @@ const LEAN = 0.06;
 type Pick = { link: number } | { module: MapModule };
 type Layout = "wide" | "tall";
 
-const marks = MARKS as unknown as Record<string, Record<string, MarkRect>>;
 const pct = (n: number, of: number) => `${(n / of) * 100}%`;
 
 /** Each note on the board sits a little crooked, the same way every time. */
@@ -63,14 +63,15 @@ function Chip({ id }: { id: MapModule }) {
 
 /** A demo frame cropped to the row the link writes, centred on its measured mark. */
 function Crop({ shot, hue }: { shot: MapShot; hue: string }) {
-  const r = marks[shot.scene]?.[shot.mark];
+  const look = useSiteLook();
+  const r = marksFor(look)[shot.scene]?.[shot.mark];
   const ring = r && ringAround(r);
   const top = r ? Math.round(Math.min(Math.max(r[1] + r[3] / 2 - CROP_H / 2, 0), SCREEN_H - CROP_H)) : 0;
   return (
     <div className={styles.crop} data-hue={hue} style={{ aspectRatio: `${SCREEN_W} / ${CROP_H}` }}>
       {/* A percentage margin is a share of the width, so this moves the frame up by `top` points at any size. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={screenSrc(shot.scene)} alt="" loading="lazy" decoding="async" style={{ marginTop: `-${pct(top, SCREEN_W)}` }} />
+      <img src={screenSrc(shot.scene, look)} alt="" loading="lazy" decoding="async" style={{ marginTop: `-${pct(top, SCREEN_W)}` }} />
       {ring && <span className={styles.cropRing} style={{ left: pct(ring[0], SCREEN_W), top: pct(ring[1] - top, CROP_H), width: pct(ring[2], SCREEN_W), height: pct(ring[3], CROP_H) }} aria-hidden="true" />}
     </div>
   );

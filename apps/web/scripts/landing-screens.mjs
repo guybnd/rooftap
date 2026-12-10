@@ -7,6 +7,7 @@
 //   npm run landing:screens -w apps/web -- home    one scene
 //   npm run landing:screens -w apps/web -- --desktop   the desktop shots
 //   npm run landing:screens -w apps/web -- --eink      the E-Ink wall frame shots
+//   npm run landing:screens -w apps/web -- --look graphite   the same, for a site look
 //
 // Needs Playwright with Chromium (`npx playwright install chromium`, or set
 // PLAYWRIGHT_MODULE to an installed playwright package).
@@ -15,16 +16,24 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeF
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESKTOP_SCENES, EINK_SCENES, LOOKS } from "./landing-looks.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const web = resolve(here, "..");
 const dist = join(web, "landing-static/demo/dist");
-const out = join(web, "public/landing/screens");
+
+const args = process.argv.slice(2);
+const lookAt = args.indexOf("--look");
+const lookId = lookAt >= 0 ? args[lookAt + 1] : "pop";
+const look = LOOKS[lookId];
+if (!look) throw new Error(`--look must be one of ${Object.keys(LOOKS).join(", ")}`);
+const out = join(web, "public", look.screens);
 // Where the marks (the rects of the things the stories tap) go, for the page to read.
-const marksFile = join(web, "src/components/landing/screen-marks.json");
-const eink = process.argv.includes("--eink");
-const desktop = eink || process.argv.includes("--desktop");
-const only = process.argv.slice(2).filter((a) => a !== "--desktop" && a !== "--eink");
+const marksFile = join(web, "src/components/landing", look.marksFile);
+const eink = args.includes("--eink");
+const desktop = eink || args.includes("--desktop");
+if (eink && lookId !== "pop") throw new Error("--eink shoots the E-Ink theme; it takes no --look");
+const only = args.filter((a, i) => a !== "--desktop" && a !== "--eink" && (lookAt < 0 || (i !== lookAt && i !== lookAt + 1)));
 
 // The device the screens are shot on: a 390 pt phone at 2x, or with
 // --desktop a 1440 x 900 browser window (the wide layout), written as
@@ -33,8 +42,6 @@ const only = process.argv.slice(2).filter((a) => a !== "--desktop" && a !== "--e
 // eink-<scene>.webp, also with no marks.
 const VIEWPORT = eink ? { width: 1280, height: 800 } : desktop ? { width: 1440, height: 900 } : { width: 390, height: 844 };
 const SCALE = desktop ? 1.5 : 2;
-export const DESKTOP_SCENES = ["home", "groceries-aisles", "costs", "tasks"];
-export const EINK_SCENES = ["home"];
 const PREFIX = eink ? "eink-" : desktop ? "desktop-" : "";
 
 async function loadPlaywright() {
@@ -260,7 +267,7 @@ async function main() {
 
   for (const id of wanted) {
     errors.length = 0;
-    await page.goto(`http://127.0.0.1:${port}/?scene=${encodeURIComponent(id)}${eink ? "&theme=e-ink" : ""}`, { waitUntil: "networkidle" });
+    await page.goto(`http://127.0.0.1:${port}/?scene=${encodeURIComponent(id)}&theme=${eink ? "e-ink" : look.demoTheme}`, { waitUntil: "networkidle" });
     await page.waitForTimeout(400);
     const actions = await page.evaluate(() => window.__demo?.actions ?? []);
     for (const a of actions) {
@@ -285,7 +292,9 @@ async function main() {
     for (const [name, mark] of Object.entries(wantedMarks)) {
       // A mark is a selector, or [selector, n] for the element's nth ancestor
       // (the card around a line of text, say).
-      const [sel, up = 0] = Array.isArray(mark) ? mark : [mark, 0];
+      // A scene may name a mark per look ({ pop, graphite }) where the looks draw it differently.
+      const own = mark && typeof mark === "object" && !Array.isArray(mark) ? (mark[lookId] ?? mark.pop) : mark;
+      const [sel, up = 0] = Array.isArray(own) ? own : [own, 0];
       let loc = page.locator(sel).first();
       for (let i = 0; i < up; i++) loc = loc.locator("xpath=..");
       const box = await loc.boundingBox().catch(() => null);

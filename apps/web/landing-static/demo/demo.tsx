@@ -10,12 +10,12 @@ import { AppSidebar } from "../../src/components/app-sidebar";
 import { ThemeProvider } from "../../src/components/theme-provider";
 import { installFetchShim } from "./fetch-shim";
 import { seedLiveExtras } from "./live-extras";
-import { findScene, livePage, SCENES } from "./scenes";
+import { findScene, livePage, SCENES, type Scene } from "./scenes";
 import { navigate, setDemoRoute, useDemoRoute } from "./route";
 
 declare global {
   interface Window {
-    __demo?: { scene: string; scenes: string[]; actions: unknown[]; marks: Record<string, string | [string, number]> };
+    __demo?: { scene: string; scenes: string[]; actions: unknown[]; marks: NonNullable<Scene["marks"]> };
     /** A host page that cannot set the query (a sandboxed preview) passes it here instead. */
     __demoSearch?: string;
   }

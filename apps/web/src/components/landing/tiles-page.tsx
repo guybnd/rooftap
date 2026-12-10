@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLook } from "./site-look-context";
 import { cn } from "@/lib/utils";
 import { EINK_FACTS, LAYOUT_FACTS, WEB_APP_URL } from "./content";
 import { DESKTOP_ALT, EINK_ALT, EINK_H, EINK_W, SCREEN_ALT, desktopScreenSrc, einkScreenSrc, screenSrc } from "./screens";
@@ -25,6 +26,7 @@ export function TilesPage({
   privacyHref?: string;
   selfHostHref?: string;
 }) {
+  const look = useSiteLook();
   return (
     <LandingShell
       signInHref={signInHref}
@@ -72,13 +74,13 @@ export function TilesPage({
                 </div>
                 <div className={styles.browserScreen}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={desktopScreenSrc("home")} alt={DESKTOP_ALT.home} width={1440} height={900} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
+                  <img src={desktopScreenSrc("home", look)} alt={DESKTOP_ALT.home} width={1440} height={900} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
                 </div>
               </div>
               <div className={cn(styles.phone, styles.layoutsPhone)}>
                 <div className={styles.phoneScreen}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={screenSrc("home")} alt={SCREEN_ALT.home} width={390} height={844} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
+                  <img src={screenSrc("home", look)} alt={SCREEN_ALT.home} width={390} height={844} loading="lazy" decoding="async" className={cn(styles.frame, styles.frameOn)} />
                 </div>
               </div>
             </div>

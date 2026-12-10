@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLook } from "./site-look-context";
 import { cn } from "@/lib/utils";
 import { AskPanel } from "./ask";
 import { SectionTile } from "./cards";
@@ -26,6 +27,7 @@ export function SelfHostPage({
   /** The live demo's address. Only the static site builds the demo. */
   demoHref?: string | null;
 }) {
+  const look = useSiteLook();
   return (
     <LandingShell
       signInHref={signInHref}
@@ -82,7 +84,7 @@ export function SelfHostPage({
             </div>
             <div className={styles.browserScreen}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={desktopScreenSrc("home")} alt={DESKTOP_ALT.home} width={1440} height={900} decoding="async" className={cn(styles.frame, styles.frameOn)} />
+              <img src={desktopScreenSrc("home", look)} alt={DESKTOP_ALT.home} width={1440} height={900} decoding="async" className={cn(styles.frame, styles.frameOn)} />
             </div>
           </div>
         </div>

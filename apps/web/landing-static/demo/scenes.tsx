@@ -15,6 +15,8 @@ export type Action =
   /** A finger drag on an element: selector, dx, dy, and whether the finger stays down for the shot. */
   | { drag: [string, number, number, boolean?] };
 
+type MarkSpec = string | [string, number];
+
 export interface Scene {
   id: string;
   /** The route the page believes it is on. */
@@ -25,7 +27,8 @@ export interface Scene {
   prepare?: () => void;
   actions?: Action[];
   /** Things the landing page taps or points at: name to selector, or [selector, n] for the element's nth ancestor. Their rects are measured after the actions. */
-  marks?: Record<string, string | [string, number]>;
+  /** A mark per look ({ pop, graphite }) where the site looks draw it differently. */
+  marks?: Record<string, MarkSpec | { pop: MarkSpec; graphite?: MarkSpec }>;
 }
 
 const Home = lazy(() => import("../../src/app/home/page"));
@@ -124,7 +127,7 @@ export const SCENES: Scene[] = [
     id: "home",
     path: "/home",
     page: Home,
-    marks: { count: [".sr-only:text(\"to do today\")", 5], weather: ["text=/^Rain at/ >> visible=true", 1], now: ["text=Slide to finish >> visible=true", 4], upcoming: ["text=Upcoming", 3], roof: ROOF },
+    marks: { count: { pop: [".sr-only:text(\"to do today\")", 5], graphite: ["text=to do today >> visible=true", 4] }, weather: ["text=/^Rain at/ >> visible=true", 1], now: ["text=Slide to finish >> visible=true", 4], upcoming: ["text=Upcoming", 3], roof: ROOF },
   },
   // Capture: the + opens one sheet for every module; what's typed searches them all.
   {

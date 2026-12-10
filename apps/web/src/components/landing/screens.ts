@@ -2,6 +2,9 @@
 // real page, rendered with a demo household by landing-static/demo and shot
 // by scripts/landing-screens.mjs (`npm run landing:screens -w apps/web`).
 // Change a page, re-run the script, and the landing page shows the change.
+// Each site look has its own set (site-look.ts); `--look graphite` shoots the Graphite one.
+
+import { SITE_LOOK_DATA, type SiteLook } from "./site-look";
 
 export const SCREEN_IDS = [
   "home",
@@ -159,7 +162,7 @@ export const SCREEN_ALT: Record<ScreenId, string> = {
 };
 
 /** The frame's address. Relative, so the same markup works at / and on GitHub Pages. */
-export const screenSrc = (id: ScreenId) => `landing/screens/${id}.webp`;
+export const screenSrc = (id: ScreenId, look: SiteLook) => `${SITE_LOOK_DATA[look].screens}/${id}.webp`;
 
 /** The frames were shot on a 390 by 844 point phone at 2x. */
 export const SCREEN_W = 390;
@@ -199,7 +202,7 @@ export const DESKTOP_ALT: Record<DesktopScreenId, string> = {
   costs: "Costs on a wide screen: the year chart and the month on the left, the costs by category on the right",
   tasks: "Tasks on a wide screen: this week and later in two columns",
 };
-export const desktopScreenSrc = (id: DesktopScreenId) => `landing/screens/desktop-${id}.webp`;
+export const desktopScreenSrc = (id: DesktopScreenId, look: SiteLook) => `${SITE_LOOK_DATA[look].screens}/desktop-${id}.webp`;
 
 // The E-Ink wall frame, shot at 1280 x 800 in the E-Ink theme (`npm run landing:screens -w apps/web -- --eink`).
 export const EINK_W = 1280;

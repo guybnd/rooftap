@@ -5,11 +5,12 @@ import { sectionHue } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { SectionTile } from "./cards";
 import styles from "./landing.module.css";
-import MARKS from "./screen-marks.json";
 import { ringAround, SCREEN_ALT, SCREEN_H, SCREEN_W, screenSrc, type MarkRect, type ScreenId } from "./screens";
 import { clamp, cssColorToHex, lerp, type Pointer } from "./scenes/shared";
 import type { Rect as PxRect, StreamsScene } from "./scenes/streams";
 import { linePath } from "./line-path";
+import { marksFor, type ScreenMarks } from "./screen-marks";
+import { useSiteLook } from "./site-look-context";
 
 // A story is a few steps. Each step puts one or two phones on the stage,
 // each showing a real app screen (or a drawn screen, for the chat), and a
@@ -89,10 +90,9 @@ export interface Story {
 /** The id of a story's anchor on the page, for links to it. */
 export const storyAnchor = (story: Story) => `story-${story.id}`;
 
-const marks = MARKS as unknown as Record<string, Record<string, MarkRect>>;
 
 /** The measured mark a target names, with its room for a ring; a hand-written rect has none. */
-function markOf(target: Target, row = false): MarkRect {
+function markOf(marks: ScreenMarks, target: Target, row = false): MarkRect {
   if (Array.isArray(target)) return target as Rect;
   const m = target as Mark;
   const r = marks[m.scene]?.[m.mark];
@@ -102,9 +102,9 @@ function markOf(target: Target, row = false): MarkRect {
   if (row) return marks[m.scene]?.[`${m.mark}@row`] ?? [12, r[1] - 14, SCREEN_W - 24, r[3] + 28];
   return r;
 }
-const rectOf = (target: Target, row = false): Rect => markOf(target, row).slice(0, 4) as unknown as Rect;
+const rectOf = (marks: ScreenMarks, target: Target, row = false): Rect => markOf(marks, target, row).slice(0, 4) as unknown as Rect;
 /** A pin or highlight rings its mark with room to spare, so no ring sits on what it rings or on its neighbours. */
-const spotRect = (s: Spot): Rect => ringAround(markOf(s.rect, s.row ?? false), s.pad ?? 0);
+const spotRect = (marks: ScreenMarks, s: Spot): Rect => ringAround(markOf(marks, s.rect, s.row ?? false), s.pad ?? 0);
 
 const isId = (s: Screen): s is ScreenId => typeof s === "string";
 const screenKey = (s: Screen) => (isId(s) ? s : s.label);
@@ -191,6 +191,7 @@ function useTimeline(step: Step, active: boolean, replay: Replay | null, round: 
   const [touch, setTouch] = useState<Touch | null>(null);
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   const [pop, setPop] = useState<{ on: Slot; key: number } | null>(null);
+  const marks = marksFor(useSiteLook());
 
   useEffect(() => {
     setScreens({ a: step.a, b: step.b });
@@ -208,11 +209,11 @@ function useTimeline(step: Step, active: boolean, replay: Replay | null, round: 
     let key = 0;
     const apply = (ev: PlayEvent) => {
       key += 1;
-      if ("tap" in ev) setTouch({ on: ev.on ?? "a", rect: rectOf(ev.tap), kind: "tap", dx: 0, key });
-      else if ("swipe" in ev) setTouch({ on: ev.on ?? "a", rect: rectOf(ev.swipe), kind: "swipe", dx: ev.dx, key });
+      if ("tap" in ev) setTouch({ on: ev.on ?? "a", rect: rectOf(marks, ev.tap), kind: "tap", dx: 0, key });
+      else if ("swipe" in ev) setTouch({ on: ev.on ?? "a", rect: rectOf(marks, ev.swipe), kind: "swipe", dx: ev.dx, key });
       else if ("show" in ev) setScreens((s) => ({ ...s, ...ev.show }));
       else if ("pop" in ev) setPop({ on: ev.pop, key });
-      else if ("highlight" in ev) setHighlight(ev.highlight ? { on: ev.highlight.on, rect: spotRect(ev.highlight) } : null);
+      else if ("highlight" in ev) setHighlight(ev.highlight ? { on: ev.highlight.on, rect: spotRect(marks, ev.highlight) } : null);
     };
     const schedule = (from: number) => {
       // The screens as the earlier features left them, so a replay starts in the right state.
@@ -238,7 +239,7 @@ function useTimeline(step: Step, active: boolean, replay: Replay | null, round: 
     };
     schedule(replayFrom(step, replay));
     return () => timers.forEach(clearTimeout);
-  }, [step, active, replay, round]);
+  }, [step, active, replay, round, marks]);
 
   return { screens, lit, touch, highlight, pop };
 }
@@ -275,6 +276,7 @@ function Phone({
   eager: boolean;
 }) {
   const screenRef = useRef<HTMLDivElement>(null);
+  const look = useSiteLook();
   const popping = pop && pop.on === slot ? pop.key : 0;
   // The pop is a Web Animation on the same element, not a remount: a remount
   // would reload every frame in the stack and show black while they come back.
@@ -305,7 +307,7 @@ function Phone({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={s}
-              src={screenSrc(s)}
+              src={screenSrc(s, look)}
               alt=""
               width={SCREEN_W}
               height={SCREEN_H}
@@ -586,12 +588,13 @@ export function StoryPlayer({ stories, eager = false }: { stories: readonly Stor
     };
   }, [n]);
 
+  const marks = marksFor(useSiteLook());
   const screensA = useMemo(() => screensFor(story, "a"), [story]);
   const screensB = useMemo(() => screensFor(story, "b"), [story]);
   const two = !!screens.b;
   const pins = useMemo<Pin[]>(
-    () => step.features.flatMap((f, i) => (f.target ? [{ i, on: f.target.on, rect: spotRect(f.target), scene: Array.isArray(f.target.rect) ? undefined : (f.target.rect as Mark).scene }] : [])),
-    [step]
+    () => step.features.flatMap((f, i) => (f.target ? [{ i, on: f.target.on, rect: spotRect(marks, f.target), scene: Array.isArray(f.target.rect) ? undefined : (f.target.rect as Mark).scene }] : [])),
+    [step, marks]
   );
 
   const goToStory = (i: number) => {
