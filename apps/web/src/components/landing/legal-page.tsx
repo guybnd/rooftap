@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import styles from "./landing.module.css";
+import { SITE_MARKER_VARS } from "./marker";
 
 // The shared layout of the public legal pages (Privacy, Terms).
 
@@ -13,7 +14,7 @@ export const LEGAL_PUBLISHER = "Rooftap Home";
 
 export function LegalPage({ title, lede, sections, homeHref = "/" }: { title: string; lede: string; sections: LegalSections; homeHref?: string }) {
   return (
-    <div className={styles.page} data-theme="ember" data-hue="coral">
+    <div className={styles.page} data-theme="ember" data-hue="coral" style={SITE_MARKER_VARS}>
       <header className={styles.nav}>
         <div className={cn(styles.wrap, styles.navInner)}>
           <a href={homeHref} className={styles.wordmark}>

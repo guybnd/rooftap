@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { PLAY_TEST_URL } from "./android-beta";
 import { LEGAL_CONTACT_EMAIL } from "./legal-page";
 import styles from "./landing.module.css";
+import { SITE_MARKER_VARS } from "./marker";
 
 // The public page that the "become a tester" QR code opens. Testers join a
 // Google Group; the Play closed test track lists that group, so every member
@@ -13,7 +14,7 @@ export const TESTER_GROUP_URL =
 
 export function TestersPage() {
   return (
-    <div className={styles.page} data-theme="ember" data-hue="coral">
+    <div className={styles.page} data-theme="ember" data-hue="coral" style={SITE_MARKER_VARS}>
       <header className={styles.nav}>
         <div className={cn(styles.wrap, styles.navInner)}>
           <Link href="/" className={styles.wordmark}>
