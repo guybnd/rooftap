@@ -8,7 +8,7 @@
 // always turns the page. Web twin: apps/web/src/app/costs/costs-glance.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
-import { CardBox, PopOnBlock, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { CardBox, PopOnBlock, PopPressable, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import {
   VAPOR,
   vaporFill,
@@ -307,8 +307,9 @@ export function LatestRows({
  * Pop (Guy, Dec 5: "really unclear what is pressable"): each window is a
  * sticker you can press, the open one in the picked colour and pressed in.
  */
-function windowSticker(on: boolean, pressed: boolean, page: ReturnType<typeof usePopPage>, ink: string): ViewStyle {
-  const down = on || pressed;
+function windowSticker(on: boolean, page: ReturnType<typeof usePopPage>, ink: string): ViewStyle {
+  // The open window sits pressed in; the others sink on press (PopPressable, Hearth 8.2).
+  const down = on;
   return {
     ...stickerStyle(
       {
@@ -364,8 +365,10 @@ export function LatestPage({
           {windows.map((w, n) => {
             const verdict = recentVerdictText(w);
             const on = open === w.days;
+            // The open window sits pressed in and has nothing to sink: a plain Pressable keeps its offset (Pop only; off Pop both are the same Pressable, so nothing remounts).
+            const Window = on && pop ? Pressable : PopPressable;
             return (
-              <Pressable
+              <Window
                 key={w.days}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
@@ -375,7 +378,7 @@ export function LatestPage({
                   toggle(w.days);
                 }}
                 className={cn('flex-1 gap-0.5 px-3 py-2.5', !pop && n > 0 && 'border-l border-border/60', !pop && on && 'bg-muted/50')}
-                style={pop ? windowSticker(on, false, page, ink) : undefined}
+                style={pop ? windowSticker(on, page, ink) : undefined}
               >
                 <PopOnBlock on={pop && !!page.night}>
                 <Text className={cn(LABEL, on && 'text-foreground')}>{w.label}</Text>
@@ -388,7 +391,7 @@ export function LatestPage({
                   </Text>
                 ) : null}
                 </PopOnBlock>
-              </Pressable>
+              </Window>
             );
           })}
         </View>

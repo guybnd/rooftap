@@ -326,17 +326,14 @@ export const POP_FACE = { fontFamily: 'ArchivoBlack_400Regular' } as const;
 
 /**
  * A Pop sticker: a pill outlined in ink, filled `fill`, on a hard ink drop.
- * `pressed` is for a sticker that cannot spring: it sits on its drop, straight
- * (Hearth 8.2). A sticker that sinks and springs back is a `PopPressable`,
- * which is never `pressed`.
+ * It never draws a pressed look of its own: a sticker that is pressed is a
+ * `PopPressable` (or `Sticker` with `onPress`), which sinks it onto the drop
+ * and springs it back (Hearth 8.2).
  */
-export function popSticker(fill: string, pressed: boolean, ink: string = POP_INK): ViewStyle {
-  return {
-    // No rim outside the outline: in the fill colour it read as a second halo
-    // around the button (emulator audit, Dec 5). Outline and one hard drop.
-    ...stickerStyle({ fill, ink, dropColor: ink === POP_INK ? 'rgba(22, 22, 22, 0.9)' : ink, drop: pressed ? 'none' : 'm' }, false),
-    transform: pressed ? [{ translateX: 3 }, { translateY: 4 }] : [],
-  };
+export function popSticker(fill: string, ink: string = POP_INK): ViewStyle {
+  // No rim outside the outline: in the fill colour it read as a second halo
+  // around the button (emulator audit, Dec 5). Outline and one hard drop.
+  return stickerStyle({ fill, ink, dropColor: ink === POP_INK ? 'rgba(22, 22, 22, 0.9)' : ink, drop: 'm' }, false);
 }
 
 /** Marker sketch's heading face, for a title set in a type step rather than `font-heading`. */

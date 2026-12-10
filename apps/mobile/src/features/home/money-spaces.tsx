@@ -76,7 +76,7 @@ export function BudgetSpace({
   const addCostPage = usePopPage();
   const addCostInk = addCostPage.night ? VAPOR.ink : '#161616';
   const addCostPop = addCostMaterial.pop
-    ? popSticker(addCostPage.night ? VAPOR.cyan : addCostPage.tints.buttonFill, false, addCostInk)
+    ? popSticker(addCostPage.night ? VAPOR.cyan : addCostPage.tints.buttonFill, addCostInk)
     : undefined;
   const month = useCurrentCostMonth(costItems);
   const lens = buildBudgetLens(costItems, budgetCents, now, useMonthTotals(costItems));

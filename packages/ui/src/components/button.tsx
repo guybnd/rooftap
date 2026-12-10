@@ -136,9 +136,9 @@ function Button({
   const popIconInk = popLit ? (night ? VAPOR.ink : POP_DAY_INK) : null;
   const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? POP_ON_BLOCK_FILL : page.tints.buttonFill;
   const sketchStyle = popOff
-    ? { ...popSticker('transparent', false, night && !block ? VAPOR.sub : night ? VAPOR.ink : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
+    ? { ...popSticker('transparent', night && !block ? VAPOR.sub : night ? VAPOR.ink : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
     : material.pop && sketchKind
-    ? popSticker(popFill, false, night ? VAPOR.ink : undefined)
+    ? popSticker(popFill, night ? VAPOR.ink : undefined)
     : sketchKind
     ? {
         borderWidth: SKETCH_LINE,

@@ -2,13 +2,14 @@
 // (M2: segment sizing). `role="radiogroup"`/`role="radio"` become RN
 // accessibility props; hover states are dropped (no pointer on touch).
 import * as React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
 import { VAPOR, popDropShadow } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { PopPressable } from '../primitives/pop-press';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -142,8 +143,12 @@ export function SegmentedControl<T extends string>({
       {options.map((opt, i) => {
         const active = opt.value === value;
         return (
-          <Pressable
+          // A Pop sticker sinks on press (Hearth 8.2, PopPressable); a flat
+          // segment has no drop to sink onto and keeps its small dip.
+          <PopPressable
             key={opt.value}
+            // A flat segment dips at the touch, as it did before it shared the press.
+            immediate={!active}
             accessibilityRole="radio"
             accessibilityLabel={opt.label}
             accessibilityState={{ selected: active }}
@@ -178,7 +183,7 @@ export function SegmentedControl<T extends string>({
                   ? // The picked one is the only full sticker (accent fill, rim,
                     // hard drop) and paints above its neighbours, so a later
                     // sibling's rim never covers it.
-                    [popSticker(page.accent, pressing === opt.value, page.night ? VAPOR.ink : undefined), POP_PICKED]
+                    [popSticker(page.accent, page.night ? VAPOR.ink : undefined), POP_PICKED]
                   : // The rest lie flat: outline only, no rim or drop.
                     [popFlat(!!page.night), pressing === opt.value && POP_FLAT_PRESSED]
                 : isSketch && active
@@ -206,7 +211,7 @@ export function SegmentedControl<T extends string>({
                 {opt.label}
               </Text>
             )}
-          </Pressable>
+          </PopPressable>
         );
       })}
     </View>

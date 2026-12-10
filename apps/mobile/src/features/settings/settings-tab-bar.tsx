@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Blocks, CircleUser, House, Info, Plug, type LucideIcon } from 'lucide-react-native';
-import { LeadingTile, Text, cn, haptics, stickerStyle, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { LeadingTile, PopPressable, Text, cn, haptics, stickerStyle, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import { SETTINGS_TABS, VAPOR, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
 
 const SETTINGS_TAB_ICONS: Record<SettingsTabId, LucideIcon> = {
@@ -23,28 +23,32 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
   const page = usePopPage();
   // Pop (Guy, Dec 5: the picked chip looked unlike its neighbours): every
   // tab is a sticker, the open one in the picked colour and pressed in.
-  const popTab = (on: boolean, pressed: boolean) => ({
+  // The open tab sits pressed in; the others sink on press (PopPressable, Hearth 8.2).
+  const popTab = (on: boolean) => ({
     ...stickerStyle(
       {
         fill: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.panel : '#FFFFFF',
         line: 2,
         ink,
-        drop: on || pressed ? [1, 1] : 'm',
-        dropColor: on || pressed ? ink : undefined,
+        drop: on ? [1, 1] : 'm',
+        dropColor: on ? ink : undefined,
         tone: 'glow',
-        shape: 'none',
+        // In the style, not only the class: the press layers copy their corners from it.
+        shape: 14,
       },
       page.night
     ),
-    transform: on || pressed ? [{ translateX: 2 }, { translateY: 3 }] : [],
+    transform: on ? [{ translateX: 2 }, { translateY: 3 }] : [],
   });
   return (
     <View accessibilityRole="tablist" className="flex-row gap-1">
       {SETTINGS_TABS.map((tab) => {
         const on = tab.id === active;
         const hue = settingsMenuHue(tab.id);
+        // The open tab sits pressed in and has nothing to sink: a plain Pressable keeps its offset (Pop only; off Pop both are the same Pressable, so nothing remounts).
+        const Tab = on && material.pop ? Pressable : PopPressable;
         return (
-          <Pressable
+          <Tab
             key={tab.id}
             onPress={() => {
               if (on) return;
@@ -60,7 +64,7 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
             )}
             style={
               material.pop
-                ? popTab(on, false)
+                ? popTab(on)
                 : on
                   ? { borderColor: hueSwatch(hue, material.scheme).glyph, boxShadow: material.cardShadow }
                   : undefined
@@ -74,7 +78,7 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
             >
               {tab.label}
             </Text>
-          </Pressable>
+          </Tab>
         );
       })}
     </View>

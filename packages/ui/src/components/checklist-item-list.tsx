@@ -67,7 +67,7 @@ function usePopCheckbox(): ((done: boolean) => object) | undefined {
     return (done: boolean) => {
       // A little sticker: outlined box with a hard drop; ticked, it is
       // pressed in (no drop, moved onto it) and lime.
-      const sticker = popSticker(done ? POP_TICKED : open, false, ink);
+      const sticker = popSticker(done ? POP_TICKED : open, ink);
       return {
         ...sticker,
         ...POP_CHECK_BOX,
@@ -198,7 +198,7 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
             accessibilityLabel="Add item"
             hitSlop={6}
             style={[
-              popSticker(addPage.night ? VAPOR.cyan : addPage.tints.buttonFill, false, addInk),
+              popSticker(addPage.night ? VAPOR.cyan : addPage.tints.buttonFill, addInk),
               { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: !newLabel.trim() || duplicate ? 0.6 : 1 },
             ]}
           >

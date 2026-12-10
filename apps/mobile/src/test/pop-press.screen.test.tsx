@@ -15,6 +15,7 @@ import {
   PopPressContext,
   PopPressable,
   PopSinkBox,
+  SegmentedControl,
   ThemeProvider,
   popPressDown,
   popPressEnd,
@@ -24,6 +25,7 @@ import {
   type PopPress,
 } from '@homeup/ui';
 import type { ThemeId } from '@homeup/core';
+import { SettingsTabBar } from '@/features/settings/settings-tab-bar';
 import { renderScreen } from './render-screen';
 import { ME, OTHER } from './screen-state';
 import { nullRow, row } from './rows';
@@ -133,6 +135,37 @@ describe('a sticker that sinks', () => {
     r.rerender(tree(true));
     expect(r.getByRole('button')).toBe(button);
     expect(button.children).toHaveLength(1);
+    r.unmount();
+  });
+
+  it('a picked segment and an unpicked Settings tab sink like any sticker; a flat segment does not', () => {
+    const r = render(
+      <ThemeProvider themeId="pop-day">
+        <SegmentedControl
+          accessibilityLabel="Show"
+          value="a"
+          onChange={() => {}}
+          options={[
+            { value: 'a', label: 'All' },
+            { value: 'b', label: 'Mine' },
+            { value: 'c', label: 'Done' },
+            { value: 'd', label: 'Later' },
+            { value: 'e', label: 'Soon' },
+          ]}
+        />
+        <SettingsTabBar active="you" onChange={() => {}} />
+      </ThemeProvider>,
+    );
+    const [picked, flat] = r.getAllByRole('radio');
+    expect(picked.children).toHaveLength(4);
+    expect(flat.children.length).toBeLessThan(4);
+    // The drop, the shadow under it and the face, then its tile and its label.
+    expect(r.getByRole('tab', { name: 'Tiles' }).children).toHaveLength(5);
+    // The open tab sits pressed in with nothing to sink: no layers, so its own offset holds.
+    const open = r.getByRole('tab', { name: 'You' });
+    expect(open.children).toHaveLength(2);
+    expect(getComputedStyle(open).transform).toContain('translateX(2px)');
+    expect(getComputedStyle(open).borderTopLeftRadius).toBe('14px');
     r.unmount();
   });
 
