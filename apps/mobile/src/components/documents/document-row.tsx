@@ -60,7 +60,7 @@ import {
   documentExpiryBand,
   documentTypeHue,
   DOCUMENT_EXPIRY_BAND_COLOR,
-  SOURCE_LABEL,
+  documentFooter,
   docTypeLabel,
   expiryDaysOf,
   metadataSummary,
@@ -179,17 +179,8 @@ export function DocumentRow({
   const material = useThemeMaterial();
   const band = material.pop ? documentExpiryBand(expiryDays) : null;
   const night = material.scheme === 'dark';
-  // Footer: who filed it, and where it came from when that isn't a capture
-  // here. A legacy file names the bill or receipt it belongs to, as plain
-  // text: it has no portal to open (PC1).
-  const origin = doc.impliedEntity
-    ? serviceLabel(doc.impliedEntity.type, doc.impliedEntity.id, costNames)
-    : doc.source !== 'capture' && doc.source !== 'other'
-      ? SOURCE_LABEL[doc.source]
-      : null;
-  const footer = [doc.uploadedBy ? memberLabel(doc.uploadedBy, memberProfiles) : null, origin]
-    .filter(Boolean)
-    .join(' · ');
+  // Footer: who filed it and where it came from (core documentFooter, same on both apps).
+  const footer = documentFooter(doc, (id) => memberLabel(id, memberProfiles), costNames);
   const holdFill = useHoldFill(LONG_PRESS_MS);
   // Set when a hold opened the menu, so the lift that ends the same press
   // never also opens the file.

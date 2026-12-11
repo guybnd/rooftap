@@ -16,6 +16,7 @@
 // `File` in its thin facade (apps/web/src/lib/documents.ts); native builds
 // one from an expo-image-picker/expo-document-picker asset.
 
+import { ADDED_VIA_ASSISTANT } from './assistant-files';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   Document,
@@ -900,6 +901,26 @@ export function serviceLabel(type: DocumentEntityType, id: string, costNames: Re
     case 'event': return 'Event';
     default: return type;
   }
+}
+
+/**
+ * A document row's footer, the same on web and phone: who filed it, and where
+ * it came from when that isn't a capture here (the Assistant, or the service a
+ * legacy file belongs to, as plain text: it has no portal to open, PC1).
+ */
+export function documentFooter(
+  doc: Pick<UnifiedDocument, 'uploadedBy' | 'source' | 'impliedEntity' | 'metadata'>,
+  memberName: (userId: string) => string | null,
+  costNames: Record<string, string>,
+): string {
+  const origin = doc.impliedEntity
+    ? serviceLabel(doc.impliedEntity.type, doc.impliedEntity.id, costNames)
+    : doc.metadata?.added_via === ADDED_VIA_ASSISTANT
+      ? 'Assistant'
+      : doc.source !== 'capture' && doc.source !== 'other'
+        ? SOURCE_LABEL[doc.source]
+        : null;
+  return [doc.uploadedBy ? memberName(doc.uploadedBy) : null, origin].filter(Boolean).join(' · ');
 }
 
 /** Where a document's link chip goes: the linked recipe itself, otherwise the

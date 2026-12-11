@@ -26,7 +26,7 @@ export const MCP_SCOPE = "mcp";
 // person, but anyone in the room hears the answers. The mark lives on the
 // connection (oauth_tokens.shared_device), not on the app, so the same app can
 // be a private connection for one person and a shared one for another.
-const SHARED_DEVICE_HIDDEN_TOOLS: ReadonlySet<string> = new Set(["add_occasion", "add_gift_ideas", "add_wishlist_items"]);
+const SHARED_DEVICE_HIDDEN_TOOLS: ReadonlySet<string> = new Set(["add_occasion", "add_gift_ideas", "add_wishlist_items", "read_document", "upload_document"]);
 
 const MAX_REDIRECT_URIS = 10;
 const MAX_URI_LENGTH = 2000;

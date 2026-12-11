@@ -1,5 +1,3 @@
-import { join } from "path";
-import { pathToFileURL } from "url";
 import { inflate } from "zlib";
 import { promisify } from "util";
 import sharp from "sharp";
@@ -86,27 +84,52 @@ export async function extractImagesFromPdf(pdfBuffer: ArrayBuffer): Promise<stri
   return results;
 }
 
-export async function extractPdfText(pdfBuffer: ArrayBuffer): Promise<string> {
+/**
+ * pdf.js for the server. Its worker runs in this thread: handing it the
+ * worker module directly works wherever npm put the package (hoisted to the
+ * repo root in this workspace), where a worker file path under the app's own
+ * node_modules does not.
+ */
+async function loadPdfjs() {
   const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  pdfjsLib.GlobalWorkerOptions.workerSrc = pathToFileURL(
-    join(process.cwd(), "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs")
-  ).href;
-
-  const pdf = await pdfjsLib.getDocument({
-    data: new Uint8Array(pdfBuffer),
-  }).promise;
-  const pageCount = Math.min(pdf.numPages, MAX_PAGES);
-  const pages: string[] = [];
-
-  for (let i = 1; i <= pageCount; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const text = content.items
-      .filter((item) => "str" in item)
-      .map((item) => (item as { str: string }).str)
-      .join(" ");
-    pages.push(text);
+  const holder = globalThis as { pdfjsWorker?: unknown };
+  if (!holder.pdfjsWorker) {
+    // @ts-expect-error pdf.js ships no types for its worker module.
+    holder.pdfjsWorker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
   }
+  return pdfjsLib;
+}
 
-  return pages.join("\n\n");
+export async function extractPdfText(pdfBuffer: ArrayBuffer): Promise<string> {
+  return (await extractPdfTextPages(pdfBuffer, MAX_PAGES)).text;
+}
+
+/** The text of a PDF's first `maxPages` pages, and how many pages it has. */
+export async function extractPdfTextPages(
+  pdfBuffer: ArrayBuffer,
+  maxPages: number,
+): Promise<{ text: string; pagesRead: number; totalPages: number }> {
+  const pdfjsLib = await loadPdfjs();
+  // A copy: pdf.js takes over the buffer it is given, and the caller keeps its own.
+  const task = pdfjsLib.getDocument({
+    data: new Uint8Array(pdfBuffer.slice(0)),
+  });
+  const pdf = await task.promise;
+  try {
+    const pageCount = Math.min(pdf.numPages, maxPages);
+    const pages: string[] = [];
+    for (let i = 1; i <= pageCount; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const text = content.items
+        .filter((item) => "str" in item)
+        .map((item) => (item as { str: string }).str)
+        .join(" ");
+      pages.push(text);
+    }
+    return { text: pages.join("\n\n"), pagesRead: pageCount, totalPages: pdf.numPages };
+  } finally {
+    // The worker runs in this thread, so free the parsed file now.
+    await task.destroy();
+  }
 }

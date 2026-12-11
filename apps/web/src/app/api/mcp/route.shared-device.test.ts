@@ -81,7 +81,7 @@ async function listTools(): Promise<{ name: string; description: string }[]> {
 const toolNames = async () => (await listTools()).map((t) => t.name).sort();
 
 const ALL_NAMES = MCP_TOOLS.map((t) => t.name).sort();
-const BLOCKED = ["add_gift_ideas", "add_occasion", "add_wishlist_items"];
+const BLOCKED = ["add_gift_ideas", "add_occasion", "add_wishlist_items", "read_document", "upload_document"];
 
 function limited() {
   sharedDevice = true;
@@ -96,7 +96,7 @@ describe("shared device connection", () => {
     expect(await toolNames()).toEqual(ALL_NAMES);
   });
 
-  it("hides gift, wishlist and add-occasion tools from a shared device, and only those", async () => {
+  it("hides gift, wishlist, add-occasion and document file tools from a shared device, and only those", async () => {
     limited();
     expect(await toolNames()).toEqual(ALL_NAMES.filter((n) => !BLOCKED.includes(n)));
   });

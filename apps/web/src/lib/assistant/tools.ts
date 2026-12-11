@@ -26,6 +26,12 @@ export interface AssistantToolOptions {
 /** Tools never offered in the household's shared chat. */
 const SHARED_CHAT_HIDDEN = new Set(["add_gift_ideas"]);
 
+/**
+ * Tools for connected apps only. upload_document takes a file's bytes, which
+ * the in-app Assistant never has (it files chat photos with its own tool).
+ */
+const CONNECTOR_ONLY = new Set(["upload_document"]);
+
 function jsonSchema(shape: z.ZodRawShape | undefined): Record<string, unknown> {
   if (!shape) return { type: "object", properties: {} };
   const schema = z.toJSONSchema(z.object(shape)) as Record<string, unknown>;
@@ -39,6 +45,7 @@ export function assistantTools(ctx: HouseholdToolContext, { settings, readOnly =
     if (!meta || !ctx.enabled.has(meta.module)) return [];
     // Gift ideas are kept from the person they are for, who reads the shared chat too.
     if (ctx.shared && SHARED_CHAT_HIDDEN.has(t.name)) return [];
+    if (CONNECTOR_ONLY.has(t.name)) return [];
     const gate = toolGate(meta.kind, readOnly ? "read" : trustFor(settings.trust, meta.module), isDeleteTool(t.name));
     if (gate === "hidden") return [];
     const schema = t.inputSchema ? z.object(t.inputSchema) : null;

@@ -31,6 +31,12 @@ describe("assistantTools", () => {
     expect(d.create_grocery_item).toBe("propose");
   });
 
+  it("reads documents in the chat but leaves file uploads to connected apps", () => {
+    const names = assistantTools(ctx(["documents"]), { settings: { ...DEFAULT_ASSISTANT_SETTINGS, trust: { documents: "act" } } }).map((t) => t.name);
+    expect(names).toContain("read_document");
+    expect(names).not.toContain("upload_document");
+  });
+
   it("hides writes under read trust and for read-only members", () => {
     const read = assistantTools(ctx(["household"]), { settings: { ...DEFAULT_ASSISTANT_SETTINGS, trust: { household: "read" } } });
     expect(read.map((t) => t.name)).toEqual(["get_tasks", "get_agenda"]);

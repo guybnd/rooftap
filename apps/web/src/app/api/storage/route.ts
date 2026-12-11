@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
-import {
-  DOCUMENT_ACCEPTED_TYPES,
-  SIGNED_URL_TTL_SECONDS,
-  documentFileLimit,
-  documentStorageLimit,
-  type GroupEntitlements,
-} from "@homeup/core";
+import { DOCUMENT_ACCEPTED_TYPES, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
+import { documentUploadRefusal } from "@/lib/document-files";
 import { getSessionUser } from "@/lib/supabase/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getR2Config, groupIdFromPath, r2Delete, r2Exists, r2Key, r2UploadUrl, r2ViewUrl, R2_BUCKETS } from "@/lib/r2-storage";
@@ -79,26 +74,8 @@ export async function POST(request: Request) {
         return bad("Invalid file size.");
       }
       // Each household's cap comes from its plan (packages/core/src/entitlements.ts).
-      const { data: entitlements } = await admin
-        .from("group_entitlements")
-        .select("plan, plan_expires_at, billing_exempt")
-        .eq("group_id", groupId)
-        .maybeSingle();
-      const limit = documentFileLimit(entitlements as GroupEntitlements | null);
-      if (sizeBytes > limit.bytes) {
-        return NextResponse.json({ provider: "refused", error: `File is too large (max ${limit.label}).` });
-      }
-      const total = documentStorageLimit(entitlements as GroupEntitlements | null);
-      if (total) {
-        const { data: used, error: usedErr } = await admin.rpc("group_document_bytes", { target_group_id: groupId });
-        if (usedErr) throw new Error(`group_document_bytes: ${usedErr.message}`);
-        if (Number(used ?? 0) + sizeBytes > total.bytes) {
-          return NextResponse.json({
-            provider: "refused",
-            error: `Your household's ${total.label} of document storage is full. Delete some documents to make room.`,
-          });
-        }
-      }
+      const refusal = await documentUploadRefusal(admin, groupId, sizeBytes);
+      if (refusal) return NextResponse.json({ provider: "refused", error: refusal });
       return NextResponse.json({
         provider: "r2",
         url: r2UploadUrl(config, key, mimeType, sizeBytes, UPLOAD_URL_TTL_SECONDS),

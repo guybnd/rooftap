@@ -11,7 +11,7 @@ import { dialog } from '@homeup/core';
 import { memberLabel } from '@/app/setup/member-label';
 import { rowMotionClass, type RowMotion } from '@/components/documents/folder-browser';
 import { stopRow, useRowLongPress } from '@/components/documents/use-row-long-press';
-import { metadataSummary, serviceLabel } from '@homeup/core';
+import { documentFooter, metadataSummary, serviceLabel } from '@homeup/core';
 import { useDocumentActions } from '@/components/documents/use-document-actions';
 import { timeAgo } from '@homeup/core';
 import { ListItem, ListItemLeading, ListItemContent, ListItemTitle, ListItemMeta, ListItemTrailing } from '@/components/ui/list-item';
@@ -143,17 +143,8 @@ export function DocumentCard({
   // The wide table has its own Expires column, so it skips the band.
   const band = layout === 'table' ? null : documentExpiryBand(expiryDays);
   const metaFields = metadataSummary(doc.docType, doc.metadata);
-  // Footer: who filed it, and where it came from when that isn't a capture
-  // here. A legacy file names the bill or receipt it belongs to, as plain
-  // text: it has no portal to open (PC1).
-  const origin = doc.impliedEntity
-    ? serviceLabel(doc.impliedEntity.type, doc.impliedEntity.id, costNames)
-    : doc.source !== 'capture' && doc.source !== 'other'
-      ? SOURCE_LABEL[doc.source]
-      : null;
-  const footer = [doc.uploadedBy ? memberLabel(doc.uploadedBy, memberProfiles) : null, origin]
-    .filter(Boolean)
-    .join(' · ');
+  // Footer: who filed it and where it came from (core documentFooter, same on both apps).
+  const footer = documentFooter(doc, (id) => memberLabel(id, memberProfiles), costNames);
 
   const remove = async () => {
     if (!doc.storeId) return;

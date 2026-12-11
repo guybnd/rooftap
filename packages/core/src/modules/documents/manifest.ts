@@ -21,13 +21,15 @@ export const documentsModule = defineModule({
     hue: '#2D5BFF',
   },
   tables: {
-    documents: { reach: { tools: ['find_documents'] }, sync: ['documents'] },
-    document_folders: { reach: { tools: ['find_documents'] } },
+    documents: { reach: { tools: ['find_documents', 'read_document', 'upload_document'] }, sync: ['documents'] },
+    document_folders: { reach: { tools: ['find_documents', 'upload_document'] } },
     document_links: { reach: { none: 'Links between a document and a cost, purchase or event; the linked item is reached through its own module.' } },
     cost_documents: { reach: { none: 'Receipt files from before Documents; new receipts are documents.' } },
   },
   tools: [
     { name: 'find_documents', kind: 'read' },
+    { name: 'read_document', kind: 'read' },
+    { name: 'upload_document', kind: 'write' },
   ],
   slots: ['search'],
 });
