@@ -11,7 +11,7 @@ import {
   type Recipe,
   type RecipeIngredient,
 } from "@homeup/core";
-import { visibleEvents, visibleGroceryItems } from "@/lib/pat";
+import { toolData } from "@/lib/mcp/tool-data";
 import { compareStrings } from '@homeup/core';
 import { MACHINE_LOCALE } from "@homeup/core";
 
@@ -60,26 +60,26 @@ export async function loadMealWeek(
   const eventsFrom = new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString();
   const eventsTo = new Date(Date.parse(`${to}T00:00:00Z`) + 2 * 86_400_000).toISOString();
 
-  const [recipeRes, ingredientRes, entryRes, groceryRes, eventRes] = await Promise.all([
-    admin.from("recipes").select("*").eq("group_id", groupId).eq("deleted", false).eq("draft", false),
-    admin.from("recipe_ingredients").select("*").eq("group_id", groupId).eq("deleted", false),
-    admin.from("meal_plan_entries").select("*").eq("group_id", groupId).eq("deleted", false).gte("date", from).lte("date", to),
-    enabled.has("groceries")
-      ? admin.from("grocery_items").select("*").eq("group_id", groupId).eq("deleted", false)
-      : Promise.resolve({ data: [] }),
+  // HOUP-910: through the household tools' privacy door, as this person sees it.
+  const db = toolData(admin as Parameters<typeof toolData>[0], { userId, groupId, shared: false });
+  const [recipeRows, ingredientRows, entries, groceryItems, events] = await Promise.all([
+    db.rows<Recipe>("recipes", (q) => q.eq("draft", false)),
+    db.rows<RecipeIngredient>("recipe_ingredients"),
+    db.rows<MealPlanEntry>("meal_plan_entries", (q) => q.gte("date", from).lte("date", to)),
+    enabled.has("groceries") ? db.rows<GroceryItem>("grocery_items") : Promise.resolve([] as GroceryItem[]),
     enabled.has("calendar")
-      ? admin.from("events").select("*").eq("group_id", groupId).eq("deleted", false).gte("starts_at", eventsFrom).lt("starts_at", eventsTo)
-      : Promise.resolve({ data: [] }),
+      ? db.rows<GroupEvent>("events", (q) => q.gte("starts_at", eventsFrom).lt("starts_at", eventsTo))
+      : Promise.resolve([] as GroupEvent[]),
   ]);
 
-  const recipes = ((recipeRes.data ?? []) as Recipe[]).sort((a, b) => compareStrings(a.title, b.title));
+  const recipes = [...recipeRows].sort((a, b) => compareStrings(a.title, b.title));
   const recipesById = new Map(recipes.map((r) => [r.id, r]));
   const ingredientsByRecipe = new Map<string, RecipeIngredient[]>();
-  for (const ing of ((ingredientRes.data ?? []) as RecipeIngredient[]).sort((a, b) => a.position - b.position)) {
+  for (const ing of [...ingredientRows].sort((a, b) => a.position - b.position)) {
     if (!recipesById.has(ing.recipe_id)) continue;
     ingredientsByRecipe.set(ing.recipe_id, [...(ingredientsByRecipe.get(ing.recipe_id) ?? []), ing]);
   }
-  const agenda = agendaFromEvents(visibleEvents((eventRes.data ?? []) as GroupEvent[], userId), timeZone).filter(
+  const agenda = agendaFromEvents(events, timeZone).filter(
     (a) => a.date >= from && a.date <= to,
   );
   return {
@@ -87,8 +87,8 @@ export async function loadMealWeek(
     recipes,
     recipesById,
     ingredientsByRecipe,
-    entries: (entryRes.data ?? []) as MealPlanEntry[],
-    groceryItems: visibleGroceryItems((groceryRes.data ?? []) as GroceryItem[], userId),
+    entries,
+    groceryItems,
     agenda,
   };
 }

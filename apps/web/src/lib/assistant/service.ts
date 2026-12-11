@@ -66,6 +66,7 @@ import {
   WEB_SEARCH_TOOL,
 } from "@homeup/core";
 import { loadHelperBrief } from "./helper-briefs";
+import { toolData } from "@/lib/mcp/tool-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
 import { getEnabledModules } from "@/lib/server-modules";
@@ -176,18 +177,26 @@ async function turnTools(
 
 /** The cook mode section of the prompt: the recipe, its steps and the person's timers on it. */
 async function cookingContext(ctx: AssistantContext, cook: CookAskContext, now: number): Promise<string | null> {
-  const [{ data: recipeRows }, { data: ingredientRows }, { data: cookRows }] = await Promise.all([
-    ctx.admin.from("recipes").select("*").eq("id", cook.recipeId).eq("group_id", ctx.groupId).eq("deleted", false),
-    ctx.admin.from("recipe_ingredients").select("*").eq("recipe_id", cook.recipeId).eq("group_id", ctx.groupId).eq("deleted", false),
-    ctx.admin.from("cook_sessions").select("*").eq("recipe_id", cook.recipeId).eq("group_id", ctx.groupId).eq("user_id", ctx.userId).eq("deleted", false),
-  ]);
-  const recipe = ((recipeRows ?? []) as Recipe[])[0];
+  // HOUP-910: through the household tools' privacy door. A cook session is
+  // the person's own (rule "own"), so only theirs comes back.
+  const db = toolData(ctx.admin as Parameters<typeof toolData>[0], { userId: ctx.userId, groupId: ctx.groupId, shared: false });
+  // A failed read leaves the cook section out, as an empty one did before.
+  const read = await Promise.all([
+    db.row<Recipe>("recipes", cook.recipeId),
+    db.rows<RecipeIngredient>("recipe_ingredients", (q) => q.eq("recipe_id", cook.recipeId)),
+    db.rows<CookSession>("cook_sessions", (q) => q.eq("recipe_id", cook.recipeId)),
+  ]).catch((err: unknown) => {
+    reportError("[assistant] cook prompt read failed", err);
+    return null;
+  });
+  if (!read) return null;
+  const [recipe, ingredientRows, cookRows] = read;
   if (!recipe) return null;
-  const session = ((cookRows ?? []) as CookSession[])[0];
+  const session = cookRows[0];
   return cookingPromptText({
     title: recipe.title,
     servings: recipe.servings,
-    ingredients: ((ingredientRows ?? []) as RecipeIngredient[]).sort((a, b) => a.position - b.position),
+    ingredients: [...ingredientRows].sort((a, b) => a.position - b.position),
     steps: recipeSteps(recipe),
     step: cook.step,
     timers: session ? cookTimers(session) : [],

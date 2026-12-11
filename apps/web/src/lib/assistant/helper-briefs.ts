@@ -21,16 +21,15 @@ import {
   type RecipeIngredient,
   type RecipeStaple,
 } from "@homeup/core";
-import { visibleGroceryItems, visibleTasks } from "@/lib/pat";
 import { todayIn } from "@/lib/meal-plan-server";
-import { visibleTo } from "@homeup/core";
+import { toolData } from "@/lib/mcp/tool-data";
 
 // A module helper's brief on the server (core module-helpers.ts): the same
 // pure function the apps run on their stores, fed from the database with the
 // asking person's view (private rows of others left out), so the prompt says
 // what the chat shows. In a chat the household shares, nobody's private rows
-// go in, since everyone reads the replies. The admin client bypasses RLS, so every read is scoped
-// to the group by hand, like the household tools.
+// go in, since everyone reads the replies. The admin client bypasses RLS, so every read goes
+// through toolData, the household tools' privacy door.
 
 export interface HelperBriefContext {
   admin: SupabaseClient;
@@ -48,36 +47,42 @@ function mealsLinked(enabled: ReadonlySet<ModuleId>): boolean {
   return enabled.has("groceries" as ModuleId) && enabled.has("meals" as ModuleId) && enabled.has("recipes" as ModuleId);
 }
 
+/**
+ * The asking person's view of the household's rows (HOUP-910): the same
+ * privacy door the household tools use, so private rows of others, and in a
+ * shared chat anyone's private rows, stay out.
+ */
+function door(ctx: HelperBriefContext) {
+  return toolData(ctx.admin as Parameters<typeof toolData>[0], { groupId: ctx.groupId, userId: ctx.userId, shared: !!ctx.shared });
+}
+
 async function groceries(ctx: HelperBriefContext): Promise<HelperBrief> {
   const today = todayIn(ctx.timeZone, ctx.now);
   const linked = mealsLinked(ctx.enabled);
   const last = addDaysISO(today, 6);
-  const [itemRes, entryRes, recipeRes, ingredientRes, stapleRes] = await Promise.all([
-    ctx.admin.from("grocery_items").select("*").eq("group_id", ctx.groupId).eq("deleted", false),
-    linked
-      ? ctx.admin.from("meal_plan_entries").select("*").eq("group_id", ctx.groupId).eq("deleted", false).gte("date", today).lte("date", last)
-      : Promise.resolve({ data: [] }),
-    linked ? ctx.admin.from("recipes").select("*").eq("group_id", ctx.groupId).eq("deleted", false) : Promise.resolve({ data: [] }),
-    linked ? ctx.admin.from("recipe_ingredients").select("*").eq("group_id", ctx.groupId).eq("deleted", false) : Promise.resolve({ data: [] }),
-    linked ? ctx.admin.from("recipe_staples").select("*").eq("group_id", ctx.groupId).eq("deleted", false) : Promise.resolve({ data: [] }),
+  const db = door(ctx);
+  const none = Promise.resolve([]);
+  const [items, entries, recipes, ingredients, staples] = await Promise.all([
+    db.rows<GroceryItem>("grocery_items"),
+    linked ? db.rows<MealPlanEntry>("meal_plan_entries", (q) => q.gte("date", today).lte("date", last)) : none,
+    linked ? db.rows<Recipe>("recipes") : none,
+    linked ? db.rows<RecipeIngredient>("recipe_ingredients") : none,
+    linked ? db.rows<RecipeStaple>("recipe_staples") : none,
   ]);
-  const visible = visibleGroceryItems((itemRes.data ?? []) as GroceryItem[], ctx.userId);
-  const items = ctx.shared ? visible.filter((i) => !i.private) : visible;
   let missing = null;
   if (linked) {
-    const recipes = (recipeRes.data ?? []) as Recipe[];
     const recipesById = new Map(recipes.map((r) => [r.id, r]));
     const ingredientsByRecipe = new Map<string, RecipeIngredient[]>();
-    for (const ing of ((ingredientRes.data ?? []) as RecipeIngredient[]).sort((a, b) => a.position - b.position)) {
+    for (const ing of [...ingredients].sort((a, b) => a.position - b.position)) {
       ingredientsByRecipe.set(ing.recipe_id, [...(ingredientsByRecipe.get(ing.recipe_id) ?? []), ing]);
     }
     missing = briefMissing({
-      entries: (entryRes.data ?? []) as MealPlanEntry[],
+      entries,
       today,
       recipesById,
       ingredientsByRecipe,
       groceryItems: items,
-      staples: stapleKeys((stapleRes.data ?? []) as RecipeStaple[]),
+      staples: stapleKeys(staples),
     });
   }
   return groceriesBrief({ items, today, missing });
@@ -85,14 +90,12 @@ async function groceries(ctx: HelperBriefContext): Promise<HelperBrief> {
 
 /** Cost lines anyone keeps private stay out of a shared chat; the Money brief has no private rows of its own. */
 async function money(ctx: HelperBriefContext): Promise<HelperBrief> {
-  const { data } = await ctx.admin.from("cost_items").select("*").eq("group_id", ctx.groupId).eq("deleted", false);
-  return moneyBrief({ items: (data ?? []) as CostItem[], today: todayIn(ctx.timeZone, ctx.now) });
+  const items = await door(ctx).rows<CostItem>("cost_items");
+  return moneyBrief({ items, today: todayIn(ctx.timeZone, ctx.now) });
 }
 
 async function week(ctx: HelperBriefContext): Promise<HelperBrief> {
-  const { data } = await ctx.admin.from("household_tasks").select("*").eq("group_id", ctx.groupId).eq("deleted", false).eq("done", false);
-  const visible = visibleTasks((data ?? []) as HouseholdTask[], ctx.userId);
-  const tasks = ctx.shared ? visible.filter((t) => !t.private) : visible;
+  const tasks = await door(ctx).rows<HouseholdTask>("household_tasks", (q) => q.eq("done", false));
   return weekBrief({ tasks, today: todayIn(ctx.timeZone, ctx.now), me: ctx.userId });
 }
 
@@ -100,22 +103,21 @@ async function dinners(ctx: HelperBriefContext): Promise<HelperBrief | null> {
   if (!ctx.enabled.has("meals" as ModuleId)) return null;
   const today = todayIn(ctx.timeZone, ctx.now);
   const last = addDaysISO(today, 6);
-  const [entryRes, recipeRes] = await Promise.all([
-    ctx.admin.from("meal_plan_entries").select("*").eq("group_id", ctx.groupId).eq("deleted", false).gte("date", today).lte("date", last),
-    ctx.admin.from("recipes").select("*").eq("group_id", ctx.groupId).eq("deleted", false),
+  const db = door(ctx);
+  const [entries, recipes] = await Promise.all([
+    db.rows<MealPlanEntry>("meal_plan_entries", (q) => q.gte("date", today).lte("date", last)),
+    db.rows<Recipe>("recipes"),
   ]);
-  return dinnersBrief({ entries: (entryRes.data ?? []) as MealPlanEntry[], recipes: (recipeRes.data ?? []) as Recipe[], today });
+  return dinnersBrief({ entries, recipes, today });
 }
 
 /** Occasions and ideas kept from this person (hidden_from) never count; the Gifts chat is never shared. */
 async function gifts(ctx: HelperBriefContext): Promise<HelperBrief> {
-  const [occRes, ideaRes] = await Promise.all([
-    ctx.admin.from("occasions").select("*").eq("group_id", ctx.groupId).eq("deleted", false),
-    ctx.admin.from("gift_ideas").select("*").eq("group_id", ctx.groupId).eq("deleted", false),
-  ]);
+  const db = door(ctx);
+  const [occasions, ideas] = await Promise.all([db.rows<Occasion>("occasions"), db.rows<GiftIdea>("gift_ideas")]);
   return giftsBrief({
-    occasions: ((occRes.data ?? []) as Occasion[]).filter(visibleTo("occasions", ctx.userId)),
-    ideas: ((ideaRes.data ?? []) as GiftIdea[]).filter(visibleTo("gift_ideas", ctx.userId)),
+    occasions,
+    ideas,
     today: todayIn(ctx.timeZone, ctx.now),
     me: ctx.userId,
   });

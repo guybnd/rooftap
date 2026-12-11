@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import {
   MEAL_DRAFT_SCHEMA,
@@ -47,7 +48,13 @@ export async function POST(request: Request) {
   const weekStart = typeof body.weekStart === "string" && ISO_DATE.test(body.weekStart) ? mealWeekStart(body.weekStart) : mealWeekStart(today);
 
   const enabled = await getEnabledModules(admin, groupId);
-  const week = await loadMealWeek(admin, { userId: user.id, groupId, weekStart, timeZone, enabled });
+  let week: Awaited<ReturnType<typeof loadMealWeek>>;
+  try {
+    week = await loadMealWeek(admin, { userId: user.id, groupId, weekStart, timeZone, enabled });
+  } catch (err) {
+    reportError("meal-plan draft: reading the week failed", err);
+    return NextResponse.json({ error: "Couldn't read this week. Try again." }, { status: 503 });
+  }
   const byDate = mealEntriesByDate(week.entries);
   const dates = draftableNights(week.weekDates, byDate, week.recipesById, today);
   if (dates.length === 0) return NextResponse.json({ nights: [] });
