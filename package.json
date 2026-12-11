@@ -21,7 +21,7 @@
     "check:web": "turbo run typecheck test smoke --filter=web",
     "db:types": "node scripts/db-types.mjs",
     "restamp": "node scripts/restamp-migration.mjs",
-    "test:scripts": "node --test scripts/restamp-migration.test.mjs",
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "dev-sign-in": "node scripts/dev-sign-in.mjs",
     "new-module": "node scripts/new-module.mjs",
     "postinstall": "node -e \"require('fs').existsSync('scripts/whats-new.mjs') && require('child_process').execFileSync(process.execPath, ['scripts/whats-new.mjs'], { stdio: 'inherit' })\" && (patch-package || node -e \"process.exit(process.env.VERCEL ? 0 : 1)\")"

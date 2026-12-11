@@ -23,7 +23,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MIGRATIONS_DIR = "supabase/migrations";
-const MIGRATION_RE = /^(\d{14})_(.+)\.sql$/;
+// Names are letters, digits and underscores, so references can be found
+// in text; --check reports any other file name.
+const MIGRATION_RE = /^(\d{14})_([A-Za-z0-9_]+)\.sql$/;
 
 /** Splits "20261211170000_comment_reads.sql" into its timestamp and name. */
 export function parseMigration(file) {
@@ -79,7 +81,7 @@ export function rewriteText(text, moves, bare = new Set()) {
   const stamps = new Map(moves.filter((m) => bare.has(m.oldTs)).map((m) => [m.oldTs, m.newTs]));
   return text.replace(/(?<!\d)(\d{14})(?!\d)(_[A-Za-z0-9_]+)?/g, (all, ts, name) => {
     if (name) {
-      // Longest known migration name that this reference starts with.
+      // `name` is the whole run of name characters, so only an exact match counts.
       for (const [from, to] of named) {
         if (all.startsWith(from) && (all.length === from.length || !/[A-Za-z0-9_]/.test(all[from.length] ?? ""))) return to + all.slice(from.length);
       }
@@ -138,7 +140,7 @@ function main(argv) {
   if (check) {
     let bad = false;
     for (const f of odd) {
-      console.error(`::error::${f} does not start with a 14-digit timestamp and an underscore, so this check cannot order it.`);
+      console.error(`::error::${f} must be named <14-digit timestamp>_<letters, digits, underscores>.sql, so this check can order it and restamp can find references to it.`);
       bad = true;
     }
     for (const fs of dupes) {
@@ -187,7 +189,9 @@ function main(argv) {
     const next = rewriteText(text, moves, bare);
     if (mine) {
       for (const m of moves) {
-        if (!bare.has(m.oldTs) && new RegExp(`(?<!\\d)${m.oldTs}(?!\\d)`).test(next)) leftovers.push(`${file}: still names ${m.oldTs}`);
+        // In a chain, one move's new stamp is another's old one: not a leftover.
+        if (bare.has(m.oldTs) || moves.some((o) => o.newTs === m.oldTs)) continue;
+        if (new RegExp(`(?<!\\d)${m.oldTs}(?!\\d)`).test(next)) leftovers.push(`${file}: still names ${m.oldTs}`);
       }
     }
     if (next !== text) {
