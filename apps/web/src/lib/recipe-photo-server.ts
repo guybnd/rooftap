@@ -2,7 +2,7 @@ import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RECIPE_PHOTO_BUCKET, RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
 import { fetchImage } from "@/lib/assistant/web-tools";
-import { isPathInGroup } from "@/lib/r2-storage";
+import { isPathInGroup } from "@/lib/files/paths";
 
 // Copies a web page's recipe picture into the household's recipe-photos
 // folder (core recipes/photos.ts), so the recipe never depends on the other

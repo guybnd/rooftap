@@ -1,35 +1,49 @@
 import { NextResponse } from "next/server";
-import { DOCUMENT_ACCEPTED_TYPES, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
+import { DOCUMENT_ACCEPTED_TYPES, DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
 import { documentUploadRefusal } from "@/lib/document-files";
+import { fileGate, UPLOAD_URL_TTL_SECONDS } from "@/lib/files/gate";
+import { isFileKind } from "@/lib/files/kinds";
+import { groupIdFromPath, isUuid, safePathParts } from "@/lib/files/paths";
+import { defaultStores } from "@/lib/files/store";
 import { getSessionUser } from "@/lib/supabase/session";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getR2Config, groupIdFromPath, r2Delete, r2Exists, r2Key, r2UploadUrl, r2ViewUrl, R2_BUCKETS } from "@/lib/r2-storage";
 
-// Documents-store file access when hosted storage is Cloudflare R2
-// (.docs/r2-storage.md). Both apps call this from packages/core's
-// document-storage seam (cookie on web, Bearer on native). It answers
-// { provider: "supabase" } whenever R2 isn't configured or the object only
-// exists in Supabase, and the client then uses Supabase Storage exactly as
-// before, so self-hosted servers and not-yet-copied files keep working.
+// Hosted file access for both apps (.docs/r2-storage.md), through the file
+// gate (lib/files/gate.ts), which checks the row that owns each file.
 //
-// Access mirrors the Supabase bucket policies (HOUP-291): the first path
-// segment is the group id and the caller must be a member of that group.
-
-const UPLOAD_URL_TTL_SECONDS = 900;
+// Two request shapes:
+//   - By item: { op, kind, id, index? } to view or delete, and
+//     { op: "upload", kind, groupId, itemId, filename, mimeType, sizeBytes }
+//     to upload. The gate names the path. Answers { url } / { ok } /
+//     { path, url, headers, store }, or an error with 400 or 404.
+//   - By path, from apps that predate the gate (documents only): { op,
+//     bucket, path }. The path is only used to find the document row, and
+//     the gate checks that row. Answers { provider: "r2" | "supabase" |
+//     "refused" } as before, so those apps keep working unchanged.
 
 type Op = "upload" | "view" | "delete";
 
 interface Body {
   op?: Op;
+  kind?: unknown;
+  id?: unknown;
+  index?: unknown;
+  groupId?: unknown;
+  itemId?: unknown;
+  filename?: unknown;
   bucket?: string;
   path?: string;
   mimeType?: string;
   sizeBytes?: number;
 }
 
+type Admin = ReturnType<typeof createAdminClient>;
+
 function bad(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
+
+const notFound = () => bad("Not found", 404);
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
@@ -41,57 +55,117 @@ export async function POST(request: Request) {
   } catch {
     return bad("Invalid JSON");
   }
-  const { op, bucket, path } = body;
+  const { op } = body;
   if (op !== "upload" && op !== "view" && op !== "delete") return bad("Unknown op");
-  if (!bucket || !path) return bad("bucket and path are required");
-
-  const config = getR2Config();
-  // r2: false tells clients to stop asking for a while (self-host).
-  if (!config) return NextResponse.json({ provider: "supabase", r2: false });
-  if (!R2_BUCKETS.has(bucket)) return NextResponse.json({ provider: "supabase" });
-
-  const groupId = groupIdFromPath(path);
-  if (!groupId) return bad("Invalid path");
 
   const admin = createAdminClient();
-  const { data: member } = await admin
-    .from("group_members")
-    .select("user_id")
-    .eq("group_id", groupId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!member) return bad("Not found", 404);
-
-  const key = r2Key(bucket, path);
-
   try {
-    if (op === "upload") {
-      const { mimeType, sizeBytes } = body;
-      if (!mimeType || !(DOCUMENT_ACCEPTED_TYPES as readonly string[]).includes(mimeType)) {
-        return bad("Only images (JPG, PNG, WebP) or PDF files are allowed.");
-      }
-      if (typeof sizeBytes !== "number" || !Number.isInteger(sizeBytes) || sizeBytes <= 0) {
-        return bad("Invalid file size.");
-      }
-      // Each household's cap comes from its plan (packages/core/src/entitlements.ts).
-      const refusal = await documentUploadRefusal(admin, groupId, sizeBytes);
-      if (refusal) return NextResponse.json({ provider: "refused", error: refusal });
-      return NextResponse.json({
-        provider: "r2",
-        url: r2UploadUrl(config, key, mimeType, sizeBytes, UPLOAD_URL_TTL_SECONDS),
-        headers: { "Content-Type": mimeType },
-      });
-    }
-
-    if (op === "view") {
-      if (!(await r2Exists(config, key))) return NextResponse.json({ provider: "supabase" });
-      return NextResponse.json({ provider: "r2", url: r2ViewUrl(config, key, SIGNED_URL_TTL_SECONDS) });
-    }
-
-    await r2Delete(config, key);
-    return NextResponse.json({ provider: "r2", ok: true });
+    if (body.kind !== undefined) return await byItem(admin, user.id, op, body);
+    return await byPath(admin, user.id, op, body);
   } catch (err) {
     console.error("storage route failed:", err);
     return bad("Storage is unavailable right now.", 502);
   }
+}
+
+async function byItem(admin: Admin, userId: string, op: Op, body: Body) {
+  const { kind } = body;
+  if (!isFileKind(kind)) return bad("Unknown kind of file");
+  const gate = fileGate(admin, userId);
+
+  if (op === "upload") {
+    const res = await gate.upload(kind, {
+      groupId: String(body.groupId ?? ""),
+      itemId: String(body.itemId ?? ""),
+      filename: typeof body.filename === "string" ? body.filename : "file",
+      mimeType: String(body.mimeType ?? ""),
+      sizeBytes: Number(body.sizeBytes),
+    });
+    if (!res.ok) return bad(res.error, res.status);
+    return NextResponse.json({ path: res.path, url: res.url, headers: res.headers, store: res.store });
+  }
+
+  if (typeof body.id !== "string") return bad("id is required");
+  const index = typeof body.index === "number" && Number.isInteger(body.index) && body.index >= 0 ? body.index : undefined;
+  const ref = { id: body.id, index };
+  if (op === "view") {
+    const url = await gate.view(kind, ref);
+    return url ? NextResponse.json({ url }) : notFound();
+  }
+  return (await gate.remove(kind, ref)) ? NextResponse.json({ ok: true }) : notFound();
+}
+
+/** Apps from before the gate: documents by path. The path only finds the row; the gate decides. */
+async function byPath(admin: Admin, userId: string, op: Op, body: Body) {
+  const { bucket, path } = body;
+  if (!bucket || !path) return bad("bucket and path are required");
+
+  const stores = defaultStores(admin);
+  // No S3 store (self-host): these apps then use Supabase Storage and its bucket rules directly.
+  if (stores.primary.name !== "s3") return NextResponse.json({ provider: "supabase", r2: false });
+  if (bucket !== DOCUMENTS_BUCKET) return NextResponse.json({ provider: "supabase" });
+
+  const groupId = groupIdFromPath(path);
+  if (!groupId) return bad("Invalid path");
+  const gate = fileGate(admin, userId, stores);
+  const key = `${DOCUMENTS_BUCKET}/${path}`;
+
+  const { data: rows, error } = await admin.from("documents").select("id, deleted").eq("group_id", groupId).eq("storage_path", path);
+  if (error) throw new Error(`documents: ${error.message}`);
+  const named = (rows ?? []) as { id: string; deleted: boolean }[];
+  // The gate checks every row that names the file, so any live row will do.
+  let open = false;
+  for (const row of named.filter((r) => !r.deleted)) {
+    if (await gate.find("document", { id: row.id })) {
+      open = true;
+      break;
+    }
+  }
+
+  if (op === "view") {
+    if (!open) return notFound();
+    if (!(await stores.primary.exists(key))) return NextResponse.json({ provider: "supabase" });
+    return NextResponse.json({ provider: "r2", url: await stores.primary.viewUrl(key, SIGNED_URL_TTL_SECONDS) });
+  }
+
+  if (op === "delete") {
+    // An app cleans up an upload whose row failed to save: no row names the
+    // file and no document has the id in its folder name. Any other file
+    // goes through the gate, so an edited row can't free someone's file.
+    if (!open && !(named.length === 0 && (await isLeftover(admin, groupId, userId, path)))) return notFound();
+    await stores.primary.remove([key]);
+    return NextResponse.json({ provider: "r2", ok: true });
+  }
+
+  // Upload to the path the app chose: only a new file in the person's own
+  // household folder ("<household>/<document id>/<file>"), never over one
+  // that exists.
+  const parts = safePathParts(path);
+  if (!parts || parts.length !== 3 || !isUuid(parts[1])) return bad("Invalid path");
+  if (!(await isMember(admin, groupId, userId))) return notFound();
+  const { mimeType, sizeBytes } = body;
+  if (!mimeType || !(DOCUMENT_ACCEPTED_TYPES as readonly string[]).includes(mimeType)) {
+    return bad("Only images (JPG, PNG, WebP) or PDF files are allowed.");
+  }
+  if (typeof sizeBytes !== "number" || !Number.isInteger(sizeBytes) || sizeBytes <= 0) return bad("Invalid file size.");
+  if (named.length > 0 || (await stores.primary.exists(key))) return bad("That file already exists.", 409);
+  // Each household's cap comes from its plan (packages/core/src/entitlements.ts).
+  const refusal = await documentUploadRefusal(admin, groupId, sizeBytes);
+  if (refusal) return NextResponse.json({ provider: "refused", error: refusal });
+  const { url, headers } = await stores.primary.uploadUrl(key, mimeType, sizeBytes, UPLOAD_URL_TTL_SECONDS);
+  return NextResponse.json({ provider: "r2", url, headers });
+}
+
+/** A file in the person's household folder whose document was never saved. */
+async function isLeftover(admin: Admin, groupId: string, userId: string, path: string): Promise<boolean> {
+  const parts = safePathParts(path);
+  if (!parts || parts.length !== 3 || !isUuid(parts[1])) return false;
+  if (!(await isMember(admin, groupId, userId))) return false;
+  const { data } = await admin.from("documents").select("id").eq("id", parts[1]).maybeSingle();
+  return !data;
+}
+
+async function isMember(admin: Admin, groupId: string, userId: string): Promise<boolean> {
+  const { data } = await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", userId).maybeSingle();
+  return !!data;
 }

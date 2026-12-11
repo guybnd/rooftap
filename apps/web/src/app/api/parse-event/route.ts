@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
-import { documentBucket, normalizeParsedEvent, type Document } from "@homeup/core";
+import { normalizeParsedEvent, type Document } from "@homeup/core";
 import { parseEventDetails } from "@/lib/ai/parser";
 import { extractImagesFromPdf, extractPdfText } from "@/lib/pdf-server";
 import { eventPageText, fetchEventPage } from "@/lib/event-page";
 import { getSessionUser } from "@/lib/supabase/session";
 import { requireModules } from "@/lib/server-modules";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getR2Config, isPathInGroup, r2Download, r2Key, R2_BUCKETS } from "@/lib/r2-storage";
+import { fileGate } from "@/lib/files/gate";
 
 // Calendar: fill an event from a link or a ticket. Takes one of `url` (an
 // event or ticketing page), `images` (ticket photos or screenshots as data
@@ -103,28 +103,12 @@ async function readGroupDocument(
   const { data: doc } = await admin.from("documents").select("*").eq("id", documentId).eq("deleted", false).maybeSingle();
   const document = doc as Document | null;
   if (!document) return { error: "That document wasn't found.", status: 404 };
-  const { data: member } = await admin
-    .from("group_members")
-    .select("user_id")
-    .eq("group_id", document.group_id)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!member) return { error: "That document wasn't found.", status: 404 };
   const mimeType = document.mime_type ?? "";
   if (mimeType !== "application/pdf" && !mimeType.startsWith("image/")) {
     return { error: "Only a photo or PDF can fill an event.", status: 422 };
   }
-  // A member can edit a row's storage_path, and the service role skips the
-  // bucket policies, so the path must sit in the document's own household.
-  if (!isPathInGroup(document.storage_path, document.group_id)) return { error: "That document couldn't be read.", status: 404 };
-  const bucket = documentBucket(document.source);
-  // Hosted: the R2 copy when there is one (.docs/r2-storage.md).
-  const r2 = getR2Config();
-  if (r2 && R2_BUCKETS.has(bucket)) {
-    const bytes = await r2Download(r2, r2Key(bucket, document.storage_path)).catch(() => null);
-    if (bytes) return { base64: Buffer.from(bytes).toString("base64"), mimeType };
-  }
-  const { data: blob, error } = await admin.storage.from(bucket).download(document.storage_path);
-  if (error || !blob) return { error: "That document couldn't be read.", status: 502 };
-  return { base64: Buffer.from(await blob.arrayBuffer()).toString("base64"), mimeType };
+  // The file gate checks the household, the document's privacy and its path.
+  const bytes = await fileGate(admin, userId).read("document", { id: document.id });
+  if (!bytes) return { error: "That document couldn't be read.", status: 404 };
+  return { base64: Buffer.from(bytes).toString("base64"), mimeType };
 }

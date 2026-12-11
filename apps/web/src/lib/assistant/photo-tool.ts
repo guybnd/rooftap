@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { FILE_PHOTO_TOOL, toolGate, type TrustLevel } from "@homeup/core";
 import type { AssistantTool } from "./tools";
 import { photoBytes } from "./photos";
-import { isPathInGroup } from "@/lib/r2-storage";
+import { isPathInGroup } from "@/lib/files/paths";
 
 // The Assistant's way to keep a chat photo: it files a copy in Documents
 // (receipts, warranties, letters), which stays after the chat photo is

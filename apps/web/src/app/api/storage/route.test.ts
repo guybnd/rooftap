@@ -1,175 +1,212 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The household boundary for files in R2 (.docs/r2-storage.md): a caller only
-// gets a link for a path whose first segment is a group they belong to,
-// mirroring the HOUP-291 Supabase bucket policies.
+// /api/storage on the file gate (HOUP-848, .docs/r2-storage.md). Requests by
+// item go through the gate; requests by path from older apps only use the
+// path to find the document row, and the gate checks that row. Either way a
+// member of another household gets "not found".
 
 const getSessionUserMock = vi.fn();
 vi.mock("@/lib/supabase/session", () => ({ getSessionUser: getSessionUserMock }));
 
-// group_members rows the fake admin client knows about: "user:group".
-let memberships = new Set<string>();
-// group_entitlements rows by group id.
+type Row = Record<string, unknown>;
+let tables: Record<string, Row[]> = {};
 let usedBytes = 0;
-let entitlements: Record<string, { plan: string; plan_expires_at: string | null; billing_exempt: boolean }> = {};
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ data: usedBytes, error: null }),
     from: (table: string) => {
-      const filters: Record<string, string> = {};
+      const filters: [string, unknown][] = [];
+      const run = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => (v && typeof v === "object" && "contains" in v ? (v.contains as unknown[]).every((x) => ((r[c] as unknown[]) ?? []).includes(x)) : r[c] === v)));
       const q = {
         select: () => q,
-        eq: (col: string, val: string) => {
-          filters[col] = val;
-          return q;
-        },
-        maybeSingle: async () => {
-          if (table === "group_entitlements") return { data: entitlements[filters.group_id] ?? null, error: null };
-          return {
-            data: memberships.has(`${filters.user_id}:${filters.group_id}`) ? { user_id: filters.user_id } : null,
-            error: null,
-          };
-        },
+        eq: (col: string, val: unknown) => (filters.push([col, val]), q),
+        contains: (col: string, vals: unknown[]) => (filters.push([col, { contains: vals }]), q),
+        not: () => q,
+        maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
+        then: (resolve: (v: unknown) => unknown) => resolve({ data: run(), error: null }),
       };
       return q;
     },
   }),
 }));
 
-const r2ExistsMock = vi.fn();
-const r2DeleteMock = vi.fn();
-let r2Configured = true;
-vi.mock("@/lib/r2-storage", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/r2-storage")>();
+const s3Keys = new Set<string>();
+const removed: string[] = [];
+let s3Configured = true;
+function fakeStore(name: "s3" | "supabase", keys: Set<string>) {
   return {
-    ...actual,
-    getR2Config: () => (r2Configured ? { accountId: "acct", accessKeyId: "a", secretAccessKey: "s", bucket: "homeup" } : null),
-    r2Exists: (...args: unknown[]) => r2ExistsMock(...args),
-    r2Delete: (...args: unknown[]) => r2DeleteMock(...args),
+    name,
+    uploadUrl: async (key: string, mimeType: string) => ({ url: `${name}://put/${key}`, headers: { "Content-Type": mimeType } }),
+    viewUrl: async (key: string) => `${name}://get/${key}`,
+    exists: async (key: string) => keys.has(key),
+    get: async () => null,
+    put: async () => undefined,
+    remove: async (ks: string[]) => void removed.push(...ks.map((k) => `${name}:${k}`)),
+    list: async () => [],
   };
-});
+}
+vi.mock("@/lib/files/store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/files/store")>()),
+  defaultStores: () =>
+    s3Configured
+      ? { primary: fakeStore("s3", s3Keys), fallback: fakeStore("supabase", new Set()) }
+      : { primary: fakeStore("supabase", new Set()), fallback: null },
+}));
 
 const MINE = "11111111-1111-4111-8111-111111111111";
 const THEIRS = "22222222-2222-4222-8222-222222222222";
-
-function req(body: unknown): Request {
-  return new Request("https://example.com/api/storage", {
-    method: "POST",
-    body: JSON.stringify(body),
-    headers: { "content-type": "application/json" },
-  });
-}
+const DOC = "33333333-3333-4333-8333-333333333333";
+const THEIR_DOC = "44444444-4444-4444-8444-444444444444";
+const NEW_DOC = "55555555-5555-4555-8555-555555555555";
+const PATH = `${MINE}/${DOC}/f.pdf`;
+const THEIR_PATH = `${THEIRS}/${THEIR_DOC}/f.pdf`;
 
 async function call(body: unknown) {
   const { POST } = await import("./route");
-  const res = await POST(req(body));
+  const res = await POST(new Request("https://example.com/api/storage", { method: "POST", body: JSON.stringify(body) }));
   return { status: res.status, json: await res.json() };
 }
 
-// The first import pulls in next/server and core; keep it out of the per-test timeout.
 beforeAll(async () => {
   await import("./route");
 }, 30_000);
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  r2Configured = true;
-  memberships = new Set([`me:${MINE}`]);
-  entitlements = {};
+  s3Configured = true;
   usedBytes = 0;
+  removed.length = 0;
+  s3Keys.clear();
+  s3Keys.add(`documents/${PATH}`);
+  s3Keys.add(`documents/${THEIR_PATH}`);
+  tables = {
+    group_members: [
+      { group_id: MINE, user_id: "me" },
+      { group_id: THEIRS, user_id: "them" },
+    ],
+    group_entitlements: [],
+    documents: [
+      { id: DOC, group_id: MINE, storage_path: PATH, source: "upload", deleted: false },
+      { id: THEIR_DOC, group_id: THEIRS, storage_path: THEIR_PATH, source: "upload", deleted: false },
+    ],
+  };
   getSessionUserMock.mockResolvedValue({ id: "me" });
-  r2ExistsMock.mockResolvedValue(true);
 });
 
-describe("POST /api/storage", () => {
+describe("POST /api/storage, by item", () => {
   it("401s without a signed-in user", async () => {
     getSessionUserMock.mockResolvedValue(null);
-    expect((await call({ op: "view", bucket: "documents", path: `${MINE}/d/f.pdf` })).status).toBe(401);
+    expect((await call({ op: "view", kind: "document", id: DOC })).status).toBe(401);
   });
 
-  it("gives a member a link to their own household's file", async () => {
-    const { status, json } = await call({ op: "view", bucket: "documents", path: `${MINE}/d/f.pdf` });
+  it("gives a member a link to their household's document", async () => {
+    expect(await call({ op: "view", kind: "document", id: DOC })).toEqual({ status: 200, json: { url: `s3://get/documents/${PATH}` } });
+  });
+
+  it("answers not found for another household's document, and deletes nothing", async () => {
+    expect((await call({ op: "view", kind: "document", id: THEIR_DOC })).status).toBe(404);
+    expect((await call({ op: "delete", kind: "document", id: THEIR_DOC })).status).toBe(404);
+    expect(removed).toEqual([]);
+  });
+
+  it("names the upload path itself, in the person's household folder", async () => {
+    const { status, json } = await call({ op: "upload", kind: "document", groupId: MINE, itemId: NEW_DOC, filename: "../x.pdf", mimeType: "application/pdf", sizeBytes: 10 });
     expect(status).toBe(200);
-    expect(json.provider).toBe("r2");
-    expect(json.url).toContain(`/homeup/documents/${MINE}/d/f.pdf?`);
+    expect(json.path).toMatch(new RegExp(`^${MINE}/${NEW_DOC}/[0-9a-f-]{36}-.+\\.pdf$`));
+    expect(json.path).not.toContain("..");
+    expect(json.url).toBe(`s3://put/documents/${json.path}`);
   });
 
-  it.each(["view", "upload", "delete"])("refuses %s on another household's path", async (op) => {
-    const { status, json } = await call({ op, bucket: "documents", path: `${THEIRS}/d/f.pdf`, mimeType: "application/pdf", sizeBytes: 10 });
+  it("refuses an upload into another household", async () => {
+    expect((await call({ op: "upload", kind: "document", groupId: THEIRS, itemId: NEW_DOC, filename: "x.pdf", mimeType: "application/pdf", sizeBytes: 10 })).status).toBe(404);
+  });
+
+  it("refuses an upload past the household's plan", async () => {
+    usedBytes = 2 * 1024 ** 3;
+    const res = await call({ op: "upload", kind: "document", groupId: MINE, itemId: NEW_DOC, filename: "x.pdf", mimeType: "application/pdf", sizeBytes: 2048 });
+    expect(res).toEqual({ status: 400, json: { error: "Your household's 2 GB of document storage is full. Delete some documents to make room." } });
+  });
+
+  it("works the same on a self-hosted server, through Supabase", async () => {
+    s3Configured = false;
+    expect((await call({ op: "view", kind: "document", id: DOC })).status).toBe(404); // the fake Supabase store has no file
+  });
+
+  it("rejects an unknown kind", async () => {
+    expect((await call({ op: "view", kind: "anything", id: DOC })).status).toBe(400);
+  });
+});
+
+describe("POST /api/storage, by path (apps from before the gate)", () => {
+  it("gives a member the R2 link for a document row's file", async () => {
+    expect((await call({ op: "view", bucket: "documents", path: PATH })).json).toEqual({ provider: "r2", url: `s3://get/documents/${PATH}` });
+  });
+
+  it("sends the app to Supabase when the file has no copy in R2 yet", async () => {
+    s3Keys.clear();
+    expect((await call({ op: "view", bucket: "documents", path: PATH })).json).toEqual({ provider: "supabase" });
+  });
+
+  it.each(["view", "delete", "upload"])("refuses %s on another household's path", async (op) => {
+    const { status, json } = await call({ op, bucket: "documents", path: THEIR_PATH, mimeType: "application/pdf", sizeBytes: 10 });
     expect(status).toBe(404);
     expect(json.url).toBeUndefined();
-    expect(r2ExistsMock).not.toHaveBeenCalled();
-    expect(r2DeleteMock).not.toHaveBeenCalled();
+    expect(removed).toEqual([]);
   });
 
-  it.each([
-    `${MINE}/../${THEIRS}/d/f.pdf`,
-    `/${THEIRS}/d/f.pdf`,
-    `not-a-group/d/f.pdf`,
-    `${MINE}`,
-    `${MINE}\\..\\${THEIRS}/f.pdf`,
-  ])("rejects a path that could escape the household prefix: %s", async (path) => {
-    const { status, json } = await call({ op: "view", bucket: "documents", path });
-    expect(status).toBe(400);
-    expect(json.url).toBeUndefined();
+  it("gives no link for a path no row names", async () => {
+    expect((await call({ op: "view", bucket: "documents", path: `${MINE}/${NEW_DOC}/other.pdf` })).status).toBe(404);
   });
 
-  it("only signs uploads of allowed types within the size cap", async () => {
-    const path = `${MINE}/d/f.pdf`;
+  it("lets a member delete their household's leftover file that no row names", async () => {
+    expect((await call({ op: "delete", bucket: "documents", path: `${MINE}/${NEW_DOC}/left.pdf` })).json).toEqual({ provider: "r2", ok: true });
+    expect(removed).toEqual([`s3:documents/${MINE}/${NEW_DOC}/left.pdf`]);
+  });
+
+  it("never deletes a file whose document still exists, even when its row was pointed elsewhere", async () => {
+    tables.documents[0].storage_path = `${MINE}/${DOC}/moved.pdf`;
+    expect((await call({ op: "delete", bucket: "documents", path: PATH })).status).toBe(404);
+    expect(removed).toEqual([]);
+  });
+
+  it("gives a link through a live row when a deleted row names the same file", async () => {
+    tables.documents.unshift({ id: NEW_DOC, group_id: MINE, storage_path: PATH, source: "upload", deleted: true });
+    expect((await call({ op: "view", bucket: "documents", path: PATH })).json).toEqual({ provider: "r2", url: `s3://get/documents/${PATH}` });
+  });
+
+  it.each([`${MINE}/../${THEIRS}/d/f.pdf`, `/${THEIRS}/d/f.pdf`, `not-a-group/d/f.pdf`, `${MINE}`, `${MINE}\\..\\${THEIRS}/f.pdf`, `${MINE}/%2e%2e/${THEIRS}/f.pdf`])(
+    "rejects a path that could escape the household folder: %s",
+    async (path) => {
+      const { status, json } = await call({ op: "view", bucket: "documents", path });
+      expect(status).toBe(400);
+      expect(json.url).toBeUndefined();
+    },
+  );
+
+  it("signs an upload only for a new file of an allowed type within the cap", async () => {
+    const path = `${MINE}/${NEW_DOC}/new.pdf`;
     expect((await call({ op: "upload", bucket: "documents", path, mimeType: "text/html", sizeBytes: 10 })).status).toBe(400);
     expect((await call({ op: "upload", bucket: "documents", path, mimeType: "application/pdf", sizeBytes: 0 })).status).toBe(400);
     expect((await call({ op: "upload", bucket: "documents", path, mimeType: "application/pdf", sizeBytes: 21 * 1024 * 1024 })).json).toEqual({
       provider: "refused",
       error: "File is too large (max 20 MB).",
     });
-    const ok = await call({ op: "upload", bucket: "documents", path, mimeType: "application/pdf", sizeBytes: 10 });
-    expect(ok.json.provider).toBe("r2");
-    expect(ok.json.url).toContain("X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost");
-  });
-
-  it("lets a comped household upload far bigger files", async () => {
-    entitlements[MINE] = { plan: "free", plan_expires_at: null, billing_exempt: true };
-    const path = `${MINE}/d/f.pdf`;
-    const big = await call({ op: "upload", bucket: "documents", path, mimeType: "application/pdf", sizeBytes: 3 * 1024 ** 3 });
-    expect(big.json.provider).toBe("r2");
-    const tooBig = await call({ op: "upload", bucket: "documents", path, mimeType: "application/pdf", sizeBytes: 6 * 1024 ** 3 });
-    expect(tooBig.json).toEqual({ provider: "refused", error: "File is too large (max 5 GB)." });
-  });
-
-  it("refuses an upload that would take a household past its storage total", async () => {
-    usedBytes = 2 * 1024 ** 3 - 1024;
-    const res = await call({ op: "upload", bucket: "documents", path: `${MINE}/d/f.pdf`, mimeType: "application/pdf", sizeBytes: 2048 });
-    expect(res.json).toEqual({
-      provider: "refused",
-      error: "Your household's 2 GB of document storage is full. Delete some documents to make room.",
+    expect((await call({ op: "upload", bucket: "documents", path, mimeType: "application/pdf", sizeBytes: 10 })).json).toEqual({
+      provider: "r2",
+      url: `s3://put/documents/${path}`,
+      headers: { "Content-Type": "application/pdf" },
     });
   });
 
-  it("never applies a storage total to a comped household", async () => {
-    entitlements[MINE] = { plan: "free", plan_expires_at: null, billing_exempt: true };
-    usedBytes = 500 * 1024 ** 3;
-    const res = await call({ op: "upload", bucket: "documents", path: `${MINE}/d/f.pdf`, mimeType: "application/pdf", sizeBytes: 2048 });
-    expect(res.json.provider).toBe("r2");
+  it("never signs an upload over a file that exists", async () => {
+    expect((await call({ op: "upload", bucket: "documents", path: PATH, mimeType: "application/pdf", sizeBytes: 10 })).status).toBe(409);
   });
 
-  it("gives Plus households the Plus cap", async () => {
-    entitlements[MINE] = { plan: "plus", plan_expires_at: null, billing_exempt: false };
-    const res = await call({ op: "upload", bucket: "documents", path: `${MINE}/d/f.pdf`, mimeType: "application/pdf", sizeBytes: 500 * 1024 * 1024 });
-    expect(res.json.provider).toBe("r2");
+  it("keeps other buckets on Supabase", async () => {
+    expect((await call({ op: "view", bucket: "cost-documents", path: `${MINE}/x/f.pdf` })).json).toEqual({ provider: "supabase" });
   });
 
-  it("sends the client to Supabase when the file has no R2 copy", async () => {
-    r2ExistsMock.mockResolvedValue(false);
-    expect((await call({ op: "view", bucket: "documents", path: `${MINE}/d/f.pdf` })).json).toEqual({ provider: "supabase" });
-  });
-
-  it("never hands out R2 links for buckets that aren't on R2", async () => {
-    const { json } = await call({ op: "view", bucket: "cost-documents", path: `${MINE}/f.pdf` });
-    expect(json).toEqual({ provider: "supabase" });
-  });
-
-  it("tells clients R2 is off when it isn't configured", async () => {
-    r2Configured = false;
-    expect((await call({ op: "view", bucket: "documents", path: `${MINE}/d/f.pdf` })).json).toEqual({ provider: "supabase", r2: false });
+  it("tells apps R2 is off on a server without an S3 store", async () => {
+    s3Configured = false;
+    expect((await call({ op: "view", bucket: "documents", path: PATH })).json).toEqual({ provider: "supabase", r2: false });
   });
 });

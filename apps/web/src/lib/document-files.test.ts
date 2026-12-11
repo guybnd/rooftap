@@ -1,15 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const r2 = vi.hoisted(() => ({ config: null as null | { bucket: string }, objects: new Map<string, ArrayBuffer>() }));
-vi.mock("@/lib/r2-storage", async (importOriginal) => ({
-  groupIdFromPath: (await importOriginal<typeof import("@/lib/r2-storage")>()).groupIdFromPath,
-  R2_BUCKETS: new Set(["documents"]),
-  getR2Config: () => r2.config,
-  r2Key: (bucket: string, path: string) => `${bucket}/${path}`,
-  r2Download: vi.fn(async (_c: unknown, key: string) => r2.objects.get(key) ?? null),
-  r2Delete: vi.fn(async (_c: unknown, key: string) => void r2.objects.delete(key)),
-  r2UploadUrl: (_c: unknown, key: string) => `https://r2.test/${key}`,
-}));
+import { describe, expect, it } from "vitest";
+import type { FileStore, GateStores } from "@/lib/files/store";
 
 import { documentUploadRefusal, readDocumentFile, storeDocumentFile } from "./document-files";
 
@@ -39,56 +29,62 @@ function admin(opts: { supabase?: Record<string, string>; plan?: string | null; 
   return { client: client as never, uploads };
 }
 
-beforeEach(() => {
-  r2.config = null;
-  r2.objects.clear();
-  vi.unstubAllGlobals();
-});
+function store(name: FileStore["name"], files: Record<string, string> = {}) {
+  const puts: string[] = [];
+  const st: FileStore = {
+    name,
+    uploadUrl: async () => ({ url: "", headers: {} }),
+    viewUrl: async () => null,
+    exists: async (k) => k in files,
+    get: async (k) => (k in files ? (bytes(files[k]).buffer as ArrayBuffer) : null),
+    put: async (k, b) => void (puts.push(k), (files[k] = new TextDecoder().decode(b))),
+    remove: async (keys) => keys.forEach((k) => delete files[k]),
+    list: async () => [],
+  };
+  return { st, puts, files };
+}
 
 describe("readDocumentFile", () => {
-  it("reads R2 first, then Supabase for a file not copied yet", async () => {
-    r2.config = { bucket: "b" };
-    r2.objects.set(`documents/${G1}/a.pdf`, bytes("from r2").buffer as ArrayBuffer);
-    const { client } = admin({ supabase: { [`documents/${G1}/b.pdf`]: "from supabase" } });
-    expect(text(await readDocumentFile(client, G1, { storage_path: `${G1}/a.pdf`, source: "capture" }))).toBe("from r2");
-    expect(text(await readDocumentFile(client, G1, { storage_path: `${G1}/b.pdf`, source: "capture" }))).toBe("from supabase");
-    expect(await readDocumentFile(client, G1, { storage_path: `${G1}/c.pdf`, source: "capture" })).toBeNull();
+  it("reads the S3 store first, then Supabase for a file not copied yet", async () => {
+    const s3 = store("s3", { [`documents/${G1}/a.pdf`]: "from r2" });
+    const sb = store("supabase", { [`documents/${G1}/b.pdf`]: "from supabase" });
+    const stores: GateStores = { primary: s3.st, fallback: sb.st };
+    const { client } = admin();
+    expect(text(await readDocumentFile(client, G1, { storage_path: `${G1}/a.pdf`, source: "capture" }, stores))).toBe("from r2");
+    expect(text(await readDocumentFile(client, G1, { storage_path: `${G1}/b.pdf`, source: "capture" }, stores))).toBe("from supabase");
+    expect(await readDocumentFile(client, G1, { storage_path: `${G1}/c.pdf`, source: "capture" }, stores)).toBeNull();
   });
 
   it("never reads a path outside the household's own folder", async () => {
-    r2.config = { bucket: "b" };
-    r2.objects.set(`documents/${G2}/a.pdf`, bytes("other house").buffer as ArrayBuffer);
-    const { client } = admin({ supabase: { [`documents/${G2}/b.pdf`]: "other house", [`documents/${G1}/../${G2}/b.pdf`]: "other house" } });
-    for (const storage_path of [`${G2}/a.pdf`, `${G2}/b.pdf`, `${G1}/../${G2}/b.pdf`, `/${G1}/a.pdf`]) {
-      expect(await readDocumentFile(client, G1, { storage_path, source: "capture" })).toBeNull();
+    const files = { [`documents/${G2}/a.pdf`]: "other house", [`documents/${G1}/../${G2}/b.pdf`]: "other house" };
+    const stores: GateStores = { primary: store("s3", files).st, fallback: store("supabase", files).st };
+    const { client } = admin();
+    for (const storage_path of [`${G2}/a.pdf`, `${G2}/b.pdf`, `${G1}/../${G2}/b.pdf`, `/${G1}/a.pdf`, `${G1}/%2e%2e/${G2}/a.pdf`]) {
+      expect(await readDocumentFile(client, G1, { storage_path, source: "capture" }, stores)).toBeNull();
     }
   });
 
-  it("reads a cost file from its own bucket, which is never in R2", async () => {
-    r2.config = { bucket: "b" };
-    const { client } = admin({ supabase: { [`cost-documents/${G1}/r.pdf`]: "receipt" } });
-    expect(text(await readDocumentFile(client, G1, { storage_path: `${G1}/r.pdf`, source: "cost" }))).toBe("receipt");
+  it("reads a cost file from its own area", async () => {
+    const stores: GateStores = { primary: store("s3").st, fallback: store("supabase", { [`cost-documents/${G1}/r.pdf`]: "receipt" }).st };
+    expect(text(await readDocumentFile(admin().client, G1, { storage_path: `${G1}/r.pdf`, source: "cost" }, stores))).toBe("receipt");
   });
 });
 
 describe("storeDocumentFile", () => {
-  it("puts the file in R2 when it is set up, with a timeout", async () => {
-    r2.config = { bucket: "b" };
-    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const { client, uploads } = admin();
-    expect(await storeDocumentFile(client, { path: `${G1}/d/x.pdf`, bytes: bytes("%PDF"), mimeType: "application/pdf" })).toBe("r2");
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(`https://r2.test/documents/${G1}/d/x.pdf`);
-    expect(init).toMatchObject({ method: "PUT", headers: { "Content-Type": "application/pdf" } });
-    expect(init.signal).toBeInstanceOf(AbortSignal);
-    expect(uploads).toEqual([]);
+  it("puts the file in the S3 store when it is set up", async () => {
+    const s3 = store("s3");
+    const sb = store("supabase");
+    expect(await storeDocumentFile(admin().client, { path: `${G1}/d/x.pdf`, bytes: bytes("%PDF"), mimeType: "application/pdf" }, { primary: s3.st, fallback: sb.st })).toBe("s3");
+    expect(s3.puts).toEqual([`documents/${G1}/d/x.pdf`]);
+    expect(sb.puts).toEqual([]);
   });
 
-  it("uses Supabase Storage on a server without R2", async () => {
-    const { client, uploads } = admin();
-    expect(await storeDocumentFile(client, { path: `${G1}/d/x.pdf`, bytes: bytes("%PDF"), mimeType: "application/pdf" })).toBe("supabase");
-    expect(uploads).toEqual([{ bucket: "documents", path: `${G1}/d/x.pdf` }]);
+  it("uses Supabase Storage on a server without an S3 store, under Supabase's own size cap", async () => {
+    const sb = store("supabase");
+    expect(await storeDocumentFile(admin().client, { path: `${G1}/d/x.pdf`, bytes: bytes("%PDF"), mimeType: "application/pdf" }, { primary: sb.st, fallback: null })).toBe("supabase");
+    expect(sb.puts).toEqual([`documents/${G1}/d/x.pdf`]);
+    const big = { path: `${G1}/d/y.pdf`, bytes: new Uint8Array(51 * 1024 * 1024), mimeType: "application/pdf" };
+    await expect(storeDocumentFile(admin().client, big, { primary: sb.st, fallback: null })).rejects.toThrow(/too large/);
   });
 });
 

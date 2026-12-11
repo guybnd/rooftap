@@ -2,15 +2,29 @@
 
 > **TL;DR** Hosted Rooftap keeps documents-store files in Cloudflare R2 (free up to 10 GB, no download fees, per-file cap by household plan). Supabase Storage stays the fallback: for self-hosted servers, for files not copied yet, and whenever R2 or the API can't be reached. Existing files are copied by a script that never deletes anything.
 
+## The file gate
+
+Every hosted file is reached through one server component, the file gate (`apps/web/src/lib/files/`). In R2 our server is the only lock on a file, so nothing else may sign a link, upload, read or delete.
+
+- `gate.ts` finds the row that owns the file first. `kinds.ts` lists each kind: a document, a cost line's receipt, a grocery receipt, a recipe photo, a home search photo and an Assistant message's photo.
+- Then it runs three checks. The person is a member of the row's household. The row's privacy rule lets them see it (the same `canSee` rule as the Assistant's tools). The row's path is in that household's folder (`paths.ts`). Only then does it build the key and ask the store. A failed check answers "not found".
+- An upload names its item (`groupId`, `itemId`); the gate chooses the path, `<household>/<item>/<random id>-<file name>`, and the app saves that path on its row.
+- `store.ts`: one `FileStore` interface with two adapters. `s3Store` works with any S3-compatible store: Cloudflare R2 today, and AWS S3, Backblaze B2 or MinIO by setting `FILE_STORE_ENDPOINT`, `FILE_STORE_REGION`, `FILE_STORE_BUCKET`, `FILE_STORE_ACCESS_KEY_ID` and `FILE_STORE_SECRET_ACCESS_KEY` (without them, the `R2_*` settings below still work). `supabaseStore` is Supabase Storage. Keys are `<bucket>/<path>` in both, so a copy between stores is one to one.
+- The store's keys need read, write, delete and list rights on the bucket. Without list rights, AWS S3 answers 403 for a missing file, and the gate reports an outage instead of falling back to Supabase.
+- Self-hosted servers have no S3 store: the gate uses Supabase alone, and the Supabase bucket rules stay on as a second lock.
+- `files-gate-only.test.ts` fails any file outside the gate that calls Supabase Storage, signs a URL or imports the R2 helpers. Files that still do are listed in `files-gate-baseline.ts`, which only shrinks (epic HOUP-847 moves them).
+- A member could point a row of their own at someone's private file. So the gate opens a file only for a person who may see every row, of every kind, that names it. The cost: a member can lock a shared file away from the rest of the household with a private row of their own. Nothing leaks, and the row's owner can undo it.
+- `gate.test.ts` runs the household, privacy, path and upload checks on every kind of file. A new kind fails it until it has a case.
+
 ## How it works
 
 - Scope: the `documents` bucket only (the documents store). Legacy buckets (`cost-documents`, `apartment-photos`, `photos`) stay in Supabase.
 - R2 keys mirror Supabase paths: the object `documents/<group>/<doc>/<file>` in R2 is the copy of `<group>/<doc>/<file>` in the Supabase `documents` bucket. No database column records where a file lives.
-- Both apps call `POST /api/storage` (`apps/web/src/app/api/storage/route.ts`) through packages/core's seam (`packages/core/src/modules/documents/document-storage.ts`, registered by each app's `lib/document-storage-env.ts`):
+- Both apps call `POST /api/storage`. New requests name an item and go through the gate. Older apps send a path, and the route uses it only to find the document row (`apps/web/src/app/api/storage/route.ts`) through packages/core's seam (`packages/core/src/modules/documents/document-storage.ts`, registered by each app's `lib/document-storage-env.ts`):
   - `upload`: returns a presigned PUT pinned to the file's type and size, or `supabase`.
   - `view`: returns a presigned GET when the R2 copy exists, otherwise `supabase` (the client signs a Supabase URL as before).
   - `delete`: removes the R2 copy. The Supabase original is removed by the client as before.
-- Access mirrors the Supabase bucket policies (HOUP-291): the path's first segment is the group id, and the caller must be a member of it.
+- Access goes through the file gate (above): the row's household, its privacy rule and its path are checked.
 - When the four `R2_*` env vars are unset the route answers `{ provider: "supabase", r2: false }`, and clients stop asking for five minutes. Self-hosted servers need nothing.
 - Caps: per household, from its plan in `group_entitlements` (`packages/core/src/entitlements.ts`): Free 20 MB per file and 2 GB in total, Plus 1 GB per file and 25 GB in total, comped (`billing_exempt`) 5 GB per file (R2's single-upload ceiling) with no total. The total counts live `documents` rows (`group_document_bytes`). The route enforces them; clients only pre-check against the largest. Supabase fallback stays 50 MB (`SUPABASE_DOCUMENT_MAX_BYTES`, the bucket limit and the Supabase Free maximum).
 - Comping a household (service role only; members can read their row, nobody can write it from the app):

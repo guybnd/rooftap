@@ -36,10 +36,10 @@ function amzDates(now) {
  *
  * @param {{ method: string, host: string, path: string, region: string,
  *   accessKeyId: string, secretAccessKey: string, expiresIn: number,
- *   headers?: Record<string, string>, now?: Date }} args
+ *   headers?: Record<string, string>, query?: Record<string, string>, now?: Date }} args
  * @returns {string} the presigned https URL
  */
-export function presignUrl({ method, host, path, region, accessKeyId, secretAccessKey, expiresIn, headers = {}, now = new Date() }) {
+export function presignUrl({ method, host, path, region, accessKeyId, secretAccessKey, expiresIn, headers = {}, query: extraQuery = {}, now = new Date() }) {
   const { amzDate, dateStamp } = amzDates(now);
   const scope = `${dateStamp}/${region}/s3/aws4_request`;
 
@@ -54,6 +54,7 @@ export function presignUrl({ method, host, path, region, accessKeyId, secretAcce
     "X-Amz-Date": amzDate,
     "X-Amz-Expires": String(expiresIn),
     "X-Amz-SignedHeaders": signedHeaders,
+    ...extraQuery,
   };
   const canonicalQuery = Object.keys(query)
     .sort()
@@ -113,4 +114,53 @@ export function presignR2(config, { method, key, expiresIn, headers, now }) {
 /** The R2 key for a Supabase Storage object. */
 export function r2Key(bucket, path) {
   return `${bucket}/${path}`;
+}
+
+/**
+ * Settings for any S3-compatible store (Cloudflare R2, AWS S3, Backblaze B2,
+ * MinIO), or null when none is set up. FILE_STORE_* names any provider;
+ * without them the older R2_* settings still work. Requests use path-style
+ * URLs (https://<host>/<bucket>/<key>), which all of these accept.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {{ host: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string } | null}
+ */
+export function s3ConfigFromEnv(env) {
+  const host = env.FILE_STORE_ENDPOINT?.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  if (host || env.FILE_STORE_BUCKET) {
+    const { FILE_STORE_BUCKET: bucket, FILE_STORE_ACCESS_KEY_ID: accessKeyId, FILE_STORE_SECRET_ACCESS_KEY: secretAccessKey } = env;
+    if (!host || !bucket || !accessKeyId || !secretAccessKey) return null;
+    return { host, region: env.FILE_STORE_REGION || "auto", bucket, accessKeyId, secretAccessKey };
+  }
+  const r2 = r2ConfigFromEnv(env);
+  if (!r2) return null;
+  return {
+    host: `${r2.accountId}.r2.cloudflarestorage.com`,
+    region: "auto",
+    bucket: r2.bucket,
+    accessKeyId: r2.accessKeyId,
+    secretAccessKey: r2.secretAccessKey,
+  };
+}
+
+/**
+ * Presign a request for one object (or, with an empty key and a query, for
+ * the bucket itself, such as a list).
+ *
+ * @param {{ host: string, region: string, bucket: string, accessKeyId: string, secretAccessKey: string }} config
+ * @param {{ method: string, key: string, expiresIn: number, headers?: Record<string, string>, query?: Record<string, string>, now?: Date }} req
+ */
+export function presignS3(config, { method, key, expiresIn, headers, query, now }) {
+  return presignUrl({
+    method,
+    host: config.host,
+    path: key ? `/${config.bucket}/${encodeKeyPath(key)}` : `/${config.bucket}`,
+    region: config.region,
+    accessKeyId: config.accessKeyId,
+    secretAccessKey: config.secretAccessKey,
+    expiresIn,
+    headers,
+    query,
+    now,
+  });
 }
