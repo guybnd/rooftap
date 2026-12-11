@@ -1,3 +1,4 @@
+import { appEnv, envValue } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { getAdminConfigValue, setAdminConfigValue } from "@/lib/admin-config";
 import { requireServerOperator } from "@/lib/admin-auth";
@@ -22,12 +23,12 @@ export async function GET() {
           getAdminConfigValue("GOOGLE_CLIENT_SECRET"),
         ]);
         const isSet =
-          Boolean(clientId ?? process.env.GOOGLE_CLIENT_ID) &&
-          Boolean(clientSecret ?? process.env.GOOGLE_CLIENT_SECRET);
+          Boolean(clientId ?? appEnv.GOOGLE_CLIENT_ID) &&
+          Boolean(clientSecret ?? appEnv.GOOGLE_CLIENT_SECRET);
         return { key: def.key, class: def.class, label: def.label, purpose: def.purpose, isSet };
       }
       const stored = await getAdminConfigValue(def.key);
-      const isSet = Boolean(stored ?? process.env[def.key]);
+      const isSet = Boolean(stored ?? envValue(def.key));
       return { key: def.key, class: def.class, label: def.label, purpose: def.purpose, isSet };
     })
   );
@@ -37,7 +38,7 @@ export async function GET() {
     class: def.class,
     label: def.label,
     purpose: def.purpose,
-    isSet: Boolean(process.env[def.key]),
+    isSet: Boolean(envValue(def.key)),
   }));
 
   return NextResponse.json({ keys: [...runtimeStatus, ...buildTimeStatus] });

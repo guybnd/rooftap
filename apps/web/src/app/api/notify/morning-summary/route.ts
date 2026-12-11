@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { AiBlockedError, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
@@ -42,7 +43,7 @@ const SCHEMA = {
 
 export async function POST(request: Request) {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const secrets = [process.env.PUSH_NOTIFY_SECRET, process.env.SUPABASE_SERVICE_ROLE_KEY].filter((s): s is string => !!s);
+  const secrets = [appEnv.PUSH_NOTIFY_SECRET, appEnv.SUPABASE_SERVICE_ROLE_KEY].filter((s): s is string => !!s);
   if (!secrets.some((s) => sameSecret(bearer, s))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const input = (await request.json().catch(() => null)) as {

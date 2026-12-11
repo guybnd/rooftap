@@ -1,3 +1,4 @@
+import { envValue } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { requireServerOperator } from "@/lib/admin-auth";
 import { getAdminConfigValue, setAdminConfigValue } from "@/lib/admin-config";
@@ -31,7 +32,7 @@ export async function GET() {
   const providers = await Promise.all(
     PROVIDERS.map(async (def) => {
       const stored = await getAdminConfigValue(def.keyName);
-      const isSet = Boolean(stored ?? process.env[def.keyName]);
+      const isSet = Boolean(stored ?? envValue(def.keyName));
       return { id: def.id, label: def.label, keyName: def.keyName, isSet };
     })
   );

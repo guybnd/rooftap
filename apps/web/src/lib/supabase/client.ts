@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { createSupabaseClient } from "@homeup/core";
 
 let client: ReturnType<typeof createSupabaseClient> | undefined;
@@ -9,8 +10,8 @@ let client: ReturnType<typeof createSupabaseClient> | undefined;
 export function createClient() {
   if (!client) {
     client = createSupabaseClient({
-      url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      url: appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+      anonKey: appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     });
   }
   return client;

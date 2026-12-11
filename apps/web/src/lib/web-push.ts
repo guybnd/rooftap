@@ -1,5 +1,6 @@
 "use client";
 
+import { appEnv } from "@/lib/env";
 // Web Push for this browser, shared by Settings > Notifications and the
 // one-time ask after sign-in (components/notification-ask.tsx). FLUX-128: the
 // browser permission prompt + PushManager subscription, saved through
@@ -7,7 +8,7 @@
 // Screen (iOS 16.4+), so an iPhone browser tab reports it can't.
 import { webDevice, type PushEnableResult, type PushState } from "@homeup/core";
 
-const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+const VAPID_PUBLIC_KEY = appEnv.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
 // A real VAPID public key is a base64url-encoded uncompressed P-256 point —
 // 87 characters, unpadded. The .env.example placeholder ("your-vapid-public-key")

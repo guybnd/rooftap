@@ -1,3 +1,4 @@
+import { envRecord } from "@/lib/env";
 // Server-only R2 helpers for the documents store (.docs/r2-storage.md).
 // Each call presigns a short-lived request with r2-sign.mjs and runs it with
 // fetch, so there is no S3 SDK. When R2 isn't configured (self-host, or before
@@ -15,7 +16,7 @@ export { groupIdFromPath, isPathInGroup } from "./files/paths";
 export const R2_BUCKETS = new Set(["documents"]);
 
 export function getR2Config() {
-  return r2ConfigFromEnv(process.env);
+  return r2ConfigFromEnv(envRecord());
 }
 
 type R2Config = NonNullable<ReturnType<typeof getR2Config>>;

@@ -1,8 +1,9 @@
+import { appEnv } from "@/lib/env";
 export async function geocodeAddress(
   address: string,
   suburb?: string | null
 ): Promise<{ lat: number; lng: number } | null> {
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const token = appEnv.NEXT_PUBLIC_MAPBOX_TOKEN;
   if (!token) return null;
 
   const query = suburb ? `${address}, ${suburb}, Australia` : `${address}, Australia`;
@@ -46,7 +47,7 @@ function toHomePlace(feature: unknown): HomePlace | null {
  * listings). `country` (the device's region) is tried first.
  */
 export async function geocodeHomePlace(query: string, country?: string | null): Promise<HomePlace | null> {
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const token = appEnv.NEXT_PUBLIC_MAPBOX_TOKEN;
   if (!token || !query.trim()) return null;
   const find = async (only: string | null) => {
     const params = new URLSearchParams({ q: query.trim(), limit: "1", access_token: token });
@@ -63,7 +64,7 @@ export async function geocodeHomePlace(query: string, country?: string | null): 
 
 /** The address at a point, for "Use where I am now". */
 export async function reverseGeocodeHomePlace(lat: number, lng: number): Promise<HomePlace | null> {
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const token = appEnv.NEXT_PUBLIC_MAPBOX_TOKEN;
   if (!token) return null;
   const params = new URLSearchParams({ longitude: String(lng), latitude: String(lat), limit: "1", access_token: token });
   const res = await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?${params}`, { signal: AbortSignal.timeout(10_000) });

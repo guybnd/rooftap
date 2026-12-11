@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { parseModuleList } from "@homeup/core";
 import { serverRelease } from "@/lib/app-release";
@@ -22,8 +23,8 @@ const CORS_HEADERS = {
 };
 
 export async function GET() {
-  const supabaseUrl = process.env.SUPABASE_PUBLIC_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseUrl = appEnv.SUPABASE_PUBLIC_URL || appEnv.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
     return NextResponse.json(
@@ -35,11 +36,11 @@ export async function GET() {
   // Modules this server offers (.docs/modules.md). A runtime var like
   // SUPABASE_PUBLIC_URL, so a prebuilt self-host image can be reconfigured.
   // null = every module.
-  const modules = parseModuleList(process.env.HOMEUP_MODULES);
+  const modules = parseModuleList(appEnv.HOMEUP_MODULES);
   // The newest migration this build shipped with (baked in by next.config.ts),
   // so the store app can hide features this server is too old for
   // (packages/core/src/server-features.ts).
-  const schemaVersion = process.env.HOMEUP_SCHEMA_VERSION || null;
+  const schemaVersion = appEnv.HOMEUP_SCHEMA_VERSION || null;
   // The release this server was built from, the oldest phone build it serves
   // and the newest phone release (packages/core/src/app-release.ts).
   const { version, minAppRuntime, latestApp } = await serverRelease();

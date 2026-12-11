@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { MIN_APP_RUNTIME, type AppRelease, type ServerRelease } from "@homeup/core";
 
 // The server's side of core app-release.ts, for /api/public-config. The
@@ -38,12 +39,12 @@ async function releasePage(repo: string, version: string, fetchImpl: typeof fetc
 
 /** The newest phone release this server offers, or null. */
 export async function latestAppRelease(fetchImpl: typeof fetch = fetch): Promise<AppRelease | null> {
-  const version = process.env.HOMEUP_APP_VERSION || "";
-  const runtime = process.env.HOMEUP_APP_RUNTIME || "";
+  const version = appEnv.HOMEUP_APP_VERSION || "";
+  const runtime = appEnv.HOMEUP_APP_RUNTIME || "";
   if (!version || !runtime) return null;
-  const direct = process.env.APP_DOWNLOAD_URL?.trim();
+  const direct = appEnv.APP_DOWNLOAD_URL?.trim();
   if (direct) return /^https?:\/\//.test(direct) ? { version, runtime, url: direct } : null;
-  const repo = (process.env.ROOFTAP_APP_RELEASES || DEFAULT_REPO).trim();
+  const repo = (appEnv.ROOFTAP_APP_RELEASES || DEFAULT_REPO).trim();
   if (/^(off|false|0|no)$/i.test(repo) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
 
   const key = `${repo}@${version}`;
@@ -57,7 +58,7 @@ export async function latestAppRelease(fetchImpl: typeof fetch = fetch): Promise
 /** Everything /api/public-config says about versions. */
 export async function serverRelease(fetchImpl: typeof fetch = fetch): Promise<ServerRelease> {
   return {
-    version: process.env.HOMEUP_APP_VERSION || null,
+    version: appEnv.HOMEUP_APP_VERSION || null,
     minAppRuntime: MIN_APP_RUNTIME,
     latestApp: await latestAppRelease(fetchImpl),
   };

@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { parseListingFromHtml, parseListingFromImages } from "@/lib/ai/parser";
@@ -14,8 +15,8 @@ export const maxDuration = 60;
 
 function createServiceClient() {
   return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
+    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+    appEnv.SUPABASE_SERVICE_ROLE_KEY!
   );
 }
 

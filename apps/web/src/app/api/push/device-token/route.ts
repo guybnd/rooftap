@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -12,8 +13,8 @@ import { getSessionUser } from "@/lib/supabase/session";
 
 function adminClient() {
   return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+    appEnv.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { autoRefreshToken: false, persistSession: false } }
   );
 }

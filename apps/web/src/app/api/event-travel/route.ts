@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { NextRequest, NextResponse } from "next/server";
 import { MAPBOX_PROFILE, isTravelMode } from "@homeup/core";
 import { geocodeAddress } from "@/lib/geocode";
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (!place || !isTravelMode(mode) || (!hasCoords && !fromPlace)) {
     return NextResponse.json({ error: "place, mode and from_lat/from_lng or from are required" }, { status: 400 });
   }
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const token = appEnv.NEXT_PUBLIC_MAPBOX_TOKEN;
   if (!token) return NextResponse.json({ minutes: null });
 
   const origin = hasCoords ? `${fromLat.toFixed(3)},${fromLng.toFixed(3)}` : fromPlace!.toLowerCase();

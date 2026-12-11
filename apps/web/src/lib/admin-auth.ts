@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -25,11 +26,11 @@ type OperatorGateResult =
 
 /** Whether this deployment names any operator, who can then manage its keys in the app. */
 export function hasServerOperators(): boolean {
-  return (process.env.SERVER_OPERATOR_EMAILS ?? "").split(",").some((email) => email.trim());
+  return (appEnv.SERVER_OPERATOR_EMAILS ?? "").split(",").some((email) => email.trim());
 }
 
 export function isServerOperator(user: User): boolean {
-  const allowlist = process.env.SERVER_OPERATOR_EMAILS;
+  const allowlist = appEnv.SERVER_OPERATOR_EMAILS;
   if (!allowlist || !user.email) return false;
   const emails = allowlist
     .split(",")

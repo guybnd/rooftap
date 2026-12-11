@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -5,13 +6,13 @@ import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
   const bypassAllowed =
-    process.env.NODE_ENV !== "production" || process.env.ALLOW_AUTH_BYPASS === "true";
+    process.env.NODE_ENV !== "production" || appEnv.ALLOW_AUTH_BYPASS === "true";
   if (!bypassAllowed) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const expectedUsername = process.env.BYPASS_USERNAME;
-  const expectedPassword = process.env.BYPASS_PASSWORD;
+  const expectedUsername = appEnv.BYPASS_USERNAME;
+  const expectedPassword = appEnv.BYPASS_PASSWORD;
 
   if (!expectedUsername || !expectedPassword) {
     return NextResponse.json(
@@ -27,8 +28,8 @@ export async function POST(request: Request) {
   }
 
   const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+    appEnv.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { autoRefreshToken: false, persistSession: false } }
   );
 
@@ -66,8 +67,8 @@ export async function POST(request: Request) {
 
   const cookieStore = await cookies();
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+    appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         getAll() {

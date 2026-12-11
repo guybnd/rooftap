@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
 
@@ -7,7 +8,7 @@ export async function GET(request: NextRequest) {
   if (!(await getSessionUser())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const token = appEnv.NEXT_PUBLIC_MAPBOX_TOKEN;
   if (!token) {
     return NextResponse.json({ error: "Mapbox token not configured" }, { status: 500 });
   }

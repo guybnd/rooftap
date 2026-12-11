@@ -3,6 +3,8 @@
 // module-features.ts names the cross-module links). Licence: Elastic 2.0,
 // never "open source". Platforms: a web app (PWA) for every OS that installs on iPhone, native Android, native iOS later.
 
+import { OFFICIAL_SERVER_ORIGIN } from "@homeup/core";
+
 /** Self-hosting in three steps (.docs/self-hosting.md). */
 export const SELF_HOST_STEPS: ReadonlyArray<{ title: string; text: string; code?: readonly string[] }> = [
   { title: "Install Docker", text: "Docker Engine with Compose, on a server, a NAS or a small board computer." },
@@ -286,7 +288,7 @@ export const SELF_HOST_FAQ: ReadonlyArray<[question: string, answer: string]> = 
 
 
 /** The hosted web app, and the Android APKs on the public repo's Releases page. */
-export const WEB_APP_URL = "https://homeup.vercel.app";
+export const WEB_APP_URL = OFFICIAL_SERVER_ORIGIN;
 export const REPO_URL = "https://github.com/guybnd/rooftap";
 export const APK_URL = `${REPO_URL}/releases`;
 

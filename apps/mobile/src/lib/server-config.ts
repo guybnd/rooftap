@@ -3,7 +3,7 @@
 // can be unit-tested with vitest; this file is the platform (SecureStore +
 // fetch) glue around it.
 import * as SecureStore from 'expo-secure-store';
-import { isPublicConfig, normalizeServerOrigin, officialServerMove, type PublicConfig } from '@homeup/core';
+import { OFFICIAL_SERVER_ORIGIN, isPublicConfig, normalizeServerOrigin, officialServerMove, type PublicConfig } from '@homeup/core';
 
 export type { PublicConfig };
 
@@ -13,7 +13,7 @@ export type { PublicConfig };
 // as a code default rather than build env so every APK and OTA gets it: the
 // env var was never set in CI or eas.json, so the picker said "Official
 // server unavailable" on every build.
-const HOSTED_SERVER_URL = 'https://homeup.vercel.app';
+const HOSTED_SERVER_URL = OFFICIAL_SERVER_ORIGIN;
 // Emergency swap (.docs/server-swap.md): set this to the stand-in server's
 // address and merge. The OTA then moves every phone on Official there
 // (readStoredServer). Set it back to null to move them back.

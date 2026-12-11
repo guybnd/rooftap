@@ -7,8 +7,10 @@
 // ROOFTAP_MEMBER_EMAIL_ACCOUNTS=on, which the self-host compose file sets.
 // Used by the owner's "add a member" route and the invite link route.
 
+import { appEnv } from "@/lib/env";
+
 export function memberEmailAccountsAllowed(): boolean {
-  return process.env.ROOFTAP_MEMBER_EMAIL_ACCOUNTS?.trim().toLowerCase() === "on";
+  return appEnv.ROOFTAP_MEMBER_EMAIL_ACCOUNTS?.trim().toLowerCase() === "on";
 }
 
 export function isUsernameEmail(email: string): boolean {

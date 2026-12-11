@@ -1,5 +1,6 @@
 "use client";
 
+import { appEnv } from "@/lib/env";
 import { useCallback, useMemo, useState } from "react";
 import MapGL, { Marker, Popup, NavigationControl } from "react-map-gl/mapbox";
 import { useRouter } from "next/navigation";
@@ -152,7 +153,7 @@ export function MapView({ apartments }: MapViewProps) {
     );
   }
 
-  if (!process.env.NEXT_PUBLIC_MAPBOX_TOKEN) {
+  if (!appEnv.NEXT_PUBLIC_MAPBOX_TOKEN) {
     return (
       <div className="flex items-center justify-center h-[500px] rounded-xl border border-border bg-card text-muted-foreground text-sm">
         Mapbox token not configured. Add NEXT_PUBLIC_MAPBOX_TOKEN to .env.local
@@ -196,7 +197,7 @@ export function MapView({ apartments }: MapViewProps) {
 
       <MapGL
         initialViewState={initialViewState}
-        mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
+        mapboxAccessToken={appEnv.NEXT_PUBLIC_MAPBOX_TOKEN}
         mapStyle="mapbox://styles/mapbox/dark-v11"
         style={{ width: "100%", height: "100%" }}
         onClick={handleMapClick}

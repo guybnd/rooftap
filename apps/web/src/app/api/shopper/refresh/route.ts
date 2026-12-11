@@ -1,4 +1,6 @@
+import { appEnv } from "@/lib/env";
 import { NextResponse, after } from "next/server";
+import { requireCronAuth } from "@/lib/hosting/cron-auth";
 import {
   autoCheckedWants,
   entitlementTier,
@@ -37,16 +39,14 @@ interface Household {
 }
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const unauthorized = requireCronAuth(request);
+  if (unauthorized) return unauthorized;
   const url = new URL(request.url);
   const hop = Math.max(0, Number(url.searchParams.get("hop")) || 0);
 
   const admin = createAdminClient();
   const billing = billingMode();
-  const available = parseModuleList(process.env.HOMEUP_MODULES);
+  const available = parseModuleList(appEnv.HOMEUP_MODULES);
   const households = new Map<string, Household>();
   const deadline = Date.now() + BUDGET_MS;
   // Nothing checked in the last 20 hours is due on any plan.
@@ -129,8 +129,10 @@ export async function GET(request: Request) {
     const next = new URL(url);
     next.searchParams.set("hop", String(hop + 1));
     // Only the start of the call is waited on: the next run goes on after this one hangs up.
+    // It passes on this run's own cron header, which requireCronAuth just checked.
+    const authorization = request.headers.get("authorization") ?? "";
     after(() =>
-      fetch(next, { headers: { authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(5000) }).then(
+      fetch(next, { headers: { authorization }, signal: AbortSignal.timeout(5000) }).then(
         () => {},
         () => {}
       )

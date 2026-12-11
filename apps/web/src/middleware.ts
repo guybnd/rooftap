@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isLandingPageEnabled } from "@/lib/landing";
@@ -8,8 +9,8 @@ export async function middleware(request: NextRequest) {
   });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+    appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         getAll() {

@@ -146,7 +146,7 @@ const AUTH_PATTERNS: Record<Exclude<Auth, "public">, RegExp> = {
   operator: /\brequireServerOperator\(/,
   owner: /\brequireOwner\(/,
   pat: /\bresolvePatUser\(/,
-  cron: /process\.env\.CRON_SECRET/,
+  cron: /const (\w+) = requireCronAuth\(request\);\s*if \(\1\) return \1;/,
   signed: /\b(sameSecret|upSignatureValid)\(/,
 };
 

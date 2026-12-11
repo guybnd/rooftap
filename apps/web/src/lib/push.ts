@@ -1,4 +1,6 @@
+import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { EXPO_PUSH_SEND_URL } from "@homeup/core";
 
 // Push from the web server: the Node twin of supabase/functions/_shared/
 // send-push.ts, for notifications that start in an API route rather than a
@@ -35,7 +37,7 @@ interface DeviceTokenRow {
   expo_push_token: string;
 }
 
-const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_PUSH_URL = EXPO_PUSH_SEND_URL;
 const EXPO_CHUNK = 100;
 
 type WebPushSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };
@@ -52,12 +54,12 @@ let webPushSender: Promise<WebPushSend | null> | null = null;
 // web-push loads only when a browser subscription exists, and once.
 function defaultWebPush(): Promise<WebPushSend | null> {
   webPushSender ??= (async () => {
-    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-    const privateKey = process.env.VAPID_PRIVATE_KEY;
+    const publicKey = appEnv.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    const privateKey = appEnv.VAPID_PRIVATE_KEY;
     if (!publicKey || !privateKey) return null;
     const { default: webpush } = await import("web-push");
     try {
-      webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", publicKey, privateKey);
+      webpush.setVapidDetails(appEnv.VAPID_SUBJECT || "mailto:admin@example.com", publicKey, privateKey);
     } catch (err) {
       console.error("Invalid VAPID configuration; browser pushes are off:", err);
       return null;

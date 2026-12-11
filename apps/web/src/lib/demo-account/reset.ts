@@ -1,3 +1,4 @@
+import { appEnv, envRecord, setProcessTimeZone } from "@/lib/env";
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ALL_MODULE_IDS, buildPlanToBuyCost, buildPlanToBuyTask, formatCents } from "@homeup/core";
@@ -37,7 +38,7 @@ export interface DemoConfig {
   password: string;
 }
 
-export function demoConfig(env: Record<string, string | undefined> = process.env): DemoConfig | null {
+export function demoConfig(env: Record<string, string | undefined> = envRecord()): DemoConfig | null {
   const email = env.DEMO_ACCOUNT_EMAIL?.trim().toLowerCase();
   // Trimmed: a space pasted into the dashboard value made the public demo
   // password fail to sign in.
@@ -47,7 +48,7 @@ export function demoConfig(env: Record<string, string | undefined> = process.env
 }
 
 /** True for the demo household's people: account changes are off for them. */
-export function isDemoUser(userId: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+export function isDemoUser(userId: string | null | undefined, env: Record<string, string | undefined> = envRecord()): boolean {
   return !!userId && !!demoConfig(env) && DEMO_USER_IDS.includes(userId);
 }
 
@@ -63,14 +64,13 @@ type Fixtures = typeof import("../../../landing-static/demo/fixtures");
  * so at(0, "19:00") is 7 PM at home, and reads the day they were made.
  */
 async function loadFixtures(): Promise<{ F: Fixtures; madeOn: string }> {
-  const before = process.env.TZ;
-  process.env.TZ = DEMO_TIME_ZONE;
+  const before = appEnv.TZ;
+  setProcessTimeZone(DEMO_TIME_ZONE);
   try {
     const F = await import("../../../landing-static/demo/fixtures");
     return { F, madeOn: F.day(0) };
   } finally {
-    if (before === undefined) delete process.env.TZ;
-    else process.env.TZ = before;
+    setProcessTimeZone(before);
   }
 }
 
@@ -244,8 +244,8 @@ export function personUpdate(
  * counts as "works", so a reset never signs people out by mistake.
  */
 export async function demoPasswordWorks(email: string, password: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = appEnv.NEXT_PUBLIC_SUPABASE_URL;
+  const key = appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return true;
   try {
     const res = await fetchImpl(`${url.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {

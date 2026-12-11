@@ -1,5 +1,6 @@
 "use client";
 
+import { appEnv } from "@/lib/env";
 import { useEffect, useState } from "react";
 import { fetchAuthSettings, type AuthSettings } from "@homeup/core";
 
@@ -11,7 +12,7 @@ export function useAuthSettings(): AuthSettings | null | undefined {
   const [settings, setSettings] = useState<AuthSettings | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
-    fetchAuthSettings(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!).then((s) => {
+    fetchAuthSettings(appEnv.NEXT_PUBLIC_SUPABASE_URL!, appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!).then((s) => {
       if (live) setSettings(s);
     });
     return () => {

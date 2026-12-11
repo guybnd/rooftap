@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { compareVersion, versionFromTag, type ServerUpdate } from "@homeup/core";
 
 // The server's side of GET /api/server-update (core app-release.ts): whether
@@ -21,7 +22,7 @@ export function resetServerUpdateCache(): void {
 
 /** The repo to ask, or null when the check is off or the value is not a repo. */
 export function serverUpdateRepo(): string | null {
-  const repo = (process.env.ROOFTAP_SERVER_UPDATES || DEFAULT_REPO).trim();
+  const repo = (appEnv.ROOFTAP_SERVER_UPDATES || DEFAULT_REPO).trim();
   if (/^(off|false|0|no)$/i.test(repo) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
   return repo;
 }
@@ -45,7 +46,7 @@ async function newestRelease(repo: string, fetchImpl: typeof fetch): Promise<{ v
 
 /** The newer release this server can move to, or null (none, unknown version, or the check is off). */
 export async function serverUpdate(fetchImpl: typeof fetch = fetch): Promise<ServerUpdate | null> {
-  const current = process.env.HOMEUP_APP_VERSION || "";
+  const current = appEnv.HOMEUP_APP_VERSION || "";
   const repo = serverUpdateRepo();
   if (!current || !repo) return null;
 

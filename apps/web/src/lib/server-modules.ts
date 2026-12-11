@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { availableModules, parseModuleList, resolveEnabledModules, type ModuleId } from "@homeup/core";
@@ -15,7 +16,7 @@ import { resolveGroupId } from "@/lib/pat";
  * before modules existed; a user with no household gets the defaults.
  */
 export async function getEnabledModules(admin: SupabaseClient, groupId: string | null): Promise<Set<ModuleId>> {
-  const available = parseModuleList(process.env.HOMEUP_MODULES);
+  const available = parseModuleList(appEnv.HOMEUP_MODULES);
   if (!groupId) return resolveEnabledModules({ available, rows: [] });
   const { data, error } = await admin.from("group_modules").select("module_id, enabled").eq("group_id", groupId);
   if (error) {

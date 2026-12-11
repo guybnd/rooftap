@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -676,7 +677,7 @@ export type ChatOutcome =
   | { ok: false; status: number; error: string; code?: AssistantErrorCode };
 
 function priceTable(): Record<string, { input: number; output: number }> {
-  return { ...MODEL_PRICES, ...parseModelPrices(process.env.ASSISTANT_MODEL_PRICES) };
+  return { ...MODEL_PRICES, ...parseModelPrices(appEnv.ASSISTANT_MODEL_PRICES) };
 }
 
 /** Spend for one turn in micro-dollars: listed price, else free for a local server, else the fallback price. */

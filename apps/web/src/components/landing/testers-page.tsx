@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { PLAY_TEST_URL } from "./android-beta";
@@ -9,7 +10,7 @@ import { SitePage } from "./site-page";
 // Google Group; the Play closed test track lists that group, so every member
 // can install the test build. ROOFTAP_TESTER_GROUP_URL overrides the group.
 export const TESTER_GROUP_URL =
-  process.env.ROOFTAP_TESTER_GROUP_URL ||
+  appEnv.ROOFTAP_TESTER_GROUP_URL ||
   "https://groups.google.com/g/rooftap-testers";
 
 export function TestersPage() {

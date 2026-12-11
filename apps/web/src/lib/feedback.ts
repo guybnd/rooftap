@@ -1,3 +1,5 @@
+import { deployedCommit } from "@/lib/hosting/build-info";
+import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FEEDBACK_MAX, type FeedbackItem } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
@@ -26,14 +28,14 @@ interface FeedbackRow {
 
 /** The repo ("owner/name") and token feedback issues go to, or null when either is unset. */
 export function feedbackGithub(): { repo: string; token: string } | null {
-  const repo = process.env.FEEDBACK_GITHUB_REPO?.trim();
-  const token = process.env.FEEDBACK_GITHUB_TOKEN?.trim();
+  const repo = appEnv.FEEDBACK_GITHUB_REPO?.trim();
+  const token = appEnv.FEEDBACK_GITHUB_TOKEN?.trim();
   if (!repo || !token || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
   return { repo, token };
 }
 
 export function serverVersion(): string | null {
-  return process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || process.env.HOMEUP_SCHEMA_VERSION || null;
+  return deployedCommit() || appEnv.HOMEUP_SCHEMA_VERSION || null;
 }
 
 /** The issue's title: the first line of the message, cut to fit. */

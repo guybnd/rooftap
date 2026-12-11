@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   checkSourceOffers,
@@ -88,7 +89,7 @@ export async function applicableSources(
   capability?: ShopperSourceCapability,
   disabledByHousehold?: ReadonlySet<string>,
 ): Promise<ReadySource[]> {
-  const disabledByServer = parseSourceIds(process.env.SHOPPER_SOURCES_DISABLED);
+  const disabledByServer = parseSourceIds(appEnv.SHOPPER_SOURCES_DISABLED);
   const ready: ReadySource[] = [];
   for (const source of allSources()) {
     const { manifest } = source;

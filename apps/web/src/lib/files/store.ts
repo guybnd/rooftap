@@ -1,3 +1,4 @@
+import { envRecord } from "@/lib/env";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { presignS3, s3ConfigFromEnv } from "@/lib/r2-sign.mjs";
 
@@ -41,7 +42,7 @@ type S3Config = NonNullable<ReturnType<typeof s3ConfigFromEnv>>;
 /** The S3-compatible store from FILE_STORE_* (or the older R2_*) settings, or null when none is set up. */
 let warnedHalfSet = false;
 
-export function s3StoreFromEnv(env: Record<string, string | undefined> = process.env): FileStore | null {
+export function s3StoreFromEnv(env: Record<string, string | undefined> = envRecord()): FileStore | null {
   const config = s3ConfigFromEnv(env);
   const required = ["ENDPOINT", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"].map((k) => `FILE_STORE_${k}`);
   const r2 = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"];

@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
@@ -10,8 +11,8 @@ import { NextResponse } from "next/server";
 async function getSessionUser() {
   const cookieStore = await cookies();
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+    appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         getAll() { return cookieStore.getAll(); },
@@ -29,8 +30,8 @@ async function getSessionUser() {
 
 function adminClient() {
   return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
+    appEnv.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { autoRefreshToken: false, persistSession: false } }
   );
 }

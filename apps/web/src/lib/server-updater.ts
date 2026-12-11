@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { lstat, open, readFile, rename, unlink } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
@@ -13,7 +14,7 @@ import { cleanUpdaterStatus, UPDATER_PICKUP_MS, type ServerUpdater } from "@home
 const MAX_STATE_BYTES = 16 * 1024;
 
 function dir(): string | null {
-  return process.env.ROOFTAP_UPDATER_DIR?.trim() || null;
+  return appEnv.ROOFTAP_UPDATER_DIR?.trim() || null;
 }
 
 async function readJson(path: string): Promise<unknown> {

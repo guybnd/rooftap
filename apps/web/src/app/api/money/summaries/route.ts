@@ -1,4 +1,6 @@
+import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
+import { requireCronAuth } from "@/lib/hosting/cron-auth";
 import { parseModuleList } from "@homeup/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runMoneySummaries } from "@/lib/money-summaries";
@@ -12,10 +14,8 @@ import { runMoneySummaries } from "@/lib/money-summaries";
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  const result = await runMoneySummaries(createAdminClient(), { available: parseModuleList(process.env.HOMEUP_MODULES) });
+  const unauthorized = requireCronAuth(request);
+  if (unauthorized) return unauthorized;
+  const result = await runMoneySummaries(createAdminClient(), { available: parseModuleList(appEnv.HOMEUP_MODULES) });
   return NextResponse.json(result);
 }

@@ -100,6 +100,7 @@ export * from './modules/meals/helper-brief';
 export * from './modules/occasions/helper-brief';
 export * from './server-features';
 export * from './app-release';
+export * from './hosts';
 export * from './app-release-store';
 export * from './server-update-store';
 export * from './server-updater';

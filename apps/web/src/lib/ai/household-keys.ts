@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAiKeyProvider, type AiKeyProvider } from "@homeup/core";
@@ -11,7 +12,7 @@ import { isAiKeyProvider, type AiKeyProvider } from "@homeup/core";
 const VERSION = "v1";
 
 function secretKey(): Buffer | null {
-  const secret = process.env.HOUSEHOLD_KEYS_SECRET?.trim();
+  const secret = appEnv.HOUSEHOLD_KEYS_SECRET?.trim();
   if (!secret || secret.length < 16) return null;
   return createHash("sha256").update(secret).digest();
 }

@@ -1,3 +1,4 @@
+import { envValue, envRecord } from "@/lib/env";
 import { AI_CATALOG, AI_SETTINGS_KEY, cleanAiServerSettings, isBuiltInProvider, parseModelRef, type AiServerSettings } from "@homeup/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -7,7 +8,7 @@ import { canStoreHouseholdKeys, decryptHouseholdKey, encryptHouseholdKey } from 
 // service-role-only `admin_config` table (zero client RLS — mirrors
 // personal_access_tokens). resolveServerKey() is the read path every
 // consumer should use: it prefers the stored value and falls back to
-// process.env, so an empty table reproduces today's behavior exactly.
+// envRecord(), so an empty table reproduces today's behavior exactly.
 
 // Security audit (2026-10-22): values are encrypted at rest with
 // HOUSEHOLD_KEYS_SECRET (AES-256-GCM, the same helper as households' own AI
@@ -75,12 +76,12 @@ export async function resolveServerKeys(keys: readonly string[]): Promise<(key: 
   const rows = (data ?? []) as { key: string; value: string | null }[];
   await sealLegacyValues(admin, rows);
   const stored = new Map(rows.map((r) => [r.key, openAdminConfigValue(r.value)]));
-  return async (key) => stored.get(key) ?? process.env[key];
+  return async (key) => stored.get(key) ?? envValue(key);
 }
 
 export async function resolveServerKey(key: string): Promise<string | undefined> {
   const stored = await getAdminConfigValue(key);
-  return stored ?? process.env[key];
+  return stored ?? envValue(key);
 }
 
 // HOUP-43: which provider handles a given parse type. `AI_PARSING_PROVIDER`

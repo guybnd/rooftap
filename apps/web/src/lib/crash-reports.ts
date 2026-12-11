@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   crashIssueBody,
@@ -7,6 +8,7 @@ import {
   type CrashReceipt,
   type CrashReport,
   type CrashSharing,
+  OFFICIAL_SERVER_ORIGIN,
 } from "@homeup/core";
 import { getAdminConfigValue, setAdminConfigValue } from "@/lib/admin-config";
 import { feedbackGithub, openIssue, serverVersion } from "@/lib/feedback";
@@ -39,7 +41,7 @@ const SHARING_KEY = "crash_reports_sharing";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 6_000;
 
-export const DEFAULT_CRASH_UPSTREAM = "https://homeup.vercel.app";
+export const DEFAULT_CRASH_UPSTREAM = OFFICIAL_SERVER_ORIGIN;
 
 interface CrashRow {
   id: string;
@@ -52,7 +54,7 @@ interface CrashRow {
 /** Where crash reports go from this server, and whether the env decides it. */
 export async function crashSharing(): Promise<{ sharing: CrashSharing; fixed: boolean }> {
   if (feedbackGithub()) return { sharing: "hosted", fixed: true };
-  const env = process.env.ROOFTAP_CRASH_REPORTS?.trim().toLowerCase();
+  const env = appEnv.ROOFTAP_CRASH_REPORTS?.trim().toLowerCase();
   if (env === "share" || env === "off") return { sharing: env, fixed: true };
   const stored = await getAdminConfigValue(SHARING_KEY).catch(() => undefined);
   return { sharing: stored === "share" || stored === "off" ? stored : "ask", fixed: false };
@@ -65,7 +67,7 @@ export async function setCrashSharing(admin: SupabaseClient, value: "share" | "o
 }
 
 function upstreamUrl(): string {
-  const base = process.env.ROOFTAP_CRASH_UPSTREAM?.trim() || DEFAULT_CRASH_UPSTREAM;
+  const base = appEnv.ROOFTAP_CRASH_UPSTREAM?.trim() || DEFAULT_CRASH_UPSTREAM;
   return `${base.replace(/\/+$/, "")}/api/feedback/crash/upstream`;
 }
 

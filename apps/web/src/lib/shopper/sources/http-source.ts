@@ -1,3 +1,4 @@
+import { appEnv } from "@/lib/env";
 import {
   checkSourceDeals,
   checkSourceStores,
@@ -65,7 +66,7 @@ export function createHttpSource(config: HttpSourceConfig): ShopperSource {
 let cached: { raw: string | undefined; sources: ShopperSource[] } | null = null;
 
 /** The external sources this server is configured with, parsed once per value of the env var. */
-export function httpSources(raw: string | undefined = process.env.SHOPPER_HTTP_SOURCES): ShopperSource[] {
+export function httpSources(raw: string | undefined = appEnv.SHOPPER_HTTP_SOURCES): ShopperSource[] {
   if (cached && cached.raw === raw) return cached.sources;
   const { sources, problems } = parseHttpSources(raw);
   for (const p of problems) console.warn(`SHOPPER_HTTP_SOURCES: ${p}`);
