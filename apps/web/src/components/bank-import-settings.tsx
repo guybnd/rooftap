@@ -10,7 +10,7 @@
 // Native twin: apps/mobile/src/features/settings/panels/bank-import-settings.tsx.
 
 import { useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FileText } from "lucide-react";
 import {
   BANK_IMPORT_HELP,

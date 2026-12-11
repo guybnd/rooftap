@@ -7,7 +7,7 @@ import { apartments$, agents$, apartmentChecklistItems$, savedSearches$, useReco
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { ArrowRightLeftIcon, Trash2Icon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { Agent, Apartment, ChecklistItem, GroupInvitation, SavedSearch } from '@homeup/core';
 import { useRows } from '@homeup/core';
 

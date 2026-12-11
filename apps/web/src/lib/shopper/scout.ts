@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -349,7 +350,7 @@ export async function completeScout(admin: SupabaseClient, search: ShopperSearch
       .from("shopper_searches")
       .update({ ...fields, finished_at: new Date().toISOString() })
       .eq("id", search.id);
-    if (error) console.error("[scout] could not finish run", search.id, error.message);
+    if (error) reportError("[scout] could not finish run", search.id, error.message);
     if (search.created_by) {
       const payload = scoutPushPayload(search, { picks, failed: fields.status !== "done" }, sourceContext(group).currency);
       await (deps.push ?? sendPushToUsers)(admin, [search.created_by], payload).catch(() => undefined);
@@ -374,7 +375,7 @@ export async function completeScout(admin: SupabaseClient, search: ShopperSearch
     picks = outcome.picks.length;
     await finish({ status: "done", error: null, stores_checked: outcome.storesChecked });
   } catch (err) {
-    console.error("[scout] run failed", search.id, err instanceof Error ? err.message : err);
+    reportError("[scout] run failed", search.id, err instanceof Error ? err.message : err);
     await finish({ status: "failed", error: "Scout hit a problem talking to the AI model. Try again in a minute." });
   }
 }

@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { conversationTitle, mentionedMembers, replyPreview, type AssistantConversation, type AssistantMessage, type AssistantNotifyPrefs } from "@homeup/core";
 import { sendPushToUsers, type PushDeps, type PushPayload } from "@/lib/push";
@@ -39,7 +40,7 @@ export async function readStates(who: Who, conversationIds: string[]): Promise<M
       .eq("user_id", who.userId)
       .in("conversation_id", conversationIds));
   } catch (err) {
-    console.error("[assistant] read states failed", err);
+    reportError("[assistant] read states failed", err);
   }
   for (const r of (data ?? []) as (ReadState & { conversation_id: string })[]) {
     states.set(r.conversation_id, { read_at: r.read_at, seen_at: r.seen_at });
@@ -64,9 +65,9 @@ export async function markConversationRead(who: Who, conversationId: string, opt
         { user_id: who.userId, conversation_id: conversationId, group_id: who.groupId, ...(opts.seen ? { seen_at: at } : { read_at: at }) },
         { onConflict: "user_id,conversation_id" }
       );
-    if (error) console.error("[assistant] mark read failed", error.message);
+    if (error) reportError("[assistant] mark read failed", error.message);
   } catch (err) {
-    console.error("[assistant] mark read failed", err);
+    reportError("[assistant] mark read failed", err);
   }
 }
 

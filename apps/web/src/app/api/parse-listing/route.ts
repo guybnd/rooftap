@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { scraperRequest } from "@/lib/gateways/web-search";
 import { NextResponse } from "next/server";
@@ -191,7 +192,7 @@ export async function POST(request: Request) {
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : "Unknown error";
     const status = (e as { status?: number })?.status;
-    console.error("[parse-listing] Error:", { message, status, name: (e as Error)?.name });
+    reportError("[parse-listing] Error:", { message, status, name: (e as Error)?.name });
     if (message.includes("OPENAI_API_KEY")) {
       return NextResponse.json({ error: message }, { status: 500 });
     }

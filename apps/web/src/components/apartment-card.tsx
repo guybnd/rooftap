@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { useRowContextMenu } from "@/components/ui/row-context-menu";
 import { apartmentPhotoUrls, formatRelativeDay, formatMoney, mapsDirectionsUrl, appointments$, apartments$, apartmentComments$, useReconnectSync, useStoreHelpers } from '@homeup/core';
 import { dialog } from '@homeup/core';
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { Agent, ApartmentWithScore, Appointment } from '@homeup/core';
 import { useRows } from '@homeup/core';
 import { displayLocale } from "@homeup/core";

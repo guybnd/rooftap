@@ -18,7 +18,7 @@ import {
   type RunningCook,
   type UseCooks,
 } from '@homeup/core';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { TimerRing } from './timer-ring';
 import { askTimerNotificationPermission } from './cook-alarms';

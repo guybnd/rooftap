@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("push/device-token POST failed", err);
+    reportError("push/device-token POST failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
@@ -87,7 +88,7 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("push/device-token DELETE failed", err);
+    reportError("push/device-token DELETE failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

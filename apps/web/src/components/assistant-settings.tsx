@@ -10,7 +10,7 @@
 // Native twin: apps/mobile/src/features/settings/panels/assistant-settings.tsx.
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Bell, Brain, Cpu, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import {
   DEFAULT_TRUST,

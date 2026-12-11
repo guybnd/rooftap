@@ -7,7 +7,7 @@
 // HOUP-616: this is the Settings > Tiles tab, so a tile's name opens its own
 // settings.
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Blocks, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";

@@ -9,6 +9,7 @@
 // inline-form pattern maps onto the shared Sheet primitives instead of a
 // bespoke local form, and one sheet in add vs. edit mode avoids shipping two
 // near-identical forms.
+import { reportError } from "@homeup/core";
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { ExternalLink, Plus, Store } from 'lucide-react-native';
@@ -97,7 +98,7 @@ export function SetupStoresSettings() {
       setSheetOpen(false);
       await fetchStores();
     } catch (err) {
-      console.error('Failed to save store:', err);
+      reportError('Failed to save store:', err);
     } finally {
       setSaving(false);
     }

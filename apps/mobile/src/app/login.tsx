@@ -6,6 +6,7 @@
 // With no stored server (a first launch) it signs in to the official server:
 // it stores that choice once the server's config loads, and "Use my own
 // server" under the form opens the picker.
+import { reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
@@ -112,12 +113,12 @@ export default function LoginScreen() {
       const email = normalizeIdentifier(identifier);
       const { data, error: signInError } = await authGateway.signInWithPassword(supabase, { email, password });
       if (signInError) {
-        console.error('Password sign-in failed:', signInError.message);
+        reportError('Password sign-in failed:', signInError.message);
         setError(signInError.message);
         return;
       }
       if (!data.session) {
-        console.error('Password sign-in returned no error but no session either');
+        reportError('Password sign-in returned no error but no session either');
         setError('Sign-in did not complete. Please try again.');
         return;
       }

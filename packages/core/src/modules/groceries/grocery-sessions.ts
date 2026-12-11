@@ -1,3 +1,4 @@
+import { reportError } from '../../report';
 import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { learnItemPrice } from './item-library';
@@ -64,7 +65,7 @@ export async function ensureSession(
     )
     .select()
     .single();
-  if (error) { console.error('ensureSession failed:', error.message ?? error); return null; }
+  if (error) { reportError('ensureSession failed:', error.message ?? error); return null; }
   return data as GrocerySession;
 }
 
@@ -89,7 +90,7 @@ export async function updateSession(
     .eq('id', id)
     .select()
     .single();
-  if (error) { console.error('updateSession failed:', error.message ?? error); return null; }
+  if (error) { reportError('updateSession failed:', error.message ?? error); return null; }
   return data as GrocerySession;
 }
 
@@ -123,7 +124,7 @@ export async function syncCostLine(
   if (amount <= 0) {
     if (costItemId) {
       const { error } = await supabase.from('cost_items').delete().eq('id', costItemId);
-      if (error) console.error('cost line delete failed:', error.message ?? error);
+      if (error) reportError('cost line delete failed:', error.message ?? error);
     }
     return null;
   }
@@ -144,7 +145,7 @@ export async function syncCostLine(
 
   if (costItemId) {
     const { error } = await supabase.from('cost_items').update(payload).eq('id', costItemId);
-    if (error) console.error('cost line update failed:', error.message ?? error);
+    if (error) reportError('cost line update failed:', error.message ?? error);
   } else if (!createLine) {
     return null;
   } else {
@@ -166,11 +167,11 @@ export async function syncCostLine(
         await supabase.from('cost_items').update(payload).eq('id', existing.id);
         costItemId = existing.id as string;
       } else {
-        console.error('cost line insert failed:', error.message ?? error);
+        reportError('cost line insert failed:', error.message ?? error);
         return null;
       }
     } else {
-      console.error('cost line insert failed:', error.message ?? error);
+      reportError('cost line insert failed:', error.message ?? error);
       return null;
     }
   }
@@ -210,7 +211,7 @@ async function syncReceiptDocument(
       doc_type: 'receipt',
       uploaded_by: userId,
     });
-    if (error) console.error('receipt cost-document link failed:', error.message ?? error);
+    if (error) reportError('receipt cost-document link failed:', error.message ?? error);
   }
 }
 
@@ -266,7 +267,7 @@ export async function uploadReceipt(
   if (sessionId && input.mimeType) {
     const gated = await gateUpload('grocery-receipt', { groupId, itemId: sessionId, filename: input.filename, mimeType: input.mimeType, sizeBytes: input.sizeBytes, body: input.body, uri: input.uri })
       .catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
-    if (gated && 'error' in gated) { console.error('receipt upload failed:', gated.error); return null; }
+    if (gated && 'error' in gated) { reportError('receipt upload failed:', gated.error); return null; }
     if (gated) return { path: gated.path, name: input.filename };
   }
   // Callers always pass an in-memory body.
@@ -274,7 +275,7 @@ export async function uploadReceipt(
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(path, input.body, { upsert: true, contentType: input.mimeType ?? undefined });
-  if (error) { console.error('receipt upload failed:', error.message ?? error); return null; }
+  if (error) { reportError('receipt upload failed:', error.message ?? error); return null; }
   return { path, name: input.filename };
 }
 

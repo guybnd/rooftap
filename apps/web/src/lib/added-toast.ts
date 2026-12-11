@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 // FLUX-186: confirmation pill shown after adding an item from a surface that does
 // NOT already show the new item in a list (the home hub, the "+" capture menu).

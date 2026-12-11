@@ -10,7 +10,7 @@
 // @/lib/recipes so every surface agrees.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';

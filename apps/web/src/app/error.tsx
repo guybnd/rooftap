@@ -10,6 +10,7 @@
 // button there sends it by hand. The web app is served by the server it
 // reports to, so a report that can't be sent isn't kept for later.
 
+import { reportError } from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, RotateCcw, RotateCw, type LucideIcon } from "lucide-react";
@@ -76,7 +77,7 @@ export default function ErrorScreen({ error, reset }: { error: Error & { digest?
   const [outcome, setOutcome] = useState<CrashOutcome | null>(null);
 
   useEffect(() => {
-    console.error("[ErrorBoundary]", error);
+    reportError("[ErrorBoundary]", error);
     let live = true;
     void reportCrash(report, sendCrash)
       .catch((): CrashOutcome => "skipped")

@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -25,7 +26,7 @@ export async function GET() {
 
     return NextResponse.json({ suggestions: (data ?? []) as GoogleCalendarEvent[] });
   } catch (err) {
-    console.error("calendar/suggestions GET failed", err);
+    reportError("calendar/suggestions GET failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

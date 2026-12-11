@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import OpenAI from "openai";
 import { resolveReadsModel, resolveServerKey, type ParsingProvider } from "@/lib/admin-config";
 
@@ -53,10 +54,10 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
     } catch (e: unknown) {
       const status = (e as { status?: number })?.status;
       const msg = e instanceof Error ? e.message : String(e);
-      console.error(`[providers] Attempt ${i + 1} failed:`, { status, msg });
+      reportError(`[providers] Attempt ${i + 1} failed:`, { status, msg });
       const isRateLimit = status === 429 || msg.includes("429") || msg.includes("Rate limit");
       if (!isRateLimit || i === retries) throw e;
-      console.error(`[providers] Retrying in ${2000 * (i + 1)}ms...`);
+      console.warn(`[providers] Retrying in ${2000 * (i + 1)}ms...`);
       await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
     }
   }

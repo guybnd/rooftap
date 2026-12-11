@@ -1,5 +1,6 @@
 'use client';
 
+import { reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -111,13 +112,13 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
             entityType: 'cost_item', entityId: costItemId, linkRole: docType,
           });
         } catch (storeErr) {
-          console.error('documents store dual-write failed (legacy upload kept):', storeErr);
+          reportError('documents store dual-write failed (legacy upload kept):', storeErr);
         }
       }
 
       await load();
     } catch (e) {
-      console.error('Upload failed:', e);
+      reportError('Upload failed:', e);
       setError('Upload failed. Please try again.');
     } finally {
       setUploading(false);

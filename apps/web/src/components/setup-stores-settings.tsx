@@ -1,5 +1,6 @@
 "use client";
 
+import { reportError } from "@homeup/core";
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -64,7 +65,7 @@ export function SetupStoresSettings() {
       setAddOpen(false);
       await fetchStores();
     } catch (err) {
-      console.error("Failed to add store:", err);
+      reportError("Failed to add store:", err);
     } finally {
       setAdding(false);
     }

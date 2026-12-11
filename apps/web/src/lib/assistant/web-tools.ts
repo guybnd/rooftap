@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { serpapiRequest, serperRequest } from "@/lib/gateways/web-search";
 import { lookup as dnsLookup } from "node:dns/promises";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -75,7 +76,7 @@ async function withinAllowance(admin: SupabaseClient, groupId: string, kind: Web
   });
   // Searches cost money, so a count that can't be kept stops them.
   if (error) {
-    console.error("[assistant] web allowance check failed", error.message);
+    reportError("[assistant] web allowance check failed", error.message);
     return false;
   }
   return data === true;

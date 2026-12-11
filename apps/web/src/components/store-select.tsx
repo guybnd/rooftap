@@ -1,5 +1,6 @@
 'use client';
 
+import { reportError } from '@homeup/core';
 import { useState, useRef, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { createSetupStore, type SetupStore } from '@homeup/core';
@@ -54,7 +55,7 @@ export function StoreSelect({
       setAdding(false);
       setNewName('');
     } catch (err) {
-      console.error('Failed to create store:', err);
+      reportError('Failed to create store:', err);
     } finally {
       setSaving(false);
     }

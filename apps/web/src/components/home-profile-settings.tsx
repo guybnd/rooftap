@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
 import { HomeIcon, LinkIcon, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, useModules } from "@homeup/core";
 
 export function HomeProfileSettings() {

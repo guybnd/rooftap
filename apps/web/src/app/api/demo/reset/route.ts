@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { requireCronAuth } from "@/lib/hosting/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -16,6 +17,6 @@ export async function GET(request: Request) {
   const config = demoConfig();
   if (!config) return NextResponse.json({ error: "No demo account on this server" }, { status: 404 });
   const report = await resetDemoHousehold(createAdminClient(), config);
-  if (!report.ok) console.error("[demo-reset]", report.errors);
+  if (!report.ok) reportError("[demo-reset]", report.errors);
   return NextResponse.json(report, { status: report.ok ? 200 : 500 });
 }

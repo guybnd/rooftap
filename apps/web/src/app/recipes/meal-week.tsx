@@ -10,7 +10,7 @@
 // core's useMealWeek and meal-plan.ts.
 
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 import {
   addDaysISO,

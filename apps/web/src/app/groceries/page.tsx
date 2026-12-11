@@ -1,5 +1,6 @@
 'use client';
 
+import { reportError } from '@homeup/core';
 import { saveUserSettings } from "@homeup/core";
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SpectrumSweep } from '@/components/ui/spectrum-sweep';
@@ -419,7 +420,7 @@ export default function GroceriesPage() {
         });
       }
     } catch (err) {
-      console.error('Failed to fetch grocery items:', err instanceof Error ? err.message : err);
+      reportError('Failed to fetch grocery items:', err instanceof Error ? err.message : err);
     } finally {
       setLoading(false);
     }
@@ -665,7 +666,7 @@ export default function GroceriesPage() {
       setNewAisleColor(CUSTOM_AISLE_COLOR_KEYS[customAisles.length % CUSTOM_AISLE_COLOR_KEYS.length]);
       setShowAddAisle(false);
     } catch (err) {
-      console.error('Failed to add custom aisle:', err);
+      reportError('Failed to add custom aisle:', err);
     } finally {
       setAddingAisle(false);
     }
@@ -818,7 +819,7 @@ export default function GroceriesPage() {
       await applyReceiptLearning(supabase, group.id, parsed, items);
       return updated;
     } catch (err) {
-      console.error('receipt attach failed:', err);
+      reportError('receipt attach failed:', err);
       setReceiptError('Receipt upload failed. Tap to try again.');
       return null;
     } finally {
@@ -844,7 +845,7 @@ export default function GroceriesPage() {
         current = await syncSession(createClient(), current, group.id, sessionSum, isFeatureEnabled('costs.from-groceries', getEnabledModules()));
         setSession(current);
       } catch (err) {
-        console.error('grocery session sync failed:', err);
+        reportError('grocery session sync failed:', err);
       }
       setFinishOpen(false);
       await doneShopping(current);

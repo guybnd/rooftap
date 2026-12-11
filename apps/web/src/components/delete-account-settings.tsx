@@ -4,7 +4,7 @@ import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { useState } from "react";
 import { UserXIcon } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { SettingsPanel } from "@/components/settings-panel";
 import { createClient } from "@/lib/supabase/client";

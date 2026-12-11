@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
 import { queryOverpass } from "@/lib/gateways/overpass";
@@ -95,7 +96,7 @@ export async function GET(request: NextRequest) {
     cache.set(cacheKey, { pois, expires: Date.now() + CACHE_TTL_MS });
     return NextResponse.json({ pois });
   } catch (err) {
-    console.error("Overpass proxy error:", err);
+    reportError("Overpass proxy error:", err);
     return NextResponse.json(
       { error: "Failed to fetch POI data" },
       { status: 502 }

@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   briefMissing,
@@ -135,7 +136,7 @@ export async function loadHelperBrief(helper: string, ctx: HelperBriefContext): 
   try {
     return await load(ctx);
   } catch (e) {
-    console.error("[assistant] helper brief failed", helper, e);
+    reportError("[assistant] helper brief failed", helper, e);
     return null;
   }
 }

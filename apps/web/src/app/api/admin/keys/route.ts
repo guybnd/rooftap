@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { appEnv, envValue } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { getAdminConfigValue, setAdminConfigValue } from "@/lib/admin-config";
@@ -70,7 +71,7 @@ export async function PUT(request: Request) {
   try {
     await setAdminConfigValue(key, value.trim());
   } catch (err) {
-    console.error("[admin/keys] save failed", err);
+    reportError("[admin/keys] save failed", err);
     const reason = err instanceof Error ? err.message : "unknown error";
     return NextResponse.json({ error: `The server couldn't store the key: ${reason}` }, { status: 500 });
   }

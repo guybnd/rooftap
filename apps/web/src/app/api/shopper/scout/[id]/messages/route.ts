@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { aiBlockedMessage, isKeptFrom, parseScoutFollowUp, scoutAsksUsed, scoutBriefChanges, scoutLatestRun, scoutRefineLine, SCOUT_THREAD_MAX_ASKS, type ScoutMessage } from "@homeup/core";
 import { AiBlockedError, aiBlockedResponse } from "@/lib/ai/access";
@@ -39,7 +40,7 @@ export async function POST(request: Request, { params }: Params) {
       .insert({ group_id: req.group.id, thread_id: root.id, created_by: req.userId, ...row })
       .select("*")
       .single();
-    if (error) console.error("[scout] could not save message", error.message);
+    if (error) reportError("[scout] could not save message", error.message);
     return (data as ScoutMessage | null) ?? null;
   };
 
@@ -54,7 +55,7 @@ export async function POST(request: Request, { params }: Params) {
       search: sourceSearch(req.group, (scoutLatestRun(thread) ?? root).brief),
     });
   } catch (err) {
-    console.error("[scout] follow-up failed", root.id, err instanceof Error ? err.message : err);
+    reportError("[scout] follow-up failed", root.id, err instanceof Error ? err.message : err);
     outcome = { kind: "error", text: "Scout hit a problem talking to the AI model. Try again in a minute." };
   }
 

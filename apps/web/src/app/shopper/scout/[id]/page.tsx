@@ -16,7 +16,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, MessageCircle, Sparkles, Trash2, X } from 'lucide-react';
 import {
   archiveScoutRun,

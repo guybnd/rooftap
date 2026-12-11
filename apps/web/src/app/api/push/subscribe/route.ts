@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createClient } from "@supabase/supabase-js";
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("push/subscribe POST failed", err);
+    reportError("push/subscribe POST failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
@@ -118,7 +119,7 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("push/subscribe DELETE failed", err);
+    reportError("push/subscribe DELETE failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

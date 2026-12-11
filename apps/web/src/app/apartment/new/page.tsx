@@ -12,7 +12,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { apartments$, authGateway, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers, uploadApartmentPhoto } from "@homeup/core";
 import type { Agent } from '@homeup/core';
 import { renderPdfToImages } from "@/lib/pdf-utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";

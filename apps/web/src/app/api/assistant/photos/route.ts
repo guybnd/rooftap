@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { ASSISTANT_PHOTO_MAX_BYTES, ASSISTANT_PHOTO_MAX_LABEL, ASSISTANT_PHOTO_TYPES, assistantPhotoType } from "@homeup/core";
 import { assistantErrorResponse, assistantRequest } from "@/lib/assistant/service";
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
   try {
     return NextResponse.json(await createPhotoSlot(ctx.admin, ctx.groupId, ctx.userId, mimeType, new Date(), sizeBytes));
   } catch (e) {
-    console.error("[assistant] photo slot failed", e);
+    reportError("[assistant] photo slot failed", e);
     return assistantErrorResponse(500, "Could not get the photo ready to upload. Try again.");
   }
 }

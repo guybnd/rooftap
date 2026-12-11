@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from 'lucide-react';
 import {
   shopperWants$,

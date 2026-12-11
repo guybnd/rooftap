@@ -2,7 +2,7 @@
 
 // The web's toasts for core's archive and delete steps (archive-undo.ts).
 // Native twin: apps/mobile/src/lib/archive-toast.ts.
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { UndoToast } from "@homeup/core";
 
 export const archiveToast: UndoToast = {

@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { decryptHouseholdKey } from "@/lib/ai/household-keys";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,7 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ hoo
     await applyUpEvent(admin, row, token, { eventType, transactionId: event.data?.relationships?.transaction?.data?.id ?? null });
   } catch (err) {
     // A 500 makes Up retry later, which is what a failed read wants.
-    console.error("[up-bank] webhook event failed", err instanceof Error ? err.message : err);
+    reportError("[up-bank] webhook event failed", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: "Try again" }, { status: 500 });
   }
   return NextResponse.json({ ok: true });

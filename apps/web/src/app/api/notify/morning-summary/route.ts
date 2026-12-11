@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
     if (!body) return NextResponse.json({ error: "Empty answer" }, { status: 502 });
     return NextResponse.json({ title: title || plain, body });
   } catch (err) {
-    console.error("[morning-summary] the Assistant could not write it", err instanceof Error ? err.message : err);
+    reportError("[morning-summary] the Assistant could not write it", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: "The Assistant could not write it" }, { status: 502 });
   }
 }

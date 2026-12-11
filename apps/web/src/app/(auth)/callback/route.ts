@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
       cookieStore.delete(NEXT_PATH_COOKIE);
       return NextResponse.redirect(new URL(next, origin));
     }
-    console.error("[auth/callback] exchangeCodeForSession failed:", error.message, error.status);
+    reportError("[auth/callback] exchangeCodeForSession failed:", error.message, error.status);
     return NextResponse.redirect(new URL(`/login?error=auth_failed&reason=${encodeURIComponent(error.message)}`, origin));
   }
 

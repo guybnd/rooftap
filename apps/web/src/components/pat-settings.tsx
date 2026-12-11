@@ -16,7 +16,7 @@ import {
 import { Bot, KeyRound, Copy, Check } from "lucide-react";
 import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice } from '@homeup/core';
 import { dialog } from '@homeup/core';
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 interface PatStatus {
   id: string;

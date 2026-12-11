@@ -22,7 +22,7 @@ import {
   type BriefSection,
   type HelperBriefState,
 } from '@homeup/core';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';

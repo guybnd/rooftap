@@ -8,7 +8,7 @@
 // Native twin: apps/mobile/src/features/recipes/recipe-photo.tsx.
 
 import { useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
 import { RECIPE_PHOTO_MAX_SIDE, removeRecipePhoto, uploadRecipePhoto, useRecipePhotoUrl, type Recipe } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';

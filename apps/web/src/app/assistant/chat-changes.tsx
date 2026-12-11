@@ -53,7 +53,7 @@ import { sectionIconFor } from '@/lib/section-icons';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { SwipeActions } from '@/components/ui/swipe-actions';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { useGroceryAux } from '@/app/groceries/use-grocery-aux';

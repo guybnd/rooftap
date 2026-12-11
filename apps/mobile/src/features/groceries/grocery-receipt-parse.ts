@@ -3,6 +3,7 @@
 // Signed through the phone's API client (lib/api-client.ts); the route's
 // getSessionUser() accepts the Bearer token as a fallback to the cookie
 // path (HOUP-216).
+import { reportError } from '@homeup/core';
 import type { ParsedReceipt } from '@homeup/core';
 import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
 
@@ -17,12 +18,12 @@ export async function parseReceiptFile(dataUrl: string, mimeType: string | null)
       { timeoutMs: AI_TIMEOUT_MS },
     );
     if (!res.ok) {
-      console.error('parse-receipt failed:', res.status);
+      reportError('parse-receipt failed:', res.status);
       return null;
     }
     return (await res.json()) as ParsedReceipt;
   } catch (err) {
-    console.error('parseReceiptFile failed:', err);
+    reportError('parseReceiptFile failed:', err);
     return null;
   }
 }

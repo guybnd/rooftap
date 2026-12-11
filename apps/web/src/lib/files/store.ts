@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { envRecord } from "@/lib/env";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { presignS3, s3ConfigFromEnv } from "@/lib/r2-sign.mjs";
@@ -50,7 +51,7 @@ export function s3StoreFromEnv(env: Record<string, string | undefined> = envReco
   if (!config && !warnedHalfSet && (half(required) || half(r2))) {
     // Half set up: say so (once) rather than quietly keep files in Supabase.
     warnedHalfSet = true;
-    console.error("[files] FILE_STORE_* or R2_* is only partly set; using Supabase Storage. See .docs/r2-storage.md.");
+    reportError("[files] FILE_STORE_* or R2_* is only partly set; using Supabase Storage. See .docs/r2-storage.md.");
   }
   return config ? s3Store(config) : null;
 }

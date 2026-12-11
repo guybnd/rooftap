@@ -15,7 +15,7 @@
 
 import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useHelperEntry } from '@/components/helper-button';
 import { ChevronDown, ChevronRight, FileText, Landmark, LayoutDashboard, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import {

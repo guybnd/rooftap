@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -50,17 +51,17 @@ export async function DELETE() {
           // best-effort, 404s are fine.
           await deleteEvent(accessToken, typedConnection.homeup_calendar_id ?? "primary", pushed.gcal_event_id);
         } catch (err) {
-          console.error("calendar/connection DELETE: failed to delete pushed event", pushed.gcal_event_id, err);
+          reportError("calendar/connection DELETE: failed to delete pushed event", pushed.gcal_event_id, err);
         }
       }
     } catch (err) {
-      console.error("calendar/connection DELETE: failed to get fresh access token, skipping event cleanup", err);
+      reportError("calendar/connection DELETE: failed to get fresh access token, skipping event cleanup", err);
     }
 
     try {
       await revokeToken(typedConnection.refresh_token);
     } catch (err) {
-      console.error("calendar/connection DELETE: failed to revoke token", err);
+      reportError("calendar/connection DELETE: failed to revoke token", err);
     }
 
     const { error: deletePushedError } = await admin
@@ -83,7 +84,7 @@ export async function DELETE() {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("calendar/connection DELETE failed", err);
+    reportError("calendar/connection DELETE failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

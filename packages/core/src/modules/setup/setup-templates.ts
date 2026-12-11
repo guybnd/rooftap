@@ -1,6 +1,7 @@
 // HOUP-88: Setup items starter templates (Australia region), relocated from
 // apps/web/src/app/setup/setup-templates.ts so both platforms seed
 // identically from one source.
+import { reportError } from '../../report';
 import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -59,7 +60,7 @@ export async function seedTemplateItems(
     // Get current user
     const { data: { user } } = await authGateway.getUser(supabase);
     if (!user) {
-      console.error('Failed to seed templates: no authenticated user');
+      reportError('Failed to seed templates: no authenticated user');
       return 0;
     }
 
@@ -94,13 +95,13 @@ export async function seedTemplateItems(
       .select();
 
     if (error) {
-      console.error('Failed to seed templates:', error instanceof Error ? error.message : JSON.stringify(error));
+      reportError('Failed to seed templates:', error instanceof Error ? error.message : JSON.stringify(error));
       return 0;
     }
 
     return data?.length || 0;
   } catch (error) {
-    console.error('Error seeding templates:', error instanceof Error ? error.message : JSON.stringify(error));
+    reportError('Error seeding templates:', error instanceof Error ? error.message : JSON.stringify(error));
     return 0;
   }
 }

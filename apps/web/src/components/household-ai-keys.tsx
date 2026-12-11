@@ -8,7 +8,7 @@
 import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   AI_KEY_PROVIDER_META,
   AI_KEY_PROVIDERS,

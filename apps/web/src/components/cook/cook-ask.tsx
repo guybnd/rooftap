@@ -7,7 +7,7 @@
 // carries; a timer it starts rings on this device. Native twin:
 // apps/mobile/src/features/cook/cook-ask.tsx.
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Sparkles } from 'lucide-react';
 import { cookDeviceId, useAssistantThread, useModules } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';

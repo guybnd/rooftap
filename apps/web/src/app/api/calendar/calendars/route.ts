@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -29,7 +30,7 @@ export async function GET() {
 
     return NextResponse.json({ calendars });
   } catch (err) {
-    console.error("calendar/calendars GET failed", err);
+    reportError("calendar/calendars GET failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }
@@ -79,7 +80,7 @@ export async function PUT(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("calendar/calendars PUT failed", err);
+    reportError("calendar/calendars PUT failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

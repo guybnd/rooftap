@@ -9,7 +9,7 @@
 // Native twin: apps/mobile/src/features/settings/panels/assistant-home-assistant.tsx.
 
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { HousePlug } from "lucide-react";
 import {
   TRUST_OPTIONS,

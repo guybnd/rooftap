@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 import { appEnv } from "@/lib/env";
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
 
   const { error: exchangeError } = await authGateway.exchangeCodeForSession(supabase, code);
   if (exchangeError) {
-    console.error("[calendar-callback] exchangeCodeForSession failed:", exchangeError.message, exchangeError.status);
+    reportError("[calendar-callback] exchangeCodeForSession failed:", exchangeError.message, exchangeError.status);
     return NextResponse.redirect(
       new URL(`/settings?calendarError=${encodeURIComponent(exchangeError.message)}`, origin)
     );
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
   } = await authGateway.getSession(supabase);
 
   if (!session?.user || !session.provider_token) {
-    console.error("[calendar-callback] no provider_token on session after exchange");
+    reportError("[calendar-callback] no provider_token on session after exchange");
     return NextResponse.redirect(
       new URL(`/settings?calendarError=${encodeURIComponent("missing_provider_token")}`, origin)
     );
@@ -77,7 +78,7 @@ export async function GET(request: Request) {
   const expectedUserId = cookieStore.get("calendar_connect_uid")?.value;
   cookieStore.set("calendar_connect_uid", "", { path: "/", maxAge: 0 });
   if (!expectedUserId || expectedUserId !== session.user.id) {
-    console.error(
+    reportError(
       "[calendar-callback] session user mismatch after OAuth exchange — aborting to prevent account swap",
       { expectedUserId, actualUserId: session.user.id }
     );
@@ -106,7 +107,7 @@ export async function GET(request: Request) {
 
   const refreshToken = session.provider_refresh_token ?? existing?.refresh_token;
   if (!refreshToken) {
-    console.error("[calendar-callback] no refresh_token available (neither new nor existing)");
+    reportError("[calendar-callback] no refresh_token available (neither new nor existing)");
     return NextResponse.redirect(
       new URL(`/settings?calendarError=${encodeURIComponent("missing_refresh_token")}`, origin)
     );
@@ -124,7 +125,7 @@ export async function GET(request: Request) {
   );
 
   if (upsertError) {
-    console.error("[calendar-callback] upsert failed:", upsertError.message);
+    reportError("[calendar-callback] upsert failed:", upsertError.message);
     return NextResponse.redirect(
       new URL(`/settings?calendarError=${encodeURIComponent(upsertError.message)}`, origin)
     );

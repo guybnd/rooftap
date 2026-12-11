@@ -24,7 +24,7 @@ import {
   EyeOff,
   Check,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useDataCache } from "@/lib/data-cache";
 import { commit } from "@/lib/haptics";
 import { Button } from "@/components/ui/button";

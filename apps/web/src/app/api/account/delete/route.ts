@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   try {
     if (goingIds.length > 0) homePhotoPaths = await homePhotoPathsOf(admin, goingIds);
   } catch (e) {
-    console.error("[account/delete] could not read home search photos:", e instanceof Error ? e.message : e);
+    reportError("[account/delete] could not read home search photos:", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "Could not read your households" }, { status: 500 });
   }
 
@@ -72,22 +73,22 @@ export async function POST(request: Request) {
 
   const { data: deleted, error: prepError } = await admin.rpc("prepare_account_deletion", { p_user: user.id });
   if (prepError) {
-    console.error("[account/delete] prepare failed:", prepError.message);
+    reportError("[account/delete] prepare failed:", prepError.message);
     return NextResponse.json({ error: "Could not delete your account" }, { status: 500 });
   }
 
   const { error: deleteError } = await authGateway.admin.deleteUser(admin, user.id);
   if (deleteError) {
-    console.error("[account/delete] auth delete failed:", deleteError.message);
+    reportError("[account/delete] auth delete failed:", deleteError.message);
     return NextResponse.json({ error: "Could not delete your account" }, { status: 500 });
   }
 
   await removeHouseholdFiles(admin, (deleted ?? []) as string[], homePhotoPaths).catch((err) =>
-    console.error("[account/delete] file cleanup failed:", err)
+    reportError("[account/delete] file cleanup failed:", err)
   );
   for (const f of justMeFiles) {
     await serverFiles(admin).remove(f.bucket, [f.path]).catch((err) =>
-      console.error("[account/delete] could not remove a Just me file:", err instanceof Error ? err.message : err)
+      reportError("[account/delete] could not remove a Just me file:", err instanceof Error ? err.message : err)
     );
   }
 
@@ -103,12 +104,12 @@ async function removeHouseholdFiles(admin: SupabaseClient, groupIds: string[], h
         // Listing PDF pictures sit in "pdf-extracts/<household>/".
         if (bucket === "apartment-photos") await files.remove(bucket, await files.list(bucket, `pdf-extracts/${groupId}`));
       } catch (e) {
-        console.error(`[account/delete] could not remove files in ${bucket}:`, e instanceof Error ? e.message : e);
+        reportError(`[account/delete] could not remove files in ${bucket}:`, e instanceof Error ? e.message : e);
       }
     }
   }
   await files.remove("apartment-photos", homePhotoPaths).catch((e) =>
-    console.error("[account/delete] could not remove home search photos:", e instanceof Error ? e.message : e)
+    reportError("[account/delete] could not remove home search photos:", e instanceof Error ? e.message : e)
   );
 }
 

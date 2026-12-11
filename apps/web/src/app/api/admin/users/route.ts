@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { isServerOperator, requireOwner } from "@/lib/admin-auth";
@@ -125,7 +126,7 @@ export async function POST(request: Request) {
   if (cleanupError) {
     // Non-fatal. Worst case the user keeps a stray empty group; the ordering
     // in fetchGroupData still resolves them into the household deterministically.
-    console.error("Failed to remove auto-created personal group:", cleanupError);
+    reportError("Failed to remove auto-created personal group:", cleanupError);
   }
 
   // Add them to the caller's group as a member — the household they'll use.

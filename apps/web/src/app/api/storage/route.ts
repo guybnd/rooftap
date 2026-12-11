@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { DOCUMENT_ACCEPTED_TYPES, DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
 import { documentUploadRefusal } from "@/lib/document-files";
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
     if (body.v === 2) return await byFile(admin, user.id, op, body);
     return await byPath(admin, user.id, op, body);
   } catch (err) {
-    console.error("storage route failed:", err);
+    reportError("storage route failed:", err);
     return bad("Storage is unavailable right now.", 502);
   }
 }

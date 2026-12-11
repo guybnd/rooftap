@@ -1,3 +1,4 @@
+import { reportError } from '@homeup/core';
 import { api } from "@/lib/api-client";
 import type { ParsedReceipt } from "@homeup/core";
 
@@ -23,10 +24,10 @@ export async function parseReceiptFile(file: File): Promise<ParsedReceipt | null
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }, { timeoutMs: 70_000 });
-    if (!res.ok) { console.error('parse-receipt failed:', res.status); return null; }
+    if (!res.ok) { reportError('parse-receipt failed:', res.status); return null; }
     return (await res.json()) as ParsedReceipt;
   } catch (err) {
-    console.error('parseReceiptFile failed:', err);
+    reportError('parseReceiptFile failed:', err);
     return null;
   }
 }

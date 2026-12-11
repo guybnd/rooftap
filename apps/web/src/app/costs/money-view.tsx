@@ -18,7 +18,7 @@
 // Native twin: apps/mobile/src/features/costs/money-view.tsx.
 
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   CATEGORY_META,

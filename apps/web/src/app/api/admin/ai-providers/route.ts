@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import {
   AI_CATALOG,
@@ -74,7 +75,7 @@ export async function PUT(request: Request) {
       }
     }
   } catch (err) {
-    console.error("[admin/ai-providers] save failed", err);
+    reportError("[admin/ai-providers] save failed", err);
     const reason = err instanceof Error ? err.message : "unknown error";
     return NextResponse.json({ error: `The server couldn't save that: ${reason}` }, { status: 500 });
   }

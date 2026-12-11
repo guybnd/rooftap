@@ -48,7 +48,7 @@ import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, List
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { useDataCache } from '@/lib/data-cache';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { assistantApi } from '@/lib/assistant-client';
 import { createClient } from '@/lib/supabase/client';
 import { RooftapTile } from '@/components/brand/rooftap-mark';

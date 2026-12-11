@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { entitlementTier, type EntitlementTier, type GroupEntitlements } from "@homeup/core";
@@ -42,7 +43,7 @@ export async function withinTokenRateLimit(admin: SupabaseClient, kind: TokenKin
   const { fn, arg } = RATE_LIMIT_RPC[kind];
   const { data, error } = await admin.rpc(fn, { [arg]: tokenId, p_limit: limit });
   if (error) {
-    console.error(`[${kind}] rate limit check failed`, error.message);
+    reportError(`[${kind}] rate limit check failed`, error.message);
     return true;
   }
   return data !== false;

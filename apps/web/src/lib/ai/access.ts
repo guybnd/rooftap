@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiAccess, aiBlockedMessage, aiUsageMonth, decideAiKey, type AiErrorCode, type AiKeyProvider } from "@homeup/core";
@@ -57,7 +58,7 @@ export async function resolveAiKey(userId: string, type: ParsingType, admin: Sup
 export async function recordAiRead(key: ResolvedAiKey, admin: SupabaseClient = createAdminClient()): Promise<void> {
   if (key.source !== "server" || !key.groupId) return;
   const { error } = await admin.rpc("ai_record_read", { p_group_id: key.groupId, p_month: aiUsageMonth() });
-  if (error) console.error("[ai] could not count a read", error.message);
+  if (error) reportError("[ai] could not count a read", error.message);
 }
 
 /** The 402 both apps recognise by its code; the message already says what to do. */

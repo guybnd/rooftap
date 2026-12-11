@@ -5,7 +5,7 @@
 // item isn't saved, the server predates file links, or the feature is off.
 // Phone twin: apps/mobile/src/components/documents/files-row.tsx.
 import { useCallback } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Paperclip } from 'lucide-react';
 import { useEntityFiles, useModules, type Document, type DocumentEntityType, type ModuleFeatureId } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';

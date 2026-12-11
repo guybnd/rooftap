@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -30,7 +31,7 @@ export async function GET() {
       settings: connection ?? null,
     });
   } catch (err) {
-    console.error("calendar/status GET failed", err);
+    reportError("calendar/status GET failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

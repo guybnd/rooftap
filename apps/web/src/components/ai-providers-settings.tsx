@@ -8,7 +8,7 @@
 
 import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Cpu, Loader2, Plus, Trash2 } from "lucide-react";
 import {
   AI_FEATURES,

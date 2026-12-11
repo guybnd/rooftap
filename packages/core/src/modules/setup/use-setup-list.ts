@@ -5,6 +5,7 @@
 // the notice and starter-item seeding). Each app passes its own Supabase
 // client getter and keeps its own rendering, search and haptics.
 
+import { reportError } from '../../report';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { syncState } from '@legendapp/state';
@@ -291,7 +292,7 @@ export function useSeedSetupTemplates(opts: {
       if (count > 0) await refresh();
       onNotice(setupSeedNotice(count));
     } catch (error) {
-      console.error('Failed to seed templates:', error);
+      reportError('Failed to seed templates:', error);
       onNotice(SETUP_SEED_FAILED_NOTICE);
     } finally {
       setIsSeeding(false);

@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse, after } from "next/server";
 import {
   MAX_ASSISTANT_PHOTOS,
@@ -31,9 +32,9 @@ function afterTurn(ctx: AssistantContext, out: Extract<ChatOutcome, { ok: true }
   const conversation = out.conversation;
   const posted = out.posted;
   return Promise.all([
-    reply ? notifyIfAway(ctx, conversation, reply).catch((e) => console.error("[assistant] reply push failed", e)) : null,
+    reply ? notifyIfAway(ctx, conversation, reply).catch((e) => reportError("[assistant] reply push failed", e)) : null,
     // A member's message in the household thread reaches the other members.
-    posted ? notifyHousehold(ctx, conversation, posted).catch((e) => console.error("[assistant] household push failed", e)) : null,
+    posted ? notifyHousehold(ctx, conversation, posted).catch((e) => reportError("[assistant] household push failed", e)) : null,
     out.afterReply(),
   ]).then(() => undefined);
 }
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
       return out;
     })
     .catch((e) => {
-      console.error("[assistant] streamed turn failed", e);
+      reportError("[assistant] streamed turn failed", e);
       send({ type: "error", status: 500, error: "Something went wrong on Rooftap's side. Try again." });
       return null;
     })

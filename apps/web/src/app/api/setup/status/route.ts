@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,7 +13,7 @@ export async function GET() {
     if (error) throw error;
     return NextResponse.json({ needsFirstUser: data.users.length === 0 });
   } catch (err) {
-    console.error("setup/status GET failed", err);
+    reportError("setup/status GET failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

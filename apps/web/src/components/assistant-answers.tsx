@@ -7,7 +7,7 @@
 // tab comes back). Native twin: apps/mobile/src/features/assistant/assistant-answers.tsx.
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { answeredTitle, conversationTitle, onAnswerElsewhere, openAssistantPopup, replyPreview, useModules } from "@homeup/core";
 import { useDataCache } from "@/lib/data-cache";
 import { assistantApi, refreshAssistantUnread } from "@/lib/assistant-client";

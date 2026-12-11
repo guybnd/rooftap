@@ -9,7 +9,7 @@ import { SettingsInset, SettingsLabel, SettingsPanel } from "@/components/settin
 import { PlusIcon, TrashIcon, PencilIcon, CheckIcon, XIcon, UsersIcon, MailIcon, QrCodeIcon } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AcceptInvitationDialog } from "@/components/accept-invitation-dialog";
 import { OfflineHint } from "@/components/offline-hint";
 import { SearchablePicker } from "@/components/ui/searchable-picker";

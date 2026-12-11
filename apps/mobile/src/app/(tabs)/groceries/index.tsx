@@ -30,6 +30,7 @@
 // ScrollView) instead of a per-aisle ternary inside one ScrollView. The lede,
 // controls, session panel, suggest-re-add, and add-custom-aisle control are
 // shared between both branches via `GroceriesListHeader`/`GroceriesAddAisleFooter`.
+import { reportError } from '@homeup/core';
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -457,7 +458,7 @@ export default function GroceriesSectionScreen() {
         setSession(updated);
         setCachedSession(group.id, todayStr(), updated);
       } catch (err) {
-        console.error('grocery session sync failed:', err);
+        reportError('grocery session sync failed:', err);
         if (sessionSyncRef.current === sig) sessionSyncRef.current = prevSig;
       }
     })();
@@ -1520,7 +1521,7 @@ export default function GroceriesSectionScreen() {
       // Modules: the trip's cost line needs costs and groceries (module-features.ts).
       current = await syncSession(supabase, current, group.id, sessionSummedCents, isFeatureEnabled('costs.from-groceries', getEnabledModules()));
     } catch (err) {
-      console.error('grocery session sync failed:', err);
+      reportError('grocery session sync failed:', err);
     }
     setFinishOpen(false);
     await handleDoneShopping(current);

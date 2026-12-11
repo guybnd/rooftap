@@ -12,6 +12,7 @@
 // lib/crash-reports.ts), unless this phone switched that off in Settings >
 // About & updates. "Show details" shows exactly what was sent; with reports
 // off, a button there sends it by hand.
+import { reportError } from '@homeup/core';
 import * as React from 'react';
 import { ScrollView, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,7 +72,7 @@ function ErrorScreen({ error, retry }: { error: Error; retry: () => Promise<void
   // leaves a greppable stack in logcat (console.error routes to the
   // ReactNativeJS tag on both dev and release).
   React.useEffect(() => {
-    console.error('[ErrorBoundary]', error?.message, error?.stack);
+    reportError('[ErrorBoundary]', error?.message, error?.stack);
   }, [error]);
 
   const report = React.useMemo(() => buildCrashReport(error, crashContext()), [error]);

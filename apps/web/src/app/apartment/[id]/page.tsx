@@ -20,7 +20,7 @@ import { ApartmentAppointment } from "@/components/apartment-appointment";
 import { PreliminaryScoreDetail } from "@/components/preliminary-score";
 import { InlineEdit } from "@/components/inline-edit";
 import { ApartmentDetailMapLazy as ApartmentDetailMap } from "@/components/apartment-detail-map-lazy";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import ApartmentLoading from "./loading";
 import { useRows } from '@homeup/core';
 import { displayLocale } from "@homeup/core";

@@ -4,8 +4,9 @@
 // file: adopt a legacy file into the store the first time an action needs a
 // store row, share it, and set its expiry reminder.
 
+import { reportError } from '@homeup/core';
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { createClient } from '@/lib/supabase/client';
 import { adoptLegacyDocument, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, type UnifiedDocument } from '@/lib/documents';
 import { createManualReminder, documents$, reminderKey, syncDocumentReminder, useStoreHelpers } from '@homeup/core';
@@ -29,7 +30,7 @@ export function useDocumentActions(doc: UnifiedDocument, onChanged: () => Promis
       setAdoptedId(row.id);
       return row.id;
     } catch (e) {
-      console.error('Adopting a legacy file failed:', e);
+      reportError('Adopting a legacy file failed:', e);
       toast.error("Couldn't open that file for editing");
       return null;
     } finally {

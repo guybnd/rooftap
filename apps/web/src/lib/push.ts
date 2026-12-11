@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EXPO_PUSH_SEND_URL } from "@homeup/core";
@@ -61,7 +62,7 @@ function defaultWebPush(): Promise<WebPushSend | null> {
     try {
       webpush.setVapidDetails(appEnv.VAPID_SUBJECT || "mailto:admin@example.com", publicKey, privateKey);
     } catch (err) {
-      console.error("Invalid VAPID configuration; browser pushes are off:", err);
+      reportError("Invalid VAPID configuration; browser pushes are off:", err);
       return null;
     }
     return (sub, payload) => webpush.sendNotification(sub, payload);
@@ -92,10 +93,10 @@ async function sendExpo(
       (json?.data ?? []).forEach((ticket, idx) => {
         if (ticket.status === "ok") sent++;
         else if (ticket.details?.error === "DeviceNotRegistered") stale.push(chunk[idx]);
-        else console.error("Expo push send failed", ticket);
+        else reportError("Expo push send failed", ticket);
       });
     } catch (err) {
-      console.error("Expo push request failed", err);
+      reportError("Expo push request failed", err);
     }
   }
   return { sent, stale };
@@ -136,7 +137,7 @@ export async function sendPushToUsers(
             } catch (err) {
               const status = (err as { statusCode?: number }).statusCode;
               if (status === 404 || status === 410) staleEndpoints.push(row.endpoint);
-              else console.error("web-push send failed", status, err);
+              else reportError("web-push send failed", status, err);
             }
           }),
         );
@@ -156,7 +157,7 @@ export async function sendPushToUsers(
     ]);
     return { sent, pruned: staleEndpoints.length + expo.stale.length };
   } catch (err) {
-    console.error("sendPushToUsers failed", err);
+    reportError("sendPushToUsers failed", err);
     return { sent: 0, pruned: 0 };
   }
 }

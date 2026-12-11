@@ -1,5 +1,6 @@
 'use client';
 
+import { reportError } from '@homeup/core';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -245,7 +246,7 @@ export default function TasksPage() {
         setNotice(`Added ${inserted} moving task${inserted === 1 ? '' : 's'}.`);
       }
     } catch (error) {
-      console.error('Failed to generate moving tasks:', error);
+      reportError('Failed to generate moving tasks:', error);
       setNotice('Could not generate moving tasks.');
     } finally {
       setIsGenerating(false);
@@ -262,7 +263,7 @@ export default function TasksPage() {
       void syncState(tasks$).sync();
       setNotice(`Updated ${count} moving task date${count === 1 ? '' : 's'}.`);
     } catch (error) {
-      console.error('Failed to sync task dates:', error);
+      reportError('Failed to sync task dates:', error);
     } finally {
       setIsSyncing(false);
     }

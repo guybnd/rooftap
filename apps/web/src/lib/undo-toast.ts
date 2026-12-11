@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { createUndoBatchTracker, revertPatch } from '@homeup/core';
 
 // HOUP-245: undo pill shown after a soft-delete, mirroring added-toast.ts's style.

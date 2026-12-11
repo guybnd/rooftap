@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   try {
     await handleTelegramUpdate(update, { admin: createAdminClient(), api: telegramApi(config.token), username: config.username });
   } catch (err) {
-    console.error("[telegram] update failed", update.update_id, err);
+    reportError("[telegram] update failed", update.update_id, err);
   }
   return NextResponse.json({ ok: true });
 }

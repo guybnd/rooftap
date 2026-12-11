@@ -9,7 +9,7 @@
 
 import { api } from "@/lib/api-client";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { MessageSquareText } from "lucide-react";
 import {
   CRASH_SHARE_QUESTION,

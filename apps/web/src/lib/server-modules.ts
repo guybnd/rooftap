@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -20,7 +21,7 @@ export async function getEnabledModules(admin: SupabaseClient, groupId: string |
   if (!groupId) return resolveEnabledModules({ available, rows: [] });
   const { data, error } = await admin.from("group_modules").select("module_id, enabled").eq("group_id", groupId);
   if (error) {
-    console.error("group_modules read failed; treating every module as on", error.message);
+    reportError("group_modules read failed; treating every module as on", error.message);
     return new Set(availableModules(available).map((m) => m.id));
   }
   return resolveEnabledModules({ available, rows: data ?? [] });

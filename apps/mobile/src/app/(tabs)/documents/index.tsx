@@ -12,6 +12,7 @@
 // web-only); and `document_links` changes now trigger a debounced refetch via
 // `use-group-table-realtime.ts` (apps/mobile's first realtime-refetch hook,
 // mirroring apps/web/src/lib/hooks/use-group-table-realtime.ts :212).
+import { reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
@@ -228,7 +229,7 @@ export default function DocumentsSectionScreen() {
         await fn(getCurrentSupabaseClient());
         await load();
       } catch (e) {
-        console.error('Folder operation failed:', e);
+        reportError('Folder operation failed:', e);
       }
     },
     [groupId, load]
@@ -252,7 +253,7 @@ export default function DocumentsSectionScreen() {
       return draft;
     } catch (e) {
       setFolders((prev) => prev.filter((f) => f.id !== draft.id));
-      console.error('Folder operation failed:', e);
+      reportError('Folder operation failed:', e);
       toast.error("Couldn't create that folder");
       return null;
     }
@@ -262,7 +263,7 @@ export default function DocumentsSectionScreen() {
   const renameFolder = (id: string, name: string) => {
     setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
     void renameDocumentFolder(getCurrentSupabaseClient(), id, name).catch((e) => {
-      console.error('Folder operation failed:', e);
+      reportError('Folder operation failed:', e);
       toast.error("Couldn't rename that folder");
       void load();
     });
@@ -286,7 +287,7 @@ export default function DocumentsSectionScreen() {
       setDocs((prev) => prev.map((d) => (inside(d) ? { ...d, folderId: null } : d)));
     }
     void deleteDocumentFolder(getCurrentSupabaseClient(), folders, id).catch((e) => {
-      console.error('Folder operation failed:', e);
+      reportError('Folder operation failed:', e);
       toast.error("Couldn't delete that folder");
       void load();
     });
@@ -468,7 +469,7 @@ export default function DocumentsSectionScreen() {
       seedRow(row);
       return row;
     } catch (e) {
-      console.error('Adopting a legacy file failed:', e);
+      reportError('Adopting a legacy file failed:', e);
       toast.error("Couldn't open that file for editing");
       return null;
     }
@@ -516,7 +517,7 @@ export default function DocumentsSectionScreen() {
     );
     const failed = results.filter((res) => res.status === 'rejected').length;
     if (failed > 0) {
-      console.error('Deleting documents failed:', results);
+      reportError('Deleting documents failed:', results);
       toast.error(failed === 1 ? "Couldn't delete one document" : `Couldn't delete ${failed} documents`);
     }
     await load();

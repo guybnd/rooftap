@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { withinTokenRateLimit } from "@/lib/limits";
 import { randomBytes, createHash, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -136,7 +137,7 @@ export function sharedDeviceAllows(tool: { name: string }): boolean {
 
 export async function saveClient(admin: SupabaseClient, client: OAuthClient): Promise<boolean> {
   const { error } = await admin.from("oauth_clients").insert(client);
-  if (error) console.error("[oauth] client registration failed", error.message);
+  if (error) reportError("[oauth] client registration failed", error.message);
   return !error;
 }
 

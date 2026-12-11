@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -970,7 +971,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
       logTurnTiming({ conversation: conversation.id, model: llm.model() ?? chosenModel, timedOut: true, totalMs: Date.now() - started, readMs, contextMs, toolsMs });
       return { ok: false, status: 504, error: "Rooftap took too long to answer. Try again, or ask for less at once." };
     }
-    console.error("[assistant] turn failed", e);
+    reportError("[assistant] turn failed", e);
     // Owners see the provider's reason, so a bad key or model name can be fixed without the server logs.
     const reason = ctx.isOwner && e instanceof Error ? ` (${e.message.slice(0, 200)})` : "";
     const busy = isProviderBusy(e) ? "The AI model is busy right now (the provider is overloaded). Try again in a minute." : "The AI model didn't answer. Try again in a moment.";
@@ -1110,10 +1111,10 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
         brain: brain.quickBrain ?? brain,
         feature: channel === "telegram" ? "telegram" : conversation.kind,
         names,
-      }).catch((e) => console.error("[assistant] summary fold failed", e)),
+      }).catch((e) => reportError("[assistant] summary fold failed", e)),
         // Photos past the household's keep time go, a day at a time.
         sweepOldPhotos(ctx.admin, ctx.groupId, assistantPhotoKeepDays(ctx.tier ?? "free")).catch((e) =>
-          console.error("[assistant] photo sweep failed", e)
+          reportError("[assistant] photo sweep failed", e)
         ),
       ]).then(() => undefined),
   };

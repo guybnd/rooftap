@@ -6,7 +6,7 @@ import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KeyRound, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { AI_CATALOG, type TestResult } from '@homeup/core';
 import { hasAiProvidersPanel } from "@/components/ai-providers-settings";

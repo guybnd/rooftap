@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("calendar/share POST failed", err);
+    reportError("calendar/share POST failed", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

@@ -8,7 +8,7 @@
 // Native twin: apps/mobile/src/features/settings/panels/up-bank-settings.tsx.
 
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Landmark } from "lucide-react";
 import { timeAgo, useModules, type BankShareMode, type UpBankStatus } from "@homeup/core";
 import { upBankApi } from "@/lib/up-bank-client";

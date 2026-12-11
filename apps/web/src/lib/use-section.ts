@@ -1,3 +1,4 @@
+import { reportError } from "@homeup/core";
 import { authGateway, saveUserSettings } from "@homeup/core";
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -191,7 +192,7 @@ export function useSectionSettings() {
         });
       }
     } catch (error) {
-      console.error("Failed to load section settings:", error);
+      reportError("Failed to load section settings:", error);
       // Fall back to localStorage
       const lastUsed = readLocalPref('sections.lastUsed') || "household";
       setSettings({

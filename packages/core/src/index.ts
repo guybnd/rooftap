@@ -299,6 +299,7 @@ export * from './tokens';
 export * from './tab-glide';
 export * from './nav-speed';
 export * from './crash-report';
+export * from './report';
 export * from './crash-report-device';
 export * from './space-rearrange';
 export * from './theme-preference';

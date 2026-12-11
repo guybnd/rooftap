@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { MessageCircle, Users, Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import {
   archiveConversation,
   canArchiveConversation,

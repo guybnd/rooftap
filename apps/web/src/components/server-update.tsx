@@ -9,7 +9,7 @@
 import { api } from "@/lib/api-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Server } from "lucide-react";
 import {
   SERVER_UPDATER_INSTALL_COMMAND,

@@ -5,7 +5,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { use$ } from '@legendapp/state/react';
 import type { CostItem, CostCategory, Apartment, CostInsightMarks, SubscriptionLine, UserSettings } from '@homeup/core';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ArrowLeft, X } from 'lucide-react';
 import {
   formatMoney,

@@ -5,6 +5,7 @@
 // (Checklists/Costs idiom); the card shows the store name as plain text.
 // `setup_stores` stays a raw-Supabase entity (not Legend), matching web and
 // the shipped `setup-stores-settings.tsx` settings panel.
+import { reportError } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
@@ -53,7 +54,7 @@ export function StoreSelect({ groupId, value, stores, onChange, onStoreCreated }
       setAdding(false);
       setNewName('');
     } catch (err) {
-      console.error('Failed to create store:', err);
+      reportError('Failed to create store:', err);
     } finally {
       setSaving(false);
     }

@@ -29,6 +29,7 @@
 // measure()'s page-relative delta into a content-relative scroll target, a
 // non-issue once the target is addressed by flattened-data index instead of a
 // live-measured ref.
+import { reportError } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
@@ -548,7 +549,7 @@ export default function TasksSectionScreen() {
         toast.success(`Added ${inserted} moving task${inserted === 1 ? '' : 's'}.`);
       }
     } catch (error) {
-      console.error('Failed to generate moving tasks:', error);
+      reportError('Failed to generate moving tasks:', error);
       toast.error('Could not generate moving tasks.');
     } finally {
       setIsGenerating(false);
@@ -565,7 +566,7 @@ export default function TasksSectionScreen() {
       void syncState(tasks$).sync();
       toast.success(`Updated ${count} moving task date${count === 1 ? '' : 's'}.`);
     } catch (error) {
-      console.error('Failed to sync task dates:', error);
+      reportError('Failed to sync task dates:', error);
       toast.error('Could not update moving task dates.');
     } finally {
       setIsSyncingDates(false);

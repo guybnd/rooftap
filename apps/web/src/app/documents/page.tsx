@@ -1,5 +1,6 @@
 'use client';
 
+import { reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 // FLUX-105 + FLUX-106: the documents store browse view, now showing a UNIFIED
 // list — store documents (full controls: open, rename, delete, link management)
@@ -51,7 +52,7 @@ import {
 } from '@homeup/core';
 import { documents$, useStoreHelpers, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { listCostItems } from '@homeup/core';
 import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -277,7 +278,7 @@ function DocumentsView() {
       await fn(createClient());
       await load();
     } catch (e) {
-      console.error('Folder operation failed:', e);
+      reportError('Folder operation failed:', e);
     }
   };
 
@@ -299,7 +300,7 @@ function DocumentsView() {
       return draft;
     } catch (e) {
       setFolders((prev) => prev.filter((f) => f.id !== draft.id));
-      console.error('Folder operation failed:', e);
+      reportError('Folder operation failed:', e);
       toast.error("Couldn't create that folder");
       return null;
     }
@@ -309,7 +310,7 @@ function DocumentsView() {
   const renameFolder = (id: string, name: string) => {
     setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
     void renameDocumentFolder(createClient(), id, name).catch((e) => {
-      console.error('Folder operation failed:', e);
+      reportError('Folder operation failed:', e);
       toast.error("Couldn't rename that folder");
       void load();
     });
@@ -333,7 +334,7 @@ function DocumentsView() {
       setDocs((prev) => prev.map((d) => (inside(d) ? { ...d, folderId: null } : d)));
     }
     void deleteDocumentFolder(createClient(), folders, id).catch((e) => {
-      console.error('Folder operation failed:', e);
+      reportError('Folder operation failed:', e);
       toast.error("Couldn't delete that folder");
       void load();
     });
@@ -461,7 +462,7 @@ function DocumentsView() {
     );
     const failed = results.filter((res) => res.status === 'rejected').length;
     if (failed > 0) {
-      console.error('Deleting documents failed:', results);
+      reportError('Deleting documents failed:', results);
       toast.error(failed === 1 ? "Couldn't delete one document" : `Couldn't delete ${failed} documents`);
     }
     await load();
@@ -535,7 +536,7 @@ function DocumentsView() {
       const rows = await Promise.all(
         legacy.map((d) =>
           adoptLegacyDocument(supabase, d).catch((e) => {
-            console.error('Adopting a legacy file failed:', e);
+            reportError('Adopting a legacy file failed:', e);
             return null;
           })
         )
