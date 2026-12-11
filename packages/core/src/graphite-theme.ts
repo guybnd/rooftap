@@ -313,6 +313,53 @@ export const GRAPHITE_ALIVE = {
 } as const;
 
 /**
+ * Graphite's Now deck (mock phone.js layDeck / advanceNow / wireSwipe and
+ * phone.css `.deck`, `.now`). The next cards peek under the top one, each
+ * `GRAPHITE_MOTION.deck.gap` px lower and scaled to `deck.back` from its top
+ * centre, under a ground-coloured shade of `shadeStep` per step. A step
+ * forward springs every card on `deck.spring`; the card that comes in at the
+ * back starts from `enter`. A sideways swipe on the top card (past `startPx`)
+ * leans it `rotatePerPx` deg per px; past `goPx` or faster than `goPxS` it
+ * flies `flyPx` out on `fly` at the finger's speed, else it springs back on
+ * `GRAPHITE_MOTION.release`. A finished card flings up `finish.y` px to
+ * `finish.scale`, fading at `finish.fade` x its progress, on `finish.spring`.
+ */
+export const GRAPHITE_DECK = {
+  ...GRAPHITE_MOTION.deck,
+  shown: 3,
+  shadeStep: 0.12,
+  enter: { scale: 0.88 * 0.96, y: 2 * 20 + 8, shade: 1 },
+  /** Room under the last card for its shadow (the mock's 198 px box for a 166 px card, past the cards' 186). */
+  roomPx: 12,
+  startPx: 10,
+  rotatePerPx: 0.03,
+  goPx: 110,
+  goPxS: 700,
+  flyPx: 460,
+  fly: s(0.35, 1),
+  release: GRAPHITE_MOTION.release,
+  finish: { y: -60, scale: 1.04, fade: 1.4, spring: s(0.4, 1) },
+} as const;
+
+/** Where a deck card sits `step` places down (0 = top, 3 = coming in at the back): scale, y and shade. */
+export function graphiteDeckPlace(step: number): { scale: number; y: number; shade: number } {
+  'worklet';
+  const D = GRAPHITE_DECK;
+  const at = Math.max(0, Math.min(3, step));
+  const pts = [
+    { scale: 1, y: 0, shade: 0 },
+    { scale: D.back[0], y: D.gap, shade: D.shadeStep },
+    { scale: D.back[1], y: 2 * D.gap, shade: 2 * D.shadeStep },
+    D.enter,
+  ];
+  const i = Math.min(2, Math.floor(at));
+  const f = at - i;
+  const a = pts[i];
+  const b = pts[i + 1];
+  return { scale: a.scale + (b.scale - a.scale) * f, y: a.y + (b.y - a.y) * f, shade: a.shade + (b.shade - a.shade) * f };
+}
+
+/**
  * Round 3's picked swipe, "lit well" (mock moves.js MOVE_SPEC.swipe.A and
  * moves.css `.u-A`). The row slides over a dark sunk well (`well`); the
  * pulled side's icon (`icon.px`, `dim` colour) grows from `icon.from` to 1

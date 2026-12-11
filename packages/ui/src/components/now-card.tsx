@@ -100,6 +100,11 @@ export interface NowCardInternalProps extends NowCardProps {
   onToggleExpanded?: () => void;
   /** Pop: the card is one of a stack. */
   deck?: NowCardDeckSlot;
+  /**
+   * Graphite's deck (now-card-deck.tsx): the card fills the box the deck gives it, so every card is
+   * the deck's one height with one face, and reports its content's height (padding included; add NOW_CARD_CHROME for the border).
+   */
+  box?: { onContentHeight: (height: number) => void };
 }
 
 const EYEBROW_TONE: Record<NonNullable<NowCardProps['eyebrowTone']>, string> = {
@@ -143,6 +148,7 @@ export function NowCardFrame({
   onToggleExpanded,
   strip,
   deck,
+  box,
 }: NowCardInternalProps) {
   const material = useThemeMaterial();
   // The Now card is Home's main card: at night it keeps its full colour.
@@ -241,10 +247,11 @@ export function NowCardFrame({
       {head}
     </View>
   );
-  const inside = (
-      <sketch.Group>
-        {/* Graphite: the item's hue lights the card's corner and breathes (core GRAPHITE_GLOW). */}
-        <EdgeLight sectionId={sectionId} className="rounded-3xl" breathe />
+  // Graphite: the item's hue lights the card's corner and breathes (core GRAPHITE_GLOW). It fills
+  // the card's face, so a box card draws it in the face, outside its measured content.
+  const light = <EdgeLight sectionId={sectionId} className="rounded-3xl" breathe />;
+  const content = (
+      <>
         {strip && <PagerStrip {...strip} />}
         {/* The whole card above the slider turns the page (Guy: only the
             title took a swipe); the slider keeps its own drag. */}
@@ -261,7 +268,13 @@ export function NowCardFrame({
           />
         )}
         {!onComplete && footer != null && <View>{footer}</View>}
-      </sketch.Group>
+      </>
+  );
+  const inside = (
+    <sketch.Group>
+      {light}
+      {content}
+    </sketch.Group>
   );
   // Pop: the card is a sticker that sinks, so its drop is a layer under it
   // and a wrapper keeps its place (a `className` from outside places the card).
@@ -297,12 +310,32 @@ export function NowCardFrame({
       </PopSinkBox>
     );
   }
+  if (box) {
+    return (
+      <View className={cn(BOX_CARD, className)} style={[cardStyle, BOX_FACE_FILL]}>
+        <sketch.Group>
+          {light}
+          {/* The padding sits on the measured View, so the height read is the card's less its border. */}
+          <View className="gap-3 p-4" onLayout={(e) => box.onContentHeight(Math.round(e.nativeEvent.layout.height))}>
+            {content}
+          </View>
+        </sketch.Group>
+      </View>
+    );
+  }
   return (
     <View className={cn(CARD, className)} style={cardStyle}>
       {inside}
     </View>
   );
 }
+
+/** A box card's border around its measured content (the padding is measured with it): its height is the content's plus this. */
+export const NOW_CARD_CHROME = 2 * 1;
+/** A box card's face: the padding moves onto its measured content. */
+const BOX_CARD = 'rounded-3xl border border-border/60 bg-card';
+/** A box card is pinned to its box's four sides, so its one face is the box's height. */
+const BOX_FACE_FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden' } as const;
 
 const CARD = 'gap-3 rounded-3xl border border-border/60 bg-card p-4';
 const STRIP_CLIP = { overflow: 'hidden' } as const;

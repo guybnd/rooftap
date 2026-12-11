@@ -42,12 +42,16 @@ import { POP_CORNERS, SKETCH_LINE, usePopPage } from '../theme/sketch';
 import { ArriveView } from './arrive';
 import { DoneStamp } from './done-stamp';
 import { InkDust } from './ink-dust';
+import { NowCardDeck } from './now-card-deck';
 import { NowCardFrame, NowCardStrip, type NowCardPagerItem, type NowCardPagerProps } from './now-card';
 
-/** Home's big card: a stack of stickers under Pop, a strip of pages elsewhere. */
+/** Home's big card: a stack of stickers under Pop, a deck under Graphite, a strip of pages elsewhere. */
 export function NowCardPager(props: NowCardPagerProps) {
-  const pop = useThemeMaterial().pop;
-  return pop ? <NowCardStack {...props} /> : <NowCardStrip {...props} />;
+  const material = useThemeMaterial();
+  if (material.pop) return <NowCardStack {...props} />;
+  // Graphite: the next cards peek under the top one (now-card-deck.tsx).
+  if (material.kit.now === 'deck') return <NowCardDeck {...props} />;
+  return <NowCardStrip {...props} />;
 }
 
 const FLY = springPhysics(POP_STACK.fly);
