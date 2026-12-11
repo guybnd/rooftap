@@ -34,7 +34,7 @@ import {
   Card,
   ChecklistAddWell,
   ChecklistItemList,
-  DateScrollField,
+  DatePicker,
   Input,
   LeadingTile,
   ListItem,
@@ -545,10 +545,10 @@ export default function ChecklistDetailScreen() {
         <BottomSheet open={showDateSheet} onOpenChange={setShowDateSheet}>
           <View className="gap-3 px-4 pb-4">
             <Text className="text-sm font-medium text-foreground">{syncTask ? 'Date on dashboard' : 'Date'}</Text>
-            <DateScrollField
+            <DatePicker
               value={checklist.scheduled_date ?? ''}
               onChange={(v) => setScheduledDate(v)}
-              emptyLabel="No date. Spin to pick one"
+              emptyLabel="No date"
             />
             {/* E4: destructive sits alone, danger text, no fill. */}
             {checklist.scheduled_date && (

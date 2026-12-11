@@ -75,7 +75,8 @@ export function PersonChip({ avatar, label, count, unassigned, onPress, avatarPx
 /** The row of people under the head: chips with the theme's gap. */
 export function PeopleRow({ children, stacked }: { children: React.ReactNode; /** One person a line (the Pop sky band header, beside the count). */ stacked?: boolean }) {
   const head = useThemeMaterial().kit.head;
-  if (stacked) return <View className="items-start" style={{ gap: POP_SKY_BAND.peopleGap }}>{children}</View>;
+  // Grows to the count's height but never below its own lines (flex-1 has a zero basis, so a short count row squashed it).
+  if (stacked) return <View className="items-start justify-between" style={{ flexGrow: 1, gap: POP_SKY_BAND.peopleGap, paddingVertical: 2 }}>{children}</View>;
   if (head === 'number') {
     const C = GRAPHITE_HEAD.chip;
     // The row is one part of Graphite's page rise (theme kit page 'rise').

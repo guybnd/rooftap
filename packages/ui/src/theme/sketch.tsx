@@ -323,6 +323,8 @@ export function usePopGroupFrame(): (pos: 'first' | 'middle' | 'last' | 'only') 
 
 /** Pop's lettering face. */
 export const POP_FACE = { fontFamily: 'ArchivoBlack_400Regular' } as const;
+/** The Pop Home header's "to do today" label (round 4 G, HOUP-883): Bricolage 800, -0.01em. Web: var(--font-heading) 800. */
+export const POP_LABEL_FACE = { fontFamily: 'BricolageGrotesque_800ExtraBold', letterSpacing: -0.24 } as const;
 
 /**
  * A Pop sticker: a pill outlined in ink, filled `fill`, on a hard ink drop.

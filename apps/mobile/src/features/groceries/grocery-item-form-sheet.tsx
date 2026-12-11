@@ -4,7 +4,7 @@
 // uses (packages/ui's native ports have matching prop shapes). HOUP-192:
 // qty/price now use the native `DragNumberField` port (pointer-drag scrub +
 // tap-to-type), matching web and the task/recipe modals. The web modal's
-// `<input type="date">` becomes `DateScrollField` (the shared in-sheet date
+// `<input type="date">` becomes `DatePicker` (the shared in-sheet date
 // picker apps/mobile already uses elsewhere, e.g. document-edit-sheet.tsx)
 // since this sheet is itself a BottomSheet and can't nest another one.
 import * as React from 'react';
@@ -19,7 +19,7 @@ import {
   Input,
   SearchablePicker,
   SegmentedControl,
-  DateScrollField,
+  DatePicker,
   DragNumberField,
   Button,
   cn,
@@ -321,7 +321,7 @@ export function GroceryItemFormSheet({
           label="Actual expiry"
           action={expiryDate !== '' && <Button size="xs" variant="ghost" onPress={() => setExpiryDate('')}>Clear</Button>}
         >
-          <DateScrollField value={expiryDate} onChange={setExpiryDate} />
+          <DatePicker value={expiryDate} onChange={setExpiryDate} />
         </FieldRow>
         <FieldRow label="Notes">
           <Input value={notes} onChangeText={setNotes} placeholder="Optional" multiline numberOfLines={2} />

@@ -6,7 +6,7 @@ import { Pressable } from 'react-native';
 import {
   Text,
   Button,
-  DateScrollField,
+  DatePicker,
   DetailsDisclosure,
   DragNumberField,
   FieldRow,
@@ -223,7 +223,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
             </Text>
           ))}
           <FieldRow label="New price starts" hint="Earlier months keep the old price.">
-            <DateScrollField value={priceFrom} onChange={setPriceFrom} />
+            <DatePicker value={priceFrom} onChange={setPriceFrom} />
           </FieldRow>
           {priceFrom ? (
             <FieldRow label="New price">
@@ -268,7 +268,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
                   ) : undefined
                 }
               >
-                <DateScrollField value={form.start_date} onChange={(v) => setForm((f) => ({ ...f, start_date: v }))} />
+                <DatePicker value={form.start_date} onChange={(v) => setForm((f) => ({ ...f, start_date: v }))} />
               </FieldRow>
 
               <FieldRow
@@ -281,7 +281,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
                   ) : undefined
                 }
               >
-                <DateScrollField value={form.end_date} onChange={(v) => setForm((f) => ({ ...f, end_date: v }))} />
+                <DatePicker value={form.end_date} onChange={(v) => setForm((f) => ({ ...f, end_date: v }))} />
               </FieldRow>
 
               <FieldRow
@@ -295,7 +295,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
                   ) : undefined
                 }
               >
-                <DateScrollField value={form.discount_end_date} onChange={(v) => setForm((f) => ({ ...f, discount_end_date: v }))} />
+                <DatePicker value={form.discount_end_date} onChange={(v) => setForm((f) => ({ ...f, discount_end_date: v }))} />
               </FieldRow>
             </FormSection>
           )}

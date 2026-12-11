@@ -75,7 +75,7 @@ import { HeroCustomizeSheet } from './hero-customize-sheet';
 import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-header';
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
-import { DayRibbon, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
+import { DayRibbon, PopHeaderDate, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
 import { displayLocale } from '@homeup/core';
 
 const TIPS_CAP = 2;
@@ -252,7 +252,8 @@ export function SummaryHero({
   const { theme } = useTheme();
   const popNight = theme === 'pop-night';
   const popTips = isPopTheme(theme) && !wide ? heroTips(weather, ctx.now, isOn) : [];
-  const popSide = isPopTheme(theme) && !wide && (showSky || skyNote != null || popTips.length > 0);
+  // Round 4 (HOUP-883): every Pop phone-width Home has the band row (it holds the gear even with no weather or tips).
+  const popSide = isPopTheme(theme) && !wide;
   // The header folds on a phone-width page only (the mock is a phone): a narrow desktop window keeps it still.
   const phoneWidth = useMediaQuery(`(max-width: ${DESKTOP_MIN_WIDTH - 1}px)`);
 
@@ -359,6 +360,8 @@ export function SummaryHero({
         )}
       >
       <section className={cn('relative flex flex-col gap-3 px-1 pt-1', aside && !bandCols && 'col-span-5')} aria-label="Today summary">
+        {/* Pop (round 4 top A, HOUP-883): no date-only top row; the date sits under "to do today" and the gear beside the band. */}
+        {!popSide && (
         <div className="relative z-10 flex items-center justify-between gap-4">
           <PopShrinkPart part="fade">
             {numberHead ? (
@@ -419,12 +422,13 @@ export function SummaryHero({
             </PopShrinkPart>
           </div>
         </div>
+        )}
         {popSide && (
           <>
             {/* Guy's pick B with fold F1 (Dec 11, HOUP-842): the weather and the tips in one sky band under the
                 date, the count with the people stacked beside it, then the meter (core POP_SKY_BAND). Phone twin: home/index.tsx. */}
-            {sky && (
-              <div className="relative z-10" style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
+            {sky ? (
+              <div className="relative z-10" style={{ marginTop: POP_SKY_BAND.topGap }}>
                 <PopSkyBand
                   weather={sky}
                   headline={headline}
@@ -434,12 +438,12 @@ export function SummaryHero({
                   canExpand={ribbon.length > 0}
                   now={ctx.now}
                   night={popNight}
+                  onSettings={() => setSheetOpen(true)}
                 />
               </div>
-            )}
-            {/* The Weather tile off but a tip on: the band holds the tips alone and fades with the date. */}
-            {!sky && popTips.length > 0 && (
-              <PopShrinkPart part="fade" className="relative z-10" style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
+            ) : (
+              // The Weather tile off: the band holds the tips alone (or only the gear) and fades as the header folds.
+              <PopShrinkPart part="fade" className="relative z-10" style={{ marginTop: POP_SKY_BAND.topGap }}>
                 <PopSkyBand
                   tips={popTips.map((tip) => ({ key: tip.key, tag: tip.tag, Icon: TIP_ICON[tip.glyph] }))}
                   open={false}
@@ -447,6 +451,7 @@ export function SummaryHero({
                   canExpand={false}
                   now={ctx.now}
                   night={popNight}
+                  onSettings={() => setSheetOpen(true)}
                 />
               </PopShrinkPart>
             )}
@@ -455,33 +460,48 @@ export function SummaryHero({
                 <SkyNote reason={skyNote} />
               </PopShrinkPart>
             )}
-            {(countEnabled || peopleLine) && (
-              <div className="relative z-10 flex items-end justify-between gap-3" style={{ marginTop: POP_SKY_BAND.countGap - 12 }}>
+            {/* The count row (round 4 G): the count, "to do today" with the date under it, the people spread down the right end. */}
+            {popSide && (
+              <div className="relative z-10 flex items-stretch justify-between gap-3" style={{ marginTop: POP_SKY_BAND.countGap - 12 }}>
                 {/* The count's h1 already keeps 10 px after the number for its screen-reader label, so the row adds the rest of the mock's gap. */}
-                <div className="flex min-w-0 items-end" style={{ gap: POP_SKY_BAND.labelGap - 10 }}>
+                <div className="flex min-w-0 items-center" style={{ gap: POP_SKY_BAND.labelGap - 10 }}>
                   {countEnabled &&
                     (progress.left === 0 ? (
-                      <PopShrinkPart part="num" className="pointer-events-none self-start">
-                        {lede}
-                      </PopShrinkPart>
+                      <span className="flex flex-col" style={{ gap: POP_SKY_BAND.dateGap }}>
+                        <PopShrinkPart part="num" className="pointer-events-none self-start">
+                          {lede}
+                        </PopShrinkPart>
+                        <PopShrinkPart part="fade" className="pointer-events-none">
+                          <PopHeaderDate now={ctx.now} night={popNight} />
+                        </PopShrinkPart>
+                      </span>
                     ) : (
                       <>
                         <PopShrinkPart part="num" fontPx={POP_SKY_BAND.numPx} className="pointer-events-none shrink-0">
                           <HeroLede size="section" valuePx={POP_SKY_BAND.numPx} value={progress.left} label={<span className="sr-only">to do today</span>} />
                         </PopShrinkPart>
-                        <PopShrinkPart part="label" className="pointer-events-none shrink-0">
-                          <span
-                            aria-hidden
-                            className="block text-foreground"
-                            style={{ fontFamily: 'var(--pop-font)', fontSize: POP_SKY_BAND.labelPx, lineHeight: `${Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight)}px` }}
-                          >
-                            to do
-                            <br />
-                            today
-                          </span>
-                        </PopShrinkPart>
+                        <span className="flex shrink-0 flex-col" style={{ gap: POP_SKY_BAND.dateGap }}>
+                          <PopShrinkPart part="label" className="pointer-events-none shrink-0">
+                            <span
+                              aria-hidden
+                              className="block whitespace-nowrap text-foreground"
+                              // Round 4 G (HOUP-883): Bricolage 800, as the mock's label. Phone twin: POP_LABEL_FACE.
+                              style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, letterSpacing: '-0.01em', fontSize: POP_SKY_BAND.labelPx, lineHeight: `${Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight)}px` }}
+                            >
+                              to do today
+                            </span>
+                          </PopShrinkPart>
+                          <PopShrinkPart part="fade" className="pointer-events-none">
+                            <PopHeaderDate now={ctx.now} night={popNight} />
+                          </PopShrinkPart>
+                        </span>
                       </>
                     ))}
+                  {!countEnabled && (
+                    <PopShrinkPart part="fade" className="pointer-events-none">
+                      <PopHeaderDate now={ctx.now} night={popNight} />
+                    </PopShrinkPart>
+                  )}
                 </div>
                 {/* HOUP-172: who is on the hook today, one person a line beside the count (it fades as the header folds). */}
                 {peopleLine && (

@@ -1,13 +1,13 @@
 // Occasions: add or edit an occasion (Hearth E1-E4). What kind, who it is
 // for (a member or a name), the day, whether it comes round every year, and
 // a gift budget. "Keep it from" sits behind the details for a surprise party.
-// The web form's date input is DateScrollField here, since this sheet is
+// The web form's date input is DatePicker here, since this sheet is
 // itself a BottomSheet and can't nest another.
 // Web twin: apps/web/src/app/occasions/occasion-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
 import { Gift } from 'lucide-react-native';
-import { DateScrollField, DetailsDisclosure, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Switch, Text } from '@homeup/ui';
+import { DatePicker, DetailsDisclosure, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Switch, Text } from '@homeup/ui';
 import {
   OCCASION_KINDS,
   memberFirstName,
@@ -107,7 +107,7 @@ export function OccasionFormSheet({
           />
         </FieldRow>
         <FieldRow label="Day" required>
-          <DateScrollField value={date} onChange={setDate} minYear={1920} maxYear={new Date().getFullYear() + 5} />
+          <DatePicker value={date} onChange={setDate} chips={false} minYear={1920} maxYear={new Date().getFullYear() + 5} />
         </FieldRow>
         <View className="flex-row items-center gap-3">
           <Text className="min-w-0 flex-1 text-sm text-foreground">Every year</Text>

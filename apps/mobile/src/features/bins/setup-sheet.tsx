@@ -11,7 +11,7 @@ import { Pressable, View } from 'react-native';
 import { Camera, FileText, Plus, Trash2, X } from 'lucide-react-native';
 import {
   Button,
-  DateScrollField,
+  DatePicker,
   FieldRow,
   FormSection,
   Input,
@@ -315,12 +315,12 @@ function AddChange({ streams, today, onAdd }: { streams: BinStreamDraft[]; today
         ))}
       </View>
       <Text className="text-xs text-muted-foreground">Usual day</Text>
-      <DateScrollField value={onDate} onChange={setOnDate} />
+      <DatePicker value={onDate} onChange={setOnDate} />
       <View className="flex-row items-center justify-between">
         <Text className="text-xs text-muted-foreground">Moves to another day</Text>
         <Switch checked={moves} onChange={setMoves} label="Moves to another day" />
       </View>
-      {moves ? <DateScrollField value={movedTo} onChange={setMovedTo} /> : <Text className="text-xs text-muted-foreground">No collection that day.</Text>}
+      {moves ? <DatePicker value={movedTo} onChange={setMovedTo} /> : <Text className="text-xs text-muted-foreground">No collection that day.</Text>}
       <View className="flex-row justify-end gap-2">
         <Button size="sm" variant="ghost" onPress={() => setOpen(false)}>
           <Text className="text-sm font-medium text-foreground">Cancel</Text>

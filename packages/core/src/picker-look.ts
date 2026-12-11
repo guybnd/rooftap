@@ -73,8 +73,14 @@ export interface PickerLook {
   chipDrop: { offset: number; color: string } | { soft: string };
   /** 'pop' letters numbers in Archivo Black; 'sans' in Geist 600 (Graphite). */
   face: 'pop' | 'sans';
+  /** Quiet text: weekday letters, the picked day in words. */
+  mute: string;
+  /** Today's ring on the calendar: dashed in Pop and Vapor, a solid inset ring in Graphite. */
+  todayRing: string;
 }
 
+/** Quiet text on Pop by day (the mock's --mut). */
+const POP_MUTE = '#2C2C36';
 const GRAPHITE_RAISED = '0 1px 1px rgba(0,0,0,0.7), 0 3px 8px rgba(0,0,0,0.5)';
 const GRAPHITE_WELL = 'inset 0 0 0 1px rgba(255,255,255,0.07), inset 0 1px 2px rgba(0,0,0,0.6)';
 
@@ -97,6 +103,8 @@ export function pickerLook(kit: Pick<ThemeKit, 'sticker'>, night: boolean, accen
       chipOutline: 'transparent',
       chipDrop: { soft: GRAPHITE_WELL },
       face: 'sans',
+      mute: GRAPHITE_COLORS.text3,
+      todayRing: GRAPHITE_COLORS.accent,
     };
   }
   if (kit.sticker !== 'hard') return null;
@@ -112,6 +120,8 @@ export function pickerLook(kit: Pick<ThemeKit, 'sticker'>, night: boolean, accen
       chipOutline: VAPOR.lavender,
       chipDrop: { offset: PICKER_CHIP.drop, color: VAPOR.lavender },
       face: 'pop',
+      mute: VAPOR.sub,
+      todayRing: VAPOR.lavender,
     };
   }
   return {
@@ -125,6 +135,8 @@ export function pickerLook(kit: Pick<ThemeKit, 'sticker'>, night: boolean, accen
     chipOutline: POP_INK,
     chipDrop: { offset: PICKER_CHIP.drop, color: POP_INK },
     face: 'pop',
+    mute: POP_MUTE,
+    todayRing: POP_INK,
   };
 }
 
@@ -216,4 +228,185 @@ export function drumFlingTarget(offset: number, velocity: number, count: number)
   'worklet';
   const i = Math.round(-(offset + velocity * PICKER_DRUM.flingSeconds) / PICKER_DRUM.row);
   return Math.max(0, Math.min(count - 1, i));
+}
+
+// ── Date: the sticker calendar (HOUP-727, date pick A) ───────────────────
+
+/** The calendar. Sizes in px. */
+export const PICKER_CALENDAR = {
+  /** The month header: sticker arrows and the month in Pop lettering. */
+  nav: { width: 34, height: 32, radius: 10, icon: 16, stroke: 3 },
+  monthSize: 17,
+  /** The weekday letters over the grid, Monday first. */
+  weekdays: ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const,
+  weekdaySize: 11,
+  /** The grid: seven square cells a row. */
+  gap: 5,
+  cellRadius: 10,
+  daySize: 14,
+  /** The picked day's sticker drop, and how far it pops before it springs back. */
+  pickedDrop: 2.5,
+  popScale: 1.12,
+  /** A day sinks this far while pressed. */
+  pressPx: 2,
+  /** Days before the first day allowed. */
+  pastOpacity: 0.35,
+  /** Graphite rings today with its accent this thick (Pop and Vapor dash the outline). */
+  softTodayRing: 1.5,
+  /** The picked day in words, beside the field's label. */
+  readoutSize: 13,
+} as const;
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const PICKER_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+function isoOf(y: number, m: number, d: number): string {
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function partsOf(iso: string): { y: number; m: number; d: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return match ? { y: Number(match[1]), m: Number(match[2]) - 1, d: Number(match[3]) } : null;
+}
+function utcDay(iso: string): number {
+  const p = partsOf(iso)!;
+  return Date.UTC(p.y, p.m, p.d) / 864e5;
+}
+
+/** A month's cells, Monday first: blanks (null) before the 1st, then each day as "YYYY-MM-DD". */
+export function calendarMonth(year: number, month: number): (string | null)[] {
+  const first = (new Date(year, month, 1).getDay() + 6) % 7;
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells: (string | null)[] = Array.from({ length: first }, () => null);
+  for (let d = 1; d <= days; d++) cells.push(isoOf(year, month, d));
+  return cells;
+}
+
+/** The month a date sits in (today's when the date is empty). */
+export function calendarMonthOf(value: string, today: string): { year: number; month: number } {
+  const p = partsOf(value) ?? partsOf(today)!;
+  return { year: p.y, month: p.m };
+}
+
+/** One month on or back, across years. */
+export function shiftCalendarMonth(view: { year: number; month: number }, by: number): { year: number; month: number } {
+  const n = view.year * 12 + view.month + by;
+  return { year: Math.floor(n / 12), month: ((n % 12) + 12) % 12 };
+}
+
+export type DateChipId = 'today' | 'tomorrow' | 'week' | 'month';
+
+/** The quick chips over the calendar (Guy's comment on the pick page: Today, Tomorrow, Next week and Next month). */
+export const DATE_CHIPS: readonly { id: DateChipId; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'tomorrow', label: 'Tomorrow' },
+  { id: 'week', label: 'Next week' },
+  { id: 'month', label: 'Next month' },
+];
+
+/** The day a chip stands for. Next week is seven days on; next month the same day next month (the 31st falls back to the month's last day). */
+export function dateChipValue(id: DateChipId, today: string): string {
+  const p = partsOf(today)!;
+  if (id === 'month') {
+    const next = shiftCalendarMonth({ year: p.y, month: p.m }, 1);
+    const last = new Date(next.year, next.month + 1, 0).getDate();
+    return isoOf(next.year, next.month, Math.min(p.d, last));
+  }
+  const add = id === 'today' ? 0 : id === 'tomorrow' ? 1 : 7;
+  const d = new Date(p.y, p.m, p.d + add);
+  return isoOf(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** The picked day in words, as the mock reads it: "Today", "Tomorrow, Wed 9 Dec", "In 3 days, Fri 11 Dec", "Mon 4 Jan". */
+export function pickerDayLabel(value: string, today: string): string {
+  const p = partsOf(value);
+  if (!p) return '';
+  const n = Math.round(utcDay(value) - utcDay(today));
+  const weekday = WEEKDAY_SHORT[new Date(p.y, p.m, p.d).getDay()];
+  const tp = partsOf(today)!;
+  const day = `${weekday} ${p.d} ${MONTH_SHORT[p.m]}${p.y !== tp.y ? ` ${p.y}` : ''}`;
+  if (n === 0) return 'Today';
+  if (n === 1) return `Tomorrow, ${day}`;
+  if (n > 1 && n < 7) return `In ${n} days, ${day}`;
+  return day;
+}
+
+/** Whether a day may be picked (inside min and max, both "YYYY-MM-DD", either left out). */
+export function calendarDayAllowed(iso: string, min?: string | null, max?: string | null): boolean {
+  return (!min || iso >= min) && (!max || iso <= max);
+}
+
+// Far dates (a birthday, a policy from years back). The mock showed one month
+// with arrows; tapping its name steps out to the months of the year, then to
+// a page of twelve years. Filled in where the design said nothing.
+export type CalendarMode = 'days' | 'months' | 'years';
+export const PICKER_YEAR_PAGE = 12;
+
+type CalendarView = { year: number; month: number };
+
+/** The first year on the page of twelve that holds `year`. */
+export function yearPageStart(year: number): number {
+  return year - (((year % PICKER_YEAR_PAGE) + PICKER_YEAR_PAGE) % PICKER_YEAR_PAGE);
+}
+
+/** Keeps the view between the months of min and max. */
+export function clampCalendarView(view: CalendarView, min?: string | null, max?: string | null): CalendarView {
+  const n = view.year * 12 + view.month;
+  const lo = min ? partsOf(min) : null;
+  const hi = max ? partsOf(max) : null;
+  let m = n;
+  if (lo) m = Math.max(m, lo.y * 12 + lo.m);
+  if (hi) m = Math.min(m, hi.y * 12 + hi.m);
+  return m === n ? view : { year: Math.floor(m / 12), month: m % 12 };
+}
+
+/** One arrow press: a month on the days, a year on the months, twelve years on the years. */
+export function calendarStep(view: CalendarView, mode: CalendarMode, dir: -1 | 1, min?: string | null, max?: string | null): CalendarView {
+  const next = mode === 'days' ? shiftCalendarMonth(view, dir) : { year: view.year + dir * (mode === 'years' ? PICKER_YEAR_PAGE : 1), month: view.month };
+  return clampCalendarView(next, min, max);
+}
+
+/** Whether the arrow still moves the view. */
+export function calendarCanStep(view: CalendarView, mode: CalendarMode, dir: -1 | 1, min?: string | null, max?: string | null): boolean {
+  const to = calendarStep(view, mode, dir, min, max);
+  // Only a move the arrow's way counts (a clamp can pull an out-of-range view the other way).
+  const key = (v: CalendarView) => (mode === 'days' ? v.year * 12 + v.month : mode === 'months' ? v.year : yearPageStart(v.year));
+  return Math.sign(key(to) - key(view)) === dir;
+}
+
+/** The title over the grid, and where a tap on it goes. */
+export function calendarTitle(view: CalendarView, mode: CalendarMode): string {
+  if (mode === 'days') return `${PICKER_MONTHS[view.month]} ${view.year}`;
+  if (mode === 'months') return String(view.year);
+  const start = yearPageStart(view.year);
+  return `${start} to ${start + PICKER_YEAR_PAGE - 1}`;
+}
+export function calendarNextMode(mode: CalendarMode): CalendarMode {
+  return mode === 'days' ? 'months' : mode === 'months' ? 'years' : 'days';
+}
+export function calendarTitleHint(mode: CalendarMode): string {
+  return mode === 'days' ? 'pick a month' : mode === 'months' ? 'pick a year' : 'back to the days';
+}
+export function calendarNavLabel(mode: CalendarMode, dir: -1 | 1): string {
+  const word = dir < 0 ? 'Previous' : 'Next';
+  return mode === 'days' ? `${word} month` : mode === 'months' ? `${word} year` : `${word} twelve years`;
+}
+
+/** The twelve years on the view's page, each with whether min and max allow any day in it. */
+export function calendarYears(view: CalendarView, min?: string | null, max?: string | null): { year: number; allowed: boolean }[] {
+  const start = yearPageStart(view.year);
+  const lo = min ? partsOf(min)?.y : undefined;
+  const hi = max ? partsOf(max)?.y : undefined;
+  return Array.from({ length: PICKER_YEAR_PAGE }, (_, i) => {
+    const year = start + i;
+    return { year, allowed: (lo === undefined || year >= lo) && (hi === undefined || year <= hi) };
+  });
+}
+
+/** Whether min and max allow any day in the month. */
+export function calendarMonthAllowed(year: number, month: number, min?: string | null, max?: string | null): boolean {
+  const n = year * 12 + month;
+  const lo = min ? partsOf(min) : null;
+  const hi = max ? partsOf(max) : null;
+  return (!lo || n >= lo.y * 12 + lo.m) && (!hi || n <= hi.y * 12 + hi.m);
 }

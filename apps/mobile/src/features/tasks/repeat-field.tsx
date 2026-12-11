@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react-native';
-import { Text, ChoiceChips, DateScrollField, DragNumberField, SegmentedControl, cn, haptics } from '@homeup/ui';
+import { Text, ChoiceChips, DatePicker, DragNumberField, SegmentedControl, cn, haptics } from '@homeup/ui';
 import {
   REPEAT_END_OPTIONS,
   REPEAT_UNIT_OPTIONS,
@@ -219,7 +219,7 @@ function CustomBuilder({
         <SegmentedControl options={REPEAT_END_OPTIONS} value={draft.end} onChange={(end) => onChange({ end })} size="sm" />
         {draft.end === 'until' && (
           <View className="rounded-lg border border-border bg-muted/30 py-2">
-            <DateScrollField value={draft.until} onChange={(until) => onChange({ until })} />
+            <DatePicker value={draft.until} onChange={(until) => onChange({ until })} />
           </View>
         )}
         {draft.end === 'count' && (

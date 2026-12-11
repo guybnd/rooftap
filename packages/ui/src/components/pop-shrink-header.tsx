@@ -30,10 +30,12 @@ import {
   popHeaderBarBottom,
   popHeaderCorrection,
   popHeaderLabelBeside,
+  popBandLabelWiden,
   popHeaderLabelWiden,
   popSkyChartWidth,
   POP_SKY_CHART,
   popHeaderLineOpacity,
+  popHeaderGroundFill,
   popHeaderBandMove,
   popHeaderMove,
   popHeaderProgress,
@@ -46,6 +48,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { KitGround } from './kit-ground';
+import { useGraffitiOn } from './page-graffiti';
 import * as haptics from '../lib/haptics';
 
 interface ShrinkState {
@@ -63,6 +66,8 @@ interface ShrinkState {
   numWidth: SharedValue<number>;
   /** The count's width at rest, on JS (the sky chart's room). */
   noteNumWidth: (width: number) => void;
+  /** The label's width at rest: a band header label wider than the F1 mock's narrows the folded chart (HOUP-883). */
+  noteLabelWidth: (width: number) => void;
   /** The folded bar's weather chart width (core popSkyChartWidth). */
   skyChartWidth: number;
   /** Graphite's head (theme kit head 'number', HOUP-760): parts go in a straight line to the Graphite bar. */
@@ -128,12 +133,13 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const [sidePx, setSidePx] = React.useState(0);
   const [hostWidth, setHostWidth] = React.useState(0);
   const [numWidthJS, noteNumWidth] = React.useState(0);
+  const [labelWidthJS, noteLabelWidth] = React.useState(0);
   // Graphite (HOUP-760) folds its own head the same way, onto the Graphite mock's bar.
   const graphite = !material.pop && material.kit.head === 'number';
   const skyLook = graphite ? GRAPHITE_SKY_CHART : POP_SKY_CHART;
   const skyChartWidth = graphite
     ? popSkyChartWidth(hostWidth, graphiteHeaderLabelWiden(numWidthJS, numPxJS), GRAPHITE_SKY_CHART)
-    : popSkyChartWidth(hostWidth, popHeaderLabelWiden(numWidthJS, numPxJS));
+    : popSkyChartWidth(hostWidth, popHeaderLabelWiden(numWidthJS, numPxJS) + (band ? popBandLabelWiden(labelWidthJS) : 0));
   const statusBottom = -belowStatusPx;
   const barBottom = graphite ? graphiteHeaderBarBottom(statusBottom) : popHeaderBarBottom(statusBottom);
   const on = enabled && (material.pop || graphite);
@@ -234,9 +240,12 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const windowH = useWindowDimensions().height;
   const groundStyle = useAnimatedStyle(() => ({ height: statusPx + belowStatusPx + height.value - (height.value - barBottom) * progress.value }));
   const lineStyle = useAnimatedStyle(() => ({ opacity: popHeaderLineOpacity(progress.value) }));
+  // Pop graffiti (HOUP-889): at rest the ground lets the page's doodles show; it fills in as the header folds (as on the web).
+  const graffiti = useGraffitiOn() && !graphite;
+  const fillStyle = useAnimatedStyle(() => ({ opacity: popHeaderGroundFill(progress.value) }));
 
   const state = React.useMemo<ShrinkState>(
-    () => ({ host, progress, statusBottom, layoutTick, on, numWidth, noteNumWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx, noteNumPx, bandSky, band }),
+    () => ({ host, progress, statusBottom, layoutTick, on, numWidth, noteNumWidth, noteLabelWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx, noteNumPx, bandSky, band }),
     [progress, statusBottom, layoutTick, on, numWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx, bandSky, band],
   );
 
@@ -249,8 +258,9 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
           <Animated.View
             // Graphite: the page's own ground and a 1 px line in the border colour (the Graphite mock's bar).
             className={graphite ? 'bg-background' : undefined}
-            style={[{ position: 'absolute', top: -belowStatusPx - statusPx, left: -sidePx, right: -sidePx, overflow: 'hidden' }, graphite ? null : { backgroundColor: ground }, groundStyle]}
+            style={[{ position: 'absolute', top: -belowStatusPx - statusPx, left: -sidePx, right: -sidePx, overflow: 'hidden' }, graphite || graffiti ? null : { backgroundColor: ground }, groundStyle]}
           >
+            {graffiti ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: ground }, fillStyle]} /> : null}
             {/* Graphite: the page's lit ground drawn again from the top of the screen, so the light runs on under the header with no line where it ends (HOUP-763). */}
             {graphite ? (
               <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: windowH }}>
@@ -358,12 +368,19 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
         }
       }
       if (part === 'label' && fontPx) shrink.labelPx.value = fontPx;
+      if (part === 'label') shrink.noteLabelWidth(Math.round(width));
     });
   }, [shrink, part, fontPx, fixX, fixY, place]);
 
   React.useEffect(() => {
     measure();
   }, [measure, shrink?.layoutTick, shrink?.on]);
+  // A label that leaves (the count turned off) must not keep narrowing the folded chart (HOUP-883).
+  const noteLabelWidth = shrink?.noteLabelWidth;
+  React.useEffect(() => {
+    if (part !== 'label' || !noteLabelWidth) return;
+    return () => noteLabelWidth(0);
+  }, [part, noteLabelWidth]);
   // The band's weather can leave (Weather tile off): its old place must not keep steering the band's box and tips.
   const bandSkyShared = shrink?.bandSky;
   React.useEffect(() => {

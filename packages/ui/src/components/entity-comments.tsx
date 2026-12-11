@@ -10,11 +10,13 @@
 // the @ list (pick page tag=A), the pink tags and the glow on a comment a
 // push opened.
 import * as React from 'react';
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { Send, Trash2 } from 'lucide-react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  COMMENT_LOOK,
   MENTION_LOOK,
+  isNewComment,
   NO_ONE_TO_TAG,
   mentionSegments,
   mentionedNames,
@@ -29,9 +31,9 @@ import {
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import * as haptics from '../lib/haptics';
-import { Input } from './input';
-import { Button } from './button';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { useStickerStyle } from './sticker';
+import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -53,6 +55,16 @@ export interface EntityCommentsProps {
   itemLabel?: string;
   /** A comment a push opened: it glows for a moment. */
   highlightId?: string | null;
+  /**
+   * HOUP-892/893: when I last read this item's comments. Comments by others
+   * after it are marked New; null marks them all; undefined marks none.
+   */
+  newSince?: string | null;
+  /**
+   * HOUP-892: the comments sheet. The box stays at the foot while the
+   * comments scroll above it, and the @ list opens in place over the box.
+   */
+  pinBox?: boolean;
 }
 
 export function EntityComments({
@@ -67,20 +79,29 @@ export function EntityComments({
   privacy,
   itemLabel = 'item',
   highlightId,
+  newSince,
+  pinBox = false,
 }: EntityCommentsProps) {
   const target = React.useMemo(() => ({ table, fkColumn, entityId }), [table, fkColumn, entityId]);
   const { comments, loading, submitting, error, addComment, removeComment } = useEntityComments(
     supabase,
     target,
     currentUserId,
-    onChanged
+    onChanged,
   );
   const canTag = useModules().server('comments.mentions');
   const people = React.useMemo(
     () => taggablePeople(privacy ?? {}, memberProfiles, currentUserId),
-    [privacy?.private, privacy?.owner, memberProfiles, currentUserId] // eslint-disable-line react-hooks/exhaustive-deps
+    [privacy?.private, privacy?.owner, memberProfiles, currentUserId], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const draft = useMentionDraft(people, canTag, !!privacy?.private);
+  // The round send button is a small sticker (Pop's hard drop, Graphite's soft one).
+  const sendSticker = useStickerStyle({
+    fill: COMMENT_LOOK.send,
+    drop: 's',
+    line: 2,
+    shape: 'pill',
+  });
   const text = draft.text;
   // A pick moves the caret once, after the tag; the next selection event lets go.
   const [place, setPlace] = React.useState<{ start: number; end: number } | undefined>();
@@ -116,17 +137,136 @@ export function EntityComments({
     return 'User';
   };
 
-  return (
-    <View className={cn('gap-3', className)}>
-      <View className="relative z-10 flex-row items-center gap-2">
-        {/* The @ list floats above the box, as in the mock, so the box never
+  const list = (
+    <>
+      {loading ? (
+        <View className="items-center py-4">
+          <ActivityIndicator />
+        </View>
+      ) : comments.length === 0 ? (
+        <Text className="py-2 text-center text-caption text-muted-foreground">
+          No comments yet. Be the first to add one.
+        </Text>
+      ) : (
+        <View className="gap-2">
+          {comments.map((comment) => {
+            const avatar = memberProfiles[comment.user_id]?.avatar ?? null;
+            const name = getDisplayName(comment.user_id);
+            const isNew = isNewComment(comment, newSince, currentUserId);
+            const glow = glowing && comment.id === highlightId;
+            return (
+              <View
+                key={comment.id}
+                className={cn('bg-card px-3 py-2.5', isNew ? 'border-foreground' : 'border-border')}
+                style={[
+                  {
+                    borderRadius: COMMENT_LOOK.cardRadius,
+                    borderWidth: isNew ? 2 : 1.5,
+                  },
+                  glow && {
+                    backgroundColor: MENTION_LOOK.glow,
+                    boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}`,
+                  },
+                ]}
+              >
+                {/* A new comment: the pink at 18% over the card. */}
+                {isNew && !glow && (
+                  <View
+                    pointerEvents="none"
+                    className="absolute inset-0"
+                    style={{
+                      backgroundColor: COMMENT_LOOK.newFill,
+                      borderRadius: COMMENT_LOOK.cardRadius - 2,
+                    }}
+                  />
+                )}
+                <View className="mb-1.5 flex-row items-center gap-2">
+                  {avatar ? (
+                    <Image
+                      source={{ uri: avatar }}
+                      className="rounded-full border-foreground"
+                      style={{
+                        width: COMMENT_LOOK.avatar,
+                        height: COMMENT_LOOK.avatar,
+                        borderWidth: 1.5,
+                      }}
+                    />
+                  ) : (
+                    <View
+                      className="items-center justify-center rounded-full border-foreground bg-muted"
+                      style={{
+                        width: COMMENT_LOOK.avatar,
+                        height: COMMENT_LOOK.avatar,
+                        borderWidth: 1.5,
+                      }}
+                    >
+                      <Text className="text-[10px] font-extrabold uppercase text-foreground">{name.charAt(0)}</Text>
+                    </View>
+                  )}
+                  <Text className="text-[13px] font-bold text-foreground">{name}</Text>
+                  {isNew && (
+                    <View
+                      className="rounded-full border-foreground px-1.5"
+                      style={{
+                        backgroundColor: COMMENT_LOOK.pink,
+                        borderWidth: 1.5,
+                      }}
+                    >
+                      <Text className="text-[10px] font-extrabold" style={{ color: COMMENT_LOOK.sendInk }}>
+                        New
+                      </Text>
+                    </View>
+                  )}
+                  <Text className="ml-auto text-caption text-muted-foreground">{timeAgo(comment.created_at)}</Text>
+                  {comment.user_id === currentUserId && (
+                    <Pressable
+                      onPress={() => void removeComment(comment.id)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Delete comment"
+                    >
+                      <Trash2 size={12} className="text-muted-foreground" />
+                    </Pressable>
+                  )}
+                </View>
+                <Text className="pl-7 text-body text-foreground">
+                  {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((seg, i) =>
+                    seg.mention ? (
+                      <Text
+                        key={i}
+                        className="font-bold text-foreground"
+                        style={{
+                          backgroundColor: MENTION_LOOK.tag,
+                          borderRadius: 5,
+                        }}
+                      >
+                        {seg.text}
+                      </Text>
+                    ) : (
+                      seg.text
+                    ),
+                  )}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {error && <Text className="mt-2 text-caption text-destructive">{error}</Text>}
+    </>
+  );
+  const box = (
+    <View className="relative z-10 mt-3.5">
+      {/* The @ list floats above the box, as in the mock, so the box never
             moves down under the keyboard while you pick. */}
-        {draft.open && (
-          <View className="absolute inset-x-0 bottom-full mb-2">
-            <MentionList label={`Can see this ${itemLabel}`} people={draft.suggestions} onPick={pick} />
-          </View>
-        )}
-        <Input
+      {draft.open && (
+        <View className={pinBox ? 'mb-2' : 'absolute inset-x-0 bottom-full mb-2'}>
+          <MentionList label={`Can see this ${itemLabel}`} people={draft.suggestions} onPick={pick} />
+        </View>
+      )}
+      <View className="flex-row items-center gap-2">
+        <TextInput
           value={text}
           onChangeText={(next) =>
             // Keyboards send the text and the selection in either order: put
@@ -139,95 +279,56 @@ export function EntityComments({
             if (place) setPlace(undefined);
           }}
           placeholder="Add a comment…"
-          className="flex-1"
+          accessibilityLabel="Add a comment"
+          className="flex-1 rounded-full border-foreground bg-card px-4 text-body text-foreground placeholder:text-muted-foreground"
+          style={{ height: COMMENT_LOOK.box, borderWidth: 2 }}
           editable={!submitting}
           onSubmitEditing={handleSubmit}
           returnKeyType="send"
         />
-        <Button
-          size="icon-sm"
+        <Pressable
           onPress={handleSubmit}
           disabled={submitting || !text.trim()}
+          accessibilityRole="button"
           accessibilityLabel="Post comment"
+          accessibilityState={{ disabled: submitting || !text.trim() }}
+          className="items-center justify-center"
+          style={[sendSticker, { width: COMMENT_LOOK.box, height: COMMENT_LOOK.box }]}
         >
-          <Send size={14} className="text-primary-foreground" />
-        </Button>
+          <Send size={18} strokeWidth={2.4} color={COMMENT_LOOK.sendInk} />
+        </Pressable>
       </View>
+    </View>
+  );
 
-      {error && <Text className="text-caption text-destructive">{error}</Text>}
-
-      {loading ? (
-        <View className="items-center py-4">
-          <ActivityIndicator />
-        </View>
-      ) : comments.length === 0 ? (
-        <Text className="text-center text-caption text-muted-foreground">
-          No comments yet. Be the first to add one.
-        </Text>
-      ) : (
-        <View className="gap-2">
-          {comments.map((comment) => {
-            const avatar = memberProfiles[comment.user_id]?.avatar ?? null;
-            const name = getDisplayName(comment.user_id);
-            return (
-              <View
-                key={comment.id}
-                className="rounded-lg border border-border bg-muted/30 px-3 py-2"
-                style={
-                  glowing && comment.id === highlightId
-                    ? { backgroundColor: MENTION_LOOK.glow, boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}` }
-                    : undefined
-                }
-              >
-                <View className="mb-1.5 flex-row items-center justify-between">
-                  <View className="flex-row items-center gap-2">
-                    {avatar ? (
-                      <Image source={{ uri: avatar }} className="h-5 w-5 rounded-full" />
-                    ) : (
-                      <View className="h-5 w-5 items-center justify-center rounded-full bg-muted">
-                        <Text className="text-[10px] font-bold uppercase text-muted-foreground">
-                          {name.charAt(0)}
-                        </Text>
-                      </View>
-                    )}
-                    <Text className="text-caption font-medium text-foreground">{name}</Text>
-                  </View>
-                  <View className="flex-row items-center gap-2">
-                    <Text className="text-caption text-muted-foreground">{timeAgo(comment.created_at)}</Text>
-                    {comment.user_id === currentUserId && (
-                      <Pressable
-                        onPress={() => void removeComment(comment.id)}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel="Delete comment"
-                      >
-                        <Trash2 size={12} className="text-muted-foreground" />
-                      </Pressable>
-                    )}
-                  </View>
-                </View>
-                <Text className="pl-7 text-caption text-muted-foreground">
-                  {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((seg, i) =>
-                    seg.mention ? (
-                      <Text key={i} className="font-bold text-foreground" style={{ backgroundColor: MENTION_LOOK.tag, borderRadius: 5 }}>
-                        {seg.text}
-                      </Text>
-                    ) : (
-                      seg.text
-                    )
-                  )}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      )}
+  if (pinBox) {
+    return (
+      <View className={cn('shrink', className)}>
+        <BottomSheetScrollView keyboardShouldPersistTaps="handled" className="shrink">
+          {list}
+        </BottomSheetScrollView>
+        {box}
+      </View>
+    );
+  }
+  return (
+    <View className={className}>
+      {list}
+      {box}
     </View>
   );
 }
 
 /** The @ list over the comment box (pick page tag=A): who can see the item, or why nobody. */
-function MentionList({ label, people, onPick }: { label: string; people: MentionOption[]; onPick: (p: MentionOption) => void }) {
+function MentionList({
+  label,
+  people,
+  onPick,
+}: {
+  label: string;
+  people: MentionOption[];
+  onPick: (p: MentionOption) => void;
+}) {
   // The theme's own card shadow: Pop's hard ink offset by day, none on flat themes.
   const material = useThemeMaterial();
   return (
@@ -260,4 +361,3 @@ function MentionList({ label, people, onPick }: { label: string; people: Mention
     </View>
   );
 }
-

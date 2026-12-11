@@ -43,6 +43,8 @@ export function SnoozeSheet({ open, onOpenChange, onSnooze }: SnoozeSheetProps) 
       <MonthDatePicker
         open={open && pickingDate}
         initialDate={new Date(y, m - 1, d)}
+        title="Snooze until"
+        min={addDaysISO(todayISO(), 1)}
         onClose={() => {
           setPickingDate(false);
           onOpenChange(false);

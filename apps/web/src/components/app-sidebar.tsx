@@ -20,6 +20,7 @@ import { useState, useEffect, useLayoutEffect } from "react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { DataCacheProvider } from "@/lib/data-cache";
+import { CommentsSheetHost } from "@/components/comments-sheet";
 import { SETTINGS_TAB_ICONS } from "@/components/settings-tab-bar";
 import { LegendSyncBootstrap } from "@/lib/legend/sync-status";
 import { ModulePicker } from "@/components/module-picker";
@@ -603,6 +604,8 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
               )}
               {/* Capture sheet: inside DataCacheProvider so it has the active groupId */}
               <CaptureSheet />
+              {/* One comments sheet over any list (row comments, peek A). */}
+              <CommentsSheetHost />
               {/* First-run module picker for a new household's owner (.docs/modules.md). */}
               <ModulePicker />
               {/* What's new since this browser last looked (whats-new/README.md). */}

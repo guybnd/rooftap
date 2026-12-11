@@ -7,7 +7,7 @@
 // instead of racing it, the same class of defect HOUP-275 just fixed.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Text, BottomSheet, BottomSheetScrollView, FormSection, FieldRow, Input, DateScrollField, Switch, withSheetPresence } from '@homeup/ui';
+import { Text, BottomSheet, BottomSheetScrollView, FormSection, FieldRow, Input, DatePicker, Switch, withSheetPresence } from '@homeup/ui';
 import type { UserSettings } from '@homeup/core';
 import { availableHeroModules, isModuleEnabled, HERO_GROUP_LABELS, HERO_GROUP_ORDER, useModules } from '@homeup/core';
 
@@ -100,7 +100,7 @@ function CountdownFields({
         value={label}
         onChangeText={(next) => onChange({ label: next, date })}
       />
-      <DateScrollField value={date} onChange={(next) => onChange({ label, date: next })} emptyLabel="No date set. Spin to pin one." />
+      <DatePicker value={date} onChange={(next) => onChange({ label, date: next })} emptyLabel="No date set" />
       {countdown && (
         <Pressable onPress={() => onChange(null)}>
           <Text className="text-xs font-medium text-muted-foreground">Clear</Text>

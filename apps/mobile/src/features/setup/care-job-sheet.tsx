@@ -13,7 +13,7 @@ import {
   SegmentedControl,
   SearchablePicker,
   Switch,
-  DateScrollField,
+  DatePicker,
   type PickerOption,
 } from '@homeup/ui';
 import {
@@ -195,7 +195,7 @@ export function CareJobSheet({
           </FieldRow>
         )}
         <FieldRow label="Next due" hint={job ? undefined : 'Leave empty and Rooftap picks a date that is not today.'}>
-          <DateScrollField value={form.next_due ?? ''} onChange={(v) => set({ next_due: v || null })} emptyLabel="Pick for us" />
+          <DatePicker value={form.next_due ?? ''} onChange={(v) => set({ next_due: v || null })} emptyLabel="Pick for us" />
         </FieldRow>
         <FieldRow label="Room">
           <SearchablePicker

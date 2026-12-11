@@ -24,7 +24,6 @@ import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
 import { AlarmClock, Check, ChevronRight, Clock, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles, User } from 'lucide-react-native';
@@ -35,7 +34,6 @@ import {
   AvatarStack,
   ChecklistMeter,
   EditableText,
-  EntityComments,
   LeadingTile,
   PopKeywordMark,
   ListItem,
@@ -88,6 +86,8 @@ import {
   type TaskRepeatFields,
   assigneesOf,
   canTogglePrivate,
+  openCommentsSheet,
+  openCommentsSheetForPush,
 } from '@homeup/core';
 import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -207,8 +207,6 @@ interface TaskRowProps {
   checklistsById?: Record<string, Checklist>;
   /** HOUP-123: checklist id → its live items, for the same inline panel. */
   checklistItemsByChecklistId?: Record<string, ChecklistTaskItem[]>;
-  /** HOUP-123: Supabase client for the Comments portal chip's read/write. */
-  supabase: SupabaseClient;
   /**
    * HOUP-185: this row's comment count, looked up by the owning list from one
    * batched `useEntityCommentCounts` query instead of each row firing its own
@@ -237,7 +235,6 @@ function TaskRowView({
   onFieldChange,
   checklistsById,
   checklistItemsByChecklistId,
-  supabase,
   commentCount,
   onCommentsChanged,
 }: TaskRowProps) {
@@ -245,9 +242,19 @@ function TaskRowView({
   const priority = (task.priority ?? 'medium') as Priority;
   const due = !task.done && task.due_date ? dueMeta(task.due_date) : null;
 
-  const [showComments, setShowComments] = React.useState(focused && !!focusComment);
+  // HOUP-892 (peek A): comments open in the one sheet over the list.
+  const commentsTarget = () => ({
+    kind: 'task' as const,
+    entityId: task.id,
+    title: task.title,
+    privacy: { private: task.private, owner: task.assigned_to },
+    onChanged: onCommentsChanged,
+  });
+  const openComments = () => openCommentsSheet(commentsTarget());
+  // HOUP-876: a push for a tag opens the sheet on that comment, which glows.
   React.useEffect(() => {
-    if (focused && focusComment) setShowComments(true);
+    if (focused && focusComment) openCommentsSheetForPush({ ...commentsTarget(), highlightId: focusComment });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, focusComment]);
   const [showChecklist, setShowChecklist] = React.useState(false);
   // HOUP-175: swipe-left reveals this inline undercard instead of escalating
@@ -291,7 +298,9 @@ function TaskRowView({
   const liftActs: LiftAct[] = [
     { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task), onOwn: exit.startComplete },
     { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d'), onOwn: () => exit.startSnooze('1d') },
-    { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
+    // HOUP-892: Guy, 2026-12-11: the lift's third move is Comment, not Mine.
+    // The row's person mark already assigns, so the lift opens the comments sheet.
+    { key: 'comment', label: 'Comment', kind: 'comment', icon: (color) => <MessageSquare size={17} strokeWidth={2.5} color={color} />, onPress: () => openComments() },
     { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];
 
@@ -315,7 +324,7 @@ function TaskRowView({
   // line); the hold menu's Comments row is how the first one gets added
   // (HOUP-283's "a first comment must be reachable"). Mirrors web.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount > 0 || showComments) {
+  if (commentCount > 0) {
     portalChips.push({
       key: 'comments',
       icon: <MessageSquare size={11} className="text-muted-foreground" />,
@@ -326,7 +335,7 @@ function TaskRowView({
       ),
       accessibilityLabel: 'Comments',
       tone: 'neutral',
-      onOpen: () => setShowComments((v) => !v),
+      onOpen: () => openComments(),
     });
   }
   if (checklist) {
@@ -560,23 +569,6 @@ function TaskRowView({
       )}
       <SnoozeDatePicker open={snoozeDateOpen} onClose={() => setSnoozeDateOpen(false)} onPick={(dur) => exit.startSnooze(dur)} />
 
-      {showComments && (
-        <ListItemBody expanded={showComments}>
-          <EntityComments
-            table="household_task_comments"
-            fkColumn="household_task_id"
-            entityId={task.id}
-            supabase={supabase}
-            currentUserId={currentUserId}
-            memberProfiles={memberProfiles}
-            onChanged={onCommentsChanged}
-            privacy={{ private: task.private, owner: task.assigned_to }}
-            itemLabel="to-do"
-            highlightId={focused ? focusComment : null}
-          />
-        </ListItemBody>
-      )}
-
       {checklist && showChecklist && (
         <ListItemBody expanded={showChecklist}>
           <TaskChecklistPanel
@@ -684,7 +676,8 @@ function HeroTaskRowView({
   const liftActs: LiftAct[] = [
     { key: 'done', label: 'Done', kind: 'done', icon: (color) => <Check size={17} strokeWidth={3} color={color} />, leave: 'stamp', onPress: () => onToggleComplete(task), onOwn: exit.startComplete },
     { key: 'tomorrow', label: 'Tomorrow', kind: 'tomorrow', icon: (color) => <CornerUpRight size={17} strokeWidth={2.5} color={color} />, leave: 'carry', carryTo: 'tomorrow', onPress: () => onSnooze(task, '1d'), onOwn: () => exit.startSnooze('1d') },
-    { key: 'mine', label: 'Mine', kind: 'mine', icon: (color) => <User size={17} strokeWidth={2.5} color={color} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
+    // HOUP-892: Comment in place of Mine, as on the list row above.
+    { key: 'comment', label: 'Comment', kind: 'comment', icon: (color) => <MessageSquare size={17} strokeWidth={2.5} color={color} />, onPress: () => openCommentsSheet({ kind: 'task', entityId: task.id, title: task.title, privacy: { private: task.private, owner: task.assigned_to } }) },
     { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];
   const isDone = task.done || exit.pendingDone;

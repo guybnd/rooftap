@@ -19,6 +19,7 @@
 // checkbox not changing the row's portal/assignee affordances, but native's
 // select mode already swaps the whole leading slot and disables swipe, so the
 // simplest-consistent choice is to hide the row's secondary content there too).
+import { closeThenCommit } from '@/features/tasks/deferred-sheet-close';
 import * as React from 'react';
 import { View } from 'react-native';
 import {
@@ -51,7 +52,6 @@ import {
   AssigneePicker,
   BottomSheet,
   DragNumberField,
-  EntityComments,
   ListGroup,
   ListItem,
   ListItemBody,
@@ -79,6 +79,7 @@ import {
   syncCostReminders,
   type StepBackResult,
   useEntityCommentCount,
+  openCommentsSheet,
   useModules,
   useCostBankLink,
   costRowDateLabel,
@@ -283,7 +284,7 @@ export function CostRow({
     [categoryChoices]
   );
 
-  const [expanded, setExpanded] = React.useState<'docs' | 'comments' | null>(null);
+  const [expanded, setExpanded] = React.useState<'docs' | null>(null);
   const [quickSheetOpen, setQuickSheetOpen] = React.useState(false);
   const [docCount, setDocCount] = React.useState<number | null>(null);
   const holdFill = useHoldFill(LONG_PRESS_MS);
@@ -327,6 +328,9 @@ export function CostRow({
     fkColumn: 'cost_item_id',
     entityId: item.id,
   });
+  // HOUP-892 (peek A): comments open in the one sheet over the list.
+  const openComments = () =>
+    openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: commentCount.refresh });
 
   // Mirrors apps/web/src/app/costs/cost-card.tsx's dateLabel: a one-off shows
   // its own start_date; a recurring cost shows this month's cadence-derived
@@ -354,13 +358,13 @@ export function CostRow({
       onOpen: () => setExpanded((cur) => (cur === 'docs' ? null : 'docs')),
     });
   }
-  if (commentCount.count > 0 || expanded === 'comments') {
+  if (commentCount.count > 0) {
     portalChips.push({
       key: 'comments',
       icon: <MessageSquare size={12} className="text-muted-foreground" />,
       label: commentCount.count > 0 ? `${commentCount.count} comment${commentCount.count === 1 ? '' : 's'}` : 'Comments',
       tone: 'neutral',
-      onOpen: () => setExpanded((cur) => (cur === 'comments' ? null : 'comments')),
+      onOpen: openComments,
     });
   }
 
@@ -504,20 +508,7 @@ export function CostRow({
 
       {!selectMode && panel && (
         <ListItemBody expanded={!!panel}>
-          {panel === 'docs' ? (
-            <CostDocuments costItemId={item.id} groupId={groupId} onCountChange={setDocCount} />
-          ) : (
-            <EntityComments
-              table="cost_item_comments"
-              fkColumn="cost_item_id"
-              entityId={item.id}
-              supabase={getCurrentSupabaseClient()}
-              currentUserId={currentUserId}
-              memberProfiles={memberProfiles}
-              onChanged={commentCount.refresh}
-              itemLabel="cost"
-            />
-          )}
+          <CostDocuments costItemId={item.id} groupId={groupId} onCountChange={setDocCount} />
         </ListItemBody>
       )}
 
@@ -600,8 +591,8 @@ export function CostRow({
             )}
             <ListItem
               onPress={() => {
-                setExpanded('comments');
-                setQuickSheetOpen(false);
+                // Open once the hold sheet has gone, so two sheets never overlap.
+                closeThenCommit(setQuickSheetOpen, openComments);
               }}
             >
               <ListItemLeading>

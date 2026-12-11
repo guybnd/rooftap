@@ -6,6 +6,7 @@
 // (Checklists/Costs idiom); priority and store show as plain meta text here.
 // The overflow "More actions" trigger replaces PopMenu with a BottomSheet
 // action sheet (Set status / Edit / Open link / Move up-down / Delete).
+import { closeThenCommit } from '@/features/tasks/deferred-sheet-close';
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -13,12 +14,10 @@ import {
   Text,
   BottomSheet,
   EditableText,
-  EntityComments,
   ListGroup,
   ListItem,
   ListItemLeading,
   ListItemContent,
-  ListItemBody,
   ListItemTitle,
   ListItemMeta,
   ListItemTrailing,
@@ -62,12 +61,12 @@ import {
   setupPriceDelta,
   setupPriceEdit,
   useModules,
+  openCommentsSheet,
 } from '@homeup/core';
 import { openDocumentExternally } from '@/components/documents/document-preview';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { STATUS_FILL } from './setup-status';
 
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 // HOUP-198: matches task-row.tsx's hold-to-edit timing (HOUP-144).
 const LONG_PRESS_MS = 500;
@@ -108,8 +107,6 @@ interface SetupItemCardProps {
   onCommentsChanged?: () => void;
   /** HOUP-128: Supabase client for the Comments portal chip's read/write. */
   supabase: SupabaseClient;
-  currentUserId: string | null;
-  memberProfiles: MemberProfiles;
 }
 
 export function SetupItemCard({
@@ -132,8 +129,6 @@ export function SetupItemCard({
   docLink,
   onCommentsChanged,
   supabase,
-  currentUserId,
-  memberProfiles,
 }: SetupItemCardProps) {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const openRoute = useOpenRoute();
@@ -142,7 +137,15 @@ export function SetupItemCard({
   // off or the server has no Scout tables; the brief sheet itself explains a
   // plan without AI.
   const canScout = item.status === 'needed' && modules.isEnabled('shopper') && modules.server('shopper.scout');
-  const [showComments, setShowComments] = React.useState(false);
+  // HOUP-892 (peek A): comments open in the one sheet over the list.
+  const openComments = () =>
+    openCommentsSheet({
+      kind: 'setup',
+      entityId: item.id,
+      title: item.name,
+      privacy: { private: item.private, owner: item.assigned_to },
+      onChanged: onCommentsChanged,
+    });
   // HOUP-198: hold-to-edit arming fill — wired through SwipeActions' onLongPress
   // (see swipe-actions.tsx header comment for why a bare ListItem.onLongPress
   // never reliably fires here, nested inside SwipeActions' Pan GestureDetector).
@@ -177,14 +180,14 @@ export function SetupItemCard({
   // PC7: an empty thread prints nothing (it would cost every row a line);
   // the hold menu's Comments row is how the first one gets added. Mirrors web.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount > 0 || showComments) {
+  if (commentCount > 0) {
     portalChips.push({
       key: 'comments',
       icon: <MessageSquare size={13} className="text-muted-foreground" />,
       // PC: the chip names the noun it opens ("2 comments").
       label: setupCommentChipLabel(commentCount),
       tone: 'neutral',
-      onOpen: () => setShowComments((v) => !v),
+      onOpen: openComments,
     });
   }
   if (item.url) {
@@ -335,22 +338,6 @@ export function SetupItemCard({
         </SwipeActions>
       )}
 
-      {showComments && (
-        <ListItemBody expanded={showComments}>
-          <EntityComments
-            table="setup_item_comments"
-            fkColumn="setup_item_id"
-            entityId={item.id}
-            supabase={supabase}
-            currentUserId={currentUserId}
-            memberProfiles={memberProfiles}
-            onChanged={onCommentsChanged}
-            privacy={{ private: item.private, owner: item.assigned_to }}
-            itemLabel="item"
-          />
-        </ListItemBody>
-      )}
-
       <BottomSheet open={menuOpen} onOpenChange={setMenuOpen} className="max-h-[70%] pb-2">
         <ListGroup className="mx-1.5 mt-1.5 border-0 bg-transparent">
           {STATUS_ORDER.map((s) => (
@@ -384,8 +371,8 @@ export function SetupItemCard({
           </ListItem>
           <ListItem
             onPress={() => {
-              setShowComments(true);
-              setMenuOpen(false);
+              // Open once the menu sheet has gone, so two sheets never overlap.
+              closeThenCommit(setMenuOpen, openComments);
             }}
           >
             <ListItemLeading>

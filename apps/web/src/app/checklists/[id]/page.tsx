@@ -51,7 +51,7 @@ import { EditableText } from '@/components/ui/editable-text';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { Switch } from '@/components/ui/switch';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { DateScrollField } from '@/components/date-scroll-field';
+import { DatePicker } from '@/components/date-picker';
 import { ChecklistItemList } from '@/components/checklist-item-list';
 import { cn } from '@/lib/utils';
 import { useWideLayout } from '@/lib/desktop-layout';
@@ -598,10 +598,10 @@ export default function ChecklistDetailPage() {
               <>
                 <MenuLabel>{syncTask ? 'Date on dashboard' : 'Date'}</MenuLabel>
                 <div className="px-2 pb-2">
-                  <DateScrollField
+                  <DatePicker
                     value={checklist.scheduled_date ?? ''}
                     onChange={(v) => setScheduledDate(v || null)}
-                    emptyLabel="No date. Spin to pick one"
+                    emptyLabel="No date"
                   />
                 </div>
                 {checklist.scheduled_date && (

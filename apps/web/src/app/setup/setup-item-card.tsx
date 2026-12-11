@@ -16,7 +16,7 @@ import {
   scoutPrefillHref,
   useModules,
 } from '@homeup/core';
-import { dialog, setupCommentChipLabel, setupPriceDelta, setupPriceEdit } from '@homeup/core';
+import { dialog, openCommentsSheet, setupCommentChipLabel, setupPriceDelta, setupPriceEdit } from '@homeup/core';
 import { useRouter } from 'next/navigation';
 import {
   ExternalLink,
@@ -43,11 +43,9 @@ import {
   ListItemTitle,
   ListItemMeta,
   ListItemTrailing,
-  ListItemBody,
 } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
 import { SwipeActions } from '@/components/ui/swipe-actions';
-import { SetupItemComments } from '@/components/setup-item-comments';
 import { StoreSelect } from '@/components/store-select';
 import { signedDocumentUrl, documentBucket, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
 import { PopMenu, MenuItem, MenuLabel, MenuDivider } from './pop-menu';
@@ -134,7 +132,15 @@ export function SetupItemCard({
   onCommentsChanged,
   onStoreCreated,
 }: SetupItemCardProps) {
-  const [showComments, setShowComments] = useState(false);
+  // HOUP-892 (peek A): comments open in the one sheet over the list.
+  const openComments = () =>
+    openCommentsSheet({
+      kind: 'setup',
+      entityId: item.id,
+      title: item.name,
+      privacy: { private: item.private, owner: item.assigned_to },
+      onChanged: onCommentsChanged,
+    });
   const router = useRouter();
   const modules = useModules();
   // Shopper's Scout can research a still-needed item. Hidden when Shopper is
@@ -269,7 +275,7 @@ export function SetupItemCard({
         group: 'edit',
         icon: 'comment',
         value: commentCount > 0 ? String(commentCount) : undefined,
-        run: () => setShowComments(true),
+        run: openComments,
       },
       { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: () => onEdit(item) },
       { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, run: () => void handleDelete() },
@@ -288,14 +294,14 @@ export function SetupItemCard({
   // PC7: an empty thread prints nothing (it would cost every row a line);
   // the overflow menu's Comments row is how the first one gets added.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount > 0 || showComments) {
+  if (commentCount > 0) {
     portalChips.push({
       key: 'comments',
       icon: <MessageSquare className="h-3.5 w-3.5" />,
       // PC: the chip names the noun it opens ("2 comments").
       label: setupCommentChipLabel(commentCount),
       tone: 'neutral',
-      onOpen: () => setShowComments((v) => !v),
+      onOpen: openComments,
     });
   }
   if (item.url) {
@@ -327,7 +333,6 @@ export function SetupItemCard({
         left={{ bg: 'bg-muted-foreground/50', activeBg: 'bg-muted-foreground', icon: <RotateCcw className="h-5 w-5 text-white" />, label: SETUP_STATUS_LABEL.needed }}
       >
       <ListItem
-        expanded={showComments}
         holdProgress={longPress.progress}
         {...withRowMenu(longPress.handlers, rowMenu)}
         className={cn(
@@ -508,7 +513,7 @@ export function SetupItemCard({
                 <MenuItem
                   icon={<MessageSquare className="h-4 w-4" />}
                   onClick={() => {
-                    setShowComments(true);
+                    openComments();
                     close();
                   }}
                   trailing={
@@ -575,12 +580,6 @@ export function SetupItemCard({
       </SwipeActions>
       {rowMenu.menu}
 
-      {/* Comments section (expandable) — opened in place from the Comments portal chip */}
-      {showComments && (
-        <ListItemBody expanded={showComments}>
-          <SetupItemComments itemId={item.id} onChanged={onCommentsChanged} privacy={{ private: item.private, owner: item.assigned_to }} />
-        </ListItemBody>
-      )}
     </div>
   );
 }

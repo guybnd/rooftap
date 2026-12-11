@@ -23,7 +23,7 @@ import {
 } from '@/lib/documents';
 import { LinkedDocuments } from '@/components/documents/linked-documents';
 import { todayISO } from '@/app/tasks/moving-tasks';
-import { DateScrollField } from '@/components/date-scroll-field';
+import { DatePicker } from '@/components/date-picker';
 import { DragNumberField } from '@/components/ui/drag-number-field';
 import { TimePicker } from '@/components/time-picker';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
@@ -496,9 +496,10 @@ export function EventModal({
         )}
 
         <FieldRow label="Starts" required>
-          {/* Date and time share one row. */}
-          <div className="flex flex-wrap items-start justify-center gap-x-6 py-2">
-            <DateScrollField
+          {/* The calendar takes the row's width; the time drums sit under it. */}
+          <div className="flex flex-col items-center gap-3 py-2">
+            <DatePicker
+              className="w-full max-w-sm"
               value={formData.start_date}
               onChange={(v) => setFormData((f) => withEventStart(f, v, f.start_time || '09:00'))}
             />
@@ -529,8 +530,8 @@ export function EventModal({
             </button>
           </div>
           {showCustomEnd && (
-            <div className="mt-2 flex flex-wrap items-start justify-center gap-x-6 py-2">
-              <DateScrollField value={formData.end_date} onChange={(v) => setFormData((f) => ({ ...f, end_date: v }))} />
+            <div className="mt-2 flex flex-col items-center gap-3 py-2">
+              <DatePicker className="w-full max-w-sm" value={formData.end_date} onChange={(v) => setFormData((f) => ({ ...f, end_date: v }))} />
               <TimePicker value={formData.end_time || '10:00'} onChange={(v) => setFormData((f) => ({ ...f, end_time: v }))} />
             </div>
           )}

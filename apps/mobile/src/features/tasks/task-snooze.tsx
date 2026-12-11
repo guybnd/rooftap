@@ -24,6 +24,8 @@ export function SnoozeDatePicker({
   return (
     <MonthDatePicker
       open={open}
+      title="Snooze until"
+      min={addDaysISO(todayISO(), 1)}
       initialDate={new Date(y, m - 1, d)}
       onClose={onClose}
       onSelect={(date) => {

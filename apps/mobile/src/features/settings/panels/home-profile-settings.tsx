@@ -10,7 +10,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { Home as HomeIcon, Link as LinkIcon, X } from 'lucide-react-native';
-import { Text, Button, DateScrollField, FieldRow, FormSection, Input } from '@homeup/ui';
+import { Text, Button, DatePicker, FieldRow, FormSection, Input } from '@homeup/ui';
 import { SettingsPanel } from './settings-panel';
 import { addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -162,7 +162,7 @@ export function HomeProfileSettings() {
             rather than naming the templates it happens to feed. Reflects the
             unsaved value so the consequence updates as you pick a date. */}
         <FieldRow label="Move-in date" hint={describeMovingPhase(moveInDate || null)}>
-          <DateScrollField value={moveInDate} onChange={handleDateChange} />
+          <DatePicker value={moveInDate} onChange={handleDateChange} />
         </FieldRow>
 
         {/* The lease end date marks the home as rented, like the move-in
@@ -178,7 +178,7 @@ export function HomeProfileSettings() {
         >
           {leaseEndDate ? (
             <View className="gap-1">
-              <DateScrollField value={leaseEndDate} onChange={handleLeaseEndChange} />
+              <DatePicker value={leaseEndDate} onChange={handleLeaseEndChange} />
               <Button
                 size="sm"
                 variant="ghost"

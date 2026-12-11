@@ -20,7 +20,7 @@ import {
   Avatar,
   Text,
   Button,
-  DateScrollField,
+  DatePicker,
   DragNumberField,
   FieldRow,
   ItemFormSheet,
@@ -423,9 +423,9 @@ function EventSheet({
       )}
 
       <FieldRow label="Starts">
-        {/* Date and time share one card, side by side. */}
-        <View className="flex-row flex-wrap items-start justify-center gap-x-4 rounded-lg bg-muted/30 py-2">
-          <DateScrollField value={startDate} onChange={(d) => setTiming(withEventStart(timing, d, timing.start_time))} />
+        {/* The calendar takes the card's width; the time drums sit under it. */}
+        <View className="items-center gap-3 rounded-lg bg-muted/30 px-2 py-2">
+          <DatePicker className="w-full" value={startDate} onChange={(d) => setTiming(withEventStart(timing, d, timing.start_time))} />
           {!isAllDay && (
             <TimePicker value={startTime} onChange={(t) => setTiming(withEventStart(timing, timing.start_date, t))} />
           )}
@@ -453,8 +453,8 @@ function EventSheet({
             </Button>
           </View>
           {showCustomEnd && (
-            <View className="flex-row flex-wrap items-start justify-center gap-x-4 rounded-lg bg-muted/30 py-2">
-              <DateScrollField value={endDate} onChange={setEndDate} />
+            <View className="items-center gap-3 rounded-lg bg-muted/30 px-2 py-2">
+              <DatePicker className="w-full" value={endDate} onChange={setEndDate} />
               <TimePicker value={endTime || '10:00'} onChange={setEndTime} />
             </View>
           )}

@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Plus, WalletCards, X } from 'lucide-react-native';
-import { Button, DateScrollField, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Text } from '@homeup/ui';
+import { Button, DatePicker, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Text } from '@homeup/ui';
 import {
   REWARD_PERK_KINDS,
   currencySymbol,
@@ -218,7 +218,7 @@ function PerkForm({
         <Input value={conditions} onChangeText={perk.setConditions} placeholder="Show card, not on sale items" maxLength={120} />
       </FieldRow>
       <FieldRow label="Ends" action={ends !== '' && <Button size="xs" variant="ghost" onPress={() => perk.setEnds('')}>Clear</Button>}>
-        <DateScrollField value={ends} onChange={perk.setEnds} emptyLabel="No end date" />
+        <DatePicker value={ends} onChange={perk.setEnds} emptyLabel="No end date" />
       </FieldRow>
       <View className="flex-row gap-2">
         <Button variant="ghost" className="h-10" onPress={() => perk.setOpen(false)}>

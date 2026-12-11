@@ -8,7 +8,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { DateScrollField } from '@/components/date-scroll-field';
+import { DatePicker } from '@/components/date-picker';
 import type { UserSettings } from '@homeup/core';
 import { HERO_GROUP_LABELS, HERO_GROUP_ORDER, isModuleEnabled, useModules } from '@homeup/core';
 import { availableHeroModules } from './hero-modules';
@@ -106,10 +106,10 @@ function CountdownFields({
         value={label}
         onChange={(e) => onChange({ label: e.target.value, date })}
       />
-      <DateScrollField
+      <DatePicker
         value={date}
         onChange={(next) => onChange({ label, date: next })}
-        emptyLabel="No date set. Spin to pin one."
+        emptyLabel="No date set"
       />
       {countdown && (
         <button

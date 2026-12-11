@@ -2,7 +2,7 @@
 // who it is with, its country (which sets the currency), the premium and when
 // it renews sit up top; who it covers, dates, links, reminder, Costs line and "Just me" sit behind the
 // details. Form state and rules come from core usePolicyForm. The web form's
-// date inputs are DateScrollField here and its country picker is an inline
+// date inputs are DatePicker here and its country picker is an inline
 // search, since this sheet is itself a BottomSheet and can't nest another.
 // Web twin: apps/web/src/app/insurance/policy-form-sheet.tsx.
 import * as React from 'react';
@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { Shield } from 'lucide-react-native';
 import {
   Avatar,
-  DateScrollField,
+  DatePicker,
   DetailsDisclosure,
   FieldRow,
   FormSection,
@@ -197,7 +197,7 @@ export function PolicyFormSheet({
         )}
         {adoptMatch && adoptField}
         <FieldRow label="Renews on" hint={f.hint ?? undefined}>
-          <DateScrollField value={f.renewsOn} onChange={f.setRenewsOn} emptyLabel="No renewal date. Spin to set one" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 3} />
+          <DatePicker value={f.renewsOn} onChange={f.setRenewsOn} emptyLabel="No renewal date" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 3} />
         </FieldRow>
         <FieldRow label="Excess">
           <Input keyboardType="decimal-pad" value={f.excess} onChangeText={f.setExcess} placeholder="Optional" className="tabular-nums" />
@@ -217,7 +217,7 @@ export function PolicyFormSheet({
                 <Input value={f.coveredOther} onChangeText={f.setCoveredOther} placeholder="Optional" maxLength={120} />
               </FieldRow>
               <FieldRow label="Started on">
-                <DateScrollField value={f.startsOn} onChange={f.setStartsOn} emptyLabel="No start date. Spin to set one" minYear={new Date().getFullYear() - 30} maxYear={new Date().getFullYear()} />
+                <DatePicker value={f.startsOn} onChange={f.setStartsOn} emptyLabel="No start date" minYear={new Date().getFullYear() - 30} maxYear={new Date().getFullYear()} />
               </FieldRow>
               <FieldRow label="Required by" hint="For example the bank, for a mortgage">
                 <Input value={f.requiredBy} onChangeText={f.setRequiredBy} placeholder="Optional" maxLength={120} />

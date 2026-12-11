@@ -2,13 +2,13 @@
 // scheme: one the household already has, one from the starter list (which
 // brings its stores), or a new name. Then the number and code type as in
 // Groceries' rewards sheet, who can see it, and when it expires. The web
-// form's date input is DateScrollField here, since this sheet is itself a
+// form's date input is DatePicker here, since this sheet is itself a
 // BottomSheet and can't nest another.
 // Web twin: apps/web/src/app/rewards/card-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
 import { WalletCards } from 'lucide-react-native';
-import { Button, DateScrollField, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl } from '@homeup/ui';
+import { Button, DatePicker, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl } from '@homeup/ui';
 import {
   LOYALTY_CARD_FORMATS,
   useCardForm,
@@ -120,7 +120,7 @@ export function CardFormSheet({
           label="Expires"
           action={expires !== '' && <Button size="xs" variant="ghost" onPress={() => form.setExpires('')}>Clear</Button>}
         >
-          <DateScrollField value={expires} onChange={form.setExpires} emptyLabel="No expiry" maxYear={new Date().getFullYear() + 10} />
+          <DatePicker value={expires} onChange={form.setExpires} emptyLabel="No expiry" maxYear={new Date().getFullYear() + 10} />
         </FieldRow>
         <FieldRow label="Notes" hint="Not for PINs or passwords.">
           <Input value={notes} onChangeText={form.setNotes} placeholder="Optional" maxLength={200} />

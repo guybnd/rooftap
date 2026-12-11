@@ -565,25 +565,34 @@ const VAPOR_SKY: Record<PopSkyName, string> = {
  * page's mock (design/home-header-tight/src/mocks.mjs, option B). Px on a 412 px phone.
  */
 export const POP_SKY_BAND = {
-  /** Corner radius. The outline and the hard drop (in a deeper shade of the fill, popSkyFill) are the sticker's own. */
+  /**
+   * Corner radius. Guy's round 4 pick "Soft" (Dec 11, HOUP-883): the band is a pale wash of the sky colour
+   * (popSkyWash) with no outline and no drop, so the count is the only sticker in the header.
+   */
   radius: 16,
-  pad: { x: 12, y: 9 },
+  pad: { x: 10, y: 8 },
   /** Gap between the band's items. */
-  gap: 12,
-  iconPx: 22,
-  tempPx: 24,
+  gap: 9,
+  iconPx: 20,
+  tempPx: 21,
   /** Gap between the icon and the temperature. */
   tempGap: 6,
   /** The condition word(s). */
-  conditionPx: 14.5,
+  conditionPx: 14,
   /** A thin ink rule between the weather and the tips. */
   divider: { width: 2, opacity: 0.25 },
-  /** Each tip: a small white tile with its icon, and a short label. */
-  tile: { px: 24, border: 2.2, radius: 7, iconPx: 15 },
+  /** Each tip: a plain icon and a short label (round 4 top A). */
+  tipIconPx: 15,
   tipPx: 14,
-  tipGap: 6,
-  /** Space under the date row, and under the band to the count row; the meter sits `meterGap` under the count row. */
-  topGap: 10,
+  tipGap: 4,
+  /** How far the sky colour is washed toward white by day (#B8DCFF to #E3F0FF in the mock). */
+  wash: 0.6,
+  /** At night the wash is the sky colour at this opacity over the ground. */
+  nightWash: 0.2,
+  /** The settings button beside the band: a small white sticker. */
+  gear: { px: 40, radius: 12, line: 2.5, drop: 's' as const, iconPx: 19, gap: 8 },
+  /** Space above the band (it is the header's first row), under the band to the count row; the meter sits `meterGap` under the count row. */
+  topGap: 0,
   countGap: 14,
   meterGap: 12,
   /** The count beside "to do today", and the label's size and line height. */
@@ -592,6 +601,10 @@ export const POP_SKY_BAND = {
   labelLineHeight: 1.02,
   /** Gap between the count and the label. */
   labelGap: 14,
+  /** The date under "to do today" (round 4 top A: the date-only top row is gone). */
+  datePx: 15,
+  dateGap: 4,
+  dateInk: '#3a3a3a',
   /** The people stacked at the count row's right end: avatar size and the gap between them. */
   avatarPx: 22,
   peoplePx: 15,
@@ -612,6 +625,23 @@ export function popSkyName(weatherCode: number, afterSunset = false): PopSkyName
 export function popSkyFill(name: PopSkyName, night = false): { fill: string; shadow: string } {
   const fill = night ? VAPOR_SKY[name] : POP_SKY[name];
   return { fill, shadow: night ? VAPOR.ink : popDeepShade(fill) };
+}
+
+/**
+ * The soft band's fill (round 4 "Soft", HOUP-883): by day the sky colour washed toward white; at night the night
+ * sky colour at a low opacity over the ground, so the band sits back on the dark page too.
+ */
+export function popSkyWash(name: PopSkyName, night = false): string {
+  if (night) {
+    const a = Math.round(POP_SKY_BAND.nightWash * 255).toString(16).padStart(2, '0');
+    return `${VAPOR_SKY[name]}${a}`.toUpperCase();
+  }
+  const hex = POP_SKY[name].slice(1);
+  const out = [0, 2, 4].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16);
+    return Math.round(c + (255 - c) * POP_SKY_BAND.wash).toString(16).padStart(2, '0');
+  });
+  return `#${out.join('')}`.toUpperCase();
 }
 
 /** The tile colour for a Home tip glyph. */

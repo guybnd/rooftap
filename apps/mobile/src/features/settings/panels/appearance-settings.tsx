@@ -11,10 +11,12 @@ import {
   preferenceFamily,
   preferenceMode,
   setNavSpeed,
+  setPopGraffiti,
   setPopKeywords,
   themeFamily,
   themePreference,
   useNavSpeed,
+  usePopGraffiti,
   usePopKeywords,
   type NavSpeed,
   type ThemeFamilyId,
@@ -53,6 +55,7 @@ export function AppearanceSettings() {
   const family = preferenceFamily(preference);
   const mode = preferenceMode(preference);
   const keywords = usePopKeywords();
+  const graffiti = usePopGraffiti();
 
   return (
     <SettingsPanel icon={Palette} title="Appearance" summary={themePreferenceLabel(preference)}>
@@ -87,6 +90,12 @@ export function AppearanceSettings() {
             description="A row about the dentist, the bins or a birthday shows a matching picture."
             checked={keywords}
             onChange={setPopKeywords}
+          />
+          <SettingsSwitchRow
+            title="Graffiti"
+            description="Doodles behind each page by day, in that page's colours."
+            checked={graffiti}
+            onChange={setPopGraffiti}
           />
         </SettingsInset>
       )}

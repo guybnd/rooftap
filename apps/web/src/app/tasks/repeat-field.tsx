@@ -25,7 +25,7 @@ import {
   type RepeatDraft,
   type TaskRepeatFields,
 } from '@homeup/core';
-import { DateScrollField } from '@/components/date-scroll-field';
+import { DatePicker } from '@/components/date-picker';
 import { DragNumberField } from '@/components/ui/drag-number-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { cn } from '@/lib/utils';
@@ -251,7 +251,7 @@ function CustomBuilder({
         />
         {draft.end === 'until' && (
           <div className="py-2">
-            <DateScrollField value={draft.until} onChange={(until) => onChange({ until })} />
+            <DatePicker value={draft.until} onChange={(until) => onChange({ until })} />
           </div>
         )}
         {draft.end === 'count' && (

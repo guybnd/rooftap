@@ -60,7 +60,7 @@ export function PeopleRow({ children, className, stacked }: { children: ReactNod
   const chips = themeKit(theme).head === "number";
   if (stacked) {
     return (
-      <div aria-label="Who's on it" className={cn("flex flex-col items-start text-[15px] font-medium text-foreground", className)} style={{ gap: POP_SKY_BAND.peopleGap }}>
+      <div aria-label="Who's on it" className={cn("flex h-full flex-col items-start justify-between py-0.5 text-[15px] font-medium text-foreground", className)} style={{ gap: POP_SKY_BAND.peopleGap }}>
         {children}
       </div>
     );

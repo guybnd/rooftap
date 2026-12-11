@@ -59,6 +59,7 @@ import {
   Card,
   HeroLede,
   POP_FACE,
+  POP_LABEL_FACE,
   PopSkyFold,
   SegmentMeter,
   LeadingTile,
@@ -182,7 +183,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { useWeather } from '@/features/home/use-weather';
-import { DayRibbon, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
+import { DayRibbon, PopHeaderDate, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
 import { iconAndLabelForCode } from '@/features/home/weather-icons';
 import { EventCardFooter } from '@/features/home/event-card-footer';
 import { moduleRowTrailing } from '@/components/module-row-parts';
@@ -713,7 +714,8 @@ function HomeSectionBody() {
   const popInk = usePopInk();
   const tips = heroTips(weather, now, heroOn).map((tip) => ({ ...tip, Icon: TIP_ICON[tip.glyph] }));
   // Pop (Guy's pick B): the weather and tips stand beside the count when there is something to put there.
-  const popSide = popTop && (sky != null || skyNote != null || tips.length > 0);
+  // Round 4 (HOUP-883): every Pop phone Home has the band row (it holds the gear even with no weather or tips).
+  const popSide = popTop;
 
   // ── HOUP-150: interactive Today hero — range/type/mine controls and
   // gesture rows via the native TaskRow. Hearth v2 (heading menu): the
@@ -1339,6 +1341,8 @@ function HomeSectionBody() {
         <View className="relative gap-3 px-1" pointerEvents="box-none">
           {/* HOUP-305: `gap-3` + shrink/truncate on the hint side, so a long
               location hint truncates instead of running into the date. */}
+          {/* Pop (round 4 top A, HOUP-883): no date-only top row; the date sits under "to do today" and the gear beside the band. */}
+          {!popSide && (
           <View className="flex-row items-center justify-between gap-3" pointerEvents="box-none">
             {/* Each part of the header is a sticker of its own on a tab change (the mock's date, gear, number, label, sky, meter). */}
             {numberHead ? (
@@ -1419,6 +1423,7 @@ function HomeSectionBody() {
               </>
             )}
           </View>
+          )}
           {/* Hearth v2 (day ribbon): the weather sits in the top right beside
               the Hero and opens the hourly ribbon under it (features/home/sky.tsx). */}
           {/* Pop (Guy's pick B, Dec 6): the count on the left and a side stack on
@@ -1429,8 +1434,8 @@ function HomeSectionBody() {
             <>
               {/* Guy's pick B with fold F1 (Dec 11, HOUP-842): the weather and the tips in one sky band under the
                   date, the count with the people stacked beside it, then the meter (core POP_SKY_BAND). Web twin: summary-hero.tsx. */}
-              {sky && (
-                <ArriveView style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
+              {sky ? (
+                <ArriveView style={{ marginTop: POP_SKY_BAND.topGap }}>
                   <PopSkyBand
                     weather={sky}
                     headline={skyLine}
@@ -1439,13 +1444,13 @@ function HomeSectionBody() {
                     onToggle={toggleRibbon}
                     canExpand={ribbon.length > 0}
                     now={now}
+                    onSettings={() => setCustomizeOpen(true)}
                   />
                 </ArriveView>
-              )}
-              {/* The Weather tile off but a tip on: the band holds the tips alone and fades with the date. */}
-              {!sky && tips.length > 0 && (
-                <PopShrinkPart part="fade" style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
-                  <PopSkyBand tips={tips} open={false} onToggle={toggleRibbon} canExpand={false} now={now} />
+              ) : (
+                // The Weather tile off: the band holds the tips alone (or only the gear) and fades as the header folds.
+                <PopShrinkPart part="fade" style={{ marginTop: POP_SKY_BAND.topGap }}>
+                  <PopSkyBand tips={tips} open={false} onToggle={toggleRibbon} canExpand={false} now={now} onSettings={() => setCustomizeOpen(true)} />
                 </PopShrinkPart>
               )}
               {skyNote && (
@@ -1453,9 +1458,10 @@ function HomeSectionBody() {
                   <SkyNote reason={skyNote} onSetLocation={() => router.push('/settings/house')} />
                 </PopShrinkPart>
               )}
-              {(countEnabled || showWhosOnHook || showUnassignedChip) && (
-                <View className="flex-row items-end justify-between gap-3" style={{ marginTop: POP_SKY_BAND.countGap - 12 }} pointerEvents="box-none">
-                  <View className="min-w-0 shrink flex-row items-end" style={{ gap: POP_SKY_BAND.labelGap }} pointerEvents="box-none">
+              {/* The count row (round 4 G): the count, "to do today" with the date under it, the people spread down the right end. */}
+              {popSide && (
+                <View className="flex-row items-stretch justify-between gap-3" style={{ marginTop: POP_SKY_BAND.countGap - 12 }} pointerEvents="box-none">
+                  <View className="min-w-0 shrink flex-row items-center" style={{ gap: POP_SKY_BAND.labelGap }} pointerEvents="box-none">
                     {/* All clear keeps the number and takes three marker ticks
                         across it, because the stamp already says the words. */}
                     {countEnabled && (
@@ -1465,14 +1471,24 @@ function HomeSectionBody() {
                             {(shown) => <HeroLede size="section" valuePx={POP_SKY_BAND.numPx} value={shown.left} ticked={shown.left === 0} />}
                           </PendingProgress>
                         </PopShrinkPart>
-                        <PopShrinkPart part="label" pointerEvents="none">
-                          <ArriveView>
-                            <Text className="text-foreground" style={[POP_FACE, { fontSize: POP_SKY_BAND.labelPx, lineHeight: Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight) }]}>
-                              {'to do\ntoday'}
-                            </Text>
-                          </ArriveView>
-                        </PopShrinkPart>
+                        <View style={{ gap: POP_SKY_BAND.dateGap }} pointerEvents="none">
+                          <PopShrinkPart part="label" pointerEvents="none">
+                            <ArriveView>
+                              <Text className="text-foreground" style={[POP_LABEL_FACE, { fontSize: POP_SKY_BAND.labelPx, lineHeight: Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight) }]}>
+                                to do today
+                              </Text>
+                            </ArriveView>
+                          </PopShrinkPart>
+                          <PopShrinkPart part="fade" pointerEvents="none">
+                            <PopHeaderDate now={now} />
+                          </PopShrinkPart>
+                        </View>
                       </>
+                    )}
+                    {!countEnabled && (
+                      <PopShrinkPart part="fade" pointerEvents="none">
+                        <PopHeaderDate now={now} />
+                      </PopShrinkPart>
                     )}
                   </View>
                   {/* HOUP-172: who is on the hook today, one person a line beside the count (it fades as the header folds). */}

@@ -35,7 +35,7 @@ import {
   BottomSheet,
   BottomSheetScrollView,
   Button,
-  DateScrollField,
+  DatePicker,
   Input,
   ListGroup,
   ListItem,
@@ -650,7 +650,7 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
                 </View>
                 <View className="flex-1 gap-1.5">
                   <Text className="text-caption font-medium text-muted-foreground">Date</Text>
-                  <DateScrollField value={invDate} onChange={setInvDate} />
+                  <DatePicker value={invDate} onChange={setInvDate} />
                 </View>
               </View>
             </>
@@ -727,7 +727,7 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
                   searchPlaceholder="Search categories…"
                   ariaLabel={`Category for ${f.filename}`}
                 />
-                <DateScrollField value={rows[i]?.expiry ?? ''} onChange={(v) => updateRow(i, { expiry: v })} />
+                <DatePicker value={rows[i]?.expiry ?? ''} onChange={(v) => updateRow(i, { expiry: v })} />
                 <TagInput tags={rows[i]?.tags ?? []} onChange={(t) => updateRow(i, { tags: t })} suggestions={groupTags} />
               </View>
             ))}
@@ -790,7 +790,7 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
                 )}
               </View>
             </View>
-            <DateScrollField value={expiry} onChange={setExpiry} />
+            <DatePicker value={expiry} onChange={setExpiry} />
           </View>
 
           {hasMetadataFields && <MetadataSubForm docType={docType} value={metadata} onChange={setMetadata} />}

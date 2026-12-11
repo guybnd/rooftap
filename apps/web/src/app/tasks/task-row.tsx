@@ -15,7 +15,7 @@ import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
+import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { LeadingTile, leadingTileShape } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -36,7 +36,6 @@ import { Repeat, CalendarClock, Sparkles, MessageSquare, Check, ListTodo, AlarmC
 import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu } from '@homeup/core';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';
-import { EntityComments } from '@/components/entity-comments';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { completion } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
@@ -455,17 +454,26 @@ export function TaskRow({
   checklistsById,
   checklistItemsByChecklistId,
 }: TaskRowProps) {
-  const [showComments, setShowComments] = useState(focused && !!focusComment);
   const [showChecklist, setShowChecklist] = useState(false);
-  useEffect(() => {
-    if (focused && focusComment) setShowComments(true);
-  }, [focused, focusComment]);
   const supabase = createClient();
   const commentCount = useEntityCommentCount(supabase, {
     table: 'household_task_comments',
     fkColumn: 'household_task_id',
     entityId: task.id,
   });
+  // HOUP-892 (peek A): comments open in the one sheet over the list.
+  const commentsTarget = () => ({
+    kind: 'task' as const,
+    entityId: task.id,
+    title: task.title,
+    privacy: { private: task.private, owner: task.assigned_to },
+    onChanged: commentCount.refresh,
+  });
+  const openComments = () => openCommentsSheet(commentsTarget());
+  // HOUP-876: a push for a tag opens the sheet on that comment, which glows.
+  useEffect(() => {
+    if (focused && focusComment) openCommentsSheetForPush({ ...commentsTarget(), highlightId: focusComment });
+  }, [focused, focusComment]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editingDueDate, setEditingDueDate] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
   const [showSnooze, setShowSnooze] = useState(false);
@@ -612,7 +620,7 @@ export function TaskRow({
         setAutoFocusChecklistAdd(false);
         setShowChecklist(true);
       },
-      onOpenComments: () => setShowComments(true),
+      onOpenComments: () => openComments(),
       onAddDescription: task.notes ? undefined : () => setEditingNotes(true),
       onEdit: () => onEdit(task),
       onDelete: () => onRequestDelete(task),
@@ -624,7 +632,7 @@ export function TaskRow({
   // PC7: an empty thread prints nothing (it would cost every row a line);
   // the hold menu's Comments row is how the first one gets added.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount.count > 0 || showComments) {
+  if (commentCount.count > 0) {
     portalChips.push({
       key: 'comments',
       icon: <MessageSquare className="h-3 w-3" />,
@@ -633,7 +641,7 @@ export function TaskRow({
           ? `${commentCount.count} comment${commentCount.count === 1 ? '' : 's'}`
           : 'Comments',
       tone: 'neutral',
-      onOpen: () => setShowComments((v) => !v),
+      onOpen: () => openComments(),
     });
   }
   if (checklist) {
@@ -657,7 +665,7 @@ export function TaskRow({
 
   const row = (
     <ListItem
-      expanded={showComments || showChecklist}
+      expanded={showChecklist}
       holdProgress={longPress.progress}
       {...withRowMenu(longPress.handlers, rowMenu)}
       className={cn(
@@ -869,21 +877,6 @@ export function TaskRow({
       )}
       {rowMenu.menu}
 
-
-      {/* Comments section (expandable) */}
-      {showComments && (
-        <ListItemBody expanded={showComments}>
-          <EntityComments
-            table="household_task_comments"
-            fkColumn="household_task_id"
-            entityId={task.id}
-            onChanged={commentCount.refresh}
-            privacy={{ private: task.private, owner: task.assigned_to }}
-            itemLabel="to-do"
-            highlightId={focused ? focusComment : null}
-          />
-        </ListItemBody>
-      )}
 
       {/* Checklist section (expandable) — FLUX-1558 */}
       {checklist && showChecklist && (

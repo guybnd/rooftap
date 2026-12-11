@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import type { CostItem, CostCadence, CostCategory, GroupMember } from '@homeup/core';
-import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, type StepBackResult, currencySymbol } from '@homeup/core';
+import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, type StepBackResult, currencySymbol } from '@homeup/core';
 import { monthLabel, timeAgo, useCostActual, useCostBankLink, useCostCategoryChoices } from '@homeup/core';
 import { CATEGORY_ICON, CategoryGlyph } from './category-glyph';
 import { EditableText } from '@/components/ui/editable-text';
@@ -32,7 +32,6 @@ import { AssigneePicker } from '../setup/assignee-picker';
 import { PopMenu, MenuItem, MenuLabel, MenuDivider } from '../setup/pop-menu';
 import { memberLabel } from '../setup/member-label';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
-import { EntityComments } from '@/components/entity-comments';
 import { CostDocuments } from './cost-documents';
 
 import { LinkedDocuments } from '@/components/documents/linked-documents';
@@ -126,7 +125,7 @@ export function CostCard({
   onRequestDelete,
   onEdit,
 }: CostCardProps) {
-  const [expanded, setExpanded] = useState<'docs' | 'comments' | null>(null);
+  const [expanded, setExpanded] = useState<'docs' | null>(null);
   const bankLink = useCostBankLink(item.id);
   const categoryChoices = useCostCategoryChoices(item.category);
   const paidInMonth = useCostActual(item.id, month);
@@ -142,6 +141,9 @@ export function CostCard({
     fkColumn: 'cost_item_id',
     entityId: item.id,
   });
+  // HOUP-892 (peek A): comments open in the one sheet over the list.
+  const openComments = () =>
+    openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: commentCount.refresh });
   const modules = useModules();
   // Modules: the "Open reminder" link needs household and costs; the reminder
   // itself is still created and synced (module-features.ts).
@@ -261,7 +263,7 @@ export function CostCard({
         group: 'edit',
         icon: 'comment',
         value: commentCount.count > 0 ? String(commentCount.count) : undefined,
-        run: () => setExpanded('comments'),
+        run: openComments,
       },
       { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: () => onEdit(item) },
       { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, run: () => onRequestDelete(item) },
@@ -343,13 +345,13 @@ export function CostCard({
       onOpen: () => setExpanded((cur) => (cur === 'docs' ? null : 'docs')),
     });
   }
-  if (commentCount.count > 0 || expanded === 'comments') {
+  if (commentCount.count > 0) {
     portalChips.push({
       key: 'comments',
       icon: <MessageSquare className="h-3 w-3" />,
       label: commentCount.count > 0 ? `${commentCount.count} comment${commentCount.count === 1 ? '' : 's'}` : 'Comments',
       tone: 'neutral',
-      onOpen: () => setExpanded((cur) => (cur === 'comments' ? null : 'comments')),
+      onOpen: openComments,
     });
   }
   if (reminderLinked && reminderTaskId) {
@@ -605,7 +607,7 @@ export function CostCard({
                   icon={<MessageSquare className="h-3.5 w-3.5" />}
                   trailing={<span className="text-xs text-muted-foreground">{commentCount.count > 0 ? commentCount.count : 'Add'}</span>}
                   onClick={() => {
-                    setExpanded('comments');
+                    openComments();
                     close();
                   }}
                 >
@@ -639,20 +641,16 @@ export function CostCard({
       </ListItem>
       {rowMenu.menu}
 
-      {/* Expandable: documents or comments */}
+      {/* Expandable: documents */}
       {expanded && (
         <ListItemBody expanded={!!expanded}>
-          {expanded === 'docs' ? (
-            <div className="space-y-2">
-              <CostDocuments costItemId={item.id} groupId={groupId} onCountChange={() => setDocsBump((b) => b + 1)} />
-              {/* FLUX-105: documents linked from the central store (coexists with legacy above) */}
-              {docsLinked && (
-                <LinkedDocuments entityType="cost_item" entityId={item.id} onCountChange={() => setDocsBump((b) => b + 1)} />
-              )}
-            </div>
-          ) : (
-            <EntityComments table="cost_item_comments" fkColumn="cost_item_id" entityId={item.id} onChanged={commentCount.refresh} itemLabel="cost" />
-          )}
+          <div className="space-y-2">
+            <CostDocuments costItemId={item.id} groupId={groupId} onCountChange={() => setDocsBump((b) => b + 1)} />
+            {/* FLUX-105: documents linked from the central store (coexists with legacy above) */}
+            {docsLinked && (
+              <LinkedDocuments entityType="cost_item" entityId={item.id} onCountChange={() => setDocsBump((b) => b + 1)} />
+            )}
+          </div>
         </ListItemBody>
       )}
     </div>

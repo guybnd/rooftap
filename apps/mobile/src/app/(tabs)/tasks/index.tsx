@@ -822,7 +822,6 @@ export default function TasksSectionScreen() {
             onFieldChange={handleFieldChange}
             checklistsById={checklistsMap}
             checklistItemsByChecklistId={checklistItemsMap}
-            supabase={getCurrentSupabaseClient()}
             commentCount={taskCommentCounts.counts[task.id] ?? 0}
             onCommentsChanged={taskCommentCounts.refresh}
           />

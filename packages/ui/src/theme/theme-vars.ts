@@ -2,7 +2,7 @@
 // property record the Tailwind preset's `var(--color-x)` / `var(--radius-x)`
 // references resolve against (see ../../tailwind-preset.js). This is the
 // runtime half of the token bridge — the preset only ever declares names.
-import { deriveRadiusScale, isHueSetId, themeKit, type ThemeKit, isPopTheme, isSketchTheme, isStillTheme, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
+import { deriveRadiusScale, isHueSetId, themeKit, type ThemeKit, isPopTheme, isSketchTheme, isStillTheme, themeHasGraffiti, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
 import { isLightOklch, resolveBoxShadowOklch, resolveOklchToRgba, resolveOklchToRgbTriplet } from './resolve-color';
 
 export type ThemeVars = Record<
@@ -133,6 +133,8 @@ export interface ResolvedThemeMaterial {
    * per-page colours, sticker buttons, blob tiles and marker strokes.
    */
   pop: boolean;
+  /** Pop graffiti (HOUP-889): the theme draws the page's doodles on its ground (core themeHasGraffiti). */
+  graffiti: boolean;
   /** `rgb(r, g, b)` ink for sketch outlines and drops: the theme's border. */
   ink: string;
   /** Quiet control surface under sketch: the card by day, muted by night. */
@@ -177,6 +179,7 @@ export function themeMaterial(themeId: ThemeId): ResolvedThemeMaterial {
     still: isStillTheme(themeId),
     sketch: isSketchTheme(themeId) || isPopTheme(themeId),
     pop: isPopTheme(themeId),
+    graffiti: themeHasGraffiti(themeId),
     ink: textureColorOf(vars['--color-border']),
     sketchSurface: textureColorOf(isLightOklch(THEME_TOKENS[themeId].colors.background) ? vars['--color-card'] : vars['--color-muted']),
     sketchPrimary: textureColorOf(vars['--color-primary']),

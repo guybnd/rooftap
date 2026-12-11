@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DATE_CHIPS,
+  calendarCanStep,
+  calendarMonthAllowed,
+  calendarNavLabel,
+  calendarNextMode,
+  calendarStep,
+  calendarTitle,
+  calendarYears,
+  yearPageStart,
   PICKER_DRUM,
+  calendarDayAllowed,
+  calendarMonth,
+  dateChipValue,
+  pickerDayLabel,
+  shiftCalendarMonth,
   TIME_DRUM_MINUTES,
   drumFlingTarget,
   isStaleTimeEcho,
@@ -82,6 +96,41 @@ describe('pickerLook', () => {
   });
 });
 
+
+describe('date calendar', () => {
+  it('lays December 2026 out Monday first, with blanks before the 1st', () => {
+    const cells = calendarMonth(2026, 11);
+    expect(cells.slice(0, 2)).toEqual([null, '2026-12-01']); // 1 Dec 2026 is a Tuesday
+    expect(cells.at(-1)).toBe('2026-12-31');
+    expect(cells).toHaveLength(32);
+  });
+  it('shifts months across years', () => {
+    expect(shiftCalendarMonth({ year: 2026, month: 11 }, 1)).toEqual({ year: 2027, month: 0 });
+    expect(shiftCalendarMonth({ year: 2027, month: 0 }, -1)).toEqual({ year: 2026, month: 11 });
+  });
+  it('has Guy\'s chips: Today, Tomorrow, Next week, Next month', () => {
+    expect(DATE_CHIPS.map((c) => c.label)).toEqual(['Today', 'Tomorrow', 'Next week', 'Next month']);
+    expect(dateChipValue('today', '2026-12-08')).toBe('2026-12-08');
+    expect(dateChipValue('tomorrow', '2026-12-31')).toBe('2027-01-01');
+    expect(dateChipValue('week', '2026-12-08')).toBe('2026-12-15');
+    expect(dateChipValue('month', '2026-12-08')).toBe('2027-01-08');
+    expect(dateChipValue('month', '2027-01-31')).toBe('2027-02-28');
+  });
+  it('says the day in words like the mock', () => {
+    expect(pickerDayLabel('2026-12-08', '2026-12-08')).toBe('Today');
+    expect(pickerDayLabel('2026-12-09', '2026-12-08')).toBe('Tomorrow, Wed 9 Dec');
+    expect(pickerDayLabel('2026-12-11', '2026-12-08')).toBe('In 3 days, Fri 11 Dec');
+    expect(pickerDayLabel('2026-12-24', '2026-12-08')).toBe('Thu 24 Dec');
+    expect(pickerDayLabel('2027-01-04', '2026-12-08')).toBe('Mon 4 Jan 2027');
+    expect(pickerDayLabel('', '2026-12-08')).toBe('');
+  });
+  it('keeps days inside min and max', () => {
+    expect(calendarDayAllowed('2026-12-07', '2026-12-08')).toBe(false);
+    expect(calendarDayAllowed('2026-12-08', '2026-12-08')).toBe(true);
+    expect(calendarDayAllowed('2027-01-01', null, '2026-12-31')).toBe(false);
+  });
+});
+
 // The phone drum calls these on the UI thread (pan, tap, roll). Without the
 // directive Android throws "Tried to synchronously call a Remote Function".
 describe('drum maths runs as worklets', () => {
@@ -91,6 +140,40 @@ describe('drum maths runs as worklets', () => {
     ['drumFlingTarget', drumFlingTarget],
   ])('%s carries the worklet directive', (_name, fn) => {
     expect(fn.toString()).toMatch(/['"]worklet['"]/);
+  });
+});
+
+describe('far dates', () => {
+  it('pages years in twelves', () => {
+    expect(yearPageStart(1985)).toBe(1980);
+    expect(calendarTitle({ year: 1985, month: 3 }, 'years')).toBe('1980 to 1991');
+    expect(calendarStep({ year: 1985, month: 3 }, 'years', -1)).toEqual({ year: 1973, month: 3 });
+  });
+  it('keeps arrows inside min and max', () => {
+    const v = { year: 2026, month: 11 };
+    expect(calendarCanStep(v, 'days', -1, '2026-12-08')).toBe(false);
+    expect(calendarCanStep(v, 'days', 1, '2026-12-08')).toBe(true);
+    expect(calendarStep({ year: 1921, month: 5 }, 'years', -1, '1920-01-01')).toEqual({ year: 1920, month: 0 });
+    expect(calendarCanStep({ year: 1920, month: 0 }, 'months', -1, '1920-01-01')).toBe(false);
+  });
+  it('marks years and months outside the limits', () => {
+    expect(calendarYears({ year: 2026, month: 0 }, '2026-12-08').filter((y) => y.allowed).map((y) => y.year)).toEqual([2026, 2027]);
+    expect(calendarMonthAllowed(2026, 10, '2026-12-08')).toBe(false);
+    expect(calendarMonthAllowed(2026, 11, '2026-12-08')).toBe(true);
+  });
+  it('names the arrows for the mode', () => {
+    expect(calendarNavLabel('days', -1)).toBe('Previous month');
+    expect(calendarNavLabel('months', 1)).toBe('Next year');
+    expect(calendarNextMode('years')).toBe('days');
+  });
+});
+
+describe('arrows never move the wrong way', () => {
+  it('Previous is off when the view sits before min', () => {
+    expect(calendarCanStep({ year: 2026, month: 2 }, 'days', -1, '2026-12-08')).toBe(false);
+  });
+  it('Previous twelve years is off on the page that holds min', () => {
+    expect(calendarCanStep({ year: 1921, month: 0 }, 'years', -1, '1920-01-01')).toBe(false);
   });
 });
 

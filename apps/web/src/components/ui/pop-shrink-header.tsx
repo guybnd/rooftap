@@ -27,6 +27,7 @@ import {
   popHeaderBarBottom,
   popHeaderCorrection,
   popHeaderLabelBeside,
+  popBandLabelWiden,
   popHeaderLabelWiden,
   popSkyChartWidth,
   POP_SKY_CHART,
@@ -203,6 +204,7 @@ export function PopShrinkHeader({
     const statusBottom = sc.scrollTop === 0 || !geo.current.measured ? -(hr.top - cr.top + sc.scrollTop) : geo.current.statusBottom;
     let numWidth = 0;
     let numPx = 0;
+    let labelWidth = 0;
     for (const e of parts.current) {
       const r = e.el.getBoundingClientRect();
       e.place = { x: r.left - hr.left, y: r.top - hr.top, width: r.width, height: r.height };
@@ -211,12 +213,13 @@ export function PopShrinkHeader({
         numWidth = r.width;
         numPx = e.fontPx ?? 0;
       }
+      if (e.part === "label") labelWidth = r.width;
     }
     geo.current = { height: h.offsetHeight, statusBottom, measured: true, numWidth, hostWidth: hr.width };
     setSkyChartWidth(
       graphite
         ? popSkyChartWidth(hr.width, graphiteHeaderLabelWiden(numWidth, numPx), GRAPHITE_SKY_CHART)
-        : popSkyChartWidth(hr.width, popHeaderLabelWiden(numWidth, numPx)),
+        : popSkyChartWidth(hr.width, popHeaderLabelWiden(numWidth, numPx) + (band ? popBandLabelWiden(labelWidth) : 0)),
     );
     h.style.top = `${-statusBottom}px`;
     if (ground.current) ground.current.style.top = `${statusBottom}px`;
@@ -225,7 +228,7 @@ export function PopShrinkHeader({
       top.current.style.height = `${barBottomOf(statusBottom) - statusBottom}px`;
     }
     apply();
-  }, [apply, graphite, barBottomOf]);
+  }, [apply, graphite, barBottomOf, band]);
 
   const register = useCallback(
     (entry: PartEntry) => {

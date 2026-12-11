@@ -686,6 +686,8 @@ export const POP_LIFT = {
     done: { day: '#c4f030', night: '#f7ed6c', nightDrop: '#ff7fc0' },
     tomorrow: { day: '#bcdcff', night: '#45dcfc', nightDrop: '#ff7fc0' },
     mine: { day: '#ffe566', night: '#c09aff', nightDrop: '#35f3b5' },
+    /** HOUP-892: the lift's Comment move takes Mine's sticker colours. */
+    comment: { day: '#ffe566', night: '#c09aff', nightDrop: '#35f3b5' },
     more: { day: '#ffffff', night: '#ff7fc0', nightDrop: '#45dcfc' },
   },
   /** Reach of a move for the finger that slides onto it. */

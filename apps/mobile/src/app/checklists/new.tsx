@@ -14,7 +14,7 @@ import {
   Text,
   Button,
   Card,
-  DateScrollField,
+  DatePicker,
   Input,
   LeadingTile,
   ScreenBackground,
@@ -219,7 +219,7 @@ export default function NewChecklistScreen() {
               </View>
               {dated && (
                 <View className="rounded-2xl bg-muted/40 py-2">
-                  <DateScrollField value={date} onChange={setDate} emptyLabel="No date. Spin to pick one" />
+                  <DatePicker value={date} onChange={setDate} emptyLabel="No date" />
                 </View>
               )}
             </View>

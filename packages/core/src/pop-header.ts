@@ -15,6 +15,7 @@
 // Worklet helpers come before anything that calls them.
 
 import { POP_SKY_CHART } from './pop-sky-chart';
+import { POP_SKY_BAND } from './pop-theme';
 
 /** Smoothstep, as the mock's `sstep`. */
 export function popSstep(a: number, b: number, x: number): number {
@@ -80,10 +81,10 @@ export interface PopHeaderMove {
 export const POP_HEADER_BAND = {
   /**
    * The weather's scale at the end of the fold: its temperature lands at the bare one's size (POP_SKY_CHART.tempPx
-   * over the band's POP_SKY_BAND.tempPx, 24), so the two cross-fade with no jump. The mock drew 0.85 and a bare
+   * over the band's POP_SKY_BAND.tempPx), so the two cross-fade with no jump. The mock drew 0.85 and a bare
    * face of its own; the bar keeps today's bare face (F1: "the folded bar is the same as today's").
    */
-  skyScale: POP_SKY_CHART.tempPx / 24,
+  skyScale: POP_SKY_CHART.tempPx / POP_SKY_BAND.tempPx,
   /** The condition and the tips fade over this part of the fold. */
   textOut: { from: 0, to: 0.25 },
   /** The band closes to a pill around the weather this far out from it (px), and fades over `out`. */
@@ -95,6 +96,11 @@ export const POP_HEADER_BAND = {
    * band is still half there: at night the dark ink turns to the bar's light text before the band's colour has gone.
    */
   swap: { from: 0.6, to: 0.62 },
+  /**
+   * The F1 mock's label was "to do / today" on two lines (74 px wide at 24 px). Round 4 (HOUP-883) sets it on one
+   * line with the date under it, so the folded label is wider: the bar's chart gives up that room (popBandLabelWiden).
+   */
+  mockLabelWidth: 74,
 } as const;
 
 /** How far the band's weather has handed over to the bar's bare one (0 band face, 1 bare) at fold `p`. */
@@ -258,6 +264,12 @@ export const POP_STRIP_NUM_PX = 64;
 export function popHeaderLabelBeside(numX: number, labelX: number): number {
   'worklet';
   return numX - labelX;
+}
+
+/** How much narrower the folded bar's chart gets for a band header label wider than the F1 mock's (HOUP-883). */
+export function popBandLabelWiden(labelWidth: number): number {
+  'worklet';
+  return Math.max(0, (labelWidth - POP_HEADER_BAND.mockLabelWidth) * POP_HEADER.label.scale);
 }
 
 /** Where the bar ends in the app, in the header's px, from the status bar's foot (`statusBottom`). */

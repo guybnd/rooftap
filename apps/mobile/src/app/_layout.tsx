@@ -50,6 +50,7 @@ import { ShareIntentHandler } from '@/components/share-intent-handler';
 import { WhatsNewSheet } from '@/components/whats-new/whats-new-sheet';
 import { NotificationAsk } from '@/components/notification-ask';
 import { DataCacheProvider } from '@/lib/data-cache';
+import { CommentsSheetHost } from '@/components/comments/comments-sheet-host';
 import { PRE_AUTH_ROUTES } from '@/lib/pre-auth-routes';
 import { AppThemeProvider } from '@/lib/theme-context';
 import { useAuthAutoRefresh } from '@/lib/use-auth-auto-refresh';
@@ -220,6 +221,8 @@ function AppShell() {
                 <PopGrowNoteReset />
                 <RouteCookHeads />
                 <CaptureSheet />
+                {/* One comments sheet over any list (row comments, peek A). */}
+                <CommentsSheetHost />
                 {/* The pop-up chat that grows out of the + (features/assistant/chat-popup.tsx). */}
                 <AssistantChatPopup />
                 {/* First-run module picker for a new household's owner

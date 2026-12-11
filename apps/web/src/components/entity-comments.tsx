@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Send, Trash2, Loader2 } from "lucide-react";
 import {
+  COMMENT_LOOK,
   MENTION_LOOK,
+  isNewComment,
   NO_ONE_TO_TAG,
   mentionSegments,
   mentionedNames,
@@ -17,6 +19,7 @@ import {
 } from "@homeup/core";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
+import { stickerAttrs } from "@/components/ui/sticker";
 
 interface EntityCommentsProps {
   /** Comments table, e.g. "setup_item_comments" or "household_task_comments" */
@@ -32,6 +35,18 @@ interface EntityCommentsProps {
   itemLabel?: string;
   /** A comment a push opened: it glows for a moment. */
   highlightId?: string | null;
+  /**
+   * HOUP-892/893: when I last read this item's comments. Comments by others
+   * after it are marked New; null marks them all; undefined marks none.
+   */
+  newSince?: string | null;
+  /**
+   * HOUP-892: the comments sheet. The box stays at the foot while the
+   * comments scroll above it, and the @ list opens in place over the box.
+   */
+  pinBox?: boolean;
+  /** With pinBox: the scrolling list's element, for the sheet's drag-to-close. */
+  listRef?: (el: HTMLElement | null) => void;
 }
 
 // HOUP-123: load/add/delete state moved to @homeup/core's useEntityComments
@@ -46,6 +61,9 @@ export function EntityComments({
   privacy,
   itemLabel = "item",
   highlightId,
+  newSince,
+  pinBox = false,
+  listRef,
 }: EntityCommentsProps) {
   const { memberProfiles, currentUserId } = useDataCache();
   const supabase = createClient();
@@ -95,7 +113,9 @@ export function EntityComments({
       e.preventDefault();
       pick(draft.suggestions[Math.min(active, draft.suggestions.length - 1)]);
     } else if (e.key === "Escape") {
+      // Close the @ list only, not the sheet around the box.
       e.preventDefault();
+      e.stopPropagation();
       draft.dismiss();
     }
   };
@@ -113,17 +133,19 @@ export function EntityComments({
     return profile?.avatar ?? null;
   };
 
-  return (
-    <div className="space-y-3">
+  const form = (
+    <div className="relative">
       {draft.open && (
-        <MentionList
-          label={`Can see this ${itemLabel}`}
-          people={draft.suggestions}
-          active={Math.min(active, Math.max(0, draft.suggestions.length - 1))}
-          onPick={pick}
-        />
+        <div className={pinBox ? "mb-2" : "absolute inset-x-0 bottom-full z-10 mb-2"}>
+          <MentionList
+            label={`Can see this ${itemLabel}`}
+            people={draft.suggestions}
+            active={Math.min(active, Math.max(0, draft.suggestions.length - 1))}
+            onPick={pick}
+          />
+        </div>
       )}
-      <form onSubmit={handleSubmit} className="flex gap-2">
+      <form onSubmit={handleSubmit} className="flex items-center gap-2">
         <input
           ref={inputRef}
           type="text"
@@ -131,8 +153,10 @@ export function EntityComments({
           onChange={(e) => draft.setText(e.target.value, e.target.selectionEnd ?? e.target.value.length)}
           onSelect={(e) => draft.setCaret(e.currentTarget.selectionEnd ?? draft.text.length)}
           onKeyDown={onKeyDown}
-          placeholder="Add a comment... (Enter to send)"
-          className="flex-1 bg-muted border border-border rounded px-3 py-2 text-sm text-foreground placeholder-muted-foreground"
+          placeholder="Add a comment…"
+          aria-label="Add a comment"
+          className="min-w-0 flex-1 rounded-full border-2 border-foreground bg-card px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 text-foreground placeholder:text-muted-foreground"
+          style={{ height: COMMENT_LOOK.box }}
           disabled={submitting}
           role={canTag ? "combobox" : undefined}
           aria-expanded={canTag ? draft.open : undefined}
@@ -141,67 +165,90 @@ export function EntityComments({
         <button
           type="submit"
           disabled={submitting || !draft.text.trim()}
-          className="bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground px-3 py-2 rounded text-sm flex items-center gap-1.5 transition-colors"
+          aria-label="Post comment"
+          {...stickerAttrs(
+            { drop: "s" },
+            "inline-flex shrink-0 items-center justify-center rounded-full border-2 border-foreground",
+            { width: COMMENT_LOOK.box, height: COMMENT_LOOK.box, backgroundColor: COMMENT_LOOK.send }
+          )}
         >
-          <Send className="h-4 w-4" />
-          Post
+          <Send className="h-[18px] w-[18px]" strokeWidth={2.4} color={COMMENT_LOOK.sendInk} />
         </button>
       </form>
+    </div>
+  );
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
-
+  const list = (
+    <>
       {loading ? (
         <div className="flex items-center justify-center py-4">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : comments.length === 0 ? (
-        <p className="text-xs text-muted-foreground text-center py-2">
+        <p className="py-2 text-center text-xs text-muted-foreground">
           No comments yet. Be the first to add one.
         </p>
       ) : (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           {comments.map((comment) => {
             const avatar = getAvatar(comment.user_id);
             const name = getDisplayName(comment.user_id);
             const glow = glowing && comment.id === highlightId;
+            const isNew = isNewComment(comment, newSince, currentUserId);
             return (
               <div
                 key={comment.id}
                 data-comment-id={comment.id}
-                className="rounded border border-border bg-muted/30 px-3 py-2 group hover:bg-muted/50 transition-[background-color,box-shadow] duration-700"
-                style={glow ? { backgroundColor: MENTION_LOOK.glow, boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}` } : undefined}
+                data-new={isNew || undefined}
+                className="group px-3 py-2.5 transition-[background-color,box-shadow] duration-700"
+                style={{
+                  borderRadius: COMMENT_LOOK.cardRadius,
+                  border: isNew ? "2px solid var(--foreground)" : "1.5px solid var(--border)",
+                  backgroundColor: isNew
+                    ? `color-mix(in srgb, ${COMMENT_LOOK.pink} ${COMMENT_LOOK.newFillPct}%, var(--card))`
+                    : "var(--card)",
+                  ...(glow ? { backgroundColor: MENTION_LOOK.glow, boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}` } : null),
+                }}
               >
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2">
-                    {avatar ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={avatar}
-                        alt=""
-                        className="h-5 w-5 rounded-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <span className="h-5 w-5 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold text-muted-foreground uppercase">
-                        {name.charAt(0)}
-                      </span>
-                    )}
-                    <span className="text-xs font-medium text-foreground">{name}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{timeAgo(comment.created_at)}</span>
-                    {comment.user_id === currentUserId && (
-                      <button
-                        onClick={() => void removeComment(comment.id)}
-                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive p-0.5"
-                        aria-label="Delete comment"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
+                <div className="mb-1.5 flex items-center gap-2">
+                  {avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatar}
+                      alt=""
+                      className="shrink-0 rounded-full border-[1.5px] border-foreground object-cover"
+                      style={{ width: COMMENT_LOOK.avatar, height: COMMENT_LOOK.avatar }}
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <span
+                      className="flex shrink-0 items-center justify-center rounded-full border-[1.5px] border-foreground bg-muted text-[10px] font-extrabold uppercase text-foreground"
+                      style={{ width: COMMENT_LOOK.avatar, height: COMMENT_LOOK.avatar }}
+                    >
+                      {name.charAt(0)}
+                    </span>
+                  )}
+                  <span className="text-[13px] font-bold text-foreground">{name}</span>
+                  {isNew && (
+                    <span
+                      className="rounded-full border-[1.5px] border-foreground px-1.5 text-[10px] font-extrabold"
+                      style={{ backgroundColor: COMMENT_LOOK.pink, color: COMMENT_LOOK.sendInk }}
+                    >
+                      New
+                    </span>
+                  )}
+                  <span className="ml-auto text-xs text-muted-foreground">{timeAgo(comment.created_at)}</span>
+                  {comment.user_id === currentUserId && (
+                    <button
+                      onClick={() => void removeComment(comment.id)}
+                      className="p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
+                      aria-label="Delete comment"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
                 </div>
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap pl-7">
+                <p className="whitespace-pre-wrap pl-7 text-sm text-foreground">
                   {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((s, i) =>
                     s.mention ? (
                       <span
@@ -221,6 +268,25 @@ export function EntityComments({
           })}
         </div>
       )}
+
+      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+    </>
+  );
+
+  if (pinBox) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+          {list}
+        </div>
+        <div className="mt-3.5 shrink-0">{form}</div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      {list}
+      <div className="mt-3.5">{form}</div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ import { X } from 'lucide-react-native';
 import {
   Text,
   Button,
-  DateScrollField,
+  DatePicker,
   DetailsDisclosure,
   FieldRow,
   FormSection,
@@ -185,7 +185,7 @@ export function DocumentEditSheet({ open, onClose, doc, docLinks, costItems, gro
             </View>
           }
         >
-          <DateScrollField value={expiry} onChange={setExpiry} />
+          <DatePicker value={expiry} onChange={setExpiry} />
         </FieldRow>
       </FormSection>
 

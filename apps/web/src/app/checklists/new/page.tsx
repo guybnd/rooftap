@@ -32,7 +32,7 @@ import {
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { Switch } from '@/components/ui/switch';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { DateScrollField } from '@/components/date-scroll-field';
+import { DatePicker } from '@/components/date-picker';
 import { checklistTypeIcon } from '../checklist-ui';
 
 // useSearchParams needs a Suspense boundary for the static build.
@@ -205,7 +205,7 @@ function NewChecklist() {
           </div>
           {dated && (
             <div className="rounded-2xl bg-muted/40 py-2">
-              <DateScrollField value={date} onChange={setDate} emptyLabel="No date. Spin to pick one" />
+              <DatePicker value={date} onChange={setDate} emptyLabel="No date" />
             </div>
           )}
         </div>

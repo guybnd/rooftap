@@ -1,7 +1,7 @@
 // HOUP-78: native port of apps/web/src/app/apartment/[id]/page.tsx — the
 // apartment detail screen, the largest single route in the Apartments port.
 // Full View/Checklist toggle, inline-editable fields (EditableText for text/
-// numeric, a plain toggle for the boolean `parking` field, DateScrollField
+// numeric, a plain toggle for the boolean `parking` field, DatePicker
 // for `move_in_date` per this ticket's spec), "Use as home profile", agent
 // linking, embedded photos/appointment/comments/checklist-scoring/
 // preliminary-score, and a nearby-POI map slot all mirror the web original's
@@ -61,7 +61,7 @@ import {
   User,
   Wallet,
 } from 'lucide-react-native';
-import { Text, Button, Card, DateScrollField, EditableText, ScreenBackground, SegmentedControl, toast } from '@homeup/ui';
+import { Text, Button, Card, DatePicker, EditableText, ScreenBackground, SegmentedControl, toast } from '@homeup/ui';
 import {
   agents$,
   apartmentAgents$,
@@ -378,7 +378,7 @@ export default function ApartmentDetailScreen() {
 
         {editingMoveIn && (
           <View className="w-64 rounded-2xl bg-muted/40 py-2">
-            <DateScrollField
+            <DatePicker
               value={apartment.move_in_date ?? ''}
               onChange={(v) => saveField('move_in_date', v || null)}
             />

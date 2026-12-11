@@ -1,6 +1,6 @@
 'use client';
 
-import { DateScrollField } from "@/components/date-scroll-field";
+import { DatePicker } from "@/components/date-picker";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GroceryItem, GroceryAisle, GroceryCustomAisle } from '@homeup/core';
 import { AISLE_META, AISLE_ORDER, getAisleMeta, currencySymbol } from '@homeup/core';
@@ -314,10 +314,10 @@ export function GroceryItemModal({
 
         <FieldRow label="Actual expiry">
           {/* Audit pick offsys A: the app's own date spinner, never the browser's mm/dd/yyyy field. */}
-          <DateScrollField
+          <DatePicker
             value={form.expiry_date}
             onChange={(v) => setForm({ ...form, expiry_date: v })}
-            emptyLabel="No expiry set. Spin to set one"
+            emptyLabel="No expiry set"
           />
         </FieldRow>
 

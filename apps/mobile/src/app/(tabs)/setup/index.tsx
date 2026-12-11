@@ -352,8 +352,6 @@ export default function SetupSectionScreen() {
                 docLink={docsOn ? docLinksByItem[row.item.id] : undefined}
                 onCommentsChanged={refreshComments}
                 supabase={supabase}
-                currentUserId={currentUserId}
-                memberProfiles={memberProfiles}
               />
             </FocusTarget>
           </ListSlice>
@@ -536,8 +534,6 @@ export default function SetupSectionScreen() {
                             commentCount={commentSummaries[item.id]?.count ?? 0}
                             docLink={docsOn ? docLinksByItem[item.id] : undefined}
                             supabase={supabase}
-                            currentUserId={currentUserId}
-                            memberProfiles={memberProfiles}
                           />
                         )}
                       />

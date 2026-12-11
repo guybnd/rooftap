@@ -1,7 +1,7 @@
 // HOUP-434: add or edit a Shopper item (Hearth E1-E4, the pull-up editor).
 // What it is, the words to search for, a target price that raises the
 // alert, the budget, and when it's needed by. Prices are found by the server
-// after save. The web form's `<input type="date">` is DateScrollField here,
+// after save. The web form's `<input type="date">` is DatePicker here,
 // since this sheet is itself a BottomSheet and can't nest another.
 // Web twin: apps/web/src/app/shopper/want-form-sheet.tsx.
 import * as React from 'react';
@@ -14,7 +14,7 @@ import {
   FieldRow,
   Input,
   SegmentedControl,
-  DateScrollField,
+  DatePicker,
   Text,
 } from '@homeup/ui';
 import {
@@ -148,7 +148,7 @@ export function WantFormSheet({
           label="Need it by"
           action={needBy !== '' && <Button size="xs" variant="ghost" onPress={() => setNeedBy('')}>Clear</Button>}
         >
-          <DateScrollField value={needBy} onChange={setNeedBy} emptyLabel="Any time" />
+          <DatePicker value={needBy} onChange={setNeedBy} emptyLabel="Any time" />
         </FieldRow>
         <FieldRow label="Status">
           <SegmentedControl

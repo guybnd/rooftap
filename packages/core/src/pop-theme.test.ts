@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { oklch } from 'culori';
 import { SECTION_HUE_IDS } from './section-hues';
-import { POP_INK, POP_PAGES, VAPOR, isSkyDark, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popSkyFill, popSkyName, popTile, popTints, popTipSky, taskDueTone, vaporName } from './pop-theme';
+import { POP_INK, POP_PAGES, VAPOR, isSkyDark, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popSkyFill, popSkyName, popSkyWash, popTile, popTints, popTipSky, taskDueTone, vaporName } from './pop-theme';
 
 const HEX = /^#[0-9A-F]{6}$/;
 const lightness = (hex: string) => oklch(hex)?.l ?? 0;
@@ -106,5 +106,15 @@ describe('taskDueTone', () => {
     expect(taskDueTone('2026-12-07', '2026-12-07')).toBe('today');
     expect(taskDueTone('2026-12-08', '2026-12-07')).toBeNull();
     expect(taskDueTone(null, '2026-12-07')).toBeNull();
+  });
+});
+
+describe('popSkyWash (round 4 "Soft" band, HOUP-883)', () => {
+  it('washes the sky colour toward white by day, as the mock (#B8DCFF to about #E3F0FF)', () => {
+    expect(popSkyWash('cloud')).toBe('#E3F1FF');
+    expect(popSkyWash('sun')).toBe('#FFF5C2');
+  });
+  it('is the night sky colour at a low opacity at night', () => {
+    expect(popSkyWash('cloud', true)).toMatch(/^#[0-9A-F]{6}33$/);
   });
 });

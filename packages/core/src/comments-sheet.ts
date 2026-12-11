@@ -1,0 +1,109 @@
+// HOUP-892 (row comments, peek A): one comments sheet over any list. A row on
+// Home, To-dos, Costs or Setup calls openCommentsSheet() and the one sheet each
+// app mounts (web CommentsSheetHost, phone CommentsSheetHost) shows the item's
+// name, its comments and the comment box. A plain pub-sub singleton like
+// dialog-store.ts, so a row or a menu item can open it with no hook plumbing.
+import type { CommentItemPrivacy } from './comment-mentions';
+
+/** The kinds of item that hold comments today, with their tables. */
+export const COMMENT_KINDS = {
+  task: { table: 'household_task_comments', fkColumn: 'household_task_id', noun: 'to-do', caption: 'To-do' },
+  cost: { table: 'cost_item_comments', fkColumn: 'cost_item_id', noun: 'cost', caption: 'Cost' },
+  setup: { table: 'setup_item_comments', fkColumn: 'setup_item_id', noun: 'item', caption: 'Setup' },
+} as const;
+export type CommentKind = keyof typeof COMMENT_KINDS;
+
+export interface CommentsSheetTarget {
+  kind: CommentKind;
+  entityId: string;
+  /** The item's name, the sheet's title. */
+  title: string;
+  /** Who can see the item, so @ offers only them. */
+  privacy?: CommentItemPrivacy;
+  /** A comment a push opened: it glows once the sheet shows it. */
+  highlightId?: string | null;
+  /** Runs after a comment is added or removed, so the row's count refreshes. */
+  onChanged?: () => void;
+}
+
+/** The sheet's small line over the title: "To-do · Comments". */
+export function commentsSheetCaption(kind: CommentKind): string {
+  return `${COMMENT_KINDS[kind].caption} · Comments`;
+}
+
+/** The table, key column and noun for a target, as EntityComments takes them. */
+export function commentsSheetSource(target: Pick<CommentsSheetTarget, 'kind' | 'entityId'>) {
+  const k = COMMENT_KINDS[target.kind];
+  return { table: k.table, fkColumn: k.fkColumn, entityId: target.entityId, itemLabel: k.noun };
+}
+
+let current: CommentsSheetTarget | null = null;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  listeners.forEach((listener) => listener());
+}
+
+export function openCommentsSheet(target: CommentsSheetTarget): void {
+  current = target;
+  emit();
+}
+
+const openedForPush = new Set<string>();
+
+/**
+ * A tag push's deep link opens the sheet on its comment once. The row that
+ * reads the link can mount again (a list scrolls back, a ticked to-do moves
+ * group) while the link is still in the address; the sheet must not come
+ * back after it was closed.
+ */
+export function openCommentsSheetForPush(target: CommentsSheetTarget & { highlightId: string }): void {
+  if (openedForPush.has(target.highlightId)) return;
+  openedForPush.add(target.highlightId);
+  openCommentsSheet(target);
+}
+
+export function closeCommentsSheet(): void {
+  if (!current) return;
+  current = null;
+  emit();
+}
+
+export function getCommentsSheet(): CommentsSheetTarget | null {
+  return current;
+}
+
+export function subscribeCommentsSheet(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * The mock's comment look (pick page peek A), shared by the web and phone
+ * comment lists: new comments get a pink fill, an ink border and a "New" pill;
+ * the box is a pill with a round yellow send button.
+ */
+export const COMMENT_LOOK = {
+  pink: '#FF7AB8',
+  /** A new comment's fill: the pink at 18% over the card. */
+  newFillPct: 18,
+  newFill: 'rgba(255, 122, 184, 0.18)',
+  send: '#FFE566',
+  sendInk: '#161616',
+  cardRadius: 14,
+  avatar: 20,
+  box: 44,
+} as const;
+
+/** A comment is new for me when someone else wrote it after I last read the item. */
+export function isNewComment(
+  comment: { user_id: string; created_at: string },
+  newSince: string | null | undefined,
+  me: string | null | undefined
+): boolean {
+  if (newSince === undefined || comment.user_id === me) return false;
+  if (newSince === null) return true;
+  return Date.parse(comment.created_at) > Date.parse(newSince);
+}

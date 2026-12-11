@@ -10,10 +10,10 @@
 // colour, signed off with the day ribbon design.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
+import { ChevronDown, CloudOff, MapPin, Settings } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { POP_FACE, PopMarker, PopOnBlock, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
-import { POP_HEADER_BAND, POP_SKY_BAND, VAPOR, isSkyDark, popSkyFill, popSkyName, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
+import { POP_FACE, PopMarker, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
+import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, VAPOR, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, displayLocale, type RibbonHour, type WeatherData } from '@homeup/core';
 import type { LucideIcon } from 'lucide-react-native';
 import { iconAndLabelForCode } from './weather-icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
@@ -115,10 +115,11 @@ export function SkyBlock({
 }
 
 /**
- * Pop Home header (Guy's pick B with fold F1, Dec 11, HOUP-842): the weather and the tips in one band in the
- * colour of the sky, under the date. As the header folds, the weather travels to the bar's right end and becomes
- * its bare temperature with the next hours' chart (PopSkyFold), the band closes around it and fades, and the
- * condition and tips fade first. Tapping the band opens the hourly ribbon. Web twin: apps/web/src/app/home/sky.tsx.
+ * Pop Home header (Guy's pick B with fold F1, Dec 11, HOUP-842; round 4 top A + "Soft", HOUP-883): the weather and
+ * the tips in one row on a pale wash of the sky colour, at the top of the header, with the settings button beside
+ * it. As the header folds, the weather travels to the bar's right end and becomes its bare temperature with the next
+ * hours' chart (PopSkyFold), the band closes around it and fades, and the condition, the tips and the button fade
+ * first. Tapping the band opens the hourly ribbon. Web twin: apps/web/src/app/home/sky.tsx.
  */
 export function PopSkyBand({
   weather,
@@ -128,8 +129,9 @@ export function PopSkyBand({
   onToggle,
   canExpand,
   now,
+  onSettings,
 }: {
-  /** Left out when the Weather tile is off but a tip is on: the band then holds the tips alone and fades with the date. */
+  /** Left out when the Weather tile is off but a tip is on: the band then holds the tips alone and fades as the header folds. */
   weather?: WeatherData;
   headline?: string;
   tips: { key: string; Icon: LucideIcon; tag: string }[];
@@ -137,29 +139,40 @@ export function PopSkyBand({
   onToggle: () => void;
   canExpand: boolean;
   now: Date;
+  /** The settings button beside the band (Customize summary). */
+  onSettings?: () => void;
 }) {
   const page = usePopPage();
-  const ink = usePopInk();
   const B = POP_SKY_BAND;
+  const G = B.gear;
+  // Soft (round 4): no outline and no drop; at night the wash is dark, so the words take the ground's text colour.
+  const ink = page.night ? VAPOR.text : POP_INK;
   const sky = weather ? iconAndLabelForCode(weather.weatherCode) : null;
   const temp = weather ? Math.round(weather.tempC) : 0;
-  const { fill, shadow } = popSkyFill(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', page.night);
+  const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', page.night);
   const press = canExpand && !!weather;
-  const box = stickerStyle({ fill, ink, dropColor: shadow, drop: press ? 'm' : 'none', shape: B.radius }, page.night);
+  const box = { backgroundColor: fill, borderRadius: B.radius } as const;
   const words = [weather && sky ? `${temp} degrees, ${sky.label}. ${headline ?? ''}` : '', tips.map((t) => t.tag).join(', ')].filter(Boolean).join('. ');
   const Icon = sky?.Icon;
+  // Neither weather nor a tip: the button keeps its place at the row's end.
+  const bare = !weather && tips.length === 0;
+  const [pressed, setPressed] = React.useState(false);
   return (
-    <View style={{ paddingHorizontal: B.pad.x, paddingVertical: B.pad.y }}>
+    <View className="flex-row items-stretch" style={{ gap: G.gap }}>
+    {bare ? <View className="flex-1" /> : (
+    <View className="min-w-0 flex-1 justify-center" style={{ paddingHorizontal: B.pad.x, paddingVertical: B.pad.y }}>
       <PopShrinkBandChrome>
         {press ? (
-          // The band sinks onto its drop while pressed (Hearth 8.2).
-          <PopPressable
+          <Pressable
             onPress={onToggle}
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
             accessibilityLabel={words}
             accessibilityHint={open ? 'Hides the hourly forecast' : 'Shows the hourly forecast'}
-            style={[box, BAND_FILL]}
+            onPressIn={() => setPressed(true)}
+            onPressOut={() => setPressed(false)}
+            // A plain style array: a style function on Pressable is dropped here, which left the band with no fill.
+            style={[box, BAND_FILL, pressed && BAND_PRESSED]}
           />
         ) : (
           <View style={[box, BAND_FILL]} accessible accessibilityLabel={words} />
@@ -170,23 +183,21 @@ export function PopSkyBand({
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
-        className="flex-row flex-wrap items-center"
-        style={{ columnGap: B.gap, rowGap: 6 }}
+        className="flex-row items-center"
+        style={{ columnGap: B.gap }}
       >
         {weather && Icon && (
           <PopShrinkPart part="bandSky">
             {/* Folded, the bare temperature sits on the bar's ground, not on the band: at night it takes the ground's text colour. */}
-            <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={page.night ? VAPOR.text : ink} faceStyle={POP_FACE} endScale={POP_HEADER_BAND.skyScale}>
-              <PopOnBlock on>
-                <View className="flex-row items-center" style={{ gap: B.tempGap }}>
-                  <Icon size={B.iconPx} color={ink} />
-                  <Text style={[POP_FACE, { fontSize: B.tempPx, lineHeight: B.tempPx, color: ink, fontVariant: ['tabular-nums'] }]}>{temp}°</Text>
-                </View>
-              </PopOnBlock>
+            <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={ink} faceStyle={POP_FACE} endScale={POP_HEADER_BAND.skyScale}>
+              <View className="flex-row items-center" style={{ gap: B.tempGap }}>
+                <Icon size={B.iconPx} color={ink} />
+                <Text style={[POP_FACE, { fontSize: B.tempPx, lineHeight: B.tempPx, color: ink, fontVariant: ['tabular-nums'] }]}>{temp}°</Text>
+              </View>
             </PopSkyFold>
           </PopShrinkPart>
         )}
-        <PopShrinkPart part="bandText" className="min-w-0 shrink flex-row flex-wrap items-center" style={{ columnGap: B.gap, rowGap: 6 }}>
+        <PopShrinkPart part="bandText" className="min-w-0 shrink flex-row items-center overflow-hidden" style={{ columnGap: B.gap }}>
           {weather && !!headline && (
             <Text numberOfLines={1} className="shrink font-semibold" style={{ fontSize: B.conditionPx, color: ink }}>
               {headline}
@@ -195,12 +206,7 @@ export function PopSkyBand({
           {weather && tips.length > 0 && <View style={{ width: B.divider.width, alignSelf: 'stretch', backgroundColor: ink, opacity: B.divider.opacity }} />}
           {tips.map((tip) => (
             <View key={tip.key} className="min-w-0 shrink flex-row items-center" style={{ gap: B.tipGap }}>
-              <View
-                className="items-center justify-center"
-                style={{ width: B.tile.px, height: B.tile.px, borderWidth: B.tile.border, borderColor: ink, borderRadius: B.tile.radius, backgroundColor: '#fff' }}
-              >
-                <tip.Icon size={B.tile.iconPx} color={ink} />
-              </View>
+              <tip.Icon size={B.tipIconPx} color={ink} strokeWidth={2.3} />
               <Text numberOfLines={1} className="shrink font-semibold" style={{ fontSize: B.tipPx, color: ink }}>
                 {tip.tag}
               </Text>
@@ -209,10 +215,45 @@ export function PopSkyBand({
         </PopShrinkPart>
       </View>
     </View>
+    )}
+    {onSettings && (
+      <PopShrinkPart part="fade" className="shrink-0">
+        {/* A small white sticker; it sinks onto its drop while pressed (Hearth 8.2). */}
+        <PopPressable
+          onPress={onSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Customize summary"
+          hitSlop={4}
+          className="items-center justify-center"
+          // At night it is a quiet panel square, so the dark page keeps one bright block (Vapor rule).
+          style={[
+            { width: G.px, height: G.px },
+            page.night
+              ? { backgroundColor: VAPOR.panel, borderRadius: G.radius }
+              : stickerStyle({ fill: '#fff', line: G.line, ink: POP_INK, dropColor: POP_INK, drop: G.drop, shape: G.radius }, false),
+          ]}
+        >
+          <Settings size={G.iconPx} color={page.night ? VAPOR.sub : POP_INK} />
+        </PopPressable>
+      </PopShrinkPart>
+    )}
+    </View>
+  );
+}
+
+/** The date under "to do today" in the Pop header (round 4 top A, HOUP-883): "Fri, Dec 11". Web twin: app/home/sky.tsx. */
+export function PopHeaderDate({ now }: { now: Date }) {
+  const page = usePopPage();
+  const B = POP_SKY_BAND;
+  return (
+    <Text className="font-semibold" style={{ fontSize: B.datePx, color: page.night ? VAPOR.text : B.dateInk, opacity: page.night ? 0.8 : 1 }}>
+      {now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })}
+    </Text>
   );
 }
 
 const BAND_FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+const BAND_PRESSED = { opacity: 0.8 } as const;
 
 // The ribbon is one small chart, as on web (Guy, 2026-10-22: the old rounded
 // bars read as blobs): rain chance as a soft area rising from the floor, the

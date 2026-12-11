@@ -275,7 +275,6 @@ export function useLiveRowRenderer(
             }}
             checklistsById={checklistsById}
             checklistItemsByChecklistId={checklistItemsByChecklistId}
-            supabase={supabase}
             commentCount={taskCommentCounts.counts[task.id] ?? 0}
             onCommentsChanged={taskCommentCounts.refresh}
           />
@@ -328,8 +327,6 @@ export function useLiveRowRenderer(
             commentCount={setupCommentCounts.counts[item.id] ?? 0}
             onCommentsChanged={setupCommentCounts.refresh}
             supabase={supabase}
-            currentUserId={currentUserId}
-            memberProfiles={memberProfiles}
           />
         );
       }

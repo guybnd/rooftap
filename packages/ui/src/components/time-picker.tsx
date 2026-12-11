@@ -131,7 +131,7 @@ export function TimePicker({ value, onChange, presets, className }: TimePickerPr
 }
 
 /** A quick chip: a Pop sticker that sinks on press; the picked one wears the band. */
-export function PickerChip({ label, on, look, onPress }: { label: string; on: boolean; look: PickerLook | null; onPress: () => void }) {
+export function PickerChip({ label, on, look, onPress, disabled, a11yLabel }: { label: string; on: boolean; look: PickerLook | null; onPress: () => void; disabled?: boolean; a11yLabel?: string }) {
   const C = PICKER_CHIP;
   const style = look
     ? {
@@ -144,8 +144,9 @@ export function PickerChip({ label, on, look, onPress }: { label: string; on: bo
   return (
     <PopPressable
       accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={label}
+      disabled={disabled}
+      accessibilityState={{ checked: on, disabled: !!disabled }}
+      accessibilityLabel={a11yLabel ?? label}
       immediate
       onPress={() => {
         tick();

@@ -34,6 +34,7 @@ import {
 } from '@homeup/core';
 import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { BackgroundTexture } from './background-texture';
+import { PageGraffiti } from './page-graffiti';
 import { KitGround } from './kit-ground';
 
 const SectionContext = React.createContext<string | null>(null);
@@ -194,6 +195,7 @@ export function TabGround({ sectionId, driftX = GLOW_DRIFT_REST, children }: Tab
       <KitGround />
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {material.sectionGlow && <GlowBlend section={glow} driftX={driftX} />}
+      <PageGraffiti sectionId={sectionId} />
       <GroundContext.Provider value={ground}>{children}</GroundContext.Provider>
       {popGround && <PopStatusScrim color={popGround.backgroundColor} />}
     </View>

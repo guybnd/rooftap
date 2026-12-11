@@ -2,7 +2,7 @@
 // old look broke the Pop and Vapor themes. A screen must not paint a raw grey
 // Tailwind fill (bg-gray-*, bg-slate-*, ...), which no theme recolours, and a
 // web form must not use the browser's own date or time field (mm/dd/yyyy);
-// use DateScrollField or ScrollField. The baselines list older files that
+// use DatePicker or TimePicker. The baselines list older files that
 // still do. They only shrink: fixing one means deleting its line.
 import fs from "node:fs";
 import path from "node:path";
@@ -59,7 +59,7 @@ describe("Pop off-system guard", () => {
     const bad = all
       .filter((f) => f.startsWith("apps/web/") && !f.endsWith("date-scroll-field.tsx"))
       .filter((f) => NATIVE_DATE.test(read(f)) && !NATIVE_DATE_BASELINE.has(f));
-    expect(bad, "use DateScrollField or ScrollField").toEqual([]);
+    expect(bad, "use DatePicker or TimePicker").toEqual([]);
   });
 
   it("baselines only list files that still need fixing", () => {
