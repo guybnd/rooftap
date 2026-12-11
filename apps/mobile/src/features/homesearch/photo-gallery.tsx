@@ -23,6 +23,7 @@
 // buttons at 36px, one grid ordered by room with the room as a caption on
 // the photo (no header per room), neutral main-photo mark, plain destructive
 // error text (never a filled block), and a neutral empty card.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import {
   ActivityIndicator,
@@ -140,7 +141,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
     const supabase = getCurrentSupabaseClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await authGateway.getUser(supabase);
     if (!user) {
       setUploading(false);
       return;

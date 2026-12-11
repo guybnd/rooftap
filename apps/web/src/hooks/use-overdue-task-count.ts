@@ -1,5 +1,6 @@
 'use client';
 
+import { authGateway } from "@homeup/core";
 // FLUX-60: Count of overdue household tasks for the current group, for the
 // section nav badge. The sidebar renders outside DataCacheProvider, so this hook
 // fetches independently. It stays fresh via three signals: Supabase realtime
@@ -50,7 +51,7 @@ export function useOverdueTaskCount(): number {
     const load = async () => {
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await authGateway.getUser(supabase);
       if (!user || cancelled) return;
 
       const { data: membership } = await supabase

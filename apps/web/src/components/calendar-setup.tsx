@@ -1,4 +1,5 @@
 "use client";
+import { authGateway } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -145,7 +146,7 @@ export function CalendarSetup() {
     // detect and abort a mismatch.
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await authGateway.getUser(supabase);
     if (!user) {
       setError("You must be signed in to connect Google Calendar.");
       return;
@@ -153,7 +154,7 @@ export function CalendarSetup() {
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `calendar_connect_uid=${user.id}; path=/; max-age=600; SameSite=Lax${secure}`;
 
-    await supabase.auth.signInWithOAuth({
+    await authGateway.signInWithOAuth(supabase, {
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/calendar-callback`,
@@ -243,7 +244,7 @@ export function CalendarSetup() {
       const supabase = createClient();
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await authGateway.getUser(supabase);
       if (!user) return;
       await supabase
         .from("user_settings")

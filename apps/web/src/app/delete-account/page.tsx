@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useEffect, useState } from "react";
 import { FirstRunHeader } from "@/components/first-run";
 import { AUTH_PRIMARY, AuthLink, AuthScreen } from "@/components/auth-screen";
@@ -14,8 +15,7 @@ export default function DeleteAccountPage() {
   const { busy, run } = useDeleteAccount();
 
   useEffect(() => {
-    createClient()
-      .auth.getSession()
+    authGateway.getSession(createClient())
       .then(({ data }) => setSignedIn(!!data.session))
       .catch(() => setSignedIn(false));
   }, []);

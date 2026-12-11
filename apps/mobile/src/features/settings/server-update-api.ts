@@ -3,6 +3,7 @@
 // people who run the server. POST /api/server-update/install starts an
 // update. Same authedFetch pattern as ai-keys-api.ts: the server's origin
 // plus the session's Bearer token.
+import { authGateway } from "@homeup/core";
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
 
@@ -11,7 +12,7 @@ async function authed(path: string, init: RequestInit = {}): Promise<Response> {
   if (!server) throw new Error('No server configured.');
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   if (!session?.access_token) throw new Error('Not signed in.');
   return fetch(`${server.origin}${path}`, {
     ...init,

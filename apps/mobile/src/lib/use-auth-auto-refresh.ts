@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { getBoundSupabaseClient } from './supabase-client';
@@ -17,9 +18,9 @@ export function useAuthAutoRefresh(): void {
       const client = getBoundSupabaseClient();
       if (!client) return;
       if (state === 'active') {
-        void client.auth.startAutoRefresh();
+        void authGateway.startAutoRefresh(client);
       } else {
-        void client.auth.stopAutoRefresh();
+        void authGateway.stopAutoRefresh(client);
       }
     };
 

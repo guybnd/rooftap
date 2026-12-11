@@ -10,6 +10,7 @@
 // signature to next/navigation's), so the "current section stays visible"
 // guard ports verbatim. Persists hidden_sections/section_order via the same
 // getCurrentSupabaseClient() upsert pattern as this ticket's sibling panels.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { usePathname } from 'expo-router';
@@ -37,7 +38,7 @@ async function persistUserSettings(payload: Record<string, unknown>) {
     const supabase = getCurrentSupabaseClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await authGateway.getUser(supabase);
     if (!user) return;
     await supabase
       .from('user_settings')

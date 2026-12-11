@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { MIN_PASSWORD_LENGTH, inviteTokenFrom, normalizeIdentifier } from "@homeup/core";
+import { MIN_PASSWORD_LENGTH, authGateway, inviteTokenFrom, normalizeIdentifier } from "@homeup/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isUsernameEmail, memberEmailAccountsAllowed } from "@/lib/member-email-accounts";
 
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "This invite link has run out. Ask for a new one." }, { status: 410 });
   }
 
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
+  const { data: created, error: createError } = await authGateway.admin.createUser(admin, {
     email,
     password,
     email_confirm: true,

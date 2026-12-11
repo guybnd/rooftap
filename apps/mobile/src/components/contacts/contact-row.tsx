@@ -1,0 +1,155 @@
+// Contacts (HOUP-839, Guy's pick 5 A): the one Contact row on an item sheet
+// (a to-do, a policy). It says who to call ("Mira Levi, broker"); open, it
+// lists the linked contacts (tap one for its page, call, or take it off),
+// contacts to pick and "New contact" (name, role and phone right here, since
+// a sheet can't open another sheet). Hidden while the item isn't saved or
+// the feature is off. Data and rules come from core useEntityContacts.
+// Web twin: apps/web/src/components/contacts/contact-row.tsx.
+import * as React from 'react';
+import { Linking, Pressable, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Contact as ContactIcon, Phone, Plus, X } from 'lucide-react-native';
+import {
+  CONTACT_LINK_FEATURE,
+  contactPickerChoices,
+  contactRowValue,
+  contactSub,
+  telHref,
+  useEntityContacts,
+  useModules,
+  type ContactEntityType,
+} from '@homeup/core';
+import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyRow, Text, haptics } from '@homeup/ui';
+import { useDataCache } from '@/lib/data-cache';
+
+const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy' };
+
+export function ContactRow({
+  groupId,
+  entityType,
+  entityId,
+  standalone,
+  privateItem,
+  onNavigate,
+}: {
+  groupId: string | null | undefined;
+  entityType: ContactEntityType;
+  entityId: string | null | undefined;
+  /** Draw its own group, for a sheet that has no property rows. */
+  standalone?: boolean;
+  /** A "Just me" item: say that its contacts stay in the household's Contacts. */
+  privateItem?: boolean;
+  /** Closes the sheet this row sits in before a contact's page opens (a sheet stays on top of the next screen). */
+  onNavigate?: () => void;
+}) {
+  const router = useRouter();
+  const { currentUserId } = useDataCache();
+  const modules = useModules();
+  const enabled = modules.feature(CONTACT_LINK_FEATURE[entityType]);
+  const c = useEntityContacts({ groupId, currentUserId, entityType, entityId, enabled });
+  const [adding, setAdding] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const [name, setName] = React.useState('');
+  const [role, setRole] = React.useState('');
+  const [phone, setPhone] = React.useState('');
+  const choices = React.useMemo(() => contactPickerChoices(c.candidates, query), [c.candidates, query]);
+  if (!c.enabled) return null;
+
+  const add = () => {
+    if (!c.addAndLink({ name, role, phone })) return;
+    haptics.success();
+    setAdding(false);
+    setName('');
+    setRole('');
+    setPhone('');
+  };
+
+  const row = (
+    <PropertyRow
+      id="contact"
+      leading={<LeadingTile sectionId="contacts" Icon={ContactIcon} size="sm" />}
+      label="Contact"
+      value={contactRowValue(c.linked)}
+      valueSet={c.linked.length > 0}
+    >
+      <View className="gap-1.5">
+        {c.linked.map((contact) => {
+          const sub = contactSub(contact);
+          return (
+            <View key={contact.id} className="min-h-9 flex-row items-center gap-2">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${contact.name}`}
+                onPress={() => {
+                  onNavigate?.();
+                  router.push(`/contacts?open=${contact.id}`);
+                }}
+                className="min-w-0 flex-1"
+              >
+                <Text numberOfLines={1} className="text-sm font-medium text-foreground">
+                  {contact.name}
+                </Text>
+                {!!sub && (
+                  <Text numberOfLines={1} className="text-xs text-muted-foreground">
+                    {sub}
+                  </Text>
+                )}
+              </Pressable>
+              {!!contact.phone && (
+                <Pressable accessibilityRole="link" accessibilityLabel={`Call ${contact.name}`} onPress={() => void Linking.openURL(telHref(contact.phone!))} hitSlop={8} className="p-1">
+                  <Phone size={16} className="text-muted-foreground" />
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove from this ${ITEM_WORD[entityType]}`}
+                onPress={() => {
+                  haptics.remove();
+                  c.unlink(contact);
+                }}
+                hitSlop={8}
+                className="p-1"
+              >
+                <X size={16} className="text-muted-foreground" />
+              </Pressable>
+            </View>
+          );
+        })}
+        {adding ? (
+          <View className="gap-2 rounded-xl border border-dashed border-border p-2">
+            <Input value={name} onChangeText={setName} placeholder="Name" accessibilityLabel="Name" maxLength={200} autoFocus />
+            <Input value={role} onChangeText={setRole} placeholder="Role, like Insurance broker" accessibilityLabel="Role" maxLength={100} />
+            <Input value={phone} onChangeText={setPhone} placeholder="Phone" accessibilityLabel="Phone" keyboardType="phone-pad" maxLength={60} />
+            <View className="flex-row justify-end gap-2">
+              <Button variant="ghost" size="sm" onPress={() => setAdding(false)}>
+                <Text className="text-sm font-medium text-foreground">Cancel</Text>
+              </Button>
+              <Button size="sm" onPress={add} disabled={!name.trim()}>
+                <Text className="text-sm font-medium text-primary-foreground">Add contact</Text>
+              </Button>
+            </View>
+          </View>
+        ) : (
+          <>
+            {c.candidates.length > 0 && (
+              <View className="gap-2">
+                <ChoiceChips options={choices.map((x) => ({ value: x.id, label: x.name }))} value={null} onChange={(id) => c.link(id)} accessibilityLabel="From Contacts" />
+                {c.candidates.length > 6 && <Input value={query} onChangeText={setQuery} placeholder="Search contacts" accessibilityLabel="Search contacts" />}
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setAdding(true)}
+              className="h-9 flex-row items-center gap-1.5 self-start rounded-full border border-dashed border-border bg-card px-3"
+            >
+              <Plus size={14} className="text-foreground" />
+              <Text className="text-xs font-medium text-foreground">New contact</Text>
+            </Pressable>
+          </>
+        )}
+        {privateItem && <Text className="text-xs text-muted-foreground">Contacts stay in Contacts, where everyone in the household can see them unless they are Just me.</Text>}
+      </View>
+    </PropertyRow>
+  );
+  return standalone ? <PropertyGroup>{row}</PropertyGroup> : row;
+}

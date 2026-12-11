@@ -1,3 +1,4 @@
+import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { learnItemPrice } from './item-library';
 import type { GrocerySession, GroceryItem } from '../../types';
@@ -53,7 +54,7 @@ export async function ensureSession(
   // getSession reads the stored session; getUser was an extra auth round trip
   // in front of the upsert, on the Track tap's critical path. created_by is
   // attribution only (RLS checks the group, not this field).
-  const { data: { session } } = await supabase.auth.getSession();
+  const { data: { session } } = await authGateway.getSession(supabase);
   const { data, error } = await supabase
     .from('grocery_sessions')
     .upsert(
@@ -105,7 +106,7 @@ export async function syncCostLine(
   /** False keeps an existing line in sync but never inserts one (Costs off). */
   createLine = true,
 ): Promise<string | null> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await authGateway.getUser(supabase);
   const amount = effectiveSessionTotal(session);
 
   // Resolve the live cost-line id from the DB, not the (possibly stale) local

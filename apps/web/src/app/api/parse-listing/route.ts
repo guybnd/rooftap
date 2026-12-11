@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { scraperRequest } from "@/lib/gateways/web-search";
 import { NextResponse } from "next/server";
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
@@ -91,7 +92,7 @@ async function fetchListingHtml(url: string): Promise<string> {
 export async function POST(request: Request) {
   // Gate this AI-cost endpoint behind a valid session.
   const authClient = await createServerSupabase();
-  const { data: { user } } = await authClient.auth.getUser();
+  const { data: { user } } = await authGateway.getUser(authClient);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState } from "react";
 import { UserXIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -38,7 +39,7 @@ export function useDeleteAccount() {
         toast.error(DELETE_ACCOUNT_COPY.failed);
         return;
       }
-      await supabase.auth.signOut().catch(() => {});
+      await authGateway.signOut(supabase).catch(() => {});
       toast.success(DELETE_ACCOUNT_COPY.done);
       window.location.assign("/login");
     } catch {

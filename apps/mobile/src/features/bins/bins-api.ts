@@ -3,6 +3,7 @@
 // or PDF goes to POST /api/parse-bins (AI); Home Assistant's Waste Collection
 // Schedule is read through POST /api/bins/home-assistant. Both answer raw
 // data, normalized here against the device's today.
+import { authGateway } from "@homeup/core";
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -18,7 +19,7 @@ const post: BinsPost = async (path, body) => {
     if (!server) return { ok: false, error: 'No server configured.' };
     const {
       data: { session },
-    } = await getCurrentSupabaseClient().auth.getSession();
+    } = await authGateway.getSession(getCurrentSupabaseClient());
     const res = await fetch(`${server.origin}${path}`, {
       method: 'POST',
       headers: {

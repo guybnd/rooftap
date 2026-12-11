@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { appEnv, envRecord, setProcessTimeZone } from "@/lib/env";
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -265,12 +266,12 @@ export async function demoPasswordWorks(email: string, password: string, fetchIm
 
 /** password null: a person nobody signs in as, given a random password once. */
 async function ensurePerson(admin: SupabaseClient, id: string, email: string, password: string | null, name: string): Promise<string | null> {
-  const existing = (await admin.auth.admin.getUserById(id)).data?.user ?? null;
+  const existing = (await authGateway.admin.getUserById(admin, id)).data?.user ?? null;
   const attrs = personUpdate(existing, email, password, name);
   // The demo login is public, so anyone signed in can change its password.
   // Put the configured one back when it no longer works.
   if (existing && password && !("password" in attrs) && !(await demoPasswordWorks(email, password))) attrs.password = password;
-  const { error } = existing ? await admin.auth.admin.updateUserById(id, attrs) : await admin.auth.admin.createUser({ id, ...attrs });
+  const { error } = existing ? await authGateway.admin.updateUserById(admin, id, attrs) : await authGateway.admin.createUser(admin, { id, ...attrs });
   return error ? `${name}: ${error.message}` : null;
 }
 

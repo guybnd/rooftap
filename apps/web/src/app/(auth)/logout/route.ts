@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     }
   );
 
-  await supabase.auth.signOut();
+  await authGateway.signOut(supabase);
 
   const { origin } = new URL(request.url);
   return NextResponse.redirect(new URL("/login", origin), { status: 302 });

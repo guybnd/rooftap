@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not delete your account" }, { status: 500 });
   }
 
-  const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
+  const { error: deleteError } = await authGateway.admin.deleteUser(admin, user.id);
   if (deleteError) {
     console.error("[account/delete] auth delete failed:", deleteError.message);
     return NextResponse.json({ error: "Could not delete your account" }, { status: 500 });

@@ -18,6 +18,7 @@
 // synchronously on mount AND updates when the OS delivers the redirect as a
 // later Linking event, which is the actual race this fallback exists to
 // cover.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
@@ -50,7 +51,7 @@ export default function CallbackScreen() {
 
       // Already landed by login.tsx's own handler (or a prior run of this
       // effect) — nothing left to do.
-      const { data: existing } = await supabase.auth.getSession();
+      const { data: existing } = await authGateway.getSession(supabase);
       if (cancelled) return;
       if (existing.session) {
         router.replace('/home');
@@ -63,7 +64,7 @@ export default function CallbackScreen() {
       // first signs in and the other gets the same result.
       if (url) {
         const { params, errorCode } = getQueryParams(url);
-        const outcome = await completeOAuthRedirect(supabase.auth, params, errorCode);
+        const outcome = await completeOAuthRedirect(supabase, params, errorCode);
         if (cancelled) return;
         if (outcome.status !== 'no-code') {
           router.replace(outcome.status === 'signed-in' ? '/home' : '/login');
@@ -76,7 +77,7 @@ export default function CallbackScreen() {
       // to land.
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, session) => {
+      } = authGateway.onAuthStateChange(supabase, (_event, session) => {
         if (cancelled || !session) return;
         router.replace('/home');
       });

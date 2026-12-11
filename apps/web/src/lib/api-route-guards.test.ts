@@ -142,7 +142,7 @@ const ROUTES: Record<string, RouteRule> = {
 // What each guard looks like in a route's source. The area helpers
 // (assistantRequest, shopperRequest, upRequest) read the session first.
 const AUTH_PATTERNS: Record<Exclude<Auth, "public">, RegExp> = {
-  session: /\b(getSessionUser|assistantRequest|shopperRequest|upRequest)\(|\.auth\.getUser\(/,
+  session: /\b(getSessionUser|assistantRequest|shopperRequest|upRequest|authGateway\.getUser)\(/,
   operator: /\brequireServerOperator\(/,
   owner: /\brequireOwner\(/,
   pat: /\bresolvePatUser\(/,

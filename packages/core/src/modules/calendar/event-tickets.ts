@@ -3,6 +3,7 @@
 // gets created if it doesn't exist"). A ticket scanned or added from an event
 // is uploaded into a top-level "Event tickets" folder and linked to the event
 // (document_links, entity_type 'event'), so it shows on the event and in Docs.
+import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Document, DocumentFolder, GroupEvent } from '../../types';
 import { createDocumentFolder, listDocumentFolders } from '../documents/document-folders';
@@ -26,7 +27,7 @@ export async function ensureEventTicketsFolder(supabase: SupabaseClient, groupId
   if (existing) return existing.id;
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await authGateway.getUser(supabase);
   if (!user) throw new Error('Not signed in');
   try {
     const folder = await createDocumentFolder(supabase, { groupId, name: EVENT_TICKETS_FOLDER_NAME, parentId: null, createdBy: user.id });

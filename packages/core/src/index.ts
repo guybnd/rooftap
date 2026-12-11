@@ -58,6 +58,7 @@ export * from './modules/bins/bins';
 export * from './modules/bins/bins-view';
 export * from './modules/insurance/insurance';
 export * from './modules/insurance/dashboard';
+export * from './modules/contacts/contacts';
 // new-module:module-exports (scripts/new-module.mjs adds above this line)
 export * from './modules/shopper/shopper-sources';
 export * from './modules/shopper/shopper-relevance';
@@ -212,6 +213,7 @@ export * from './sort';
 // pat.ts moved to apps/web/src/lib/pat.ts — it imports Node's crypto
 // (server-only), which breaks every native bundle when exported from here.
 export * from './auth/identifier';
+export * from './auth/gateway';
 export * from './data/group-data';
 export * from './data/group-admin';
 export * from './data/setup-stores';
@@ -268,6 +270,8 @@ export * from './screen-panels';
 export * from './use-screen-panels';
 export * from './modules/insurance/use-insurance';
 export * from './modules/insurance/use-policy-form';
+export * from './modules/contacts/use-contacts';
+export * from './modules/contacts/use-contact-form';
 // new-module:module-hooks (scripts/new-module.mjs adds above this line)
 export * from './modules/recipes/use-recipe-match';
 export * from './modules/recipes/use-new-recipe';

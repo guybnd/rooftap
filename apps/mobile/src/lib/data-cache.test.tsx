@@ -43,7 +43,9 @@ vi.mock('expo-router', () => ({
 }));
 
 const fetchGroupData = vi.fn();
-vi.mock('@homeup/core', () => ({
+vi.mock('@homeup/core', async () => ({
+  // The real sign-in gateway: it hands each call to the fake client below.
+  authGateway: (await vi.importActual<typeof import('@homeup/core')>('@homeup/core')).authGateway,
   fetchGroupData,
   setModuleRows: vi.fn(),
   setAvailableModules: vi.fn(),

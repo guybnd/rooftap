@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 // The morning summary push: on by default, at the person's own time
 // (supabase/functions/notify-morning-summary). Saved to user_settings; the
 // rules and defaults are core's morning-summary.ts.
@@ -28,7 +29,7 @@ export function MorningSummarySettings() {
 
   const save = async (patch: Partial<MorningSummaryPrefs>) => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await authGateway.getUser(supabase);
     if (!user) return;
     await supabase
       .from("user_settings")

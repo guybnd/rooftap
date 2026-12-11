@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { FIELD_IN_GROUP, FieldGroup, FirstRunHeader } from "@/components/first-run";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeIdentifier } from '@homeup/core';
@@ -54,7 +55,7 @@ export default function WelcomePage() {
       }
 
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      const { error: signInError } = await authGateway.signInWithPassword(supabase, { email, password });
       if (signInError) {
         setAuthError(signInError.message);
         return;

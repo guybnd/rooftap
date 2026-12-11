@@ -8,6 +8,7 @@
 // backend surface needed. Both platforms use the settings shell's Switch rows
 // and the app's own checkbox rows (settings-panel.tsx). MCP_TOOLS comes from
 // @homeup/core, the same list web's panel and the MCP route use.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Server } from 'lucide-react-native';
@@ -107,7 +108,7 @@ export function McpSettings() {
         const supabase = getCurrentSupabaseClient();
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await authGateway.getUser(supabase);
         if (user) {
           await supabase
             .from('user_settings')
@@ -211,7 +212,7 @@ async function connectionsRequest(method: 'GET' | 'DELETE', id?: string): Promis
   if (!server) throw new Error('No server configured.');
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   if (!session) throw new Error('Not signed in.');
   const query = id ? `?id=${encodeURIComponent(id)}` : '';
   const res = await fetch(`${server.origin}/api/oauth/connections${query}`, {

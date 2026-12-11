@@ -20,6 +20,7 @@
 // resubscribe via supabase-client.ts's onSupabaseClientChange notifier
 // instead of a React-effect-deps trigger, since the bound client can change
 // for reasons entirely outside this hook's own render cycle.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { usePathname, useRouter } from 'expo-router';
 import { redirectToLogin } from './auth-redirect';
@@ -50,7 +51,7 @@ export function useAuthGuard(): void {
       const supabase = getSupabaseClient(server.config);
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange((event, session) => {
+      } = authGateway.onAuthStateChange(supabase, (event, session) => {
         // Any event that leaves us without a session — explicit SIGNED_OUT,
         // or a null session on INITIAL_SESSION/TOKEN_REFRESHED/etc. — means
         // there's nothing left to show app screens with.

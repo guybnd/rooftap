@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState, useEffect } from "react";
 import { useSectionSettings } from "@/lib/use-section";
 import { getEnabledSections, useModules } from "@homeup/core";
@@ -45,7 +46,7 @@ export function SectionPreferences() {
     setSavingCalendarToggle(true);
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) return;
       await supabase
         .from("user_settings")

@@ -8,7 +8,7 @@ import type { ScreenId } from "./screens";
 // or a line names a feature that does not join its two modules.
 
 // Money insights is part of Costs on the map, and MCP is not a module people see.
-export type MapModule = Exclude<ModuleId, "mcp" | "money-insights" | "insurance">;
+export type MapModule = Exclude<ModuleId, "mcp" | "money-insights" | "insurance" | "contacts">;
 
 /** Short names: the map has no room for "Tasks & Reminders". */
 export const MAP_LABEL: Record<MapModule, string> = {

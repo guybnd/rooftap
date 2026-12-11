@@ -26,6 +26,7 @@ import {
 } from "@homeup/core";
 import { compact, fail, ISO_DATE, names, notAllMembers, ok, personToday, toolRegistrar, USER_IDS, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
+import { linkedContacts, type LinkedContact } from "./linked-contacts";
 
 // Insurance: the household's policies (.docs/modules.md section 14). db
 // applies insurance_policies' rule ("Just me" policies are only for the
@@ -99,7 +100,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_insurance_policies",
     {
       description:
-        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, status (active unless shown: to_check, cancelling), country and currency when not the household's, provider, policy number, premium in its own currency, excess, start and renewal dates, who it covers, who requires it, claims phone, any quotes logged and the documents linked to it (files, ids for read_document). cancelled lists past policies. year_totals gives a year of premiums per currency: never add or convert across currencies. Also covers the household might be missing (gaps), and, with policy_id, what to check before renewing, the Costs lines it could take over when it has none (adoptable_cost_lines, likely matches first), and the places to compare in the policy's country (none where Rooftap knows none). Suggestions are general information, not financial advice: say so.",
+        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, status (active unless shown: to_check, cancelling), country and currency when not the household's, provider, policy number, premium in its own currency, excess, start and renewal dates, who it covers, who requires it, claims phone, any quotes logged and the documents linked to it (files, ids for read_document) and its contacts (contacts, ids for get_contacts). cancelled lists past policies. year_totals gives a year of premiums per currency: never add or convert across currencies. Also covers the household might be missing (gaps), and, with policy_id, what to check before renewing, the Costs lines it could take over when it has none (adoptable_cost_lines, likely matches first), and the places to compare in the policy's country (none where Rooftap knows none). Suggestions are general information, not financial advice: say so.",
       inputSchema: { policy_id: z.string().optional() },
     },
     async ({ policy_id }) => {
@@ -108,8 +109,12 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const past = cancelledPolicies(rows);
       const one = policy_id ? [...live, ...past].find((p) => p.id === policy_id) : null;
       if (policy_id && !one) return fail("Policy not found");
-      const files = ctx.enabled.has("documents") ? await linkedFiles(db, "insurance_policy", rows.map((p) => p.id)) : new Map<string, LinkedFile[]>();
-      const withFiles = (p: InsurancePolicy) => ({ ...view(p, home, members, today), files: files.get(p.id) });
+      const ids = rows.map((p) => p.id);
+      const [files, contacts] = await Promise.all([
+        ctx.enabled.has("documents") ? linkedFiles(db, "insurance_policy", ids) : new Map<string, LinkedFile[]>(),
+        ctx.enabled.has("contacts") ? linkedContacts(db, "insurance_policy", ids) : new Map<string, LinkedContact[]>(),
+      ]);
+      const withFiles = (p: InsurancePolicy) => ({ ...view(p, home, members, today), files: files.get(p.id), contacts: contacts.get(p.id) });
       return ok(
         compact({
           today,

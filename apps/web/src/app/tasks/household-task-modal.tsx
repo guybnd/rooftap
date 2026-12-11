@@ -70,6 +70,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { RepeatField } from './repeat-field';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { FilesRow } from '@/components/documents/files-row';
+import { ContactRow } from '@/components/contacts/contact-row';
 import { EntityComments } from '@/components/entity-comments';
 import { ListGroup, ListItem } from '@/components/ui/list-item';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -400,6 +401,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
           <PropertyRow id="who" leading={whoFace(28)} label="Who" value={whoLabel} valueSet={view.private || view.assignees.length > 0}>
             {whoEditor}
           </PropertyRow>
+          {task && <ContactRow groupId={groupId} entityType="household_task" entityId={task.id} privateItem={task.private} onNavigate={submit} />}
           {task && <FilesRow groupId={groupId} entityType="household_task" entityId={task.id} privateItem={task.private} />}
           <PropertyRow id="repeat" leading={<PropertyIcon Icon={Repeat} />} label="Repeat" value={repeatValueLabel(view.repeat)} valueSet={!!view.repeat.recurrence_days}>
             <RepeatField inline value={view.repeat} dueDate={view.dueDate || null} rules={rules} onChange={pickRepeat} />

@@ -2,6 +2,7 @@
 // request shapes match web. Same authed pattern as features/shopper/shopper-api.ts:
 // the server origin plus the Supabase session as `Authorization: Bearer`.
 // Web twin: apps/web/src/lib/assistant-client.ts.
+import { authGateway } from "@homeup/core";
 import { assistantError, createAssistantApi, setAssistantUnread } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
@@ -33,7 +34,7 @@ async function signedIn() {
   if (!server) throw new Error('No server configured.');
   const {
     data: { session },
-  } = await within(getCurrentSupabaseClient().auth.getSession(), SESSION_WAIT_MS, 'Still signing you in. Check your connection and try again.');
+  } = await within(authGateway.getSession(getCurrentSupabaseClient()), SESSION_WAIT_MS, 'Still signing you in. Check your connection and try again.');
   return { origin: server.origin, token: session?.access_token ?? null };
 }
 

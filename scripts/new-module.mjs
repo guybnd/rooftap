@@ -165,8 +165,10 @@ function sectionIcon(path, n, quote) {
     if (!new RegExp(`^\\s+${n.Icon},$`, 'm').test(s.slice(0, importEnd.index))) {
       s = s.slice(0, importEnd.index) + `\n  ${n.Icon},` + s.slice(importEnd.index);
     }
-    const map = s.match(/export const sectionIcons: Record<string, \w+> = \{\n/);
-    if (!map) throw new Error(`${path}: sectionIcons map not found`);
+    // The lucide map is `const LUCIDE` (themed glyphs are layered on top of it);
+    // older files kept it as `export const sectionIcons`.
+    const map = s.match(/(?:const LUCIDE|export const sectionIcons): Record<string, \w+> = \{\n/);
+    if (!map) throw new Error(`${path}: lucide icon map not found`);
     const at = map.index + map[0].length;
     return s.slice(0, at) + `  ${key(n.icon, quote)}: ${n.Icon},\n` + s.slice(at);
   });

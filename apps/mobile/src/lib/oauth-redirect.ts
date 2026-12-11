@@ -8,7 +8,7 @@
 // login.tsx (the browser-session promise) and callback.tsx (the deep link,
 // when the OS delivers the redirect as a Linking event) can both see the
 // same code. A code works once, so both share one exchange per code.
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { authGateway, type AuthClient } from '@homeup/core';
 
 export type OAuthRedirectResult =
   | { status: 'signed-in' }
@@ -18,7 +18,7 @@ export type OAuthRedirectResult =
 const exchanges = new Map<string, Promise<OAuthRedirectResult>>();
 
 export function completeOAuthRedirect(
-  supabase: Pick<SupabaseClient['auth'], 'exchangeCodeForSession' | 'getSession'>,
+  supabase: AuthClient,
   params: Record<string, string | undefined>,
   errorCode?: string | null,
 ): Promise<OAuthRedirectResult> {
@@ -34,10 +34,10 @@ export function completeOAuthRedirect(
   let exchange = exchanges.get(code);
   if (!exchange) {
     exchange = (async (): Promise<OAuthRedirectResult> => {
-      const { error } = await supabase.exchangeCodeForSession(code);
+      const { error } = await authGateway.exchangeCodeForSession(supabase, code);
       if (!error) return { status: 'signed-in' };
       // The other screen may have used the code a moment earlier.
-      const { data } = await supabase.getSession();
+      const { data } = await authGateway.getSession(supabase);
       return data.session ? { status: 'signed-in' } : { status: 'error', message: error.message };
     })();
     exchanges.set(code, exchange);

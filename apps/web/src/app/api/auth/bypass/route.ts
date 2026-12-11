@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
 
   const bypassEmail = `${expectedUsername}@homeup.local`;
 
-  const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers();
+  const { data: existingUsers } = await authGateway.admin.listUsers(supabaseAdmin);
   let userId: string;
 
   const existing = existingUsers?.users?.find((u) => u.email === bypassEmail);
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     userId = existing.id;
   } else {
     const { data: newUser, error: createError } =
-      await supabaseAdmin.auth.admin.createUser({
+      await authGateway.admin.createUser(supabaseAdmin, {
         email: bypassEmail,
         password: expectedPassword,
         email_confirm: true,
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
   }
 
   const { data: linkData, error: linkError } =
-    await supabaseAdmin.auth.admin.generateLink({
+    await authGateway.admin.generateLink(supabaseAdmin, {
       type: "magiclink",
       email: bypassEmail,
     });
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Failed to extract token" }, { status: 500 });
   }
 
-  const { error: verifyError } = await supabase.auth.verifyOtp({
+  const { error: verifyError } = await authGateway.verifyOtp(supabase, {
     token_hash,
     type: "magiclink",
   });

@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers, uploadApartmentPhoto } from "@homeup/core";
+import { apartments$, authGateway, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers, uploadApartmentPhoto } from "@homeup/core";
 import type { Agent } from '@homeup/core';
 import { renderPdfToImages } from "@/lib/pdf-utils";
 import { toast } from "sonner";
@@ -375,7 +375,7 @@ function NewApartmentPage() {
     if (screenshots.length) {
       const hasMainAlready = (parsedImages?.urls.length ?? 0) > 0;
       let firstSaved = false;
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       for (const file of user ? screenshots : []) {
         const ext = file.name.split(".").pop() || "jpg";
         // Same store and checks as the home's gallery (core search/photos.ts).

@@ -6,6 +6,7 @@
 // Supabase session's access token attached as `Authorization: Bearer`,
 // which the route's createServerSupabase() session lookup accepts as a
 // fallback to the cookie path.
+import { authGateway } from "@homeup/core";
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
 
@@ -16,7 +17,7 @@ async function authedFetch(path: string, init?: RequestInit): Promise<Response> 
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   return fetch(`${server.origin}${path}`, {
     ...init,

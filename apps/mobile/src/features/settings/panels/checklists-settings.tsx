@@ -5,6 +5,7 @@
 // section-preferences.tsx; applies live, no Save (M4). Each list can still
 // override these on this device from its own header menu
 // (use-checklist-view-prefs.ts) — these are just the starting point.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { ListChecks } from 'lucide-react-native';
@@ -26,7 +27,7 @@ async function persist(payload: Record<string, unknown>) {
     const supabase = getCurrentSupabaseClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await authGateway.getUser(supabase);
     if (!user) return;
     await supabase
       .from('user_settings')

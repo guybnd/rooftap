@@ -26,6 +26,7 @@
 // intentionally excluded from the test list: its validator decodes with
 // Node's `Buffer`, which isn't polyfilled in this RN runtime, and the key it
 // validates (web push identification) has no native counterpart anyway.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { KeyRound } from 'lucide-react-native';
@@ -54,7 +55,7 @@ async function adminKeysRequest(method: 'GET' | 'PUT', body?: Record<string, unk
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
   if (!session) throw new Error('Not signed in.');
   return fetch(`${server.origin}/api/admin/keys`, {
     method,

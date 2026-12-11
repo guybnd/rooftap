@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState } from "react";
 import { FIELD_IN_GROUP, FieldGroup, FirstRunHeader } from "@/components/first-run";
 import { AUTH_PRIMARY, AuthLink, AuthNote, AuthScreen } from "@/components/auth-screen";
@@ -22,7 +23,7 @@ export default function ForgotPasswordPage() {
     setError("");
     setBusy(true);
     try {
-      const { error: resetError } = await createClient().auth.resetPasswordForEmail(email.trim(), {
+      const { error: resetError } = await authGateway.resetPasswordForEmail(createClient(), email.trim(), {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (resetError) {

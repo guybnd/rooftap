@@ -11,6 +11,7 @@
 // and getStoredServer() works fine offline, so self-priming keeps this
 // correct regardless of mount order and no-ops cleanly (loading=false, no
 // throw) on the first-run picker/login screens where no server is stored yet.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -321,7 +322,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
         const supabase = getSupabaseClient(server.config);
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await authGateway.getUser(supabase);
         if (!user) return;
         await supabase
           .from('user_settings')
@@ -363,7 +364,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       const supabase = getSupabaseClient(server.config);
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange((event) => {
+      } = authGateway.onAuthStateChange(supabase, (event) => {
         if (event === 'SIGNED_IN') fetchAll();
       });
       unsubscribeAuth = () => subscription.unsubscribe();

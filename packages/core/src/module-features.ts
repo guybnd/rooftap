@@ -245,6 +245,16 @@ export const MODULE_FEATURES = {
     what: 'Recipe links on a document (a scanned recipe\'s source photo).',
   },
 
+  // ── Contacts ─────────────────────────────────────────────────────────────
+  'contacts.tasks': {
+    modules: ['contacts', 'household'],
+    what: 'The Contact row on a to-do, and to-dos on a contact\'s Linked list.',
+  },
+  'contacts.insurance': {
+    modules: ['contacts', 'insurance'],
+    what: 'The Contact row on an insurance policy, and policies on a contact\'s Linked list.',
+  },
+
   // ── Capture and share (platform surfaces) ────────────────────────────────
   'capture.document': {
     modules: ['documents'],

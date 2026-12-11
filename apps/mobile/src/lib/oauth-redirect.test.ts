@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { completeOAuthRedirect } from './oauth-redirect';
 
 function fakeAuth(opts: { exchangeError?: string; session?: boolean } = {}) {
-  return {
+  const auth = {
     exchangeCodeForSession: vi.fn(async () => ({
       data: {},
       error: opts.exchangeError ? { message: opts.exchangeError } : null,
     })),
     getSession: vi.fn(async () => ({ data: { session: opts.session ? {} : null } })),
-  } as never as Parameters<typeof completeOAuthRedirect>[0] & {
+  };
+  return Object.assign({ auth }, auth) as never as Parameters<typeof completeOAuthRedirect>[0] & {
     exchangeCodeForSession: ReturnType<typeof vi.fn>;
   };
 }

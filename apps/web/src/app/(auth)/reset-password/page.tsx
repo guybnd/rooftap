@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FIELD_IN_GROUP, FieldGroup, FirstRunHeader } from "@/components/first-run";
@@ -20,8 +21,7 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     let live = true;
-    createClient()
-      .auth.getSession()
+    authGateway.getSession(createClient())
       .then(({ data }) => {
         if (live) setReady(!!data.session);
       })
@@ -40,7 +40,7 @@ export default function ResetPasswordPage() {
     }
     setBusy(true);
     try {
-      const { error: updateError } = await createClient().auth.updateUser({ password });
+      const { error: updateError } = await authGateway.updateUser(createClient(), { password });
       if (updateError) {
         setError(updateError.message);
         return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { FIELD_IN_GROUP, FieldGroup, FirstRunHeader, LegalLine, OrRule } from "@/components/first-run";
 import { createClient } from "@/lib/supabase/client";
 import { normalizeIdentifier } from '@homeup/core';
@@ -49,7 +50,7 @@ function LoginContent() {
     try {
       const supabase = createClient();
       const email = normalizeIdentifier(identifier);
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { error: signInError } = await authGateway.signInWithPassword(supabase, {
         email,
         password: pwdFieldValue,
       });
@@ -70,7 +71,7 @@ function LoginContent() {
     // /callback reads this back; a query string on redirectTo would have to be
     // in Supabase's allowed redirect list.
     if (next !== "/") document.cookie = `${NEXT_PATH_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax`;
-    await supabase.auth.signInWithOAuth({
+    await authGateway.signInWithOAuth(supabase, {
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/callback`,

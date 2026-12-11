@@ -10,6 +10,7 @@
 //
 // An overlay above the stack and tab bar rather than a route or a Modal, so
 // the toast host (mounted after it) still shows a failed save.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { BackHandler, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
@@ -61,7 +62,7 @@ const getJson: WelcomeGetJson = async (path) => {
     if (!server) return null;
     const {
       data: { session },
-    } = await getCurrentSupabaseClient().auth.getSession();
+    } = await authGateway.getSession(getCurrentSupabaseClient());
     const res = await fetch(`${server.origin}${path}`, {
       headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
       signal: AbortSignal.timeout(15_000),

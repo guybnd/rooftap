@@ -71,6 +71,18 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "ip1", title: "Open car policy", kind: "car", status: "active", private: false, created_by: ME, premium_period: "year", quotes: [] },
       { ...base, id: "ip2", title: "SECRET life policy", kind: "life", status: "active", private: true, created_by: OTHER, premium_period: "year", quotes: [] },
     ],
+    contacts: [
+      { ...base, id: "c1", name: "Open broker", role: "Broker", private: false, created_by: ME },
+      { ...base, id: "c2", name: "SECRET contact", role: "SECRET role", phone: "SECRET phone", private: true, created_by: OTHER },
+    ],
+    contact_links: [
+      // Someone else's Just me contact on a shared to-do and policy.
+      { ...base, id: "cl1", contact_id: "c2", entity_type: "household_task", entity_id: "t1" },
+      { ...base, id: "cl2", contact_id: "c2", entity_type: "insurance_policy", entity_id: "ip1" },
+      // A shared contact on someone else's Just me to-do and policy.
+      { ...base, id: "cl3", contact_id: "c1", entity_type: "household_task", entity_id: "t2" },
+      { ...base, id: "cl4", contact_id: "c1", entity_type: "insurance_policy", entity_id: "ip2" },
+    ],
     shopper_wants: [
       { ...base, id: "sw1", name: "Open want", query: "Open want", hidden_from: [], created_by: ME, status: "watching" },
       { ...base, id: "sw2", name: "SECRET want", query: "SECRET want", hidden_from: [ME], created_by: OTHER, status: "watching" },

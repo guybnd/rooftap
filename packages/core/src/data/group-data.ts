@@ -1,3 +1,4 @@
+import { authGateway } from '../auth/gateway';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ApartmentPreliminaryScore, Group, GroupInvitation, GroupMember, UserSettings } from "../types";
 import type { GroupModuleRow } from "../modules";
@@ -76,8 +77,7 @@ export async function fetchGroupData(
   supabase: SupabaseClient,
   _opts?: FetchGroupDataOpts
 ): Promise<FetchGroupDataResult> {
-  const { data: authData, error: authError } = await supabase.auth
-    .getUser()
+  const { data: authData, error: authError } = await authGateway.getUser(supabase)
     .catch((e: unknown) => ({ data: { user: null }, error: e }));
 
   if (authError && isAuthUnavailable(authError)) {

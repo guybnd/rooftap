@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -27,7 +28,7 @@ export function BudgetSettings() {
     debounceRef.current = setTimeout(async () => {
       setSaving(true);
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) { setSaving(false); return; }
 
       const payload = {

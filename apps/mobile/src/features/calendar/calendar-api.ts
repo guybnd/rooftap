@@ -4,6 +4,7 @@
 // users-manager.tsx:42-58. The backend's getSessionUser()
 // (apps/web/src/lib/supabase/session.ts) accepts this header as a fallback to
 // the cookie path.
+import { authGateway } from "@homeup/core";
 import { createCalendarApi } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
@@ -15,7 +16,7 @@ async function authedFetch(path: string, init?: RequestInit): Promise<Response> 
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   return fetch(`${server.origin}${path}`, {
     ...init,

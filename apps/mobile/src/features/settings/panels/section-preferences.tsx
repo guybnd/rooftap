@@ -7,6 +7,7 @@
 // from. Reads/writes default_section + calendar_show_pulled_events_in_todo
 // straight off `userSettings` via the same persist-then-refresh upsert
 // pattern this ticket's household-settings.tsx/costs-settings.tsx panels use.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { History, SlidersHorizontal } from 'lucide-react-native';
@@ -22,7 +23,7 @@ async function persistUserSettings(payload: Record<string, unknown>) {
     const supabase = getCurrentSupabaseClient();
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await authGateway.getUser(supabase);
     if (!user) return;
     await supabase
       .from('user_settings')

@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,7 +24,7 @@ export default async function AuthorizePage({
   const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await authGateway.getUser(supabase);
   if (!user) redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${params.toString()}`)}`);
 
   const admin = createAdminClient();

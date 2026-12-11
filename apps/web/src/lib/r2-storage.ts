@@ -1,10 +1,10 @@
-import { envRecord } from "@/lib/env";
 // Server-only R2 helpers for the documents store (.docs/r2-storage.md).
 // Each call presigns a short-lived request with r2-sign.mjs and runs it with
 // fetch, so there is no S3 SDK. When R2 isn't configured (self-host, or before
 // the hosted secrets exist) getR2Config() is null and callers fall back to
 // Supabase Storage.
 
+import { envRecord } from "@/lib/env";
 import { presignR2, r2ConfigFromEnv, r2Key } from "./r2-sign.mjs";
 
 export { r2Key };

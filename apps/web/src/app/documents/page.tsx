@@ -1,5 +1,6 @@
 'use client';
 
+import { authGateway } from "@homeup/core";
 // FLUX-105 + FLUX-106: the documents store browse view, now showing a UNIFIED
 // list — store documents (full controls: open, rename, delete, link management)
 // plus legacy files (cost_documents / warranty_files / grocery receipts) surfaced
@@ -280,7 +281,7 @@ function DocumentsView() {
     if (!groupId) return null;
     const supabase = createClient();
     // getSession reads the stored session; getUser would ask the server.
-    const { data } = await supabase.auth.getSession();
+    const { data } = await authGateway.getSession(supabase);
     const userId = data.session?.user.id;
     if (!userId) return null;
     const draft = draftDocumentFolder({ groupId, name, parentId: folderId, createdBy: userId });

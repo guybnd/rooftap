@@ -6,6 +6,7 @@
 // apps/mobile/src/features/calendar/calendar-api.ts: an absolute-origin
 // fetch (native has no cookie jar for the web origin) with the current
 // Supabase session's access token attached as `Authorization: Bearer`.
+import { authGateway } from "@homeup/core";
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
 
@@ -16,7 +17,7 @@ export async function authedFetch(path: string, init?: RequestInit): Promise<Res
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   return fetch(`${server.origin}${path}`, {
     ...init,

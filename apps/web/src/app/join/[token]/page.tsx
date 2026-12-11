@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -43,7 +44,7 @@ export default function JoinPage() {
     let live = true;
     const supabase = createClient();
     (async () => {
-      const { data } = await supabase.auth.getSession();
+      const { data } = await authGateway.getSession(supabase);
       const p = await peekInvite(supabase, token);
       if (!live) return;
       setSignedIn(!!data.session);
@@ -98,7 +99,7 @@ export default function JoinPage() {
         // A real email on a server with open sign-up: the normal sign-up and
         // its confirmation email, which come back here through sign-in.
         const email = normalizeIdentifier(identifier);
-        const { data: signedUp, error: signUpError } = await createClient().auth.signUp({
+        const { data: signedUp, error: signUpError } = await authGateway.signUp(createClient(), {
           email,
           password,
           options: {
@@ -127,7 +128,7 @@ export default function JoinPage() {
         return;
       }
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email: normalizeIdentifier(identifier), password });
+      const { error: signInError } = await authGateway.signInWithPassword(supabase, { email: normalizeIdentifier(identifier), password });
       if (signInError) {
         setError(signInError.message);
         return;

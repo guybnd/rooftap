@@ -30,6 +30,7 @@
 // ScrollView) instead of a per-aisle ternary inside one ScrollView. The lede,
 // controls, session panel, suggest-re-add, and add-custom-aisle control are
 // shared between both branches via `GroceriesListHeader`/`GroceriesAddAisleFooter`.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -361,7 +362,7 @@ export default function GroceriesSectionScreen() {
   const persistSortMode = React.useCallback(async (mode: GrocerySortMode) => {
     try {
       const supabase = getCurrentSupabaseClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) return;
       await supabase
         .from('user_settings')

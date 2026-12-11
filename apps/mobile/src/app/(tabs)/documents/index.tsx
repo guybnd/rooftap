@@ -12,6 +12,7 @@
 // web-only); and `document_links` changes now trigger a debounced refetch via
 // `use-group-table-realtime.ts` (apps/mobile's first realtime-refetch hook,
 // mirroring apps/web/src/lib/hooks/use-group-table-realtime.ts :212).
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -236,7 +237,7 @@ export default function DocumentsSectionScreen() {
     if (!groupId) return null;
     const supabase = getCurrentSupabaseClient();
     // getSession reads the stored session; getUser would ask the server.
-    const { data } = await supabase.auth.getSession();
+    const { data } = await authGateway.getSession(supabase);
     const userId = data.session?.user.id;
     if (!userId) return null;
     const draft = draftDocumentFolder({ groupId, name, parentId: folderId, createdBy: userId });

@@ -1,5 +1,6 @@
 'use client';
 
+import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useDataCache } from '@/lib/data-cache';
@@ -63,7 +64,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
     setError(null);
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) throw new Error('Not signed in');
 
       const safeName = file.name.replace(/[^\w.\-]/g, '_');

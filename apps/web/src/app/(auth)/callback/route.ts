@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
       }
     );
 
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { error } = await authGateway.exchangeCodeForSession(supabase, code);
     if (!error) {
       cookieStore.delete(NEXT_PATH_COOKIE);
       return NextResponse.redirect(new URL(next, origin));

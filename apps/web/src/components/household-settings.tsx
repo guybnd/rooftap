@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -32,7 +33,7 @@ function useDaysSetting(column: DaysColumn, fallback: number, min: number) {
       setSaving(true);
       const parsed = val ? Math.max(min, Math.round(Number(val))) : fallback;
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (user) {
         await supabase
           .from("user_settings")

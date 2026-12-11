@@ -1,5 +1,6 @@
 // HOUP-69: native Supabase client binding. A singleton, re-bound whenever
 // the resolved config changes (switching servers) — see `resetSupabaseClient`.
+import { authGateway } from "@homeup/core";
 import { clearThreadCache, clearUpOverviewCache, createNativeClient, hasPersistedSession } from '@homeup/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { authStorageAdapter } from './secure-storage-adapter';
@@ -89,7 +90,7 @@ export function getCurrentSupabaseClient(): SupabaseClient {
 export async function performFullReset(previousConfig: PublicConfig | null): Promise<void> {
   if (previousConfig) {
     try {
-      await getSupabaseClient(previousConfig).auth.signOut();
+      await authGateway.signOut(getSupabaseClient(previousConfig));
     } catch {
       // Best-effort — proceed with the local wipe regardless of network
       // state; a stale server-side session on the old origin is harmless
@@ -108,7 +109,7 @@ export async function performFullReset(previousConfig: PublicConfig | null): Pro
 // origin, so /login (not /server-picker) is the right landing screen.
 export async function signOut(config: PublicConfig): Promise<void> {
   try {
-    await getSupabaseClient(config).auth.signOut();
+    await authGateway.signOut(getSupabaseClient(config));
   } catch {
     // Best-effort — proceed with the local unbind regardless of network
     // state; a stale server-side session is harmless once no client on this

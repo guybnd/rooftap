@@ -1,5 +1,6 @@
 'use client';
 
+import { authGateway } from '../../auth/gateway';
 // The X on a "Might be running low" suggestion, shared by both apps' Groceries
 // screens. It runs the user's remembered choice
 // (user_settings.grocery_suggest_dismiss). When none is stored yet, the screen
@@ -17,7 +18,7 @@ export async function saveGroceryDismissAction(supabase: SupabaseClient, action:
   try {
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await authGateway.getUser(supabase);
     if (!user) return;
     await supabase
       .from('user_settings')

@@ -1,5 +1,6 @@
 // Settings > Connected > Server, and About's Sign out (HOUP-616). Both were
 // rows on the old Settings hub; they now sit in the tab they belong to.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LogOut, Server, UserX } from 'lucide-react-native';
@@ -109,7 +110,7 @@ export function DeleteAccountRow() {
     try {
       const {
         data: { session },
-      } = await supabase.auth.getSession();
+      } = await authGateway.getSession(supabase);
       const res = await fetch(`${server.origin}/api/account/delete`, {
         method: 'POST',
         headers: {

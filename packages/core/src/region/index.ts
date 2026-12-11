@@ -1,3 +1,4 @@
+import { REGION_NAMES_EN } from './region-names';
 import { RegionProvider } from "./types";
 import type { PickerOption } from "../types";
 import { auProvider } from "./au";
@@ -71,7 +72,7 @@ export function listRegions(locale?: string): RegionOption[] {
     .map((id) => ({
       id,
       // `of()` returns the input back when ICU has no name for a code.
-      name: display?.of(id) ?? id,
+      name: (display?.of(id) ?? REGION_NAMES_EN[id]) || id,
       currency: currencyForCountry(id),
       curated: id in curatedProviders,
     }))

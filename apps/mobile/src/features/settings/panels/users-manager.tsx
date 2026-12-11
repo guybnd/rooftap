@@ -14,6 +14,7 @@
 // in apps/mobile yet, matching the caution appointment-modal.tsx already
 // noted for expo-file-system) in favor of a selectable Text the user can
 // long-press to copy natively.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { UserPlus } from 'lucide-react-native';
@@ -32,7 +33,7 @@ async function callAdminUsersApi(method: 'POST', body: Record<string, unknown>):
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   const res = await fetch(`${server.origin}/api/admin/users`, {
     method,

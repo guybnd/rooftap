@@ -2,6 +2,7 @@
 // server, so this resolves the configured server's origin and sends the
 // session token (the web middleware sends a tokenless /api request to
 // /login, which made the "forecast" the login page).
+import { authGateway } from "@homeup/core";
 import { useWeather as useCoreWeather, type WeatherData, type WeatherFetcher } from '@homeup/core';
 import { getStoredServer } from '@/lib/server-config';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -14,7 +15,7 @@ const fetchWeather: WeatherFetcher = async (lat, lng) => {
   if (!server) throw new Error('no server configured');
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   const res = await fetch(`${server.origin}/api/weather?lat=${lat}&lng=${lng}`, {
     headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
   });

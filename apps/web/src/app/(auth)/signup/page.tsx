@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState } from "react";
 import { FIELD_IN_GROUP, FieldGroup, FirstRunHeader, LegalLine } from "@/components/first-run";
 import { AUTH_PRIMARY, AuthLink, AuthNote, AuthScreen } from "@/components/auth-screen";
@@ -36,7 +37,7 @@ export default function SignUpPage() {
     setBusy(true);
     try {
       const email = normalizeIdentifier(identifier);
-      const { data, error: signUpError } = await createClient().auth.signUp({
+      const { data, error: signUpError } = await authGateway.signUp(createClient(), {
         email,
         password,
         options: {

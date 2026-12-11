@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -7,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export async function GET() {
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1 });
+    const { data, error } = await authGateway.admin.listUsers(admin, { page: 1, perPage: 1 });
     if (error) throw error;
     return NextResponse.json({ needsFirstUser: data.users.length === 0 });
   } catch (err) {

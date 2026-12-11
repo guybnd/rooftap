@@ -8,9 +8,10 @@ import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ChevronLeft, ChevronRight, Pencil, Phone } from 'lucide-react-native';
-import { BottomSheet, BottomSheetScrollView, Button, LeadingTile, Text, haptics, MeterTrack } from '@homeup/ui';
-import { countryName, formatMoneyIn, policyCard, type InsurancePolicy } from '@homeup/core';
+import { BottomSheet, BottomSheetScrollView, Button, LeadingTile, PropertyGroup, Text, haptics, MeterTrack } from '@homeup/ui';
+import { countryName, formatMoneyIn, policyCard, useModules, type InsurancePolicy } from '@homeup/core';
 import { FilesRow } from '@/components/documents/files-row';
+import { ContactRow } from '@/components/contacts/contact-row';
 import { KIND_ICON } from './kind-icon';
 
 export function PolicyCardSheet({
@@ -38,6 +39,7 @@ export function PolicyCardSheet({
   onCheckPrices: (p: InsurancePolicy) => void;
 }) {
   const policy = policies[index];
+  const contactsOn = useModules().feature('contacts.insurance');
   const count = policies.length;
   const go = React.useCallback(
     (step: number) => {
@@ -148,7 +150,15 @@ export function PolicyCardSheet({
             </View>
           )}
 
-          <FilesRow key={policy.id} standalone groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
+          {/* Contact then Files, in one group as in the mock (pick 5 A); Files alone while Contacts is off. */}
+          {contactsOn ? (
+            <PropertyGroup key={policy.id}>
+              <ContactRow groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} onNavigate={() => onOpenChange(false)} />
+              <FilesRow groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
+            </PropertyGroup>
+          ) : (
+            <FilesRow key={policy.id} standalone groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
+          )}
 
           <View className="flex-row gap-2">
             <Button className="h-10 flex-1 rounded-full" onPress={() => onCheckPrices(policy)}>

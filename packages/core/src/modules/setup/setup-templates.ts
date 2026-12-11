@@ -1,6 +1,7 @@
 // HOUP-88: Setup items starter templates (Australia region), relocated from
 // apps/web/src/app/setup/setup-templates.ts so both platforms seed
 // identically from one source.
+import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface TemplateItem {
@@ -56,7 +57,7 @@ export async function seedTemplateItems(
 ): Promise<number> {
   try {
     // Get current user
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await authGateway.getUser(supabase);
     if (!user) {
       console.error('Failed to seed templates: no authenticated user');
       return 0;

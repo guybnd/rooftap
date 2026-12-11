@@ -3,6 +3,7 @@
 // the server takes new accounts. A server that sends email asks the person to
 // confirm first; the email's link opens the web sign-in page, and they then
 // sign in here. A server with no mailer signs them in at once.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -56,7 +57,7 @@ export default function SignUpScreen() {
     setBusy(true);
     try {
       const email = normalizeIdentifier(identifier);
-      const { data, error: signUpError } = await getSupabaseClient(server.config).auth.signUp({
+      const { data, error: signUpError } = await authGateway.signUp(getSupabaseClient(server.config), {
         email,
         password,
         options: {

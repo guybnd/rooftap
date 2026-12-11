@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
     }
   );
 
-  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+  const { error: exchangeError } = await authGateway.exchangeCodeForSession(supabase, code);
   if (exchangeError) {
     console.error("[calendar-callback] exchangeCodeForSession failed:", exchangeError.message, exchangeError.status);
     return NextResponse.redirect(
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
 
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   if (!session?.user || !session.provider_token) {
     console.error("[calendar-callback] no provider_token on session after exchange");
@@ -80,7 +81,7 @@ export async function GET(request: Request) {
       "[calendar-callback] session user mismatch after OAuth exchange — aborting to prevent account swap",
       { expectedUserId, actualUserId: session.user.id }
     );
-    await supabase.auth.signOut();
+    await authGateway.signOut(supabase);
     return NextResponse.redirect(
       new URL(`/login?calendarError=${encodeURIComponent("account_mismatch")}`, origin)
     );

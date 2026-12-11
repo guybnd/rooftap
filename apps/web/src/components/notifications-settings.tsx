@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback } from "react";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { ReplyNotificationRows } from "@/components/assistant-settings";
@@ -211,7 +212,7 @@ function LeaveAlertSetting() {
   const change = async (next: string) => {
     setValue(next);
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await authGateway.getUser(supabase);
     if (!user) return;
     await supabase
       .from("user_settings")

@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback, useRef, type TouchEvent as ReactTouchEvent } from "react";
 import { Camera, ImagePlus, Trash2, X, ChevronLeft, ChevronRight, Loader2, Star, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
     setUploading(true);
     setUploadError(null);
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await authGateway.getUser(supabase);
     if (!user) {
       setUploading(false);
       return;

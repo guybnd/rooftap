@@ -4,6 +4,7 @@
 // parse-listing-api.ts: an absolute-origin fetch with the current Supabase
 // session's access token as `Authorization: Bearer` — the route's
 // getSessionUser() accepts this as a fallback to the cookie path (HOUP-216).
+import { authGateway } from "@homeup/core";
 import type { ParsedReceipt } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
@@ -15,7 +16,7 @@ async function authedFetch(path: string, init?: RequestInit): Promise<Response> 
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   return fetch(`${server.origin}${path}`, {
     ...init,

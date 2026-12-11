@@ -3,6 +3,7 @@
 // go only to the server this phone signs in to (POST /api/feedback/crash),
 // never anywhere else; that server decides whether they go on to the
 // Rooftap team.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Platform } from 'react-native';
 import { usePathname } from 'expo-router';
@@ -47,7 +48,7 @@ export const sendCrash: CrashSender = async (report) => {
   if (!server) return null;
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   if (!session?.access_token) return null;
   const res = await fetch(`${server.origin}/api/feedback/crash`, {
     method: 'POST',

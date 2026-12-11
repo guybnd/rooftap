@@ -1,6 +1,7 @@
 // The morning summary push: on by default, at the person's own time
 // (supabase/functions/notify-morning-summary). Saved to user_settings; the
 // rules and defaults are core's morning-summary.ts.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Sun } from 'lucide-react-native';
@@ -29,7 +30,7 @@ export function MorningSummarySettings() {
       const supabase = getCurrentSupabaseClient();
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await authGateway.getUser(supabase);
       if (!user) return;
       await supabase
         .from('user_settings')

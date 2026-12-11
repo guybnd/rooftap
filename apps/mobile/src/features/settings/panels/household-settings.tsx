@@ -4,6 +4,7 @@
 // reminder consumer reads this column yet (apps/mobile/src/app/setup is still
 // a Phase 2 placeholder), but persisting it here already unblocks that screen
 // once it ships.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { BellRing } from 'lucide-react-native';
@@ -39,7 +40,7 @@ function useDaysSetting(column: DaysColumn, fallback: number, min: number) {
         const supabase = getCurrentSupabaseClient();
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await authGateway.getUser(supabase);
         if (!user) return;
 
         await supabase.from('user_settings').upsert(

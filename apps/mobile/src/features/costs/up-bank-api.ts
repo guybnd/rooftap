@@ -3,6 +3,7 @@
 // features/shopper/shopper-api.ts: the server origin plus the Supabase
 // session as `Authorization: Bearer`.
 // Web twin: apps/web/src/lib/up-bank-client.ts.
+import { authGateway } from "@homeup/core";
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { createBankImportApi, createUpBankApi, type UpBankCall } from '@homeup/core';
@@ -17,7 +18,7 @@ const call: UpBankCall = async (path, init) => {
   if (!server) throw new Error('No server configured.');
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WAIT_MS);
   let res: Response;

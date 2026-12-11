@@ -10,6 +10,7 @@
 // long-press-to-select `<Text selectable>` instead of a copy button — that
 // needs no new package and uses the OS's native text-selection "Copy" menu
 // on both iOS and Android.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Bot, KeyRound } from 'lucide-react-native';
@@ -46,7 +47,7 @@ async function patRequest(method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: obje
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
   if (!session) throw new Error('Not signed in.');
   return fetch(`${server.origin}/api/pat`, {
     method,

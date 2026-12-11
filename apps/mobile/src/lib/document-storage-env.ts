@@ -6,6 +6,7 @@
 // memory when the file falls back to Supabase Storage.
 // Registered as a side effect from lib/legend/environment.ts.
 
+import { authGateway } from "@homeup/core";
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { configureDocumentStorage, type DocumentStorageEnvironment } from '@homeup/core';
@@ -18,7 +19,7 @@ const nativeDocumentStorage: DocumentStorageEnvironment = {
     if (!server) throw new Error('No server configured.');
     const {
       data: { session },
-    } = await getCurrentSupabaseClient().auth.getSession();
+    } = await authGateway.getSession(getCurrentSupabaseClient());
     const res = await fetch(`${server.origin}${path}`, {
       method: 'POST',
       headers: {

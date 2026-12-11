@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
@@ -24,7 +25,7 @@ async function getSessionUser() {
   );
   // getUser() validates the token with the Auth server; getSession() only reads
   // the cookie and is not trustworthy server-side.
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await authGateway.getUser(supabase);
   return user ?? null;
 }
 

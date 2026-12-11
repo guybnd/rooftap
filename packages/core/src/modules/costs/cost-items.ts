@@ -2,6 +2,7 @@
 // reusable by the Costs modal). Keeps cost-line creation in one place so the
 // capture "Invoice" path and the Costs UI stay consistent.
 
+import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CostCadence, CostCategory, CostItem } from '../../types';
 import type { PickerOption } from '../../types';
@@ -48,7 +49,7 @@ export async function createOneOffCostItem(
   groupId: string,
   fields: CreateOneOffCostItemFields
 ): Promise<CostItem> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await authGateway.getUser(supabase);
   if (!user) throw new Error('Not signed in');
 
   const cadence: CostCadence = 'one_off';

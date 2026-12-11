@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { normalizeIdentifier } from "@homeup/core";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
 
-  const { data: existing, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1 });
+  const { data: existing, error: listError } = await authGateway.admin.listUsers(admin, { page: 1, perPage: 1 });
   if (listError) {
     return NextResponse.json({ error: "Could not reach the auth service" }, { status: 503 });
   }
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   }
 
   const email = normalizeIdentifier(identifier);
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
+  const { data: created, error: createError } = await authGateway.admin.createUser(admin, {
     email,
     password,
     email_confirm: true,

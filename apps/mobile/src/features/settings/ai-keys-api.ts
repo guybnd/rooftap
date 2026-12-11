@@ -1,5 +1,6 @@
 // HOUP-436: native calls to /api/ai-keys (Settings > AI keys). Same
 // authedFetch pattern as features/shopper/shopper-api.ts.
+import { authGateway } from "@homeup/core";
 import type { AiKeyProvider, AiProvidersStatus, FeedbackInbox, HouseholdAiKeysStatus } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
@@ -9,7 +10,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (!server) throw new Error('No server configured.');
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   const res = await fetch(`${server.origin}${path}`, {
     ...init,
     headers: {

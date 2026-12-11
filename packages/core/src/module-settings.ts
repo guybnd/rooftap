@@ -7,6 +7,7 @@
 // Panels are named by id. Each app maps every id to its component
 // (apps/*/settings-registry.ts, typed against SettingsPanelId so a panel can't
 // be missing on one platform).
+import { authGateway } from './auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ModuleId } from './modules';
 import { ALL_MANIFESTS } from './module-manifests';
@@ -88,7 +89,7 @@ export async function saveUserSettings(supabase: SupabaseClient, patch: Partial<
   try {
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await authGateway.getUser(supabase);
     if (!user) return false;
     const { error } = await supabase
       .from('user_settings')

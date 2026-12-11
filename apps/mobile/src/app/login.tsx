@@ -6,6 +6,7 @@
 // With no stored server (a first launch) it signs in to the official server:
 // it stores that choice once the server's config loads, and "Use my own
 // server" under the form opens the picker.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
@@ -75,7 +76,7 @@ export default function LoginScreen() {
       fetchAuthSettings(stored.config.supabaseUrl, stored.config.supabaseAnonKey).then((s) => {
         if (!cancelled) setAuthSettings(s);
       });
-      const { data } = await getSupabaseClient(stored.config).auth.getSession();
+      const { data } = await authGateway.getSession(getSupabaseClient(stored.config));
       if (!cancelled) setHasSession(!!data.session);
     })();
     return () => {
@@ -109,7 +110,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const email = normalizeIdentifier(identifier);
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error: signInError } = await authGateway.signInWithPassword(supabase, { email, password });
       if (signInError) {
         console.error('Password sign-in failed:', signInError.message);
         setError(signInError.message);
@@ -133,7 +134,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const redirectTo = makeRedirectUri({ path: '/callback' });
-      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+      const { data, error: oauthError } = await authGateway.signInWithOAuth(supabase, {
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: true },
       });
@@ -146,7 +147,7 @@ export default function LoginScreen() {
       if (result.type !== 'success' || !result.url) return;
 
       const { params, errorCode } = getQueryParams(result.url);
-      const outcome = await completeOAuthRedirect(supabase.auth, params, errorCode);
+      const outcome = await completeOAuthRedirect(supabase, params, errorCode);
       if (outcome.status === 'error') {
         setError(outcome.message);
         return;

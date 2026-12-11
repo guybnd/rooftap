@@ -4,6 +4,7 @@
 // which shrinks and stores it and answers with the path; the screen then
 // saves the path on the recipe (core recipes/photos.ts).
 // Web twin: apps/web/src/app/recipes/recipe-photo.tsx.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -35,7 +36,7 @@ async function uploadPhoto(recipeId: string, uri: string): Promise<string> {
   if (!server) throw new Error('No server');
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   const res = await FileSystem.uploadAsync(`${server.origin}/api/recipe-photo?recipe=${encodeURIComponent(recipeId)}`, uri, {
     httpMethod: 'POST',
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,

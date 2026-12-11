@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
@@ -29,7 +30,7 @@ export async function getSessionUser() {
       },
     }
   );
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await authGateway.getUser(supabase);
   if (user) return user;
 
   const authHeader = (await headers()).get("authorization");
@@ -37,6 +38,6 @@ export async function getSessionUser() {
   if (scheme !== "Bearer" || !token) return null;
 
   const anon = createClient(appEnv.NEXT_PUBLIC_SUPABASE_URL!, appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const { data: { user: bearerUser } } = await anon.auth.getUser(token);
+  const { data: { user: bearerUser } } = await authGateway.getUser(anon, token);
   return bearerUser ?? null;
 }

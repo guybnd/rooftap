@@ -1,5 +1,6 @@
 'use client';
 
+import { authGateway } from "@homeup/core";
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SpectrumSweep } from '@/components/ui/spectrum-sweep';
 import { Fragment, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react';
@@ -323,7 +324,7 @@ export default function GroceriesPage() {
     saveAisleOrder(order); // localStorage mirror (offline / first paint)
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) return;
       await supabase
         .from('user_settings')
@@ -346,7 +347,7 @@ export default function GroceriesPage() {
     saveSortMode(mode);
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) return; // unconfirmed — marker stays
       const { error } = await supabase
         .from('user_settings')

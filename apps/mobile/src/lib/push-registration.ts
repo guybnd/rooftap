@@ -4,6 +4,7 @@
 // (/api/push/device-token, Bearer token: native has no cookie jar for the web
 // origin). The registered token is kept in SecureStore so the switch survives
 // restarts and turning off can DELETE the exact token.
+import { authGateway } from "@homeup/core";
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
@@ -22,7 +23,7 @@ export async function authedFetch(path: string, init?: RequestInit): Promise<Res
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   return fetch(`${server.origin}${path}`, {
     ...init,

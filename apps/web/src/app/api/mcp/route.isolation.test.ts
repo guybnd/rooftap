@@ -29,6 +29,16 @@ const DOCUMENT_LINKS = [
   { id: "l-visible", group_id: GROUP_ID, document_id: "d-visible", entity_type: "household_task", entity_id: "t-visible", created_at: "2026-12-01" },
   { id: "l-cross-group", group_id: OTHER_GROUP_ID, document_id: "d-cross-group", entity_type: "household_task", entity_id: "t-visible", created_at: "2026-12-02" },
 ];
+const CONTACTS = [
+  { id: "c-visible", group_id: GROUP_ID, deleted: false, private: false, created_by: OTHER_USER_ID, name: "Mira Levi", role: "Insurance broker" },
+  { id: "c-their-private", group_id: GROUP_ID, deleted: false, private: true, created_by: OTHER_USER_ID, name: "Their secret contact", role: null },
+  { id: "c-cross-group", group_id: OTHER_GROUP_ID, deleted: false, private: false, created_by: OTHER_USER_ID, name: "Other household's contact", role: null },
+];
+const CONTACT_LINKS = [
+  { id: "cl-visible", group_id: GROUP_ID, deleted: false, contact_id: "c-visible", entity_type: "household_task", entity_id: "t-visible" },
+  { id: "cl-private", group_id: GROUP_ID, deleted: false, contact_id: "c-their-private", entity_type: "household_task", entity_id: "t-visible" },
+  { id: "cl-cross-group", group_id: OTHER_GROUP_ID, deleted: false, contact_id: "c-cross-group", entity_type: "household_task", entity_id: "t-visible" },
+];
 
 // The household's module switches; every module is on unless a test turns one off.
 let moduleOff: ModuleId[] = [];
@@ -137,6 +147,12 @@ vi.mock("@/lib/supabase/admin", () => ({
       if (table === "document_links") {
         return chainable(DOCUMENT_LINKS, null);
       }
+      if (table === "contacts") {
+        return chainable(CONTACTS, null);
+      }
+      if (table === "contact_links") {
+        return chainable(CONTACT_LINKS, null);
+      }
       throw new Error(`unexpected table in isolation test: ${table}`);
     },
   }),
@@ -197,6 +213,14 @@ describe("MCP tool handlers — cross-household isolation and visibility (assemb
     moduleOff = ["documents"];
     const [noDocs] = await callTool("get_tasks", { done: false });
     expect(noDocs.files).toBeUndefined();
+  });
+
+  it("get_tasks lists a to-do's contacts from this household only, never someone else's Just me contact", async () => {
+    const [task] = await callTool("get_tasks", { done: false });
+    expect(task.contacts).toEqual([{ id: "c-visible", name: "Mira Levi", role: "Insurance broker" }]);
+    moduleOff = ["contacts"];
+    const [none] = await callTool("get_tasks", { done: false });
+    expect(none.contacts).toBeUndefined();
   });
 
   it("get_tasks filters by done", async () => {

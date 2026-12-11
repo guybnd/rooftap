@@ -60,7 +60,7 @@ function DevSignIn() {
       }
       const config = server.config;
       const result = await completeDevSignIn(
-        () => getSupabaseClient(config).auth,
+        () => getSupabaseClient(config),
         link,
         () => signOut(config),
       );

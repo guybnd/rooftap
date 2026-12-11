@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getSection } from "@homeup/core";
@@ -103,7 +104,7 @@ export function useSectionSettings() {
     let cancelled = false;
 
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user || cancelled) return;
       channel = supabase
         .channel(`user-settings-sections-${user.id}-${Math.random().toString(36).slice(2)}`)
@@ -143,7 +144,7 @@ export function useSectionSettings() {
       const supabase = createClient();
 
       // Get current user
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) {
         setLoading(false);
         return;
@@ -216,7 +217,7 @@ export function useSectionSettings() {
 
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (user) {
         await supabase
           .from("user_settings")
@@ -237,7 +238,7 @@ export function useSectionSettings() {
 
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (user) {
         await supabase
           .from("user_settings")
@@ -263,7 +264,7 @@ export function useSectionSettings() {
     // Persist (upsert: the settings row may not exist yet for a new user).
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (user) {
         await supabase
           .from("user_settings")
@@ -291,7 +292,7 @@ export function useSectionSettings() {
     // Persist (upsert: the settings row may not exist yet for a new user).
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (user) {
         await supabase
           .from("user_settings")

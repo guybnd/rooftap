@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { AssistantAnswers } from "@/components/assistant-answers";
 import { AssistantChatPopup } from "@/components/assistant-chat-popup";
 import { CookAlarms } from "@/components/cook/cook-alarms";
@@ -202,7 +203,7 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user: u } }) => {
+    authGateway.getUser(supabase).then(({ data: { user: u } }) => {
       if (u) {
         setUser({
           name: u.user_metadata?.full_name || u.email || "User",

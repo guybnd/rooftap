@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core/src/auth/gateway";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
@@ -88,7 +89,7 @@ export async function middleware(request: NextRequest) {
 
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   if (!session) {
     // Signed-out visitors to `/` see the landing page, with `/` kept in the address bar.

@@ -1,5 +1,6 @@
 "use client";
 
+import { authGateway } from "@homeup/core";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   DndContext,
@@ -104,7 +105,7 @@ export function GroceriesSettings() {
       grocery_suggest_dismiss?: string | null;
     }) => {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await authGateway.getUser(supabase);
       if (!user) return;
       await supabase
         .from("user_settings")

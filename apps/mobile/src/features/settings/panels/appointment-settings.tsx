@@ -4,6 +4,7 @@
 // native Appointments screen (HOUP-81, apps/mobile/src/app/appointments)
 // already reads via useDataCache().userSettings — no new plumbing needed
 // for that screen to pick up an edit made here.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Clock } from 'lucide-react-native';
@@ -33,7 +34,7 @@ export function AppointmentSettings() {
         const supabase = getCurrentSupabaseClient();
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await authGateway.getUser(supabase);
         if (!user) return;
 
         await supabase.from('user_settings').upsert(

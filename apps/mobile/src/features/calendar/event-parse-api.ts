@@ -3,6 +3,7 @@
 // POST /api/parse-event (AI) with the session's Bearer token, the same
 // authedFetch pattern as calendar-api.ts; a calendar file (.ics) is read on
 // the device with core's parseIcs.
+import { authGateway } from "@homeup/core";
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
@@ -18,7 +19,7 @@ async function post(body: Record<string, unknown>): Promise<EventParseResult> {
     if (!server) return { ok: false, error: 'No server configured.' };
     const {
       data: { session },
-    } = await getCurrentSupabaseClient().auth.getSession();
+    } = await authGateway.getSession(getCurrentSupabaseClient());
     const res = await fetch(`${server.origin}/api/parse-event`, {
       method: 'POST',
       headers: {

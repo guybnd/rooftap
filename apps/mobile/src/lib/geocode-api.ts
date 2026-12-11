@@ -6,6 +6,7 @@
 // attached as `Authorization: Bearer`. The nearest-POI haversine reduction
 // mirrors apps/web/src/lib/nearest-pois-client.ts (that file lives in
 // apps/web, so the pure calc is duplicated here rather than imported).
+import { authGateway } from "@homeup/core";
 import { haversineMeters, type NearbyPOI } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
@@ -17,7 +18,7 @@ async function authedFetch(path: string): Promise<Response | null> {
   const supabase = getCurrentSupabaseClient();
   const {
     data: { session },
-  } = await supabase.auth.getSession();
+  } = await authGateway.getSession(supabase);
 
   return fetch(`${server.origin}${path}`, {
     headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},

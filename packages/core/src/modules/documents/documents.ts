@@ -16,6 +16,7 @@
 // `File` in its thin facade (apps/web/src/lib/documents.ts); native builds
 // one from an expo-image-picker/expo-document-picker asset.
 
+import { authGateway } from '../../auth/gateway';
 import { ADDED_VIA_ASSISTANT } from './assistant-files';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
@@ -175,7 +176,7 @@ export async function uploadDocument({
   const validationError = validateDocumentMeta({ mimeType: input.mimeType, sizeBytes: input.sizeBytes });
   if (validationError) throw new Error(validationError);
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await authGateway.getUser(supabase);
   if (!user) throw new Error('Not signed in');
 
   // Pre-generate the row id so the storage path and the metadata row agree.
@@ -302,7 +303,7 @@ export async function registerDocument({
   tags,
   metadata,
 }: RegisterDocumentArgs): Promise<Document> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await authGateway.getUser(supabase);
   if (!user) throw new Error('Not signed in');
 
   const { data, error } = await supabase

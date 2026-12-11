@@ -54,7 +54,7 @@ describe('completeDevSignIn', () => {
   it('verifies the token hash as a magic link', async () => {
     const auth = fakeAuth();
     const signOut = vi.fn(async () => {});
-    const out = await completeDevSignIn(() => auth as never, { tokenHash: HASH, supabaseUrl: null }, signOut);
+    const out = await completeDevSignIn(() => ({ auth }) as never, { tokenHash: HASH, supabaseUrl: null }, signOut);
     expect(out).toEqual({ status: 'signed-in', email: 'dev@homeup.test' });
     expect(auth.verifyOtp).toHaveBeenCalledWith({ token_hash: HASH, type: 'magiclink' });
     expect(signOut).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe('completeDevSignIn', () => {
     const signOut = vi.fn(async () => {
       current = after;
     });
-    const out = await completeDevSignIn(() => current as never, { tokenHash: HASH, supabaseUrl: null }, signOut);
+    const out = await completeDevSignIn(() => ({ auth: current }) as never, { tokenHash: HASH, supabaseUrl: null }, signOut);
     expect(out.status).toBe('signed-in');
     expect(signOut).toHaveBeenCalledOnce();
     expect(before.verifyOtp).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe('completeDevSignIn', () => {
 
   it('passes the server error on', async () => {
     const auth = fakeAuth({ error: 'Token has expired or is invalid' });
-    const out = await completeDevSignIn(() => auth as never, { tokenHash: HASH, supabaseUrl: null }, async () => {});
+    const out = await completeDevSignIn(() => ({ auth }) as never, { tokenHash: HASH, supabaseUrl: null }, async () => {});
     expect(out).toEqual({ status: 'error', message: 'Token has expired or is invalid' });
   });
 });

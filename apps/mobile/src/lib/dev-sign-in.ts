@@ -12,7 +12,7 @@
 //
 // The token is single use and expires (the server's OTP expiry, one hour by
 // default). The link never carries a password or a service key.
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { authGateway, type AuthClient } from '@homeup/core';
 
 export const DEV_VARIANT_ID = 'com.homeup.mobile.dev';
 
@@ -43,22 +43,21 @@ export function sameSupabase(a: string | null | undefined, b: string | null | un
 
 export type DevSignInResult = { status: 'signed-in'; email: string | null } | { status: 'error'; message: string };
 
-type Auth = Pick<SupabaseClient['auth'], 'getSession' | 'verifyOtp'>;
 
 /**
- * Trades the token for a session. `getAuth` returns the current client's auth. `signOutFirst` runs when someone else is
+ * Trades the token for a session. `getClient` returns the current client. `signOutFirst` runs when someone else is
  * signed in, so switching from the test account to the demo account clears
  * the old session the same way Settings > Sign out does.
  */
 export async function completeDevSignIn(
-  getAuth: () => Auth,
+  getClient: () => AuthClient,
   link: DevSignInLink,
   signOutFirst: () => Promise<void>,
 ): Promise<DevSignInResult> {
-  const { data: existing } = await getAuth().getSession();
+  const { data: existing } = await authGateway.getSession(getClient());
   // Sign-out resets the client, so read it again afterwards.
   if (existing.session) await signOutFirst();
-  const { data, error } = await getAuth().verifyOtp({ token_hash: link.tokenHash, type: 'magiclink' });
+  const { data, error } = await authGateway.verifyOtp(getClient(), { token_hash: link.tokenHash, type: 'magiclink' });
   if (error) return { status: 'error', message: error.message };
   if (!data.session) return { status: 'error', message: 'The server gave no session for this link.' };
   return { status: 'signed-in', email: data.session.user?.email ?? null };

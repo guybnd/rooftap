@@ -1,3 +1,4 @@
+import { authGateway } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { isServerOperator, requireOwner } from "@/lib/admin-auth";
 import { isUsernameEmail, memberEmailAccountsAllowed } from "@/lib/member-email-accounts";
@@ -90,12 +91,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A user with that username or email already exists" }, { status: 409 });
   }
 
-  const { data: existing } = await admin.auth.admin.listUsers();
+  const { data: existing } = await authGateway.admin.listUsers(admin);
   if (existing?.users?.some((u) => u.email === email)) {
     return NextResponse.json({ error: "A user with that username or email already exists" }, { status: 409 });
   }
 
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
+  const { data: created, error: createError } = await authGateway.admin.createUser(admin, {
     email,
     password,
     email_confirm: true,

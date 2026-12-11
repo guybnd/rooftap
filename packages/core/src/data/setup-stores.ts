@@ -3,6 +3,7 @@
 // a plain Supabase entity (no Legend store): they're small and only edited
 // from these two surfaces.
 
+import { authGateway } from '../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SetupStore } from '../types';
 
@@ -39,7 +40,7 @@ export async function createSetupStore(
 ): Promise<SetupStore> {
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await authGateway.getUser(supabase);
   const { data, error } = await supabase
     .from('setup_stores')
     .insert({ group_id: groupId, ...storeColumns(fields), created_by: user?.id })

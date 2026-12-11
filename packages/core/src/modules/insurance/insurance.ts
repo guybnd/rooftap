@@ -19,6 +19,7 @@
 // rates). Costs keeps the household's one currency, so a policy in another
 // currency reaches Costs only through costs_cents
 // (20261130030000_insurance_two_countries.sql).
+import { REGION_NAMES_EN } from '../../region/region-names';
 import type { RowMenu } from '../../row-actions';
 import type { CostItem, PickerOption } from '../../types';
 import { addDaysISO, daysBetweenISO, dueDayLabel, todayISO } from '../../date-utils';
@@ -216,12 +217,12 @@ export function currencyForPolicyCountry(country: string | null, home: string): 
   return c && c !== home ? c : null;
 }
 
-/** "Israel" for "IL"; the code itself where the platform has no names. */
+/** "Israel" for "IL", also where the platform has no Intl.DisplayNames (the phone); the code itself for an unknown one. */
 export function countryName(code: string): string {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? code;
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) ?? REGION_NAMES_EN[code] ?? code;
   } catch {
-    return code;
+    return REGION_NAMES_EN[code.toUpperCase()] ?? code;
   }
 }
 

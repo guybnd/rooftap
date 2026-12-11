@@ -3,6 +3,7 @@
 // Same authedFetch pattern as features/recipes/parse-recipe-api.ts: an
 // absolute-origin fetch with the Supabase session as `Authorization: Bearer`.
 // Web twin: apps/web/src/lib/shopper-api.ts.
+import { authGateway } from "@homeup/core";
 import type { ScoutBrief, ScoutMessage, ScoutThread, ShopperPick, ShopperSearch, ShopperWant, SourceDeal } from '@homeup/core';
 import { overrideScoutRun } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -40,7 +41,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (!server) throw new Error('No server configured.');
   const {
     data: { session },
-  } = await getCurrentSupabaseClient().auth.getSession();
+  } = await authGateway.getSession(getCurrentSupabaseClient());
   const res = await fetch(`${server.origin}${path}`, {
     ...init,
     headers: {

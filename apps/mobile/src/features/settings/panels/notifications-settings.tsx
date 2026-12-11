@@ -6,6 +6,7 @@
 // (Bearer token — native has no cookie jar for the web origin). The registered
 // token is persisted in SecureStore so the toggle state survives app restarts
 // and disable can DELETE the exact token that was registered.
+import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -245,7 +246,7 @@ function LeaveAlertSetting() {
       const supabase = getCurrentSupabaseClient();
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await authGateway.getUser(supabase);
       if (!user) return;
       await supabase
         .from('user_settings')
