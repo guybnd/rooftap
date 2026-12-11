@@ -178,7 +178,7 @@ export function documentExpiryLabel(
     return {
       text: ago <= SOON_DAYS
         ? `expired ${ago}d ago`
-        : `expired ${date.toLocaleDateString(displayLocale('us'), { month: 'short', year: 'numeric' })}`,
+        : `expired ${date.toLocaleDateString(displayLocale(), { month: 'short', year: 'numeric' })}`,
       tone: 'expired',
     };
   }
@@ -188,7 +188,7 @@ export function documentExpiryLabel(
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return {
     text: `expires ${date.toLocaleDateString(
-      displayLocale('us'),
+      displayLocale(),
       sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', year: 'numeric' }
     )}`,
     tone: 'later',

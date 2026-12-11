@@ -37,7 +37,7 @@ import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu 
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';
 import { TaskChecklistPanel } from './task-checklist-panel';
-import { completion } from '@homeup/core';
+import { completion, isWaitingHeld } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
 import { GRAPHITE_DONE, POP_DUE_FILL, POP_INK, VAPOR, blockBandCss, memberColors, taskDueTone } from '@homeup/core';
 import type { CSSProperties } from 'react';
@@ -50,6 +50,7 @@ import { success } from '@/lib/haptics';
 import { toastUndoAction } from '@/lib/undo-toast';
 import { dueMeta, PRIORITY_LABEL, SNOOZE_PRESETS, SnoozeDateInput, type Priority, type MemberProfiles, type SnoozeDuration } from './task-meta';
 export type { SnoozeDuration } from './task-meta';
+import { WaitingSticker } from '@/components/waiting/waiting-sticker';
 
 // ── Shared swipe configs — right = done/undo, left = Snooze. Both layouts
 //    swipe the same way, so one set of configs backs both. ────────────────────
@@ -419,6 +420,8 @@ function taskRowMenu(t: TaskRowMenuInput): RowMenu {
 
 interface TaskRowProps {
   task: HouseholdTask;
+  /** "Waiting on Mira · 9 days" for a waiting to-do (core useWaitingStickers), or null. */
+  waitingLabelOf?: (task: HouseholdTask) => string | null;
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
   /** The viewing user — used to highlight their own tasks (FLUX-142). */
@@ -441,6 +444,7 @@ interface TaskRowProps {
 // ── Full layout — the Tasks list row ─────────────────────────────────────────
 export function TaskRow({
   task,
+  waitingLabelOf,
   groupMembers,
   memberProfiles,
   currentUserId,
@@ -587,7 +591,7 @@ export function TaskRow({
 
   const isDoneVisual = task.done || exit.pendingDone;
 
-  const due = !isDoneVisual && task.due_date ? dueMeta(task.due_date) : null;
+  const due = !isDoneVisual && task.due_date ? dueMeta(task.due_date, isWaitingHeld(task)) : null;
 
   // Hold opens the one to-do sheet, the same one a tap opens (HOUP-741).
   const longPress = useRowLongPress(() => onEdit(task));
@@ -773,6 +777,7 @@ export function TaskRow({
             </span>
           )}
         </ListItemMeta>
+        {!task.done && waitingLabelOf?.(task) && <WaitingSticker label={waitingLabelOf(task)!} />}
 
         {/* Portal line (Hearth PC): comments + (when linked) the checklist are
             the row's "nouns with a destination" — tappable chips opening an
@@ -821,7 +826,7 @@ export function TaskRow({
 
   // Pop (Guy's pick, Dec 7): Tasks rows match Home. Late and today's rows
   // fill, and the person it is for wears a band on the left.
-  const tone = task.done ? null : taskDueTone(task.due_date, todayISO());
+  const tone = task.done || isWaitingHeld(task) ? null : taskDueTone(task.due_date, todayISO());
   const memberIds = groupMembers.map((m) => m.user_id);
   const people = { assignees: assigneesOf(task) };
   const band = blockBandCss(memberColors(people, memberIds), POP_INK);

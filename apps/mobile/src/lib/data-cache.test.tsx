@@ -54,6 +54,7 @@ vi.mock('@homeup/core', async () => ({
   serverReleaseFromConfig: vi.fn(() => ({ version: null, minAppRuntime: null, latestApp: null })),
   getModulesSnapshot: () => ({ rows: null, available: null }),
   setHouseholdCurrency: vi.fn(),
+  setAppLocaleRegion: vi.fn(),
   setHouseholdMembers: vi.fn(),
   householdCurrency: () => 'AUD',
 }));

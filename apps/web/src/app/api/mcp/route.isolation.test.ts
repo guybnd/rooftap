@@ -12,7 +12,7 @@ const GROUP_ID = "group-a";
 const OTHER_GROUP_ID = "group-b";
 
 const TASKS = [
-  { id: "t-visible", group_id: GROUP_ID, assigned_to: null, private: false, deleted: false, title: "Visible task", done: false },
+  { id: "t-visible", group_id: GROUP_ID, assigned_to: null, private: false, deleted: false, title: "Visible task", done: false, waiting_on_contact_id: "c-their-private", waiting_since: "2026-12-02T08:00:00Z" },
   { id: "t-deleted", group_id: GROUP_ID, assigned_to: null, private: false, deleted: true, title: "Deleted task" },
   { id: "t-private-other", group_id: GROUP_ID, assigned_to: OTHER_USER_ID, private: true, deleted: false, title: "Private task (not mine)" },
   { id: "t-cross-group", group_id: OTHER_GROUP_ID, assigned_to: null, private: false, deleted: false, title: "Other household's task" },
@@ -38,6 +38,14 @@ const CONTACT_LINKS = [
   { id: "cl-visible", group_id: GROUP_ID, deleted: false, contact_id: "c-visible", entity_type: "household_task", entity_id: "t-visible" },
   { id: "cl-private", group_id: GROUP_ID, deleted: false, contact_id: "c-their-private", entity_type: "household_task", entity_id: "t-visible" },
   { id: "cl-cross-group", group_id: OTHER_GROUP_ID, deleted: false, contact_id: "c-cross-group", entity_type: "household_task", entity_id: "t-visible" },
+];
+
+// HOUP-837: updates on to-dos. Only a visible to-do's updates show; a
+// private to-do's and another household's never do.
+const TASK_COMMENTS = [
+  { id: "u-visible", group_id: GROUP_ID, household_task_id: "t-visible", user_id: OTHER_USER_ID, content: "Sent the form", created_at: "2026-12-03T08:00:00Z" },
+  { id: "u-private", group_id: GROUP_ID, household_task_id: "t-private-other", user_id: OTHER_USER_ID, content: "SECRET private update", created_at: "2026-12-04T08:00:00Z" },
+  { id: "u-cross-group", group_id: OTHER_GROUP_ID, household_task_id: "t-visible", user_id: OTHER_USER_ID, content: "SECRET other household", created_at: "2026-12-05T08:00:00Z" },
 ];
 
 // The household's module switches; every module is on unless a test turns one off.
@@ -153,6 +161,9 @@ vi.mock("@/lib/supabase/admin", () => ({
       if (table === "contact_links") {
         return chainable(CONTACT_LINKS, null);
       }
+      if (table === "household_task_comments") {
+        return chainable(TASK_COMMENTS, null);
+      }
       throw new Error(`unexpected table in isolation test: ${table}`);
     },
   }),
@@ -223,6 +234,13 @@ describe("MCP tool handlers — cross-household isolation and visibility (assemb
     expect(none.contacts).toBeUndefined();
   });
 
+  it("get_tasks lists a visible to-do's updates only, and never names someone else's Just me contact as Waiting on", async () => {
+    const [task] = await callTool("get_tasks", { done: false });
+    expect(task.updates.map((u: { text: string }) => u.text)).toEqual(["Sent the form"]);
+    expect(task.waiting_on).toMatchObject({ who: "Someone", since: "2026-12-02" });
+    expect(JSON.stringify(await callTool("get_tasks"))).not.toContain("SECRET");
+  });
+
   it("get_tasks filters by done", async () => {
     expect((await callTool("get_tasks", { done: false })).map((t: { id: string }) => t.id)).toEqual(["t-visible"]);
     expect((await callTool("get_tasks", { done: true })).map((t: { id: string }) => t.id)).toEqual(["t-bill"]);
@@ -259,6 +277,19 @@ describe("MCP write-tool handlers — group scoping and visibility (HOUP-9)", ()
   it("update_task refuses another member's private task (visibility)", async () => {
     const result = await callTool("update_task", { task_id: "t-private-other", title: "Renamed" });
     expect(result.error).toBe("Task not found");
+  });
+
+  it("add_update adds to a visible to-do and refuses another member's private one or another household's (HOUP-837)", async () => {
+    expect(await callTool("add_update", { item: "todo", id: "t-visible", text: "Called Mira" })).toEqual({ ok: true });
+    expect((await callTool("add_update", { item: "todo", id: "t-private-other", text: "x" })).error).toBe("Task not found");
+    expect((await callTool("add_update", { item: "todo", id: "t-cross-group", text: "x" })).error).toBe("Task not found");
+  });
+
+  it("update_task sets Waiting on by a typed name, and refuses someone else's Just me contact by name", async () => {
+    expect(await callTool("update_task", { task_id: "t-visible", waiting_on: "the bank" })).toEqual({ ok: true, id: "t-visible" });
+    expect(await callTool("update_task", { task_id: "t-visible", waiting_on: null })).toEqual({ ok: true, id: "t-visible" });
+    // Their Just me contact is invisible to me, so the name is only a typed name, never a link to it.
+    expect(await callTool("update_task", { task_id: "t-visible", waiting_on: "c-their-private" })).toEqual({ ok: true, id: "t-visible" });
   });
 
   it("complete_task marks a visible task done and stamps completed_at", async () => {

@@ -98,3 +98,19 @@ export async function deleteEntityComment(
   const { error } = await supabase.from(table).delete().eq('id', commentId);
   if (error) throw error;
 }
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** An update's date for its byline (HOUP-837): "today", "Dec 2", or "Dec 2, 2025" in another year. Local time. */
+export function commentDateLabel(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return 'today';
+  const base = `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return d.getFullYear() === now.getFullYear() ? base : `${base}, ${d.getFullYear()}`;
+}
+
+/** Whether an update was written while its item waited (its dot wears the Waiting on yellow). */
+export function writtenWhileWaiting(comment: Pick<EntityComment, 'created_at'>, waitingSince: string | null | undefined): boolean {
+  return !!waitingSince && comment.created_at >= waitingSince;
+}

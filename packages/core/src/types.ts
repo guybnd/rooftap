@@ -638,6 +638,12 @@ export interface HouseholdTask {
   /** FLUX-156: when this to-do was created for a dated checklist, opens it.
    *  Optional (additive column) so existing task-construction sites are unaffected. */
   linked_checklist_id?: string | null;
+  /** Waiting on a contact (contacts module); missing before 'household.waiting-on' (waiting-on.ts). */
+  waiting_on_contact_id?: string | null;
+  /** Waiting on someone by typed name, when no contact is picked. */
+  waiting_on_name?: string | null;
+  /** When the waiting began; set means the to-do is waiting on someone. */
+  waiting_since?: string | null;
   created_at: string;
   updated_at: string;
   deleted: boolean; // soft-delete tombstone for offline sync (FLUX-148)

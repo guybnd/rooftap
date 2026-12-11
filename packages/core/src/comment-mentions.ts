@@ -96,6 +96,7 @@ const REPLY_TABLES: Record<string, string> = {
   household_task_comments: 'household_task_id',
   cost_item_comments: 'cost_item_id',
   setup_item_comments: 'setup_item_id',
+  insurance_policy_comments: 'insurance_policy_id',
 };
 
 /** The Reply details in a push's data, or null when they're missing or name a table we don't post to. */

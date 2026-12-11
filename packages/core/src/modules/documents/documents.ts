@@ -76,7 +76,7 @@ export const EXPIRY_CATEGORIES = new Set<DocType>([
 
 /** Default name: "<Category> – <date>[ – <OCR title>]". */
 export function defaultDocName(docType: DocType, ocrTitle?: string | null): string {
-  const datePart = new Date().toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short', year: 'numeric' });
+  const datePart = new Date().toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   const base = `${docTypeLabel(docType)} – ${datePart}`;
   return ocrTitle ? `${base} – ${ocrTitle}` : base;
 }

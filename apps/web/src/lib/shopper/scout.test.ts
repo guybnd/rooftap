@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 import type { Group, ScoutBrief } from "@homeup/core";
 import type { AssistantBrain } from "@/lib/assistant/provider";
 import type { LlmClient, LlmRequest, LlmStep } from "@/lib/assistant/llm";
-import { completeScout, draftPicks, runScoutAgent, scoutPushPayload, scoutSystemPrompt, type FoundOffer } from "./scout";
+import { completeScout, draftPicks, money, runScoutAgent, scoutPushPayload, scoutSystemPrompt, type FoundOffer } from "./scout";
 import type { ShopperSearch } from "@homeup/core";
 
 const brief: ScoutBrief = { text: "A 65 inch OLED for the lounge", budget_min_cents: null, budget_max_cents: 200000, need_by: null, where: ["nearby", "online"] };
@@ -77,7 +77,7 @@ describe("runScoutAgent", () => {
     expect(out.storesChecked).toBe(2);
     expect(out.picks[0]).toMatchObject({ store: "JB Hi-Fi", price_cents: 189900 });
     const toolResult = requests[1].messages.find((m) => m.role === "tool");
-    expect(toolResult?.role === "tool" && toolResult.content).toContain("o1: LG C4 65 OLED | JB Hi-Fi | A$1,899 | in stock");
+    expect(toolResult?.role === "tool" && toolResult.content).toContain("o1: LG C4 65 OLED | JB Hi-Fi | $1,899 | in stock");
   });
 
   it("tells the model when its picks don't use a ref, and lets it try again", async () => {
@@ -117,7 +117,7 @@ describe("runScoutAgent", () => {
 describe("scoutSystemPrompt", () => {
   it("states the budget, deadline and where in the household's currency", () => {
     const prompt = scoutSystemPrompt({ ...brief, budget_min_cents: 150000, need_by: "2026-11-01", where: ["secondhand"] }, group, "AUD", "2026-10-21");
-    expect(prompt).toContain("Budget: A$1,500 to A$2,000. Need by: 2026-11-01. Where they'll buy: Second hand.");
+    expect(prompt).toContain("Budget: $1,500 to $2,000. Need by: 2026-11-01. Where they'll buy: Second hand.");
     expect(prompt).toContain("Brief: A 65 inch OLED for the lounge");
   });
 });
@@ -134,7 +134,7 @@ describe("run-finished push (HOUP-464)", () => {
   it("says how many picks, under what budget, and opens the run", () => {
     expect(scoutPushPayload(search, { picks: 3, failed: false }, "AUD")).toEqual({
       title: "Scout found 3 picks",
-      body: "A 65 inch OLED for the lounge, under A$2,000",
+      body: "A 65 inch OLED for the lounge, under $2,000",
       url: "/shopper/scout/s1",
       tag: "scout-s1",
     });
@@ -158,5 +158,14 @@ describe("run-finished push (HOUP-464)", () => {
     const { llm } = scripted([step({ text: "nothing" })]);
     await expect(completeScout(admin, search, group, brain, { llm, search: async () => [], push })).resolves.toBeUndefined();
     expect(push).toHaveBeenCalledWith(admin, ["u1"], expect.objectContaining({ title: "Scout didn't finish" }));
+  });
+});
+
+describe("money (HOUP-896 review)", () => {
+  it("shows each currency's own short symbol, not its ISO code", () => {
+    expect(money(200000, "USD")).toBe("$2,000");
+    expect(money(200000, "AUD")).toBe("$2,000");
+    expect(money(1250, "EUR")).toBe("€12.50");
+    expect(money(200000, "ILS")).toBe("₪2,000");
   });
 });

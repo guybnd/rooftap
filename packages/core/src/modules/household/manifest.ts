@@ -24,7 +24,7 @@ export const householdModule = defineModule({
     // Bill and document reminders are household tasks that belong to Costs and
     // Documents (task-modules.ts), so the table syncs while any of the three is on.
     household_tasks: { reach: { tools: ['get_tasks', 'create_task', 'update_task', 'complete_task', 'delete_task', 'get_agenda'] }, sync: ['household', 'costs', 'documents'] },
-    household_task_comments: { reach: { none: REACH_REASONS.comments } },
+    household_task_comments: { reach: { tools: ['get_tasks', 'add_update'] } },
   },
   tools: [
     { name: 'get_tasks', kind: 'read' },
@@ -33,6 +33,7 @@ export const householdModule = defineModule({
     { name: 'complete_task', kind: 'write' },
     { name: 'delete_task', kind: 'write' },
     { name: 'get_agenda', kind: 'read' },
+    { name: 'add_update', kind: 'write' },
   ],
   settings: ['task-defaults'],
   slots: ['search'],

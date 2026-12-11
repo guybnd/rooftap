@@ -12,7 +12,8 @@ set -euo pipefail
 #            the app works in a browser opened by the network address over
 #            plain http (when Node and Playwright are installed),
 #            row level security keeps a second account out of it, files
-#            upload to storage, the edge functions answer and realtime
+#            upload to storage and through the file gate (a "Just me"
+#            file stays closed to a housemate), the edge functions answer and realtime
 #            accepts a WebSocket.
 #   upgrade  An install of the newest release tag with older migrations (or
 #            --from <ref>) with data in it is upgraded to this checkout:
@@ -198,6 +199,14 @@ req() {
 # Pull a top-level string field out of a JSON body without needing jq.
 json_field() { sed -n "s/.*\"$1\" *: *\"\\([^\"]*\\)\".*/\\1/p" | head -1; }
 
+# The user id (sub) inside an access token.
+jwt_sub() {
+  local p
+  p="$(printf '%s' "$1" | cut -d. -f2 | tr '_-' '/+')"
+  while [ $(( ${#p} % 4 )) -ne 0 ]; do p="$p="; done
+  printf '%s' "$p" | base64 -d 2> /dev/null | json_field sub
+}
+
 expect_status() {
   local what="$1" want="$2" status
   status="$(cat "$work/code" 2> /dev/null)"
@@ -289,6 +298,57 @@ check_browser() {
   fi
 }
 
+# The file gate on a self-hosted server (HOUP-852). With no FILE_STORE_*
+# settings the gate's store is Supabase Storage, and the bucket rules stay on
+# as a second lock. Checks: an upload by item through /api/storage, a view
+# link that opens, another household refused, and a "Just me" file that a
+# housemate can open neither through the gate nor from storage directly.
+check_file_gate() {
+  local dir="$1" name="$2" token1="$3" group1="$4" token2="$5" anon body item path url token3 user3
+  anon="$(get_env "$dir" ANON_KEY)"
+  item="$(cat /proc/sys/kernel/random/uuid)"
+
+  body="$(req POST "$app/api/storage" "{\"op\":\"upload\",\"kind\":\"document\",\"groupId\":\"$group1\",\"itemId\":\"$item\",\"filename\":\"gate.pdf\",\"mimeType\":\"application/pdf\",\"sizeBytes\":12}" "Authorization: Bearer $token1")"
+  expect_status "the file gate hands out an upload slot" 200
+  path="$(printf '%s' "$body" | json_field path)"
+  url="$(printf '%s' "$body" | json_field url | sed 's/\\u0026/\&/g')"
+  if [ "$(printf '%s' "$body" | json_field store)" = "supabase" ]; then pass "the gate uses Supabase Storage when no FILE_STORE_* is set"; else fail "gate store: $body"; fi
+  curl -s -o "$work/body" -w '%{http_code}' -X PUT "$url" -H 'Content-Type: application/pdf' -H 'x-upsert: false' \
+    --data-binary '%PDF-1.4 gate' > "$work/code" || true
+  expect_status "the file uploads to the gate's slot" 200
+
+  req POST "$kong/rest/v1/documents" "{\"id\":\"$item\",\"group_id\":\"$group1\",\"storage_path\":\"$path\",\"filename\":\"gate.pdf\",\"mime_type\":\"application/pdf\",\"doc_type\":\"other\",\"source\":\"capture\",\"uploaded_by\":\"$(jwt_sub "$token1")\"}" \
+    "apikey: $anon" "Authorization: Bearer $token1" "Prefer: return=minimal" > /dev/null
+  expect_status "owner saves the document row" 201
+
+  body="$(req POST "$app/api/storage" "{\"op\":\"view\",\"kind\":\"document\",\"id\":\"$item\"}" "Authorization: Bearer $token1")"
+  expect_status "the gate gives the owner a view link" 200
+  url="$(printf '%s' "$body" | json_field url | sed 's/\\u0026/\&/g')"
+  curl -s -o "$work/body" -w '%{http_code}' "$url" > "$work/code" || true
+  expect_status "the view link opens the file" 200
+  grep -q 'PDF-1.4 gate' "$work/body" && pass "the file comes back unchanged" || fail "the file came back different"
+
+  req POST "$app/api/storage" "{\"op\":\"view\",\"kind\":\"document\",\"id\":\"$item\"}" "Authorization: Bearer $token2" > /dev/null
+  expect_status "the gate refuses another household" 404
+
+  admin_user "$dir" housemate@e2e.test housemate-pass-1
+  token3="$(sign_in "$dir" housemate@e2e.test housemate-pass-1)"
+  user3="$(jwt_sub "$token3")"
+  sql "$dir" "$name" "insert into public.group_members (group_id, user_id) values ('$group1', '$user3')" > /dev/null
+  req POST "$app/api/storage" "{\"op\":\"view\",\"kind\":\"document\",\"id\":\"$item\"}" "Authorization: Bearer $token3" > /dev/null
+  expect_status "a housemate opens a shared file through the gate" 200
+
+  req PATCH "$kong/rest/v1/documents?id=eq.$item" '{"private":true}' "apikey: $anon" "Authorization: Bearer $token1" "Prefer: return=minimal" > /dev/null
+  expect_status "owner makes the file Just me" 204
+  req POST "$app/api/storage" "{\"op\":\"view\",\"kind\":\"document\",\"id\":\"$item\"}" "Authorization: Bearer $token3" > /dev/null
+  expect_status "the gate refuses a housemate a Just me file" 404
+  curl -s -o "$work/body" -w '%{http_code}' "$kong/storage/v1/object/documents/$path" \
+    -H "apikey: $anon" -H "Authorization: Bearer $token3" > "$work/code" || true
+  expect_status "storage's own rules refuse the housemate too" '400|403|404'
+  req POST "$app/api/storage" "{\"op\":\"view\",\"kind\":\"document\",\"id\":\"$item\"}" "Authorization: Bearer $token1" > /dev/null
+  expect_status "the owner still opens their Just me file" 200
+}
+
 run_fresh() {
   local dir="$work/fresh" name="$project_prefix-fresh" anon service token1 token2 group1 group2
   log "fresh install from this checkout"
@@ -342,6 +402,8 @@ run_fresh() {
   curl -s -o "$work/body" -w '%{http_code}' "$kong/storage/v1/object/documents/$group1/e2e/note.pdf" \
     -H "apikey: $anon" -H "Authorization: Bearer $token1" > "$work/code" || true
   expect_status "owner downloads it again" 200
+
+  check_file_gate "$dir" "$name" "$token1" "$group1" "$token2"
 
   req POST "$kong/functions/v1/notify-due-tasks" "{}" "apikey: $anon" "Authorization: Bearer $anon" > /dev/null
   expect_status "edge functions run and refuse the anon key" '401|403'

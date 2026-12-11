@@ -19,6 +19,8 @@ vi.mock('@homeup/core', async (importOriginal) => {
     // The live row: the store holds nothing here, so the sheet saves from its opening copy.
     useRows: () => [],
     householdTasks$: () => ({}),
+    useStoreHelpers: () => ({ patchRow: vi.fn() }),
+    useEntityCommentCount: () => ({ count: 0, loading: false, refresh: () => {} }),
   };
 });
 vi.mock('@/lib/data-cache', () => ({
@@ -28,6 +30,8 @@ vi.mock('@/components/entity-comments', () => ({ EntityComments: () => <p>commen
 vi.mock('./task-checklist-panel', () => ({ TaskChecklistPanel: () => <p>checklist panel</p> }));
 vi.mock('@/components/documents/files-row', () => ({ FilesRow: () => null }));
 vi.mock('@/components/contacts/contact-row', () => ({ ContactRow: () => null }));
+vi.mock('@/components/waiting/waiting-on-row', () => ({ WaitingOnRow: () => null }));
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }));
 
 import { HouseholdTaskModal } from './household-task-modal';
 
@@ -114,10 +118,10 @@ describe('HouseholdTaskModal (edit)', () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ priority: 'high', linked_checklist_id: 'cl-new' });
   });
 
-  it('opens the comments thread in place', async () => {
+  it('opens the updates thread in place', async () => {
     await render(task());
     expect(document.body.textContent).not.toContain('comments thread');
-    await click(row('Comments'));
+    await click(row('Updates'));
     expect(document.body.textContent).toContain('comments thread');
   });
 

@@ -8,6 +8,8 @@ import { addDaysISO, daysBetweenISO, dueDayLabel } from '../../date-utils';
 import type { BriefRow, BriefSection, HelperBrief } from '../../module-helpers';
 import { compareTasksByDueDateTimeOrder } from './task-list-view';
 import { isAssignedTo } from '../../assignees';
+import { isTaskOverdue } from './household-tasks';
+import { wasDueLabel } from '../../waiting-on';
 
 /** At most this many rows a section; the chat folds the rest under Show all. */
 const WEEK_ROWS = 40;
@@ -21,18 +23,22 @@ export function weekBrief(input: {
 }): HelperBrief {
   const open = input.tasks.filter((t) => t && !t.deleted && !t.done && typeof t.due_date === 'string').sort(compareTasksByDueDateTimeOrder);
   const last = addDaysISO(input.today, 6);
-  const late = open.filter((t) => t.due_date! < input.today);
+  // A to-do held by a wait (HOUP-837) is not late, and is left out of the late list.
+  const late = open.filter((t) => isTaskOverdue(t, input.today));
   const today = open.filter((t) => t.due_date === input.today);
   const week = open.filter((t) => t.due_date! > input.today && t.due_date! <= last);
+  // Past due but waiting on someone: their own section, not late (HOUP-837).
+  const waiting = open.filter((t) => t.due_date! < input.today && !isTaskOverdue(t, input.today));
   const row = (t: HouseholdTask): BriefRow => ({
     kind: 'item',
     id: t.id,
     title: t.title,
     trailing: dueDayLabel(t.due_date!, input.today),
-    warn: t.due_date! < input.today,
+    warn: isTaskOverdue(t, input.today),
   });
   const sections: BriefSection[] = [];
   if (late.length) sections.push({ id: 'late', title: 'Overdue', rows: late.slice(0, WEEK_ROWS).map(row), module: 'household' });
+  if (waiting.length) sections.push({ id: 'waiting', title: 'Waiting on others', rows: waiting.slice(0, WEEK_ROWS).map((t) => ({ ...row(t), trailing: wasDueLabel(t.due_date!) })), module: 'household' });
   if (today.length) sections.push({ id: 'today', title: 'Today', rows: today.slice(0, WEEK_ROWS).map(row), module: 'household' });
   if (week.length) sections.push({ id: 'week', title: 'Later this week', rows: week.slice(0, WEEK_ROWS).map(row), module: 'household' });
 

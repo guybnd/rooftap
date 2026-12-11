@@ -366,12 +366,12 @@ export function SummaryHero({
           <PopShrinkPart part="fade">
             {numberHead ? (
               <p className="flex flex-col">
-                <span className="text-xs font-medium text-muted-foreground">{ctx.now.toLocaleDateString(displayLocale('us'), { weekday: 'long' })}</span>
-                <span className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">{ctx.now.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'long' })}</span>
+                <span className="text-xs font-medium text-muted-foreground">{ctx.now.toLocaleDateString(displayLocale(), { weekday: 'long' })}</span>
+                <span className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">{ctx.now.toLocaleDateString(displayLocale(), { day: 'numeric', month: 'long' })}</span>
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                {ctx.now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })}
+                {ctx.now.toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}
               </p>
             )}
           </PopShrinkPart>

@@ -20,7 +20,7 @@ export function todayStr(): string {
 export function formatDateLabel(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   const dt = new Date(y, (m ?? 1) - 1, d ?? 1);
-  return dt.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short' });
+  return dt.toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short' });
 }
 
 /** An item counts toward today's session if it was marked Got it today. */

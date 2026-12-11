@@ -128,7 +128,7 @@ async function summaryFor(
     // To-dos, bills and document reminders due up to tomorrow, while the module that owns each is on.
     admin
       .from("household_tasks")
-      .select("title, due_date, due_time, private, assigned_to, assignees, template_key")
+      .select("*") // "*": waiting_since (HOUP-837) is there only on servers that have it
       .eq("group_id", groupId)
       .eq("deleted", false)
       .eq("done", false)

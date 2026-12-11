@@ -40,7 +40,7 @@ function moveInLabel(iso: string): string {
   today.setHours(0, 0, 0, 0);
   const days = Math.round((date.getTime() - today.getTime()) / 86_400_000);
   if (days >= 0 && days <= 6) return formatRelativeDay(date);
-  return date.toLocaleDateString(displayLocale("us"), {
+  return date.toLocaleDateString(displayLocale(), {
     month: "short",
     day: "numeric",
     ...(y !== today.getFullYear() ? { year: "numeric" } : {}),

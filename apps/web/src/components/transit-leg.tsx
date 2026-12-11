@@ -21,7 +21,7 @@ interface TransitLegProps {
 // the buffer value, and a mode's time only when it won't fit. H6: 12-hour
 // times ("Leave by 11:00 AM").
 function formatTime(date: Date): string {
-  return date.toLocaleTimeString(displayLocale("us"), { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" });
 }
 
 function formatMinutes(seconds: number): string {

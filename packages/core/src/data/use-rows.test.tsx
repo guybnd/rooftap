@@ -72,6 +72,22 @@ describe('useRows', () => {
     expect(result.current.map((r) => r.id)).toEqual(['a']);
   });
 
+  it('hands a memoised row a new object when a field changes in place (HOUP-880)', () => {
+    const store$ = observable<Record<string, Row>>({ a: row('a'), b: row('b') });
+    const raw = store$.peek().a;
+    const { result } = renderHook(() => useRows(store$));
+    const first = result.current;
+
+    act(() => {
+      store$.a.name.set('moved');
+    });
+    // Legend kept the same raw object; a row memoised on it would skip its redraw.
+    expect(store$.peek().a).toBe(raw);
+    expect(result.current[0]).not.toBe(first[0]);
+    expect(result.current[0].name).toBe('moved');
+    expect(result.current[1]).toBe(first[1]);
+  });
+
   it('applies the where filter', () => {
     const store$ = observable<Record<string, Row>>({ a: row('a'), b: row('b') });
     const { result } = renderHook(() => useRows(store$, (r) => r.id === 'b'));

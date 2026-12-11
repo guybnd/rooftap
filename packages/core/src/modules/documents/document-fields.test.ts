@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { documentMetadataValue } from './document-fields';
+import { setAppLocaleRegion } from '../../locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 describe('documentMetadataValue', () => {
   it('reads an ISO date as a short date and leaves other values alone', () => {

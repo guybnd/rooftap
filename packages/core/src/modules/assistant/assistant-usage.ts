@@ -87,7 +87,7 @@ export function formatTokens(n: number): string {
 /** "October 2026" for an `assistant_usage.month` value ("2026-10-01"). */
 export function usageMonthLabel(month: string): string {
   const [y, m] = month.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(displayLocale('us'), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(displayLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** The month before or after an `assistant_usage.month` value. */

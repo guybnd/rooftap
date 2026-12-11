@@ -47,6 +47,13 @@ export interface SummaryTask extends AssigneeFields {
   due_date: string;
   due_time?: string | null;
   private?: boolean | null;
+  /** Waiting on someone since then (HOUP-837): never overdue while it waits. */
+  waiting_since?: string | null;
+}
+
+/** The waiting rule of core isWaitingHeld, in the person's own time zone. */
+function heldByWait(t: SummaryTask, _today: string, _timeZone: string): boolean {
+  return !!t.waiting_since;
 }
 
 export interface SummaryEvent extends AssigneeFields {
@@ -115,7 +122,7 @@ export function buildMorningSummary(input: MorningSummaryInput): MorningSummary 
   const mine = input.tasks.filter((t) => taskIsForReader(t, userId));
   const byTime = (a: SummaryTask, b: SummaryTask) =>
     a.due_date.localeCompare(b.due_date) || (a.due_time ?? "99").localeCompare(b.due_time ?? "99");
-  const overdue = mine.filter((t) => t.due_date < today).sort((a, b) => b.due_date.localeCompare(a.due_date));
+  const overdue = mine.filter((t) => t.due_date < today && !heldByWait(t, today, timeZone)).sort((a, b) => b.due_date.localeCompare(a.due_date));
   const due = mine.filter((t) => t.due_date === today).sort(byTime);
   const next = mine.filter((t) => t.due_date === tomorrow).sort(byTime);
   const events = input.events

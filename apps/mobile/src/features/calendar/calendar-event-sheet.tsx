@@ -21,11 +21,11 @@ function memberLabel(userId: string | null, profiles: MemberProfiles): string {
 function formatTimeRange(ev: GoogleCalendarEventWithAttribution): string {
   const start = new Date(ev.starts_at);
   if (ev.is_all_day) {
-    return `${start.toLocaleDateString(displayLocale('us'), { weekday: 'long', month: 'long', day: 'numeric' })} · All day`;
+    return `${start.toLocaleDateString(displayLocale(), { weekday: 'long', month: 'long', day: 'numeric' })} · All day`;
   }
   const end = ev.ends_at ? new Date(ev.ends_at) : null;
-  const startLabel = `${start.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' })}`;
-  return end ? `${startLabel} – ${end.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' })}` : startLabel;
+  const startLabel = `${start.toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' })}`;
+  return end ? `${startLabel} – ${end.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' })}` : startLabel;
 }
 
 export interface CalendarEventSheetProps {

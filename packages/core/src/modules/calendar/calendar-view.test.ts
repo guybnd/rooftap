@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Apartment, Appointment, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from '../../types';
 import type { CalendarEntry } from '../../slots/types';
 import {
@@ -15,6 +15,11 @@ import {
   isSameLocalDay,
   timedStartHours,
 } from './calendar-view';
+import { setAppLocaleRegion } from '../../locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 // Local wall-clock instants, so the tests hold in any time zone.
 const at = (day: number, hour = 0, minute = 0) => new Date(2026, 9, day, hour, minute).toISOString();

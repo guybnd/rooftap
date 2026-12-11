@@ -976,7 +976,7 @@ export function bankDayLabel(iso: string, now: Date = new Date()): string {
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
-  const label = d.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short' });
+  const label = d.toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short' });
   return d.getFullYear() === now.getFullYear() ? label : `${label} ${d.getFullYear()}`;
 }
 

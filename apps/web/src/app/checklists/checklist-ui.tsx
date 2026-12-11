@@ -37,8 +37,8 @@ export function scheduledDateMeta(
   const date = new Date(`${dateISO}T00:00:00`);
   const label =
     diff < 7
-      ? date.toLocaleDateString(displayLocale('us'), { weekday: 'long' })
-      : date.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
+      ? date.toLocaleDateString(displayLocale(), { weekday: 'long' })
+      : date.toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
   return { label, tone };
 }
 

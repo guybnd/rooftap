@@ -40,6 +40,7 @@ const PERSONAL = new Set([
   "group_invitations.invited_user_id",
   "group_members.user_id",
   "household_task_comments.user_id",
+  "insurance_policy_comments.user_id",
   "morning_summary_pushes.user_id",
   "oauth_authorization_codes.user_id",
   "oauth_tokens.user_id",

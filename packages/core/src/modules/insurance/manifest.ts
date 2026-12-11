@@ -29,6 +29,7 @@ export const insuranceModule = defineModule({
       reach: { tools: ['get_insurance_policies', 'add_insurance_policy', 'update_insurance_policy', 'log_insurance_quote'] },
       sync: ['insurance'],
     },
+    insurance_policy_comments: { reach: { tools: ['get_insurance_policies', 'add_update'] } },
   },
   tools: [
     { name: 'get_insurance_policies', kind: 'read' },

@@ -243,7 +243,7 @@ export function monthlyProjection(
   const buckets: MonthBucket[] = Array.from({ length: months }, (_, k) => {
     const d = new Date(from.getFullYear(), from.getMonth() + k, 1);
     return {
-      label: d.toLocaleString(displayLocale("au"), { month: "short" }),
+      label: d.toLocaleString(displayLocale(), { month: "short" }),
       total: 0,
       byCategory: {},
       recurring: 0,

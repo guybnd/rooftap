@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   compareHeroItems,
   NOW_QUEUE_MAX,
   earnedAllClear,
   feedDayLabel,
   feedLandingAfter,
+  feedRowTone,
   feedRowWhen,
   groupFeedItems,
   heroItemEndsAt,
@@ -21,6 +22,11 @@ import {
 } from "./feed";
 import type { HeroItem } from "./hero";
 import type { Appointment, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from "./types";
+import { setAppLocaleRegion } from "./locale";
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion("US"));
+afterAll(() => setAppLocaleRegion(null));
 
 const TODAY = "2026-10-18"; // a Sunday
 
@@ -412,5 +418,19 @@ describe("feedLandingAfter", () => {
     const done = item({ id: "d", title: "Water plants", dueDate: TOMORROW, done: true });
     const late = item({ id: "late", title: "Lock up", dueDate: TOMORROW, dueTime: "22:00" });
     expect(feedLandingAfter([car, bins, done], late, false)).toBe("bins");
+  });
+});
+
+describe("feedRowTone (HOUP-837)", () => {
+  const task = { id: "t1" } as HouseholdTask;
+  it("fills a late to-do in Earlier", () => {
+    expect(feedRowTone(item({ task, overdue: true }), "earlier", TODAY)).toBe("late");
+  });
+  it("leaves a to-do held by a wait unfilled in Earlier", () => {
+    expect(feedRowTone(item({ task, overdue: false }), "earlier", TODAY)).toBeNull();
+  });
+  it("keeps today's fill and none for done rows", () => {
+    expect(feedRowTone(item({ task }), TODAY, TODAY)).toBe("today");
+    expect(feedRowTone(item({ task, done: true, overdue: true }), "earlier", TODAY)).toBeNull();
   });
 });

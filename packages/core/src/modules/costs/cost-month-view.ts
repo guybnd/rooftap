@@ -131,25 +131,25 @@ export function bankMatchLabel(match: string): string {
 /** "October" from a YYYY-MM key. */
 export function monthLongName(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleString(displayLocale('au'), { month: 'long' });
+  return new Date(y, m - 1, 1).toLocaleString(displayLocale(), { month: 'long' });
 }
 
 /** "Oct" from a YYYY-MM key. */
 export function monthShortName(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleString(displayLocale('au'), { month: 'short' }).slice(0, 3);
+  return new Date(y, m - 1, 1).toLocaleString(displayLocale(), { month: 'short' }).slice(0, 3);
 }
 
 /** "Oct 31", the last day of a YYYY-MM key's month. */
 export function monthLastDayLabel(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return new Date(y, m, 0).toLocaleDateString(displayLocale('au'), { month: 'short', day: 'numeric' });
+  return new Date(y, m, 0).toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
 }
 
 /** "Oct 28" from a YYYY-MM-DD day or an instant. */
 export function costDayLabel(date: string): string {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00`) : new Date(date);
-  return d.toLocaleDateString(displayLocale('au'), { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
 }
 
 /** Money with its sign: "+$120", "−$45". */

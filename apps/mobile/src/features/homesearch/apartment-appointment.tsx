@@ -87,7 +87,7 @@ export function ApartmentAppointment({ apartmentId }: { apartmentId: string }) {
 
   const formatWhen = (dateString: string) => {
     const d = new Date(dateString);
-    const time = d.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' });
+    const time = d.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' });
     return `${formatRelativeDay(d)} · ${time}`;
   };
 

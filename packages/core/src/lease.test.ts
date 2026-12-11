@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   LEASE_REMINDER_TITLE,
@@ -11,6 +11,11 @@ import {
 } from './lease';
 import { parseReminderKey } from './reminders';
 import { taskOwnerModule } from './task-modules';
+import { setAppLocaleRegion } from './locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 const TODAY = '2026-10-19';
 

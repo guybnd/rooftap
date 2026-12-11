@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ChecklistTaskItem, HouseholdTask } from '../../types';
 import {
   checklistItemsByChecklistId,
@@ -9,6 +9,11 @@ import {
   type TaskUndoPresenterFactory,
 } from './task-list-view';
 import { bucketTasksByDueDate } from './household-tasks';
+import { setAppLocaleRegion } from '../../locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 function task(overrides: Partial<HouseholdTask> & { id: string }): HouseholdTask {
   return {

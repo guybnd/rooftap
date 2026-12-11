@@ -153,7 +153,7 @@ export const MONEY_SUMMARY_QUIET_DAYS: Record<MoneySummaryKind, number> = { week
 
 function monthName(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleString(displayLocale('au'), { month: 'long' });
+  return new Date(y, m - 1, 1).toLocaleString(displayLocale(), { month: 'long' });
 }
 
 function listOf(names: string[]): string {

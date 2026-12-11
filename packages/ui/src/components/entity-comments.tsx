@@ -18,6 +18,7 @@ import {
   MENTION_LOOK,
   isNewComment,
   NO_ONE_TO_TAG,
+  commentDateLabel,
   mentionSegments,
   mentionedNames,
   taggablePeople,
@@ -26,12 +27,14 @@ import {
   useMentionDraft,
   caretAfterEdit,
   useModules,
+  writtenWhileWaiting,
   type CommentItemPrivacy,
   type MentionOption,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import * as haptics from '../lib/haptics';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { useHueFill } from '../lib/hue-fill';
 import { useStickerStyle } from './sticker';
 import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
 
@@ -65,6 +68,13 @@ export interface EntityCommentsProps {
    * comments scroll above it, and the @ list opens in place over the box.
    */
   pinBox?: boolean;
+  /**
+   * HOUP-837: "update" draws the Updates timeline of the admin-info pick
+   * (a dot, the text, "name · date", newest first) under to-dos and policies.
+   */
+  noun?: 'comment' | 'update';
+  /** The item waits on someone since then: updates written since wear the Waiting on yellow. */
+  waitingSince?: string | null;
 }
 
 export function EntityComments({
@@ -81,6 +91,8 @@ export function EntityComments({
   highlightId,
   newSince,
   pinBox = false,
+  noun = 'comment',
+  waitingSince,
 }: EntityCommentsProps) {
   const target = React.useMemo(() => ({ table, fkColumn, entityId }), [table, fkColumn, entityId]);
   const { comments, loading, submitting, error, addComment, removeComment } = useEntityComments(
@@ -137,7 +149,76 @@ export function EntityComments({
     return 'User';
   };
 
-  const list = (
+  const sunDot = useHueFill('sun').fill;
+  const skyDot = useHueFill('sky').fill;
+  const firstName = (userId: string) => {
+    const profile = memberProfiles[userId];
+    if (profile?.name) return profile.name.split(/\s+/)[0];
+    if (profile?.email) return profile.email.split('@')[0];
+    return userId === currentUserId ? 'You' : 'Someone';
+  };
+
+  // HOUP-837: the Updates timeline (pick 3, mock values: 12px dot with a 2px
+  // ink ring, 13.5px text, 11.5px "name · date"). Same as the web component.
+  const timeline = loading ? (
+    <View className="items-center py-3">
+      <ActivityIndicator />
+    </View>
+  ) : comments.length === 0 ? (
+    <Text className="px-1 text-caption text-muted-foreground">No updates yet.</Text>
+  ) : (
+    <View className="px-1">
+      {comments.map((comment) => (
+        <View
+          key={comment.id}
+          className="flex-row gap-2.5 rounded-lg py-2"
+          style={
+            glowing && comment.id === highlightId
+              ? { backgroundColor: MENTION_LOOK.glow, boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}` }
+              : undefined
+          }
+        >
+          <View
+            className="mt-1 h-3 w-3 rounded-full border-2 border-foreground"
+            style={{ backgroundColor: writtenWhileWaiting(comment, waitingSince) ? sunDot : skyDot }}
+          />
+          <View className="min-w-0 flex-1">
+            <Text className="text-[13.5px] leading-[19px] text-foreground">
+              {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((seg, i) =>
+                seg.mention ? (
+                  <Text key={i} className="font-bold" style={{ backgroundColor: MENTION_LOOK.tag, borderRadius: 5 }}>
+                    {seg.text}
+                  </Text>
+                ) : (
+                  seg.text
+                ),
+              )}
+            </Text>
+            <Text className="text-[11.5px] text-muted-foreground">
+              {firstName(comment.user_id)} · {commentDateLabel(comment.created_at)}
+            </Text>
+          </View>
+          {comment.user_id === currentUserId && (
+            <Pressable
+              onPress={() => void removeComment(comment.id)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Delete update"
+            >
+              <Trash2 size={12} className="text-muted-foreground" />
+            </Pressable>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+
+  const list = noun === 'update' ? (
+    <>
+      {timeline}
+      {error && <Text className="mt-2 text-caption text-destructive">{error}</Text>}
+    </>
+  ) : (
     <>
       {loading ? (
         <View className="items-center py-4">
@@ -278,8 +359,8 @@ export function EntityComments({
             draft.setCaret(e.nativeEvent.selection.end);
             if (place) setPlace(undefined);
           }}
-          placeholder="Add a comment…"
-          accessibilityLabel="Add a comment"
+          placeholder={noun === 'update' ? 'Add an update' : 'Add a comment…'}
+          accessibilityLabel={noun === 'update' ? 'Add an update' : 'Add a comment'}
           className="flex-1 rounded-full border-foreground bg-card px-4 text-body text-foreground placeholder:text-muted-foreground"
           style={{ height: COMMENT_LOOK.box, borderWidth: 2 }}
           editable={!submitting}
@@ -290,7 +371,7 @@ export function EntityComments({
           onPress={handleSubmit}
           disabled={submitting || !text.trim()}
           accessibilityRole="button"
-          accessibilityLabel="Post comment"
+          accessibilityLabel={`Post ${noun}`}
           accessibilityState={{ disabled: submitting || !text.trim() }}
           className="items-center justify-center"
           style={[sendSticker, { width: COMMENT_LOOK.box, height: COMMENT_LOOK.box }]}

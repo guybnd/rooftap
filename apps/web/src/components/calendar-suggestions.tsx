@@ -122,7 +122,7 @@ export function CalendarSuggestions({ apartments }: CalendarSuggestionsProps) {
                 <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                   {formatRelativeDay(date)}
                   {" · "}
-                  {date.toLocaleTimeString(displayLocale("us"), { hour: "numeric", minute: "2-digit" })}
+                  {date.toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" })}
                 </p>
                 {s.location && <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.location}</p>}
               </div>

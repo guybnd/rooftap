@@ -71,7 +71,7 @@ export function moveInCountdown(
   today: string = todayISO()
 ): { label: string; sub: string } | null {
   if (!moveInDate) return null;
-  const sub = new Date(`${moveInDate}T00:00:00`).toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
+  const sub = new Date(`${moveInDate}T00:00:00`).toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
   const d = daysBetweenISO(today, moveInDate);
   if (d > 0) return { label: `${d} day${d === 1 ? '' : 's'} until move-in`, sub };
   if (d === 0) return { label: 'Move-in day is today', sub };

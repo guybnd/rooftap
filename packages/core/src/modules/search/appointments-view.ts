@@ -8,7 +8,7 @@ import { displayLocale } from '../../locale';
 
 /** H6: a 12-hour clock time, "10:30 AM" (never "10:30 am" or a 24h pair). */
 export function appointmentClockTime(date: Date): string {
-  return date.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' });
+  return date.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' });
 }
 
 /**

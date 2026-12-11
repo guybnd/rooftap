@@ -10,14 +10,13 @@ import * as React from 'react';
 import { TextInput } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { StickyNote, CalendarDays, Clock, Flag, Repeat, AlarmClock, ListTodo, MessageSquare, RotateCcw } from 'lucide-react-native';
+import { StickyNote, CalendarDays, Clock, Flag, Repeat, AlarmClock, ListTodo, RotateCcw } from 'lucide-react-native';
 import {
   Avatar,
   AvatarStack,
   Text,
   ChoiceChips,
   DueEditor,
-  EntityComments,
   ListGroup,
   ListItem,
   ListItemContent,
@@ -44,11 +43,13 @@ import {
   assigneesOf,
   completion,
   dueValueLabel,
+  isWaiting,
   TASK_SNOOZE_PRESETS,
   taskSnoozePatch,
   useAddChecklistToTask,
   useLinkedChecklist,
   useRows,
+  useStoreHelpers,
   householdTasks$,
   peopleLabel,
   JUST_ME_ID,
@@ -79,7 +80,8 @@ import { ContactRow } from '@/components/contacts/contact-row';
 import { RepeatField } from './repeat-field';
 import { randomUUID } from '@/lib/uuid';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { UpdatesRow } from '@/components/waiting/updates-row';
+import { WaitingOnRow } from '@/components/waiting/waiting-on-row';
 import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
@@ -195,6 +197,7 @@ function HouseholdTaskSheet({
   // The to-do as it is now: a tick in the checklist here can mark it done or
   // reopen it, so the save on close starts from this, not the opening copy.
   const live = useRows<HouseholdTask>(householdTasks$(groupId), (r) => r.id === task?.id)[0];
+  const { patchRow } = useStoreHelpers(householdTasks$(groupId), currentUserId);
   // A snooze moves Due without detaching a moving template, as every snooze does.
   const snoozedDue = React.useRef<string | null>(null);
   const [attempted, setAttempted] = React.useState(false);
@@ -357,7 +360,7 @@ function HouseholdTaskSheet({
   const quickFields: ItemSheetQuickField[] = [
     {
       id: 'due',
-      label: dueValueLabel(view.dueDate, today),
+      label: dueValueLabel(view.dueDate, today, isWaiting(live ?? task)),
       icon: <CalendarDays size={14} className="text-muted-foreground" />,
       set: !!view.dueDate,
       lit: lit('due') || lit('time'),
@@ -403,7 +406,7 @@ function HouseholdTaskSheet({
     >
       <PropertyRows>
         <PropertyGroup>
-          <PropertyRow id="due" leading={<PropertyIcon Icon={CalendarDays} />} label="Due" value={dueValueLabel(view.dueDate, today)} valueSet={!!view.dueDate}>
+          <PropertyRow id="due" leading={<PropertyIcon Icon={CalendarDays} />} label="Due" value={dueValueLabel(view.dueDate, today, isWaiting(live ?? task))} valueSet={!!view.dueDate}>
             <DueEditor value={view.dueDate} onChange={setDue} />
           </PropertyRow>
           {!!view.dueDate && (
@@ -414,6 +417,7 @@ function HouseholdTaskSheet({
           <PropertyRow id="who" leading={whoFace(28)} label="Who" value={whoLabel} valueSet={view.private || view.assignees.length > 0}>
             <WhoEditor people={people} selected={view.private ? [JUST_ME_ID] : view.assignees} many={assigneeList} onChange={pickWho} />
           </PropertyRow>
+          {task && <WaitingOnRow groupId={task.group_id} kind="household_task" item={live ?? task} owner={(live ?? task).assigned_to} save={(patch) => patchRow(task.id, patch)} />}
           {task && <ContactRow groupId={task.group_id} entityType="household_task" entityId={task.id} privateItem={task.private} onNavigate={submit} />}
           {task && <FilesRow groupId={task.group_id} entityType="household_task" entityId={task.id} privateItem={task.private} />}
           <PropertyRow
@@ -458,21 +462,7 @@ function HouseholdTaskSheet({
               onAdded={setLinkedChecklistId}
             />
           )}
-          {task && (
-            <PropertyRow id="comments" leading={<PropertyIcon Icon={MessageSquare} />} label="Comments" value="Open" valueSet={false}>
-              <EntityComments
-                table="household_task_comments"
-                fkColumn="household_task_id"
-                entityId={task.id}
-                supabase={supabase ?? getCurrentSupabaseClient()}
-                currentUserId={currentUserId}
-                memberProfiles={memberProfiles}
-                onChanged={onCommentsChanged}
-                privacy={{ private: task.private, owner: task.assigned_to }}
-                itemLabel="to-do"
-              />
-            </PropertyRow>
-          )}
+          {task && <UpdatesRow kind="household_task" entityId={task.id} waitingSince={(live ?? task).waiting_since} privacy={{ private: (live ?? task).private, owner: (live ?? task).assigned_to }} supabase={supabase} onChanged={onCommentsChanged} />}
         </PropertyGroup>
         {task?.done && (
           <ListGroup>

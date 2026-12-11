@@ -555,7 +555,7 @@ function moduleProposal(tool: string, args: Record<string, unknown>): string | n
 function mealNightName(dateISO: string): string {
   const [y, m, d] = dateISO.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  return `${date.toLocaleDateString(displayLocale('us'), { weekday: 'long' })} ${d} ${date.toLocaleDateString(displayLocale('us'), { month: 'short' })}`;
+  return `${date.toLocaleDateString(displayLocale(), { weekday: 'long' })} ${d} ${date.toLocaleDateString(displayLocale(), { month: 'short' })}`;
 }
 
 function quoted(value: unknown): string {

@@ -9,7 +9,7 @@ import { authGateway } from "@homeup/core";
 // (covers same-tab edits even if realtime isn't enabled for the table).
 
 import { useEffect, useState } from 'react';
-import { isStoreSynced, isTaskOwnerEnabled, useModules } from '@homeup/core';
+import { isStoreSynced, isTaskOverdue, isTaskOwnerEnabled, useModules, type HouseholdTask } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { todayISO } from '@/app/tasks/moving-tasks';
 
@@ -38,11 +38,14 @@ export function useOverdueTaskCount(): number {
       if (!groupId) return;
       const { data } = await supabase
         .from('household_tasks')
-        .select('template_key')
+        // '*' so waiting_since comes back where the server has it (HOUP-837):
+        // a to-do held by a wait is not late. Older servers lack the column.
+        .select('*')
         .eq('group_id', groupId)
         .eq('done', false)
         .lt('due_date', todayISO());
-      if (!cancelled) setOverdue(data ?? []);
+      const today = todayISO();
+      if (!cancelled) setOverdue(((data ?? []) as HouseholdTask[]).filter((t) => isTaskOverdue(t, today)));
     };
 
     const onFocus = () => recount();

@@ -39,7 +39,8 @@ function fixture(): Record<string, Row[]> {
       { group_id: G, user_id: OTHER, role: "member" },
     ],
     household_tasks: [
-      { ...base, id: "t1", title: "Open task", private: false, assigned_to: null, created_by: ME, due_date: today, completed: false, priority: "medium" },
+      // Waits on someone else's Just me contact: the name must never show.
+      { ...base, id: "t1", title: "Open task", private: false, assigned_to: null, created_by: ME, due_date: today, completed: false, priority: "medium", waiting_on_contact_id: "c2", waiting_since: "2026-12-01T00:00:00Z" },
       { ...base, id: "t2", title: "SECRET task", private: true, assigned_to: OTHER, created_by: OTHER, due_date: today, completed: false, priority: "medium" },
     ],
     events: [
@@ -68,7 +69,7 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "ss2", query: "SECRET search", title: "SECRET search", hidden_from: [ME], created_by: OTHER, status: "done" },
     ],
     insurance_policies: [
-      { ...base, id: "ip1", title: "Open car policy", kind: "car", status: "active", private: false, created_by: ME, premium_period: "year", quotes: [] },
+      { ...base, id: "ip1", title: "Open car policy", kind: "car", status: "active", private: false, created_by: ME, premium_period: "year", quotes: [], waiting_on_contact_id: "c2", waiting_since: "2026-12-01T00:00:00Z" },
       { ...base, id: "ip2", title: "SECRET life policy", kind: "life", status: "active", private: true, created_by: OTHER, premium_period: "year", quotes: [] },
     ],
     contacts: [
@@ -89,6 +90,15 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "d2", title: "SECRET payslip", filename: "SECRET-payslip.pdf", doc_type: "other", source: "upload", storage_path: `${G}/d2/SECRET.pdf`, tags: ["SECRET"], metadata: {}, folder_id: null, expiry_date: null, private: true, uploaded_by: OTHER },
     ],
     document_links: [{ ...base, id: "dl1", document_id: "d2", entity_type: "household_task", entity_id: "t1" }],
+    // Updates on someone else's Just me to-do and policy (HOUP-837).
+    household_task_comments: [
+      { group_id: base.group_id, id: "u1", household_task_id: "t1", user_id: ME, content: "Open update", created_at: "2026-12-02T00:00:00Z" },
+      { group_id: base.group_id, id: "u2", household_task_id: "t2", user_id: OTHER, content: "SECRET update", created_at: "2026-12-02T00:00:00Z" },
+    ],
+    insurance_policy_comments: [
+      { group_id: base.group_id, id: "pu1", insurance_policy_id: "ip1", user_id: ME, content: "Open policy update", created_at: "2026-12-02T00:00:00Z" },
+      { group_id: base.group_id, id: "pu2", insurance_policy_id: "ip2", user_id: OTHER, content: "SECRET policy update", created_at: "2026-12-02T00:00:00Z" },
+    ],
     shopper_wants: [
       { ...base, id: "sw1", name: "Open want", query: "Open want", hidden_from: [], created_by: ME, status: "watching" },
       { ...base, id: "sw2", name: "SECRET want", query: "SECRET want", hidden_from: [ME], created_by: OTHER, status: "watching" },

@@ -20,6 +20,7 @@ import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
 import { basic, DETAIL, fail, notAllMembers, ok, PEOPLE, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
+import { latestUpdates, TAG, UPDATE_TABLES, updateTags, WAITING_ON, waitingInput, waitingNotes } from "./item-updates";
 import { type ToolData } from "../tool-data";
 
 // To-dos. A private to-do is its assignee's (tool-data.ts). A bill or
@@ -83,7 +84,7 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_tasks",
     {
       description:
-        "Household to-dos visible to the authenticated user. Pass done false for what's still open, or done true for what got done: done ones come newest first with completed_at and who ticked it off (completed_by). repeats says how often a to-do repeats in words (repeat_rule is the calendar rule, recurrence_days its rough day count); ticking off a repeating one makes the next. Each task says whether it's assigned to you. files lists the documents linked to it (ids for read_document), contacts the contacts linked to it (ids for get_contacts).",
+        "Household to-dos visible to the authenticated user. Pass done false for what's still open, or done true for what got done: done ones come newest first with completed_at and who ticked it off (completed_by). repeats says how often a to-do repeats in words (repeat_rule is the calendar rule, recurrence_days its rough day count); ticking off a repeating one makes the next. Each task says whether it's assigned to you. files lists the documents linked to it (ids for read_document), contacts the contacts linked to it (ids for get_contacts), waiting_on who it waits on and for how many days (a waiting to-do is not counted overdue), updates its newest dated updates.",
       inputSchema: {
         done: z.boolean().optional(),
         search: z.string().optional().describe('Only to-dos whose title contains this text, any case (say "bins").'),
@@ -103,16 +104,21 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         .filter((t) => !completed_since || (!!t.completed_at && t.completed_at.slice(0, 10) >= completed_since))
         .sort((a, b) => Number(a.done) - Number(b.done) || (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
       const ids = tasks.map((t) => t.id);
-      const [files, contacts] = await Promise.all([
+      const names = await memberNames(admin, groupId).catch(() => new Map<string, string>());
+      const nameOf = (id: string) => (id === userId ? "you" : (names.get(id) ?? "someone"));
+      const [files, contacts, waiting, updates] = await Promise.all([
         enabled.has("documents") ? linkedFiles(db, "household_task", ids) : new Map<string, LinkedFile[]>(),
         enabled.has("contacts") ? linkedContacts(db, "household_task", ids) : new Map<string, LinkedContact[]>(),
+        waitingNotes(db, tasks, enabled.has("contacts")),
+        latestUpdates(db, "household_task", ids, nameOf),
       ]);
       const links = (id: string) => ({
         ...(files.has(id) ? { files: files.get(id) } : {}),
         ...(contacts.has(id) ? { contacts: contacts.get(id) } : {}),
+        ...(waiting.has(id) ? { waiting_on: waiting.get(id) } : {}),
+        ...(updates.has(id) ? { updates: updates.get(id) } : {}),
       });
       if (detail === "full") return ok(tasks.map((t) => ({ ...t, ...links(t.id) })));
-      const names = tasks.some((t) => t.completed_by) ? await memberNames(admin, groupId).catch(() => new Map<string, string>()) : null;
       const shaped = tasks.map((t) => ({
         ...basic(t, TASK_BASIC),
         ...(taskRepeatLabel(t) ? { repeats: taskRepeatLabel(t) } : {}),
@@ -120,7 +126,7 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         assignee_user_ids: assigneesOf(t),
         ...(t.completed_by
           ? {
-              completed_by: t.completed_by === userId ? "you" : (names?.get(t.completed_by) ?? "someone"),
+              completed_by: nameOf(t.completed_by),
             }
           : {}),
         ...links(t.id),
@@ -198,7 +204,7 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "update_task",
     {
       description:
-        "Update fields on an existing household to-do (title, due date/time, notes, priority, private flag, who it is for, how often it repeats). Only the fields provided are changed; omit a field to leave it as-is. repeat_rule null (or repeat_every_days null) stops it repeating.",
+        "Update fields on an existing household to-do (title, due date/time, notes, priority, private flag, who it is for, how often it repeats, who it waits on). Only the fields provided are changed; omit a field to leave it as-is. repeat_rule null (or repeat_every_days null) stops it repeating.",
       inputSchema: {
         task_id: z.string(),
         title: z.string().min(1).optional(),
@@ -219,9 +225,10 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
             "Repeat every this many days, for a plain day count (every 3 days). For weeks, months and years use repeat_rule instead. null stops repeating.",
           ),
         repeat_rule: z.string().nullable().optional().describe(REPEAT_RULE_HELP),
+        waiting_on: WAITING_ON,
       },
     },
-    async ({ task_id, repeat_every_days, repeat_rule, assignee_user_ids, ...patch }) => {
+    async ({ task_id, repeat_every_days, repeat_rule, assignee_user_ids, waiting_on, ...patch }) => {
       const task = await findTask(task_id);
       if (!task) return fail("Task not found");
       if (assignee_user_ids !== undefined && (patch.private ?? task.private))
@@ -243,6 +250,12 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         // A day count, or stopping: the calendar rule goes too.
         updates.recurrence_days = repeat_rule === null && repeat_every_days === undefined ? null : (repeat_every_days ?? null);
         updates.repeat_rule = null;
+      }
+      if (waiting_on !== undefined) {
+        const owner = "assigned_to" in updates ? (updates.assigned_to as string | null) : task.assigned_to;
+        const w = await waitingInput(db, { ...task, private: patch.private ?? task.private }, owner, waiting_on, enabled.has("contacts"));
+        if ("error" in w) return fail(w.error);
+        Object.assign(updates, w.patch);
       }
       if (Object.keys(updates).length > 0) {
         await db.update("household_tasks", task_id, updates);
@@ -301,6 +314,41 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
       if (!task) return fail("Task not found");
       await db.remove("household_tasks", task_id);
       return ok({ ok: true, id: task_id });
+    },
+    null,
+  );
+
+  tool(
+    "add_update",
+    {
+      description:
+        "Add a dated update to a to-do or an insurance policy, as the app's Updates list does (\"Sent the signed form to Mira\"). It shows under the item, newest first, with your name and the date. Pass tag with first names to tag people, as @ does in the app (they get a push). Use update_task or update_insurance_policy with waiting_on to say who it now waits on.",
+      inputSchema: {
+        item: z.enum(["todo", "policy"]),
+        id: z.string().describe("The to-do's or the policy's id."),
+        text: z.string().min(1).max(2000),
+        tag: TAG,
+      },
+    },
+    async ({ item, id, text, tag }) => {
+      if (!text.trim()) return fail("text is empty");
+      const kind = item === "todo" ? "household_task" : "insurance_policy";
+      if (kind === "insurance_policy" && !enabled.has("insurance")) return fail("Insurance is off in this household");
+      const found = kind === "household_task" ? await findTask(id) : await db.row("insurance_policies", id);
+      if (!found) return fail(item === "todo" ? "Task not found" : "Policy not found");
+      const { table, fk } = UPDATE_TABLES[kind];
+      const row = found as { private?: boolean | null; assigned_to?: string | null; created_by?: string | null };
+      const owner = kind === "household_task" ? row.assigned_to : row.created_by;
+      const names = tag?.length ? await memberNames(admin, groupId) : new Map<string, string>();
+      const tagged = updateTags(names, { private: row.private, owner }, userId, tag, text.trim());
+      if ("error" in tagged) return fail(tagged.error);
+      await db.insert(table, {
+        [fk]: id,
+        user_id: userId,
+        content: tagged.content,
+        ...(tagged.ids.length ? { mentions: tagged.ids } : {}),
+      });
+      return ok({ ok: true });
     },
     null,
   );

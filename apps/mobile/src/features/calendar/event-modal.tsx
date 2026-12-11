@@ -553,7 +553,7 @@ function EventSheet({
             minutes: travel.minutes,
             startsAt: localDateTimeToISO(startDate || todayISO(), startTime || '09:00'),
             alertMinutes: leaveAlertMinutes(userSettings),
-            formatClock: (d) => d.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' }),
+            formatClock: (d) => d.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' }),
           })}
         >
           <SegmentedControl

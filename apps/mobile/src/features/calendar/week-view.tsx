@@ -107,7 +107,7 @@ export function WeekView({
                 onPressDay(day);
               }}
               accessibilityRole="button"
-              accessibilityLabel={`Open ${day.toLocaleDateString(displayLocale('us'), { weekday: 'long', month: 'long', day: 'numeric' })}`}
+              accessibilityLabel={`Open ${day.toLocaleDateString(displayLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}`}
               className="min-h-11 flex-1 items-center justify-center gap-0.5"
             >
               <Text className={cn('text-[10px] font-medium', isToday ? 'text-primary' : 'text-muted-foreground')}>

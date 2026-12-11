@@ -1,13 +1,15 @@
 // Dates and number formats in one place (HOUP-866, gateway audit). Every
 // screen, core helper and server message that turns a date into words asks
-// this module for its locale, so a change of locale rule (follow the
-// household's region, add a language) changes one file.
+// this module for its locale, so a change of locale rule changes one file.
 //
-// Today the app shows two house styles, and they stay as they are: most labels
-// read "Mon, Dec 11" (style 'us'), and some money and bins labels read
-// "11 Dec" (style 'au'). displayLocale() is the one switch that would move every
-// label to the household's region once that is decided; until then appLocale() only
-// reports what the region would pick.
+// Shown dates follow the household's region (HOUP-896): an Australian home
+// reads "11 Dec", a US home "Dec 11". Each platform's DataCacheProvider calls
+// setAppLocaleRegion with the group's region (and with its cold-boot snapshot
+// first), like the currency store, so call sites need no region threaded in.
+// Labels drawn before any group is known use the default region. Server code
+// never sets it, since one server process serves many households: a server
+// label passes the household's region to displayLocale(region) where it has
+// it, and gets the default region otherwise.
 //
 // Day keys: a person's "today" is their local day, so a YYYY-MM-DD for a
 // date they see comes from date-utils todayISO / toISODate. utcDayKey is
@@ -19,58 +21,64 @@
 // because region/au.ts imports MONEY_LOCALE from here.
 const DEFAULT_REGION = 'AU';
 
-/** The house styles the app shows today. */
-export type DisplayStyle = 'us' | 'au';
-
-const STYLE_LOCALES: Record<DisplayStyle, string> = { us: 'en-US', au: 'en-AU' };
-
 /**
  * Money reads in the app's English with the currency's own short symbol
  * ("€", "₪"); en-AU gives the plain symbol for every currency (money-formatter.ts).
+ * It does not follow the region.
  */
 export const MONEY_LOCALE = 'en-AU';
 
 /** For parsing Intl parts and checking time zones: never shown, never follows the region. */
 export const MACHINE_LOCALE = 'en-US';
 
-/** The locale a household's region would pick: "AU" gives "en-AU". Unknown or malformed regions give the default region's. */
+/** The locale a household's region picks: "AU" gives "en-AU". Unknown or malformed regions give the default region's. */
 export function appLocale(region?: string | null): string {
   const id = region?.trim().toUpperCase();
   return `en-${id && /^[A-Z]{2}$/.test(id) ? id : DEFAULT_REGION}`;
 }
 
+let currentLocale = appLocale(null);
+
 /**
- * The locale for a shown label in the given house style. Making labels follow
- * the household's region (appLocale) is a change here only, and a visible one
- * ("11 Dec" instead of "Dec 11" in Australia), so it waits for a product call.
+ * Set the household's region for every shown label on this device.
+ * DataCacheProvider calls it while it renders, so the screens rendering under
+ * it in the same pass already use the new region. Client only.
  */
-export function displayLocale(style: DisplayStyle = 'us'): string {
-  return STYLE_LOCALES[style];
+export function setAppLocaleRegion(region: string | null | undefined): void {
+  currentLocale = appLocale(region);
 }
 
-/** A date as words ("Mon, Dec 11"). */
-export function formatDate(date: Date, options: Intl.DateTimeFormatOptions, style: DisplayStyle = 'us'): string {
-  return date.toLocaleDateString(displayLocale(style), options);
+/**
+ * The locale for a shown label: the given household region's, else the
+ * region this device's household set (setAppLocaleRegion), else the default.
+ */
+export function displayLocale(region?: string | null): string {
+  return region ? appLocale(region) : currentLocale;
 }
 
-/** A time of day ("3:30 PM"). */
-export function formatTime(date: Date, options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }, style: DisplayStyle = 'us'): string {
-  return date.toLocaleTimeString(displayLocale(style), options);
+/** A date as words ("Mon, 11 Dec" in Australia). */
+export function formatDate(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return date.toLocaleDateString(displayLocale(), options);
+}
+
+/** A time of day ("3:30 pm" in Australia). */
+export function formatTime(date: Date, options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }): string {
+  return date.toLocaleTimeString(displayLocale(), options);
 }
 
 /** A date and time together, or a month name from toLocaleString. */
-export function formatDateTime(date: Date, options: Intl.DateTimeFormatOptions, style: DisplayStyle = 'us'): string {
-  return date.toLocaleString(displayLocale(style), options);
+export function formatDateTime(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return date.toLocaleString(displayLocale(), options);
 }
 
 /** A reusable formatter, for labels built in a loop or with formatToParts. */
-export function dateTimeFormat(options: Intl.DateTimeFormatOptions, style: DisplayStyle = 'us'): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(displayLocale(style), options);
+export function dateTimeFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(displayLocale(), options);
 }
 
 /** A whole number with grouping ("1,234"). */
-export function formatNumber(value: number, options?: Intl.NumberFormatOptions, style: DisplayStyle = 'us'): string {
-  return value.toLocaleString(displayLocale(style), options);
+export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
+  return value.toLocaleString(displayLocale(), options);
 }
 
 /** A Date's UTC day as YYYY-MM-DD: for UTC-anchored date arithmetic and server keys only. */

@@ -3,6 +3,7 @@ import { buildHeroItems } from './hero';
 import {
   buildWidgetGrocerySnapshotItems,
   buildWidgetSnapshotItems,
+  isWidgetItemOverdue,
   mergeWidgetTaskRows,
   widgetFeedGroups,
   widgetRowWhen,
@@ -463,5 +464,15 @@ describe('widgetUndoTarget', () => {
   it('drops it when the task has changed since, or there was no tick', () => {
     expect(widgetUndoTarget(ticked('2026-07-31T08:59:55.000Z'), rows(false), now)).toBeNull();
     expect(widgetUndoTarget(base, rows(true), now)).toBeNull();
+  });
+});
+
+describe('isWidgetItemOverdue (HOUP-837)', () => {
+  const base = { toggleable: true, done: false, due_date: '2026-12-01' } as Parameters<typeof isWidgetItemOverdue>[0];
+  it('counts a past open to-do as late', () => {
+    expect(isWidgetItemOverdue(base, '2026-12-11')).toBe(true);
+  });
+  it('never counts a to-do held by a wait as late', () => {
+    expect(isWidgetItemOverdue({ ...base, held: true }, '2026-12-11')).toBe(false);
   });
 });

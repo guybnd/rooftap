@@ -55,6 +55,15 @@ async function loadItem(
     if (!data) return null;
     return { item: { kind, id: data.id, title: data.name, private: data.private, owner: data.assigned_to }, groupId: data.group_id };
   }
+  if (kind === "policy") {
+    const { data } = await admin
+      .from("insurance_policies")
+      .select("id, group_id, title, private, created_by")
+      .eq("id", id)
+      .maybeSingle();
+    if (!data) return null;
+    return { item: { kind, id: data.id, title: data.title, private: data.private, owner: data.created_by }, groupId: data.group_id };
+  }
   const { data } = await admin.from("cost_items").select("id, group_id, name").eq("id", id).maybeSingle();
   if (!data) return null;
   return { item: { kind, id: data.id, title: data.name }, groupId: data.group_id };

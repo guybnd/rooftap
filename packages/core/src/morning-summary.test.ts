@@ -116,6 +116,16 @@ describe('buildMorningSummary', () => {
     expect(s.lines.at(-1)).toBe('Overdue: 3 more');
   });
 
+  it('never lists a to-do waiting on someone as overdue (HOUP-837)', () => {
+    const tasks = [
+      { title: 'Waiting', due_date: '2026-12-01', assigned_to: ME, waiting_since: '2026-12-03T00:00:00Z' },
+      { title: 'Due after the wait began', due_date: '2026-12-05', assigned_to: ME, waiting_since: '2026-12-03T00:00:00Z' },
+      { title: 'Late', due_date: '2026-12-05', assigned_to: ME },
+    ];
+    const s = buildMorningSummary(input({ tasks }));
+    expect(s.lines.filter((l) => l.startsWith('Overdue:'))).toEqual(['Overdue: Late']);
+  });
+
   it('a quiet day: weather alone does not count', () => {
     const s = buildMorningSummary(input({ weather: 'clear', tasks: [{ title: 'Theirs', due_date: '2026-12-07', assigned_to: 'tegan' }] }));
     expect(s).toEqual({ title: 'Nothing due today', lines: ['Clear. Enjoy the free day.'], quiet: true });

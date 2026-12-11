@@ -432,7 +432,7 @@ export function budgetFor(
 
 function formatNow(timeZone: string, now = new Date()): string {
   try {
-    return new Intl.DateTimeFormat(displayLocale("au"), {
+    return new Intl.DateTimeFormat(displayLocale(), {
       timeZone,
       weekday: "long",
       day: "numeric",

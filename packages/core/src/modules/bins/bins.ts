@@ -332,14 +332,14 @@ export function binDayLabel(dateISO: string, todayISO: string): string {
   if (days === 1) return 'Tomorrow';
   const [y, m, d] = dateISO.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  if (days > 1 && days < 7) return date.toLocaleDateString(displayLocale('au'), { weekday: 'long' });
-  return date.toLocaleDateString(displayLocale('au'), { weekday: 'short', day: 'numeric', month: 'short' });
+  if (days > 1 && days < 7) return date.toLocaleDateString(displayLocale(), { weekday: 'long' });
+  return date.toLocaleDateString(displayLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /** "Wed 24 Dec", for a change row. */
 export function binShortDate(dateISO: string): string {
   const [y, m, d] = dateISO.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(displayLocale('au'), { weekday: 'short', day: 'numeric', month: 'short' });
+  return new Date(y, m - 1, d).toLocaleDateString(displayLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /** One line for a change: "Moves to Sat 27 Dec" or "No collection". */

@@ -8,6 +8,7 @@ import {
   formatTime,
   MACHINE_LOCALE,
   MONEY_LOCALE,
+  setAppLocaleRegion,
   utcDayKey,
   zonedDateTime,
 } from './locale';
@@ -37,21 +38,52 @@ describe('appLocale', () => {
   });
 });
 
-describe('house styles', () => {
-  it('keeps the labels people see today', () => {
-    expect(displayLocale()).toBe('en-US');
-    expect(displayLocale('au')).toBe('en-AU');
+describe('labels follow the household region', () => {
+  const d = new Date(2026, 11, 11, 15, 30);
+  afterEach(() => setAppLocaleRegion(null));
+
+  it('keeps money and machine parsing fixed', () => {
     expect(MONEY_LOCALE).toBe('en-AU');
     expect(MACHINE_LOCALE).toBe('en-US');
   });
 
-  it('formats dates, times and numbers in the house style', () => {
-    const d = new Date(2026, 11, 11, 15, 30);
+  it('reads 11 Dec in an Australian home', () => {
+    setAppLocaleRegion('AU');
+    expect(displayLocale()).toBe('en-AU');
+    expect(formatDate(d, { day: 'numeric', month: 'short' })).toBe('11 Dec');
+    expect(formatDate(d, { weekday: 'short', month: 'short', day: 'numeric' })).toBe('Fri, 11 Dec');
+    expect(formatTime(d)).toBe('3:30 pm');
+  });
+
+  it('reads Dec 11 in a US home', () => {
+    setAppLocaleRegion('US');
+    expect(displayLocale()).toBe('en-US');
+    expect(formatDate(d, { day: 'numeric', month: 'short' })).toBe('Dec 11');
     expect(formatDate(d, { weekday: 'short', month: 'short', day: 'numeric' })).toBe('Fri, Dec 11');
-    expect(formatDate(d, { day: 'numeric', month: 'short' }, 'au')).toBe('11 Dec');
     expect(formatTime(d)).toBe('3:30 PM');
-    expect(dateTimeFormat({ month: 'long' }).format(d)).toBe('December');
+  });
+
+  it('uses the default region before a household loads and for an unknown region', () => {
+    expect(formatDate(d, { day: 'numeric', month: 'short' })).toBe('11 Dec');
+    setAppLocaleRegion('Australia');
+    expect(displayLocale()).toBe(`en-${DEFAULT_REGION}`);
+    setAppLocaleRegion(undefined);
+    expect(displayLocale()).toBe('en-AU');
+  });
+
+  it('switches every label when the region changes', () => {
+    setAppLocaleRegion('US');
+    expect(dateTimeFormat({ day: 'numeric', month: 'short' }).format(d)).toBe('Dec 11');
+    setAppLocaleRegion('GB');
+    expect(dateTimeFormat({ day: 'numeric', month: 'short' }).format(d)).toBe('11 Dec');
+    expect(formatTime(d)).toBe('15:30');
     expect(formatNumber(10000)).toBe('10,000');
+  });
+
+  it('lets server code name a household region without the device setting', () => {
+    setAppLocaleRegion('US');
+    expect(displayLocale('AU')).toBe('en-AU');
+    expect(displayLocale(null)).toBe('en-US');
   });
 });
 

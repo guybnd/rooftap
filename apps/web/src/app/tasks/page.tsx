@@ -4,7 +4,6 @@ import { HeroLede } from '@/components/ui/hero-lede';
 import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { syncState } from '@legendapp/state';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
@@ -48,7 +47,7 @@ import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { DropIn } from '@/components/ui/drop-in';
-import { useRows, wasJustAdded } from '@homeup/core';
+import { useRows, useWaitingStickers, wasJustAdded } from '@homeup/core';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
@@ -85,11 +84,10 @@ export default function TasksPage() {
   const checklistItemsMap = useMemo(() => checklistItemsByChecklistId(checklistTaskItems), [checklistTaskItems]);
 
   // Date ascending, all-day before timed, then time, then sort_order (core, shared with the phone).
-  const allTasks = use$(() =>
-    Object.values(tasks$.get() ?? {})
-      .filter((t): t is HouseholdTask => !!t && !t.deleted)
-      .sort(compareTasksByDueDateTimeOrder)
-  );
+  // useRows hands out copies: Legend edits a row in place, so a row read by
+  // hand kept its object and a memoised row kept its old date (HOUP-880).
+  const taskRows = useRows(tasks$);
+  const allTasks = useMemo(() => [...taskRows].sort(compareTasksByDueDateTimeOrder), [taskRows]);
   // Modules: bill and document reminders go with Costs and Documents, so one
   // whose module is off leaves the list and its counts (task-modules.ts).
   const tasks = useMemo(() => allTasks.filter((t) => isTaskOwnerEnabled(t, modules.enabled)), [allTasks, modules.enabled]);
@@ -294,6 +292,7 @@ export default function TasksPage() {
   // until its grace window expires, instead of jumping straight to Completed.
   const today = todayISO();
   const {
+    waiting,
     overdue,
     thisWeek,
     upcoming: allUpcoming,
@@ -326,6 +325,7 @@ export default function TasksPage() {
   // Move-in countdown (optional: the page works fine without a date).
   const countdown = moveInCountdown(moveInDate, today);
 
+  const waitingStickerOf = useWaitingStickers(group?.id, currentUserId, 'household_task');
   const cardProps = {
     groupMembers,
     memberProfiles,
@@ -340,6 +340,7 @@ export default function TasksPage() {
     onRequestDelete: handleRequestDelete,
     checklistsById: checklistsMap,
     checklistItemsByChecklistId: checklistItemsMap,
+    waitingLabelOf: waitingStickerOf,
   };
 
   if (cacheLoading || (!storeLoaded && tasks.length === 0)) {
@@ -589,6 +590,7 @@ export default function TasksPage() {
         <div className={wide ? 'grid grid-cols-2 items-start gap-5 xl:grid-cols-3' : 'space-y-5'}>
           {/* H2: only Overdue is a status; the other headers stay muted. */}
           {renderSection('Just added', justAdded, 'text-muted-foreground')}
+          {renderSection('Waiting on others', waiting, 'text-muted-foreground')}
           {renderSection('Overdue', overdue, 'text-destructive')}
           {renderSection('This week', thisWeek, 'text-muted-foreground')}
           {renderSection('Upcoming', upcoming, 'text-muted-foreground')}

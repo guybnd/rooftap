@@ -201,6 +201,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261211150000_just_me_files',
     label: 'keeping a file to yourself (Just me)',
   },
+  'household.waiting-on': {
+    minSchema: '20261211160000_updates_waiting_on',
+    label: 'waiting on someone, and dated updates, on to-dos and insurance policies',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

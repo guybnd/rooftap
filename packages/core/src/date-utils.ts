@@ -108,8 +108,8 @@ export function formatRelativeDay(date: Date, now: Date = new Date()): string {
   const diffDays = daysBetweenISO(toISODate(now), toISODate(date));
   if (diffDays === 0) return 'Today';
   if (diffDays === 1) return 'Tomorrow';
-  if (diffDays > 1 && diffDays <= 6) return date.toLocaleDateString(displayLocale('us'), { weekday: 'long' });
-  return date.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
+  if (diffDays > 1 && diffDays <= 6) return date.toLocaleDateString(displayLocale(), { weekday: 'long' });
+  return date.toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 /**
@@ -120,8 +120,8 @@ export function formatPastDay(date: Date, now: Date = new Date()): string {
   const ago = daysBetweenISO(toISODate(date), toISODate(now));
   if (ago <= 0) return 'Today';
   if (ago === 1) return 'Yesterday';
-  if (ago < 7) return date.toLocaleDateString(displayLocale('us'), { weekday: 'short' });
-  return date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
+  if (ago < 7) return date.toLocaleDateString(displayLocale(), { weekday: 'short' });
+  return date.toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
 }
 
 /**
@@ -137,8 +137,8 @@ export function dueDayLabel(dueISO: string, todayISOStr: string = todayISO()): s
   const [y, m, d] = dueISO.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   return diff < 7
-    ? date.toLocaleDateString(displayLocale('us'), { weekday: 'short' })
-    : date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
+    ? date.toLocaleDateString(displayLocale(), { weekday: 'short' })
+    : date.toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
 }
 
 /**

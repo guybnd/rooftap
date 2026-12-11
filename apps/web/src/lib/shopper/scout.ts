@@ -20,7 +20,7 @@ import {
   type ShopperSearch,
   type ShopperWant,
   type SourceOffer,
-  displayLocale,
+  moneyFormatter,
 } from "@homeup/core";
 import { billingMode, householdTier } from "@/lib/limits";
 import { householdKeys } from "@/lib/ai/household-keys";
@@ -121,7 +121,8 @@ export async function hasOfferSources(group: Group): Promise<boolean> {
 }
 
 export function money(cents: number, currency: string): string {
-  return new Intl.NumberFormat(displayLocale("us"), { style: "currency", currency, maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+  const formatter = moneyFormatter(currency, cents % 100 ? 2 : 0);
+  return formatter ? formatter.format(cents / 100) : `${(cents / 100).toFixed(cents % 100 ? 2 : 0)} ${currency}`;
 }
 
 export function scoutSystemPrompt(brief: ScoutBrief, group: Pick<Group, "region" | "currency">, currency: string, today = todayISO()): string {

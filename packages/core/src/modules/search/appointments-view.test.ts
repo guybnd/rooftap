@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Appointment } from '../../types';
 import {
   appointmentClockTime,
@@ -8,6 +8,11 @@ import {
   relativeDayFragment,
   toggledViewedStatus,
 } from './appointments-view';
+import { setAppLocaleRegion } from '../../locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 function appt(id: string, at: Date, status: Appointment['status'] = 'scheduled'): Appointment {
   return {

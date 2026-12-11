@@ -55,7 +55,7 @@ export function mapsDirectionsUrl(place: string, travelMode?: string | null): st
 /** "Tue 28 Oct" for an all-day event, else "Tue 28 Oct, 6:30pm". */
 export function eventWhenText(event: Pick<GroupEvent, 'starts_at' | 'is_all_day'>): string {
   const start = new Date(event.starts_at);
-  const day = start.toLocaleDateString(displayLocale('au'), { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = start.toLocaleDateString(displayLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
   if (event.is_all_day) return day;
-  return `${day}, ${start.toLocaleTimeString(displayLocale('au'), { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase()}`;
+  return `${day}, ${start.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase()}`;
 }

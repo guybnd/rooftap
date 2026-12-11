@@ -96,7 +96,7 @@ import {
   todayISO,
   type HeroTypeFilter,
   POP_DUE_FILL,
-  feedGroupTone,
+  feedRowTone,
   memberColors,
   blockBandCss,
   POP_INK,
@@ -564,7 +564,7 @@ export function TodayHero({
                 {feedGroup.items.map((item) => {
                   // Pop (Guy's picks H and K, Dec 6): overdue and today fill the
                   // card; the person it is for wears a raised pill on the left.
-                  const tone = item.done ? null : feedGroupTone(feedGroup.key, today);
+                  const tone = feedRowTone(item, feedGroup.key, today);
                   // Several people: one block each, ink lines between (Guy's pick B, Dec 7).
                   const band = blockBandCss(memberColors(item, memberIds), POP_INK);
                   const vars = {

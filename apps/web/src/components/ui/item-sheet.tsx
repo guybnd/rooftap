@@ -730,7 +730,7 @@ export function DueEditor({ value, onChange, allowNone = true }: { value: string
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={new Date(`${d.iso}T12:00:00`).toLocaleDateString(displayLocale("us"), { weekday: "long", month: "long", day: "numeric" })}
+              aria-label={new Date(`${d.iso}T12:00:00`).toLocaleDateString(displayLocale(), { weekday: "long", month: "long", day: "numeric" })}
               onClick={() => {
                 tick();
                 pick(d.iso);

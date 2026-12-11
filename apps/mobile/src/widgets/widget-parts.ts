@@ -1,7 +1,7 @@
 // Helpers both widget looks share: tap targets, glyphs, a tick's payload, money.
 import { WIDGET_SNAPSHOT_VERSION, getSection, type WidgetTaskSnapshotItem } from '@homeup/core';
 import { WIDGET_GLYPHS, type WidgetGlyph } from './widget-glyphs';
-import { displayLocale } from '@homeup/core';
+import { MONEY_LOCALE } from '@homeup/core';
 
 export const OPEN_HOME_URI = 'mobile://home';
 export const OPEN_TASKS_ADD_URI = 'mobile://tasks?add=1';
@@ -50,4 +50,4 @@ export function toggleTaskData(item: WidgetTaskSnapshotItem) {
   };
 }
 
-export const money = (cents: number, symbol = '$') => symbol + Math.round(cents / 100).toLocaleString(displayLocale('us'));
+export const money = (cents: number, symbol = '$') => symbol + Math.round(cents / 100).toLocaleString(MONEY_LOCALE);

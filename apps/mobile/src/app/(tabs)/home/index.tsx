@@ -193,7 +193,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { addDaysISO, POP_SKY_BAND, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, POP_SKY_BAND, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -580,7 +580,7 @@ function HomeSectionBody() {
   const popTop = material.pop;
   // Graphite: the number head (kit.head 'number'): weather pill and gear in the top row, the label beside the number.
   const numberHead = material.kit.head === 'number';
-  const todayLabel = now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
+  const todayLabel = now.toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
   // HOUP-222: web parity (apps/web/src/app/home/summary-hero.tsx) — count/
   // nextUp now gate the whisper/lede instead of always rendering.
@@ -1350,9 +1350,9 @@ function HomeSectionBody() {
               <>
                 <PopShrinkPart part="fade">
                 <ArriveView>
-                  <Text className="text-caption font-medium text-muted-foreground">{now.toLocaleDateString(displayLocale('us'), { weekday: 'long' })}</Text>
+                  <Text className="text-caption font-medium text-muted-foreground">{now.toLocaleDateString(displayLocale(), { weekday: 'long' })}</Text>
                   <Text className="font-semibold text-foreground" style={{ fontSize: 17, letterSpacing: -0.17 }}>
-                    {now.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'long' })}
+                    {now.toLocaleDateString(displayLocale(), { day: 'numeric', month: 'long' })}
                   </Text>
                 </ArriveView>
                 </PopShrinkPart>
@@ -1704,7 +1704,7 @@ function HomeSectionBody() {
                     // Pop: each row is its own sticker (Guy, Dec 5: "C only for home dashboard").
                     <View style={ROW_STICKER_GAP}>
                       {feedGroup.items.map((item) => {
-                        const tone = item.done ? null : feedGroupTone(feedGroup.key, todayISOStr);
+                        const tone = feedRowTone(item, feedGroup.key, todayISOStr);
                         const night = material.scheme === 'dark';
                         return (
                           <PopRowLeave key={item.id} id={item.id} open={!item.done} gap={ROW_STICKER_GAP.gap}>

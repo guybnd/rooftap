@@ -5,7 +5,7 @@ import { createContext, useContext, useCallback, useEffect, useLayoutEffect, use
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { fetchGroupData, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
+import { fetchGroupData, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
 import { browserStore } from '@/lib/local-prefs-web';
 
@@ -45,6 +45,7 @@ if (typeof window !== "undefined") {
   setAvailableModules(snap?.availableModules ?? null);
   setServerSchema(snap?.serverSchema);
   setHouseholdCurrency(householdCurrency(snap?.group));
+  setAppLocaleRegion(snap?.group?.region);
   // This month's last totals (core up-overview.ts), so Home's Budget opens on them.
   try {
     initUpOverviewMemory(browserStore);
@@ -102,6 +103,8 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   // Money formatting everywhere reads the shared currency store (core
   // currency.ts): set it before the screens below render, notify after.
   setHouseholdCurrency(householdCurrency(group), { notify: false });
+  // Shown dates follow the household region (core locale.ts), set the same way.
+  setAppLocaleRegion(group?.region);
   useEffect(() => setHouseholdCurrency(householdCurrency(group)), [group]);
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>(() => readDataCacheSnapshot()?.groupMembers ?? []);
   const [memberProfiles, setMemberProfiles] = useState<Record<string, { email: string; name: string | null; avatar: string | null }>>(() => readDataCacheSnapshot()?.memberProfiles ?? {});

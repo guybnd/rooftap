@@ -86,11 +86,14 @@ import {
   type TaskRepeatFields,
   assigneesOf,
   canTogglePrivate,
+  isWaitingHeld,
+  wasDueLabel,
   openCommentsSheet,
   openCommentsSheetForPush,
 } from '@homeup/core';
 import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
+import { WaitingSticker } from '@/components/waiting/waiting-sticker';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 import { displayLocale } from '@homeup/core';
 
@@ -133,8 +136,10 @@ function formatTime(time: string): string {
   return `${hr}:${m[2]}${period}`;
 }
 
-function dueMeta(dueDate: string): { label: string; className: string } {
+function dueMeta(dueDate: string, held = false): { label: string; className: string } {
   const diff = daysBetweenISO(todayISO(), dueDate);
+  // A to-do waiting on someone is not overdue (HOUP-837).
+  if (diff < 0 && held) return { label: wasDueLabel(dueDate), className: 'text-muted-foreground' };
   if (diff < 0) return { label: `${Math.abs(diff)}d overdue`, className: 'text-destructive' };
   if (diff === 0) return { label: 'Today', className: 'text-warning' };
   if (diff === 1) return { label: 'Tomorrow', className: 'text-foreground' };
@@ -142,14 +147,14 @@ function dueMeta(dueDate: string): { label: string; className: string } {
   const date = new Date(`${dueDate}T00:00:00`);
   const label =
     diff > 0 && diff < 7
-      ? date.toLocaleDateString(displayLocale('us'), { weekday: 'short' })
-      : date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
+      ? date.toLocaleDateString(displayLocale(), { weekday: 'short' })
+      : date.toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
   return { label, className: 'text-muted-foreground' };
 }
 
 function absoluteDateLabel(dueDate: string): string {
   const d = new Date(`${dueDate}T00:00:00`);
-  return d.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short' });
 }
 
 // HOUP-283: tapping a due date toggles relative<->absolute display, app-wide
@@ -186,6 +191,8 @@ const SNOOZE_OPTIONS: { value: SnoozeDuration | 'date'; label: string }[] = [
 
 interface TaskRowProps {
   task: HouseholdTask;
+  /** "Waiting on Mira · 9 days" for a waiting to-do (core useWaitingStickers), or null. */
+  waitingLabel?: string | null;
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
   currentUserId: string | null;
@@ -218,6 +225,7 @@ interface TaskRowProps {
 }
 
 function TaskRowView({
+  waitingLabel,
   task,
   groupMembers,
   memberProfiles,
@@ -240,7 +248,7 @@ function TaskRowView({
 }: TaskRowProps) {
   const router = useRouter();
   const priority = (task.priority ?? 'medium') as Priority;
-  const due = !task.done && task.due_date ? dueMeta(task.due_date) : null;
+  const due = !task.done && task.due_date ? dueMeta(task.due_date, isWaitingHeld(task)) : null;
 
   // HOUP-892 (peek A): comments open in the one sheet over the list.
   const commentsTarget = () => ({
@@ -472,6 +480,7 @@ function TaskRowView({
             )
           )}
         </ListItemMeta>
+        {!task.done && !!waitingLabel && <WaitingSticker label={waitingLabel} />}
 
         {/* Portal line (Hearth PC): comments + (when linked) the checklist are
             the row's "nouns with a destination" — tappable chips opening an

@@ -187,6 +187,16 @@ describe('tag pushes (HOUP-876)', () => {
     expect(mentionPush(cost, { ...comment, mentions: ['mia'] }, 'Ava', members, ALL)?.payload.reply?.table).toBe('cost_item_comments');
   });
 
+  it('tags in policy updates reach only who can see the policy (HOUP-837)', () => {
+    const policy = { kind: 'policy' as const, id: 'p1', title: 'Building', private: true, owner: 'ava' };
+    expect(commentHref(policy, 'c9', new Set(['insurance']))).toBe('/insurance?policy=p1&comment=c9');
+    expect(commentHref(policy, 'c9', ALL)).toBeNull();
+    const shared = { ...policy, private: false };
+    const plan = mentionPush(shared, { ...comment, mentions: ['mia'] }, 'Ava', members, new Set(['insurance']));
+    expect(plan?.payload.reply?.table).toBe('insurance_policy_comments');
+    expect(mentionPush(policy, { ...comment, user_id: 'ava', mentions: ['mia'] }, 'Ava', members, new Set(['insurance']))).toBeNull();
+  });
+
   it('keeps a bill reminder opening where it lives, without a comment to jump to', () => {
     expect(commentHref({ ...todo, template_key: 'cost-reminder:k1:due' }, 'c1', NO_TASKS)).toBe('/costs');
   });

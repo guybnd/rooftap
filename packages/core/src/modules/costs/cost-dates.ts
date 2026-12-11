@@ -14,8 +14,8 @@ export function costDateLabel(d: Date, now: Date = new Date()): string {
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
-  if (diff > 1 && diff < 7) return d.toLocaleDateString(displayLocale('us'), { weekday: 'short' });
-  return d.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
+  if (diff > 1 && diff < 7) return d.toLocaleDateString(displayLocale(), { weekday: 'short' });
+  return d.toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
 }
 
 /** An expiry fragment for a cost row ("Discount ends in 20d", "Contract ended 3d ago"). */

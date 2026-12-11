@@ -84,7 +84,7 @@ async function openSheet(patch: Partial<HouseholdTask> = {}) {
 describe('the to-do sheet a hold opens', () => {
   it('offers what the old hold menu had', async () => {
     const r = await openSheet();
-    for (const label of ['Due', 'Who', 'Repeat', 'Priority', 'Snooze', 'Notes', 'Checklist', 'Comments']) {
+    for (const label of ['Due', 'Who', 'Repeat', 'Priority', 'Snooze', 'Notes', 'Checklist', 'Updates', 'Waiting on']) {
       expect(r.text()).toContain(label);
     }
     expect(r.text()).not.toContain('Mark not done');

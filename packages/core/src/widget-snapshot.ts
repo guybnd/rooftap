@@ -11,6 +11,7 @@ import type { HeroItem, HeroItemType } from './hero';
 import { daysBetweenISO } from './date-utils';
 import { groupByFeedDay, heroItemOpenTarget, heroItemSectionId, isMine } from './feed';
 import { compareStrings } from './sort';
+import { isWaitingHeld } from './modules/household/household-tasks';
 import type { GroceryItem } from './types';
 
 export const WIDGET_SNAPSHOT_KEY = 'homeup:widget:todaysTasks:v1';
@@ -51,6 +52,8 @@ export interface WidgetTaskSnapshotItem {
   toggleable: boolean;
   /** v4: the in-app route a row that can't be ticked opens (feed.ts heroItemOpenTarget); null opens Home. */
   openPath: string | null;
+  /** A to-do held by a wait (HOUP-837): never shown as late. Older snapshots lack it. */
+  held?: boolean;
 }
 
 export interface WidgetGrocerySnapshotItem {
@@ -279,6 +282,7 @@ export function buildWidgetSnapshotItems(
       sourceLabel: item.sourceLabel,
       toggleable: !!item.task,
       openPath: item.task ? null : openPathFor(item),
+      ...(item.task && isWaitingHeld(item.task) ? { held: true } : {}),
     }))
     .sort(compareWidgetItems);
 }
@@ -297,7 +301,7 @@ export function mergeWidgetTaskRows(
 
 /** A task or reminder past its day and still open. Events and viewings never run late. */
 export function isWidgetItemOverdue(item: WidgetTaskSnapshotItem, todayISO: string): boolean {
-  return item.toggleable && !item.done && !!item.due_date && item.due_date < todayISO;
+  return item.toggleable && !item.done && !item.held && !!item.due_date && item.due_date < todayISO;
 }
 
 /** The row's one trailing fact, as feed.ts feedRowWhen: how late, its time, or nothing. */

@@ -5,7 +5,7 @@
 // (TaskQuickMenuBody); since HOUP-741 hold opens the one to-do sheet
 // (household-task-modal.tsx).
 import { useState } from 'react';
-import { TASK_SNOOZE_PRESETS, type TaskSnooze } from '@homeup/core';
+import { TASK_SNOOZE_PRESETS, wasDueLabel, type TaskSnooze } from '@homeup/core';
 import { daysBetweenISO, todayISO, addDaysISO } from './moving-tasks';
 import { displayLocale } from '@homeup/core';
 
@@ -48,8 +48,10 @@ export function SnoozeDateInput({ onPick }: { onPick: (dur: SnoozeDuration) => v
 }
 
 // Relative due-date hint + colour for a pending task.
-export function dueMeta(dueDate: string): { label: string; className: string } {
+export function dueMeta(dueDate: string, held = false): { label: string; className: string } {
   const diff = daysBetweenISO(todayISO(), dueDate);
+  // A to-do waiting on someone is not overdue (HOUP-837).
+  if (diff < 0 && held) return { label: wasDueLabel(dueDate), className: 'text-muted-foreground' };
   if (diff < 0) return { label: `${Math.abs(diff)}d overdue`, className: 'text-destructive' };
   if (diff === 0) return { label: 'Today', className: 'text-warning' };
   if (diff === 1) return { label: 'Tomorrow', className: 'text-foreground' };
@@ -57,8 +59,8 @@ export function dueMeta(dueDate: string): { label: string; className: string } {
   const date = new Date(`${dueDate}T00:00:00`);
   const label =
     diff > 0 && diff < 7
-      ? date.toLocaleDateString(displayLocale('us'), { weekday: 'short' })
-      : date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
+      ? date.toLocaleDateString(displayLocale(), { weekday: 'short' })
+      : date.toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
   return { label, className: 'text-muted-foreground' };
 }
 

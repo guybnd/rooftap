@@ -14,7 +14,7 @@ import {
   type RewardPartner,
   type RewardPerk,
   type RewardScheme,
-  displayLocale,
+  moneyFormatter,
 } from "@homeup/core";
 import {
   compact,
@@ -63,7 +63,7 @@ export function rewardsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     // currency.ts is client-only, so the symbol comes straight from Intl.
     try {
       return (
-        new Intl.NumberFormat(displayLocale("us"), { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency
+        (moneyFormatter(currency)?.formatToParts(0) ?? []).find((p) => p.type === "currency")?.value ?? currency
       );
     } catch {
       return currency;

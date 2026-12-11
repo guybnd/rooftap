@@ -3,6 +3,8 @@ import {
   listEntityComments,
   postEntityComment,
   deleteEntityComment,
+  commentDateLabel,
+  writtenWhileWaiting,
   countEntityCommentsBulk,
   type EntityCommentsTarget,
 } from './comments';
@@ -143,5 +145,19 @@ describe('deleteEntityComment', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       deleteEntityComment(supabase as any, 'household_task_comments', 'c1')
     ).rejects.toThrow('delete failed');
+  });
+});
+
+describe('update bylines (HOUP-837)', () => {
+  const now = new Date(2026, 11, 11, 10);
+  it('labels today, this year and another year', () => {
+    expect(commentDateLabel(new Date(2026, 11, 11, 8).toISOString(), now)).toBe('today');
+    expect(commentDateLabel(new Date(2026, 11, 2, 8).toISOString(), now)).toBe('Dec 2');
+    expect(commentDateLabel(new Date(2025, 10, 20, 8).toISOString(), now)).toBe('Nov 20, 2025');
+  });
+  it('marks updates written while waiting', () => {
+    expect(writtenWhileWaiting({ created_at: '2026-12-03T00:00:00Z' }, '2026-12-02T00:00:00Z')).toBe(true);
+    expect(writtenWhileWaiting({ created_at: '2026-12-01T00:00:00Z' }, '2026-12-02T00:00:00Z')).toBe(false);
+    expect(writtenWhileWaiting({ created_at: '2026-12-03T00:00:00Z' }, null)).toBe(false);
   });
 });

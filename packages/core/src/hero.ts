@@ -9,7 +9,7 @@ import type { ModuleId } from './modules';
 import { taskOwnerModule, ownerScreenHref, isReminderOwner, type ReminderOwner } from './task-modules';
 import { parseReminderKey } from './reminders';
 import { addDaysISO, daysBetweenISO, pad2 } from './date-utils';
-import { DEFAULT_UPCOMING_WINDOW_DAYS } from './modules/household/household-tasks';
+import { DEFAULT_UPCOMING_WINDOW_DAYS, isTaskOverdue } from './modules/household/household-tasks';
 import { assigneesOf } from './assignees';
 
 /** Format a Date as a local YYYY-MM-DD (no UTC shift). */
@@ -197,7 +197,7 @@ export function buildHeroItems(opts: {
         title: t.title,
         dueDate: t.due_date,
         dueTime: t.due_time,
-        overdue: !t.done && !!t.due_date && t.due_date < today,
+        overdue: isTaskOverdue(t, today),
         done: t.done,
         assignedTo: t.assigned_to,
         assignees: assigneesOf(t),

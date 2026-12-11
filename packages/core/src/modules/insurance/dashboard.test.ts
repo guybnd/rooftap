@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildPolicy, type InsurancePolicy } from './insurance';
 import { policiesByRelevance, policyCard, spendByKind, coverMap, coverSummary, insuranceCostLede, insuranceKpis, monthlyOutgoings, percentLabel, policyTable, policyTimeline } from './dashboard';
+import { setAppLocaleRegion } from '../../locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 const TODAY = '2026-12-04';
 let n = 0;

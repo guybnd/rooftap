@@ -70,7 +70,7 @@ export function leaseReminderDueDate(terms: LeaseTerms, today = todayISO()): str
 function shortDate(iso: string, today: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const sameYear = y === Number(today.slice(0, 4));
-  return new Date(y, m - 1, d).toLocaleDateString(displayLocale('us'), {
+  return new Date(y, m - 1, d).toLocaleDateString(displayLocale(), {
     month: 'short',
     day: 'numeric',
     ...(sameYear ? {} : { year: 'numeric' }),

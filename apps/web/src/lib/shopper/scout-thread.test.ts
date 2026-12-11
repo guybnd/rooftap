@@ -70,7 +70,7 @@ describe("followUpSystemPrompt", () => {
   it("lists the picks by number, flags over-budget ones and names the pick asked about", () => {
     const prompt = followUpSystemPrompt(thread, group, "AUD", thread.picks[1], "2026-10-22");
     expect(prompt).toContain("Latest search");
-    expect(prompt).toContain("2. Panasonic NN-ST34NB | DMS Appliances | A$159 | in stock | over budget");
+    expect(prompt).toContain("2. Panasonic NN-ST34NB | DMS Appliances | $159 | in stock | over budget");
     expect(prompt).toContain("They are asking about pick 2 from the latest search");
   });
 });
@@ -95,8 +95,8 @@ describe("runFollowUp", () => {
     expect(out).toEqual({ kind: "answer", text: "JB Hi-Fi has pick 1 for $139." });
     const results = requests[1].messages.filter((m) => m.role === "tool");
     expect(results.map((m) => m.role === "tool" && m.content)).toEqual([
-      "LG NeoChef 25L | JB Hi-Fi | A$139 | in stock",
-      "LG NeoChef 25L | JB Hi-Fi | A$139 | in stock",
+      "LG NeoChef 25L | JB Hi-Fi | $139 | in stock",
+      "LG NeoChef 25L | JB Hi-Fi | $139 | in stock",
       "No more price checks. Answer with what you have.",
     ]);
   });

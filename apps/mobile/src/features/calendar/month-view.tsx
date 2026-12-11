@@ -74,7 +74,7 @@ export function MonthView({ month, selectedDay, appointments, groupEvents, calen
               }}
               accessibilityRole="button"
               accessibilityState={{ selected }}
-              accessibilityLabel={`${day.toLocaleDateString(displayLocale('us'), { weekday: 'long', month: 'long', day: 'numeric' })}${
+              accessibilityLabel={`${day.toLocaleDateString(displayLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}${
                 bars.length ? `, ${bars.length} on` : ''
               }`}
               style={{ width: `${100 / 7}%`, height: 64 }}

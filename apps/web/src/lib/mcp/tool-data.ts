@@ -57,6 +57,8 @@ export const TOOL_TABLES = {
   gift_ideas: { rule: KEPT },
   grocery_items: { rule: { kind: "private", owner: "assigned_to" } },
   household_tasks: { rule: { kind: "private", owner: "assigned_to" } },
+  /** An update is for whoever sees its to-do: tools read it only for a to-do db already let through (item-updates.ts). */
+  household_task_comments: { rule: HOUSEHOLD, soft: false },
   ingredient_aliases: { rule: HOUSEHOLD },
   loyalty_cards: { rule: { kind: "private", owner: "created_by" } },
   meal_plan_entries: { rule: HOUSEHOLD },
@@ -72,6 +74,8 @@ export const TOOL_TABLES = {
   shopper_wants: { rule: KEPT },
   wishlist_items: { rule: HOUSEHOLD },
   insurance_policies: { rule: { kind: "private", owner: "created_by" } },
+  /** An update is for whoever sees its policy: tools read it only for a policy db already let through (item-updates.ts). */
+  insurance_policy_comments: { rule: HOUSEHOLD, soft: false },
   contacts: { rule: { kind: "private", owner: "created_by" } },
   contact_links: { rule: HOUSEHOLD },
   // new-module:tool-table (scripts/new-module.mjs adds above this line)

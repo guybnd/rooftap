@@ -68,7 +68,7 @@ export function MealNightSheet({
   const [query, setQuery] = useState('');
   const [other, setOther] = useState('');
   const { weekday, day } = mealNightLabel(date);
-  const month = new Date(`${date}T12:00:00`).toLocaleDateString(displayLocale('us'), { month: 'short' });
+  const month = new Date(`${date}T12:00:00`).toLocaleDateString(displayLocale(), { month: 'short' });
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();

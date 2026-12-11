@@ -178,10 +178,10 @@ export function taskCommentPush(
 
 /** An item a comment hangs on, as the tag push needs it. */
 export interface CommentItem {
-  kind: "task" | "cost" | "setup";
+  kind: "task" | "cost" | "setup" | "policy";
   id: string;
   title: string;
-  /** A Just me row, and its owner (assigned_to). */
+  /** A Just me row, and its owner (assigned_to; created_by on policies). */
   private?: boolean | null;
   owner?: string | null;
   /** To-dos only: where a to-do opens (a bill reminder opens in Costs). */
@@ -193,6 +193,7 @@ export const COMMENT_TABLES: Record<CommentItem["kind"], { table: string; fkColu
   task: { table: "household_task_comments", fkColumn: "household_task_id" },
   cost: { table: "cost_item_comments", fkColumn: "cost_item_id" },
   setup: { table: "setup_item_comments", fkColumn: "setup_item_id" },
+  policy: { table: "insurance_policy_comments", fkColumn: "insurance_policy_id" },
 };
 
 /**
@@ -211,6 +212,10 @@ export function commentHref(item: CommentItem, commentId: string, enabled: Reado
     const href = taskOpenHref({ id: item.id, template_key: item.template_key ?? null }, enabled);
     if (!href) return null;
     return href.startsWith("/tasks?") ? `${href}&comment=${commentId}` : href;
+  }
+  if (item.kind === "policy") {
+    // The policy's card opens; its updates are a row on it (HOUP-837).
+    return enabled.has("insurance") ? `/insurance?policy=${item.id}&comment=${commentId}` : null;
   }
   const module = item.kind === "cost" ? "costs" : "setup";
   if (!enabled.has(module)) return null;

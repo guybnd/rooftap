@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dueDayLabel, formatPastDay, formatRelativeDay, formatTime12h, localDateOf, localDateTimeToISO, localTimeOf, pad2, recurrenceLabel, taskSnoozePatch } from './date-utils';
+import { setAppLocaleRegion } from './locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 describe('taskSnoozePatch', () => {
   const task = { due_date: '2026-10-18', due_time: '09:30' };

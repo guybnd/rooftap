@@ -24,6 +24,7 @@ import {
   setServerRelease,
   serverReleaseFromConfig,
   setModuleRows,
+  setAppLocaleRegion,
   setHouseholdCurrency,
   setHouseholdMembers,
   householdCurrency,
@@ -107,12 +108,15 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     setAvailableModules(snap?.availableModules ?? null);
     setServerSchema(snap?.serverSchema);
     setHouseholdCurrency(householdCurrency(snap?.group));
+    setAppLocaleRegion(snap?.group?.region);
     return snap;
   });
   const [group, setGroup] = React.useState<Group | null>(snapshot?.group ?? null);
   // Money formatting everywhere reads the shared currency store (core
   // currency.ts): set it before the screens below render, notify after.
   setHouseholdCurrency(householdCurrency(group), { notify: false });
+  // Shown dates follow the household region (core locale.ts), set the same way.
+  setAppLocaleRegion(group?.region);
   React.useEffect(() => setHouseholdCurrency(householdCurrency(group)), [group]);
   const [currentUserId, setCurrentUserId] = React.useState<string | null>(snapshot?.currentUserId ?? null);
   const [userSettings, setUserSettings] = React.useState<UserSettings | null>(snapshot?.userSettings ?? null);

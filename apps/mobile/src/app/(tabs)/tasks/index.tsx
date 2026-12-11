@@ -34,7 +34,6 @@ import { Pressable, View } from 'react-native';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { use$ } from '@legendapp/state/react';
 import { syncState } from '@legendapp/state';
 import {
   AlertTriangle,
@@ -127,7 +126,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
-import { wasJustAdded } from '@homeup/core';
+import { isWaitingHeld, useWaitingStickers, wasJustAdded } from '@homeup/core';
 import { ArriveView, DropIn, ListSlice, RowHost, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, useListCards, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
@@ -445,11 +444,10 @@ export default function TasksSectionScreen() {
   const checklistsMap = React.useMemo(() => checklistsById(checklists), [checklists]);
   const checklistItemsMap = React.useMemo(() => checklistItemsByChecklistId(checklistTaskItems), [checklistTaskItems]);
 
-  const allTasks = use$(() =>
-    Object.values(tasks$.get() ?? {})
-      .filter((t): t is HouseholdTask => !!t && !t.deleted)
-      .sort(compareTasksByDueDateTimeOrder)
-  );
+  // useRows hands out copies: Legend edits a row in place, so a row read by
+  // hand kept its object and a memoised row kept its old date (HOUP-880).
+  const taskRows = useRows(tasks$);
+  const allTasks = React.useMemo(() => [...taskRows].sort(compareTasksByDueDateTimeOrder), [taskRows]);
   // Modules: bill and document reminders go with Costs and Documents, so one
   // whose module is off leaves the list and its counts (task-modules.ts).
   const tasks = React.useMemo(
@@ -730,6 +728,7 @@ export default function TasksSectionScreen() {
       ...flattenGroups<HouseholdTask>(
         [
           justAddedGroup,
+          { header: buckets.waiting.length > 0 ? { label: 'Waiting on others', tone: 'muted' as const, count: buckets.waiting.length } : undefined, rows: buckets.waiting },
           { header: buckets.overdue.length > 0 ? { label: 'Overdue', tone: 'destructive' as const, count: buckets.overdue.length } : undefined, rows: buckets.overdue },
           { header: buckets.thisWeek.length > 0 ? { label: 'This week', tone: 'muted' as const, count: buckets.thisWeek.length } : undefined, rows: buckets.thisWeek },
           { header: upcoming.length > 0 ? { label: 'Upcoming', tone: 'muted' as const, count: upcoming.length } : undefined, rows: upcoming },
@@ -763,6 +762,7 @@ export default function TasksSectionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId, storeLoaded]);
 
+  const waitingStickerOf = useWaitingStickers(group?.id, currentUserId, 'household_task');
   const renderItem = React.useCallback<ListRenderItem<SectionRow<HouseholdTask>>>(
     ({ item, index }) => {
       const prev = index > 0 ? flatData[index - 1] : undefined;
@@ -806,6 +806,7 @@ export default function TasksSectionScreen() {
           <TaskRowFrame task={task} pos={item.pos} memberIds={memberIds}>
           <TaskRow
             task={task}
+            waitingLabel={waitingStickerOf(task)}
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
@@ -846,6 +847,7 @@ export default function TasksSectionScreen() {
       taskCommentCounts.counts,
       taskCommentCounts.refresh,
       cards,
+      waitingStickerOf,
     ]
   );
 
@@ -997,7 +999,7 @@ const FILL_RADIUS = 10;
 function TaskRowFrame({ task, pos, memberIds, children }: { task: HouseholdTask; pos: string; memberIds: readonly string[]; children: React.ReactNode }) {
   const material = useTaskMaterial();
   const night = material.scheme === 'dark';
-  const tone = material.pop && !task.done ? taskDueTone(task.due_date, taskTodayISO(new Date())) : null;
+  const tone = material.pop && !task.done && !isWaitingHeld(task) ? taskDueTone(task.due_date, taskTodayISO(new Date())) : null;
   const bandKey = material.pop ? taskMemberColors({ assignedTo: task.assigned_to, assignees: task.assignees }, memberIds, night).join(' ') : '';
   const fill = tone ? TASK_DUE_FILL[tone][night ? 'night' : 'day'] : null;
   const top = pos === 'first' || pos === 'only';

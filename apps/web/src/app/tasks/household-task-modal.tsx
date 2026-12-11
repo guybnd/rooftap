@@ -13,7 +13,7 @@
 // onSave/onDelete; the parent routes writes through the Legend store.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlarmClock, CalendarDays, Clock, Flag, ListTodo, MessageSquare, Repeat, RotateCcw, StickyNote } from 'lucide-react';
+import { AlarmClock, CalendarDays, Clock, Flag, ListTodo, Repeat, RotateCcw, StickyNote } from 'lucide-react';
 import {
   applyTaskCompletion,
   completion,
@@ -22,8 +22,10 @@ import {
   useAddChecklistToTask,
   useLinkedChecklist,
   useRows,
+  useStoreHelpers,
   householdTasks$,
   dueValueLabel,
+  isWaiting,
   itemSheetDrafts,
   itemTitleError,
   matchTitleWords,
@@ -71,7 +73,8 @@ import { RepeatField } from './repeat-field';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { FilesRow } from '@/components/documents/files-row';
 import { ContactRow } from '@/components/contacts/contact-row';
-import { EntityComments } from '@/components/entity-comments';
+import { UpdatesRow } from '@/components/waiting/updates-row';
+import { WaitingOnRow } from '@/components/waiting/waiting-on-row';
 import { ListGroup, ListItem } from '@/components/ui/list-item';
 import { sectionIconFor } from '@/lib/section-icons';
 
@@ -174,6 +177,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
   // The to-do as it is now: a tick in the checklist here can mark it done or
   // reopen it, so the save on close starts from this, not the opening copy.
   const live = useRows<HouseholdTask>(householdTasks$(groupId), (r) => r.id === task?.id)[0];
+  const { patchRow } = useStoreHelpers(householdTasks$(groupId), currentUserId);
   // A snooze moves Due without detaching a moving template, as every snooze does.
   const snoozedDue = useRef<string | null>(null);
 
@@ -352,7 +356,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
   const quickFields: ItemSheetQuickField[] = [
     {
       id: 'due',
-      label: dueValueLabel(view.dueDate, today),
+      label: dueValueLabel(view.dueDate, today, isWaiting(live ?? task)),
       icon: <CalendarDays className="size-3.5 text-muted-foreground" />,
       set: !!view.dueDate,
       lit: lit('due') || lit('time'),
@@ -390,7 +394,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     >
       <PropertyRows>
         <PropertyGroup>
-          <PropertyRow id="due" leading={<PropertyIcon Icon={CalendarDays} />} label="Due" value={dueValueLabel(view.dueDate, today)} valueSet={!!view.dueDate}>
+          <PropertyRow id="due" leading={<PropertyIcon Icon={CalendarDays} />} label="Due" value={dueValueLabel(view.dueDate, today, isWaiting(live ?? task))} valueSet={!!view.dueDate}>
             <DueEditor value={view.dueDate} onChange={setDue} />
           </PropertyRow>
           {view.dueDate && (
@@ -401,6 +405,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
           <PropertyRow id="who" leading={whoFace(28)} label="Who" value={whoLabel} valueSet={view.private || view.assignees.length > 0}>
             {whoEditor}
           </PropertyRow>
+          {task && <WaitingOnRow groupId={groupId} kind="household_task" item={live ?? task} owner={(live ?? task).assigned_to} save={(patch) => patchRow(task.id, patch)} />}
           {task && <ContactRow groupId={groupId} entityType="household_task" entityId={task.id} privateItem={task.private} onNavigate={submit} />}
           {task && <FilesRow groupId={groupId} entityType="household_task" entityId={task.id} privateItem={task.private} />}
           <PropertyRow id="repeat" leading={<PropertyIcon Icon={Repeat} />} label="Repeat" value={repeatValueLabel(view.repeat)} valueSet={!!view.repeat.recurrence_days}>
@@ -431,18 +436,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
           {task && checklistsOn && (
             <ChecklistRow key={task.id} task={task} currentUserId={currentUserId} checklistId={linkedChecklistId} onAdded={setLinkedChecklistId} />
           )}
-          {task && (
-            <PropertyRow id="comments" leading={<PropertyIcon Icon={MessageSquare} />} label="Comments" value="Open" valueSet={false}>
-              <EntityComments
-                table="household_task_comments"
-                fkColumn="household_task_id"
-                entityId={task.id}
-                onChanged={onCommentsChanged}
-                privacy={{ private: task.private, owner: task.assigned_to }}
-                itemLabel="to-do"
-              />
-            </PropertyRow>
-          )}
+          {task && <UpdatesRow kind="household_task" entityId={task.id} waitingSince={(live ?? task).waiting_since} privacy={{ private: (live ?? task).private, owner: (live ?? task).assigned_to }} onChanged={onCommentsChanged} />}
         </PropertyGroup>
         {task?.done && (
           <ListGroup>

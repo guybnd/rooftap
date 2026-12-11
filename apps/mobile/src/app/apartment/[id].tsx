@@ -103,7 +103,7 @@ function formatMoveIn(dateStr: string): string {
   today.setHours(0, 0, 0, 0);
   const days = Math.round((d.getTime() - today.getTime()) / 86_400_000);
   if (days >= 0 && days <= 6) return formatRelativeDay(d);
-  return d.toLocaleDateString(displayLocale('us'), {
+  return d.toLocaleDateString(displayLocale(), {
     month: 'short',
     day: 'numeric',
     ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}),

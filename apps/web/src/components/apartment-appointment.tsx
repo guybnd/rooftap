@@ -41,7 +41,7 @@ export function ApartmentAppointment({ apartmentId }: { apartmentId: string }) {
   // H6: a relative day and a 12-hour time, one middle dot ("Tomorrow · 10:30 AM").
   const formatWhen = (dateString: string) => {
     const d = new Date(dateString);
-    const time = d.toLocaleTimeString(displayLocale("us"), { hour: "numeric", minute: "2-digit" });
+    const time = d.toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" });
     return `${formatRelativeDay(d)} · ${time}`;
   };
 

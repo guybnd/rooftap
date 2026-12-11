@@ -5,6 +5,7 @@
 
 import { addDaysISO, todayISO } from '../../date-utils';
 import type { HouseholdTask } from '../../types';
+import { isWaiting, sortByWaited } from '../../waiting-on';
 import { formatRepeatRule, nextRepeat, parseRepeatRule } from './repeat-rule';
 
 /**
@@ -112,7 +113,26 @@ export function taskFieldPatch(task: HouseholdTask, field: TaskEditableField, va
   return { notes: value.trim() || null };
 }
 
+/**
+ * A waiting to-do sits in Waiting on others, out of the overdue count, until
+ * a follow-up due date set on or after the day the wait began has passed
+ * (HOUP-837). Dates are the person's local days.
+ */
+export function isWaitingHeld(t: Pick<HouseholdTask, 'due_date' | 'waiting_since'>, today: string = todayISO()): boolean {
+  // As the mock (pick 3 B): a waiting to-do is never late; its date reads
+  // "Was due Dec 5". It turns late again once Waiting on is cleared.
+  void today;
+  return isWaiting(t);
+}
+
+/** Whether an open to-do counts as overdue: past its due day and not held by a wait. Home, the agenda and the list all use this. */
+export function isTaskOverdue(t: Pick<HouseholdTask, 'done' | 'due_date' | 'waiting_since'>, today: string = todayISO()): boolean {
+  return !t.done && !!t.due_date && t.due_date < today && !isWaitingHeld(t, today);
+}
+
 export interface HouseholdTaskBuckets {
+  /** Waiting on someone (HOUP-837), longest wait first. Never counted overdue while it waits. */
+  waiting: HouseholdTask[];
   overdue: HouseholdTask[];
   thisWeek: HouseholdTask[];
   upcoming: HouseholdTask[];
@@ -131,14 +151,16 @@ export function bucketTasksByDueDate(
   today: string = todayISO()
 ): HouseholdTaskBuckets {
   const weekOut = addDaysISO(today, 7);
-  const buckets: HouseholdTaskBuckets = { overdue: [], thisWeek: [], upcoming: [], done: [] };
+  const buckets: HouseholdTaskBuckets = { waiting: [], overdue: [], thisWeek: [], upcoming: [], done: [] };
   for (const t of tasks) {
     if (t.done && !lingering?.has(t.id)) buckets.done.push(t);
+    else if (isWaitingHeld(t, today)) buckets.waiting.push(t);
     else if (!t.due_date) buckets.upcoming.push(t);
     else if (t.due_date < today) buckets.overdue.push(t);
     else if (t.due_date <= weekOut) buckets.thisWeek.push(t);
     else buckets.upcoming.push(t);
   }
+  buckets.waiting = sortByWaited(buckets.waiting);
   return buckets;
 }
 

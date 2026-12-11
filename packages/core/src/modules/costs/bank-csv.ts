@@ -390,6 +390,6 @@ export type BankImportApi = ReturnType<typeof createBankImportApi>;
 export function csvSpanLabel(span: { from: string | null; to: string | null } | null): string | null {
   if (!span?.from || !span.to) return null;
   const fmt = (d: string) =>
-    new Date(`${d}T12:00:00Z`).toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    new Date(`${d}T12:00:00Z`).toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   return span.from === span.to ? fmt(span.from) : `${fmt(span.from)} to ${fmt(span.to)}`;
 }

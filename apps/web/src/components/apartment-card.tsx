@@ -54,7 +54,7 @@ function bookingDay(dateStr: string): string {
   const rel = formatRelativeDay(d);
   if (rel === "Today" || rel === "Tomorrow") return rel.toLowerCase();
   if (!rel.includes(",")) return rel;
-  return d.toLocaleDateString(displayLocale("us"), { month: "short", day: "numeric" });
+  return d.toLocaleDateString(displayLocale(), { month: "short", day: "numeric" });
 }
 
 function getScoreColor(score: number) {

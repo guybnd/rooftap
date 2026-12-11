@@ -53,5 +53,5 @@ export function metadataSummary(
 /** Metadata values read as words: an ISO date becomes a short date (H6). */
 export function documentMetadataValue(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  return new Date(`${value}T00:00:00`).toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(`${value}T00:00:00`).toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }

@@ -201,14 +201,14 @@ export function AppointmentModal({
               <ScrollField value={minute} onChange={setMinute} min={0} max={55} step={5} label="Min" />
             </div>
             <div className="text-center text-xs text-muted-foreground">
-              {new Date(year, month, clampedDay, hour, minute).toLocaleDateString(displayLocale("us"), {
+              {new Date(year, month, clampedDay, hour, minute).toLocaleDateString(displayLocale(), {
                 weekday: "long",
                 month: "long",
                 day: "numeric",
                 year: "numeric",
               })}{" "}
               at{" "}
-              {new Date(year, month, clampedDay, hour, minute).toLocaleTimeString(displayLocale("us"), {
+              {new Date(year, month, clampedDay, hour, minute).toLocaleTimeString(displayLocale(), {
                 hour: "numeric",
                 minute: "2-digit",
               })}

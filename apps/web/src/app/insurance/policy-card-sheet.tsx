@@ -8,7 +8,10 @@
 // Native twin: apps/mobile/src/features/insurance/policy-card-sheet.tsx.
 import { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Phone, X } from 'lucide-react';
-import { formatMoneyIn, policyCard, countryName, useModules, type InsurancePolicy } from '@homeup/core';
+import { formatMoneyIn, insurancePolicies$, policyCard, countryName, useModules, useStoreHelpers, type InsurancePolicy } from '@homeup/core';
+import { useDataCache } from '@/lib/data-cache';
+import { UpdatesRow } from '@/components/waiting/updates-row';
+import { WaitingOnRow } from '@/components/waiting/waiting-on-row';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -43,7 +46,11 @@ export function PolicyCardSheet({
   onCheckPrices: (p: InsurancePolicy) => void;
 }) {
   const policy = policies[index];
-  const contactsOn = useModules().feature('contacts.insurance');
+  const modules = useModules();
+  const contactsOn = modules.feature('contacts.insurance');
+  const updatesOn = modules.server('household.waiting-on');
+  const { currentUserId } = useDataCache();
+  const { patchRow } = useStoreHelpers(insurancePolicies$(policy?.group_id), currentUserId);
   const count = policies.length;
   const go = (step: number) => {
     if (count > 1) onIndexChange((index + step + count) % count);
@@ -145,15 +152,13 @@ export function PolicyCardSheet({
           </section>
         )}
 
-        {/* Contact then Files, in one group as in the mock (pick 5 A); Files alone while Contacts is off. */}
-        {contactsOn ? (
-          <PropertyGroup key={policy.id}>
-            <ContactRow groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} onNavigate={() => onOpenChange(false)} />
-            <FilesRow groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
-          </PropertyGroup>
-        ) : (
-          <FilesRow key={policy.id} standalone groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
-        )}
+        {/* Waiting on, Contact, Files and Updates in one group (picks 3 B and 5 A); Contact only while Contacts is on. */}
+        <PropertyGroup key={policy.id}>
+          <WaitingOnRow groupId={policy.group_id} kind="insurance_policy" item={policy} owner={policy.created_by} save={(patch) => patchRow(policy.id, patch)} />
+          {contactsOn && <ContactRow groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} onNavigate={() => onOpenChange(false)} />}
+          <FilesRow groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
+          {updatesOn && <UpdatesRow kind="insurance_policy" entityId={policy.id} waitingSince={policy.waiting_since} privacy={{ private: policy.private, owner: policy.created_by }} />}
+        </PropertyGroup>
 
         <div className="flex gap-2">
           <Button className="h-10 flex-1 rounded-full" onClick={() => onCheckPrices(policy)}>

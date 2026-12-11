@@ -644,7 +644,7 @@ export function EventModal({
               minutes: travel.minutes,
               startsAt: localDateTimeToISO(formData.start_date || todayISO(), formData.start_time || '09:00'),
               alertMinutes: leaveAlertMinutes(userSettings),
-              formatClock: (d) => d.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' }),
+              formatClock: (d) => d.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' }),
             })}
           >
             <SegmentedControl

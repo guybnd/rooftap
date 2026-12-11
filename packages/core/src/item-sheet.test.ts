@@ -60,6 +60,11 @@ describe('weekStrip', () => {
 });
 
 describe('row values', () => {
+  it('a to-do waiting on someone reads "Was due", never overdue (HOUP-837)', () => {
+    expect(dueValueLabel('2026-12-05', '2026-12-11', true)).toBe('Was due Dec 5');
+    expect(dueValueLabel('2026-12-05', '2026-12-11')).toBe('6d overdue');
+    expect(dueValueLabel('2026-12-20', '2026-12-11', true)).toBe(dueValueLabel('2026-12-20', '2026-12-11'));
+  });
   it('says the due date in words', () => {
     expect(dueValueLabel('', SAT)).toBe('No date');
     expect(dueValueLabel(SAT, SAT)).toBe('Today');

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { arrangeRowActions } from '../../row-actions';
 import {
   activePolicies,
@@ -33,6 +33,11 @@ import {
   sortPolicies,
   type InsurancePolicy,
 } from './insurance';
+import { setAppLocaleRegion } from '../../locale';
+
+// These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
+beforeAll(() => setAppLocaleRegion('US'));
+afterAll(() => setAppLocaleRegion(null));
 
 const TODAY = '2026-11-29';
 

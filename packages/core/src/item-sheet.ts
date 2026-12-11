@@ -4,6 +4,7 @@
 // (packages/ui on the phone, apps/web/src/components/ui/item-sheet.tsx) and
 // every module's sheet read these, so a row says the same thing everywhere.
 import { addDaysISO, daysBetweenISO, dueDayLabel, formatTime12h } from './date-utils';
+import { wasDueLabel } from './waiting-on';
 import { displayLocale } from './locale';
 
 /** A quick date choice in the Due editor. `value` is YYYY-MM-DD, or '' for no date. */
@@ -71,11 +72,15 @@ export function weekStripOffsetFor(value: string, today: string): number {
 export function weekStripMonth(days: WeekStripDay[]): string {
   const mid = days[3] ?? days[0];
   const [y, m] = mid.iso.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString(displayLocale('us'), { month: 'long' });
+  return new Date(y, m - 1, 1).toLocaleDateString(displayLocale(), { month: 'long' });
 }
 
-/** What the Due row shows: "Today", "Thu", "Nov 12", "3d overdue" or "No date". */
-export function dueValueLabel(value: string | null | undefined, today: string): string {
+/**
+ * What the Due row shows: "Today", "Thu", "Nov 12", "3d overdue" or "No date".
+ * A to-do held by a wait (HOUP-837) reads "Was due Dec 5" once past, never overdue.
+ */
+export function dueValueLabel(value: string | null | undefined, today: string, held = false): string {
+  if (value && held && value.slice(0, 10) < today) return wasDueLabel(value);
   return value ? dueDayLabel(value, today) : 'No date';
 }
 

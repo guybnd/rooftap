@@ -5,6 +5,7 @@ import {
   toISODate,
   assigneesOf,
   isAssignedTo,
+  isTaskOverdue,
   CATEGORY_META,
   mealDishesByDate,
   type MealPlanEntry,
@@ -68,8 +69,10 @@ export function agendaTools(ctx: HouseholdToolContext): HouseholdTool[] {
           assigned_to_me: isAssignedTo(t, userId),
           assignee_user_ids: assigneesOf(t),
         });
-        out.overdue_tasks = open.filter((t) => t.due_date! < today).map(row);
-        out.tasks = open.filter((t) => t.due_date! >= today).map(row);
+        // A to-do held by a wait (HOUP-837) is not late: it shows with the rest, marked waiting.
+        out.overdue_tasks = open.filter((t) => isTaskOverdue(t, today)).map(row);
+        const held = open.filter((t) => t.due_date! < today && !isTaskOverdue(t, today)).map((t) => ({ ...row(t), waiting: true }));
+        out.tasks = [...held, ...open.filter((t) => t.due_date! >= today).map(row)];
       }
       if (enabled.has("calendar")) {
         const events = await db.rows<GroupEvent>("events", (q) =>

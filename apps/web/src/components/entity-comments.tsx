@@ -7,6 +7,7 @@ import {
   MENTION_LOOK,
   isNewComment,
   NO_ONE_TO_TAG,
+  commentDateLabel,
   mentionSegments,
   mentionedNames,
   taggablePeople,
@@ -14,6 +15,7 @@ import {
   useEntityComments,
   useMentionDraft,
   useModules,
+  writtenWhileWaiting,
   type CommentItemPrivacy,
   type MentionOption,
 } from "@homeup/core";
@@ -47,6 +49,13 @@ interface EntityCommentsProps {
   pinBox?: boolean;
   /** With pinBox: the scrolling list's element, for the sheet's drag-to-close. */
   listRef?: (el: HTMLElement | null) => void;
+  /**
+   * HOUP-837: "update" draws the Updates timeline of the admin-info pick
+   * (a dot, the text, "name · date", newest first) under to-dos and policies.
+   */
+  noun?: "comment" | "update";
+  /** The item waits on someone since then: updates written since wear the Waiting on yellow. */
+  waitingSince?: string | null;
 }
 
 // HOUP-123: load/add/delete state moved to @homeup/core's useEntityComments
@@ -64,6 +73,8 @@ export function EntityComments({
   newSince,
   pinBox = false,
   listRef,
+  noun = "comment",
+  waitingSince,
 }: EntityCommentsProps) {
   const { memberProfiles, currentUserId } = useDataCache();
   const supabase = createClient();
@@ -153,8 +164,8 @@ export function EntityComments({
           onChange={(e) => draft.setText(e.target.value, e.target.selectionEnd ?? e.target.value.length)}
           onSelect={(e) => draft.setCaret(e.currentTarget.selectionEnd ?? draft.text.length)}
           onKeyDown={onKeyDown}
-          placeholder="Add a comment…"
-          aria-label="Add a comment"
+          placeholder={noun === "update" ? "Add an update" : "Add a comment…"}
+          aria-label={noun === "update" ? "Add an update" : "Add a comment"}
           className="min-w-0 flex-1 rounded-full border-2 border-foreground bg-card px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 text-foreground placeholder:text-muted-foreground"
           style={{ height: COMMENT_LOOK.box }}
           disabled={submitting}
@@ -165,7 +176,7 @@ export function EntityComments({
         <button
           type="submit"
           disabled={submitting || !draft.text.trim()}
-          aria-label="Post comment"
+          aria-label={`Post ${noun}`}
           {...stickerAttrs(
             { drop: "s" },
             "inline-flex shrink-0 items-center justify-center rounded-full border-2 border-foreground",
@@ -178,7 +189,77 @@ export function EntityComments({
     </div>
   );
 
-  const list = (
+  const firstName = (userId: string) => {
+    const profile = memberProfiles[userId];
+    if (profile?.name) return profile.name.split(/\s+/)[0];
+    if (profile?.email) return profile.email.split("@")[0];
+    return userId === currentUserId ? "You" : "Someone";
+  };
+
+  // HOUP-837: the Updates timeline (pick 3, mock values: 12px dot with a 2px
+  // ink ring, 13.5px text, 11.5px "name · date").
+  const timeline =
+    loading ? (
+      <div className="flex items-center justify-center py-3">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    ) : comments.length === 0 ? (
+      <p className="px-1 py-1 text-xs text-muted-foreground">No updates yet.</p>
+    ) : (
+      <ol className="px-1">
+        {comments.map((comment) => {
+          const glow = glowing && comment.id === highlightId;
+          return (
+            <li
+              key={comment.id}
+              data-comment-id={comment.id}
+              className="group flex gap-2.5 rounded-lg py-2 transition-[background-color,box-shadow] duration-700"
+              style={glow ? { backgroundColor: MENTION_LOOK.glow, boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}` } : undefined}
+            >
+              <span
+                aria-hidden
+                data-hue={writtenWhileWaiting(comment, waitingSince) ? "sun" : "sky"}
+                style={{ backgroundColor: "var(--pop-tile, var(--hue-tile))" }}
+                className="mt-1 size-3 flex-none rounded-full border-2 border-foreground"
+              />
+              <div className="min-w-0 flex-1 text-[13.5px] leading-[1.4] text-foreground">
+                <p className="whitespace-pre-wrap">
+                  {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((s, i) =>
+                    s.mention ? (
+                      <span key={i} className="rounded-[5px] px-[3px] font-bold" style={{ backgroundColor: MENTION_LOOK.tag }}>
+                        {s.text}
+                      </span>
+                    ) : (
+                      <span key={i}>{s.text}</span>
+                    )
+                  )}
+                </p>
+                <p className="text-[11.5px] text-muted-foreground">
+                  {firstName(comment.user_id)} · {commentDateLabel(comment.created_at)}
+                </p>
+              </div>
+              {comment.user_id === currentUserId && (
+                <button
+                  type="button"
+                  onClick={() => void removeComment(comment.id)}
+                  className="self-start p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
+                  aria-label="Delete update"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    );
+
+  const list = noun === "update" ? (
+    <>
+      {timeline}
+      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+    </>
+  ) : (
     <>
       {loading ? (
         <div className="flex items-center justify-center py-4">

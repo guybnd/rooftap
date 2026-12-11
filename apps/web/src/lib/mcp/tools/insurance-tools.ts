@@ -27,6 +27,7 @@ import {
 import { compact, fail, ISO_DATE, names, notAllMembers, ok, personToday, toolRegistrar, USER_IDS, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
+import { latestUpdates, WAITING_ON, waitingInput, waitingNotes } from "./item-updates";
 
 // Insurance: the household's policies (.docs/modules.md section 14). db
 // applies insurance_policies' rule ("Just me" policies are only for the
@@ -100,7 +101,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_insurance_policies",
     {
       description:
-        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, status (active unless shown: to_check, cancelling), country and currency when not the household's, provider, policy number, premium in its own currency, excess, start and renewal dates, who it covers, who requires it, claims phone, any quotes logged and the documents linked to it (files, ids for read_document) and its contacts (contacts, ids for get_contacts). cancelled lists past policies. year_totals gives a year of premiums per currency: never add or convert across currencies. Also covers the household might be missing (gaps), and, with policy_id, what to check before renewing, the Costs lines it could take over when it has none (adoptable_cost_lines, likely matches first), and the places to compare in the policy's country (none where Rooftap knows none). Suggestions are general information, not financial advice: say so.",
+        "Insurance: the household's policies, soonest renewal first. Each has an id (for update_insurance_policy and log_insurance_quote), kind, status (active unless shown: to_check, cancelling), country and currency when not the household's, provider, policy number, premium in its own currency, excess, start and renewal dates, who it covers, who requires it, claims phone, any quotes logged and the documents linked to it (files, ids for read_document) and its contacts (contacts, ids for get_contacts), who it waits on and for how many days (waiting_on) and its newest dated updates (updates; add one with add_update). cancelled lists past policies. year_totals gives a year of premiums per currency: never add or convert across currencies. Also covers the household might be missing (gaps), and, with policy_id, what to check before renewing, the Costs lines it could take over when it has none (adoptable_cost_lines, likely matches first), and the places to compare in the policy's country (none where Rooftap knows none). Suggestions are general information, not financial advice: say so.",
       inputSchema: { policy_id: z.string().optional() },
     },
     async ({ policy_id }) => {
@@ -110,11 +111,20 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const one = policy_id ? [...live, ...past].find((p) => p.id === policy_id) : null;
       if (policy_id && !one) return fail("Policy not found");
       const ids = rows.map((p) => p.id);
-      const [files, contacts] = await Promise.all([
+      const nameOf = (id: string) => (id === userId ? "you" : (members.get(id) ?? "someone"));
+      const [files, contacts, waiting, updates] = await Promise.all([
         ctx.enabled.has("documents") ? linkedFiles(db, "insurance_policy", ids) : new Map<string, LinkedFile[]>(),
         ctx.enabled.has("contacts") ? linkedContacts(db, "insurance_policy", ids) : new Map<string, LinkedContact[]>(),
+        waitingNotes(db, rows, ctx.enabled.has("contacts")),
+        latestUpdates(db, "insurance_policy", ids, nameOf),
       ]);
-      const withFiles = (p: InsurancePolicy) => ({ ...view(p, home, members, today), files: files.get(p.id), contacts: contacts.get(p.id) });
+      const withFiles = (p: InsurancePolicy) => ({
+        ...view(p, home, members, today),
+        files: files.get(p.id),
+        contacts: contacts.get(p.id),
+        waiting_on: waiting.get(p.id),
+        updates: updates.get(p.id),
+      });
       return ok(
         compact({
           today,
@@ -248,9 +258,9 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     {
       description:
         "Insurance: change a policy (id from get_insurance_policies), including a cancelled one. action renew moves the renewal date on a year and makes the renewal price the premium (the Costs line takes the new price from the old renewal date); action remove deletes it. To cancel, set status cancelled: it stays as history. Otherwise pass the fields to change; money is in cents of the policy's currency.",
-      inputSchema: { policy_id: z.string(), action: z.enum(["renew", "remove"]).optional(), ...fields, archive_cost_line: ARCHIVE_LINE },
+      inputSchema: { policy_id: z.string(), action: z.enum(["renew", "remove"]).optional(), ...fields, archive_cost_line: ARCHIVE_LINE, waiting_on: WAITING_ON },
     },
-    async ({ policy_id, action, archive_cost_line, ...rest }) => {
+    async ({ policy_id, action, archive_cost_line, waiting_on, ...rest }) => {
       const [p, today] = await Promise.all([findPolicy(policy_id), personToday(admin, userId)]);
       if (!p) return fail("Policy not found");
       if (await notAllMembers(db, rest.covered_user_ids)) return fail("covered_user_ids must be household members");
@@ -266,7 +276,12 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
         if (archive_cost_line) await archiveAdopted(p);
         return ok({ ok: true, id: p.id, removed: true });
       }
-      const patch = { ...(action === "renew" ? renewalPatch(p, today) : {}), ...clean(rest) };
+      const patch: Record<string, unknown> = { ...(action === "renew" ? renewalPatch(p, today) : {}), ...clean(rest) };
+      if (waiting_on !== undefined) {
+        const w = await waitingInput(db, { ...p, private: (patch.private as boolean | undefined) ?? p.private }, p.created_by, waiting_on, ctx.enabled.has("contacts"));
+        if ("error" in w) return fail(w.error);
+        Object.assign(patch, w.patch);
+      }
       if (Object.keys(patch).length === 0) return fail("Nothing to change.");
       await db.update("insurance_policies", p.id, patch);
       if (archive_cost_line && patch.status === "cancelled") await archiveAdopted(p);
