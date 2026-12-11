@@ -68,7 +68,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     try {
       await db.update("recipes", recipeId, { photo_path: copied.path });
     } catch {
-      await removeStoredRecipePhoto(admin, copied.path);
+      await removeStoredRecipePhoto(admin, groupId, copied.path);
       return { photo: "Not added: this server can't keep recipe pictures yet." };
     }
     return { photo: "added" };
@@ -259,13 +259,13 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       if (remove) {
         if (!old) return ok({ ok: true, id: recipe_id, photo: "none" });
         await db.update("recipes", recipe_id, { photo_path: null });
-        await removeStoredRecipePhoto(admin, old);
+        await removeStoredRecipePhoto(admin, groupId, old);
         return ok({ ok: true, id: recipe_id, photo: "removed", link: itemLink("recipe", recipe_id) });
       }
       if (!photo_url) return fail("Pass photo_url, or remove: true.");
       const result = await attachPhoto(recipe_id, photo_url);
       if (result.photo !== "added") return fail(result.photo ?? "Not added.");
-      if (old) await removeStoredRecipePhoto(admin, old);
+      if (old) await removeStoredRecipePhoto(admin, groupId, old);
       return ok({ ok: true, id: recipe_id, title: recipe.title, photo: "changed", link: itemLink("recipe", recipe_id) });
     },
     null,

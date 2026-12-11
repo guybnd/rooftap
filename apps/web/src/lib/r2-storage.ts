@@ -10,11 +10,23 @@ export { r2Key };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// A URL parser drops tabs and newlines, reads a backslash as a slash and
+// "%2e" as a dot, so any of them could turn a stored path into "../" once it
+// goes into a storage URL. The service-role client then reads or deletes
+// another household's file (security audit, Dec 11 2026).
+const UNSAFE_PATH_CHARS = /[\u0000-\u001f\u007f%?#\\]/;
+
 /** The group id a storage path belongs to, or null when the path is malformed. */
 export function groupIdFromPath(path: string): string | null {
-  if (!path || path.includes("..") || path.startsWith("/") || path.includes("\\")) return null;
-  const first = path.split("/")[0];
-  return UUID.test(first) && path.length > first.length + 1 ? first : null;
+  if (typeof path !== "string" || !path || path.startsWith("/") || UNSAFE_PATH_CHARS.test(path)) return null;
+  const parts = path.split("/");
+  if (parts.length < 2 || parts.some((p) => p === "" || p === "." || p === "..")) return null;
+  return UUID.test(parts[0]) ? parts[0] : null;
+}
+
+/** True when a storage path is well formed and sits in this household's folder. */
+export function isPathInGroup(path: string | null | undefined, groupId: string): path is string {
+  return typeof path === "string" && groupIdFromPath(path) === groupId;
 }
 
 /** Supabase buckets whose objects may live in R2. Only the documents store for now. */

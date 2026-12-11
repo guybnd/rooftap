@@ -2,6 +2,7 @@ import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RECIPE_PHOTO_BUCKET, RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
 import { fetchImage } from "@/lib/assistant/web-tools";
+import { isPathInGroup } from "@/lib/r2-storage";
 
 // Copies a web page's recipe picture into the household's recipe-photos
 // folder (core recipes/photos.ts), so the recipe never depends on the other
@@ -36,7 +37,12 @@ export async function copyRecipePhoto(
   return { path };
 }
 
-/** Deletes a stored recipe picture; a file that is already gone is fine. */
-export async function removeStoredRecipePhoto(admin: SupabaseClient, path: string): Promise<void> {
+/**
+ * Deletes a stored recipe picture; a file that is already gone is fine. The
+ * path comes from a row a member can edit, so a path outside this
+ * household's folder is left alone.
+ */
+export async function removeStoredRecipePhoto(admin: SupabaseClient, groupId: string, path: string): Promise<void> {
+  if (!isPathInGroup(path, groupId)) return;
   await admin.storage.from(RECIPE_PHOTO_BUCKET).remove([path]);
 }

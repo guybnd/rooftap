@@ -7,7 +7,7 @@ import { eventPageText, fetchEventPage } from "@/lib/event-page";
 import { getSessionUser } from "@/lib/supabase/session";
 import { requireModules } from "@/lib/server-modules";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getR2Config, r2Download, r2Key, R2_BUCKETS } from "@/lib/r2-storage";
+import { getR2Config, isPathInGroup, r2Download, r2Key, R2_BUCKETS } from "@/lib/r2-storage";
 
 // Calendar: fill an event from a link or a ticket. Takes one of `url` (an
 // event or ticketing page), `images` (ticket photos or screenshots as data
@@ -114,6 +114,9 @@ async function readGroupDocument(
   if (mimeType !== "application/pdf" && !mimeType.startsWith("image/")) {
     return { error: "Only a photo or PDF can fill an event.", status: 422 };
   }
+  // A member can edit a row's storage_path, and the service role skips the
+  // bucket policies, so the path must sit in the document's own household.
+  if (!isPathInGroup(document.storage_path, document.group_id)) return { error: "That document couldn't be read.", status: 404 };
   const bucket = documentBucket(document.source);
   // Hosted: the R2 copy when there is one (.docs/r2-storage.md).
   const r2 = getR2Config();

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { FILE_PHOTO_TOOL, toolGate, type TrustLevel } from "@homeup/core";
 import type { AssistantTool } from "./tools";
 import { photoBytes } from "./photos";
+import { isPathInGroup } from "@/lib/r2-storage";
 
 // The Assistant's way to keep a chat photo: it files a copy in Documents
 // (receipts, warranties, letters), which stays after the chat photo is
@@ -55,7 +56,8 @@ export function photoTool(admin: SupabaseClient, userId: string, groupId: string
     run: async (args) => {
       const path = typeof args.photo === "string" ? args.photo.trim() : "";
       // Only this household's chat photos.
-      if (!path.startsWith(`${groupId}/`) || path.includes("..")) return fail("That isn't a photo from this household's chats.");
+      // A strict check: "%2e%2e" or a tab would become "../" in the storage URL.
+      if (!isPathInGroup(path, groupId)) return fail("That isn't a photo from this household's chats.");
       const title = typeof args.title === "string" ? args.title.trim().slice(0, 120) : "";
       if (!title) return fail("A title is needed.");
       const docType = (DOC_TYPES as readonly string[]).includes(String(args.doc_type)) ? String(args.doc_type) : "other";

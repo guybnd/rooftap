@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSessionUser } from "@/lib/supabase/session";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getR2Config, r2Delete, r2Key } from "@/lib/r2-storage";
+import { getR2Config, isPathInGroup, r2Delete, r2Key } from "@/lib/r2-storage";
 import { isDemoUser } from "@/lib/demo-account/reset";
 
 // Deletes the signed-in person's account (Play Store: in the app and on the
@@ -34,8 +34,12 @@ export async function POST(request: Request) {
   const goingIds = ((plan ?? []) as { group_id: string; outcome: string }[]).filter((r) => r.outcome === "deleted").map((r) => r.group_id);
   const r2Paths: string[] = [];
   if (goingIds.length > 0 && getR2Config()) {
-    const { data: docs } = await admin.from("documents").select("storage_path").in("group_id", goingIds);
-    for (const d of (docs ?? []) as { storage_path: string | null }[]) if (d.storage_path) r2Paths.push(d.storage_path);
+    const { data: docs } = await admin.from("documents").select("group_id, storage_path").in("group_id", goingIds);
+    // Only files in the going households' own folders: a member can edit a
+    // row's storage_path to point at another household's file.
+    for (const d of (docs ?? []) as { group_id: string; storage_path: string | null }[]) {
+      if (isPathInGroup(d.storage_path, d.group_id) && goingIds.includes(d.group_id)) r2Paths.push(d.storage_path);
+    }
   }
 
   const { data: deleted, error: prepError } = await admin.rpc("prepare_account_deletion", { p_user: user.id });
