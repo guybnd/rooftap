@@ -12,7 +12,7 @@ import { HeroPhone } from "./hero-phone";
 import { ModuleMap } from "./module-map";
 import { Faq, LandingShell, SectionHead } from "./shell";
 import styles from "./landing.module.css";
-import { ASSISTANT_STORY, CHAIN_STORIES, HOUSEHOLD_STORIES } from "./stories";
+import { ASSISTANT_STORY, CHAIN_STORIES, HOUSEHOLD_STORIES, TOGETHER_STORIES } from "./stories";
 import { StoryPlayer, storyAnchor } from "./story-player";
 
 
@@ -176,6 +176,21 @@ export function LandingPage({
           tile's own story is on the Tiles page, linked under the table. */}
       <div id="stories">
         <StoryPlayer stories={CHAIN_STORIES} eager doodles />
+      </div>
+      {/* Work together (HOUP-877, Guy's pick A, Dec 11): what people in one
+          house do with each other, after the use cases. */}
+      <section id="together" className={cn(styles.section, styles.doodled)} data-tint="tasks" aria-labelledby="together-title">
+        <MarginDoodles seed={1} />
+        <div className={styles.wrap}>
+          <SectionHead
+            id="together"
+            title="Work together"
+            lede="Everyone under the roof uses the same app. Put people on a to-do, ask them something in a comment, and keep some things to yourself."
+          />
+        </div>
+      </section>
+      <div id="together-stories">
+        <StoryPlayer stories={TOGETHER_STORIES} doodles />
       </div>
       <section id="compare" className={cn(styles.section, styles.compareSection, styles.doodled)} data-tint="home" aria-labelledby="compare-title">
         <MarginDoodles seed={2} />

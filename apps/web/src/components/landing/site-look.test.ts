@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DESKTOP_SCENES, LOOKS } from "../../../scripts/landing-looks.mjs";
-import { CHAIN_STORIES, STORIES } from "./stories";
+import { CHAIN_STORIES, TOGETHER_STORIES, STORIES } from "./stories";
 import { MAP_LINKS } from "./module-map-data";
 import { SCREEN_IDS, screenSrc, desktopScreenSrc, DESKTOP_SCREEN_IDS } from "./screens";
 import { marksFor } from "./screen-marks";
@@ -24,6 +24,7 @@ function usedMarks(): string[] {
   };
   walk(STORIES);
   walk(CHAIN_STORIES);
+  walk(TOGETHER_STORIES);
   for (const l of MAP_LINKS) for (const s of l.shots ?? []) out.add(`${s.scene}/${s.mark}`);
   return [...out].sort();
 }
@@ -31,7 +32,7 @@ function usedMarks(): string[] {
 /** Rings placed by hand ([x, y, w, h]) on a shot screen: they miss in one look or the other. */
 function handRings(): string[] {
   const out: string[] = [];
-  for (const story of [...STORIES, ...CHAIN_STORIES]) {
+  for (const story of [...STORIES, ...CHAIN_STORIES, ...TOGETHER_STORIES]) {
     const visit = (v: unknown, path: string) => {
       if (!v || typeof v !== "object") return;
       const o = v as Record<string, unknown>;

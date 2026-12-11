@@ -1100,10 +1100,15 @@
 }
 
 /* A lock screen with a push. */
+/* A phone's own lock screen, the same in every site look (HOUP-877 mock):
+   night blue, a white clock, a light push. The site's ink would vanish on it. */
 .lock {
-  background:
-    radial-gradient(90% 50% at 70% 10%, color-mix(in oklab, var(--primary) 35%, transparent), transparent 70%),
-    linear-gradient(180deg, #17131c, #0d0b10);
+  --lock-dim: #d9d6e4;
+  --lock-card: rgba(246, 244, 250, 0.94);
+  --lock-card-ink: #1b1822;
+  --lock-card-muted: #4a4656;
+  background: linear-gradient(180deg, #3b3f5e, #16172a);
+  color: #f6f4fa;
   display: grid;
   grid-template-rows: auto auto 1fr;
   gap: 1.4em;
@@ -1122,12 +1127,19 @@
 }
 .lockClock small {
   font-size: 1em;
-  color: var(--muted-foreground);
+  color: var(--lock-dim);
   margin-top: 0.5em;
 }
 .lock .push {
   margin: 0 1em;
   align-self: start;
+  background: var(--lock-card);
+  color: var(--lock-card-ink);
+  box-shadow: none;
+}
+.lock .pushHead,
+.lock .pushBody {
+  color: var(--lock-card-muted);
 }
 .push {
   display: grid;

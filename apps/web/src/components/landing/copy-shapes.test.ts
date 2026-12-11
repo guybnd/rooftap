@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMPARE } from "./content";
-import { CHAIN_STORIES, STORIES } from "./stories";
+import { CHAIN_STORIES, TOGETHER_STORIES, STORIES } from "./stories";
 
 // Guy (Dec 10): "Stop saying x that x, a thing that things." A headline or
 // chip says what a person wants, the way a person says it. The facts go in
@@ -18,8 +18,10 @@ const SLOP: readonly [RegExp, string][] = [
 ];
 
 const lines = [
-  ...CHAIN_STORIES.map((s) => s.name),
-  ...[...STORIES, ...CHAIN_STORIES].flatMap((s) => s.steps.map((st) => st.title)),
+  ...[...CHAIN_STORIES, ...TOGETHER_STORIES].map((s) => s.name),
+  ...[...STORIES, ...CHAIN_STORIES, ...TOGETHER_STORIES].flatMap((s) => s.steps.map((st) => st.title)),
+  // The Work together step names too (HOUP-877).
+  ...TOGETHER_STORIES.flatMap((s) => s.steps.flatMap((st) => st.features.map((f) => f.name))),
   ...COMPARE.map(([, , rooftap]) => rooftap),
 ];
 

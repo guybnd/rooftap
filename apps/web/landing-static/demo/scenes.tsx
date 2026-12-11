@@ -3,7 +3,7 @@
 // page's eight stories are told with these frames.
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import { buildPlanToBuyTask } from "@homeup/core";
-import { binPlans, binStreams, cookSessions, costItems, giftCost, documentLinks, documents, events, fridgeReceipt, groceries, groceriesMidShop, grocery, HOUSEHOLD, jazzTicket, jazzTicketLink, lasagnePhoto, mapDocumentLinks, SATURDAY, seed, seedTable, shopperOffers, shopperWants, tasks, ticketsFolder, todaysSession, vacuumWarranty } from "./fixtures";
+import { binPlans, binStreams, cookSessions, costItems, giftCost, documentLinks, documents, events, fridgeReceipt, groceries, groceriesMidShop, grocery, HOUSEHOLD, jazzTicket, jazzTicketLink, lasagnePhoto, mapDocumentLinks, plumberTagComment, SATURDAY, seed, seedTable, shopperOffers, shopperWants, tasks, ticketsFolder, todaysSession, vacuumWarranty } from "./fixtures";
 
 /** A tap, a drag or a wait the screenshot script performs in order, in the page. */
 export type Action =
@@ -251,6 +251,25 @@ export const SCENES: Scene[] = [
   // Tasks scrolled to the gym contract's renewal task, which sits under the fold.
   // Later this week: scrolled up, so the tab bar never covers the rows the stories point at.
   { id: "tasks-week", path: "/tasks", page: Tasks, actions: [{ scroll: 340 }, { wait: 400 }], marks: { warranty: "text=Renew Dishwasher warranty >> visible=true", hosting: "text=Hosting Saturday >> visible=true", sensor: "text=Replace hallway sensor battery >> visible=true" } },
+  // Work together (HOUP-877): the plumber to-do opened from a tag push, its comments open and the tagged comment lit.
+  {
+    id: "tasks-tag",
+    path: "/tasks",
+    page: Tasks,
+    prepare: () => {
+      seedTable("household_task_comments", [plumberTagComment]);
+      // What a tag push opens: /tasks?focus=<to-do>&comment=<comment>. The page reads it from the address.
+      const url = new URL(location.href);
+      url.searchParams.set("focus", "t-plumber");
+      url.searchParams.set("comment", plumberTagComment.id);
+      history.replaceState(null, "", url);
+    },
+    actions: [{ scrollTo: "text=Book the plumber >> visible=true", top: 160 }, { wait: 700 }],
+    marks: { comment: `[data-comment-id='${plumberTagComment.id}']`, tag: "text=@Noa >> visible=true" },
+  },
+  // Work together: a to-do with two people in Who, and the Just me ones only Ava sees.
+  { id: "tasks-who", path: "/tasks", page: Tasks, actions: [{ scrollTo: "text=Fix the side gate latch >> visible=true", top: 360 }, { wait: 400 }], marks: { gate: "text=Fix the side gate latch >> visible=true" } },
+  { id: "tasks-just-me", path: "/tasks", page: Tasks, actions: [{ wait: 400 }], marks: { dentist: "text=Call the dentist >> visible=true", gift: "text=Order Noa's headphones >> visible=true" } },
   { id: "tasks-gym", path: "/tasks", page: Tasks, actions: [{ scrollTo: "text=Gym membership contract ends >> visible=true", top: 420 }, { wait: 400 }], marks: { gym: "text=Gym membership contract ends >> visible=true" } },
   // Tasks before the other rooms added theirs: only the chores people wrote.
   {

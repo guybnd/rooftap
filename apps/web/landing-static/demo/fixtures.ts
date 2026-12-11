@@ -1538,3 +1538,13 @@ export function seed(overrides: Partial<Record<string, unknown[]>>) {
 export function seedTable(table: string, rows: unknown[]) {
   HOUSEHOLD.tables[table] = rows;
 }
+
+/** A comment on the plumber to-do that tags Noa (HOUP-876): the Work together story. */
+export const plumberTagComment = {
+  id: "cm-plumber-noa",
+  household_task_id: "t-plumber",
+  user_id: AVA,
+  content: "@Noa can you let him in on Monday? I am at work till 6.",
+  mentions: [NOA],
+  created_at: minutesAgo(2),
+};

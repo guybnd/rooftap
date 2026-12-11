@@ -27,11 +27,20 @@ const storage = {
 
 type Chain = ((...args: unknown[]) => Chain) & Record<string, unknown>;
 
-function chain(table: string | null, single: boolean): Chain {
+// Comment tables answer `.eq()` (each row's comment count), so one seeded
+// comment shows on its own item only. Other tables keep returning every row,
+// as the shots were taken that way.
+const FILTERED = /_comments$/;
+
+function chain(table: string | null, single: boolean, filters: ReadonlyArray<[string, unknown]> = []): Chain {
   const proxy: Chain = new Proxy((() => proxy) as unknown as Chain, {
     get: (_t, prop) => {
+      if (prop === "eq" && table && FILTERED.test(table)) {
+        return (col: unknown, value: unknown) => chain(table, single, [...filters, [String(col), value]]);
+      }
       if (prop === "then") {
-        const rows = table ? (HOUSEHOLD.tables[table] ?? []) : [];
+        const all = (table ? (HOUSEHOLD.tables[table] ?? []) : []) as Record<string, unknown>[];
+        const rows = all.filter((r) => filters.every(([col, value]) => r[col] === value));
         const done = Promise.resolve({ data: single ? (rows[0] ?? null) : rows, error: null, count: rows.length });
         return done.then.bind(done);
       }
@@ -46,7 +55,7 @@ function chain(table: string | null, single: boolean): Chain {
       if (prop === "storage") return storage;
       if (prop === "data") return { publicUrl: "", path: "", signedUrl: "" };
       if (prop === "from") return (name: unknown) => chain(typeof name === "string" ? name : table, false);
-      if (prop === "single" || prop === "maybeSingle") return () => chain(table, true);
+      if (prop === "single" || prop === "maybeSingle") return () => chain(table, true, filters);
       return proxy;
     },
     apply: () => proxy,

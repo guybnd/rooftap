@@ -1010,3 +1010,86 @@ export const CHAIN_STORIES: readonly Story[] = [
     ],
   },
 ];
+
+/**
+ * Work together (HOUP-877, Guy's pick A on the mentions page, Dec 11): the
+ * things a household does with each other, each built today. Waiting on joins
+ * once it ships (HOUP-837).
+ */
+export const TOGETHER_STORIES: readonly Story[] = [
+  {
+    id: "together-tag",
+    // The mock's colours: a mint stage with pink marks.
+    tint: "groceries",
+    room: "tasks",
+    name: "Tag someone",
+    label: "Ask right on the to-do: type @ in a comment to tag someone who can see it, and they get a push that opens the to-do at your comment",
+    steps: [
+      {
+        title: "Ask right on the to-do",
+        features: [
+          point("Type @.", "Pick someone who can see the item, in any comment.", at("a", m("tasks-tag", "tag"))),
+          point("A push for them.", "It opens the to-do at your comment.", at("a", m("tasks-tag", "comment"), true)),
+          fact("Only people who can see it.", "A Just me to-do has no one to tag."),
+        ],
+        a: "tasks-tag",
+        b: {
+          node: <LockScreen time="7:42" title="Ava tagged you · Book the plumber" body="@Noa can you let him in on Monday? I am at work till 6." />,
+          label: "Noa's lock screen with a push from Rooftap: Ava tagged you on Book the plumber",
+        },
+      },
+    ],
+  },
+  {
+    id: "together-who",
+    tint: "tasks",
+    room: "tasks",
+    name: "Who does what",
+    label: "Split the chores: put one person or several on a to-do, and each person sees what is theirs",
+    steps: [
+      {
+        title: "Split the chores",
+        features: [
+          point("Who.", "Put one person or several on a to-do or an event.", at("a", m("tasks-who", "gate"), true)),
+          fact("Mine.", "The Mine filter shows only what is yours."),
+          fact("On Home.", "The day's count is for you and for the household."),
+        ],
+        a: "tasks-who",
+      },
+    ],
+  },
+  {
+    id: "together-just-me",
+    tint: "home",
+    room: "tasks",
+    name: "Just me",
+    label: "Keep some things to yourself: a Just me to-do shows only for you, in the same list as the household's",
+    steps: [
+      {
+        title: "Keep some things to yourself",
+        features: [
+          point("Just me.", "Only you see a Just me to-do. The lock marks it.", at("a", m("tasks-just-me", "dentist"), true)),
+          point("In the same list.", "It sits with the household's to-dos, so you keep one list.", at("a", m("tasks-just-me", "gift"), true)),
+        ],
+        a: "tasks-just-me",
+      },
+    ],
+  },
+  {
+    id: "together-list",
+    tint: "coral",
+    room: "groceries",
+    name: "One list",
+    label: "Shop from the same list: everyone adds to one grocery list, and it is up to date on every phone",
+    steps: [
+      {
+        title: "Shop from the same list",
+        features: [
+          point("Everyone adds.", "The whole house adds to the same grocery list, sorted by aisle.", at("a", m("groceries-aisles", "lemons"), true)),
+          fact("On every phone.", "What one person adds or ticks shows on the others."),
+        ],
+        a: "groceries-aisles",
+      },
+    ],
+  },
+];
