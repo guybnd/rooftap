@@ -61,6 +61,7 @@ import { Switch } from "@/components/ui/switch";
 import { MetadataSubForm } from "@/components/documents/metadata-subform";
 import {
   fetchTodaySession,
+  fetchGroceryItemsFromServer,
   ensureSession,
   updateSession,
   applyReceiptLearning,
@@ -639,11 +640,7 @@ export function CaptureSheet() {
       // on next visit, so an approximate summed here is corrected later).
       const today = new Date();
       const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      const { data: itemRows } = await supabase
-        .from("grocery_items")
-        .select("*")
-        .eq("group_id", groupId);
-      const items = (itemRows ?? []) as GroceryItem[];
+      const items = await fetchGroceryItemsFromServer(supabase, groupId);
       const summed = items
         .filter((i) => i.status === "bought" && (i.last_purchased_at ?? "").slice(0, 10) === todayKey)
         .reduce((s, i) => s + (i.last_price ?? i.price_cents ?? 0), 0);

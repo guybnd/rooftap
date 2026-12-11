@@ -83,7 +83,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PopMenu, MenuItem, MenuLabel } from '../setup/pop-menu';
 import { memberLabel } from '../setup/member-label';
 import { getRegionProvider, groceryItems$, loyaltyCards$, sortLoyaltyCards, type LoyaltyCard, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker } from '@homeup/core';
-import { fetchItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, type LibraryOverride } from '@homeup/core';
+import { fetchCustomAisles, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle, fetchItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, type LibraryOverride } from '@homeup/core';
 import { TrackShopPrompt, ShopTrackingPill, FinishShopSheet, TrackShopLink } from './grocery-session-panel';
 import { uploadReceipt } from '@/lib/grocery-sessions';
 import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
@@ -399,16 +399,11 @@ export default function GroceriesPage() {
       const supabase = createClient();
       // grocery_items now lives in the Legend-State store (FLUX-149); this fetch
       // only loads the auxiliary data (aisles / item library / today's session).
-      const [aislesRes, libraryRows, todaySession] = await Promise.all([
-        supabase
-          .from('grocery_aisles')
-          .select('*')
-          .eq('group_id', group.id)
-          .order('sort_order', { ascending: true }),
+      const [fetchedCustomAisles, libraryRows, todaySession] = await Promise.all([
+        fetchCustomAisles(supabase, group.id),
         fetchItemLibrary(supabase, group.id),
         fetchTodaySession(supabase, group.id),
       ]);
-      const fetchedCustomAisles = (aislesRes.data ?? []) as GroceryCustomAisle[];
       setCustomAisles(fetchedCustomAisles);
       setLibrary(libraryRows);
       setSession(todaySession);
@@ -647,19 +642,11 @@ export default function GroceriesPage() {
     if (!group?.id || !newAisleName.trim()) return;
     setAddingAisle(true);
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from('grocery_aisles')
-        .insert({
-          group_id: group.id,
-          name: newAisleName.trim(),
-          color: newAisleColor,
-          sort_order: customAisles.length,
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      const newAisle = data as GroceryCustomAisle;
+      const newAisle = await saveCustomAisle(createClient(), group.id, {
+        name: newAisleName.trim(),
+        color: newAisleColor,
+        sortOrder: customAisles.length,
+      });
       setCustomAisles((prev) => [...prev, newAisle]);
       setAisleOrder((prev) => [...prev, newAisle.name]);
       setNewAisleName('');
@@ -679,11 +666,10 @@ export default function GroceriesPage() {
       destructive: true,
     });
     if (!confirmed) return;
-    const supabase = createClient();
     // Move items out of the deleted aisle via the store; the aisle row itself is
-    // not migrated yet, so it's still deleted directly on Supabase.
+    // not a synced store, so core deletes it on the server.
     items.filter((i) => i.aisle === aisle.name).forEach((i) => patchItem(i.id, { aisle: 'other' }));
-    await supabase.from('grocery_aisles').delete().eq('id', aisle.id);
+    await removeCustomAisle(createClient(), aisle.id);
     setCustomAisles((prev) => prev.filter((a) => a.id !== aisle.id));
     setAisleOrder((prev) => prev.filter((a) => a !== aisle.name));
   };

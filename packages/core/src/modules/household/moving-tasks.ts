@@ -160,3 +160,32 @@ export async function syncMovingTaskDates(params: {
   );
   return outOfSync.length;
 }
+
+/**
+ * Every template key the household's to-dos already carry, read from the
+ * server so a stale local view can never cause duplicate rows. HOUP-908.
+ */
+export async function fetchTaskTemplateKeys(supabase: SupabaseClient, groupId: string): Promise<Set<string>> {
+  const { data } = await supabase
+    .from('household_tasks')
+    .select('template_key')
+    .eq('group_id', groupId)
+    .not('template_key', 'is', null);
+  return new Set((data ?? []).map((r) => (r as { template_key: string }).template_key));
+}
+
+/**
+ * The household's open to-dos due before `beforeDate` (null due dates never
+ * match), straight from the server, for the overdue badge. Rows come back
+ * whole so waiting_since arrives where the server has it (HOUP-837: a
+ * waiting to-do is not late). HOUP-908.
+ */
+export async function fetchOpenTasksDueBefore(supabase: SupabaseClient, groupId: string, beforeDate: string): Promise<HouseholdTask[]> {
+  const { data } = await supabase
+    .from('household_tasks')
+    .select('*')
+    .eq('group_id', groupId)
+    .eq('done', false)
+    .lt('due_date', beforeDate);
+  return (data ?? []) as HouseholdTask[];
+}

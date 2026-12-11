@@ -10,7 +10,7 @@ function expectSource(pattern: RegExp, label: string) {
 describe('GroceriesSectionScreen realtime contract', () => {
   it('subscribes to grocery_items only as a remote echo marker', () => {
     expectSource(
-      /import\s+\{\s*useGroupTableRealtime\s*\}\s+from\s+['"]@homeup\/core['"]/,
+      /import\s+\{[^}]*\buseGroupTableRealtime\b[^}]*\}\s+from\s+['"]@homeup\/core['"]/,
       'mobile groceries must use the shared group-scoped realtime hook'
     );
     expectSource(

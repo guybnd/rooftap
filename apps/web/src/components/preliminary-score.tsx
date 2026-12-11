@@ -1,5 +1,6 @@
 "use client";
 
+import { setPreliminaryScore } from '@homeup/core';
 import { useState } from "react";
 import { Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -131,23 +132,7 @@ export function PreliminaryScoreInput({ apartmentId, scores }: PreliminaryScoreI
 
   const handleChange = async (score: number | null) => {
     setSaving(true);
-    const supabase = createClient();
-
-    if (score === null && myScore) {
-      await supabase
-        .from("apartment_preliminary_scores")
-        .delete()
-        .eq("id", myScore.id);
-    } else if (score !== null && myScore) {
-      await supabase
-        .from("apartment_preliminary_scores")
-        .update({ score, updated_at: new Date().toISOString() })
-        .eq("id", myScore.id);
-    } else if (score !== null) {
-      await supabase
-        .from("apartment_preliminary_scores")
-        .insert({ apartment_id: apartmentId, score });
-    }
+    await setPreliminaryScore(createClient(), apartmentId, myScore, score);
 
     await refresh();
     setSaving(false);
@@ -177,23 +162,7 @@ export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScore
 
   const handleChange = async (score: number | null) => {
     setSaving(true);
-    const supabase = createClient();
-
-    if (score === null && myScore) {
-      await supabase
-        .from("apartment_preliminary_scores")
-        .delete()
-        .eq("id", myScore.id);
-    } else if (score !== null && myScore) {
-      await supabase
-        .from("apartment_preliminary_scores")
-        .update({ score, updated_at: new Date().toISOString() })
-        .eq("id", myScore.id);
-    } else if (score !== null) {
-      await supabase
-        .from("apartment_preliminary_scores")
-        .insert({ apartment_id: apartmentId, score });
-    }
+    await setPreliminaryScore(createClient(), apartmentId, myScore, score);
 
     await refresh();
     setSaving(false);

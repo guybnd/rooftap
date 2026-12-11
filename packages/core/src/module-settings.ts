@@ -8,7 +8,7 @@
 // (apps/*/settings-registry.ts, typed against SettingsPanelId so a panel can't
 // be missing on one platform).
 import { authGateway } from './auth/gateway';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import type { ModuleId } from './modules';
 import { ALL_MANIFESTS } from './module-manifests';
 import type { UserSettings } from './types';
@@ -114,4 +114,18 @@ export async function saveUserSettings(
   } catch {
     return false;
   }
+}
+
+/**
+ * Reads some columns of this person's user_settings row (HOUP-908). Returns
+ * the error too, so a caller can fall back when an older server lacks a
+ * column.
+ */
+export async function readUserSettings<T>(
+  supabase: SupabaseClient,
+  userId: string,
+  columns: string,
+): Promise<{ data: T | null; error: PostgrestError | null }> {
+  const { data, error } = await supabase.from('user_settings').select(columns).eq('user_id', userId).maybeSingle();
+  return { data: (data as T | null) ?? null, error };
 }

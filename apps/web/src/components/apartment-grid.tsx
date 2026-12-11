@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Plus, ArrowUpDown, Search, Check } from "lucide-react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 import { ApartmentCard } from "@/components/apartment-card";
 import { cn } from "@/lib/utils";
 import type { Agent, Apartment, ApartmentAgent, ApartmentWithScore } from '@homeup/core';
+import { useTableRealtime } from '@homeup/core';
 
 export type SortOption = "newest" | "prelim" | "score" | "rent-asc" | "rent-desc";
 
@@ -153,35 +153,25 @@ export function ApartmentGrid({ initialApartments, agents, apartmentAgents, comm
     setApartments(initialApartments);
   }, [initialApartments]);
 
-  useEffect(() => {
-    const supabase = createClient();
-
-    const channel = supabase
-      .channel("apartments-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "apartments" },
-        (payload) => {
-          if (payload.eventType === "INSERT") {
-            const newApt = payload.new as Apartment;
-            setApartments((prev) => [{ ...newApt, score: null }, ...prev]);
-          } else if (payload.eventType === "UPDATE") {
-            const updated = payload.new as Apartment;
-            setApartments((prev) =>
-              prev.map((a) => (a.id === updated.id ? { ...updated, score: a.score } : a))
-            );
-          } else if (payload.eventType === "DELETE") {
-            const deleted = payload.old as { id: string };
-            setApartments((prev) => prev.filter((a) => a.id !== deleted.id));
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  // No group filter: apartments has no full replica identity, so a filtered
+  // DELETE would never arrive. RLS still limits rows to the household.
+  useTableRealtime({
+    table: "apartments",
+    onChange: (payload) => {
+      if (payload.eventType === "INSERT") {
+        const newApt = payload.new as unknown as Apartment;
+        setApartments((prev) => [{ ...newApt, score: null }, ...prev]);
+      } else if (payload.eventType === "UPDATE") {
+        const updated = payload.new as unknown as Apartment;
+        setApartments((prev) =>
+          prev.map((a) => (a.id === updated.id ? { ...updated, score: a.score } : a))
+        );
+      } else if (payload.eventType === "DELETE") {
+        const deleted = payload.old as { id: string };
+        setApartments((prev) => prev.filter((a) => a.id !== deleted.id));
+      }
+    },
+  });
 
   const sorted = useMemo(() => {
     let list = [...apartments];

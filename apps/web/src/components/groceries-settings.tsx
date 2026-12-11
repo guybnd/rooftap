@@ -1,6 +1,6 @@
 "use client";
 
-import { saveUserSettings } from "@homeup/core";
+import { fetchCustomAisles, saveUserSettings } from "@homeup/core";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   DndContext,
@@ -58,12 +58,7 @@ export function GroceriesSettings() {
   useEffect(() => {
     if (!group?.id) return;
     const supabase = createClient();
-    void supabase
-      .from("grocery_aisles")
-      .select("*")
-      .eq("group_id", group.id)
-      .order("sort_order", { ascending: true })
-      .then(({ data }) => setCustomAisles((data ?? []) as GroceryCustomAisle[]));
+    void fetchCustomAisles(supabase, group.id).then(setCustomAisles);
   }, [group?.id]);
 
   // Hydrate units once from synced settings (DB wins).

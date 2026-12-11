@@ -74,7 +74,7 @@ import {
 import { Text, Button, Card, Input, cn, haptics } from '@homeup/ui';
 import {
   apartmentComments$,
-  apartmentPhotoUrls,
+  apartmentPhotoUrlsFor,
   apartments$,
   appointments$,
   formatRelativeDay,
@@ -215,18 +215,8 @@ export function ApartmentCard({
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
-      const supabase = getCurrentSupabaseClient();
-      const { data } = await supabase
-        .from('photos')
-        .select('storage_path, is_main')
-        .eq('apartment_id', apartment.id)
-        .order('is_main', { ascending: false })
-        .order('created_at', { ascending: true });
-
-      if (cancelled || !data || data.length === 0) return;
-
-      const urls = await apartmentPhotoUrls(supabase, data);
-      if (!cancelled) setPhotoUrls(urls);
+      const urls = await apartmentPhotoUrlsFor(getCurrentSupabaseClient(), apartment.id);
+      if (!cancelled && urls.length > 0) setPhotoUrls(urls);
     })();
     return () => {
       cancelled = true;

@@ -14,7 +14,7 @@
 //    for pre-sync paint) is dropped — native has no localStorage and
 //    `userSettings` already round-trips through the DataCacheProvider
 //    snapshot for the equivalent cold-start behavior.
-import { saveUserSettings } from "@homeup/core";
+import { fetchCustomAisles, saveUserSettings } from "@homeup/core";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronUp, GripVertical, RotateCcw, ShoppingCart } from 'lucide-react-native';
@@ -61,12 +61,7 @@ export function GroceriesSettings() {
   useEffect(() => {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
-    void supabase
-      .from('grocery_aisles')
-      .select('*')
-      .eq('group_id', group.id)
-      .order('sort_order', { ascending: true })
-      .then(({ data }) => setCustomAisles((data ?? []) as GroceryCustomAisle[]));
+    void fetchCustomAisles(supabase, group.id).then(setCustomAisles);
   }, [group?.id]);
 
   // Hydrate units once from synced settings (DB wins).

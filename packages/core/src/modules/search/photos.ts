@@ -190,3 +190,33 @@ export async function setMainApartmentPhoto(
 export async function updateApartmentPhotoRoom(supabase: SupabaseClient, photoId: string, room: string): Promise<void> {
   await supabase.from('photos').update({ room: room || null }).eq('id', photoId);
 }
+
+/**
+ * Viewable URLs for an apartment's photos, main photo first then oldest first
+ * (the card's slideshow). Empty when it has none. HOUP-908.
+ */
+export async function apartmentPhotoUrlsFor(supabase: SupabaseClient, apartmentId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from('photos')
+    .select('storage_path, is_main')
+    .eq('apartment_id', apartmentId)
+    .order('is_main', { ascending: false })
+    .order('created_at', { ascending: true });
+  if (!data || data.length === 0) return [];
+  return apartmentPhotoUrls(supabase, data);
+}
+
+/**
+ * Saves a listing's own picture URLs as the apartment's photos, the first one
+ * as the main photo. Does nothing for an empty list. HOUP-908.
+ */
+export async function addListingPhotos(supabase: SupabaseClient, apartmentId: string, imageUrls: readonly string[]): Promise<void> {
+  if (imageUrls.length === 0) return;
+  const rows = imageUrls.map((imageUrl, i) => ({
+    apartment_id: apartmentId,
+    storage_path: imageUrl,
+    caption: 'listing',
+    is_main: i === 0,
+  }));
+  await supabase.from('photos').insert(rows);
+}

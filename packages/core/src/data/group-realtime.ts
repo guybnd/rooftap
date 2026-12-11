@@ -38,46 +38,81 @@ export interface GroupTableRealtimeOptions {
 // where whichever unmounted first killed the other's subscription.
 let subscriptionSeq = 0;
 
+export interface TableRealtimeOptions {
+  /** One table, or several that share the one handler. Each must be in the supabase_realtime publication. */
+  table: string | readonly string[];
+  /** A server-side row filter such as `user_id=eq.<id>`. RLS still decides which rows arrive. */
+  filter?: string;
+  /** Set false to keep the subscription off. Defaults true. */
+  enabled?: boolean;
+  /** Called for every insert/update/delete on the table(s). */
+  onChange: (payload: GroupRowPayload) => void;
+  /** Topic middle part; defaults to the table names and filter. */
+  topicKey?: string;
+}
+
 /**
- * Subscribe to realtime row changes on a group-scoped table.
+ * Subscribe to realtime row changes on one or more tables.
  *
  * One channel per hook instance (topic suffixed with a process-unique id),
- * filtered server-side by `group_id` and additionally constrained by RLS
- * (members only receive rows they can read). The channel is torn down on
- * unmount or when table/groupId/enabled changes.
+ * constrained by RLS (members only receive rows they can read) and by
+ * `filter` when given. The channel is torn down on unmount or when the
+ * tables, filter or enabled change.
  *
  * The latest `onChange` is kept in a ref so passing a fresh closure each render
- * does NOT resubscribe: only table/groupId/enabled drive (re)subscription.
+ * does NOT resubscribe.
  *
- * Note: group-filtered DELETE events require the table to have
- * `replica identity full` so the old row still carries `group_id`.
+ * Note: filtered DELETE events require the table to have `replica identity
+ * full` so the old row still carries the filtered column. Leave `filter` off
+ * for a table without it.
  */
-export function useGroupTableRealtime({ table, groupId, enabled = true, onChange }: GroupTableRealtimeOptions): void {
+export function useTableRealtime({ table, filter, enabled = true, onChange, topicKey }: TableRealtimeOptions): void {
   const cb = useRef(onChange);
   useEffect(() => {
     cb.current = onChange;
   });
 
+  const tables = typeof table === 'string' ? table : table.join(',');
+  const key = topicKey ?? (filter ? `${tables}:${filter}` : tables);
+
   useEffect(() => {
-    if (!enabled || !groupId) return;
+    if (!enabled) return;
     const env = getStoreEnvironment();
     const trace = env.trace;
-    trace?.('realtime:subscribe:start', table);
+    trace?.('realtime:subscribe:start', tables);
     const supabase = env.supabase;
-    const channel = supabase
-      .channel(`rt:${table}:${groupId}:${++subscriptionSeq}`)
-      .on(
+    let channel = supabase.channel(`rt:${key}:${++subscriptionSeq}`);
+    for (const name of tables.split(',')) {
+      channel = channel.on(
         'postgres_changes',
-        { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` },
+        filter ? { event: '*', schema: 'public', table: name, filter } : { event: '*', schema: 'public', table: name },
         (payload) => cb.current(payload as GroupRowPayload),
-      )
-      .subscribe((status) => trace?.('realtime:subscribe:status', `${table} ${status}`));
+      );
+    }
+    channel.subscribe((status) => trace?.('realtime:subscribe:status', `${tables} ${status}`));
 
     return () => {
-      trace?.('realtime:teardown:start', table);
-      void Promise.resolve(supabase.removeChannel(channel)).then(() => trace?.('realtime:teardown:done', table));
+      trace?.('realtime:teardown:start', tables);
+      void Promise.resolve(supabase.removeChannel(channel)).then(() => trace?.('realtime:teardown:done', tables));
     };
-  }, [table, groupId, enabled]);
+  }, [tables, filter, key, enabled]);
+}
+
+/**
+ * Subscribe to realtime row changes on a group-scoped table, filtered
+ * server-side by `group_id`. Inert until `groupId` is set.
+ *
+ * Note: group-filtered DELETE events require the table to have
+ * `replica identity full` so the old row still carries `group_id`.
+ */
+export function useGroupTableRealtime({ table, groupId, enabled = true, onChange }: GroupTableRealtimeOptions): void {
+  useTableRealtime({
+    table,
+    filter: groupId ? `group_id=eq.${groupId}` : undefined,
+    enabled: enabled && !!groupId,
+    onChange,
+    topicKey: `${table}:${groupId}`,
+  });
 }
 
 export interface GroupTableRefetchOptions {

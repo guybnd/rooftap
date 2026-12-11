@@ -1,5 +1,6 @@
 "use client";
 
+import { addListingPhotos } from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useState, useRef, useCallback } from "react";
 import Link from "next/link";
@@ -186,14 +187,7 @@ export default function BulkUploadPage() {
         }
 
         if (data.image_urls?.length) {
-          const supabase = createClient();
-          const photoRows = data.image_urls.map((imageUrl: string, idx: number) => ({
-            apartment_id: apartmentId,
-            storage_path: imageUrl,
-            caption: "listing",
-            is_main: idx === 0,
-          }));
-          await supabase.from("photos").insert(photoRows);
+          await addListingPhotos(createClient(), apartmentId, data.image_urls as string[]);
         }
 
         updateEntry(i, { status: "done", apartmentId });

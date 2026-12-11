@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Home as HomeIcon, Link as LinkIcon, X } from 'lucide-react-native';
 import { Text, Button, DatePicker, FieldRow, FormSection, Input } from '@homeup/ui';
 import { SettingsPanel } from './settings-panel';
-import { addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, useModules } from '@homeup/core';
+import { addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, updateHomeProfile, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { geocodeAddress } from '@/lib/geocode-api';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -79,17 +79,14 @@ export function HomeProfileSettings() {
 
     try {
       const supabase = getCurrentSupabaseClient();
-      const { error: updateError } = await supabase
-        .from('groups')
-        .update({
+      const updateError = await updateHomeProfile(supabase, group.id, {
           home_address: address.trim() || null,
           home_lat: lat,
           home_lng: lng,
           home_move_in_date: moveInDate || null,
           lease_end_date: leaseEndDate || null,
           lease_notice_days: notice,
-        })
-        .eq('id', group.id);
+        });
 
       // The lease reminder follows the lease terms (idempotent, so every save
       // re-syncs it). A new end date is a new lease term, so a reminder
@@ -126,10 +123,7 @@ export function HomeProfileSettings() {
 
     try {
       const supabase = getCurrentSupabaseClient();
-      const { error: updateError } = await supabase
-        .from('groups')
-        .update({ chosen_apartment_id: null })
-        .eq('id', group.id);
+      const updateError = await updateHomeProfile(supabase, group.id, { chosen_apartment_id: null });
 
       if (updateError) {
         setError("Couldn't unlink apartment. Try again");

@@ -1,5 +1,7 @@
+"use client";
+
 import { reportError } from "@homeup/core";
-import { authGateway, saveUserSettings } from "@homeup/core";
+import { authGateway, readUserSettings, saveUserSettings, useTableRealtime } from "@homeup/core";
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getSection } from "@homeup/core";
@@ -96,46 +98,42 @@ export function useSectionSettings() {
   }, []);
 
   // Cross-device: re-read hidden_sections + section_order when this user's settings row changes.
+  const [userId, setUserId] = useState<string | null>(null);
   useEffect(() => {
-    const supabase = createClient();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
-
-    (async () => {
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user || cancelled) return;
-      channel = supabase
-        .channel(`user-settings-sections-${user.id}-${Math.random().toString(36).slice(2)}`)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "user_settings", filter: `user_id=eq.${user.id}` },
-          async () => {
-            const { data } = await supabase
-              .from("user_settings")
-              .select("hidden_sections, section_order")
-              .eq("user_id", user.id)
-              .maybeSingle();
-            if (!data) return;
-            if (Array.isArray(data.hidden_sections)) {
-              const ids = data.hidden_sections.filter((x: unknown) => typeof x === "string") as string[];
-              try { writeLocalPref('sections.hidden', JSON.stringify(ids)); } catch { /* noop */ }
-              setSettings((prev) => ({ ...prev, hiddenSections: ids }));
-            }
-            if (Array.isArray(data.section_order)) {
-              const order = data.section_order.filter((x: unknown) => typeof x === "string") as string[];
-              try { writeLocalPref('sections.order', JSON.stringify(order)); } catch { /* noop */ }
-              setSettings((prev) => ({ ...prev, sectionOrder: order }));
-            }
-          }
-        )
-        .subscribe();
-    })();
-
+    void authGateway.getUser(createClient()).then(({ data: { user } }) => {
+      if (!cancelled && user) setUserId(user.id);
+    });
     return () => {
       cancelled = true;
-      if (channel) supabase.removeChannel(channel);
     };
   }, []);
+
+  useTableRealtime({
+    table: "user_settings",
+    filter: userId ? `user_id=eq.${userId}` : undefined,
+    enabled: !!userId,
+    topicKey: `user-settings-sections:${userId}`,
+    onChange: async () => {
+      if (!userId) return;
+      const { data } = await readUserSettings<{ hidden_sections: unknown; section_order: unknown }>(
+        createClient(),
+        userId,
+        "hidden_sections, section_order",
+      );
+      if (!data) return;
+      if (Array.isArray(data.hidden_sections)) {
+        const ids = data.hidden_sections.filter((x: unknown) => typeof x === "string") as string[];
+        try { writeLocalPref('sections.hidden', JSON.stringify(ids)); } catch { /* noop */ }
+        setSettings((prev) => ({ ...prev, hiddenSections: ids }));
+      }
+      if (Array.isArray(data.section_order)) {
+        const order = data.section_order.filter((x: unknown) => typeof x === "string") as string[];
+        try { writeLocalPref('sections.order', JSON.stringify(order)); } catch { /* noop */ }
+        setSettings((prev) => ({ ...prev, sectionOrder: order }));
+      }
+    },
+  });
 
   async function loadSectionSettings() {
     try {
@@ -149,11 +147,12 @@ export function useSectionSettings() {
       }
 
       // Try to load from user_settings (may fail if columns don't exist yet)
-      const { data: settings, error } = await supabase
-        .from("user_settings")
-        .select("default_section, last_used_section, hidden_sections, section_order")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const { data: settings, error } = await readUserSettings<{
+        default_section: string | null;
+        last_used_section: string | null;
+        hidden_sections: unknown;
+        section_order: unknown;
+      }>(supabase, user.id, "default_section, last_used_section, hidden_sections, section_order");
 
       if (error && (error.code === "PGRST200" || error.message?.includes("400"))) {
         // Columns don't exist yet, fall back to localStorage

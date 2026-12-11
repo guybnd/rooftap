@@ -5,7 +5,7 @@ import { createContext, useContext, useCallback, useEffect, useLayoutEffect, use
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { fetchGroupData, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
+import { fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
 import { browserStore } from '@/lib/local-prefs-web';
 
@@ -95,6 +95,15 @@ const DataCacheContext = createContext<DataCache>({
 export function useDataCache() {
   return useContext(DataCacheContext);
 }
+
+const DATA_CACHE_REALTIME_TABLES = [
+  "apartment_preliminary_scores",
+  "user_settings",
+  "groups",
+  "group_members",
+  "group_invitations",
+  "group_modules",
+] as const;
 
 export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   const [preliminaryScores, setPreliminaryScores] = useState<ApartmentPreliminaryScore[]>([]);
@@ -359,23 +368,14 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   // Realtime updates — group/identity + the one still-unmigrated table
   // (apartment_preliminary_scores). Every other section table now owns its
   // own realtime subscription via its Legend store.
-  useEffect(() => {
-    const supabase = createClient();
-
-    // Any row change schedules one debounced refetch, so a multi-row/multi-table
-    // change doesn't fan out into a dozen full reloads.
-    const channel = supabase
-      .channel("data-cache-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "apartment_preliminary_scores" }, scheduleRefetch)
-      .on("postgres_changes", { event: "*", schema: "public", table: "user_settings" }, scheduleRefetch)
-      .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, scheduleRefetch)
-      .on("postgres_changes", { event: "*", schema: "public", table: "group_members" }, scheduleRefetch)
-      .on("postgres_changes", { event: "*", schema: "public", table: "group_invitations" }, scheduleRefetch)
-      .on("postgres_changes", { event: "*", schema: "public", table: "group_modules" }, scheduleRefetch)
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [scheduleRefetch]);
+  // Any row change schedules one debounced refetch, so a multi-row/multi-table
+  // change doesn't fan out into a dozen full reloads. No row filter: RLS
+  // limits each table to what this person can read.
+  useTableRealtime({
+    table: DATA_CACHE_REALTIME_TABLES,
+    onChange: scheduleRefetch,
+    topicKey: "data-cache",
+  });
 
   // The shell re-renders this provider on every navigation (it sits inside
   // app-sidebar.tsx). A fresh value object each time re-rendered every

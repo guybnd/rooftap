@@ -79,6 +79,7 @@ import {
   createPendingActionTracker,
   findOutOfSyncTasks,
   generateMovingTasks,
+  fetchTaskTemplateKeys,
   isMovingActive,
   householdTasks$,
   splitUpcomingByWindow,
@@ -521,12 +522,7 @@ export default function TasksSectionScreen() {
       const supabase = getCurrentSupabaseClient();
       // Read existing template keys straight from the DB so a stale client view
       // can never cause duplicate rows.
-      const { data: existingRows } = await supabase
-        .from('household_tasks')
-        .select('template_key')
-        .eq('group_id', group.id)
-        .not('template_key', 'is', null);
-      const existingKeys = new Set((existingRows ?? []).map((r) => r.template_key as string));
+      const existingKeys = await fetchTaskTemplateKeys(supabase, group.id);
 
       const inserted = await generateMovingTasks({
         groupId: group.id,

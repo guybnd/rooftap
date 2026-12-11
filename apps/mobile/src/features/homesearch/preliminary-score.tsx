@@ -11,6 +11,7 @@
 // while the write is in flight. `PreliminaryScoreDetail` reuses
 // `PreliminaryScoreInput` for "your rating" instead of duplicating the star
 // row a second time (the web original duplicates the whole handler).
+import { setPreliminaryScore } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Star } from 'lucide-react-native';
@@ -99,17 +100,7 @@ async function persistScore(
   myScore: ApartmentPreliminaryScore | undefined,
   score: number | null
 ) {
-  const supabase = getCurrentSupabaseClient();
-  if (score === null && myScore) {
-    await supabase.from('apartment_preliminary_scores').delete().eq('id', myScore.id);
-  } else if (score !== null && myScore) {
-    await supabase
-      .from('apartment_preliminary_scores')
-      .update({ score, updated_at: new Date().toISOString() })
-      .eq('id', myScore.id);
-  } else if (score !== null) {
-    await supabase.from('apartment_preliminary_scores').insert({ apartment_id: apartmentId, score });
-  }
+  await setPreliminaryScore(getCurrentSupabaseClient(), apartmentId, myScore, score);
 }
 
 export interface PreliminaryScoreInputProps {

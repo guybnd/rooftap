@@ -104,3 +104,24 @@ export async function setHomePlace(
   const { error } = await supabase.from('groups').update(update).eq('id', groupId);
   return error;
 }
+
+/** The fields of the household's home profile a screen can change (HOUP-908). */
+export interface HomeProfileUpdate {
+  home_address?: string | null;
+  home_lat?: number | null;
+  home_lng?: number | null;
+  home_move_in_date?: string | null;
+  lease_end_date?: string | null;
+  lease_notice_days?: number | null;
+  chosen_apartment_id?: string | null;
+}
+
+/** Saves part of the household's home profile. Returns the error, or null. */
+export async function updateHomeProfile(
+  supabase: SupabaseClient,
+  groupId: string,
+  update: HomeProfileUpdate,
+): Promise<PostgrestError | null> {
+  const { error } = await supabase.from('groups').update(update).eq('id', groupId);
+  return error;
+}

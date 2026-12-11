@@ -1,5 +1,6 @@
 "use client";
 
+import { addListingPhotos, waitForApartmentOnServer } from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -356,21 +357,11 @@ function NewApartmentPage() {
 
     // The new home reaches the server through sync; its photos need it there first.
     if (parsedImages?.urls.length || screenshots.length) {
-      for (let tries = 0; tries < 20; tries++) {
-        const { data } = await supabase.from("apartments").select("id").eq("id", apartmentId).maybeSingle();
-        if (data) break;
-        await new Promise((r) => setTimeout(r, 250));
-      }
+      await waitForApartmentOnServer(supabase, apartmentId);
     }
 
     if (parsedImages?.urls.length) {
-      const photoRows = parsedImages.urls.map((imageUrl, i) => ({
-        apartment_id: apartmentId,
-        storage_path: imageUrl,
-        caption: "listing",
-        is_main: i === 0,
-      }));
-      await supabase.from("photos").insert(photoRows);
+      await addListingPhotos(supabase, apartmentId, parsedImages.urls);
     }
 
     if (screenshots.length) {

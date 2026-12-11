@@ -10,7 +10,7 @@ import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
 import { HomeIcon, LinkIcon, X } from "lucide-react";
 import { toast } from "@/lib/toast";
-import { describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, useModules } from "@homeup/core";
+import { describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, updateHomeProfile, useModules } from "@homeup/core";
 
 export function HomeProfileSettings() {
   const { group, refresh } = useDataCache();
@@ -76,17 +76,14 @@ export function HomeProfileSettings() {
       }
 
       const supabase = createClient();
-      const { error } = await supabase
-        .from("groups")
-        .update({
+      const error = await updateHomeProfile(supabase, group.id, {
           home_address: address.trim() || null,
           home_lat: lat,
           home_lng: lng,
           home_move_in_date: moveInDate || null,
           lease_end_date: leaseEndDate || null,
           lease_notice_days: notice,
-        })
-        .eq("id", group.id);
+        });
 
       // The lease reminder follows the lease terms (idempotent, so every save
       // re-syncs it). A new end date is a new lease term, so a reminder
@@ -120,10 +117,7 @@ export function HomeProfileSettings() {
 
     try {
       const supabase = createClient();
-      const { error } = await supabase
-        .from("groups")
-        .update({ chosen_apartment_id: null })
-        .eq("id", group.id);
+      const error = await updateHomeProfile(supabase, group.id, { chosen_apartment_id: null });
 
       if (error) {
         toast.error("Failed to unlink apartment");

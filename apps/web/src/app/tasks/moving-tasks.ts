@@ -24,6 +24,7 @@ export {
   daysBetweenISO,
   nextOccurrenceISO,
   generateMovingTasks,
+  fetchTaskTemplateKeys,
   findOutOfSyncTasks,
   syncMovingTaskDates,
   isMovingActive,

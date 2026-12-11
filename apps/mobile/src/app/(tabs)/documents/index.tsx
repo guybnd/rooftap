@@ -12,7 +12,7 @@
 // web-only); and `document_links` changes now trigger a debounced refetch via
 // core `useGroupTableRefetch` (data/group-realtime.ts, the one realtime hook
 // both apps share since HOUP-911).
-import { reportError } from '@homeup/core';
+import { listDocumentReminderTasks, reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
@@ -194,7 +194,7 @@ export default function DocumentsSectionScreen() {
       listUnifiedDocuments(supabase, groupId, nativeDocs, { costs: costsOn, groceries: groceriesOn }),
       listLinksForGroup(supabase, groupId),
       costsOn ? listCostItems(supabase, groupId) : Promise.resolve([] as CostItem[]),
-      supabase.from('household_tasks').select('id, template_key').eq('group_id', groupId).like('template_key', 'doc-reminder:%'),
+      listDocumentReminderTasks(supabase, groupId),
       listDocumentTags(supabase, groupId),
       listDocumentFolders(supabase, groupId),
     ]);
@@ -203,7 +203,7 @@ export default function DocumentsSectionScreen() {
     setCostItems(c);
     setGroupTags(tags);
     setFolders(f);
-    setReminderByDoc(documentReminderMap((reminders.data ?? []) as { id: string; template_key: string | null }[]));
+    setReminderByDoc(documentReminderMap(reminders));
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, nativeDocs, costsOn, groceriesOn]);

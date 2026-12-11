@@ -8,7 +8,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { OfflineHint } from '@/components/offline-hint';
 import type { CostDocument, DocType } from '@homeup/core';
 import { dialog } from '@homeup/core';
-import { gateFileUrl, gateRemoveFile, gateUpload, getEnabledModules, isFeatureEnabled } from '@homeup/core';
+import { deleteCostDocument, gateFileUrl, gateRemoveFile, gateUpload, getEnabledModules, insertCostDocument, isFeatureEnabled, listCostDocuments } from '@homeup/core';
 import { registerDocument, linkDocument, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
 import { FileText, Upload, Trash2, Loader2, ExternalLink } from 'lucide-react';
 
@@ -44,15 +44,10 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('cost_documents')
-      .select('*')
-      .eq('cost_item_id', costItemId)
-      .order('created_at', { ascending: false });
-    setDocs(data ?? []);
+    const data = await listCostDocuments(createClient(), costItemId);
+    setDocs(data);
     setLoading(false);
-    onCountChange?.(data?.length ?? 0);
+    onCountChange?.(data.length);
   }, [costItemId, onCountChange]);
 
   useEffect(() => {
@@ -82,14 +77,13 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
         if (upErr) throw upErr;
       }
 
-      const { error: insErr } = await supabase.from('cost_documents').insert({
+      await insertCostDocument(supabase, {
         cost_item_id: costItemId,
         storage_path: path,
         filename: file.name,
         doc_type: docType,
         uploaded_by: user.id,
       });
-      if (insErr) throw insErr;
 
       // FLUX-106 dual-write: also register the same object in the documents store
       // and link it to this cost item. Best-effort — a store failure must not
@@ -145,7 +139,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
     if ((await gateRemoveFile(BUCKET, doc.storage_path)) === undefined) {
       await supabase.storage.from(BUCKET).remove([doc.storage_path]);
     }
-    await supabase.from('cost_documents').delete().eq('id', doc.id);
+    await deleteCostDocument(supabase, doc.id);
     await load();
   };
 

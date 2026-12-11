@@ -53,7 +53,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { perfMark } from '@/lib/perf-log';
 import { whyRender } from '@/lib/why-render';
-import { useGroupTableRealtime } from '@homeup/core';
+import { useGroupTableRealtime, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { isFlagParamSet } from '@/lib/route-params';
 import { useGroceryAux } from '@/features/groceries/use-grocery-aux';
@@ -853,10 +853,11 @@ export default function GroceriesSectionScreen() {
   const addCustomAisle = async () => {
     const name = newAisleName.trim();
     if (!name || !group) return;
-    const supabase = getCurrentSupabaseClient();
-    await supabase
-      .from('grocery_aisles')
-      .insert({ group_id: group.id, name, color: newAisleColor, sort_order: customAisles?.length ?? 0 });
+    try {
+      await saveCustomAisle(getCurrentSupabaseClient(), group.id, { name, color: newAisleColor, sortOrder: customAisles?.length ?? 0 });
+    } catch (err) {
+      reportError('Failed to add custom aisle:', err);
+    }
     refreshAux();
     setNewAisleName('');
     setNewAisleColor(CUSTOM_AISLE_COLOR_KEYS[(customAisles?.length ?? 0) % CUSTOM_AISLE_COLOR_KEYS.length]);
@@ -877,7 +878,7 @@ export default function GroceriesSectionScreen() {
           onPress: () => {
             items.filter((i) => i.aisle === aisleName).forEach((i) => patchRow(i.id, { aisle: 'other' }));
             void (async () => {
-              await getCurrentSupabaseClient().from('grocery_aisles').delete().eq('id', aisle.id);
+              await removeCustomAisle(getCurrentSupabaseClient(), aisle.id);
               refreshAux();
             })();
           },

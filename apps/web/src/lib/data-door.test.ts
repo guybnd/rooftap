@@ -12,7 +12,8 @@ import { describe, expect, it } from "vitest";
 import { CLIENT_BUILD_BASELINE, RAW_QUERY_BASELINE } from "./data-door-baseline";
 
 const repoRoot = path.resolve(__dirname, "../../../..");
-const RAW = /\.(from|rpc)\(\s*(["'`]|[A-Z][A-Z0-9_]*\s*[),])|\.channel\(/g;
+// `storage.from(` is a file call: files-gate-only.test.ts owns those.
+const RAW = /(?<!storage)\.(from|rpc)\(\s*(["'`]|[A-Z][A-Z0-9_]*\s*[),])|\.channel\(/g;
 const CLIENT_BUILD = /import\s*\{[^}]*\b(createClient|createServerClient|createBrowserClient)\b[^}]*\}\s*from\s*["']@supabase\/(supabase-js|ssr)["']/;
 const DOORS = [
   "apps/web/src/lib/supabase/",
@@ -79,9 +80,10 @@ describe("the database door", () => {
   });
 
   it("the checks see the shapes they mean", () => {
-    const raw = ["supabase.from('grocery_items')", "supabase.storage.from(BUCKET).remove([p])", "sb.from(TABLE, opts)", 'sb.rpc("touch_session", {})', "supabase.channel(`x`)", "supabase\n  .from('x')"];
+    const raw = ["supabase.from('grocery_items')", "sb.from(TABLE, opts)", 'sb.rpc("touch_session", {})', "supabase.channel(`x`)", "supabase\n  .from('x')"];
     for (const code of raw) expect(code.match(RAW)?.length, code).toBe(1);
     expect("Array.from(items)".match(RAW)).toBeNull();
+    expect("supabase.storage.from(BUCKET).remove([p])".match(RAW)).toBeNull();
     expect("Array.from(MAP_KEYS.values())".match(RAW)).toBeNull();
     expect(CLIENT_BUILD.test('import { createServerClient } from "@supabase/ssr";')).toBe(true);
     expect(CLIENT_BUILD.test('import type { SupabaseClient } from "@supabase/supabase-js";')).toBe(false);

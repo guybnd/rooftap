@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STORES, clear as clearStore, putAll } from "@/lib/offline-store";
 import { DataCacheProvider, useDataCache } from "@/lib/data-cache";
 import { writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import type { Group } from '@homeup/core';
+import { configureStoreEnvironment, type Group } from '@homeup/core';
 
 // FLUX-1549 fixed `fetchAll`'s auth-unavailable branch (data-cache.tsx:262-278,
 // 402-412) so a network blip keeps the cached group instead of blanking every
@@ -74,6 +74,13 @@ const mockClient = vi.hoisted(() => ({ current: null as ReturnType<typeof makeSu
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => mockClient.current,
 }));
+
+// Core's realtime hook (HOUP-908) reads the client from the store environment.
+configureStoreEnvironment({
+  get supabase() {
+    return mockClient.current;
+  },
+} as never);
 
 function fixtureGroup(id: string): Group {
   return {

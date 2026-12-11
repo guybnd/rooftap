@@ -1,5 +1,6 @@
 "use client";
 
+import { addListingPhotos, insertAgent, insertApartment, setApartmentCoords } from '@homeup/core';
 import { api } from "@/lib/api-client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -190,17 +191,12 @@ function ShareTargetContent() {
         if (match) {
           setAgentId(match.id);
         } else {
-          const supabase = createClient();
           const colors = ["#ef4444","#f97316","#f59e0b","#84cc16","#22c55e","#06b6d4","#3b82f6","#6366f1","#a855f7","#ec4899"];
           const used = new Set(agents.map((a) => a.color));
           const available = colors.filter((c) => !used.has(c));
           const pool = available.length > 0 ? available : colors;
           const color = pool[Math.floor(Math.random() * pool.length)];
-          const { data: newAgent } = await supabase
-            .from("agents")
-            .insert({ name: data.agent_name, phone: data.agent_phone || null, color, group_id: group!.id })
-            .select()
-            .single();
+          const newAgent = await insertAgent(createClient(), { name: data.agent_name, phone: data.agent_phone || null, color, group_id: group!.id });
           if (newAgent) {
             setAgentId(newAgent.id);
             refreshCache();
@@ -221,9 +217,7 @@ function ShareTargetContent() {
 
     try {
       const supabase = createClient();
-      const { data, error: insertErr } = await supabase
-        .from("apartments")
-        .insert({
+      const { data, error: insertErr } = await insertApartment(supabase, {
           address: form.address.trim(),
           suburb: form.suburb.trim() || null,
           rent_per_week: form.rent_per_week ? Number(form.rent_per_week) : null,
@@ -233,29 +227,21 @@ function ShareTargetContent() {
           notes: form.notes.trim() || null,
           agent_id: agentId,
           group_id: group!.id,
-        })
-        .select()
-        .single();
+        });
 
-      if (insertErr) {
+      if (insertErr || !data) {
         setStatus("error");
-        setError(insertErr.message);
+        setError(insertErr?.message ?? "Something went wrong");
         return;
       }
 
       const coords = await geocodeAddress(form.address.trim(), form.suburb.trim() || null);
       if (coords) {
-        await supabase.from("apartments").update({ lat: coords.lat, lng: coords.lng }).eq("id", data.id);
+        await setApartmentCoords(supabase, data.id, coords);
       }
 
       if (parsedImages.length) {
-        const photoRows = parsedImages.map((url, i) => ({
-          apartment_id: data.id,
-          storage_path: url,
-          caption: "listing",
-          is_main: i === 0,
-        }));
-        await supabase.from("photos").insert(photoRows);
+        await addListingPhotos(supabase, data.id, parsedImages);
       }
 
       setStatus("done");

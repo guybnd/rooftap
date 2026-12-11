@@ -35,6 +35,7 @@ import { PopMenu, MenuItem } from '../setup/pop-menu';
 import { memberLabel } from '../setup/member-label';
 import {
   generateMovingTasks,
+  fetchTaskTemplateKeys,
   findOutOfSyncTasks,
   syncMovingTaskDates,
   isMovingActive,
@@ -220,12 +221,7 @@ export default function TasksPage() {
       const supabase = createClient();
       // Read existing template keys straight from the DB so a stale client view
       // can never cause duplicate rows.
-      const { data: existingRows } = await supabase
-        .from('household_tasks')
-        .select('template_key')
-        .eq('group_id', group.id)
-        .not('template_key', 'is', null);
-      const existingKeys = new Set((existingRows ?? []).map((r) => r.template_key as string));
+      const existingKeys = await fetchTaskTemplateKeys(supabase, group.id);
 
       const inserted = await generateMovingTasks({
         groupId: group.id,

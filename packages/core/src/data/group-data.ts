@@ -241,3 +241,18 @@ export async function fetchGroupData(
     groupModules,
   };
 }
+
+/**
+ * The household a person is in (the newest membership, as fetchGroupData
+ * picks it), or null. For views outside the data cache. HOUP-908.
+ */
+export async function fetchFirstGroupId(supabase: SupabaseClient, userId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from("group_members")
+    .select("group_id")
+    .eq("user_id", userId)
+    .order("joined_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.group_id as string | undefined) ?? null;
+}

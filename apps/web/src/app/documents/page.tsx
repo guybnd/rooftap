@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError } from '@homeup/core';
+import { listDocumentReminderTasks, reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 // FLUX-105 + FLUX-106: the documents store browse view, now showing a UNIFIED
 // list — store documents (full controls: open, rename, delete, link management)
@@ -243,11 +243,7 @@ function DocumentsView() {
       listUnifiedDocuments(supabase, groupId, nativeDocs, { costs: costsOn, groceries: groceriesOn }),
       listLinksForGroup(supabase, groupId),
       costsOn ? listCostItems(supabase, groupId) : Promise.resolve([] as CostItem[]),
-      supabase
-        .from('household_tasks')
-        .select('id, template_key')
-        .eq('group_id', groupId)
-        .like('template_key', 'doc-reminder:%'),
+      listDocumentReminderTasks(supabase, groupId),
       listDocumentFolders(supabase, groupId),
     ]);
     setDocs(d);
@@ -255,7 +251,7 @@ function DocumentsView() {
     setCostItems(c);
     setFolders(f);
     // Map doc id → reminder task id, so cards can surface "Open reminder".
-    setReminderByDoc(documentReminderMap((reminders.data ?? []) as Array<{ id: string; template_key: string | null }>));
+    setReminderByDoc(documentReminderMap(reminders));
     setLoading(false);
   }, [groupId, nativeDocs, costsOn, groceriesOn]);
 

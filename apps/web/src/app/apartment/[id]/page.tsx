@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { use$ } from "@legendapp/state/react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreLoaded, currencySymbol } from "@homeup/core";
+import { apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreLoaded, currencySymbol, updateHomeProfile } from "@homeup/core";
 import type { Agent, Apartment, ApartmentAgent, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { cn } from "@/lib/utils";
 import { geocodeAddress } from "@/lib/gateways/maps";
@@ -153,15 +153,12 @@ export default function ApartmentPage() {
       }
 
       // Update group with home profile from this apartment
-      const { error } = await supabase
-        .from("groups")
-        .update({
+      const error = await updateHomeProfile(supabase, group.id, {
           home_address: apartment.address,
           home_lat: lat,
           home_lng: lng,
           chosen_apartment_id: apartment.id,
-        })
-        .eq("id", group.id);
+        });
 
       if (error) {
         toast.error("Failed to set home profile");

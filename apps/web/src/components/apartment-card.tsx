@@ -14,7 +14,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { AppointmentModal } from "@/components/appointment-modal";
 import { cn } from "@/lib/utils";
 import { useRowContextMenu } from "@/components/ui/row-context-menu";
-import { apartmentPhotoUrls, formatRelativeDay, formatMoney, mapsDirectionsUrl, appointments$, apartments$, apartmentComments$, useReconnectSync, useStoreHelpers } from '@homeup/core';
+import { apartmentPhotoUrlsFor, formatRelativeDay, formatMoney, mapsDirectionsUrl, appointments$, apartments$, apartmentComments$, useReconnectSync, useStoreHelpers } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { toast } from "@/lib/toast";
 import type { Agent, ApartmentWithScore, Appointment } from '@homeup/core';
@@ -121,17 +121,8 @@ export function ApartmentCard({ apartment, agent, agents: linkedAgents, commentC
 
   useEffect(() => {
     async function loadPhotos() {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from("photos")
-        .select("storage_path, is_main")
-        .eq("apartment_id", apartment.id)
-        .order("is_main", { ascending: false })
-        .order("created_at", { ascending: true });
-
-      if (!data || data.length === 0) return;
-
-      setPhotoUrls(await apartmentPhotoUrls(supabase, data));
+      const urls = await apartmentPhotoUrlsFor(createClient(), apartment.id);
+      if (urls.length > 0) setPhotoUrls(urls);
     }
     loadPhotos();
   }, [apartment.id]);

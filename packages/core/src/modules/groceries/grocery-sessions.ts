@@ -36,6 +36,16 @@ export function effectiveSessionTotal(
   return s.override_total_cents ?? s.receipt_total_cents ?? s.summed_total_cents ?? 0;
 }
 
+/**
+ * All of the household's grocery rows, straight from the server (the capture
+ * sheet sums today's bought items before the groceries store has loaded).
+ * HOUP-908.
+ */
+export async function fetchGroceryItemsFromServer(supabase: SupabaseClient, groupId: string): Promise<GroceryItem[]> {
+  const { data } = await supabase.from('grocery_items').select('*').eq('group_id', groupId);
+  return (data ?? []) as GroceryItem[];
+}
+
 export async function fetchTodaySession(supabase: SupabaseClient, groupId: string): Promise<GrocerySession | null> {
   const { data } = await supabase
     .from('grocery_sessions')

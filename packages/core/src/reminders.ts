@@ -195,3 +195,16 @@ export async function deleteDocumentReminder(
 ): Promise<void> {
   await deleteReminders(supabase, groupId, [reminderKey('document', documentId, 'expiry')]);
 }
+
+/** The household's document reminder to-dos (id and template key), for documentReminderMap. HOUP-908. */
+export async function listDocumentReminderTasks(
+  supabase: SupabaseClient,
+  groupId: string,
+): Promise<{ id: string; template_key: string | null }[]> {
+  const { data } = await supabase
+    .from('household_tasks')
+    .select('id, template_key')
+    .eq('group_id', groupId)
+    .like('template_key', 'doc-reminder:%');
+  return (data ?? []) as { id: string; template_key: string | null }[];
+}

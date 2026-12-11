@@ -8,8 +8,8 @@ import { authGateway } from "@homeup/core";
 // `household-tasks-changed` event the tasks page dispatches after mutations
 // (covers same-tab edits even if realtime isn't enabled for the table).
 
-import { useEffect, useState } from 'react';
-import { isStoreSynced, isTaskOverdue, isTaskOwnerEnabled, useModules, type HouseholdTask } from '@homeup/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchFirstGroupId, fetchOpenTasksDueBefore, isStoreSynced, isTaskOverdue, isTaskOwnerEnabled, useGroupTableRealtime, useModules } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { todayISO } from '@/app/tasks/moving-tasks';
 
@@ -23,73 +23,59 @@ export function useOverdueTaskCount(): number {
   // With Tasks, Costs and Documents all off nothing can be overdue: no query, no channel.
   const tasksSynced = isStoreSynced('household_tasks', enabled);
 
+  // The household this browser's person is in (the sidebar sits outside
+  // DataCacheProvider, so it looks this up itself).
+  const [groupId, setGroupId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tasksSynced) return;
+    let cancelled = false;
+    void (async () => {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await authGateway.getUser(supabase);
+      if (!user || cancelled) return;
+      const id = await fetchFirstGroupId(supabase, user.id);
+      if (!cancelled) setGroupId(id);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tasksSynced]);
+
+  // Bumped when the group or tasksSynced changes, so a count still in
+  // flight for the old state never lands.
+  const generation = useRef(0);
+  useEffect(() => {
+    generation.current += 1;
+  }, [groupId, tasksSynced]);
+
+  const recount = useCallback(async () => {
+    if (!groupId) return;
+    const run = generation.current;
+    const today = todayISO();
+    // Tasks with a null due_date are excluded (no date = not overdue).
+    const rows = await fetchOpenTasksDueBefore(createClient(), groupId, today);
+    if (run === generation.current) setOverdue(rows.filter((t) => isTaskOverdue(t, today)));
+  }, [groupId]);
+
   useEffect(() => {
     if (!tasksSynced) {
       setOverdue([]);
       return;
     }
-    const supabase = createClient();
-    let cancelled = false;
-    let groupId: string | null = null;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    // Tasks with a null due_date are excluded by `.lt` (correct — no date = not overdue).
-    const recount = async () => {
-      if (!groupId) return;
-      const { data } = await supabase
-        .from('household_tasks')
-        // '*' so waiting_since comes back where the server has it (HOUP-837):
-        // a to-do held by a wait is not late. Older servers lack the column.
-        .select('*')
-        .eq('group_id', groupId)
-        .eq('done', false)
-        .lt('due_date', todayISO());
-      const today = todayISO();
-      if (!cancelled) setOverdue(((data ?? []) as HouseholdTask[]).filter((t) => isTaskOverdue(t, today)));
-    };
-
-    const onFocus = () => recount();
-    const onChanged = () => recount();
-
-    const load = async () => {
-      const {
-        data: { user },
-      } = await authGateway.getUser(supabase);
-      if (!user || cancelled) return;
-
-      const { data: membership } = await supabase
-        .from('group_members')
-        .select('group_id')
-        .eq('user_id', user.id)
-        .limit(1)
-        .maybeSingle();
-      if (!membership || cancelled) return;
-
-      groupId = membership.group_id as string;
-      await recount();
-
-      window.addEventListener('focus', onFocus);
-      window.addEventListener(HOUSEHOLD_TASKS_CHANGED_EVENT, onChanged);
-
-      channel = supabase
-        .channel('overdue-task-count')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'household_tasks', filter: `group_id=eq.${groupId}` },
-          () => recount()
-        )
-        .subscribe();
-    };
-
-    load();
-
+    if (!groupId) return;
+    void recount();
+    const onSignal = () => void recount();
+    window.addEventListener('focus', onSignal);
+    window.addEventListener(HOUSEHOLD_TASKS_CHANGED_EVENT, onSignal);
     return () => {
-      cancelled = true;
-      window.removeEventListener('focus', onFocus);
-      window.removeEventListener(HOUSEHOLD_TASKS_CHANGED_EVENT, onChanged);
-      if (channel) supabase.removeChannel(channel);
+      window.removeEventListener('focus', onSignal);
+      window.removeEventListener(HOUSEHOLD_TASKS_CHANGED_EVENT, onSignal);
     };
-  }, [tasksSynced]);
+  }, [tasksSynced, groupId, recount]);
+
+  useGroupTableRealtime({ table: 'household_tasks', groupId, enabled: tasksSynced, onChange: () => void recount() });
 
   return overdue.filter((t) => isTaskOwnerEnabled(t, enabled)).length;
 }

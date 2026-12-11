@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GroceryCustomAisle } from '../../types';
 import { buildLibraryMap, fetchItemLibrary, resolveItemDefaults, type LibraryOverride } from './item-library';
+import { fetchCustomAisles } from './custom-aisles';
 
 export interface GroceryAux {
   /** Custom aisles for the group, in their sort order. */
@@ -36,12 +37,12 @@ export function useGroceryAux(groupId: string | null | undefined, getClient: () 
     (async () => {
       try {
         const supabase = getClient();
-        const [aislesRes, libraryRows] = await Promise.all([
-          supabase.from('grocery_aisles').select('*').eq('group_id', groupId).order('sort_order', { ascending: true }),
+        const [aisles, libraryRows] = await Promise.all([
+          fetchCustomAisles(supabase, groupId),
           fetchItemLibrary(supabase, groupId),
         ]);
         if (cancelled) return;
-        setCustomAisles((aislesRes.data ?? []) as GroceryCustomAisle[]);
+        setCustomAisles(aisles);
         setLibrary(libraryRows);
       } catch {
         // Offline, or the client isn't bound yet: the caller still renders

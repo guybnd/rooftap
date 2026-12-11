@@ -7,10 +7,11 @@
 // junction rows via writeRow (best-effort, same reasoning) -> parsed listing
 // images inserted as `photos` rows via a direct Supabase call (the one part
 // of this flow that isn't a local-first store — `photos` has no Legend-State
-// store, same as photo-gallery.tsx's direct supabase.from('photos') calls).
+// store; core addListingPhotos writes them, HOUP-908).
 // HOUP-149: geocoding is now wired here too, mirroring apartment/new/page.tsx's
 // handleSubmit — best-effort and fire-and-forget so it never blocks
 // navigation or the bulk-import loop (the row is already saved locally).
+import { addListingPhotos } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { randomUUID } from '@/lib/uuid';
@@ -156,14 +157,7 @@ export async function createApartmentFromParsed(input: CreateApartmentFromParsed
   // Best-effort, same as web: apartment + agent links are already saved
   // locally regardless of whether this succeeds.
   if (imageUrls.length > 0) {
-    const supabase = getCurrentSupabaseClient();
-    const photoRows = imageUrls.map((imageUrl, i) => ({
-      apartment_id: apartmentId,
-      storage_path: imageUrl,
-      caption: 'listing',
-      is_main: i === 0,
-    }));
-    await supabase.from('photos').insert(photoRows);
+    await addListingPhotos(getCurrentSupabaseClient(), apartmentId, imageUrls);
   }
 
   if (patchApartment) {

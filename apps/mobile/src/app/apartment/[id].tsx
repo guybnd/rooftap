@@ -90,7 +90,7 @@ import { ChecklistScoring } from '@/features/homesearch/checklist-scoring';
 import { PhotoGallery } from '@/features/homesearch/photo-gallery';
 import { PreliminaryScoreDetail } from '@/features/homesearch/preliminary-score';
 import { fetchNearestPoiDistances, geocodeAddress } from '@/lib/geocode-api';
-import { useRows } from '@homeup/core';
+import { updateHomeProfile, useRows } from '@homeup/core';
 import { displayLocale } from '@homeup/core';
 
 type ViewMode = 'full' | 'checklist';
@@ -267,15 +267,12 @@ export default function ApartmentDetailScreen() {
     setSettingAsHome(true);
     try {
       const supabase = getCurrentSupabaseClient();
-      const { error } = await supabase
-        .from('groups')
-        .update({
+      const error = await updateHomeProfile(supabase, group.id, {
           home_address: apartment.address,
           home_lat: apartment.lat,
           home_lng: apartment.lng,
           chosen_apartment_id: apartment.id,
-        })
-        .eq('id', group.id);
+        });
       if (!error) await refresh();
     } finally {
       setSettingAsHome(false);
