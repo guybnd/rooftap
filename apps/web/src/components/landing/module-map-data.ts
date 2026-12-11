@@ -125,8 +125,8 @@ export const MAP_LINKS: readonly MapLink[] = [
   {
     a: "documents",
     b: "household",
-    features: ["tasks.from-document"],
-    text: "A document can have a reminder task, for example when a warranty ends. Each one links to the other.",
+    features: ["tasks.from-document", "documents.tasks"],
+    text: "A document can have a reminder task, for example when a warranty ends. Each one links to the other. A to-do keeps the files it needs, like a signed form.",
     shots: [
       { scene: "documents", mark: "warranty" },
       { scene: "tasks", mark: "warranty" },

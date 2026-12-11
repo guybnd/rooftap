@@ -13,6 +13,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { cn } from '@/lib/utils';
+import { FilesRow } from '@/components/documents/files-row';
 import { KIND_ICON } from './kind-icon';
 
 export function PolicyCardSheet({
@@ -140,6 +141,8 @@ export function PolicyCardSheet({
             ))}
           </section>
         )}
+
+        <FilesRow key={policy.id} standalone groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
 
         <div className="flex gap-2">
           <Button className="h-10 flex-1 rounded-full" onClick={() => onCheckPrices(policy)}>

@@ -33,6 +33,7 @@ export default function JoinPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [invited, setInvited] = useState(false);
+  const [sentTo, setSentTo] = useState("");
 
   useEffect(() => {
     if (!token) {
@@ -93,6 +94,34 @@ export default function JoinPage() {
         body: JSON.stringify({ token, identifier, password, displayName: name }),
       });
       const body = await res.json().catch(() => null);
+      if (body?.confirmByEmail) {
+        // A real email on a server with open sign-up: the normal sign-up and
+        // its confirmation email, which come back here through sign-in.
+        const email = normalizeIdentifier(identifier);
+        const { data: signedUp, error: signUpError } = await createClient().auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name: name.trim() || identifier.trim() },
+            emailRedirectTo: `${window.location.origin}/login?confirmed=1&next=${encodeURIComponent(`/join/${token}`)}`,
+          },
+        });
+        if (signUpError) {
+          setError(signUpError.message === "Signups not allowed for this instance" ? "This server makes accounts only for usernames. Use a username." : signUpError.message);
+          return;
+        }
+        // An email that already has an account comes back with no identities and no email is sent.
+        if (signedUp.user && signedUp.user.identities?.length === 0) {
+          setError("This email already has an account. Sign in instead.");
+          return;
+        }
+        if (signedUp.session) {
+          finish(await joinByInvite(createClient(), token));
+          return;
+        }
+        setSentTo(email);
+        return;
+      }
       if (!res.ok) {
         setError(body?.error ?? "Could not make the account.");
         return;
@@ -170,6 +199,16 @@ export default function JoinPage() {
   }
 
   const next = encodeURIComponent(`/join/${token}`);
+  if (sentTo) {
+    return (
+      <AuthScreen>
+        <FirstRunHeader title="Check your email" lede={INVITE_COPY.confirmEmail(sentTo, household)} />
+        <div className="text-center">
+          <AuthLink href={`/login?next=${next}`}>I have confirmed it</AuthLink>
+        </div>
+      </AuthScreen>
+    );
+  }
   return (
     <AuthScreen>
       <FirstRunHeader title={`Join ${household}`} lede={`${intro} Make an account to join.`} />

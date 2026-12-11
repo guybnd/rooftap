@@ -18,6 +18,7 @@ import {
 import { memberNames } from "@/lib/member-names";
 import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
 import { basic, DETAIL, fail, notAllMembers, ok, PEOPLE, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { linkedFiles, type LinkedFile } from "./linked-files";
 import { type ToolData } from "../tool-data";
 
 // To-dos. A private to-do is its assignee's (tool-data.ts). A bill or
@@ -81,7 +82,7 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_tasks",
     {
       description:
-        "Household to-dos visible to the authenticated user. Pass done false for what's still open, or done true for what got done: done ones come newest first with completed_at and who ticked it off (completed_by). repeats says how often a to-do repeats in words (repeat_rule is the calendar rule, recurrence_days its rough day count); ticking off a repeating one makes the next. Each task says whether it's assigned to you.",
+        "Household to-dos visible to the authenticated user. Pass done false for what's still open, or done true for what got done: done ones come newest first with completed_at and who ticked it off (completed_by). repeats says how often a to-do repeats in words (repeat_rule is the calendar rule, recurrence_days its rough day count); ticking off a repeating one makes the next. Each task says whether it's assigned to you. files lists the documents linked to it (ids for read_document).",
       inputSchema: {
         done: z.boolean().optional(),
         search: z.string().optional().describe('Only to-dos whose title contains this text, any case (say "bins").'),
@@ -100,7 +101,8 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         .filter((t) => !needle || t.title.toLowerCase().includes(needle))
         .filter((t) => !completed_since || (!!t.completed_at && t.completed_at.slice(0, 10) >= completed_since))
         .sort((a, b) => Number(a.done) - Number(b.done) || (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
-      if (detail === "full") return ok(tasks);
+      const files = enabled.has("documents") ? await linkedFiles(db, "household_task", tasks.map((t) => t.id)) : new Map<string, LinkedFile[]>();
+      if (detail === "full") return ok(tasks.map((t) => (files.has(t.id) ? { ...t, files: files.get(t.id) } : t)));
       const names = tasks.some((t) => t.completed_by) ? await memberNames(admin, groupId).catch(() => new Map<string, string>()) : null;
       const shaped = tasks.map((t) => ({
         ...basic(t, TASK_BASIC),
@@ -112,6 +114,7 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
               completed_by: t.completed_by === userId ? "you" : (names?.get(t.completed_by) ?? "someone"),
             }
           : {}),
+        ...(files.has(t.id) ? { files: files.get(t.id) } : {}),
       }));
       return ok(shaped);
     },

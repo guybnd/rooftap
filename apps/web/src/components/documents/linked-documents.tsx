@@ -12,18 +12,10 @@ import {
   listCostDocumentPaths,
   signedUrlForDocument,
   unlinkDocument,
-  docTypeLabel,
 } from '@/lib/documents';
 import type { Document, DocumentEntityType } from '@homeup/core';
-import { FileText, ExternalLink, Link2Off, Loader2 } from 'lucide-react';
-import {
-  ListItem,
-  ListItemLeading,
-  ListItemContent,
-  ListItemTitle,
-  ListItemMeta,
-  ListItemTrailing,
-} from '@/components/ui/list-item';
+import { Loader2 } from 'lucide-react';
+import { LinkedFileList } from './linked-file-list';
 
 interface LinkedDocumentsProps {
   entityType: DocumentEntityType;
@@ -80,35 +72,9 @@ export function LinkedDocuments({ entityType, entityId, onCountChange }: LinkedD
   return (
     <div className="space-y-1">
       <p className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">From document store</p>
-      {/* H4: nested inside the cost-card's own bordered panel already, so this
-          sub-list gets hairline dividers only, never a second border/shadow. */}
-      <div className="divide-y divide-border/60 rounded-lg bg-muted/10">
-      {docs.map((doc) => (
-        <ListItem key={doc.id} className="gap-2 py-1.5 px-2">
-          <ListItemLeading>
-            <FileText className="h-4 w-4" />
-          </ListItemLeading>
-          <ListItemContent className="gap-0">
-            <button onClick={() => open(doc)} className="min-w-0 text-left">
-              <ListItemTitle className="text-xs hover:text-primary">
-                {doc.title || doc.filename}
-                <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
-              </ListItemTitle>
-            </button>
-          </ListItemContent>
-          <ListItemTrailing className="gap-2">
-            <ListItemMeta className="text-[10px] uppercase">{docTypeLabel(doc.doc_type)}</ListItemMeta>
-            <button
-              onClick={() => unlink(doc)}
-              className="shrink-0 hover:text-destructive"
-              aria-label="Unlink document"
-              title="Unlink from this item"
-            >
-              <Link2Off className="h-3.5 w-3.5" />
-            </button>
-          </ListItemTrailing>
-        </ListItem>
-      ))}
+      {/* H4: nested inside the cost card's own bordered panel, so no second border. */}
+      <div className="rounded-lg bg-muted/10 px-2 py-1">
+        <LinkedFileList files={docs} showType onOpen={(d) => void open(d)} onRemove={(d) => void unlink(d)} removeLabel="Unlink from this item" />
       </div>
     </div>
   );

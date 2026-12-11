@@ -20,6 +20,16 @@ const TASKS = [
   { id: "t-bill", group_id: GROUP_ID, assigned_to: null, private: false, deleted: false, title: "Pay rent", done: true, template_key: reminderKey("cost", "c-visible", "contract") },
 ];
 
+// HOUP-835: files linked to to-dos. Another household's link and file never show.
+const DOCUMENTS = [
+  { id: "d-visible", group_id: GROUP_ID, deleted: false, title: "Renewal form", filename: "form.pdf" },
+  { id: "d-cross-group", group_id: OTHER_GROUP_ID, deleted: false, title: "Their file", filename: "x.pdf" },
+];
+const DOCUMENT_LINKS = [
+  { id: "l-visible", group_id: GROUP_ID, document_id: "d-visible", entity_type: "household_task", entity_id: "t-visible", created_at: "2026-12-01" },
+  { id: "l-cross-group", group_id: OTHER_GROUP_ID, document_id: "d-cross-group", entity_type: "household_task", entity_id: "t-visible", created_at: "2026-12-02" },
+];
+
 // The household's module switches; every module is on unless a test turns one off.
 let moduleOff: ModuleId[] = [];
 afterEach(() => {
@@ -77,6 +87,7 @@ function chainable(rows: Record<string, unknown>[], singleRow: unknown) {
     },
     not: () => builder,
     limit: () => builder,
+    order: () => builder,
     gte: () => builder,
     lte: () => builder,
     update: () => builder,
@@ -119,6 +130,12 @@ vi.mock("@/lib/supabase/admin", () => ({
       }
       if (table === "grocery_items") {
         return chainable(GROCERY_ITEMS, null);
+      }
+      if (table === "documents") {
+        return chainable(DOCUMENTS, null);
+      }
+      if (table === "document_links") {
+        return chainable(DOCUMENT_LINKS, null);
       }
       throw new Error(`unexpected table in isolation test: ${table}`);
     },
@@ -172,6 +189,14 @@ describe("MCP tool handlers — cross-household isolation and visibility (assemb
     expect(Object.keys(item)).not.toContain("group_id");
     const [fullItem] = await callTool("get_grocery_items", { detail: "full" });
     expect(fullItem.group_id).toBe(GROUP_ID);
+  });
+
+  it("get_tasks lists a to-do's linked files from this household only", async () => {
+    const [task] = await callTool("get_tasks", { done: false });
+    expect(task.files).toEqual([{ id: "d-visible", title: "Renewal form" }]);
+    moduleOff = ["documents"];
+    const [noDocs] = await callTool("get_tasks", { done: false });
+    expect(noDocs.files).toBeUndefined();
   });
 
   it("get_tasks filters by done", async () => {

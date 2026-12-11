@@ -468,7 +468,9 @@ export type DocumentEntityType =
   | "grocery_session"
   | "setup_item"
   | "recipe"
-  | "event";
+  | "event"
+  | "household_task"
+  | "insurance_policy";
 
 export interface Document {
   id: string;

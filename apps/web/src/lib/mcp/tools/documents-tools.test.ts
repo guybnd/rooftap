@@ -38,13 +38,13 @@ const live = { deleted: false };
 const pdf = (text: string, pages = 1) => new TextEncoder().encode(`%PDF-1.7 ${text}|${pages}`);
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
-function setup(extra: Partial<Record<string, Row[]>> = {}, ctx: { occasionDatesOnly?: boolean } = {}) {
+function setup(extra: Partial<Record<string, Row[]>> = {}, ctx: { occasionDatesOnly?: boolean; enabled?: Set<string> } = {}) {
   const tables: Record<string, Row[]> = {
     documents: [],
     document_folders: [{ id: "f-il", group_id: G, name: "Israel", parent_id: null }],
     ...extra,
   } as Record<string, Row[]>;
-  const tools = documentsTools({ admin: fakeAdmin(tables), userId: ME, groupId: G, enabled: new Set(["documents"]) as never, ...ctx });
+  const tools = documentsTools({ admin: fakeAdmin(tables), userId: ME, groupId: G, ...ctx, enabled: (ctx.enabled ?? new Set(["documents"])) as never });
   const run = async (name: string, args: Row) => {
     const res = await tools.find((t) => t.name === name)!.handler(args);
     return { res, body: JSON.parse(res.content[0].text) };
@@ -231,5 +231,44 @@ describe("read_document", () => {
     const { res, body } = await speaker.run("read_document", { document_id: "d1" });
     expect(res.isError).toBe(true);
     expect(JSON.stringify(body)).not.toContain("SECRET");
+  });
+});
+
+describe("link_document and unlink_document", () => {
+  const on = new Set(["documents", "household", "insurance"]);
+  const doc = { id: "d1", group_id: G, title: "Signed form", filename: "form.pdf", ...live };
+  const task = { id: "t1", group_id: G, title: "Send Migdal the form", private: false, assigned_to: null, ...live };
+  const theirTask = { id: "t2", group_id: G, title: "Their secret", private: true, assigned_to: "u2", ...live };
+  const policy = { id: "p1", group_id: G, title: "Migdal home", private: false, created_by: ME, ...live };
+
+  it("links a document to a to-do once, and to a policy", async () => {
+    const { tables, run } = setup({ documents: [doc], household_tasks: [task], insurance_policies: [policy] }, { enabled: on });
+    expect((await run("link_document", { document_id: "d1", to: "todo", item_id: "t1" })).body).toMatchObject({ ok: true, linked_to: "Send Migdal the form" });
+    expect((await run("link_document", { document_id: "d1", to: "todo", item_id: "t1" })).body).toMatchObject({ already_linked: true });
+    await run("link_document", { document_id: "d1", to: "policy", item_id: "p1" });
+    expect(tables.document_links).toEqual([
+      { document_id: "d1", entity_type: "household_task", entity_id: "t1", group_id: G },
+      { document_id: "d1", entity_type: "insurance_policy", entity_id: "p1", group_id: G },
+    ]);
+  });
+
+  it("won't link to someone else's Just me to-do, a missing file or a switched-off module", async () => {
+    const { tables, run } = setup({ documents: [doc], household_tasks: [theirTask], insurance_policies: [policy] }, { enabled: new Set(["documents", "household"]) });
+    expect((await run("link_document", { document_id: "d1", to: "todo", item_id: "t2" })).res.isError).toBe(true);
+    expect((await run("link_document", { document_id: "nope", to: "todo", item_id: "t2" })).res.isError).toBe(true);
+    expect((await run("link_document", { document_id: "d1", to: "policy", item_id: "p1" })).res.isError).toBe(true);
+    expect(tables.document_links ?? []).toEqual([]);
+  });
+
+  it("unlinks only that link and keeps the file", async () => {
+    const links = [
+      { id: "l1", group_id: G, document_id: "d1", entity_type: "household_task", entity_id: "t1" },
+      { id: "l2", group_id: G, document_id: "d1", entity_type: "insurance_policy", entity_id: "p1" },
+    ];
+    const { tables, run } = setup({ documents: [doc], household_tasks: [task], insurance_policies: [policy], document_links: links }, { enabled: on });
+    expect((await run("unlink_document", { document_id: "d1", to: "todo", item_id: "t1" })).body).toMatchObject({ ok: true });
+    expect(tables.document_links.map((l) => l.id)).toEqual(["l2"]);
+    expect(tables.documents).toHaveLength(1);
+    expect((await run("unlink_document", { document_id: "d1", to: "todo", item_id: "t1" })).res.isError).toBe(true);
   });
 });

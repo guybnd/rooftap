@@ -99,6 +99,8 @@ export const INVITE_COPY = {
   notFound: 'This invite link does not work any more. Ask for a new one.',
   invited: (household: string) =>
     `Your own home has things in it. To join ${household}, open Settings, then Home, and accept the invitation there. You then choose what happens to your things.`,
+  confirmEmail: (email: string, household: string) =>
+    `We sent a link to ${email}. Open it, sign in, and you can join ${household}.`,
 } as const;
 
 /** How long the link has left, read mid-sentence ("Works for 12 more days"). */

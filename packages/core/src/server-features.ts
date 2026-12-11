@@ -189,6 +189,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261207100000_morning_summary',
     label: 'a morning summary of your day',
   },
+  'documents.entity-files': {
+    minSchema: '20261211040000_document_links_tasks_policies',
+    label: 'files on to-dos and insurance policies',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

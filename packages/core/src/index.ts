@@ -170,6 +170,7 @@ export * from './modules/documents/document-folders';
 export * from './modules/documents/assistant-files';
 export * from './modules/documents/document-list-view';
 export * from './modules/documents/use-document-list-view';
+export * from './modules/documents/use-entity-files';
 export * from './modules/documents/document-explorer';
 export * from './modules/calendar/events';
 export * from './modules/calendar/event-tickets';

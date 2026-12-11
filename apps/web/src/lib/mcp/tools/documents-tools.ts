@@ -239,6 +239,71 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     null,
   );
 
+  // HOUP-835: files on to-dos and policies, the same links the Files row makes.
+  const LINK_TARGETS = {
+    todo: { entityType: "household_task", table: "household_tasks", module: "household", word: "To-do" },
+    policy: { entityType: "insurance_policy", table: "insurance_policies", module: "insurance", word: "Policy" },
+  } as const;
+  const linkInput = {
+    document_id: z.string().describe("The document's id, from find_documents or upload_document."),
+    to: z.enum(["todo", "policy"]).describe("What to link it to: a to-do or an insurance policy."),
+    item_id: z.string().describe("The to-do's id (get_tasks) or the policy's id (get_insurance_policies)."),
+  };
+  /** The document and the item, or why they can't be linked. */
+  const linkParts = async (document_id: string, to: keyof typeof LINK_TARGETS, item_id: string) => {
+    const target = LINK_TARGETS[to];
+    if (!ctx.enabled.has(target.module)) return { problem: `${target.word}s are switched off in this household` } as const;
+    const [doc, item] = await Promise.all([db.row<Document>("documents", document_id), db.row<{ id: string; title: string }>(target.table, item_id)]);
+    if (!doc) return { problem: "Document not found" } as const;
+    if (!item) return { problem: `${target.word} not found` } as const;
+    return { target, doc, item } as const;
+  };
+  const existingLinks = (documentId: string, entityType: string, entityId: string) =>
+    db.rows<{ id: string }>("document_links", (q) => q.eq("document_id", documentId).eq("entity_type", entityType).eq("entity_id", entityId), "id");
+
+  tool(
+    "link_document",
+    {
+      description:
+        "Documents: link a filed document to a to-do or an insurance policy, so it shows in that item's Files in the app (a policy's schedule, the form a to-do needs). The file stays in its folder in Documents. Linking twice does nothing.",
+      inputSchema: linkInput,
+    },
+    async ({ document_id, to, item_id }) => {
+      const parts = await linkParts(document_id, to, item_id);
+      if ("problem" in parts) return fail(parts.problem!);
+      const { target, doc, item } = parts;
+      const already = (await existingLinks(doc.id, target.entityType, item.id)).length > 0;
+      if (!already) {
+        try {
+          await db.insert("document_links", { document_id: doc.id, entity_type: target.entityType, entity_id: item.id });
+        } catch (err) {
+          // Another call linked it a moment ago (the unique key): that's the same result.
+          if (!/duplicate key|unique/i.test(err instanceof Error ? err.message : "")) throw err;
+        }
+      }
+      return ok({ ok: true, document: doc.title || doc.filename, linked_to: item.title, already_linked: already || undefined });
+    },
+    null,
+  );
+
+  tool(
+    "unlink_document",
+    {
+      description: "Documents: take a document off a to-do or an insurance policy. Only the link goes: the file stays in Documents.",
+      inputSchema: linkInput,
+    },
+    async ({ document_id, to, item_id }) => {
+      const parts = await linkParts(document_id, to, item_id);
+      if ("problem" in parts) return fail(parts.problem!);
+      const { target, doc, item } = parts;
+      const links = await existingLinks(doc.id, target.entityType, item.id);
+      if (links.length === 0) return fail("That document isn't linked to it");
+      await db.purge("document_links", links.map((l) => l.id));
+      return ok({ ok: true, document: doc.title || doc.filename, unlinked_from: item.title });
+    },
+    null,
+  );
+
   return tools;
 }
 

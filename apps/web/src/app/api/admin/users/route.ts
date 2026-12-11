@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isServerOperator, requireOwner } from "@/lib/admin-auth";
+import { isUsernameEmail, memberEmailAccountsAllowed } from "@/lib/member-email-accounts";
 
 // Owner-only group member management: create a household member account
 // directly (no SMTP invite round-trip) and manage existing members.
@@ -18,21 +19,6 @@ type MemberProfile = { id: string; email: string; display_name: string; avatar_u
 function normalizeIdentifier(identifier: string): string {
   const trimmed = identifier.trim();
   return trimmed.includes("@") ? trimmed : `${trimmed}@homeup.local`;
-}
-
-// A username account (name@homeup.local) belongs to nobody outside this
-// server, so any owner may make one. An account for a real email address is
-// different: it is made already confirmed, with a password the owner picks,
-// and a later Google sign-in with that email joins it. On a server with open
-// sign-up (the hosted one) that would let anyone take over a stranger's
-// account before they sign up, so real emails need
-// ROOFTAP_MEMBER_EMAIL_ACCOUNTS=on, which the self-host compose file sets.
-function memberEmailAccountsAllowed(): boolean {
-  return process.env.ROOFTAP_MEMBER_EMAIL_ACCOUNTS?.trim().toLowerCase() === "on";
-}
-
-function isUsernameEmail(email: string): boolean {
-  return email.toLowerCase().endsWith("@homeup.local");
 }
 
 export async function GET() {

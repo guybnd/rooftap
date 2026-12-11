@@ -26,6 +26,7 @@ vi.mock('@/lib/data-cache', () => ({
 }));
 vi.mock('@/components/entity-comments', () => ({ EntityComments: () => <p>comments thread</p> }));
 vi.mock('./task-checklist-panel', () => ({ TaskChecklistPanel: () => <p>checklist panel</p> }));
+vi.mock('@/components/documents/files-row', () => ({ FilesRow: () => null }));
 
 import { HouseholdTaskModal } from './household-task-modal';
 

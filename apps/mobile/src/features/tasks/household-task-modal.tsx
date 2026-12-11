@@ -74,6 +74,7 @@ import {
   type TaskRepeatFields,
   type TitleMatch,
 } from '@homeup/core';
+import { FilesRow } from '@/components/documents/files-row';
 import { RepeatField } from './repeat-field';
 import { randomUUID } from '@/lib/uuid';
 import { useDataCache } from '@/lib/data-cache';
@@ -412,6 +413,7 @@ function HouseholdTaskSheet({
           <PropertyRow id="who" leading={whoFace(28)} label="Who" value={whoLabel} valueSet={view.private || view.assignees.length > 0}>
             <WhoEditor people={people} selected={view.private ? [JUST_ME_ID] : view.assignees} many={assigneeList} onChange={pickWho} />
           </PropertyRow>
+          {task && <FilesRow groupId={task.group_id} entityType="household_task" entityId={task.id} privateItem={task.private} />}
           <PropertyRow
             id="repeat"
             leading={<PropertyIcon Icon={Repeat} />}

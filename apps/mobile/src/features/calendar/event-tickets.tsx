@@ -6,10 +6,7 @@
 // only links it. Links are live for a saved event; a new event holds them as
 // `pending` until it saves (the form links them then).
 import * as React from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
-import { FileText, Plus, X } from 'lucide-react-native';
 import {
-  docTypeLabel,
   documentBucket,
   EVENT_TICKETS_FOLDER_NAME,
   listDocuments,
@@ -19,10 +16,11 @@ import {
   unlinkDocument,
   type Document,
 } from '@homeup/core';
-import { Button, FieldRow, SearchablePicker, Text, haptics, toast } from '@homeup/ui';
+import { FieldRow, haptics, toast } from '@homeup/ui';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { openDocumentExternally } from '@/components/documents/document-preview';
-import { pickTicketFile } from './event-parse-api';
+import { LinkedFileList } from '@/components/documents/linked-file-list';
+import { pickDocumentFile } from '@/components/documents/pick-document-file';
 
 export interface EventTicketsProps {
   open: boolean;
@@ -62,14 +60,11 @@ export function EventTickets({ open, groupId, eventId, pending, onPendingChange,
 
   const shown = eventId ? linked : pending;
   const shownIds = new Set(shown.map((d) => d.id));
-  const options = groupDocs
-    .filter((d) => !shownIds.has(d.id))
-    .map((d) => ({ value: d.id, primary: d.title || d.filename, secondary: docTypeLabel(d.doc_type) }));
 
   const addFile = async () => {
     let input;
     try {
-      input = await pickTicketFile();
+      input = await pickDocumentFile();
     } catch {
       toast.error("Couldn't open that file. Try a photo or PDF.");
       return;
@@ -122,41 +117,16 @@ export function EventTickets({ open, groupId, eventId, pending, onPendingChange,
 
   return (
     <FieldRow label="Tickets" hint={`New files are kept in ${EVENT_TICKETS_FOLDER_NAME} in Documents.`}>
-      {shown.map((doc) => (
-        <View key={doc.id} className="min-h-11 flex-row items-center gap-2">
-          <Pressable
-            className="min-w-0 flex-1 flex-row items-center gap-2"
-            accessibilityRole="button"
-            accessibilityLabel={`Open ${doc.title || doc.filename}`}
-            onPress={() => void openDocumentExternally(getCurrentSupabaseClient(), doc.storage_path, documentBucket(doc.source))}
-          >
-            <FileText size={16} className="text-muted-foreground" />
-            <Text numberOfLines={1} className="flex-1 text-sm text-foreground">
-              {doc.title || doc.filename}
-            </Text>
-          </Pressable>
-          <Pressable onPress={() => void remove(doc)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove from this event">
-            <X size={16} className="text-muted-foreground" />
-          </Pressable>
-        </View>
-      ))}
-      <View className="flex-row items-center gap-2">
-        <SearchablePicker
-          options={options}
-          value={null}
-          onChange={(id) => void pickExisting(id)}
-          placeholder="From Documents"
-          searchPlaceholder="Search documents"
-          emptyText="No documents yet"
-          ariaLabel="Choose a document"
-          disabled={busy}
-          className="flex-1"
-        />
-        <Button variant="outline" size="sm" disabled={busy} onPress={() => void addFile()}>
-          {busy ? <ActivityIndicator size="small" className="mr-1" /> : <Plus size={14} className="mr-1 text-foreground" />}
-          Add file
-        </Button>
-      </View>
+      <LinkedFileList
+        files={shown}
+        busy={busy}
+        onOpen={(doc) => void openDocumentExternally(getCurrentSupabaseClient(), doc.storage_path, documentBucket(doc.source))}
+        onRemove={(doc) => void remove(doc)}
+        removeLabel="Remove from this event"
+        candidates={groupDocs.filter((d) => !shownIds.has(d.id))}
+        onPick={(id) => void pickExisting(id)}
+        onUpload={() => void addFile()}
+      />
     </FieldRow>
   );
 }

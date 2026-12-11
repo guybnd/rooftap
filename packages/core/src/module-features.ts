@@ -232,6 +232,14 @@ export const MODULE_FEATURES = {
     modules: ['documents', 'setup'],
     what: 'The "Doc" chip on a setup item, and setup links on a document.',
   },
+  'documents.tasks': {
+    modules: ['documents', 'household'],
+    what: 'Files on a to-do, and to-do links on a document.',
+  },
+  'documents.insurance': {
+    modules: ['documents', 'insurance'],
+    what: 'Files on an insurance policy, and policy links on a document.',
+  },
   'documents.recipes': {
     modules: ['documents', 'recipes'],
     what: 'Recipe links on a document (a scanned recipe\'s source photo).',

@@ -50,6 +50,7 @@ export const TOOL_TABLES = {
   cook_sessions: { rule: { kind: "own", owner: "user_id" } },
   cost_items: { rule: HOUSEHOLD },
   document_folders: { rule: HOUSEHOLD, soft: false },
+  document_links: { rule: HOUSEHOLD, soft: false },
   documents: { rule: HOUSEHOLD },
   events: { rule: { kind: "private", owner: "created_by" } },
   gift_ideas: { rule: KEPT },
@@ -193,6 +194,15 @@ export function toolData(admin: Admin, viewer: Viewer) {
       const list = typeof ids === "string" ? [ids] : [...ids];
       if (list.length === 0) return;
       const q = from(table).update({ deleted: true }).eq("group_id", viewer.groupId).in("id", list);
+      check((await guardWrite(q, table, viewer)) as Result);
+    },
+
+    /** Deletes rows by id from a table with no `deleted` column (a link), under the same rule as update. */
+    async purge(table: ToolTable, ids: string | readonly string[]): Promise<void> {
+      if (isSoft(table)) throw new Error(`${table} keeps deleted rows: use remove`);
+      const list = typeof ids === "string" ? [ids] : [...ids];
+      if (list.length === 0) return;
+      const q = from(table).delete().eq("group_id", viewer.groupId).in("id", list);
       check((await guardWrite(q, table, viewer)) as Result);
     },
 

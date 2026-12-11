@@ -441,9 +441,10 @@ export async function listDocumentsForEntity(
     .eq('entity_id', entityId)
     .order('created_at', { ascending: false });
 
+  // A deleted document keeps its links (soft delete) but its file is gone.
   return ((data ?? [])
     .map((row) => (row as unknown as { documents: Document | null }).documents)
-    .filter((d): d is Document => d != null));
+    .filter((d): d is Document => d != null && !d.deleted));
 }
 
 /** Storage paths of a cost item's legacy cost_documents — for dedup on the cost card. */
@@ -899,6 +900,8 @@ export function serviceLabel(type: DocumentEntityType, id: string, costNames: Re
     case 'setup_item': return 'Setup';
     case 'recipe': return 'Recipe';
     case 'event': return 'Event';
+    case 'household_task': return 'To-do';
+    case 'insurance_policy': return 'Policy';
     default: return type;
   }
 }
@@ -932,6 +935,8 @@ export function documentLinkHref(link: Pick<DocumentLink, 'entity_type' | 'entit
     case 'setup_item': return '/setup';
     case 'event': return '/calendar';
     case 'recipe': return `/recipes/${link.entity_id}`;
+    case 'household_task': return '/tasks';
+    case 'insurance_policy': return '/insurance';
   }
 }
 
@@ -946,6 +951,8 @@ const DOCUMENT_LINK_FEATURE: Record<DocumentEntityType, ModuleFeatureId> = {
   setup_item: 'documents.setup',
   event: 'calendar.event-documents',
   recipe: 'documents.recipes',
+  household_task: 'documents.tasks',
+  insurance_policy: 'documents.insurance',
 };
 
 /** The links to show on a document: a link into a switched-off module is

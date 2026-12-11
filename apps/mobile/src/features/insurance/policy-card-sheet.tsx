@@ -10,6 +10,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ChevronLeft, ChevronRight, Pencil, Phone } from 'lucide-react-native';
 import { BottomSheet, BottomSheetScrollView, Button, LeadingTile, Text, haptics, MeterTrack } from '@homeup/ui';
 import { countryName, formatMoneyIn, policyCard, type InsurancePolicy } from '@homeup/core';
+import { FilesRow } from '@/components/documents/files-row';
 import { KIND_ICON } from './kind-icon';
 
 export function PolicyCardSheet({
@@ -146,6 +147,8 @@ export function PolicyCardSheet({
               ))}
             </View>
           )}
+
+          <FilesRow key={policy.id} standalone groupId={policy.group_id} entityType="insurance_policy" entityId={policy.id} privateItem={policy.private} />
 
           <View className="flex-row gap-2">
             <Button className="h-10 flex-1 rounded-full" onPress={() => onCheckPrices(policy)}>

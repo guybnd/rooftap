@@ -81,14 +81,6 @@ function uploadInput(filename: string, mimeType: string, base64: string): Docume
   return { body, filename, mimeType, sizeBytes: body.byteLength };
 }
 
-/** Pick a ticket (photo, screenshot or PDF) just to keep with an event. Null when cancelled. */
-export async function pickTicketFile(): Promise<DocumentUploadInput | null> {
-  const picked = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf'], copyToCacheDirectory: true });
-  const asset = picked.canceled ? null : picked.assets?.[0];
-  if (!asset) return null;
-  const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
-  return uploadInput(asset.name, asset.mimeType ?? 'image/jpeg', base64);
-}
 
 /** Read an event from a photo or PDF already in Documents ("Add to calendar" there). */
 export function parseEventDocument(documentId: string): Promise<EventParseResult> {
