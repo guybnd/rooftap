@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/geocode";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers } from "@homeup/core";
+import { apartments$, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers, uploadApartmentPhoto } from "@homeup/core";
 import type { Agent } from '@homeup/core';
 import { renderPdfToImages } from "@/lib/pdf-utils";
 import { toast } from "sonner";
@@ -353,6 +353,15 @@ function NewApartmentPage() {
 
     const supabase = createClient();
 
+    // The new home reaches the server through sync; its photos need it there first.
+    if (parsedImages?.urls.length || screenshots.length) {
+      for (let tries = 0; tries < 20; tries++) {
+        const { data } = await supabase.from("apartments").select("id").eq("id", apartmentId).maybeSingle();
+        if (data) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+
     if (parsedImages?.urls.length) {
       const photoRows = parsedImages.urls.map((imageUrl, i) => ({
         apartment_id: apartmentId,
@@ -366,22 +375,22 @@ function NewApartmentPage() {
     if (screenshots.length) {
       const hasMainAlready = (parsedImages?.urls.length ?? 0) > 0;
       let firstSaved = false;
-      for (const file of screenshots) {
+      const { data: { user } } = await supabase.auth.getUser();
+      for (const file of user ? screenshots : []) {
         const ext = file.name.split(".").pop() || "jpg";
-        const path = `${apartmentId}/${crypto.randomUUID()}.${ext}`;
-        const { error: uploadErr } = await supabase.storage
-          .from("photos")
-          .upload(path, file);
-        if (!uploadErr) {
-          const { data: urlData } = supabase.storage.from("photos").getPublicUrl(path);
-          await supabase.from("photos").insert({
-            apartment_id: apartmentId,
-            storage_path: urlData.publicUrl,
-            caption: "screenshot",
-            is_main: !hasMainAlready && !firstSaved,
-          });
-          firstSaved = true;
-        }
+        // Same store and checks as the home's gallery (core search/photos.ts).
+        const saved = await uploadApartmentPhoto(supabase, {
+          userId: user!.id,
+          apartmentId,
+          filename: `${crypto.randomUUID()}.${ext}`,
+          body: file,
+          contentType: file.type || "image/jpeg",
+          sizeBytes: file.size,
+          room: null,
+          isMain: !hasMainAlready && !firstSaved,
+          caption: "screenshot",
+        });
+        if (saved) firstSaved = true;
       }
     }
 

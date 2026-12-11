@@ -1,10 +1,10 @@
-import { appEnv } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { parseListingFromHtml, parseListingFromImages } from "@/lib/ai/parser";
 import { extractPdfText, extractImagesFromPdf } from "@/lib/pdf-server";
 import { resolveServerKey } from "@/lib/admin-config";
-import { createClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { serverFiles } from "@/lib/files/server-files";
 import { createClient as createServerSupabase } from "@/lib/supabase/server";
 import { requireModules } from "@/lib/server-modules";
 import { assertPublicUrl } from "@/lib/event-page";
@@ -12,13 +12,6 @@ import { APARTMENT_PHOTO_URL_TTL_SECONDS } from "@homeup/core";
 
 export const maxDuration = 60;
 
-
-function createServiceClient() {
-  return createClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.SUPABASE_SERVICE_ROLE_KEY!
-  );
-}
 
 const REA_LISTING_RE = /^https?:\/\/(www\.)?realestate\.com\.au\/property-[^?#]+/;
 
@@ -151,32 +144,30 @@ export async function POST(request: Request) {
           const parsed = await parseListingFromHtml(pdfText, url, aiKey);
           await recordAiRead(aiKey);
           if (pdfImages.length > 0) {
-            const supabase = createServiceClient();
-            // Kept in the household's folder, so only its members can read
-            // them (storage policy, 20261107140000_pdf_extract_photos.sql).
-            const { data: membership } = await supabase
+            const admin = createAdminClient();
+            // Kept in the household's folder; the apps open them through the
+            // file gate, which checks the home each saved photo belongs to.
+            const { data: membership } = await admin
               .from("group_members")
               .select("group_id")
               .eq("user_id", user.id)
               .limit(1)
               .maybeSingle();
             const folder = membership?.group_id ? `pdf-extracts/${membership.group_id}` : `${user.id}/pdf-extracts`;
+            const files = serverFiles(admin);
             const uploadedUrls: string[] = [];
             for (const dataUrl of pdfImages) {
               const base64 = dataUrl.split(",")[1];
               const buf = Buffer.from(base64, "base64");
               const path = `${folder}/${crypto.randomUUID()}.jpg`;
-              const { error } = await supabase.storage
-                .from("apartment-photos")
-                .upload(path, buf, { contentType: "image/jpeg" });
-              if (!error) {
-                // Signed, not public, so previews keep working once the
-                // bucket is private. Saved rows map back to the path
-                // (core apartmentPhotoPath) and are re-signed on display.
-                const { data: urlData } = await supabase.storage
-                  .from("apartment-photos")
-                  .createSignedUrl(path, APARTMENT_PHOTO_URL_TTL_SECONDS);
-                if (urlData) uploadedUrls.push(urlData.signedUrl);
+              try {
+                await files.put("apartment-photos", path, buf, "image/jpeg");
+                // A short-lived link for the preview. Saved rows map it back
+                // to the path (core apartmentPhotoPath) and get fresh links.
+                const url = (await files.viewUrls("apartment-photos", [path], APARTMENT_PHOTO_URL_TTL_SECONDS)).get(path);
+                if (url) uploadedUrls.push(url);
+              } catch {
+                // One picture that can't be stored is left out.
               }
             }
             if (uploadedUrls.length > 0) {

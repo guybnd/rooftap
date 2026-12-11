@@ -41,7 +41,7 @@
 //   "Add Listing" -> /apartment/new and "Bulk Upload" -> /apartment/bulk;
 //   no registry change needed since sections.ts is platform-neutral.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -56,7 +56,7 @@ import {
   SkipForward,
   Upload,
 } from 'lucide-react-native';
-import { Text, Button, HeroLede, Pill, ScreenBackground, SectionSearchBar, cn } from '@homeup/ui';
+import { Text, Button, HeroLede, Pill, ScreenBackground, SectionSearchBar, cn, SkeletonPage } from '@homeup/ui';
 import {
   agents$,
   apartmentAgents$,
@@ -310,9 +310,7 @@ export default function HomeSearchScreen() {
 
   if (loading) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

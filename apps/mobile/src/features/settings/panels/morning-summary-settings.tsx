@@ -4,8 +4,8 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { Sun } from 'lucide-react-native';
-import { Text, TimeScrollField } from '@homeup/ui';
-import { morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from '@homeup/core';
+import { Text, TimePicker } from '@homeup/ui';
+import { MORNING_SUMMARY_TIMES, morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { useDataCache } from '@/lib/data-cache';
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
@@ -58,7 +58,7 @@ export function MorningSummarySettings() {
           <>
             <View className="gap-2 px-3.5 py-3">
               <Text className="text-sm font-medium text-foreground">Time</Text>
-              <TimeScrollField value={prefs.at} onChange={changeTime} />
+              <TimePicker value={prefs.at} onChange={changeTime} presets={MORNING_SUMMARY_TIMES} />
             </View>
             <SettingsSwitchRow
               title="On quiet days"

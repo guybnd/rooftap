@@ -7,12 +7,12 @@
 // connected, "All payments" in the ⋯ menu shows every payment as a list
 // (money-view.tsx). Web twin: apps/web/src/app/costs/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, View, type ScrollView } from 'react-native';
+import { Pressable, View, type ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { use$ } from '@legendapp/state/react';
 import { ChevronLeft, X } from 'lucide-react-native';
-import { Text, Button, Card, LeadingTile, ScreenBackground, haptics, toast, GroupLabel } from '@homeup/ui';
+import { Text, Button, Card, LeadingTile, ScreenBackground, haptics, toast, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   apartments$,
   costItems$,
@@ -229,9 +229,7 @@ function CostsScreenBody() {
 
   if (cacheLoading || (!storeLoaded && items.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

@@ -34,11 +34,11 @@
 // say "1 viewing"; past rows read address first with "Sat, Oct 17 · 10:30 AM"
 // trailing; the picker sheet is "Book a viewing" with 44px rows.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { CalendarDays, ChevronDown, Plus } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   agents$,
   apartments$,
@@ -159,9 +159,7 @@ export default function AppointmentsSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && appointments.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

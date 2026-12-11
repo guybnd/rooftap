@@ -5,7 +5,7 @@
 // Graphite (core themeKit head "number", mock phone.css .chip) raises each one
 // as a pill; the other themes keep the plain line.
 import type { ReactNode } from "react";
-import { GRAPHITE_HEAD, themeKit } from "@homeup/core";
+import { GRAPHITE_HEAD, POP_SKY_BAND, themeKit } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 
@@ -14,12 +14,15 @@ export function PersonChip({
   label,
   count,
   unassigned,
+  avatarPx,
 }: {
   /** Draws the avatar at the size the theme asks for; leave it out for the unassigned chip. */
   avatar?: (size: number) => ReactNode;
   label: string;
   count?: number;
   unassigned?: boolean;
+  /** The avatar's size on the plain line when a layout asks for its own (the Pop sky band header, core POP_SKY_BAND.avatarPx). */
+  avatarPx?: number;
 }) {
   const { theme } = useTheme();
   if (themeKit(theme).head === "number") {
@@ -42,7 +45,7 @@ export function PersonChip({
   }
   return (
     <span className="inline-flex items-center gap-1.5">
-      {avatar?.(18)}
+      {avatar?.(avatarPx ?? 18)}
       <span>
         {label}
         {count != null && <span className="tabular-nums"> {count}</span>}
@@ -52,9 +55,16 @@ export function PersonChip({
 }
 
 /** The row of people under the head, with the theme's gap. */
-export function PeopleRow({ children, className }: { children: ReactNode; className?: string }) {
+export function PeopleRow({ children, className, stacked }: { children: ReactNode; className?: string; /** One person a line (the Pop sky band header, beside the count). */ stacked?: boolean }) {
   const { theme } = useTheme();
   const chips = themeKit(theme).head === "number";
+  if (stacked) {
+    return (
+      <div aria-label="Who's on it" className={cn("flex flex-col items-start text-[15px] font-medium text-foreground", className)} style={{ gap: POP_SKY_BAND.peopleGap }}>
+        {children}
+      </div>
+    );
+  }
   return (
     <div
       aria-label="Who's on it"

@@ -250,15 +250,17 @@ describe('smart tips', () => {
       key: 'tipRain',
       text: 'Rain today',
       short: 'Rain today',
+      tag: 'Rain today',
       glyph: 'rain',
     });
     // The weather block already says it: no second weather line.
     expect(heroTip('tipRain', weather({ weatherCode: 61 }), NOON, { skyShown: true })).toBeNull();
-    expect(heroTip('tipUv', weather({ uvIndexMax: 9 }), NOON)).toEqual({ key: 'tipUv', text: 'UV is high, wear sunscreen', short: 'UV high', glyph: 'uv' });
+    expect(heroTip('tipUv', weather({ uvIndexMax: 9 }), NOON)).toEqual({ key: 'tipUv', text: 'UV is high, wear sunscreen', short: 'UV high', tag: 'UV high', glyph: 'uv' });
     expect(heroTip('tipSunset', weather({ sunset: `${DATE}T19:42` }), NOON)).toEqual({
       key: 'tipSunset',
       text: 'Sunset 7:42 PM · golden hour 7:05 PM',
       short: 'Sunset 7:42 PM',
+      tag: 'Sunset 7:42 PM',
       glyph: 'sunset',
     });
     expect(heroTip('weather', weather(), NOON)).toBeNull();

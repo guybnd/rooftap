@@ -27,7 +27,7 @@ import {
   Input,
   PeoplePicker,
   SegmentedControl,
-  TimeScrollField,
+  TimePicker,
   haptics,
   memberLabel,
   toast,
@@ -426,7 +426,7 @@ function EventSheet({
         <View className="flex-row flex-wrap items-start justify-center gap-x-4 rounded-lg bg-muted/30 py-2">
           <DateScrollField value={startDate} onChange={(d) => setTiming(withEventStart(timing, d, timing.start_time))} />
           {!isAllDay && (
-            <TimeScrollField value={startTime} onChange={(t) => setTiming(withEventStart(timing, timing.start_date, t))} />
+            <TimePicker value={startTime} onChange={(t) => setTiming(withEventStart(timing, timing.start_date, t))} />
           )}
         </View>
       </FieldRow>
@@ -454,7 +454,7 @@ function EventSheet({
           {showCustomEnd && (
             <View className="flex-row flex-wrap items-start justify-center gap-x-4 rounded-lg bg-muted/30 py-2">
               <DateScrollField value={endDate} onChange={setEndDate} />
-              <TimeScrollField value={endTime || '10:00'} onChange={setEndTime} />
+              <TimePicker value={endTime || '10:00'} onChange={setEndTime} />
             </View>
           )}
         </View>

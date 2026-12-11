@@ -5,7 +5,7 @@
 // database drops it), so on their own day a member sees only their wishlist.
 // Web twin: apps/web/src/app/occasions/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronDown, Gift, LayoutDashboard, Plus, WifiOff } from 'lucide-react-native';
 import {
@@ -20,7 +20,7 @@ import {
   ListItemTitle,
   ScreenBackground,
   Text,
-  useRowMenuSheet, GroupLabel } from '@homeup/ui';
+  useRowMenuSheet, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   OCCASIONS_PANELS,
@@ -141,9 +141,7 @@ export default function OccasionsScreen() {
 
   if (cacheLoading || (!api.loaded && api.occasions.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
   if (!group || !currentUserId) return <NoGroupScreen />;

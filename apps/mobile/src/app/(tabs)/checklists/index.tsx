@@ -14,7 +14,7 @@
 // with ScreenBackground + safe-area padding applied directly, matching
 // tasks/groceries/costs/appointments.
 import * as React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { use$ } from '@legendapp/state/react';
@@ -30,7 +30,7 @@ import {
   flattenGroups,
   rowSpacingClassName,
   useListCards,
-  type SectionRow,
+  type SectionRow, SkeletonPage
 } from '@homeup/ui';
 import {
   checklists$,
@@ -130,9 +130,7 @@ export default function ChecklistsSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && lists.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

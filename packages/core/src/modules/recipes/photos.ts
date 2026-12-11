@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { envRandomUUID } from '../../data/store-environment';
+import { gateFileUrls, gateRemoveFile, gateUpload } from '../../data/file-gate-client';
 
 export const RECIPE_PHOTO_BUCKET = 'recipe-photos';
 /** How long a signed link lasts. */
@@ -27,9 +28,16 @@ export function recipePhotoPath(groupId: string, recipeId: string, mimeType: str
 /** Uploads a picture and returns its path, to save on the recipe as photo_path. */
 export async function uploadRecipePhoto(
   supabase: SupabaseClient,
-  input: { groupId: string; recipeId: string; body: UploadBody; mimeType: string },
+  input: { groupId: string; recipeId: string; body: UploadBody; mimeType: string; sizeBytes?: number },
 ): Promise<string> {
   const mimeType = (RECIPE_PHOTO_TYPES as readonly string[]).includes(input.mimeType) ? input.mimeType : 'image/jpeg';
+  // Through the file gate when the server has it (.docs/r2-storage.md).
+  const size = input.sizeBytes ?? bodySize(input.body);
+  if (size) {
+    const gated = await gateUpload('recipe-photo', { groupId: input.groupId, itemId: input.recipeId, filename: `photo.${EXT[mimeType] ?? 'jpg'}`, mimeType, sizeBytes: size, body: input.body });
+    if (gated && 'error' in gated) throw new Error(gated.error);
+    if (gated) return gated.path;
+  }
   const path = recipePhotoPath(input.groupId, input.recipeId, mimeType);
   const { error } = await supabase.storage.from(RECIPE_PHOTO_BUCKET).upload(path, input.body, { contentType: mimeType, upsert: false });
   if (error) throw new Error(error.message);
@@ -39,13 +47,22 @@ export async function uploadRecipePhoto(
 /** Removes a picture file; a file that is already gone is fine. */
 export async function removeRecipePhoto(supabase: SupabaseClient, path: string | null | undefined): Promise<void> {
   if (!path) return;
-  await supabase.storage.from(RECIPE_PHOTO_BUCKET).remove([path]);
+  if ((await gateRemoveFile(RECIPE_PHOTO_BUCKET, path)) === undefined) await supabase.storage.from(RECIPE_PHOTO_BUCKET).remove([path]);
   signed.delete(path);
 }
 
 const signed = new Map<string, { url: string; until: number }>();
 /** A link is reused until a few minutes before it expires. */
 const REUSE_MS = (RECIPE_PHOTO_URL_TTL_SECONDS - 5 * 60) * 1000;
+
+/** The byte size of an in-memory upload body, when it has one. */
+function bodySize(body: unknown): number | undefined {
+  if (body && typeof body === 'object') {
+    if ('size' in body && typeof (body as Blob).size === 'number') return (body as Blob).size;
+    if ('byteLength' in body && typeof (body as ArrayBuffer).byteLength === 'number') return (body as ArrayBuffer).byteLength;
+  }
+  return undefined;
+}
 
 /** A signed link for each path that has one, from the cache or one batch request. */
 export async function recipePhotoUrls(supabase: SupabaseClient, paths: readonly string[], now = Date.now()): Promise<Map<string, string>> {
@@ -57,6 +74,15 @@ export async function recipePhotoUrls(supabase: SupabaseClient, paths: readonly 
     else missing.push(path);
   }
   if (missing.length) {
+    const gated = await gateFileUrls(RECIPE_PHOTO_BUCKET, missing);
+    if (gated) {
+      // The gate's photo links last an hour too.
+      for (const [path, url] of gated) {
+        signed.set(path, { url, until: now + REUSE_MS });
+        out.set(path, url);
+      }
+      return out;
+    }
     const { data } = await supabase.storage.from(RECIPE_PHOTO_BUCKET).createSignedUrls(missing, RECIPE_PHOTO_URL_TTL_SECONDS);
     for (const row of data ?? []) {
       if (row.path && row.signedUrl && !row.error) {

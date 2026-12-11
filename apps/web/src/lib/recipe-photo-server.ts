@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { RECIPE_PHOTO_BUCKET, RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
 import { fetchImage } from "@/lib/assistant/web-tools";
 import { isPathInGroup } from "@/lib/files/paths";
+import { serverFiles } from "@/lib/files/server-files";
 
 // Copies a web page's recipe picture into the household's recipe-photos
 // folder (core recipes/photos.ts), so the recipe never depends on the other
@@ -32,8 +33,11 @@ export async function copyRecipePhoto(
     return { error: "That link isn't a picture." };
   }
   const path = recipePhotoPath(groupId, recipeId, "image/jpeg");
-  const { error } = await admin.storage.from(RECIPE_PHOTO_BUCKET).upload(path, jpeg, { contentType: "image/jpeg", upsert: false });
-  if (error) return { error: "The picture couldn't be stored." };
+  try {
+    await serverFiles(admin).put(RECIPE_PHOTO_BUCKET, path, jpeg, "image/jpeg");
+  } catch {
+    return { error: "The picture couldn't be stored." };
+  }
   return { path };
 }
 
@@ -44,5 +48,15 @@ export async function copyRecipePhoto(
  */
 export async function removeStoredRecipePhoto(admin: SupabaseClient, groupId: string, path: string): Promise<void> {
   if (!isPathInGroup(path, groupId)) return;
-  await admin.storage.from(RECIPE_PHOTO_BUCKET).remove([path]);
+  await serverFiles(admin).remove(RECIPE_PHOTO_BUCKET, [path]);
+}
+
+/** Stores a picture the server already shrank (the phone's upload route). */
+export async function storeRecipeJpeg(admin: SupabaseClient, path: string, jpeg: Buffer): Promise<boolean> {
+  try {
+    await serverFiles(admin).put(RECIPE_PHOTO_BUCKET, path, jpeg, "image/jpeg");
+    return true;
+  } catch {
+    return false;
+  }
 }

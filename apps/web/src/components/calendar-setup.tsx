@@ -16,7 +16,7 @@ import {
 } from "@/components/settings-panel";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { TimeScrollField } from "@/components/time-scroll-field";
+import { TimePicker } from "@/components/time-picker";
 import type { GoogleCalendarSuggestMode, GoogleCalendarEventVisibility } from '@homeup/core';
 
 /**
@@ -267,7 +267,7 @@ export function CalendarSetup() {
     }
   };
 
-  // FLUX-233 #1: TimeScrollField/ScrollField call onChange synchronously per
+  // FLUX-233 #1: TimePicker/ScrollField call onChange synchronously per
   // drag tick with no local state of their own — they just render the `value`
   // prop they're given. Feeding patchUserSettings directly meant the digits
   // stayed frozen on the OLD value (haptic fired, display didn't) until the
@@ -376,7 +376,7 @@ export function CalendarSetup() {
               />
               {userSettings?.calendar_todo_mode === "timed_block" && (
                 <div className="pt-1">
-                  <TimeScrollField value={localTodoTime} onChange={handleTodoTimeChange} />
+                  <TimePicker value={localTodoTime} onChange={handleTodoTimeChange} />
                 </div>
               )}
             </FieldRow>

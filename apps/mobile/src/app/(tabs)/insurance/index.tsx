@@ -6,7 +6,7 @@
 // from core (packages/core/src/modules/insurance/), so this file only binds it.
 // Web twin: apps/web/src/app/insurance/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield, WifiOff } from 'lucide-react-native';
@@ -27,8 +27,7 @@ import {
   ScreenBackground,
   Text,
   toast,
-  useRowMenuSheet,
-} from '@homeup/ui';
+  useRowMenuSheet, SkeletonPage } from '@homeup/ui';
 import {
   INSURANCE_PANELS,
   MOTION_DURATIONS_MS,
@@ -125,9 +124,7 @@ export default function InsuranceScreen() {
 
   if (loading || (!api.loaded && api.rows.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
   if (!group) return <NoGroupScreen />;

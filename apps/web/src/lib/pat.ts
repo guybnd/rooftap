@@ -1,3 +1,4 @@
+import { withinTokenRateLimit } from "@/lib/limits";
 import { randomBytes, createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HouseholdTask, GroupEvent, GroceryItem } from '@homeup/core';
@@ -115,15 +116,7 @@ export async function resolvePatUser(admin: SupabaseClient, authHeader: string |
 // database error (e.g. a self-hosted server that hasn't applied the migration
 // yet) so a counter problem never locks a household out of its own data.
 export async function checkPatRateLimit(admin: SupabaseClient, patId: string): Promise<boolean> {
-  const { data, error } = await admin.rpc("pat_rate_limit_hit", {
-    p_pat_id: patId,
-    p_limit: PAT_RATE_LIMIT_PER_MINUTE,
-  });
-  if (error) {
-    console.error("[pat] rate limit check failed", error.message);
-    return true;
-  }
-  return data !== false;
+  return withinTokenRateLimit(admin, "pat", patId, PAT_RATE_LIMIT_PER_MINUTE);
 }
 
 export async function resolveGroupId(admin: SupabaseClient, userId: string): Promise<string | null> {

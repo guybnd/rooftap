@@ -73,6 +73,7 @@ export function PopSkyFold({
   ink,
   iconInk,
   tempStyle,
+  endScale,
 }: {
   children: ReactNode;
   Icon: LucideIcon;
@@ -83,26 +84,41 @@ export function PopSkyFold({
   iconInk?: string;
   /** The bare temperature's face (Pop's by default). */
   tempStyle?: CSSProperties;
+  /** The sky part's scale at the end of the fold, when it is not the sticker's (the sky band's weather, HOUP-842). */
+  endScale?: number;
 }) {
   const { look: c, graphite } = usePopSkyFoldLook();
-  const UP = graphite ? 1 : POP_UP;
+  const UP = graphite ? 1 : endScale ? 1 / endScale : POP_UP;
+  const band = !graphite && !!endScale;
   const chartW = usePopSkyChartWidth();
   return (
     <div className="relative min-w-0">
-      <div style={{ opacity: "calc(1 - var(--pop-sky-out, 0))", visibility: "var(--pop-sky-sticker, visible)" as CSSProperties["visibility"] }}>{children}</div>
+      {/* The sky band's weather (endScale set) stays in view the whole fold: its band face hands over to the bare one in place, and only the chart fades in as it grows (HOUP-842, the F1 mock). */}
+      <div
+        style={
+          band
+            ? { opacity: "calc(1 - var(--pop-band-swap, 0))" }
+            : { opacity: "calc(1 - var(--pop-sky-out, 0))", visibility: "var(--pop-sky-sticker, visible)" as CSSProperties["visibility"] }
+        }
+      >
+        {children}
+      </div>
       <div
         aria-hidden
         className="pointer-events-none absolute inset-y-0 right-0 flex items-center"
-        style={{ opacity: "var(--pop-sky-bare, 0)", gap: c.gap * UP, color: ink }}
+        style={{ opacity: band ? 1 : "var(--pop-sky-bare, 0)", gap: c.gap * UP, color: ink }}
       >
         {hours ? (
-          <div className="relative overflow-hidden" style={{ height: c.height * UP, width: `calc(var(--pop-sky-grow, 0) * ${chartW * UP}px)` }}>
+          <div
+            className="relative overflow-hidden"
+            style={{ height: c.height * UP, width: `calc(var(--pop-sky-grow, 0) * ${chartW * UP}px)`, opacity: band ? "var(--pop-sky-grow, 0)" : 1 }}
+          >
             <div className="absolute right-0 top-0">
               <PopSkyChart hours={hours} ink={ink} look={c} scale={UP} width={chartW} />
             </div>
           </div>
         ) : null}
-        <span className="flex items-center" style={{ gap: c.tempGap * UP }}>
+        <span className="flex items-center" style={{ gap: c.tempGap * UP, opacity: band ? "var(--pop-band-swap, 0)" : 1 }}>
           <Icon style={{ width: c.iconPx * UP, height: c.iconPx * UP, color: iconInk }} aria-hidden />
           <span className="tabular-nums" style={{ fontFamily: "var(--pop-font)", ...tempStyle, fontSize: c.tempPx * UP, lineHeight: 1.15 }}>
             {Math.round(tempC)}°

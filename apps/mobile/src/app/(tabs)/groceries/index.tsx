@@ -31,7 +31,7 @@
 // controls, session panel, suggest-re-add, and add-custom-aisle control are
 // shared between both branches via `GroceriesListHeader`/`GroceriesAddAisleFooter`.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 // HOUP-318: per-group quick-add rows sit anywhere in the list, so the FlashList
@@ -44,7 +44,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import * as SecureStore from 'expo-secure-store';
 import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Plus, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
-import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals } from '@homeup/ui';
+import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
 import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, GROCERY_SHOW_KEY, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -1343,9 +1343,7 @@ export default function GroceriesSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && items.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 
@@ -1478,7 +1476,7 @@ export default function GroceriesSectionScreen() {
         sizeBytes: body.byteLength,
       };
       const supabase = getCurrentSupabaseClient();
-      const up = await uploadReceipt(supabase, group.id, base.session_date, input);
+      const up = await uploadReceipt(supabase, group.id, base.session_date, input, base.id);
       if (!up) {
         setReceiptError('Receipt upload failed. Tap to try again.');
         return null;

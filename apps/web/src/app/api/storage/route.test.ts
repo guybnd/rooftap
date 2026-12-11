@@ -123,7 +123,7 @@ describe("POST /api/storage, by item", () => {
   it("refuses an upload past the household's plan", async () => {
     usedBytes = 2 * 1024 ** 3;
     const res = await call({ op: "upload", kind: "document", groupId: MINE, itemId: NEW_DOC, filename: "x.pdf", mimeType: "application/pdf", sizeBytes: 2048 });
-    expect(res).toEqual({ status: 400, json: { error: "Your household's 2 GB of document storage is full. Delete some documents to make room." } });
+    expect(res).toEqual({ status: 400, json: { error: "Your household's 2 GB of document storage is full. Delete some documents to make room.", refused: true } });
   });
 
   it("works the same on a self-hosted server, through Supabase", async () => {
@@ -208,5 +208,29 @@ describe("POST /api/storage, by path (apps from before the gate)", () => {
   it("tells apps R2 is off on a server without an S3 store", async () => {
     s3Configured = false;
     expect((await call({ op: "view", bucket: "documents", path: PATH })).json).toEqual({ provider: "supabase", r2: false });
+  });
+});
+
+describe("POST /api/storage, by path (v: 2, the apps' lists)", () => {
+  it("gives a member a link, and another household not found", async () => {
+    expect(await call({ v: 2, op: "view", bucket: "documents", path: PATH })).toEqual({ status: 200, json: { url: `s3://get/documents/${PATH}` } });
+    expect((await call({ v: 2, op: "view", bucket: "documents", path: THEIR_PATH })).status).toBe(404);
+  });
+
+  it("answers many paths at once with only the ones for this person", async () => {
+    const res = await call({ v: 2, op: "view", bucket: "documents", paths: [PATH, THEIR_PATH, `${MINE}/../${THEIRS}/x.pdf`] });
+    expect(res).toEqual({ status: 200, json: { urls: { [PATH]: `s3://get/documents/${PATH}` } } });
+  });
+
+  it("deletes a member's file from both stores and refuses another household's", async () => {
+    expect((await call({ v: 2, op: "delete", bucket: "documents", path: THEIR_PATH })).status).toBe(404);
+    expect(removed).toEqual([]);
+    expect(await call({ v: 2, op: "delete", bucket: "documents", path: PATH })).toEqual({ status: 200, json: { ok: true } });
+    expect(removed).toEqual([`s3:documents/${PATH}`, `supabase:documents/${PATH}`]);
+  });
+
+  it("refuses too many paths in one request", async () => {
+    const paths = Array.from({ length: 201 }, (_, i) => `${MINE}/${DOC}/${i}.pdf`);
+    expect((await call({ v: 2, op: "view", bucket: "documents", paths })).status).toBe(400);
   });
 });

@@ -13,7 +13,7 @@
 // `use-group-table-realtime.ts` (apps/mobile's first realtime-refetch hook,
 // mirroring apps/web/src/lib/hooks/use-group-table-realtime.ts :212).
 import * as React from 'react';
-import { ActivityIndicator, BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
+import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { use$ } from '@legendapp/state/react';
@@ -21,7 +21,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, SearchX, Trash2, X } from 'lucide-react-native';
-import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
 import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useStoreHelpers, listCostItems, listDocumentTags, listLinksForGroup, listUnifiedDocuments, listDocumentFolders, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, documentReminderMap, groupDocumentsByCost, useDocumentListView, isFilable, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref, type CostItem, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
@@ -865,9 +865,7 @@ export default function DocumentsSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && docs.length === 0 && loading)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

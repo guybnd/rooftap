@@ -170,6 +170,17 @@ function riseKeyframes(): Keyframe[] {
   return frames;
 }
 
+/**
+ * The page's content has just replaced its loading shape (components/ui/
+ * skeleton.tsx, HOUP-719 pick "swap" A): its blocks land the way a page
+ * arrives. Call right after the commit that drew the content, before paint.
+ */
+export function arriveContent(): void {
+  if (typeof document === "undefined") return;
+  const region = document.querySelector<HTMLElement>(".route-transition-region");
+  if (region) revealCascade(region);
+}
+
 function revealCascade(region: HTMLElement): void {
   if (prefersStillMotion() || typeof region.animate !== "function") return;
   const theme = pageTheme();

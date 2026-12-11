@@ -478,7 +478,7 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
       if (!session) throw new Error("Could not start today's grocery session.");
       const body = await readFileBody(picked.uri);
       const input: DocumentUploadInput = { body, filename: picked.filename, mimeType: picked.mimeType, sizeBytes: body.byteLength };
-      const up = await uploadReceipt(supabase, groupId, session.session_date, input);
+      const up = await uploadReceipt(supabase, groupId, session.session_date, input, session.id);
       if (!up) throw new Error('Receipt upload failed.');
       session = (await updateSession(supabase, session.id, { receipt_path: up.path, receipt_name: up.name })) ?? session;
       session = await syncSession(supabase, session, groupId, summed);

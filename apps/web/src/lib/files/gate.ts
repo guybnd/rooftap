@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { SIGNED_URL_TTL_SECONDS } from "@homeup/core";
+import { APARTMENT_PHOTO_BUCKET, RECIPE_PHOTO_BUCKET, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { documentUploadRefusal } from "@/lib/document-files";
-import { FILE_KINDS, type FileKind, type FileKindId, type FileRef, type FoundFile } from "./kinds";
-import { isUuid, safeFileName } from "./paths";
+import { FILE_KINDS, homePhotoGroups, isLegacyPdfPath, type FileKind, type FileKindId, type FileRef, type FoundFile } from "./kinds";
+import { groupIdFromPath, isUuid, safeFileName, safePathParts } from "./paths";
 import { defaultStores, type FileStore, type GateStores } from "./store";
 
 export type { GateStores };
@@ -42,12 +42,33 @@ export type UploadAnswer =
 
 export type FileGate = ReturnType<typeof fileGate>;
 
+/** Photo lists stay on screen, so their links last an hour; a document's link lasts SIGNED_URL_TTL_SECONDS. */
+/** How many files of one list request the gate checks at once. */
+const VIEW_PATHS_AT_ONCE = 8;
+
+export const PHOTO_URL_TTL_SECONDS = 60 * 60;
+const PHOTO_AREAS = new Set([APARTMENT_PHOTO_BUCKET, "recipe-photos", "assistant-photos"]);
+
+export function viewTtl(area: string): number {
+  return PHOTO_AREAS.has(area) ? PHOTO_URL_TTL_SECONDS : SIGNED_URL_TTL_SECONDS;
+}
+
 export function fileGate(admin: Admin, userId: string, stores: GateStores = defaultStores(admin)) {
-  async function isMember(groupId: string): Promise<boolean> {
-    if (!isUuid(groupId)) return false;
-    const { data, error } = await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", userId).maybeSingle();
-    if (error) throw new Error(`group_members: ${error.message}`);
-    return !!data;
+  // One lookup per household per request (a list asks about many files).
+  const membership = new Map<string, Promise<boolean>>();
+  function isMember(groupId: string): Promise<boolean> {
+    if (!isUuid(groupId)) return Promise.resolve(false);
+    let known = membership.get(groupId);
+    if (!known) {
+      known = (async () => {
+        const { data, error } = await admin.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", userId).maybeSingle();
+        if (error) throw new Error(`group_members: ${error.message}`);
+        return !!data;
+      })();
+      known.catch(() => membership.delete(groupId));
+      membership.set(groupId, known);
+    }
+    return known;
   }
 
   /** The file a row names, when this person may open it; null otherwise. */
@@ -69,6 +90,66 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
     return { ...file, key: `${file.area}/${file.path}` };
   }
 
+  /** The household a path in this area belongs to, from the path or (home photos) from its home. */
+  async function groupOfPath(area: string, path: string): Promise<string | null> {
+    if (area === APARTMENT_PHOTO_BUCKET) {
+      const parts = safePathParts(path);
+      if (!parts) return null;
+      if (parts.length === 3 && parts[0] === "pdf-extracts" && isUuid(parts[1])) return parts[1];
+      if (parts.length === 3 && isUuid(parts[0]) && isUuid(parts[1])) {
+        const { data } = await admin.from("apartments").select("group_id").eq("id", parts[1]).maybeSingle();
+        return (data as { group_id: string } | null)?.group_id ?? null;
+      }
+      // Older listing PDF pictures carry no household in the path: the rows naming it say, and must agree.
+      if (!isLegacyPdfPath(path)) return null;
+      const groups = await homePhotoGroups(admin, path);
+      return groups.size === 1 ? [...groups][0] : null;
+    }
+    return groupIdFromPath(path);
+  }
+
+  /**
+   * A file named by its bucket and path. The path is only a lookup: the gate
+   * finds every row, of every kind, that names it, and the person must be a
+   * member of its household and see each of those rows. `rows` is how many
+   * rows name it (0 for a leftover upload whose row was never saved).
+   */
+  async function findPath(area: string, path: string): Promise<{ key: string; groupId: string; rows: number } | null> {
+    const kinds = (Object.values(FILE_KINDS) as FileKind[]).filter((k) => (k.areas as readonly string[]).includes(area));
+    if (!kinds.length || !safePathParts(path)) return null;
+    const groupId = await groupOfPath(area, path);
+    if (!groupId || !(await isMember(groupId))) return null;
+    let rows = 0;
+    for (const kind of kinds) {
+      const namers = await kind.namedBy(admin, groupId, area, path);
+      if (namers.some((n) => !n.visibleTo(userId))) return null;
+      rows += namers.length;
+    }
+    return { key: `${area}/${path}`, groupId, rows };
+  }
+
+  /**
+   * A file no row names that a member may still delete: a document upload
+   * whose row was never saved ("<household>/<new id>/<file>", no such
+   * document), or a recipe's old picture after the recipe moved to a new one
+   * ("<household>/<recipe>/<file>", a recipe of this household).
+   */
+  async function isLeftover(area: string, groupId: string, path: string): Promise<boolean> {
+    const parts = safePathParts(path);
+    if (!parts || parts.length !== 3 || parts[0] !== groupId || !isUuid(parts[1])) return false;
+    if (area === "documents") {
+      const { data, error } = await admin.from("documents").select("id").eq("id", parts[1]).maybeSingle();
+      if (error) throw new Error(`documents: ${error.message}`);
+      return !data;
+    }
+    if (area === RECIPE_PHOTO_BUCKET) {
+      const { data, error } = await admin.from("recipes").select("group_id").eq("id", parts[1]).maybeSingle();
+      if (error) throw new Error(`recipes: ${error.message}`);
+      return (data as { group_id: string } | null)?.group_id === groupId;
+    }
+    return false;
+  }
+
   /** The store that holds this key: the primary, else the fallback, else null. */
   async function holder(key: string): Promise<FileStore | null> {
     if (await stores.primary.exists(key)) return stores.primary;
@@ -85,6 +166,39 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
       if (!file) return null;
       const store = await holder(file.key);
       return store ? store.viewUrl(file.key, expiresIn) : null;
+    },
+
+    findPath,
+
+    /** Links for files named by bucket and path, for lists of photos. A path the person can't open has no entry. */
+    async viewPaths(area: string, paths: readonly string[], expiresIn = viewTtl(area)): Promise<Map<string, string>> {
+      const out = new Map<string, string>();
+      const queue = [...new Set(paths)];
+      // A few at a time: each file is a handful of row lookups and a store check.
+      const worker = async () => {
+        for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+          const file = await findPath(area, path);
+          if (!file || file.rows === 0) continue;
+          const store = await holder(file.key);
+          const url = store ? await store.viewUrl(file.key, expiresIn) : null;
+          if (url) out.set(path, url);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(VIEW_PATHS_AT_ONCE, queue.length) }, worker));
+      return out;
+    },
+
+    /**
+     * Deletes a file named by bucket and path from every store: one the person
+     * may open, or a leftover in their household that no row names.
+     */
+    async removePath(area: string, path: string): Promise<boolean> {
+      const file = await findPath(area, path);
+      if (!file) return false;
+      if (file.rows === 0 && !(await isLeftover(area, file.groupId, path))) return false;
+      await stores.primary.remove([file.key]);
+      if (stores.fallback) await stores.fallback.remove([file.key]);
+      return true;
     },
 
     /** The file's bytes, for a route or Assistant tool that works on the file itself. */

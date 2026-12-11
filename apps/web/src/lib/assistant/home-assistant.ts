@@ -16,7 +16,7 @@ import {
   type HomeAssistantToolInfo,
   type TrustLevel,
 } from "@homeup/core";
-import { billingMode } from "@/lib/billing";
+import { billingMode } from "@/lib/limits";
 import { decryptHouseholdKey } from "@/lib/ai/household-keys";
 import type { ToolResult } from "@/lib/mcp/household-tools";
 import type { AssistantTool } from "./tools";

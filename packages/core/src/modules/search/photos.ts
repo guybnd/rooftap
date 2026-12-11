@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Photo } from '../../types';
+import { gateAvailable, gateFileUrls, gateRemoveFile, gateUpload } from '../../data/file-gate-client';
 
 export const APARTMENT_PHOTO_BUCKET = 'apartment-photos';
 
@@ -17,18 +18,24 @@ type UploadBody = Parameters<ReturnType<SupabaseClient['storage']['from']>['uplo
  */
 export const APARTMENT_PHOTO_URL_TTL_SECONDS = 60 * 60;
 
-const BUCKET_URL_PATTERN = new RegExp(`/storage/v1/object/(?:public|sign)/${APARTMENT_PHOTO_BUCKET}/([^?#]+)`);
+// Supabase Storage links, and the file store's links for listing PDF
+// pictures (".../apartment-photos/pdf-extracts/...", any S3-style host).
+const BUCKET_URL_PATTERN = new RegExp(
+  `/storage/v1/object/(?:public|sign)/${APARTMENT_PHOTO_BUCKET}/([^?#]+)|/${APARTMENT_PHOTO_BUCKET}/(pdf-extracts/[^?#]+)`,
+);
 
 /**
  * The bucket path behind a photo row, or null when the photo lives elsewhere
  * (a listing site's image URL). Some rows hold one of this bucket's own URLs
  * rather than a path (parse-listing's PDF extracts: public URLs before, signed
- * ones since); those map back to the path so they get signed afresh.
+ * ones since, from Supabase Storage or the file store); those map back to the
+ * path so they get signed afresh.
  */
 export function apartmentPhotoPath(storagePath: string): string | null {
   if (!storagePath.startsWith('http')) return storagePath;
   const match = BUCKET_URL_PATTERN.exec(storagePath);
-  return match ? decodeURIComponent(match[1]) : null;
+  const path = match ? (match[1] ?? match[2]) : undefined;
+  return path ? decodeURIComponent(path) : null;
 }
 
 /**
@@ -44,6 +51,9 @@ export async function apartmentPhotoUrls(
   const bucket = supabase.storage.from(APARTMENT_PHOTO_BUCKET);
   const paths = photos.map((photo) => apartmentPhotoPath(photo.storage_path));
   const toSign = [...new Set(paths.filter((path): path is string => path !== null))];
+  // The file gate signs from wherever the file is (.docs/r2-storage.md).
+  const gated = toSign.length > 0 ? await gateFileUrls(APARTMENT_PHOTO_BUCKET, toSign) : undefined;
+  if (gated) return photos.map((photo, i) => (paths[i] === null ? photo.storage_path : (gated.get(paths[i] as string) ?? '')));
   const signed = new Map<string, string>();
   if (toSign.length > 0) {
     const { data } = await bucket.createSignedUrls(toSign, APARTMENT_PHOTO_URL_TTL_SECONDS);
@@ -87,32 +97,66 @@ export async function uploadApartmentPhoto(
   supabase: SupabaseClient,
   opts: {
     userId: string;
+    /** The household, for the file gate. Looked up from the home when left out. */
+    groupId?: string;
     apartmentId: string;
     filename: string;
     body: UploadBody;
     contentType: string;
+    sizeBytes?: number;
     room: string | null;
     isMain: boolean;
+    /** Where the photo came from ("screenshot"), when not taken in the gallery. */
+    caption?: string;
   },
 ): Promise<boolean> {
-  const storagePath = `${opts.userId}/${opts.apartmentId}/${opts.filename}`;
-  const { error } = await supabase.storage
-    .from(APARTMENT_PHOTO_BUCKET)
-    .upload(storagePath, opts.body, { contentType: opts.contentType });
-  if (error) return false;
+  let storagePath = `${opts.userId}/${opts.apartmentId}/${opts.filename}`;
+  // Through the file gate when the server has it; it names the path.
+  const size = opts.sizeBytes ?? (opts.body as Blob | undefined)?.size ?? (opts.body as ArrayBuffer | undefined)?.byteLength;
+  const groupId = size && gateAvailable() ? opts.groupId ?? (await homeGroupId(supabase, opts.apartmentId)) : undefined;
+  const contentType = photoType(opts.contentType, opts.filename);
+  const gated = size && groupId
+    ? await gateUpload('home-photo', { groupId, itemId: opts.apartmentId, filename: opts.filename, mimeType: contentType, sizeBytes: size, body: opts.body })
+        .catch(() => ({ error: 'upload failed' }))
+    : undefined;
+  if (gated && 'error' in gated) return false;
+  if (gated) storagePath = gated.path;
+  else {
+    const { error } = await supabase.storage
+      .from(APARTMENT_PHOTO_BUCKET)
+      .upload(storagePath, opts.body, { contentType });
+    if (error) return false;
+  }
   await supabase.from('photos').insert({
     apartment_id: opts.apartmentId,
     storage_path: storagePath,
     room: opts.room || null,
     is_main: opts.isMain,
+    ...(opts.caption ? { caption: opts.caption } : {}),
   });
   return true;
+}
+
+/** The photo's type as stores expect it: some phones say image/jpg, IMAGE/JPEG or nothing at all. */
+function photoType(type: string, filename: string): string {
+  const t = type.trim().toLowerCase();
+  if (t === 'image/jpg') return 'image/jpeg';
+  if (t.startsWith('image/')) return t;
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  return { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' }[ext] ?? 'image/jpeg';
+}
+
+async function homeGroupId(supabase: SupabaseClient, apartmentId: string): Promise<string | undefined> {
+  const { data } = await supabase.from('apartments').select('group_id').eq('id', apartmentId).maybeSingle();
+  return (data as { group_id?: string } | null)?.group_id ?? undefined;
 }
 
 /** Remove a photo's stored file (when it has one) and its row. Returns false if the row delete failed. */
 export async function deleteApartmentPhoto(supabase: SupabaseClient, photo: Photo): Promise<boolean> {
   if (!photo.storage_path.startsWith('http')) {
-    await supabase.storage.from(APARTMENT_PHOTO_BUCKET).remove([photo.storage_path]);
+    if ((await gateRemoveFile(APARTMENT_PHOTO_BUCKET, photo.storage_path)) === undefined) {
+      await supabase.storage.from(APARTMENT_PHOTO_BUCKET).remove([photo.storage_path]);
+    }
   }
   const { error } = await supabase.from('photos').delete().eq('id', photo.id);
   return !error;

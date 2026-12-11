@@ -21,11 +21,30 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 
 type Row = Record<string, unknown>;
 
+/** Postgres LIKE: % and _ are wildcards, a backslash escapes. */
+function likeRegex(pattern: string): RegExp {
+  let out = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "\\") out += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    else if (c === "%") out += ".*";
+    else if (c === "_") out += ".";
+    else out += c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`, "s");
+}
+
 function fakeAdmin(tables: Record<string, Row[]>) {
   return {
     from(table: string) {
       const filters: [string, unknown][] = [];
-      const run = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => (v && typeof v === "object" && "contains" in v ? (v.contains as unknown[]).every((x) => ((r[c] as unknown[]) ?? []).includes(x)) : r[c] === v)));
+      const matches = (r: Row, c: string, v: unknown) => {
+        if (v && typeof v === "object" && "contains" in v) return (v.contains as unknown[]).every((x) => ((r[c] as unknown[]) ?? []).includes(x));
+        if (v && typeof v === "object" && "in" in v) return (v.in as unknown[]).includes(r[c]);
+        if (v && typeof v === "object" && "like" in v) return typeof r[c] === "string" && likeRegex(v.like as string).test(r[c] as string);
+        return r[c] === v;
+      };
+      const run = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => matches(r, c, v)));
       const q = {
         select: () => q,
         eq: (col: string, val: unknown) => {
@@ -33,6 +52,8 @@ function fakeAdmin(tables: Record<string, Row[]>) {
           return q;
         },
         contains: (col: string, vals: unknown[]) => (filters.push([col, { contains: vals }]), q),
+        in: (col: string, vals: unknown[]) => (filters.push([col, { in: vals }]), q),
+        like: (col: string, pattern: string) => (filters.push([col, { like: pattern }]), q),
         not: () => q,
         maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
         then: (resolve: (v: { data: Row[]; error: null }) => unknown) => resolve({ data: run(), error: null }),
@@ -293,5 +314,85 @@ describe("file gate", () => {
     expect(await gate.remove("document", c.ref)).toBe(true);
     expect(primary.keys.has(c.key)).toBe(false);
     expect(fallback.keys.has(c.key)).toBe(false);
+  });
+
+  describe("by bucket and path (the apps' lists)", () => {
+    const PDF = "pdf-extracts/99999999-9999-4999-8999-999999999999.jpg";
+    const signed = (path: string) => `https://x.supabase.co/storage/v1/object/sign/apartment-photos/${path}?token=t`;
+    const homes = () => ({
+      group_members: members,
+      apartments: [
+        { id: id(10), group_id: MINE, deleted: false },
+        { id: id(11), group_id: THEIRS, deleted: false },
+      ],
+      photos: [{ id: id(12), apartment_id: id(10), storage_path: signed(PDF) }] as Row[],
+    });
+    const gateFor = (tables: Record<string, Row[]>, user: string, keys: string[]) =>
+      fileGate(fakeAdmin(tables) as never, user, { primary: fakeStore("s3", keys), fallback: null });
+
+    it("opens an older listing PDF picture for its household, found through the row's link", async () => {
+      const key = `apartment-photos/${PDF}`;
+      expect((await gateFor(homes(), ME, [key]).viewPaths("apartment-photos", [PDF])).get(PDF)).toBe(`s3://get/${key}`);
+      expect(await gateFor(homes(), ME, [key]).view("home-photo", { id: id(12) })).toBe(`s3://get/${key}`);
+      expect((await gateFor(homes(), STRANGER, [key]).viewPaths("apartment-photos", [PDF])).size).toBe(0);
+    });
+
+    it("refuses a listing PDF picture that rows of two households name", async () => {
+      const tables = homes();
+      tables.photos.push({ id: id(13), apartment_id: id(11), storage_path: signed(PDF) });
+      expect((await gateFor(tables, ME, [`apartment-photos/${PDF}`]).viewPaths("apartment-photos", [PDF])).size).toBe(0);
+    });
+
+    it("won't open or delete an older listing PDF picture of another household through a row pointed at it", async () => {
+      // THEIRS has the picture; a member of MINE points a photo row of their own home at it.
+      const tables = homes();
+      tables.photos = [
+        { id: id(12), apartment_id: id(11), storage_path: signed(PDF) },
+        { id: id(13), apartment_id: id(10), storage_path: PDF },
+      ];
+      const store = fakeStore("s3", [`apartment-photos/${PDF}`]);
+      const gate = fileGate(fakeAdmin(tables) as never, ME, { primary: store, fallback: null });
+      expect(await gate.view("home-photo", { id: id(13) })).toBeNull();
+      expect(await gate.remove("home-photo", { id: id(13) })).toBe(false);
+      expect(store.keys.size).toBe(1);
+    });
+
+    it("takes a newer listing PDF picture's household from its folder", async () => {
+      const path = `pdf-extracts/${MINE}/x.jpg`;
+      const tables = homes();
+      tables.photos[0].storage_path = signed(path);
+      const key = `apartment-photos/${path}`;
+      expect((await gateFor(tables, ME, [key]).viewPaths("apartment-photos", [path])).get(path)).toBe(`s3://get/${key}`);
+      expect((await gateFor(tables, STRANGER, [key]).viewPaths("apartment-photos", [path])).size).toBe(0);
+    });
+
+    it("never opens a path that no row names", async () => {
+      const path = `${MINE}/${id(50)}/leftover.pdf`;
+      expect((await gateFor({ group_members: members, documents: [] }, ME, [`documents/${path}`]).viewPaths("documents", [path])).size).toBe(0);
+    });
+
+    it("lets a member delete a leftover upload in their folder, and nobody else", async () => {
+      const path = `${MINE}/${id(50)}/leftover.pdf`;
+      const tables = { group_members: members, documents: [] };
+      const theirs = fakeStore("s3", [`documents/${path}`]);
+      expect(await fileGate(fakeAdmin(tables) as never, STRANGER, { primary: theirs, fallback: null }).removePath("documents", path)).toBe(false);
+      expect(theirs.keys.size).toBe(1);
+      expect(await fileGate(fakeAdmin(tables) as never, ME, { primary: theirs, fallback: null }).removePath("documents", path)).toBe(true);
+      expect(theirs.keys.size).toBe(0);
+    });
+
+    it("lets a member delete a recipe's old picture that no row names any more, only in their household", async () => {
+      const path = `${MINE}/${id(60)}/old.jpg`;
+      const tables = { group_members: members, recipes: [{ id: id(60), group_id: MINE, photo_path: `${MINE}/${id(60)}/new.jpg`, deleted: false }] };
+      const store = fakeStore("s3", [`recipe-photos/${path}`]);
+      expect(await fileGate(fakeAdmin(tables) as never, STRANGER, { primary: store, fallback: null }).removePath("recipe-photos", path)).toBe(false);
+      expect(await fileGate(fakeAdmin(tables) as never, ME, { primary: store, fallback: null }).removePath("recipe-photos", `${MINE}/${id(61)}/x.jpg`)).toBe(false);
+      expect(await fileGate(fakeAdmin(tables) as never, ME, { primary: store, fallback: null }).removePath("recipe-photos", path)).toBe(true);
+      expect(store.keys.size).toBe(0);
+    });
+
+    it("refuses a path with a parent step", async () => {
+      expect((await gateFor(homes(), ME, []).viewPaths("documents", [`${MINE}/../${THEIRS}/x.pdf`])).size).toBe(0);
+    });
   });
 });

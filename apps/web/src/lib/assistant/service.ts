@@ -19,7 +19,6 @@ import {
   type AssistantChange,
   type AssistantShown,
   SHOW_ITEMS_PROMPT,
-  entitlementTier,
   getModule,
   MCP_TOOLS,
   isConversationOpen,
@@ -40,7 +39,6 @@ import {
   type AssistantSettings,
   type BudgetCheck,
   type ConversationKind,
-  type GroupEntitlements,
   type MessageChannel,
   type ModuleId,
   type ProposalItem,
@@ -70,7 +68,7 @@ import { loadHelperBrief } from "./helper-briefs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
 import { getEnabledModules } from "@/lib/server-modules";
-import { billingMode } from "@/lib/billing";
+import { billingMode, householdTier } from "@/lib/limits";
 import { TurnTimeoutError, executeProposals, failureReason, runAssistantTurn, type Proposal, type TurnStreamEvent } from "./engine";
 import { isProviderBusy, llmClient, withFallbackModel, type ChatImage, type ChatMessage, type LlmClient } from "./llm";
 import { SERVER_BRAIN_KEYS, brainTakesPhotos, resolveAssistantBrain, resolveBackupBrain, type AssistantBrain } from "./provider";
@@ -139,12 +137,8 @@ export async function assistantContextFor(
   const { data: membership } = await admin.from("group_members").select("group_id, role").eq("user_id", userId).limit(1).maybeSingle();
   if (!membership) return { error: "Not found", status: 404 };
   // Independent reads go together: each is a round trip to the database.
-  const [enabled, { data: ent }] = await Promise.all([
-    getEnabledModules(admin, membership.group_id),
-    admin.from("group_entitlements").select("*").eq("group_id", membership.group_id).maybeSingle(),
-  ]);
+  const [enabled, tier] = await Promise.all([getEnabledModules(admin, membership.group_id), householdTier(admin, membership.group_id)]);
   if (!enabled.has("assistant")) return { error: "Not found", status: 404 };
-  const tier = entitlementTier(ent as GroupEntitlements | null);
   const access = assistantAccess(tier, billingMode());
   return { admin, userId, groupId: membership.group_id, isOwner: membership.role === "owner", enabled, access, tier };
 }

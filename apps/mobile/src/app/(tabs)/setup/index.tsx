@@ -22,14 +22,14 @@
 // controls (lede, filters, notices) and the trailing Budget Summary are
 // shared between both branches via `SetupListHeader`/`SetupBudgetFooter`.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 // HOUP-318: per-group quick-add rows sit anywhere in the list, so the FlashList
 // scrolls via the keyboard-aware scroll view (Costs precedent, HOUP-284).
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, X } from 'lucide-react-native';
-import { Text, BottomSheet, Button, Card, FloatingBar, SegmentedControl, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ReorderableList, ScreenBackground, haptics, cn } from '@homeup/ui';
+import { Text, BottomSheet, Button, Card, FloatingBar, SegmentedControl, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ReorderableList, ScreenBackground, haptics, cn, SkeletonPage } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   summarize,
@@ -393,9 +393,7 @@ export default function SetupSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && allSetupItems.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

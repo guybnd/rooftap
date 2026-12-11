@@ -13,9 +13,9 @@
 // used (matching web's own route). The mismatch made this screen unreachable
 // from any nav surface; nothing else linked to the old nested path (verified
 // via repo-wide search before the move).
-import { ActivityIndicator, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, ScreenBackground } from '@homeup/ui';
+import { Text, ScreenBackground, SkeletonPage } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { ChecklistPanel } from '@/features/homesearch/checklist-panel';
@@ -26,9 +26,7 @@ export default function ApartmentChecklistScreen() {
 
   if (loading) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

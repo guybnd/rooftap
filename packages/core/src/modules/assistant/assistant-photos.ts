@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EntitlementTier } from '../../entitlements';
+import { putToUploadLink } from '../../data/file-gate-client';
 
 export const ASSISTANT_PHOTOS_BUCKET = 'assistant-photos';
 
@@ -68,7 +69,11 @@ export interface AssistantPhoto {
 /** An upload slot from /api/assistant/photos. */
 export interface AssistantPhotoSlot {
   path: string;
-  token: string;
+  /** Older servers: a Supabase Storage upload token. */
+  token?: string;
+  /** Newer servers: a plain upload link to the file store. */
+  url?: string;
+  headers?: Record<string, string>;
 }
 
 /**
@@ -82,6 +87,12 @@ export async function uploadAssistantPhoto(
   body: Blob | ArrayBuffer,
   mimeType: string
 ): Promise<string> {
+  if (slot.url) {
+    const sent = await putToUploadLink(slot.url, slot.headers ?? { 'Content-Type': mimeType }, { body }).catch(() => null);
+    if (sent === null) throw new Error('Could not upload the photo. Try again.');
+    if (sent) return slot.path;
+  }
+  if (!slot.token) throw new Error('Could not upload the photo. Try again.');
   const { error } = await supabase.storage.from(ASSISTANT_PHOTOS_BUCKET).uploadToSignedUrl(slot.path, slot.token, body, { contentType: mimeType });
   if (error) throw new Error('Could not upload the photo. Try again.');
   return slot.path;

@@ -50,7 +50,7 @@ import {
   GRAPHITE_COLORS,
   GRAPHITE_SKY_CHART,
   weatherWaiting,
-  POP_STRIP_NUM_PX,
+  POP_SKY_BAND,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel } from '@/app/setup/member-label';
@@ -75,7 +75,7 @@ import { HeroCustomizeSheet } from './hero-customize-sheet';
 import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-header';
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
-import { DayRibbon, PopSkySticker, PopTipLine, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
+import { DayRibbon, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
 
 const TIPS_CAP = 2;
 /** Shortcuts (the `home` group) show one compact row of at most three. */
@@ -278,7 +278,7 @@ export function SummaryHero({
 
   const peopleLine =
     showWhosOnHook || showUnassignedChip ? (
-      <PeopleRow>
+      <PeopleRow stacked={popSide}>
         {showWhosOnHook &&
           assigneeIds.map((id) => (
             <PersonChip
@@ -286,6 +286,7 @@ export function SummaryHero({
               avatar={(size) => <AvatarBubble userId={id} profiles={ctx.memberProfiles} size={size} />}
               label={id === ctx.currentUserId ? 'You' : memberLabel(id, ctx.memberProfiles)}
               count={countFor(id)}
+              avatarPx={popSide ? POP_SKY_BAND.avatarPx : undefined}
             />
           ))}
         {showUnassignedChip && <PersonChip unassigned label={`${unassigned} unassigned`} />}
@@ -349,6 +350,7 @@ export function SummaryHero({
         // Graphite's number head folds too (HOUP-760).
         enabled={(popSide || (numberHead && !wide && countEnabled)) && !lens && phoneWidth}
         graphite={numberHead && !popSide}
+        band={popSide}
         className={cn(
           aside && !bandCols && 'grid grid-cols-12 items-start gap-x-10 gap-y-4',
           bandCols && 'grid items-start gap-x-8 gap-y-4',
@@ -418,62 +420,78 @@ export function SummaryHero({
         </div>
         {popSide && (
           <>
-            {/* One strip as tall as the weather pill (Guy, Dec 10, HOUP-824): the count at the section size with
-                "to do today" beside it, the pill at its own size on the right. */}
-            <div className="relative z-10 flex items-center gap-3.5">
-              <div className="flex min-w-0 flex-1 items-center gap-1">
-                {countEnabled &&
-                  (progress.left === 0 ? (
-                    <PopShrinkPart part="num" className="pointer-events-none self-start">
-                      {lede}
-                    </PopShrinkPart>
-                  ) : (
-                    <>
-                      <PopShrinkPart part="num" fontPx={POP_STRIP_NUM_PX} className="pointer-events-none shrink-0">
-                        <HeroLede size="section" value={progress.left} label={<span className="sr-only">to do today</span>} />
-                      </PopShrinkPart>
-                      <PopShrinkPart part="label" className="pointer-events-none shrink-0">
-                        <span aria-hidden className="text-[22px] leading-6 text-foreground" style={{ fontFamily: 'var(--pop-font)' }}>
-                          to do
-                          <br />
-                          today
-                        </span>
-                      </PopShrinkPart>
-                    </>
-                  ))}
+            {/* Guy's pick B with fold F1 (Dec 11, HOUP-842): the weather and the tips in one sky band under the
+                date, the count with the people stacked beside it, then the meter (core POP_SKY_BAND). Phone twin: home/index.tsx. */}
+            {sky && (
+              <div className="relative z-10" style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
+                <PopSkyBand
+                  weather={sky}
+                  headline={headline}
+                  tips={popTips.map((tip) => ({ key: tip.key, tag: tip.tag, Icon: TIP_ICON[tip.glyph] }))}
+                  open={ribbonOpen}
+                  onToggle={toggleRibbon}
+                  canExpand={ribbon.length > 0}
+                  now={ctx.now}
+                  night={popNight}
+                />
               </div>
-              {/* The weather gives way before the count does: a two-digit count and "today" need about 156 px,
-                  which a 360 px phone only has once this column narrows (it keeps 172 when there is room, so tips and the address note stay on one or two lines). */}
-              <div className="flex w-[172px] min-w-[112px] shrink flex-col gap-2.5">
-                {sky && (
-                  <PopShrinkPart part="sky" className="self-end">
-                    <PopSkySticker
-                      weather={sky}
-                      headline={headline}
-                      open={ribbonOpen}
-                      onToggle={toggleRibbon}
-                      canExpand={ribbon.length > 0}
-                      now={ctx.now}
-                      night={popNight}
-                    />
-                  </PopShrinkPart>
-                )}
-                {skyNote && (
-                  <PopShrinkPart part="fade">
-                    <SkyNote side reason={skyNote} />
-                  </PopShrinkPart>
-                )}
-                {popTips.length > 0 && (
-                  <PopShrinkPart part="fade" className="flex flex-col gap-1.5">
-                    {popTips.map((tip) => (
-                      <PopTipLine key={tip.key} glyph={tip.glyph} Icon={TIP_ICON[tip.glyph]} text={tip.short} night={popNight} />
+            )}
+            {/* The Weather tile off but a tip on: the band holds the tips alone and fades with the date. */}
+            {!sky && popTips.length > 0 && (
+              <PopShrinkPart part="fade" className="relative z-10" style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
+                <PopSkyBand
+                  tips={popTips.map((tip) => ({ key: tip.key, tag: tip.tag, Icon: TIP_ICON[tip.glyph] }))}
+                  open={false}
+                  onToggle={toggleRibbon}
+                  canExpand={false}
+                  now={ctx.now}
+                  night={popNight}
+                />
+              </PopShrinkPart>
+            )}
+            {skyNote && (
+              <PopShrinkPart part="fade" className="relative z-10">
+                <SkyNote reason={skyNote} />
+              </PopShrinkPart>
+            )}
+            {(countEnabled || peopleLine) && (
+              <div className="relative z-10 flex items-end justify-between gap-3" style={{ marginTop: POP_SKY_BAND.countGap - 12 }}>
+                {/* The count's h1 already keeps 10 px after the number for its screen-reader label, so the row adds the rest of the mock's gap. */}
+                <div className="flex min-w-0 items-end" style={{ gap: POP_SKY_BAND.labelGap - 10 }}>
+                  {countEnabled &&
+                    (progress.left === 0 ? (
+                      <PopShrinkPart part="num" className="pointer-events-none self-start">
+                        {lede}
+                      </PopShrinkPart>
+                    ) : (
+                      <>
+                        <PopShrinkPart part="num" fontPx={POP_SKY_BAND.numPx} className="pointer-events-none shrink-0">
+                          <HeroLede size="section" valuePx={POP_SKY_BAND.numPx} value={progress.left} label={<span className="sr-only">to do today</span>} />
+                        </PopShrinkPart>
+                        <PopShrinkPart part="label" className="pointer-events-none shrink-0">
+                          <span
+                            aria-hidden
+                            className="block text-foreground"
+                            style={{ fontFamily: 'var(--pop-font)', fontSize: POP_SKY_BAND.labelPx, lineHeight: `${Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight)}px` }}
+                          >
+                            to do
+                            <br />
+                            today
+                          </span>
+                        </PopShrinkPart>
+                      </>
                     ))}
+                </div>
+                {/* HOUP-172: who is on the hook today, one person a line beside the count (it fades as the header folds). */}
+                {peopleLine && (
+                  <PopShrinkPart part="chips" className="shrink-0">
+                    {peopleLine}
                   </PopShrinkPart>
                 )}
               </div>
-            </div>
+            )}
             {countEnabled && progress.left > 0 && (
-              <PopShrinkPart part="meter" className="pointer-events-none relative z-10">
+              <PopShrinkPart part="meter" className="pointer-events-none relative z-10" style={{ marginTop: POP_SKY_BAND.meterGap - 12 }}>
                 <SegmentMeter done={progress.done} total={progress.total} />
               </PopShrinkPart>
             )}
@@ -500,9 +518,9 @@ export function SummaryHero({
           </div>
         )}
         {!wide && ribbonNode && <PopShrinkPart part="fade">{ribbonNode}</PopShrinkPart>}
-        {(peopleLine || streakEnabled) && (
+        {((peopleLine && !popSide) || streakEnabled) && (
           <PopShrinkPart part="chips" className="relative z-10 flex flex-col gap-2">
-            {peopleLine}
+            {!popSide && peopleLine}
             {streakEnabled && streakModule?.render?.(ctx)}
           </PopShrinkPart>
         )}

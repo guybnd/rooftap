@@ -47,6 +47,7 @@ import { MealWeek } from './meal-week';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useRows } from '@homeup/core';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function RecipesPage() {
   const { group, currentUserId, isOnline, loading: cacheLoading, memberProfiles, groupMembers } = useDataCache();
@@ -315,7 +316,7 @@ export default function RecipesPage() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && recipes.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || (!storeLoaded && recipes.length === 0)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const hasFilters = selectedCuisines.size > 0 || selectedMethods.size > 0 || canMakeOnly;

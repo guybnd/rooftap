@@ -8,14 +8,16 @@
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
 import Animated, { Easing, interpolate, makeMutable, runOnJS, runOnUI, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
-import { ARRIVE, GRAPHITE_PAGE, POP_ARRIVE, POP_HOP, POP_HOP_MS, POP_TABS, arriveDelayMs, springAt, springPhysics } from '@homeup/core';
-import { useThemeMaterial } from '../theme/theme-provider';
+import { ARRIVE, GRAPHITE_PAGE, SKELETON_SWAP, POP_ARRIVE, POP_HOP, POP_HOP_MS, POP_TABS, arriveDelayMs, springAt, springPhysics } from '@homeup/core';
+import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 
 interface ArriveState {
   until: number;
   count: { n: number };
   /** The turn each group of blocks took (the slices of one card share one), and when its first block mounted. */
   groups?: Map<string, { turn: number; at: number }>;
+  /** Content is replacing a loading shape: its first block lands at once, so no blank ground shows between them. */
+  swap?: boolean;
 }
 
 const ArriveContext = React.createContext<ArriveState | null>(null);
@@ -34,12 +36,59 @@ export interface ArriveCounter {
  * scope's: the page the app opens on has nothing to show until its data is
  * in, which can be seconds after the page itself.
  */
-export function ArriveScope({ counter, fromFirst, children }: { counter?: ArriveCounter; fromFirst?: boolean; children: React.ReactNode }) {
+export function ArriveScope({ counter, fromFirst, closed, children }: { counter?: ArriveCounter; fromFirst?: boolean; closed?: boolean; children: React.ReactNode }) {
   const [state] = React.useState<ArriveState>(() => ({
-    until: fromFirst ? 0 : Date.now() + ARRIVE.windowMs,
+    // `closed`: nothing arrives, until a loading shape opens it again (useArriveOnContent).
+    until: closed ? 1 : fromFirst ? 0 : Date.now() + ARRIVE.windowMs,
     count: counter ?? { n: 0 },
   }));
   return <ArriveContext.Provider value={state}>{children}</ArriveContext.Provider>;
+}
+
+/**
+ * For a loading shape (ui Skeleton, HOUP-719 pick "swap" A): when the page's
+ * real content replaces it, its blocks land the way a page arrives, even on a
+ * page that was already on screen or opened in the background. Pass `shown`:
+ * the cascade opens only once the shape is on screen (a quick load that never
+ * showed it just draws). When the shape goes, the next block that mounts opens
+ * the page's cascade, and under Pop the stickers land from above again. If no
+ * block comes (an empty page), the scope closes again, so a row added minutes
+ * later does not cascade. Nothing moves under still motion.
+ */
+export function useArriveOnContent(shown: boolean): void {
+  const state = React.useContext(ArriveContext);
+  const sweep = React.useContext(PopSweepContext);
+  const still = useStillMotion();
+  /** What the scope and the sweep held before the shape opened them, once it has. */
+  const armed = React.useRef<{ state: ArriveState | null; page: { at: number } | undefined; at: number } | null>(null);
+  React.useEffect(() => {
+    if (!shown || still || armed.current) return;
+    armed.current = { state, page: sweep?.shownAt, at: sweep?.shownAt?.at ?? 0 };
+    if (state) {
+      state.until = 0;
+      state.groups?.clear();
+      state.swap = true;
+    }
+    if (sweep?.shownAt) sweep.shownAt.at = 0;
+  }, [shown, still, state, sweep]);
+  React.useEffect(
+    () => () => {
+      // The shape went. Blocks of the content that replaced it took their turns in this same commit. If none did,
+      // the window opens now, so content a frame later (a list that mounts after it measures) still lands, and an
+      // empty page closes it soon after.
+      const was = armed.current;
+      if (!was) return;
+      if (was.state) was.state.swap = false;
+      if (was.state && was.state.until === 0) was.state.until = Date.now() + ARRIVE.windowMs;
+      const page = was.page;
+      if (page) {
+        setTimeout(() => {
+          if (!page.at) page.at = was.at || 1;
+        }, ARRIVE_LATE_MS);
+      }
+    },
+    []
+  );
 }
 
 /**
@@ -74,10 +123,18 @@ function useArriveSlot(group: string | undefined, off: boolean): number {
 
 function ArrivingView({ slot, style, ...props }: ViewProps & { slot: number }) {
   const pop = useThemeMaterial().pop;
+  const scope = React.useContext(ArriveContext);
+  // Read as the block renders: the shape it replaces is gone by the time effects run.
+  const [swap] = React.useState(() => scope?.swap === true);
   const progress = useSharedValue(0);
   // Pop: the sticker lands from above on a spring, and fades in on its own, shorter clock.
   const fade = useSharedValue(0);
   React.useEffect(() => {
+    if (swap) {
+      // Replacing a loading shape: the mock's own move (core SKELETON_SWAP), at once, opacity on the spring too.
+      progress.value = withDelay(slot * SKELETON_SWAP.stepMs, withSpring(1, SWAP_SPRING));
+      return;
+    }
     if (pop) {
       const wait = POP_ARRIVE.firstMs + slot * POP_ARRIVE.stepMs;
       fade.value = withDelay(wait, withTiming(1, { duration: POP_ARRIVE.fadeMs, easing: Easing.linear }));
@@ -85,9 +142,14 @@ function ArrivingView({ slot, style, ...props }: ViewProps & { slot: number }) {
       return;
     }
     progress.value = withDelay(arriveDelayMs(slot), withTiming(1, { duration: ARRIVE.durationMs, easing: SWIFT_OUT }));
-  }, [progress, fade, slot, pop]);
+  }, [progress, fade, slot, pop, swap]);
   const arrive = useAnimatedStyle(() =>
-    pop
+    swap
+      ? {
+          opacity: Math.min(1, progress.value),
+          transform: [{ translateY: (1 - progress.value) * SKELETON_SWAP.fromPx }, { scale: 1 }],
+        }
+      : pop
       ? {
           opacity: fade.value,
           transform: [{ translateY: (1 - progress.value) * POP_ARRIVE.fromPx }, { scale: POP_ARRIVE.fromScale + (1 - POP_ARRIVE.fromScale) * progress.value }],
@@ -100,6 +162,7 @@ function ArrivingView({ slot, style, ...props }: ViewProps & { slot: number }) {
   return <Animated.View style={[style, arrive]} {...props} />;
 }
 const POP_ARRIVE_SPRING = springPhysics(POP_ARRIVE.spring);
+const SWAP_SPRING = springPhysics(SKELETON_SWAP.spring);
 
 // ── Pop's page sweep (Guy's pick "tabs" A): a page's blocks are stickers that are swept off and land one by one ──
 

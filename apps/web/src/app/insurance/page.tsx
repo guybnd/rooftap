@@ -51,6 +51,7 @@ import { PolicyCardSheet } from './policy-card-sheet';
 import { GapsSheet } from './gaps-sheet';
 import { memberLabel } from '../setup/member-label';
 import { CoverMapCard, KpiStrip, OutgoingsCard, PolicyTable, SpendCard, TimelineCard } from './dashboard';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 type Editing = { policy: InsurancePolicy | null; kind?: InsuranceKind } | null;
 
@@ -103,7 +104,7 @@ function InsuranceScreen() {
     else setEditing({ policy: linkedPolicy });
   }, [linkedPolicy, ordered, openedLink]);
 
-  if (loading || (!api.loaded && api.rows.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (loading || (!api.loaded && api.rows.length === 0)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const { costLede: lede, card } = api;

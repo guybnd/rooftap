@@ -6,7 +6,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { OfflineHint } from '@/components/offline-hint';
 import type { CostDocument, DocType } from '@homeup/core';
 import { dialog } from '@homeup/core';
-import { getEnabledModules, isFeatureEnabled } from '@homeup/core';
+import { gateFileUrl, gateRemoveFile, gateUpload, getEnabledModules, isFeatureEnabled } from '@homeup/core';
 import { registerDocument, linkDocument, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
 import { FileText, Upload, Trash2, Loader2, ExternalLink } from 'lucide-react';
 
@@ -67,10 +67,18 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
       if (!user) throw new Error('Not signed in');
 
       const safeName = file.name.replace(/[^\w.\-]/g, '_');
-      const path = `${groupId}/${costItemId}/${crypto.randomUUID()}-${safeName}`;
+      let path = `${groupId}/${costItemId}/${crypto.randomUUID()}-${safeName}`;
 
-      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file);
-      if (upErr) throw upErr;
+      // Through the file gate when the server has it; it names the path.
+      const gated = file.type
+        ? await gateUpload('cost-document', { groupId, itemId: costItemId, filename: file.name, mimeType: file.type, sizeBytes: file.size, body: file })
+        : undefined;
+      if (gated && 'error' in gated) throw new Error(gated.error);
+      if (gated) path = gated.path;
+      else {
+        const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file);
+        if (upErr) throw upErr;
+      }
 
       const { error: insErr } = await supabase.from('cost_documents').insert({
         cost_item_id: costItemId,
@@ -116,21 +124,25 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
   };
 
   const handleView = async (doc: CostDocument) => {
-    const supabase = createClient();
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .createSignedUrl(doc.storage_path, SIGNED_URL_TTL_SECONDS);
-    if (error || !data) {
+    const gated = await gateFileUrl(BUCKET, doc.storage_path);
+    let url = gated ?? null;
+    if (gated === undefined) {
+      const { data } = await createClient().storage.from(BUCKET).createSignedUrl(doc.storage_path, SIGNED_URL_TTL_SECONDS);
+      url = data?.signedUrl ?? null;
+    }
+    if (!url) {
       setError('Could not open document.');
       return;
     }
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const handleDelete = async (doc: CostDocument) => {
     if (!(await dialog.confirm({ title: `Delete "${doc.filename}"?`, destructive: true }))) return;
     const supabase = createClient();
-    await supabase.storage.from(BUCKET).remove([doc.storage_path]);
+    if ((await gateRemoveFile(BUCKET, doc.storage_path)) === undefined) {
+      await supabase.storage.from(BUCKET).remove([doc.storage_path]);
+    }
     await supabase.from('cost_documents').delete().eq('id', doc.id);
     await load();
   };

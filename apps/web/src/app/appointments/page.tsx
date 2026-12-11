@@ -36,6 +36,7 @@ import { HeroLede } from "@/components/ui/hero-lede";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRows } from '@homeup/core';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 function DayGroup({
   appointments,
@@ -358,11 +359,7 @@ export default function AppointmentsPage() {
   };
 
   if (loading || (!storeLoaded && appointments.length === 0)) {
-    return (
-      <div className="flex-1 flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-muted-foreground"></div>
-      </div>
-    );
+    return <SkeletonPage />;
   }
 
   return (

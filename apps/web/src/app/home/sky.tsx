@@ -13,14 +13,15 @@
 // The rain area wears the sky section hue: the one place weather data shows a
 // colour, signed off with the day ribbon design.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ChevronDown, CloudOff, MapPin, type LucideIcon } from 'lucide-react';
 import type { RibbonHour } from '@homeup/core';
-import { POP_INK, SKY_RIBBON_OPEN_STORAGE_KEY, VAPOR, describeDayRibbon, isSkyDark, popSkyFill, popSkyName, popTipSky, smoothPath } from '@homeup/core';
+import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, SKY_RIBBON_OPEN_STORAGE_KEY, VAPOR, describeDayRibbon, isSkyDark, popSkyFill, popSkyName, smoothPath } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { stickerAttrs } from '@/components/ui/sticker';
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
+import { PopShrinkBandChrome, PopShrinkPart } from '@/components/ui/pop-shrink-header';
 import { iconAndLabelForCode, type WeatherData } from './use-weather';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 
@@ -145,87 +146,97 @@ const TEMP_BOTTOM = 20;
 const RAIN_MAX = CHART_H - 6;
 
 /**
- * Pop Home header (Guy's pick B, Dec 6: "Colors tho"): the weather beside the
- * Hero as a sticker in the colour of the sky (core popSkyName), with a hard
- * drop in a deeper shade of its own fill. Clicking it opens the hourly ribbon.
- * The phone twin is apps/mobile features/home/sky.tsx PopSkySticker.
+ * Pop Home header (Guy's pick B with fold F1, Dec 11, HOUP-842): the weather and the tips in one band in the
+ * colour of the sky, under the date. As the header folds, the weather travels to the bar's right end and becomes
+ * its bare temperature with the next hours' chart (PopSkyFold), the band closes around it and fades, and the
+ * condition and tips fade first. Clicking the band opens the hourly ribbon. Phone twin: apps/mobile
+ * features/home/sky.tsx PopSkyBand.
  */
-export function PopSkySticker({
+export function PopSkyBand({
   weather,
   headline,
+  tips,
   open,
   onToggle,
   canExpand,
   now,
   night,
 }: {
-  weather: WeatherData;
-  headline: string;
+  /** Left out when the Weather tile is off but a tip is on: the band then holds the tips alone and fades with the date. */
+  weather?: WeatherData;
+  headline?: string;
+  tips: { key: string; Icon: LucideIcon; tag: string }[];
   open: boolean;
   onToggle: () => void;
   canExpand: boolean;
   now: Date;
   night: boolean;
 }) {
-  const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
-  const temp = Math.round(weather.tempC);
+  const B = POP_SKY_BAND;
+  const sky = weather ? iconAndLabelForCode(weather.weatherCode) : null;
+  const temp = weather ? Math.round(weather.tempC) : 0;
   const ink = night ? VAPOR.ink : POP_INK;
-  const { fill, shadow } = popSkyFill(popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)), night);
-  const face = { border: `2.5px solid ${ink}`, background: fill, color: ink };
-  const body = (
-    <>
-      <span className="flex items-center gap-1.5">
-        <Icon className="size-5" aria-hidden />
-        <span className="text-[28px] leading-8 tabular-nums" style={{ fontFamily: 'var(--pop-font)' }}>
-          {temp}°
-        </span>
-      </span>
-      <span className="line-clamp-2 text-[13px] font-semibold leading-tight">{headline}</span>
-    </>
-  );
-  const className = 'flex flex-col items-start gap-0.5 rounded-2xl px-3 py-2 text-left';
-  const a11y = `${temp} degrees, ${label}. ${headline}`;
-  // Folded into the bar (HOUP-750), it fades to its bare temperature with the next hours' chart beside it.
-  const sticker = canExpand ? (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      aria-controls="home-day-ribbon"
-      aria-label={`${a11y}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
-      // A sticker (components/ui/sticker.tsx): its drop in the sky's colour, and a press sinks it onto that.
-      {...stickerAttrs({ dropColor: shadow }, className, face)}
-    >
-      {body}
-    </button>
-  ) : (
-    <div className={className} style={face} role="img" aria-label={a11y}>
-      {body}
-    </div>
-  );
+  const { fill, shadow } = popSkyFill(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', night);
+  const face: CSSProperties = { border: `2.5px solid ${ink}`, background: fill, borderRadius: B.radius };
+  const words = [weather && sky ? `${temp} degrees, ${sky.label}. ${headline ?? ''}` : '', tips.map((t) => t.tag).join(', ')].filter(Boolean).join('. ');
+  const Icon = sky?.Icon;
   return (
-    <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={ink}>
-      {sticker}
-    </PopSkyFold>
+    <div className="relative" style={{ padding: `${B.pad.y}px ${B.pad.x}px`, color: ink }}>
+      <PopShrinkBandChrome>
+        {canExpand && weather ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-controls="home-day-ribbon"
+            aria-label={`${words}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
+            // A sticker (components/ui/sticker.tsx): its drop in the sky's colour, and a press sinks it onto that.
+            {...stickerAttrs({ dropColor: shadow }, 'absolute inset-0 block w-full', face)}
+          />
+        ) : (
+          <div className="absolute inset-0" style={face} role="img" aria-label={words} />
+        )}
+      </PopShrinkBandChrome>
+      {/* Clicks go through to the band's button under it, and its label reads all of this. */}
+      <div aria-hidden className="pointer-events-none relative flex flex-wrap items-center" style={{ columnGap: B.gap, rowGap: 6 }}>
+        {weather && Icon && (
+          <PopShrinkPart part="bandSky" className="pointer-events-none">
+            {/* Folded, the bare temperature sits on the bar's ground, not on the band: at night it takes the ground's text colour. */}
+            <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={night ? VAPOR.text : ink} endScale={POP_HEADER_BAND.skyScale}>
+              <span className="flex items-center" style={{ gap: B.tempGap }}>
+                <Icon aria-hidden style={{ width: B.iconPx, height: B.iconPx }} />
+                <span className="tabular-nums" style={{ fontFamily: 'var(--pop-font)', fontSize: B.tempPx, lineHeight: `${B.tempPx}px` }}>
+                  {temp}°
+                </span>
+              </span>
+            </PopSkyFold>
+          </PopShrinkPart>
+        )}
+        <PopShrinkPart part="bandText" className="pointer-events-none flex min-w-0 flex-wrap items-center" style={{ columnGap: B.gap, rowGap: 6 }}>
+          {weather && headline && (
+            <span className="truncate font-semibold" style={{ fontSize: B.conditionPx }}>
+              {headline}
+            </span>
+          )}
+          {weather && tips.length > 0 && <span className="self-stretch" style={{ width: B.divider.width, background: ink, opacity: B.divider.opacity }} />}
+          {tips.map((tip) => (
+            <span key={tip.key} className="flex min-w-0 items-center font-semibold" style={{ gap: B.tipGap, fontSize: B.tipPx }}>
+              <span
+                className="flex shrink-0 items-center justify-center bg-white"
+                style={{ width: B.tile.px, height: B.tile.px, border: `${B.tile.border}px solid ${ink}`, borderRadius: B.tile.radius }}
+              >
+                <tip.Icon aria-hidden style={{ width: B.tile.iconPx, height: B.tile.iconPx }} />
+              </span>
+              <span className="truncate">{tip.tag}</span>
+            </span>
+          ))}
+        </PopShrinkPart>
+      </div>
+    </div>
   );
 }
 
-/** Pop Home header: one tip as a small tile in its own colour (core popTipSky) and a few words. */
-export function PopTipLine({ glyph, Icon, text, night }: { glyph: string; Icon: LucideIcon; text: string; night: boolean }) {
-  const ink = night ? VAPOR.ink : POP_INK;
-  const { fill } = popSkyFill(popTipSky(glyph), night);
-  return (
-    <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-      <span
-        className="flex size-7 shrink-0 items-center justify-center rounded-[9px]"
-        style={{ border: `2px solid ${ink}`, background: fill, color: ink }}
-      >
-        <Icon className="size-[15px]" aria-hidden />
-      </span>
-      <span className="line-clamp-2 min-w-0">{text}</span>
-    </p>
-  );
-}
+
 
 
 export function DayRibbon({ hours, scroll = false }: { hours: RibbonHour[]; scroll?: boolean }) {

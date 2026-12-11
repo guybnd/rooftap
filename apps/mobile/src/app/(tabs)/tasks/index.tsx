@@ -30,7 +30,7 @@
 // non-issue once the target is addressed by flattened-data index instead of a
 // live-measured ref.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -65,7 +65,7 @@ import {
   cn,
   closeOpenPeelLine,
   toast,
-  type SegmentOption, haptics, GroupLabel, PopOnBlock, PopRowFrameContext, useThemeMaterial as useTaskMaterial, type PopRowFrame } from '@homeup/ui';
+  type SegmentOption, haptics, GroupLabel, PopOnBlock, PopRowFrameContext, useThemeMaterial as useTaskMaterial, type PopRowFrame, SkeletonPage } from '@homeup/ui';
 import {
   type TaskSnooze,
   applyTaskCompletion,
@@ -916,9 +916,7 @@ export default function TasksSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && tasks.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

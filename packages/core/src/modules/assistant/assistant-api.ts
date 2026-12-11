@@ -441,7 +441,8 @@ export function createAssistantApi(call: AssistantCall, stream?: AssistantStream
       return res;
     },
     /** A one-time upload slot for a chat photo, under this person's household. */
-    photoSlot: (mimeType: string) => call<AssistantPhotoSlot>('/api/assistant/photos', { method: 'POST', body: { mimeType } }),
+    photoSlot: (mimeType: string, sizeBytes?: number) =>
+      call<AssistantPhotoSlot>('/api/assistant/photos', { method: 'POST', body: sizeBytes ? { mimeType, sizeBytes } : { mimeType } }),
     /**
      * `picks` makes only the kept rows (decision "pick"). A server older than
      * picking answers 400 to it and changes nothing, so a partial pick never

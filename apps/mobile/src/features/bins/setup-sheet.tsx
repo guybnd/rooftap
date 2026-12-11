@@ -19,7 +19,7 @@ import {
   SegmentedControl,
   Switch,
   Text,
-  TimeScrollField,
+  TimePicker,
   cn,
 } from '@homeup/ui';
 import {
@@ -258,10 +258,10 @@ export function BinSetupSheet({
 
       <FormSection title="Reminders">
         <FieldRow label="Show on Home from" hint="On the night before a collection.">
-          <TimeScrollField value={remindAt} onChange={(v) => setup.setRemindAt(v.slice(0, 5))} />
+          <TimePicker value={remindAt} onChange={(v) => setup.setRemindAt(v.slice(0, 5))} />
         </FieldRow>
         <FieldRow label="Notification if they're not out" action={<Switch checked={pushOn} onChange={setup.setPushOn} label="Notification if they're not out" />}>
-          {pushOn ? <TimeScrollField value={pushAt} onChange={(v) => setup.setPushAt(v.slice(0, 5))} /> : null}
+          {pushOn ? <TimePicker value={pushAt} onChange={(v) => setup.setPushAt(v.slice(0, 5))} /> : null}
         </FieldRow>
       </FormSection>
 

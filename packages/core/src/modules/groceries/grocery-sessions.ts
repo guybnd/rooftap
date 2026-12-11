@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { learnItemPrice } from './item-library';
 import type { GrocerySession, GroceryItem } from '../../types';
 import type { DocumentUploadInput } from '../documents/documents';
+import { gateUpload } from '../../data/file-gate-client';
 import { isFeatureEnabled } from '../../module-features';
 import { getEnabledModules } from '../../modules-store';
 
@@ -253,11 +254,20 @@ export async function uploadReceipt(
   supabase: SupabaseClient,
   groupId: string,
   sessionDate: string,
-  input: DocumentUploadInput
+  input: DocumentUploadInput,
+  /** The grocery trip the receipt is for; without it the receipt goes straight to Supabase Storage. */
+  sessionId?: string
 ): Promise<{ path: string; name: string } | null> {
   const ext = input.filename.includes('.') ? input.filename.split('.').pop() : 'jpg';
   const path = `${groupId}/grocery-receipts/${sessionDate}-${Date.now()}.${ext}`;
-  // Receipts stay in Supabase Storage; callers always pass an in-memory body.
+  // Through the file gate when the server has it and the trip is known; it names the path.
+  if (sessionId && input.mimeType) {
+    const gated = await gateUpload('grocery-receipt', { groupId, itemId: sessionId, filename: input.filename, mimeType: input.mimeType, sizeBytes: input.sizeBytes, body: input.body, uri: input.uri })
+      .catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+    if (gated && 'error' in gated) { console.error('receipt upload failed:', gated.error); return null; }
+    if (gated) return { path: gated.path, name: input.filename };
+  }
+  // Callers always pass an in-memory body.
   if (!input.body) return null;
   const { error } = await supabase.storage
     .from(BUCKET)

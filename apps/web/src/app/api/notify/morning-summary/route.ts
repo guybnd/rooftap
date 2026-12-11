@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { AiBlockedError, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { runStructuredParse } from "@/lib/ai/providers";
-import { billingMode, householdTier } from "@/lib/billing";
+import { billingMode, householdTier } from "@/lib/limits";
 import { householdKeys } from "@/lib/ai/household-keys";
 import { requireModules } from "@/lib/server-modules";
 import { createAdminClient } from "@/lib/supabase/admin";

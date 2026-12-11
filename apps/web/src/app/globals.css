@@ -3314,3 +3314,17 @@ html:not([data-layout="classic"]) .desk-classic {
     --focus-flash: 16%;
   }
 }
+
+/* The loading shape's breath (HOUP-719 pick "skel" A; core SKELETON: 1 to
+   0.45, ease-in-out, there and back; the duration is set inline). */
+.skeleton-breath > * {
+  animation: skeleton-breath 1200ms ease-in-out infinite alternate;
+  animation-duration: inherit;
+}
+@keyframes skeleton-breath {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-breath > * { animation: none; }
+}

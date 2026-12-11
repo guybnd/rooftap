@@ -40,6 +40,8 @@ export interface HeroLedeProps extends ViewProps {
    * ignore it.
    */
   ticked?: boolean;
+  /** The number's size in px when a layout asks for its own (the Pop sky band header's count, core POP_SKY_BAND.numPx). */
+  valuePx?: number;
 }
 
 const TONE_CLASS: Record<NonNullable<HeroLedeProps['tone']>, string> = {
@@ -49,7 +51,9 @@ const TONE_CLASS: Record<NonNullable<HeroLedeProps['tone']>, string> = {
   danger: 'text-destructive',
 };
 
-export function HeroLede({ value, label, caption, size = 'section', meter, tone = 'neutral', layout = 'stacked', trailing, ticked, className, ...props }: HeroLedeProps) {
+export function HeroLede({ value, label, caption, size = 'section', meter, tone = 'neutral', layout = 'stacked', trailing, ticked, valuePx, className, ...props }: HeroLedeProps) {
+  // The section step's line height to size ratio (62 / 64), kept at a size of the layout's own.
+  const valueStyle = valuePx ? { fontSize: valuePx, lineHeight: Math.round((valuePx * 62) / 64) } : undefined;
   const head = useThemeMaterial().kit.head;
   if (layout === 'inline') {
     return (
@@ -81,7 +85,7 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
     <ArriveView className={cn('gap-2', className)} {...props}>
       <View className="flex-row flex-wrap items-end gap-x-2.5">
         <TickedValue ticked={ticked}>
-          <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
+          <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} style={valueStyle} />
         </TickedValue>
         {label != null && (
           <Text className={cn('text-title text-muted-foreground', size === 'home' ? 'pb-3' : 'pb-2')}>{label}</Text>

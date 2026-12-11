@@ -559,6 +559,45 @@ const VAPOR_SKY: Record<PopSkyName, string> = {
   drying: VAPOR.mint,
 };
 
+/**
+ * The sky band on the Pop Home header (Guy's pick B, Dec 11, HOUP-842): the weather and the tips in one band
+ * in the colour of the sky, under the date, with the count and the people under it. Numbers from the pick
+ * page's mock (design/home-header-tight/src/mocks.mjs, option B). Px on a 412 px phone.
+ */
+export const POP_SKY_BAND = {
+  /** Corner radius. The outline and the hard drop (in a deeper shade of the fill, popSkyFill) are the sticker's own. */
+  radius: 16,
+  pad: { x: 12, y: 9 },
+  /** Gap between the band's items. */
+  gap: 12,
+  iconPx: 22,
+  tempPx: 24,
+  /** Gap between the icon and the temperature. */
+  tempGap: 6,
+  /** The condition word(s). */
+  conditionPx: 14.5,
+  /** A thin ink rule between the weather and the tips. */
+  divider: { width: 2, opacity: 0.25 },
+  /** Each tip: a small white tile with its icon, and a short label. */
+  tile: { px: 24, border: 2.2, radius: 7, iconPx: 15 },
+  tipPx: 14,
+  tipGap: 6,
+  /** Space under the date row, and under the band to the count row; the meter sits `meterGap` under the count row. */
+  topGap: 10,
+  countGap: 14,
+  meterGap: 12,
+  /** The count beside "to do today", and the label's size and line height. */
+  numPx: 72,
+  labelPx: 24,
+  labelLineHeight: 1.02,
+  /** Gap between the count and the label. */
+  labelGap: 14,
+  /** The people stacked at the count row's right end: avatar size and the gap between them. */
+  avatarPx: 22,
+  peoplePx: 15,
+  peopleGap: 8,
+} as const;
+
 /** Which sky colour a weather code wears; after sunset a clear or cloudy sky is night. */
 export function popSkyName(weatherCode: number, afterSunset = false): PopSkyName {
   const { condition } = conditionForWeatherCode(weatherCode);

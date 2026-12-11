@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { apartmentPhotoPath, apartmentPhotoUrls, uploadApartmentPhoto } from './photos';
+// Through data/, which any module may import (the gate's server is shared).
+import { configureDocumentStorage } from '../../data/file-gate-client';
 
 function fakeSupabase(uploadError: unknown = null) {
   const upload = vi.fn(() => Promise.resolve({ error: uploadError }));
@@ -24,6 +26,11 @@ describe('apartmentPhotoPath', () => {
     expect(apartmentPhotoPath('https://s.example/storage/v1/object/sign/apartment-photos/pdf-extracts/2.jpg?token=abc')).toBe('pdf-extracts/2.jpg');
     expect(apartmentPhotoPath('https://s.example/storage/v1/object/public/documents/x.pdf')).toBeNull();
     expect(apartmentPhotoPath('https://listing.example/img/x.jpg')).toBeNull();
+  });
+
+  it('maps the file store\'s links for listing PDF pictures back to paths', () => {
+    expect(apartmentPhotoPath('https://acct.r2.cloudflarestorage.com/rooftap/apartment-photos/pdf-extracts/g/3.jpg?X-Amz-Signature=s')).toBe('pdf-extracts/g/3.jpg');
+    expect(apartmentPhotoPath('https://bucket.s3.amazonaws.com/apartment-photos/u/a/x.jpg?X-Amz-Signature=s')).toBeNull();
   });
 });
 
@@ -80,5 +87,20 @@ describe('uploadApartmentPhoto', () => {
     const { client, insert } = fakeSupabase({ message: 'quota' });
     expect(await uploadApartmentPhoto(client, opts)).toBe(false);
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('goes through the file gate when the server has it, and reports a failed upload as false', async () => {
+    const putFile = vi.fn(async () => 200);
+    configureDocumentStorage({ postJson: async () => ({ path: 'g/a/n-x.jpg', url: 'https://put' }), putFile });
+    try {
+      const { client, upload, insert } = fakeSupabase();
+      expect(await uploadApartmentPhoto(client, { ...opts, groupId: 'g', contentType: 'image/jpg' })).toBe(true);
+      expect(upload).not.toHaveBeenCalled();
+      expect(insert).toHaveBeenCalledWith({ apartment_id: 'a', storage_path: 'g/a/n-x.jpg', room: null, is_main: true });
+      putFile.mockResolvedValueOnce(500);
+      expect(await uploadApartmentPhoto(client, { ...opts, groupId: 'g' })).toBe(false);
+    } finally {
+      configureDocumentStorage(null);
+    }
   });
 });

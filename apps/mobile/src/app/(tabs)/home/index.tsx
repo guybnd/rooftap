@@ -182,7 +182,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { useWeather } from '@/features/home/use-weather';
-import { DayRibbon, PopSkySticker, PopTipLine, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
+import { DayRibbon, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
 import { iconAndLabelForCode } from '@/features/home/weather-icons';
 import { EventCardFooter } from '@/features/home/event-card-footer';
 import { moduleRowTrailing } from '@/components/module-row-parts';
@@ -192,7 +192,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { addDaysISO, POP_STRIP_NUM_PX, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, POP_SKY_BAND, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedGroupTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -1331,6 +1331,7 @@ function HomeSectionBody() {
           belowStatusPx={16}
           // Graphite's number head folds too (HOUP-760), onto the Graphite mock's bar.
           enabled={(popSide || (numberHead && countEnabled)) && !shownLens}
+          band={popSide}
           onBarPress={() => pageRef.current?.scrollTo({ y: 0, animated: true })}
           pageTopRef={pageTop}
         >
@@ -1425,66 +1426,78 @@ function HomeSectionBody() {
               is not left blank. The meter runs under both. */}
           {popSide && (
             <>
-              {/* One strip as tall as the weather pill (Guy, Dec 10, HOUP-824): the count at the section size with
-                  "to do today" beside it, the pill at its own size on the right. Web twin: summary-hero.tsx. */}
-              <View className="flex-row items-center gap-3.5" pointerEvents="box-none">
-                <View className="min-w-0 flex-1 flex-row items-center gap-3.5" pointerEvents="box-none">
-                  {/* All clear keeps the number and takes three marker ticks
-                      across it, because the stamp already says the words. */}
-                  {countEnabled && (
-                    <>
-                      <PopShrinkPart part="num" fontPx={POP_STRIP_NUM_PX} pointerEvents="none">
-                        <PendingProgress progress={progress} openIds={openTodayIds}>
-                          {(shown) => <HeroLede size="section" value={shown.left} ticked={shown.left === 0} />}
-                        </PendingProgress>
-                      </PopShrinkPart>
-                      <PopShrinkPart part="label" pointerEvents="none">
-                        <ArriveView>
-                          <Text className="text-foreground" style={[POP_FACE, { fontSize: 22, lineHeight: 24 }]}>
-                            {'to do\ntoday'}
-                          </Text>
-                        </ArriveView>
-                      </PopShrinkPart>
-                    </>
+              {/* Guy's pick B with fold F1 (Dec 11, HOUP-842): the weather and the tips in one sky band under the
+                  date, the count with the people stacked beside it, then the meter (core POP_SKY_BAND). Web twin: summary-hero.tsx. */}
+              {sky && (
+                <ArriveView style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
+                  <PopSkyBand
+                    weather={sky}
+                    headline={skyLine}
+                    tips={tips}
+                    open={ribbonOpen}
+                    onToggle={toggleRibbon}
+                    canExpand={ribbon.length > 0}
+                    now={now}
+                  />
+                </ArriveView>
+              )}
+              {/* The Weather tile off but a tip on: the band holds the tips alone and fades with the date. */}
+              {!sky && tips.length > 0 && (
+                <PopShrinkPart part="fade" style={{ marginTop: POP_SKY_BAND.topGap - 12 }}>
+                  <PopSkyBand tips={tips} open={false} onToggle={toggleRibbon} canExpand={false} now={now} />
+                </PopShrinkPart>
+              )}
+              {skyNote && (
+                <PopShrinkPart part="fade">
+                  <SkyNote reason={skyNote} onSetLocation={() => router.push('/settings/house')} />
+                </PopShrinkPart>
+              )}
+              {(countEnabled || showWhosOnHook || showUnassignedChip) && (
+                <View className="flex-row items-end justify-between gap-3" style={{ marginTop: POP_SKY_BAND.countGap - 12 }} pointerEvents="box-none">
+                  <View className="min-w-0 shrink flex-row items-end" style={{ gap: POP_SKY_BAND.labelGap }} pointerEvents="box-none">
+                    {/* All clear keeps the number and takes three marker ticks
+                        across it, because the stamp already says the words. */}
+                    {countEnabled && (
+                      <>
+                        <PopShrinkPart part="num" fontPx={POP_SKY_BAND.numPx} pointerEvents="none">
+                          <PendingProgress progress={progress} openIds={openTodayIds}>
+                            {(shown) => <HeroLede size="section" valuePx={POP_SKY_BAND.numPx} value={shown.left} ticked={shown.left === 0} />}
+                          </PendingProgress>
+                        </PopShrinkPart>
+                        <PopShrinkPart part="label" pointerEvents="none">
+                          <ArriveView>
+                            <Text className="text-foreground" style={[POP_FACE, { fontSize: POP_SKY_BAND.labelPx, lineHeight: Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight) }]}>
+                              {'to do\ntoday'}
+                            </Text>
+                          </ArriveView>
+                        </PopShrinkPart>
+                      </>
+                    )}
+                  </View>
+                  {/* HOUP-172: who is on the hook today, one person a line beside the count (it fades as the header folds). */}
+                  {(showWhosOnHook || showUnassignedChip) && (
+                    <PopShrinkPart part="chips" className="shrink-0">
+                      <PeopleRow stacked>
+                        {showWhosOnHook &&
+                          assigneeIds.map((id) => (
+                            <PersonChip
+                              key={id}
+                              avatar={(size) => <PersonAvatar userId={id} profiles={memberProfiles} size={size} />}
+                              label={id === currentUserId ? 'You' : memberLabel(id, memberProfiles)}
+                              count={countFor(id)}
+                              avatarPx={POP_SKY_BAND.avatarPx}
+                            />
+                          ))}
+                        {showUnassignedChip && <PersonChip unassigned label={`${unassigned} unassigned`} />}
+                      </PeopleRow>
+                    </PopShrinkPart>
                   )}
                 </View>
-                {/* The weather gives way before the count does: a two-digit count and "today" need about 156 pt,
-                    which a 360 dp phone only has once this column narrows (it keeps 172 when there is room, so tips and the address note stay on one or two lines). */}
-                <View className="w-[172px] min-w-[112px] shrink gap-2.5" pointerEvents="box-none">
-                  {sky && (
-                    <PopShrinkPart part="sky" className="self-end">
-                      <ArriveView>
-                        <PopSkySticker
-                          weather={sky}
-                          headline={skyLine}
-                          open={ribbonOpen}
-                          onToggle={toggleRibbon}
-                          canExpand={ribbon.length > 0}
-                          now={now}
-                        />
-                      </ArriveView>
-                    </PopShrinkPart>
-                  )}
-                  {skyNote && (
-                    <PopShrinkPart part="fade">
-                      <SkyNote side reason={skyNote} onSetLocation={() => router.push('/settings/house')} />
-                    </PopShrinkPart>
-                  )}
-                  {tips.length > 0 && (
-                    <PopShrinkPart part="fade">
-                      <ArriveView className="gap-1.5">
-                        {tips.map((tip) => (
-                          <PopTipLine key={tip.key} glyph={tip.glyph} Icon={tip.Icon} text={tip.short} />
-                        ))}
-                      </ArriveView>
-                    </PopShrinkPart>
-                  )}
-                </View>
-              </View>
+              )}
               {/* Pop keeps the meter at full once the day is done, as the mock does: taken away at 0,
                   everything under it jumped up a line just before All clear. It moves with the count. */}
               {countEnabled && (progress.left > 0 || (material.pop && progress.total > 0)) && (
-                <PopShrinkPart part="meter" pointerEvents="none">
+                <PopShrinkPart part="meter" pointerEvents="none" style={{ marginTop: POP_SKY_BAND.meterGap - 12 }}>
                   <ArriveView>
                     <PendingProgress progress={progress} openIds={openTodayIds}>
                       {(shown) => <SegmentMeter done={shown.done} total={shown.total} />}
@@ -1539,7 +1552,7 @@ function HomeSectionBody() {
             </PopShrinkPart>
           )}
           {/* HOUP-172 (item 3): people line — who's on the hook today, current user first, plus an amber unassigned nudge. */}
-          {(showWhosOnHook || showUnassignedChip) && (
+          {!popSide && (showWhosOnHook || showUnassignedChip) && (
             <PopShrinkPart part="chips">
             <PeopleRow>
               {showWhosOnHook &&

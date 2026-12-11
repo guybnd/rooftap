@@ -18,13 +18,13 @@
 // list — both are bounded to "one day's worth of items," so virtualization
 // has nothing to save.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { useLocalSearchParams } from 'expo-router';
 import { Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, LayoutList, ListPlus, Plus } from 'lucide-react-native';
-import { Text, ActionMenu, ArriveView, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, toast, GroupLabel } from '@homeup/ui';
+import { Text, ActionMenu, ArriveView, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, toast, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   calendarRangeOf,
   useCalendarEntries,
@@ -431,9 +431,7 @@ export default function CalendarSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && appointments.length === 0 && groupEvents.length === 0 && tasks.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
 

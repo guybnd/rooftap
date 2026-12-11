@@ -94,6 +94,7 @@ import { calendarApi } from "@/lib/calendar-client";
 import { useRows } from '@homeup/core';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 import { FocusFlash } from '@/components/focus-flash';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 // Full 24h grid — was 7am-9pm, which silently dropped events starting outside
 // that window from the Day/Week grid entirely (FLUX-1562).
@@ -1109,11 +1110,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
   };
 
   if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
+    return <SkeletonPage />;
   }
 
   const weekAllDay = days.map((day) => getAllDayChips(day));

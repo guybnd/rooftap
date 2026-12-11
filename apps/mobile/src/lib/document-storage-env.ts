@@ -27,7 +27,11 @@ const nativeDocumentStorage: DocumentStorageEnvironment = {
       },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+    if (!res.ok) {
+      // The status and the server's words, for the file gate's refusals (core file-gate-client.ts).
+      const reply: unknown = await res.json().catch(() => undefined);
+      throw Object.assign(new Error(`${path} failed: ${res.status}`), { status: res.status, reply });
+    }
     return res.json();
   },
   async putFile(url, headers, source) {

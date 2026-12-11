@@ -5,6 +5,7 @@
 // theme one grey, Sorbet its own set) with no second
 // copy of the values to keep in step, and no flash before hydration.
 import { switchCss } from "./switch-css";
+import { pickerCss } from "./picker-css";
 import {
   GLOW_AURA,
   HUE_SET_IDS,
@@ -116,5 +117,7 @@ export function sectionHueCss(): string {
   rules.push(kitCss());
   // The Switch under each kit (HOUP-695).
   rules.push(switchCss());
+  // The time and date pickers under each kit (HOUP-726).
+  rules.push(pickerCss());
   return rules.join("");
 }

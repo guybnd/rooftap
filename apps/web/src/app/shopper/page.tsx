@@ -54,6 +54,7 @@ import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { compareStrings } from '@homeup/core';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 const TABS: { value: ShopperWantStatus; label: string }[] = [
   { value: 'watching', label: 'Watching' },
@@ -142,7 +143,7 @@ export default function ShopperPage() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && wants.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || (!storeLoaded && wants.length === 0)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const caption = [

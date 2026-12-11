@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiAccess, aiBlockedMessage, aiUsageMonth, decideAiKey, type AiErrorCode, type AiKeyProvider } from "@homeup/core";
 import { loadAiServerSettings, resolveParsingProvider, resolveReadsModel, type ParsingType } from "@/lib/admin-config";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { billingMode, householdTier } from "@/lib/billing";
+import { billingMode, householdTier } from "@/lib/limits";
 import { householdKeys } from "./household-keys";
 import { serverProviderKey, type AiCallKey } from "./providers";
 

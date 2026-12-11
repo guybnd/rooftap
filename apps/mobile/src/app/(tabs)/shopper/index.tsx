@@ -4,7 +4,7 @@
 // the server's sources into the synced offer and snapshot stores.
 // Web twin: apps/web/src/app/shopper/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { use$ } from '@legendapp/state/react';
@@ -26,7 +26,7 @@ import {
   flattenGroups,
   toast,
   useListCards,
-  type SectionRow, GroupLabel } from '@homeup/ui';
+  type SectionRow, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   shopperWants$,
   shopperPriceSnapshots$,
@@ -179,9 +179,7 @@ export default function ShopperScreen() {
 
   if (cacheLoading || (!storeLoaded && wants.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
   if (!group) return <NoGroupScreen />;

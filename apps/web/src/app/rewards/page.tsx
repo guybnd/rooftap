@@ -55,6 +55,7 @@ import { FirstSteps } from '@/components/first-steps';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { createClient } from '@/lib/supabase/client';
 import { BestCardPanel, RewardsKpiStrip, WalletItem } from './wallet-desk';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -93,7 +94,7 @@ export default function RewardsPage() {
   const faceMenuRef = useRef<RowMenu | null>(null);
   const faceMenu = useRowContextMenu(() => faceMenuRef.current);
 
-  if (cacheLoading || (!rewards.loaded && cards.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || (!rewards.loaded && cards.length === 0)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const holder = cardHolderLabel;

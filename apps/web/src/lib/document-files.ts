@@ -1,3 +1,4 @@
+import { householdEntitlements } from "@/lib/limits";
 import {
   DOCUMENTS_BUCKET,
   SUPABASE_DOCUMENT_MAX_BYTES,
@@ -6,7 +7,6 @@ import {
   documentFileLimit,
   documentStorageLimit,
   type DocumentSource,
-  type GroupEntitlements,
 } from "@homeup/core";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { pathInGroup } from "@/lib/files/paths";
@@ -27,14 +27,10 @@ type Admin = ReturnType<typeof createAdminClient>;
  * both come from its plan (packages/core/src/entitlements.ts).
  */
 export async function documentUploadRefusal(admin: Admin, groupId: string, sizeBytes: number): Promise<string | null> {
-  const { data: entitlements } = await admin
-    .from("group_entitlements")
-    .select("plan, plan_expires_at, billing_exempt")
-    .eq("group_id", groupId)
-    .maybeSingle();
-  const limit = documentFileLimit(entitlements as GroupEntitlements | null);
+  const entitlements = await householdEntitlements(admin, groupId);
+  const limit = documentFileLimit(entitlements);
   if (sizeBytes > limit.bytes) return `File is too large (max ${limit.label}).`;
-  const total = documentStorageLimit(entitlements as GroupEntitlements | null);
+  const total = documentStorageLimit(entitlements);
   if (total) {
     const { data: used, error } = await admin.rpc("group_document_bytes", { target_group_id: groupId });
     if (error) throw new Error(`group_document_bytes: ${error.message}`);

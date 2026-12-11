@@ -35,6 +35,7 @@ import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { useRows } from '@homeup/core';
 import { FocusFlash } from '@/components/focus-flash';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 // Costs (Guy's redesign, Oct 22): the page is CostsOverview, one month at a
 // time from core costMonth. This file keeps the data around it: the cost
@@ -192,7 +193,7 @@ export default function CostsPage() {
     addLine(setupCostLine(setupTotalCents));
   };
 
-  if (cacheLoading || (!storeLoaded && items.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || (!storeLoaded && items.length === 0)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const nameOf = (uid: string) => memberLabel(uid, memberProfiles);

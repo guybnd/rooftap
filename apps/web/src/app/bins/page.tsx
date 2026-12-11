@@ -39,6 +39,7 @@ import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { BinSetupSheet } from './setup-sheet';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -52,7 +53,7 @@ export default function BinsPage() {
   const screen = useBinsScreen(bins, currentUserId, (id) => memberLabel(id, memberProfiles));
   const { today, upcoming, stripDays, comingChanges, streamName, who, lede } = screen;
 
-  if (cacheLoading || (!bins.loaded && streams.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || (!bins.loaded && streams.length === 0)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
 

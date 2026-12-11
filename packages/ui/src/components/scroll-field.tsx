@@ -150,7 +150,7 @@ export interface ScrollFieldRowProps extends ViewProps {
   children: React.ReactNode;
 }
 
-/** Layout wrapper shared by DateScrollField/TimeScrollField/AppointmentModal's inline spinner row. */
+/** Layout wrapper shared by DateScrollField/AppointmentModal's inline spinner row. */
 export function ScrollFieldRow({ className, children, ...props }: ScrollFieldRowProps) {
   return (
     <View className={cn('flex-row items-start justify-center gap-1.5 py-1', className)} {...props}>

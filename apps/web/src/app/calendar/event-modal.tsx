@@ -25,7 +25,7 @@ import { LinkedDocuments } from '@/components/documents/linked-documents';
 import { todayISO } from '@/app/tasks/moving-tasks';
 import { DateScrollField } from '@/components/date-scroll-field';
 import { DragNumberField } from '@/components/ui/drag-number-field';
-import { TimeScrollField } from '@/components/time-scroll-field';
+import { TimePicker } from '@/components/time-picker';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
@@ -502,7 +502,7 @@ export function EventModal({
               onChange={(v) => setFormData((f) => withEventStart(f, v, f.start_time || '09:00'))}
             />
             {!formData.is_all_day && (
-              <TimeScrollField
+              <TimePicker
                 value={formData.start_time}
                 onChange={(v) => setFormData((f) => withEventStart(f, f.start_date || todayISO(), v))}
               />
@@ -530,7 +530,7 @@ export function EventModal({
           {showCustomEnd && (
             <div className="mt-2 flex flex-wrap items-start justify-center gap-x-6 py-2">
               <DateScrollField value={formData.end_date} onChange={(v) => setFormData((f) => ({ ...f, end_date: v }))} />
-              <TimeScrollField value={formData.end_time || '10:00'} onChange={(v) => setFormData((f) => ({ ...f, end_time: v }))} />
+              <TimePicker value={formData.end_time || '10:00'} onChange={(v) => setFormData((f) => ({ ...f, end_time: v }))} />
             </div>
           )}
         </FieldRow>

@@ -43,7 +43,7 @@ import { Button } from "@/components/ui/button";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListGroup, ListItem, ListItemBody, ListItemContent, ListItemLeading, ListItemTrailing } from "@/components/ui/list-item";
 import { MonthDatePicker } from "@/components/month-date-picker";
-import { TimeScrollField } from "@/components/time-scroll-field";
+import { TimePicker } from "@/components/time-picker";
 
 let nextPopId = 0;
 
@@ -756,7 +756,7 @@ export function TimeEditor({ value, onChange }: { value: string; onChange: (valu
     <div className="space-y-3">
       <ChoiceChips options={TIME_QUICK_CHOICES.map((c) => ({ value: c.value, label: timeChoiceLabel(c) }))} value={picked} onChange={onChange} ariaLabel="Quick times" />
       <div className="rounded-xl bg-card py-1">
-        <TimeScrollField value={value || "09:00"} onChange={onChange} />
+        <TimePicker value={value || "09:00"} onChange={onChange} />
       </div>
     </div>
   );

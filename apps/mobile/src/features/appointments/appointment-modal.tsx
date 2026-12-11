@@ -20,7 +20,7 @@
 // reproduce the same copy). Fields/logic are unchanged.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Text, DateScrollField, FieldRow, ItemFormSheet, Input, SegmentedControl, TimeScrollField } from '@homeup/ui';
+import { Text, DateScrollField, FieldRow, ItemFormSheet, Input, SegmentedControl, TimePicker } from '@homeup/ui';
 import { pickAgentColor, type Agent, type Apartment, type Appointment } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { randomUUID } from '@/lib/uuid';
@@ -216,7 +216,7 @@ export function AppointmentModal({
 
       <FieldRow label="Time">
         <View className="rounded-lg border border-border bg-muted/30 py-2">
-          <TimeScrollField value={timeStr} onChange={setTimeStr} />
+          <TimePicker value={timeStr} onChange={setTimeStr} />
         </View>
       </FieldRow>
 

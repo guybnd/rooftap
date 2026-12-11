@@ -6,7 +6,7 @@
 // the council calendar, or from Home Assistant.
 // Web twin: apps/web/src/app/bins/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Pencil, Trash2, Undo2, WifiOff, X } from 'lucide-react-native';
 import {
@@ -25,7 +25,7 @@ import {
   Text,
   cn,
   toast,
-  Hop, CardBox, GroupLabel } from '@homeup/ui';
+  Hop, CardBox, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   BIN_DAY_LETTERS,
   binCadenceLabel,
@@ -74,9 +74,7 @@ export default function BinsScreen() {
 
   if (cacheLoading || (!bins.loaded && streams.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
   if (!group) return <NoGroupScreen />;

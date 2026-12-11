@@ -33,6 +33,8 @@ interface Body {
   filename?: unknown;
   bucket?: string;
   path?: string;
+  paths?: unknown;
+  v?: unknown;
   mimeType?: string;
   sizeBytes?: number;
 }
@@ -43,7 +45,9 @@ function bad(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
 
-const notFound = () => bad("Not found", 404);
+// "gate: true" tells the apps the gate said no, unlike the plain 404 of a
+// server that has no /api/storage route at all (core file-gate-client.ts).
+const notFound = () => NextResponse.json({ error: "Not found", gate: true }, { status: 404 });
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
@@ -61,6 +65,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   try {
     if (body.kind !== undefined) return await byItem(admin, user.id, op, body);
+    if (body.v === 2) return await byFile(admin, user.id, op, body);
     return await byPath(admin, user.id, op, body);
   } catch (err) {
     console.error("storage route failed:", err);
@@ -81,7 +86,7 @@ async function byItem(admin: Admin, userId: string, op: Op, body: Body) {
       mimeType: String(body.mimeType ?? ""),
       sizeBytes: Number(body.sizeBytes),
     });
-    if (!res.ok) return bad(res.error, res.status);
+    if (!res.ok) return NextResponse.json({ error: res.error, refused: res.status === 400 }, { status: res.status });
     return NextResponse.json({ path: res.path, url: res.url, headers: res.headers, store: res.store });
   }
 
@@ -93,6 +98,34 @@ async function byItem(admin: Admin, userId: string, op: Op, body: Body) {
     return url ? NextResponse.json({ url }) : notFound();
   }
   return (await gate.remove(kind, ref)) ? NextResponse.json({ ok: true }) : notFound();
+}
+
+const MAX_PATHS = 200;
+
+/**
+ * Current apps naming a file by bucket and path ({ v: 2 }). The gate finds
+ * every row that names the path and checks each one, so the path is only a
+ * lookup. Works on every server: the gate signs from R2 or Supabase.
+ */
+async function byFile(admin: Admin, userId: string, op: Op, body: Body) {
+  const { bucket } = body;
+  if (typeof bucket !== "string" || !bucket) return bad("bucket is required");
+  const gate = fileGate(admin, userId);
+  if (op === "view") {
+    const paths = Array.isArray(body.paths) ? body.paths : [body.path];
+    if (!paths.length || paths.length > MAX_PATHS || !paths.every((p) => typeof p === "string" && p)) return bad("paths are required");
+    const urls = await gate.viewPaths(bucket, paths as string[]);
+    if (!Array.isArray(body.paths)) {
+      const url = urls.get(paths[0] as string);
+      return url ? NextResponse.json({ url }) : notFound();
+    }
+    return NextResponse.json({ urls: Object.fromEntries(urls) });
+  }
+  if (op === "delete") {
+    if (typeof body.path !== "string") return bad("path is required");
+    return (await gate.removePath(bucket, body.path)) ? NextResponse.json({ ok: true }) : notFound();
+  }
+  return bad("Upload names its item: send kind, groupId and itemId");
 }
 
 /** Apps from before the gate: documents by path. The path only finds the row; the gate decides. */

@@ -4,6 +4,9 @@
 
 export const MORNING_SUMMARY_DEFAULT_AT = '07:30';
 
+/** The quick times over the morning summary's time picker (the picker pick page's chips). */
+export const MORNING_SUMMARY_TIMES: readonly string[] = ['06:30', '07:00', '07:30', '08:00'];
+
 export interface MorningSummaryPrefs {
   on: boolean;
   /** "HH:MM" in the person's time zone. */

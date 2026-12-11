@@ -23,7 +23,9 @@ import {
   graphiteHeaderLabelWiden,
   graphiteHeaderMove,
   POP_HEADER,
+  POP_HEADER_BAND,
   POP_INK,
+  popBandChrome,
   VAPOR,
   popHeaderBarBottom,
   popHeaderCorrection,
@@ -32,6 +34,7 @@ import {
   popSkyChartWidth,
   POP_SKY_CHART,
   popHeaderLineOpacity,
+  popHeaderBandMove,
   popHeaderMove,
   popHeaderProgress,
   popPage,
@@ -74,6 +77,10 @@ interface ShrinkState {
   numPx: SharedValue<number>;
   labelPx: SharedValue<number>;
   noteNumPx: (px: number) => void;
+  /** The sky band's weather (part bandSky): its place at rest and its correction, for the band's own box (PopShrinkBandChrome). */
+  bandSky: SharedValue<{ x: number; y: number; width: number; height: number; fixX: number; fixY: number }>;
+  /** The sky band header (pick B, fold F1): parts go in straight lines (core popHeaderBandMove). */
+  band: boolean;
 }
 
 const ShrinkContext = React.createContext<ShrinkState | null>(null);
@@ -98,10 +105,12 @@ export interface PopShrinkHeaderProps extends ViewProps {
    * page's real offset when no scroll event told it; without it scrollY is taken as it comes.
    */
   pageTopRef?: AnimatedRef<View>;
+  /** The Pop sky band header (Guy's pick B, fold F1, HOUP-842): its parts fold in straight lines. */
+  band?: boolean;
 }
 
 /** A page header that folds into a bar on scroll (Pop). Off, it holds still and scrolls with the page. */
-export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', enabled = true, onBarPress, pageTopRef, children, onLayout, style, ...props }: PopShrinkHeaderProps) {
+export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', enabled = true, onBarPress, pageTopRef, band = false, children, onLayout, style, ...props }: PopShrinkHeaderProps) {
   const material = useThemeMaterial();
   const host = React.useRef<View>(null);
   const height = useSharedValue(0);
@@ -112,6 +121,7 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const numH = useSharedValue(0);
   const numPx = useSharedValue(0);
   const labelPx = useSharedValue(0);
+  const bandSky = useSharedValue({ x: 0, y: 0, width: 0, height: 0, fixX: 0, fixY: 0 });
   const [numPxJS, noteNumPx] = React.useState(0);
   const [layoutTick, setLayoutTick] = React.useState(0);
   // How far the page's padding sits the header in from the screen's sides (the ground runs edge to edge).
@@ -226,8 +236,8 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const lineStyle = useAnimatedStyle(() => ({ opacity: popHeaderLineOpacity(progress.value) }));
 
   const state = React.useMemo<ShrinkState>(
-    () => ({ host, progress, statusBottom, layoutTick, on, numWidth, noteNumWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx, noteNumPx }),
-    [progress, statusBottom, layoutTick, on, numWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx],
+    () => ({ host, progress, statusBottom, layoutTick, on, numWidth, noteNumWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx, noteNumPx, bandSky, band }),
+    [progress, statusBottom, layoutTick, on, numWidth, skyChartWidth, graphite, skyLook, hostW, numX, numY, numH, numPx, labelPx, bandSky, band],
   );
 
   // The same views whether it folds or not, so turning it on (the weather loads after the first paint) remounts nothing.
@@ -322,7 +332,7 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
   // It is shrunk to nothing on the UI thread: no React render mid-scroll (one re-render per fade left
   // some parts drawn with stale values after a fast fling on the phone). Not moved off the screen:
   // a part 10000 px away left whole regions of the page undrawn on the phone.
-  const fades = part === 'fade' || part === 'chips';
+  const fades = part === 'fade' || part === 'chips' || part === 'bandText';
   const measure = React.useCallback(() => {
     const host = shrink?.host.current;
     const me = ref.current;
@@ -331,9 +341,10 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
     me.measureLayout(host, (x, y, width, height) => {
       place.value = { x, y, width, height };
       if (!shrink.graphite) {
-        const fix = popHeaderCorrection(part, { x, y, width }, shrink.statusBottom);
+        const fix = popHeaderCorrection(part, { x, y, width, height }, shrink.statusBottom, shrink.hostW.value);
         fixX.value = fix.x;
         fixY.value = fix.y;
+        if (part === 'bandSky') shrink.bandSky.value = { x, y, width, height, fixX: fix.x, fixY: fix.y };
       }
       if (part === 'num') {
         shrink.numWidth.value = width;
@@ -353,6 +364,14 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
   React.useEffect(() => {
     measure();
   }, [measure, shrink?.layoutTick, shrink?.on]);
+  // The band's weather can leave (Weather tile off): its old place must not keep steering the band's box and tips.
+  const bandSkyShared = shrink?.bandSky;
+  React.useEffect(() => {
+    if (part !== 'bandSky' || !bandSkyShared) return;
+    return () => {
+      bandSkyShared.value = { x: 0, y: 0, width: 0, height: 0, fixX: 0, fixY: 0 };
+    };
+  }, [part, bandSkyShared]);
 
   const progress = shrink?.on ? shrink.progress : undefined;
   const numWidth = shrink?.numWidth;
@@ -365,6 +384,8 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
   const numH = shrink?.numH;
   const numPx = shrink?.numPx;
   const labelPx = shrink?.labelPx;
+  const band = !!shrink?.band;
+  const bandSky = shrink?.bandSky;
   const move = useAnimatedStyle(() => {
     if (!progress) return { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     const p = progress.value;
@@ -386,8 +407,11 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
     const widen = part === 'label' && numWidth ? popHeaderLabelWiden(numWidth.value, restPx) : 0;
     // A label beside the count at rest (HOUP-824) ends where one under it would.
     const beside = part === 'label' && numX ? popHeaderLabelBeside(numX.value, place.value.x) : 0;
-    const m = popHeaderMove(part, p, { x: fixX.value + widen + beside, y: fixY.value }, restPx);
-    const gone = fades && p >= POP_HEADER.fade.to;
+    const fix = { x: fixX.value + widen + beside, y: fixY.value };
+    const m = band
+      ? popHeaderBandMove(part, p, fix, restPx, bandSky ? { x: bandSky.value.fixX, y: bandSky.value.fixY } : undefined)
+      : popHeaderMove(part, p, fix, restPx);
+    const gone = fades && p >= (part === 'bandText' ? POP_HEADER_BAND.textOut.to : POP_HEADER.fade.to);
     return { opacity: m.opacity, transform: [{ translateX: m.x }, { translateY: m.y }, { scale: gone ? POP_HEADER_GONE_SCALE : m.scale }] };
   });
 
@@ -406,3 +430,63 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
     </Animated.View>
   );
 }
+
+/**
+ * The sky band's own box (Guy's pick B, fold F1, HOUP-842): drawn behind the band's contents, it fills the band
+ * at rest and, as the header folds, closes to a pill around the weather at the bar's right end and fades (core
+ * popBandChrome). Its box is animated, not scaled, so the ink outline keeps its width. Outside a folding header
+ * it just fills the band.
+ */
+export function PopShrinkBandChrome({ style, children, ...props }: ViewProps) {
+  const shrink = React.useContext(ShrinkContext);
+  const ref = React.useRef<View>(null);
+  const rest = useSharedValue({ x: 0, y: 0, width: 0, height: 0 });
+  const measureMe = React.useCallback(() => {
+    const host = shrink?.host.current;
+    const me = ref.current;
+    if (!shrink?.on || !host || !me) return;
+    me.measureLayout(host, (x, y, width, height) => {
+      rest.value = { x, y, width, height };
+    });
+  }, [shrink, rest]);
+  React.useEffect(() => {
+    measureMe();
+  }, [measureMe, shrink?.layoutTick, shrink?.on]);
+  const progress = shrink?.on && !shrink.graphite ? shrink.progress : undefined;
+  const bandSky = shrink?.bandSky;
+  const box = useAnimatedStyle(() => {
+    // No weather in the band (tips alone): it holds still and fades with the date around it.
+    if (!progress || !bandSky || rest.value.width === 0 || bandSky.value.width === 0) return { left: 0, top: 0, width: '100%', height: '100%', opacity: 1 };
+    const sky = bandSky.value;
+    const r = popBandChrome(progress.value, rest.value, sky, { x: sky.fixX, y: sky.fixY });
+    return { left: r.x - rest.value.x, top: r.y - rest.value.y, width: r.width, height: r.height, opacity: r.opacity };
+  });
+  // Faded out, the band's button leaves the screen reader too (the bar's own "back to the top" takes its place).
+  // One render when it crosses, not per frame.
+  const [gone, setGone] = React.useState(false);
+  useAnimatedReaction(
+    () => {
+      if (!progress || !bandSky || rest.value.width === 0 || bandSky.value.width === 0) return false;
+      const sky = bandSky.value;
+      return popBandChrome(progress.value, rest.value, sky, { x: sky.fixX, y: sky.fixY }).opacity <= 0;
+    },
+    (now, before) => {
+      if (now !== before) runOnJS(setGone)(now);
+    },
+  );
+  return (
+    <View ref={ref} pointerEvents="box-none" style={BAND_FILL} onLayout={measureMe} collapsable={false}>
+      <Animated.View
+        {...props}
+        pointerEvents={gone ? 'none' : 'box-none'}
+        importantForAccessibility={gone ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={gone}
+        style={[{ position: 'absolute' }, style, box]}
+      >
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+const BAND_FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;

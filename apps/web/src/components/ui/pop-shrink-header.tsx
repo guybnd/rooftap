@@ -22,6 +22,8 @@ import {
   graphiteHeaderLabelWiden,
   graphiteHeaderMove,
   POP_HEADER,
+  POP_HEADER_BAND,
+  popBandChrome,
   popHeaderBarBottom,
   popHeaderCorrection,
   popHeaderLabelBeside,
@@ -29,10 +31,12 @@ import {
   popSkyChartWidth,
   POP_SKY_CHART,
   popHeaderLineOpacity,
+  popHeaderBandMove,
   popHeaderMove,
   popHeaderProgress,
   popSkyBare,
   popSkyGrow,
+  popBandSkySwap,
   popSkyStickerOut,
   type PopHeaderPart,
   type PopSkyChartLook,
@@ -40,7 +44,8 @@ import {
 import { cn } from "@/lib/utils";
 
 interface PartEntry {
-  part: PopHeaderPart;
+  /** `bandChrome`: the sky band's own box (PopShrinkBandChrome), drawn from the band's weather (part bandSky). */
+  part: PopHeaderPart | "bandChrome";
   el: HTMLElement;
   fix: { x: number; y: number };
   /** Graphite: the part's place at rest and the font size it is drawn at (count and label). */
@@ -69,6 +74,10 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 }
 
 function clearPart(e: PartEntry) {
+  if (e.part === "bandChrome") {
+    for (const k of ["left", "top", "width", "height", "right", "bottom"] as const) e.el.style[k] = "";
+  }
+  // (opacity, pointer and visibility are cleared below for every part)
   e.el.style.transform = "";
   e.el.style.opacity = "";
   e.el.style.pointerEvents = "";
@@ -78,12 +87,15 @@ function clearPart(e: PartEntry) {
 export function PopShrinkHeader({
   enabled = true,
   graphite = false,
+  band = false,
   className,
   children,
 }: {
   enabled?: boolean;
   /** Graphite's number head (theme kit head "number"): folds onto the Graphite mock's bar (HOUP-760). */
   graphite?: boolean;
+  /** The Pop sky band header (Guy's pick B, fold F1, HOUP-842): its parts fold in straight lines. */
+  band?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -120,15 +132,29 @@ export function PopShrinkHeader({
       numPx: num?.fontPx ?? 0,
       labelPx: label?.fontPx ?? 0,
     };
+    let bandSky: PartEntry | undefined;
+    for (const e of parts.current) if (e.part === "bandSky") bandSky = e;
     for (const e of parts.current) {
+      if (e.part === "bandChrome") {
+        // The band's box is drawn, not scaled, so its ink outline keeps its width (HOUP-842).
+        if (!bandSky || graphite) continue;
+        const r = popBandChrome(p, e.place, bandSky.place, bandSky.fix);
+        Object.assign(e.el.style, { left: `${r.x - e.place.x}px`, top: `${r.y - e.place.y}px`, width: `${r.width}px`, height: `${r.height}px`, right: "auto", bottom: "auto", opacity: String(r.opacity) });
+        // Faded out, its button leaves the tab order and takes no clicks (the folded bar never opens the weather).
+        e.el.style.visibility = r.opacity <= 0 ? "hidden" : "";
+        e.el.style.pointerEvents = r.opacity <= 0 ? "none" : "";
+        continue;
+      }
       const m = graphite
         ? graphiteHeaderMove(e.part, p, e.place, ctx)
-        : popHeaderMove(e.part, p, e.part === "label" ? { x: e.fix.x + widen + beside, y: e.fix.y } : e.fix, num?.fontPx);
+        : band
+          ? popHeaderBandMove(e.part, p, e.part === "label" ? { x: e.fix.x + widen + beside, y: e.fix.y } : e.fix, num?.fontPx, bandSky?.fix)
+          : popHeaderMove(e.part, p, e.part === "label" ? { x: e.fix.x + widen + beside, y: e.fix.y } : e.fix, num?.fontPx);
       e.el.style.transform = `translate(${m.x}px, ${m.y}px) scale(${m.scale})${m.scaleY !== undefined ? ` scaleY(${m.scaleY})` : ""}`;
       e.el.style.opacity = String(m.opacity);
-      if (e.part === "fade" || e.part === "chips") {
+      if (e.part === "fade" || e.part === "chips" || e.part === "bandText") {
         // Gone: no pointer, and out of the tab order and the screen reader too.
-        const gone = p >= (graphite ? GRAPHITE_HEADER.fade.to : POP_HEADER.fade.to);
+        const gone = p >= (graphite ? GRAPHITE_HEADER.fade.to : e.part === "bandText" ? POP_HEADER_BAND.textOut.to : POP_HEADER.fade.to);
         e.el.style.pointerEvents = gone ? "none" : "";
         e.el.style.visibility = gone ? "hidden" : "";
       }
@@ -146,17 +172,21 @@ export function PopShrinkHeader({
       h.style.setProperty("--pop-sky-sticker", out >= 1 ? "hidden" : "visible");
       h.style.setProperty("--pop-sky-bare", String(popSkyBare(p)));
       h.style.setProperty("--pop-sky-grow", String(popSkyGrow(p)));
+      h.style.setProperty("--pop-band-swap", String(popBandSkySwap(p)));
     }
     // Past half folded, a press anywhere on the bar takes the page back to its top.
     if (top.current) top.current.style.display = p > POP_HEADER_BAR_PRESS_AT ? "" : "none";
-  }, [graphite, barBottomOf]);
+  }, [graphite, barBottomOf, band]);
 
   // Where everything sits at rest: transforms off, read, back on.
   const measure = useCallback(() => {
     const h = host.current;
     const sc = scroller.current;
     if (!h || !sc) return;
-    for (const e of parts.current) e.el.style.transform = "none";
+    for (const e of parts.current) {
+      e.el.style.transform = "none";
+      if (e.part === "bandChrome") clearPart(e);
+    }
     const hr = h.getBoundingClientRect();
     const cr = sc.getBoundingClientRect();
     // On web the "status bar" is the scroll container's top. The header's distance below it is read at the
@@ -167,7 +197,7 @@ export function PopShrinkHeader({
     for (const e of parts.current) {
       const r = e.el.getBoundingClientRect();
       e.place = { x: r.left - hr.left, y: r.top - hr.top, width: r.width, height: r.height };
-      e.fix = popHeaderCorrection(e.part, { x: r.left - hr.left, y: r.top - hr.top, width: r.width }, statusBottom);
+      e.fix = e.part === "bandChrome" ? { x: 0, y: 0 } : popHeaderCorrection(e.part, { x: r.left - hr.left, y: r.top - hr.top, width: r.width, height: r.height }, statusBottom, hr.width);
       if (e.part === "num") {
         numWidth = r.width;
         numPx = e.fontPx ?? 0;
@@ -194,7 +224,8 @@ export function PopShrinkHeader({
       requestAnimationFrame(measure);
       // A part that changes size (the count going from 9 to 10) moves the ones beside it without
       // resizing the header, so its own size change measures again (HOUP-824).
-      const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => requestAnimationFrame(measure));
+      // Not the band's own box: the fold itself resizes it every frame (the band around it is measured as its parts).
+      const ro = typeof ResizeObserver === "undefined" || entry.part === "bandChrome" ? null : new ResizeObserver(() => requestAnimationFrame(measure));
       ro?.observe(entry.el);
       return () => {
         ro?.disconnect();
@@ -316,4 +347,25 @@ export function usePopSkyChartWidth(): number {
 export function usePopSkyFoldLook(): { look: PopSkyChartLook; graphite: boolean } {
   const shrink = useContext(ShrinkContext);
   return { look: shrink?.skyLook ?? POP_SKY_CHART, graphite: !!shrink?.on && !!shrink.graphite };
+}
+
+/**
+ * The sky band's own box (Guy's pick B, fold F1, HOUP-842): it fills the band at rest and, as the header folds,
+ * closes to a pill around the weather at the bar's right end and fades (core popBandChrome). Put it first in the
+ * band (position: relative), with the band's look on it. Outside a folding header it just fills the band.
+ */
+export function PopShrinkBandChrome({ className, style, children }: { className?: string; style?: CSSProperties; children?: ReactNode }) {
+  const shrink = useContext(ShrinkContext);
+  const ref = useRef<HTMLDivElement>(null);
+  const on = !!shrink?.on;
+  const register = shrink?.register;
+  useEffect(() => {
+    if (!on || !register || !ref.current) return;
+    return register({ part: "bandChrome", el: ref.current, fix: { x: 0, y: 0 }, place: { x: 0, y: 0, width: 0, height: 0 } });
+  }, [on, register]);
+  return (
+    <div ref={ref} className={cn("absolute inset-0", on && "pointer-events-auto", className)} style={style}>
+      {children}
+    </div>
+  );
 }

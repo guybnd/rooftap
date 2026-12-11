@@ -71,6 +71,7 @@ import { useWideLayout } from '@/lib/desktop-layout';
 import { CareView } from './care/care-view';
 import { cn } from '@/lib/utils';
 import { FocusFlash } from '@/components/focus-flash';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 // FLUX-150 slice 3: Legend-State local-first migration. The list state and
 // its view logic are shared with mobile from @homeup/core (use-setup-list.ts,
@@ -215,7 +216,7 @@ export default function SetupPage() {
   const storeTrip = setupStoreTrip(filteredItems, storeFilter, stores);
 
   if (cacheLoading || (!storeLoaded && allSetupItems.length === 0)) {
-    return <div className="p-6 text-muted-foreground">Loading...</div>;
+    return <SkeletonPage />;
   }
 
   if (!group) {

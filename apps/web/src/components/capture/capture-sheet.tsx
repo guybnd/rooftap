@@ -650,7 +650,7 @@ export function CaptureSheet() {
       let session = (await fetchTodaySession(supabase, groupId)) ?? (await ensureSession(supabase, groupId, "on", summed));
       if (!session) throw new Error("Could not start today's grocery session.");
 
-      const up = await uploadReceipt(supabase, groupId, session.session_date, f);
+      const up = await uploadReceipt(supabase, groupId, session.session_date, f, session.id);
       if (!up) throw new Error("Receipt upload failed.");
       session = (await updateSession(supabase, session.id, { receipt_path: up.path, receipt_name: up.name })) ?? session;
 

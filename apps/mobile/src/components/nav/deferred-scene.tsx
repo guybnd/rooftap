@@ -77,6 +77,10 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   if (!ready) return null;
   // The cascade starts when the page's first block shows, not when the page mounts: a page can
   // sit on "Loading" for seconds (a cold start, a signed-in tree that mounts twice) before it has anything to show.
-  const body = arrives ? <ArriveScope fromFirst>{children}</ArriveScope> : children;
+  // A page that does not arrive still gets a closed scope: a loading shape opens it again, so the
+  // content that replaces the shape lands (ui skeleton.tsx, HOUP-719).
+  // Graphite with Plain gets no scope at all, so its few older blocks never cascade alone (see `arrives`).
+  const plainRise = page === 'rise' && !moves;
+  const body = arrives ? <ArriveScope fromFirst>{children}</ArriveScope> : plainRise ? children : <ArriveScope closed>{children}</ArriveScope>;
   return <Animated.View style={{ flex: 1, opacity: fade }}>{body}</Animated.View>;
 }

@@ -100,6 +100,7 @@ import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
 import { prefersStillMotion } from "@/lib/still-motion";
 import { AddButton } from '@/components/ui/add-button';
 import { FocusFlash } from '@/components/focus-flash';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 const SHOPPING_TOOLTIP_KEY = 'homeup_shopping_tooltip_dismissed';
 
@@ -815,7 +816,7 @@ export default function GroceriesPage() {
     setReceiptBusy(true);
     setReceiptError(null);
     try {
-      const up = await uploadReceipt(supabase, group.id, base.session_date, file);
+      const up = await uploadReceipt(supabase, group.id, base.session_date, file, base.id);
       if (!up) {
         setReceiptError('Receipt upload failed. Tap to try again.');
         return null;
@@ -995,7 +996,7 @@ export default function GroceriesPage() {
   const clearedSweep = useClearedSweep(items);
 
   if ((cacheLoading || loading || !storeLoaded) && items.length === 0)
-    return <div className="p-6 text-muted-foreground">Loading…</div>;
+    return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const region = getRegionProvider(group.region ?? undefined);

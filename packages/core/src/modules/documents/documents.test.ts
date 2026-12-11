@@ -251,12 +251,18 @@ describe('signedDocumentUrl with R2', () => {
     expect(await signedDocumentUrl(supabaseSigning() as any, 'g/d/f.pdf')).toBe('https://supabase/signed');
   });
 
-  it('never asks the server about legacy buckets', async () => {
+  it('asks the file gate about cost documents too, and signs in Supabase on a server that predates it', async () => {
     const postJson = vi.fn(async () => ({ provider: 'r2', url: 'https://r2/get' }));
     configureDocumentStorage({ postJson, putFile: async () => 200 });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(await signedDocumentUrl(supabaseSigning() as any, 'g/x.pdf', 300, 'cost-documents')).toBe('https://supabase/signed');
-    expect(postJson).not.toHaveBeenCalled();
+    expect(postJson).toHaveBeenCalledWith('/api/storage', { v: 2, op: 'view', bucket: 'cost-documents', path: 'g/x.pdf' });
+  });
+
+  it('opens a cost document through the file gate when the server has it', async () => {
+    configureDocumentStorage({ postJson: async () => ({ url: 'https://gate/get' }), putFile: async () => 200 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(await signedDocumentUrl(supabaseSigning() as any, 'g/x.pdf', 300, 'cost-documents')).toBe('https://gate/get');
   });
 });
 

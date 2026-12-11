@@ -38,8 +38,7 @@ import {
   toast,
   useListCards,
   type SectionRow,
-  useRowMenuSheet,
-} from '@homeup/ui';
+  useRowMenuSheet, SkeletonPage } from '@homeup/ui';
 import {
   recipes$,
   recipeIngredients$,
@@ -381,10 +380,10 @@ export default function RecipesSectionScreen() {
 
   if (cacheLoading || (!storeLoaded && recipes.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
+      <>
+        <SkeletonPage />
         {rowMenu.sheet}
-    </ScreenBackground>
+      </>
     );
   }
 

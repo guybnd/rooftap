@@ -45,7 +45,6 @@ const BASELINE = new Set([
   'components/snooze-undercard.tsx',
   'components/swipe-actions.tsx',
   'components/tag-input.tsx',
-  'components/time-scroll-field.tsx',
   'components/toast.tsx',
   'components/word-pop.tsx',
 ]);

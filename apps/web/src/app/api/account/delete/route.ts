@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSessionUser } from "@/lib/supabase/session";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getR2Config, isPathInGroup, r2Delete, r2Key } from "@/lib/r2-storage";
+import { apartmentPhotoPath } from "@homeup/core";
+import { homePhotoGroups, isLegacyPdfPath } from "@/lib/files/kinds";
+import { safePathParts } from "@/lib/files/paths";
+import { serverFiles } from "@/lib/files/server-files";
 import { isDemoUser } from "@/lib/demo-account/reset";
 
 // Deletes the signed-in person's account (Play Store: in the app and on the
@@ -15,7 +18,9 @@ import { isDemoUser } from "@/lib/demo-account/reset";
 //
 // The body must say { confirm: "delete" }, so a stray POST can't do it.
 
-const BUCKETS = ["documents", "cost-documents", "assistant-photos", "apartment-photos"];
+// Each keeps its files under <household id>/; home search photos can also
+// sit under the uploader's id or in pdf-extracts/, found through their rows.
+const BUCKETS = ["documents", "cost-documents", "assistant-photos", "apartment-photos", "recipe-photos"];
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
@@ -32,19 +37,17 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
 
-  // Document paths of the households that go, read before the rows cascade
-  // away, for the R2 store (which has no folder listing here).
+  // Files the going households' rows name outside their own folders (older
+  // home search photos), read before the rows cascade away.
   const { data: plan, error: planError } = await admin.rpc("account_deletion_plan_for", { p_user: user.id });
   if (planError) return NextResponse.json({ error: "Could not read your households" }, { status: 500 });
   const goingIds = ((plan ?? []) as { group_id: string; outcome: string }[]).filter((r) => r.outcome === "deleted").map((r) => r.group_id);
-  const r2Paths: string[] = [];
-  if (goingIds.length > 0 && getR2Config()) {
-    const { data: docs } = await admin.from("documents").select("group_id, storage_path").in("group_id", goingIds);
-    // Only files in the going households' own folders: a member can edit a
-    // row's storage_path to point at another household's file.
-    for (const d of (docs ?? []) as { group_id: string; storage_path: string | null }[]) {
-      if (isPathInGroup(d.storage_path, d.group_id) && goingIds.includes(d.group_id)) r2Paths.push(d.storage_path);
-    }
+  let homePhotoPaths: string[] = [];
+  try {
+    if (goingIds.length > 0) homePhotoPaths = await homePhotoPathsOf(admin, goingIds);
+  } catch (e) {
+    console.error("[account/delete] could not read home search photos:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "Could not read your households" }, { status: 500 });
   }
 
   const { data: deleted, error: prepError } = await admin.rpc("prepare_account_deletion", { p_user: user.id });
@@ -59,40 +62,55 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not delete your account" }, { status: 500 });
   }
 
-  await removeHouseholdFiles(admin, (deleted ?? []) as string[], r2Paths).catch((err) =>
+  await removeHouseholdFiles(admin, (deleted ?? []) as string[], homePhotoPaths).catch((err) =>
     console.error("[account/delete] file cleanup failed:", err)
   );
 
   return NextResponse.json({ ok: true });
 }
 
-async function removeHouseholdFiles(admin: SupabaseClient, groupIds: string[], r2Paths: string[]) {
+async function removeHouseholdFiles(admin: SupabaseClient, groupIds: string[], homePhotoPaths: string[]) {
+  const files = serverFiles(admin);
   for (const groupId of groupIds) {
     for (const bucket of BUCKETS) {
-      const paths = await listAll(admin, bucket, groupId);
-      for (let i = 0; i < paths.length; i += 100) {
-        const { error } = await admin.storage.from(bucket).remove(paths.slice(i, i + 100));
-        if (error) console.error(`[account/delete] could not remove files in ${bucket}:`, error.message);
+      try {
+        await files.remove(bucket, await files.list(bucket, groupId));
+        // Listing PDF pictures sit in "pdf-extracts/<household>/".
+        if (bucket === "apartment-photos") await files.remove(bucket, await files.list(bucket, `pdf-extracts/${groupId}`));
+      } catch (e) {
+        console.error(`[account/delete] could not remove files in ${bucket}:`, e instanceof Error ? e.message : e);
       }
     }
   }
-  const r2 = getR2Config();
-  if (r2) for (const path of r2Paths) await r2Delete(r2, r2Key("documents", path)).catch(() => {});
+  await files.remove("apartment-photos", homePhotoPaths).catch((e) =>
+    console.error("[account/delete] could not remove home search photos:", e instanceof Error ? e.message : e)
+  );
 }
 
-/** Every file under a folder, depth first. Folders come back with no id. */
-async function listAll(admin: SupabaseClient, bucket: string, prefix: string, depth = 0): Promise<string[]> {
-  if (depth > 6) return [];
-  const out: string[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await admin.storage.from(bucket).list(prefix, { limit: 1000, offset });
-    if (error || !data) break;
-    for (const entry of data) {
-      const path = `${prefix}/${entry.name}`;
-      if (entry.id) out.push(path);
-      else out.push(...(await listAll(admin, bucket, path, depth + 1)));
+/**
+ * Stored home search photos of the going households that sit outside a
+ * "<household>/" folder: uploads under the uploader's id, and listing PDF
+ * pictures (rows hold the bucket's link). A file is only taken when its
+ * path ties it to one of these homes or households, or, for older listing
+ * PDF pictures, when no other household's row names it.
+ */
+async function homePhotoPathsOf(admin: SupabaseClient, groupIds: string[]): Promise<string[]> {
+  const { data: homes } = await admin.from("apartments").select("id").in("group_id", groupIds);
+  const homeIds = new Set(((homes ?? []) as { id: string }[]).map((h) => h.id));
+  if (homeIds.size === 0) return [];
+  const { data: photos } = await admin.from("photos").select("storage_path").in("apartment_id", [...homeIds]);
+  const going = new Set(groupIds);
+  const out = new Set<string>();
+  for (const row of (photos ?? []) as { storage_path: string | null }[]) {
+    const path = apartmentPhotoPath(row.storage_path ?? "");
+    const parts = path ? safePathParts(path) : null;
+    if (!path || !parts) continue;
+    if (parts.length === 3 && homeIds.has(parts[1])) out.add(path);
+    else if (parts.length === 3 && parts[0] === "pdf-extracts" && going.has(parts[1])) out.add(path);
+    else if (isLegacyPdfPath(path)) {
+      const groups = await homePhotoGroups(admin as never, path);
+      if (groups.size > 0 && [...groups].every((g) => going.has(g))) out.add(path);
     }
-    if (data.length < 1000) break;
   }
-  return out;
+  return [...out];
 }

@@ -27,6 +27,7 @@ import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useRows } from '@homeup/core';
 import { AddButton } from '@/components/ui/add-button';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function ChecklistsPage() {
   const router = useRouter();
@@ -101,7 +102,7 @@ export default function ChecklistsPage() {
     router.push(`/checklists/${checklist.id}`);
   };
 
-  if (cacheLoading || (!storeLoaded && lists.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || (!storeLoaded && lists.length === 0)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   return (

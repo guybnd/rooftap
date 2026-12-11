@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ALL_MODULE_IDS, buildPlanToBuyCost, buildPlanToBuyTask, formatCents } from "@homeup/core";
 import { dateIn, daysBetween, demoUuid, toDbValue, type Retime } from "./seed-rows";
 import { demoPdf } from "./demo-pdf";
-import { getR2Config, r2Exists, r2Key, r2UploadUrl } from "@/lib/r2-storage";
+import { defaultStores } from "@/lib/files/store";
 
 // The demo account (thread "Update website demo and add demo login", Dec
 // 2026): a real household on this server that someone can sign in to for a
@@ -277,25 +277,13 @@ async function ensurePerson(admin: SupabaseClient, id: string, email: string, pa
 /** Puts a small PDF at each demo document's path, once. */
 async function ensureFiles(admin: SupabaseClient, docs: Row[]): Promise<string[]> {
   const errors: string[] = [];
-  const r2 = getR2Config();
+  const store = defaultStores(admin).primary;
   for (const d of docs) {
     const path = d.storage_path as string;
-    const bytes = demoPdf(d.title as string);
+    const key = `documents/${path}`;
     try {
-      if (r2) {
-        const key = r2Key("documents", path);
-        if (await r2Exists(r2, key)) continue;
-        const res = await fetch(r2UploadUrl(r2, key, "application/pdf", bytes.byteLength, 60), {
-          method: "PUT",
-          headers: { "content-type": "application/pdf", "content-length": String(bytes.byteLength) },
-          body: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }),
-          signal: AbortSignal.timeout(30_000),
-        });
-        if (!res.ok) errors.push(`file ${path}: ${res.status}`);
-      } else {
-        const { error } = await admin.storage.from("documents").upload(path, bytes, { contentType: "application/pdf", upsert: true });
-        if (error) errors.push(`file ${path}: ${error.message}`);
-      }
+      if (await store.exists(key)) continue;
+      await store.put(key, demoPdf(d.title as string), "application/pdf");
     } catch (e) {
       errors.push(`file ${path}: ${(e as Error).message}`);
     }

@@ -26,6 +26,7 @@ import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
+import { TimePicker } from '@/components/time-picker';
 import { memberLabel } from '@/app/setup/member-label';
 import { readCouncilCalendar, readHomeAssistantBins } from '@/lib/bins-api';
 import { cn } from '@/lib/utils';
@@ -251,15 +252,13 @@ export function BinSetupSheet({
       </FormSection>
 
       <FormSection title="Reminders">
-        <FieldRow label="Show on Home from" htmlFor="bins-remind" hint="On the night before a collection.">
-          <Input id="bins-remind" type="time" value={remindAt} onChange={(e) => setup.setRemindAt(e.target.value || '19:00')} className="w-36 font-mono" />
+        <FieldRow label="Show on Home from" hint="On the night before a collection.">
+          <TimePicker value={remindAt} onChange={setup.setRemindAt} className="max-w-xs" />
         </FieldRow>
         <FieldRow label="Notification if they're not out">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-3">
             <Switch checked={pushOn} onChange={setup.setPushOn} label="Notification if they're not out" />
-            {pushOn && (
-              <Input aria-label="Notification time" type="time" value={pushAt} onChange={(e) => setup.setPushAt(e.target.value || '21:00')} className="w-36 font-mono" />
-            )}
+            {pushOn && <TimePicker value={pushAt} onChange={setup.setPushAt} className="max-w-xs" />}
           </div>
         </FieldRow>
       </FormSection>

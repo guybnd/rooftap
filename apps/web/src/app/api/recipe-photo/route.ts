@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
-import { RECIPE_PHOTO_BUCKET, RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
+import { RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
+import { storeRecipeJpeg } from "@/lib/recipe-photo-server";
 import { getSessionUser } from "@/lib/supabase/session";
 import { requireModules } from "@/lib/server-modules";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -8,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // A recipe picture from the phone (core recipes/photos.ts). The phone has no
 // way to shrink a photo before it uploads, so it sends the camera or gallery
 // file here: the server shrinks it to RECIPE_PHOTO_MAX_SIDE, stores it in the
-// household's recipe-photos folder and answers with its path. The phone then
+// household's recipe-photos folder (through the server's file store) and answers with its path. The phone then
 // saves the path on the recipe, as web does after its own upload.
 
 const BODY_MAX = 15_000_000;
@@ -49,7 +50,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That file isn't a picture." }, { status: 400 });
   }
   const path = recipePhotoPath(recipe.group_id, recipeId, "image/jpeg");
-  const { error } = await admin.storage.from(RECIPE_PHOTO_BUCKET).upload(path, jpeg, { contentType: "image/jpeg", upsert: false });
-  if (error) return NextResponse.json({ error: "The picture couldn't be stored." }, { status: 500 });
+  if (!(await storeRecipeJpeg(admin, path, jpeg))) return NextResponse.json({ error: "The picture couldn't be stored." }, { status: 500 });
   return NextResponse.json({ path });
 }

@@ -3,18 +3,16 @@ import { NextResponse, after } from "next/server";
 import { requireCronAuth } from "@/lib/hosting/cron-auth";
 import {
   autoCheckedWants,
-  entitlementTier,
   resolveEnabledModules,
   parseModuleList,
   wantDue,
   SHOPPER_DAILY_CHECK_MS,
   type EntitlementTier,
   type Group,
-  type GroupEntitlements,
   type ShopperWant,
 } from "@homeup/core";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { billingMode } from "@/lib/billing";
+import { billingMode, householdTier } from "@/lib/limits";
 import { pruneSourceCache, runLookup } from "@/lib/shopper/lookup";
 
 // HOUP-434: the daily price check. Vercel Cron calls it (apps/web/vercel.json)
@@ -56,13 +54,12 @@ export async function GET(request: Request) {
   async function household(groupId: string): Promise<Household> {
     const known = households.get(groupId);
     if (known) return known;
-    const [{ data: group }, { data: rows }, { data: ent }, { data: watching }] = await Promise.all([
+    const [{ data: group }, { data: rows }, tier, { data: watching }] = await Promise.all([
       admin.from("groups").select("*").eq("id", groupId).maybeSingle(),
       admin.from("group_modules").select("module_id, enabled").eq("group_id", groupId),
-      admin.from("group_entitlements").select("*").eq("group_id", groupId).maybeSingle(),
+      householdTier(admin, groupId),
       admin.from("shopper_wants").select("id, created_at").eq("group_id", groupId).eq("deleted", false).eq("status", "watching"),
     ]);
-    const tier = entitlementTier(ent as GroupEntitlements | null);
     const entry: Household = {
       group: (group as Group) ?? null,
       on: resolveEnabledModules({ available, rows: rows ?? [] }).has("shopper"),

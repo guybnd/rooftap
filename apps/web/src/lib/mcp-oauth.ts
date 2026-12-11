@@ -1,3 +1,4 @@
+import { withinTokenRateLimit } from "@/lib/limits";
 import { randomBytes, createHash, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hashToken, PAT_RATE_LIMIT_PER_MINUTE } from "@/lib/pat";
@@ -373,15 +374,7 @@ export async function resolveOAuthUser(admin: SupabaseClient, authHeader: string
 
 // Same budget and fail-open rule as checkPatRateLimit.
 export async function checkOAuthRateLimit(admin: SupabaseClient, tokenId: string): Promise<boolean> {
-  const { data, error } = await admin.rpc("oauth_rate_limit_hit", {
-    p_token_id: tokenId,
-    p_limit: PAT_RATE_LIMIT_PER_MINUTE,
-  });
-  if (error) {
-    console.error("[oauth] rate limit check failed", error.message);
-    return true;
-  }
-  return data !== false;
+  return withinTokenRateLimit(admin, "oauth", tokenId, PAT_RATE_LIMIT_PER_MINUTE);
 }
 
 // ── Connections (Settings) ─────────────────────────────────────────────────

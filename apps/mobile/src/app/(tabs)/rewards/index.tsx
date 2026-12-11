@@ -5,7 +5,7 @@
 // cards get you, ending soon first. Tapping a card opens it ready to scan.
 // Web twin: apps/web/src/app/rewards/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LayoutDashboard, Plus, WalletCards, WifiOff } from 'lucide-react-native';
 import {
@@ -21,7 +21,7 @@ import {
   SegmentedControl,
   SectionSearchBar,
   Text,
-  useRowMenuSheet, GroupLabel } from '@homeup/ui';
+  useRowMenuSheet, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
   REWARDS_PANELS,
@@ -113,9 +113,7 @@ export default function RewardsScreen() {
 
   if (cacheLoading || (!rewards.loaded && cards.length === 0)) {
     return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
+      <SkeletonPage />
     );
   }
   if (!group) return <NoGroupScreen />;

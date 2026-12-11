@@ -16,7 +16,8 @@ export async function uploadReceipt(
   supabase: SupabaseClient,
   groupId: string,
   sessionDate: string,
-  file: File
+  file: File,
+  sessionId?: string
 ): Promise<{ path: string; name: string } | null> {
   const input: DocumentUploadInput = {
     body: file,
@@ -24,5 +25,5 @@ export async function uploadReceipt(
     mimeType: file.type || null,
     sizeBytes: file.size,
   };
-  return coreUploadReceipt(supabase, groupId, sessionDate, input);
+  return coreUploadReceipt(supabase, groupId, sessionDate, input, sessionId);
 }

@@ -71,7 +71,10 @@ export function useComposerPhotos({
         try {
           const { api: a, supabase: sb } = deps.current;
           if (!sb) throw new Error('Not signed in.');
-          const [slot, body] = await Promise.all([a.photoSlot(mimeType), photo.read()]);
+          // The store's upload link is signed for the exact size, so read the photo first.
+          const body = await photo.read();
+          const size = body instanceof ArrayBuffer ? body.byteLength : (body as Blob).size;
+          const slot = await a.photoSlot(mimeType, size || undefined);
           const path = await uploadAssistantPhoto(sb, slot, body, mimeType);
           update(key, { path });
         } catch (err) {

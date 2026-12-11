@@ -56,7 +56,7 @@ import { LeadingTile, type LeadingTileIcon } from './leading-tile';
 import { ListGroup, ListItem, ListItemBody, ListItemContent, ListItemLeading, ListItemTrailing } from './list-item';
 import { MonthDatePicker } from './month-date-picker';
 import { Text } from './text';
-import { TimeScrollField } from './time-scroll-field';
+import { TimePicker } from './time-picker';
 import { WordPop } from './word-pop';
 
 /** Body's resting cap in list mode, as a fraction of the window. */
@@ -981,7 +981,7 @@ export function TimeEditor({ value, onChange }: { value: string; onChange: (valu
         accessibilityLabel="Quick times"
       />
       <View className="rounded-xl bg-card py-1">
-        <TimeScrollField value={value || '09:00'} onChange={onChange} />
+        <TimePicker value={value || '09:00'} onChange={onChange} />
       </View>
     </View>
   );

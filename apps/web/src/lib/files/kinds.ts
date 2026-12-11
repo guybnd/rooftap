@@ -6,6 +6,7 @@ import {
   DOCUMENT_ACCEPTED_TYPES,
   RECIPE_PHOTO_BUCKET,
   RECIPE_PHOTO_TYPES,
+  apartmentPhotoPath,
   documentBucket,
   type DocumentSource,
 } from "@homeup/core";
@@ -95,6 +96,57 @@ async function one(admin: Admin, table: string, columns: string, id: string): Pr
 }
 
 const everyone = () => true;
+
+/** Home search photos: what phones and the web picker hand over, as Supabase Storage took before. */
+const HOME_PHOTO_TYPES = [...RECIPE_PHOTO_TYPES, "image/gif", "image/heic", "image/heif"];
+
+/**
+ * Where a home search photo may sit for this home: "<uploader or household>/<home>/<file>"
+ * for uploads; listing PDF pictures in "pdf-extracts/<household>/<file>", or,
+ * from before that, "pdf-extracts/<file>" and "<uploader>/pdf-extracts/<file>".
+ */
+function homePhotoPathFits(path: string, home: Row): boolean {
+  const parts = safePathParts(path);
+  if (!parts) return false;
+  if (parts.length === 3 && isUuid(parts[0]) && parts[1] === home.id) return true;
+  if (parts[0] === "pdf-extracts") return parts.length === 2 || (parts.length === 3 && parts[1] === home.group_id);
+  return parts.length === 3 && isUuid(parts[0]) && parts[1] === "pdf-extracts";
+}
+
+/** "pdf-extracts/<file>" or "<uploader>/pdf-extracts/<file>": listing PDF pictures from before household folders. */
+export function isLegacyPdfPath(path: string): boolean {
+  const parts = safePathParts(path);
+  return !!parts && ((parts[0] === "pdf-extracts" && parts.length === 2) || (parts.length === 3 && parts[1] === "pdf-extracts"));
+}
+
+/** The households whose homes have rows naming this home search photo. */
+export async function homePhotoGroups(admin: Admin, path: string): Promise<Set<string>> {
+  const ids = await homePhotoRowIds(admin, path);
+  if (!ids.length) return new Set();
+  const q = admin as Query;
+  const { data: photos, error } = await q.from("photos").select("apartment_id").in("id", ids);
+  if (error) throw new Error(`photos: ${error.message}`);
+  const homeIds = [...new Set(((photos ?? []) as Row[]).map((p) => String(p.apartment_id)))];
+  if (!homeIds.length) return new Set();
+  const { data: homes, error: homeError } = await q.from("apartments").select("group_id").in("id", homeIds);
+  if (homeError) throw new Error(`apartments: ${homeError.message}`);
+  return new Set(((homes ?? []) as Row[]).map((h) => String(h.group_id)));
+}
+
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** Photo rows naming this path, as a path or as one of the bucket's URLs (public or signed). */
+export async function homePhotoRowIds(admin: Admin, path: string): Promise<string[]> {
+  // PostgREST reads "*" in a like filter as "%": such a path matches nothing here.
+  if (path.includes("*")) return [];
+  const inUrl = `%/${APARTMENT_PHOTO_BUCKET}/${likeEscape(path)}`;
+  const lists = await Promise.all([
+    idsWhere(admin, "photos", (q) => q.eq("storage_path", path)),
+    idsWhere(admin, "photos", (q) => q.like("storage_path", inUrl)),
+    idsWhere(admin, "photos", (q) => q.like("storage_path", `${inUrl}?%`)),
+  ]);
+  return [...new Set(lists.flat())];
+}
 
 /** A row of a table in the Assistant's privacy layer, checked with that table's rule. */
 function ruled(table: "documents" | "recipes" | "cost_items" | "apartments", row: Row, groupId: string) {
@@ -194,17 +246,23 @@ export const FILE_KINDS = {
       if (!row) return null;
       const home = await one(admin, "apartments", "*", String(row.apartment_id));
       if (!home || (home.deleted === true && !opts?.anyState)) return null;
-      // Older photos sit under the uploader's folder ("<user>/<home>/<file>"),
-      // newer ones under the household's; either way the second folder is the home.
-      const parts = safePathParts(row.storage_path);
-      if (!parts || parts.length !== 3 || !isUuid(parts[0]) || parts[1] !== home.id) return null;
+      // Rows from a listing PDF hold the bucket's own URL; it maps back to the path.
+      const path = apartmentPhotoPath(String(row.storage_path ?? ""));
+      if (!path || !homePhotoPathFits(path, home)) return null;
+      // An older listing PDF picture's path names no household: every row naming
+      // it must be in this one, so a row can't be pointed at another's file.
+      if (isLegacyPdfPath(path)) {
+        const groups = await homePhotoGroups(admin, path);
+        if (groups.size !== 1 || !groups.has(String(home.group_id))) return null;
+      }
       const groupId = String(home.group_id);
-      return { groupId, area: APARTMENT_PHOTO_BUCKET, path: String(row.storage_path), visibleTo: ruled("apartments", home, groupId) };
+      return { groupId, area: APARTMENT_PHOTO_BUCKET, path, visibleTo: ruled("apartments", home, groupId) };
     },
-    namedBy(admin, groupId, area, path): Promise<FoundFile[]> {
-      return idsWhere(admin, "photos", (q) => q.eq("storage_path", path)).then((ids) => foundAll(this, admin, ids, groupId, area));
+    async namedBy(admin, groupId, area, path): Promise<FoundFile[]> {
+      const found = await foundAll(this, admin, await homePhotoRowIds(admin, path), groupId, area);
+      return found.filter((f) => f.path === path);
     },
-    upload: { area: APARTMENT_PHOTO_BUCKET, types: RECIPE_PHOTO_TYPES, maxBytes: 20 * 1024 * 1024, itemOk: itemIn("apartments") },
+    upload: { area: APARTMENT_PHOTO_BUCKET, types: HOME_PHOTO_TYPES, maxBytes: 20 * 1024 * 1024, itemOk: itemIn("apartments") },
   },
 
   "assistant-photo": {

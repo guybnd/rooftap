@@ -7,7 +7,7 @@ const keys = new Map<string, string>();
 vi.mock("./household-keys", () => ({ householdKeys: async () => keys }));
 let tier = "free";
 let billing = "on";
-vi.mock("@/lib/billing", () => ({ householdTier: async () => tier, billingMode: () => billing }));
+vi.mock("@/lib/limits", () => ({ householdTier: async () => tier, billingMode: () => billing }));
 vi.mock("@/lib/admin-config", () => ({
   resolveParsingProvider: async () => "gemini",
   loadAiServerSettings: async () => ({ custom: [], extraModels: [], offered: null, defaults: {} }),

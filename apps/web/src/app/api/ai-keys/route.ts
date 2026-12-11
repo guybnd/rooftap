@@ -11,7 +11,7 @@ import {
 import { getSessionUser } from "@/lib/supabase/session";
 import { hasServerOperators, isServerOperator } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { billingMode, householdTier } from "@/lib/billing";
+import { billingMode, householdTier } from "@/lib/limits";
 import { monthReads } from "@/lib/ai/access";
 import { canStoreHouseholdKeys, encryptHouseholdKey, householdKeyRows } from "@/lib/ai/household-keys";
 

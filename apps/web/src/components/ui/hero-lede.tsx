@@ -31,6 +31,7 @@ export function HeroLede({
   tone = "neutral",
   layout = "stacked",
   trailing,
+  valuePx,
   className,
 }: {
   value: ReactNode;
@@ -46,6 +47,8 @@ export function HeroLede({
   layout?: "stacked" | "inline";
   /** Inline only: the head's actions, right-aligned on the lede's row. */
   trailing?: ReactNode;
+  /** The number's size in px when a layout asks for its own (the Pop sky band header's count, core POP_SKY_BAND.numPx). */
+  valuePx?: number;
   className?: string;
 }) {
   const head = useNumberHead();
@@ -135,7 +138,12 @@ export function HeroLede({
   const stacked = (
     <div className={cn("flex flex-col gap-2", trailing == null ? className : "min-w-0 flex-1")}>
       <h1 className="flex flex-wrap items-baseline gap-x-2.5">
-        <HeroValue value={value} className={cn(size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])} />
+        <HeroValue
+          value={value}
+          className={cn(size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])}
+          // The section step's line height to size ratio (62 / 64), kept at a size of the layout's own.
+          style={valuePx ? { fontSize: valuePx, lineHeight: `${Math.round((valuePx * 62) / 64)}px` } : undefined}
+        />
         {label != null && <span className="font-heading text-base font-semibold text-muted-foreground">{label}</span>}
       </h1>
       {meter && <SegmentMeter done={meter.done} total={meter.total} />}

@@ -144,11 +144,12 @@ function splitKey(key: string): { bucket: string; path: string } {
 export function supabaseStore(admin: Admin): FileStore {
   return {
     name: "supabase",
-    async uploadUrl(key) {
+    async uploadUrl(key, mimeType) {
       const { bucket, path } = splitKey(key);
       const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(path);
       if (error || !data) throw new Error(`Supabase upload slot failed: ${error?.message ?? "no data"}`);
-      return { url: data.signedUrl, headers: {} };
+      // A plain PUT of the file's bytes, as supabase-js's uploadToSignedUrl sends it.
+      return { url: data.signedUrl, headers: { "Content-Type": mimeType, "x-upsert": "false" } };
     },
     async viewUrl(key, expiresIn) {
       const { bucket, path } = splitKey(key);
@@ -173,7 +174,8 @@ export function supabaseStore(admin: Admin): FileStore {
     },
     async put(key, bytes, mimeType) {
       const { bucket, path } = splitKey(key);
-      const { error } = await admin.storage.from(bucket).upload(path, bytes, { contentType: mimeType });
+      // Server writes replace what is there, as an S3 PUT does.
+      const { error } = await admin.storage.from(bucket).upload(path, bytes, { contentType: mimeType, upsert: true });
       if (error) throw new Error(`Supabase upload failed: ${error.message}`);
     },
     async remove(keys) {

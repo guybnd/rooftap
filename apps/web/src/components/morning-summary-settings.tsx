@@ -5,9 +5,9 @@
 // rules and defaults are core's morning-summary.ts.
 import { useEffect, useRef, useState } from "react";
 import { Sun } from "lucide-react";
-import { morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from "@homeup/core";
+import { MORNING_SUMMARY_TIMES, morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from "@homeup/core";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-import { TimeScrollField } from "@/components/time-scroll-field";
+import { TimePicker } from "@/components/time-picker";
 import { OfflineHint } from "@/components/offline-hint";
 import { useDataCache } from "@/lib/data-cache";
 import { createClient } from "@/lib/supabase/client";
@@ -52,12 +52,12 @@ export function MorningSummarySettings() {
         <SettingsSwitchRow title="Every morning" checked={prefs.on} onChange={(on) => change({ on })} />
         {prefs.on && (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-3">
-              <div className="min-w-0 flex-1 basis-40">
+            <div className="flex flex-col gap-2 px-3.5 py-3">
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">Time</p>
                 {!isOnline && <OfflineHint />}
               </div>
-              <TimeScrollField value={prefs.at} onChange={changeTime} />
+              <TimePicker value={prefs.at} onChange={changeTime} presets={MORNING_SUMMARY_TIMES} className="max-w-xs" />
             </div>
             <SettingsSwitchRow
               title="On quiet days"

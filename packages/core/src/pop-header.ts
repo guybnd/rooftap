@@ -14,6 +14,8 @@
 //
 // Worklet helpers come before anything that calls them.
 
+import { POP_SKY_CHART } from './pop-sky-chart';
+
 /** Smoothstep, as the mock's `sstep`. */
 export function popSstep(a: number, b: number, x: number): number {
   'worklet';
@@ -47,7 +49,11 @@ export const POP_HEADER = {
   chips: { x: 20, y: 270, dx: 0, dy: -40, scale: 1 },
 } as const;
 
-export type PopHeaderPart = 'num' | 'label' | 'sky' | 'meter' | 'chips' | 'fade';
+/**
+ * `bandSky` and `bandText` are the sky band's parts (Guy's pick B with fold F1, Dec 11, HOUP-842): the weather
+ * that travels to the bar's right end, and the condition and tips that fade first. See POP_HEADER_BAND.
+ */
+export type PopHeaderPart = 'num' | 'label' | 'sky' | 'meter' | 'chips' | 'fade' | 'bandSky' | 'bandText';
 
 /** A part's move at one point of the fold. */
 export interface PopHeaderMove {
@@ -57,6 +63,80 @@ export interface PopHeaderMove {
   opacity: number;
   /** Graphite: a further squash of the height only (the segments end 3 px tall). */
   scaleY?: number;
+}
+
+// ── Sky band (Guy's pick B + fold F1, Dec 11, HOUP-842) ─────────────────────
+// The weather and the tips share one band in the colour of the sky under the
+// date. As the header folds, the weather (icon and temperature) travels in a
+// straight line to the bar's right end, where it becomes the bar's bare
+// weather (PopSkyFold); the band closes around it and fades; the condition
+// and tips fade first. The folded bar is the one the round 2 mock drew.
+// Numbers: the pick page's fold mock (design/home-header-tight/src/fold.js).
+// Declared before the fold's worklets: the worklets Babel plugin captures what
+// a worklet reads where the worklet is declared, so a later const is undefined
+// on the phone (vitest runs without the plugin and would not see it).
+
+/** The band's fold numbers. */
+export const POP_HEADER_BAND = {
+  /**
+   * The weather's scale at the end of the fold: its temperature lands at the bare one's size (POP_SKY_CHART.tempPx
+   * over the band's POP_SKY_BAND.tempPx, 24), so the two cross-fade with no jump. The mock drew 0.85 and a bare
+   * face of its own; the bar keeps today's bare face (F1: "the folded bar is the same as today's").
+   */
+  skyScale: POP_SKY_CHART.tempPx / 24,
+  /** The condition and the tips fade over this part of the fold. */
+  textOut: { from: 0, to: 0.25 },
+  /** The band closes to a pill around the weather this far out from it (px), and fades over `out`. */
+  wrap: { x: 10, y: 8 },
+  out: { from: 0.35, to: 0.85 },
+  /**
+   * The weather stays in view the whole fold, as in the mock. Its band face hands over to the bar's bare one in one
+   * quick cut (the two faces differ by a px or two, so a slow cross-fade reads as a doubled temperature), while the
+   * band is still half there: at night the dark ink turns to the bar's light text before the band's colour has gone.
+   */
+  swap: { from: 0.6, to: 0.62 },
+} as const;
+
+/** How far the band's weather has handed over to the bar's bare one (0 band face, 1 bare) at fold `p`. */
+export function popBandSkySwap(p: number): number {
+  'worklet';
+  return popSstep(POP_HEADER_BAND.swap.from, POP_HEADER_BAND.swap.to, p);
+}
+
+/** The middle of the folded bar's row, under the status bar's foot: the middle of the mock's folded count. */
+export const POP_HEADER_ROW_MID = POP_HEADER.num.y + POP_HEADER.num.dy - POP_HEADER.statusPx + (POP_HEADER.num.px * POP_HEADER.num.scale) / 2;
+
+/** Where the band's weather ends (top left, in the header's px): flush right, on the bar's row, at the sky part's end scale. */
+export function popBandSkyEnd(place: { width: number; height?: number }, statusBottom: number, hostWidth: number): { x: number; y: number } {
+  'worklet';
+  const s = POP_HEADER_BAND.skyScale;
+  return { x: hostWidth - place.width * s, y: statusBottom + POP_HEADER_ROW_MID - ((place.height ?? 0) * s) / 2 };
+}
+
+/** A box in the header's px. */
+export interface PopHeaderRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The band's own box at fold `p`, from its box at rest to a pill around the weather's end (`sky` at rest, `skyFix`
+ * its correction), and how much of it shows.
+ */
+export function popBandChrome(p: number, rest: PopHeaderRect, sky: PopHeaderRect, skyFix: { x: number; y: number }): PopHeaderRect & { opacity: number } {
+  'worklet';
+  const s = POP_HEADER_BAND.skyScale;
+  const W = POP_HEADER_BAND.wrap;
+  const end = { x: sky.x + skyFix.x - W.x, y: sky.y + skyFix.y - W.y, width: sky.width * s + 2 * W.x, height: sky.height * s + 2 * W.y };
+  return {
+    x: lerp(rest.x, end.x, p),
+    y: lerp(rest.y, end.y, p),
+    width: lerp(rest.width, end.width, p),
+    height: lerp(rest.height, end.height, p),
+    opacity: 1 - popSstep(POP_HEADER_BAND.out.from, POP_HEADER_BAND.out.to, p),
+  };
 }
 
 /** How far the header is folded (0 open, 1 a bar) after the page scrolled `scrollY`. */
@@ -91,6 +171,13 @@ export function popHeaderMockMove(part: PopHeaderPart, p: number): PopHeaderMove
   if (part === 'chips') {
     return { x: 0, y: lerp(0, POP_HEADER.chips.dy, p), scale: 1, opacity: fadeOut };
   }
+  if (part === 'bandSky') {
+    // A straight line to the bar's right end (popHeaderCorrection gives the whole way), at the sky part's end scale.
+    return { x: 0, y: 0, scale: lerp(1, POP_HEADER_BAND.skyScale, p), opacity: 1 };
+  }
+  if (part === 'bandText') {
+    return { x: 0, y: 0, scale: 1, opacity: 1 - popSstep(POP_HEADER_BAND.textOut.from, POP_HEADER_BAND.textOut.to, p) };
+  }
   return { x: 0, y: 0, scale: 1, opacity: fadeOut };
 }
 
@@ -99,6 +186,8 @@ export interface PopHeaderPlace {
   x: number;
   y: number;
   width: number;
+  /** Only the sky band's weather needs it (its middle goes on the bar's row). */
+  height?: number;
 }
 
 /**
@@ -108,9 +197,13 @@ export interface PopHeaderPlace {
  * start on the left margin and keep it, and the weather keeps its right edge
  * as it shrinks (the mock's 69 px move is 40% of its 172 px width).
  */
-export function popHeaderCorrection(part: PopHeaderPart, place: PopHeaderPlace, statusBottom: number): { x: number; y: number } {
+export function popHeaderCorrection(part: PopHeaderPart, place: PopHeaderPlace, statusBottom: number, hostWidth = 0): { x: number; y: number } {
   'worklet';
-  if (part === 'fade' || part === 'chips') return { x: 0, y: 0 };
+  if (part === 'fade' || part === 'chips' || part === 'bandText') return { x: 0, y: 0 };
+  if (part === 'bandSky') {
+    const end = popBandSkyEnd(place, statusBottom, hostWidth);
+    return { x: end.x - place.x, y: end.y - place.y };
+  }
   const m = POP_HEADER[part];
   const y = m.y + m.dy - POP_HEADER.statusPx + statusBottom - place.y - m.dy;
   if (part === 'sky') return { x: (1 - m.scale) * place.width - m.dx, y };
@@ -134,6 +227,24 @@ export function popHeaderMove(part: PopHeaderPart, p: number, fix: { x: number; 
   // A count drawn smaller than the mock's (the strip beside the weather pill, HOUP-824) shrinks less, so it lands at the mock's size.
   const scale = part === 'num' ? lerp(1, POP_HEADER.num.scale / popHeaderNumRest(numPx), p) : m.scale;
   return { x: m.x + fix.x * p, y: m.y + fix.y * p, scale, opacity: m.opacity };
+}
+
+/**
+ * The sky band header's fold (pick B, fold F1): each part goes in a straight line to where the round 2 mock ends
+ * it, as the F1 mock drew it (the label beside the count has no bend). `follow` is the band's weather correction:
+ * the condition and tips ride along with the weather while they fade, so the two never overlap.
+ */
+export function popHeaderBandMove(part: PopHeaderPart, p: number, fix: { x: number; y: number }, numPx?: number, follow?: { x: number; y: number }): PopHeaderMove {
+  'worklet';
+  if (part === 'bandText') {
+    const m = popHeaderMockMove(part, p);
+    return { x: (follow?.x ?? 0) * p, y: (follow?.y ?? 0) * p, scale: 1, opacity: m.opacity };
+  }
+  if (part === 'label') {
+    const end = popHeaderMove(part, 1, fix, numPx);
+    return { x: end.x * p, y: end.y * p, scale: lerp(1, end.scale, p), opacity: 1 };
+  }
+  return popHeaderMove(part, p, fix, numPx);
 }
 
 /** The count's size in the strip beside the weather pill: the hero-section step (packages/ui tailwind preset), 64 px. */
@@ -232,7 +343,7 @@ function graphiteEndScale(part: PopHeaderPart, ctx: GraphiteHeaderContext): numb
 export function graphiteHeaderMove(part: PopHeaderPart, p: number, place: GraphiteHeaderPlace, ctx: GraphiteHeaderContext): PopHeaderMove {
   'worklet';
   const G = GRAPHITE_HEADER;
-  if (part === 'fade' || part === 'chips') {
+  if (part === 'fade' || part === 'chips' || part === 'bandText') {
     return { x: 0, y: 0, scale: 1, opacity: 1 - popSstep(G.fade.from, G.fade.to, p) };
   }
   const s = graphiteEndScale(part, ctx);
@@ -248,7 +359,7 @@ export function graphiteHeaderMove(part: PopHeaderPart, p: number, place: Graphi
     const numTop = rowMid - (ctx.num.height * sn) / 2;
     toX = ctx.num.x + ctx.num.width * sn + G.label.gap;
     toY = numTop + ctx.num.height * sn - G.label.lift - place.height * s;
-  } else if (part === 'sky') {
+  } else if (part === 'sky' || part === 'bandSky') {
     // Flush right, as far in from the right as the count is from the left (the mock's 20 px either side), centred on the row.
     toX = ctx.hostWidth - Math.max(0, ctx.num.x) - place.width;
     toY = rowMid - place.height / 2;

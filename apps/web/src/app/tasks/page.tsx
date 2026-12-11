@@ -50,6 +50,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { DropIn } from '@/components/ui/drop-in';
 import { useRows, wasJustAdded } from '@homeup/core';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 // FLUX-60: Household tasks & reminders — generic recurring tasks + moving template
 // FLUX-64: Mobile-first UX pass — overflow menus, pill filters, group-by, undo toasts
@@ -337,7 +338,7 @@ export default function TasksPage() {
   };
 
   if (cacheLoading || (!storeLoaded && tasks.length === 0)) {
-    return <div className="p-6 text-muted-foreground">Loading...</div>;
+    return <SkeletonPage />;
   }
 
   if (!group) {

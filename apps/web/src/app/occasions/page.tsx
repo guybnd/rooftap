@@ -58,6 +58,7 @@ import { createClient } from '@/lib/supabase/client';
 import { OccasionsKpiStrip, OccasionsRibbon, PeopleCards } from './occasions-desk';
 import { AddButton } from '@/components/ui/add-button';
 import { FocusFlash } from '@/components/focus-flash';
+import { SkeletonPage } from "@/components/ui/skeleton";
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -97,7 +98,7 @@ export default function OccasionsPage() {
     document.getElementById('occasions-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (cacheLoading || (!api.loaded && api.occasions.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || (!api.loaded && api.occasions.length === 0)) return <SkeletonPage />;
   if (!group || !currentUserId) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const editingOccasionRow = editingOccasion?.id ? api.occasionById.get(editingOccasion.id) : undefined;

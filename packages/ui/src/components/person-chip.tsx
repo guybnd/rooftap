@@ -7,7 +7,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from './text';
 import { ArriveView } from './arrive';
-import { GRAPHITE_HEAD } from '@homeup/core';
+import { GRAPHITE_HEAD, POP_SKY_BAND } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 export interface PersonChipProps {
@@ -20,11 +20,13 @@ export interface PersonChipProps {
   /** The unassigned nudge: a warning tag on the plain line, a plain pill on Graphite. */
   unassigned?: boolean;
   onPress?: () => void;
+  /** The avatar's size on the plain line when a layout asks for its own (the Pop sky band header, core POP_SKY_BAND.avatarPx). */
+  avatarPx?: number;
 }
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
-export function PersonChip({ avatar, label, count, unassigned, onPress }: PersonChipProps) {
+export function PersonChip({ avatar, label, count, unassigned, onPress, avatarPx }: PersonChipProps) {
   const material = useThemeMaterial();
   if (material.kit.head === 'number') {
     const C = GRAPHITE_HEAD.chip;
@@ -61,7 +63,7 @@ export function PersonChip({ avatar, label, count, unassigned, onPress }: Person
   }
   return (
     <View className="flex-row items-center gap-1.5">
-      {avatar?.(18)}
+      {avatar?.(avatarPx ?? 18)}
       <Text className="text-body font-medium text-foreground">
         {label}
         {count != null && <Text style={TABULAR}>{` ${count}`}</Text>}
@@ -71,8 +73,9 @@ export function PersonChip({ avatar, label, count, unassigned, onPress }: Person
 }
 
 /** The row of people under the head: chips with the theme's gap. */
-export function PeopleRow({ children }: { children: React.ReactNode }) {
+export function PeopleRow({ children, stacked }: { children: React.ReactNode; /** One person a line (the Pop sky band header, beside the count). */ stacked?: boolean }) {
   const head = useThemeMaterial().kit.head;
+  if (stacked) return <View className="items-start" style={{ gap: POP_SKY_BAND.peopleGap }}>{children}</View>;
   if (head === 'number') {
     const C = GRAPHITE_HEAD.chip;
     // The row is one part of Graphite's page rise (theme kit page 'rise').

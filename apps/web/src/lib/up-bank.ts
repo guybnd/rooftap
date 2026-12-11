@@ -27,7 +27,7 @@ import {
   type UpTransactionResource,
   upBankConnector,
 } from "@homeup/core";
-import { billingMode, householdTier } from "@/lib/billing";
+import { billingMode, householdTier } from "@/lib/limits";
 import { canStoreHouseholdKeys, decryptHouseholdKey } from "@/lib/ai/household-keys";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";

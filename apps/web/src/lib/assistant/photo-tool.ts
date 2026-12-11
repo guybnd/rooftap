@@ -3,14 +3,13 @@ import { FILE_PHOTO_TOOL, toolGate, type TrustLevel } from "@homeup/core";
 import type { AssistantTool } from "./tools";
 import { photoBytes } from "./photos";
 import { isPathInGroup } from "@/lib/files/paths";
+import { documentUploadRefusal, removeStoredDocumentFile, storeDocumentFile } from "@/lib/document-files";
 
 // The Assistant's way to keep a chat photo: it files a copy in Documents
 // (receipts, warranties, letters), which stays after the chat photo is
 // deleted at the end of the household's keep time. It follows the trust
-// level for Documents. The copy goes to the documents bucket in Supabase
-// Storage; the apps read either store (core signedDocumentUrl).
-
-const DOCUMENTS_BUCKET = "documents";
+// level for Documents. The copy goes to the server's file store
+// (lib/document-files.ts), and the apps open it through the file gate.
 
 const DOC_TYPES = [
   "receipt",
@@ -68,8 +67,14 @@ export function photoTool(admin: SupabaseClient, userId: string, groupId: string
       const id = crypto.randomUUID();
       const filename = `${title.replace(/[^\w\- ]/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "photo"}.jpg`;
       const storagePath = `${groupId}/${id}/${crypto.randomUUID()}-${filename}`;
-      const { error: upErr } = await admin.storage.from(DOCUMENTS_BUCKET).upload(storagePath, bytes, { contentType: "image/jpeg" });
-      if (upErr) return fail("Could not copy the photo into Documents.");
+      const refusal = await documentUploadRefusal(admin, groupId, bytes.length);
+      if (refusal) return fail(refusal);
+      let where: Awaited<ReturnType<typeof storeDocumentFile>>;
+      try {
+        where = await storeDocumentFile(admin, { path: storagePath, bytes, mimeType: "image/jpeg" });
+      } catch {
+        return fail("Could not copy the photo into Documents.");
+      }
       const { error } = await admin.from("documents").insert({
         id,
         group_id: groupId,
@@ -84,7 +89,7 @@ export function photoTool(admin: SupabaseClient, userId: string, groupId: string
         uploaded_by: userId,
       });
       if (error) {
-        await admin.storage.from(DOCUMENTS_BUCKET).remove([storagePath]);
+        await removeStoredDocumentFile(admin, storagePath, where).catch(() => undefined);
         return fail("Could not save it in Documents.");
       }
       return { content: [{ type: "text", text: JSON.stringify({ ok: true, document: { id, title, doc_type: docType }, link: "/documents" }) }] };

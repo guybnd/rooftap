@@ -21,7 +21,7 @@ import {
   type ShopperWant,
   type SourceOffer,
 } from "@homeup/core";
-import { billingMode, householdTier } from "@/lib/billing";
+import { billingMode, householdTier } from "@/lib/limits";
 import { householdKeys } from "@/lib/ai/household-keys";
 import { SERVER_BRAIN_KEYS, resolveAssistantBrain, type AssistantBrain } from "@/lib/assistant/provider";
 import { resolveServerKeys } from "@/lib/admin-config";

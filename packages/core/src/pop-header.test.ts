@@ -1,5 +1,8 @@
+import { POP_SKY_BAND } from './pop-theme';
+import { POP_SKY_CHART } from './pop-sky-chart';
 import { describe, expect, it } from 'vitest';
-import { GRAPHITE_HEADER, POP_HEADER, graphiteHeaderBarBottom, graphiteHeaderLabelWiden, graphiteHeaderMove, popHeaderCorrection, popHeaderLabelBeside, popHeaderLabelWiden, popHeaderNumRest, POP_STRIP_NUM_PX, popHeaderLineOpacity, popHeaderMockMove, popHeaderMove, popHeaderProgress } from './pop-header';
+import { GRAPHITE_HEADER, POP_HEADER, POP_HEADER_BAND, POP_HEADER_ROW_MID, popBandChrome, popHeaderBandMove,
+  popBandSkySwap, graphiteHeaderBarBottom, graphiteHeaderLabelWiden, graphiteHeaderMove, popHeaderCorrection, popHeaderLabelBeside, popHeaderLabelWiden, popHeaderNumRest, POP_STRIP_NUM_PX, popHeaderLineOpacity, popHeaderMockMove, popHeaderMove, popHeaderProgress } from './pop-header';
 
 
 describe('pop header shrink', () => {
@@ -130,5 +133,72 @@ describe('Graphite fold (HOUP-760)', () => {
   it('gives the chart only the room a count wider than the mock one digit leaves', () => {
     expect(graphiteHeaderLabelWiden(60, 112)).toBe(0);
     expect(graphiteHeaderLabelWiden(130, 112)).toBeCloseTo((130 * 44) / 112 - 25);
+  });
+});
+
+describe('sky band fold (pick B, fold F1)', () => {
+  it('sends the weather flush right onto the bar row at the sky end scale', () => {
+    const place = { x: 12, y: 60, width: 70, height: 26 };
+    const fix = popHeaderCorrection('bandSky', place, -16, 378);
+    const end = popHeaderMove('bandSky', 1, fix);
+    // Right edge on the header's right edge, middle on the folded row.
+    expect(place.x + end.x + place.width * end.scale).toBeCloseTo(378, 5);
+    expect(place.y + end.y + (place.height * end.scale) / 2).toBeCloseTo(-16 + POP_HEADER_ROW_MID, 5);
+    expect(end.scale).toBeCloseTo(POP_HEADER_BAND.skyScale, 5);
+    // The weather's temperature lands at the bare temperature's size.
+    expect(POP_SKY_BAND.tempPx * POP_HEADER_BAND.skyScale).toBeCloseTo(POP_SKY_CHART.tempPx, 5);
+    expect(popHeaderMove('bandSky', 0, fix)).toMatchObject({ x: 0, y: 0, scale: 1 });
+  });
+
+  it('fades the condition and tips over the first quarter', () => {
+    expect(popHeaderMockMove('bandText', 0).opacity).toBe(1);
+    expect(popHeaderMockMove('bandText', 0.25).opacity).toBe(0);
+    expect(popHeaderCorrection('bandText', { x: 5, y: 5, width: 5 }, 0)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('closes the band to a pill around the weather and fades it over 0.35 to 0.85', () => {
+    const rest = { x: 0, y: 40, width: 378, height: 46 };
+    const sky = { x: 12, y: 50, width: 70, height: 26 };
+    const fix = popHeaderCorrection('bandSky', sky, -16, 378);
+    expect(popBandChrome(0, rest, sky, fix)).toEqual({ ...rest, opacity: 1 });
+    const end = popBandChrome(1, rest, sky, fix);
+    const s = POP_HEADER_BAND.skyScale;
+    expect(end.x).toBeCloseTo(sky.x + fix.x - POP_HEADER_BAND.wrap.x, 5);
+    expect(end.width).toBeCloseTo(sky.width * s + 2 * POP_HEADER_BAND.wrap.x, 5);
+    expect(end.height).toBeCloseTo(sky.height * s + 2 * POP_HEADER_BAND.wrap.y, 5);
+    expect(end.opacity).toBe(0);
+    expect(popBandChrome(0.35, rest, sky, fix).opacity).toBe(1);
+  });
+});
+
+describe('sky band header moves (F1: straight lines)', () => {
+  it('sends the label straight to the mock end', () => {
+    const fix = { x: -30, y: 12 };
+    const end = popHeaderMove('label', 1, fix);
+    const half = popHeaderBandMove('label', 0.5, fix);
+    expect(half.x).toBeCloseTo(end.x / 2, 5);
+    expect(half.y).toBeCloseTo(end.y / 2, 5);
+    expect(popHeaderBandMove('label', 1, fix)).toMatchObject({ x: end.x, y: end.y, scale: end.scale });
+  });
+
+  it('carries the condition and tips along with the weather while they fade', () => {
+    const m = popHeaderBandMove('bandText', 0.1, { x: 0, y: 0 }, undefined, { x: 300, y: -60 });
+    expect(m.x).toBeCloseTo(30, 5);
+    expect(m.y).toBeCloseTo(-6, 5);
+    expect(m.opacity).toBeGreaterThan(0);
+    expect(m.opacity).toBeLessThan(1);
+  });
+
+  it('leaves the other parts on the round 2 path', () => {
+    expect(popHeaderBandMove('num', 0.4, { x: 3, y: 4 }, 72)).toEqual(popHeaderMove('num', 0.4, { x: 3, y: 4 }, 72));
+  });
+});
+
+describe('popBandSkySwap (HOUP-842)', () => {
+  it('keeps the band face until the band is nearly gone, then hands over to the bare one', () => {
+    expect(popBandSkySwap(0)).toBe(0);
+    expect(popBandSkySwap(POP_HEADER_BAND.swap.from)).toBe(0);
+    expect(popBandSkySwap(POP_HEADER_BAND.swap.to)).toBe(1);
+    expect(POP_HEADER_BAND.swap.to).toBeLessThanOrEqual(POP_HEADER_BAND.out.to);
   });
 });

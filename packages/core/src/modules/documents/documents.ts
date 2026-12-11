@@ -31,6 +31,7 @@ import { documents$ } from '../../data/stores';
 import { envRandomUUID } from '../../data/store-environment';
 import type { ModuleFeatureId } from '../../module-features';
 import { getDocumentStorage, requestDocumentStorage } from './document-storage';
+import { gateFileUrl, gateRemoveFile, gateUpload } from '../../data/file-gate-client';
 import { DOCUMENT_FILE_LIMITS } from '../../entitlements';
 import type { SectionHue } from '../../section-hues';
 
@@ -180,9 +181,15 @@ export async function uploadDocument({
   // Pre-generate the row id so the storage path and the metadata row agree.
   const documentId = envRandomUUID();
   const safeName = input.filename.replace(/[^\w.\-]/g, '_');
-  const path = `${groupId}/${documentId}/${envRandomUUID()}-${safeName}`;
+  let path = `${groupId}/${documentId}/${envRandomUUID()}-${safeName}`;
 
-  const storedInR2 = await uploadToR2(path, input);
+  // The file gate names the path and checks the household's plan.
+  const gated = input.mimeType
+    ? await gateUpload('document', { groupId, itemId: documentId, filename: input.filename, mimeType: input.mimeType, sizeBytes: input.sizeBytes, body: input.body, uri: input.uri })
+    : undefined;
+  if (gated && 'error' in gated) throw new Error(gated.error);
+  if (gated) path = gated.path;
+  const storedInR2 = !!gated || (await uploadToR2(path, input));
   if (!storedInR2) {
     if (input.sizeBytes > SUPABASE_DOCUMENT_MAX_BYTES) {
       throw new Error(`File is too large (max ${SUPABASE_DOCUMENT_MAX_LABEL}).`);
@@ -220,7 +227,8 @@ export async function uploadDocument({
 
   if (insErr || !data) {
     // Roll back the orphaned storage object so we don't leak files.
-    if (storedInR2) await requestDocumentStorage({ op: 'delete', bucket: DOCUMENTS_BUCKET, path });
+    if (gated) await gateRemoveFile(DOCUMENTS_BUCKET, path);
+    else if (storedInR2) await requestDocumentStorage({ op: 'delete', bucket: DOCUMENTS_BUCKET, path });
     else await supabase.storage.from(DOCUMENTS_BUCKET).remove([path]);
     throw new Error('Could not save the document. Please try again.');
   }
@@ -605,7 +613,10 @@ export async function signedDocumentUrl(
   expiresIn = SIGNED_URL_TTL_SECONDS,
   bucket: string = DOCUMENTS_BUCKET
 ): Promise<string | null> {
-  // Hosted: the R2 copy when there is one (.docs/r2-storage.md).
+  // The file gate signs from wherever the file is (.docs/r2-storage.md).
+  const gated = await gateFileUrl(bucket, storagePath);
+  if (gated !== undefined) return gated;
+  // A server from before the gate: its R2 copy when there is one.
   if (bucket === DOCUMENTS_BUCKET) {
     const reply = await requestDocumentStorage({ op: 'view', bucket, path: storagePath });
     if (reply?.provider === 'r2' && reply.url) return reply.url;
@@ -691,9 +702,12 @@ export async function deleteDocument(
   doc: Pick<Document, 'id' | 'storage_path' | 'source' | 'group_id'>
 ): Promise<void> {
   if (documentBucket(doc.source) === DOCUMENTS_BUCKET) {
-    await supabase.storage.from(DOCUMENTS_BUCKET).remove([doc.storage_path]);
-    // The R2 copy too, if the file has one (a no-op elsewhere).
-    await requestDocumentStorage({ op: 'delete', bucket: DOCUMENTS_BUCKET, path: doc.storage_path });
+    // The file gate deletes from every store; a server from before it gets the old two steps.
+    if ((await gateRemoveFile(DOCUMENTS_BUCKET, doc.storage_path)) === undefined) {
+      await supabase.storage.from(DOCUMENTS_BUCKET).remove([doc.storage_path]);
+      // The R2 copy too, if the file has one (a no-op elsewhere).
+      await requestDocumentStorage({ op: 'delete', bucket: DOCUMENTS_BUCKET, path: doc.storage_path });
+    }
   }
   const store$ = documents$(doc.group_id) as unknown as Record<string, Observable<Document>>;
   store$[doc.id].assign({ deleted: true });
@@ -751,7 +765,9 @@ export async function deleteLegacyDocument(
   const table = doc.key.slice(0, sep);
   const id = doc.key.slice(sep + 1);
 
-  await supabase.storage.from(doc.bucket).remove([doc.storagePath]);
+  if ((await gateRemoveFile(doc.bucket, doc.storagePath)) === undefined) {
+    await supabase.storage.from(doc.bucket).remove([doc.storagePath]);
+  }
 
   if (table === 'cost_documents') {
     await supabase.from('cost_documents').delete().eq('id', id);

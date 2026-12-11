@@ -25,6 +25,8 @@ const EXPECTED: Record<string, string | null> = {
   invite: null,
   // adb sign-in for the dev build (lib/dev-sign-in.ts)
   'dev-sign-in': null,
+  // QA film of the shared loading shape for the dev build (HOUP-719)
+  'dev-loading-shape': null,
 };
 
 const APP_DIR = fileURLToPath(new URL('../app', import.meta.url));
