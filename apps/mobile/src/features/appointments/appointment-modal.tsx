@@ -21,7 +21,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { Text, DateScrollField, FieldRow, ItemFormSheet, Input, SegmentedControl, TimePicker } from '@homeup/ui';
-import { pickAgentColor, type Agent, type Apartment, type Appointment } from '@homeup/core';
+import { pickAgentColor, type Agent, type Apartment, type Appointment, saveUserSettings } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { randomUUID } from '@/lib/uuid';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -113,13 +113,10 @@ export function AppointmentModal({
     const scheduledAt = new Date(y, m - 1, d, h, min);
 
     if (duration !== defaultDurationMinutes) {
-      getCurrentSupabaseClient()
-        .from('user_settings')
-        .upsert({ user_id: currentUserId, appointment_duration_minutes: duration }, { onConflict: 'user_id' })
-        .then(undefined, () => {
-          // Offline, or the client isn't bound yet — the appointment save
-          // below still proceeds; the next duration change will retry.
-        });
+      // Offline, or the client isn't bound yet: saveUserSettings gives up
+      // quietly, the appointment save below still proceeds, and the next
+      // duration change will retry.
+      void saveUserSettings(getCurrentSupabaseClient(), { appointment_duration_minutes: duration }, { userId: currentUserId });
     }
 
     if (showAgentCapture && agentName.trim()) {

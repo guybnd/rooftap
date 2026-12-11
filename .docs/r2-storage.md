@@ -55,19 +55,25 @@ Every hosted file is reached through one server component, the file gate (`apps/
 
 ## Copying existing files
 
-`scripts/storage/copy-to-r2.mjs`. Put the four `R2_*` values plus `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `apps/web/.env.local`, then:
+`scripts/storage/copy-files.mjs` copies every hosted file between Supabase Storage and the S3 store, in either direction. It covers all five buckets. Put `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and the store settings (`FILE_STORE_*`, or the four `R2_*` values) in `apps/web/.env.local`, then:
 
 ```bash
-node --env-file=apps/web/.env.local scripts/storage/copy-to-r2.mjs           # dry run: counts and sizes only
-node --env-file=apps/web/.env.local scripts/storage/copy-to-r2.mjs --apply   # copy
+node --env-file=apps/web/.env.local scripts/storage/copy-files.mjs                       # dry run: Supabase to the S3 store
+node --env-file=apps/web/.env.local scripts/storage/copy-files.mjs --apply               # copy
+node --env-file=apps/web/.env.local scripts/storage/copy-files.mjs --move-listing-pdfs --apply
+node --env-file=apps/web/.env.local scripts/storage/copy-files.mjs --from s3 --to supabase --apply
+node --env-file=apps/web/.env.local scripts/storage/copy-files.mjs --from s3 --to s3-target --apply
 ```
 
-- It never deletes or changes anything in Supabase. Originals stay as the backup.
-- Each PUT carries Content-MD5, so R2 rejects a corrupted copy. Then the script HEADs the copy and checks size and MD5 again.
-- A file switches to R2 only once its copy exists, so a partial or failed run is harmless. Re-running skips files already copied.
-- It writes `r2-copy-report-<time>.json` (gitignored) listing every file's outcome, and exits non-zero if anything failed.
+To move to another S3 provider, such as from R2 to AWS S3, set the new store in `TARGET_FILE_STORE_ENDPOINT`, `TARGET_FILE_STORE_BUCKET`, `TARGET_FILE_STORE_ACCESS_KEY_ID`, `TARGET_FILE_STORE_SECRET_ACCESS_KEY` and `TARGET_FILE_STORE_REGION`. Copy with `--to s3-target`. Then point the `FILE_STORE_*` values at the new store.
 
-Freeing Supabase space (deleting the originals) is a separate, deliberate step. It isn't scripted.
+- It never deletes anything, in either store. The originals stay as the backup.
+- A copy counts only when the destination has the same MD5 as the source bytes. Uploads to the S3 store also carry Content-MD5, so the store rejects changed bytes.
+- The file gate reads the S3 store first and Supabase second. A partial or failed run is harmless. A second run skips a file that is already there with the same MD5. It reports a different file at the same path and does not overwrite it.
+- `--move-listing-pdfs` handles older listing PDF pictures, which sit in `pdf-extracts/<file>` with no household in the path. It copies each one to `pdf-extracts/<household>/<file>` in both stores. Then it points the picture's photo rows at the new path. It skips a picture that rows of two households name.
+- It writes `storage-copy-report-<time>.json` (gitignored). The report lists the outcome for each file and the old value of every changed row. A failed run exits with a non-zero code.
+
+To free Supabase space, delete the originals as a separate step. No script does it.
 
 ## Turning R2 off
 

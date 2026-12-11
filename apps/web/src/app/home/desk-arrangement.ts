@@ -1,3 +1,4 @@
+import { readLocalPref, removeLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 // Hearth §13.7 "Desktop shell" (Guy, 2026-10-22): on a wide screen Home is a
 // free 12-column grid of modules. In Arrange you drag a module by its grip
 // and resize it from its edges, at its real size. A module fits its content
@@ -25,9 +26,9 @@ export interface DeskItem {
   fit: boolean;
 }
 
-// v3: the Today band layout became the default (Guy's pick B, 2026-12-05),
-// so older saves start over on it.
-export const DESK_ARRANGEMENT_STORAGE_KEY = "homeup-desktop-home-grid-v3";
+// Kept as core local pref 'desktop.homeArrangement' (key ...-grid-v3: the Today
+// band layout became the default, Guy's pick B, 2026-12-05, so older saves
+// start over on it).
 
 /**
  * Guy's pick B (2026-12-05): the Today band across the top, the week board
@@ -101,7 +102,7 @@ export function mergeLayout(items: DeskItem[], layout: readonly { i: string; x: 
 
 export function readDeskItems(): DeskItem[] {
   try {
-    const raw = window.localStorage.getItem(DESK_ARRANGEMENT_STORAGE_KEY);
+    const raw = readLocalPref('desktop.homeArrangement');
     return normalizeDeskItems(raw ? JSON.parse(raw) : null);
   } catch {
     return DEFAULT_DESK_ITEMS;
@@ -110,8 +111,8 @@ export function readDeskItems(): DeskItem[] {
 
 export function saveDeskItems(items: DeskItem[] | null) {
   try {
-    if (items) window.localStorage.setItem(DESK_ARRANGEMENT_STORAGE_KEY, JSON.stringify(items));
-    else window.localStorage.removeItem(DESK_ARRANGEMENT_STORAGE_KEY);
+    if (items) writeLocalPref('desktop.homeArrangement', JSON.stringify(items));
+    else removeLocalPref('desktop.homeArrangement');
   } catch {
     // Storage blocked: the arrangement still applies until the tab closes.
   }

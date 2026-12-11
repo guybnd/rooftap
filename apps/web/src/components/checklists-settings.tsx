@@ -1,6 +1,6 @@
 "use client";
 
-import { authGateway } from "@homeup/core";
+import { saveUserSettings, type UserSettings } from "@homeup/core";
 // HOUP-327: account-wide checklist defaults — sink completed items to a
 // collapsible band (default on), start that band collapsed (default off),
 // and a default sort mode. Persist-then-refresh upsert exactly like
@@ -21,16 +21,8 @@ const SORT_OPTIONS = CHECKLIST_SORT_MODES.map((mode) => ({
   label: mode === "recent" ? "Recent" : CHECKLIST_SORT_LABELS[mode],
 }));
 
-async function persist(payload: Record<string, unknown>) {
-  const supabase = createClient();
-  const { data: { user } } = await authGateway.getUser(supabase);
-  if (!user) return;
-  await supabase
-    .from("user_settings")
-    .upsert(
-      { user_id: user.id, updated_at: new Date().toISOString(), ...payload },
-      { onConflict: "user_id" },
-    );
+async function persist(payload: Partial<UserSettings>) {
+  await saveUserSettings(createClient(), payload);
 }
 
 export function ChecklistsSettings() {

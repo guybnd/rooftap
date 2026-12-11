@@ -3,13 +3,13 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import {
   DEFAULT_THEME_PREFERENCE,
-  THEME_PREFERENCE_STORAGE_KEY,
   isLightTheme,
   parseThemePreference,
   resolveThemePreference,
   type ThemeId,
   type ThemePreference,
 } from "@homeup/core";
+import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
 interface ThemeContext {
   /** What the person picked ("system" follows the device). */
@@ -41,7 +41,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [scheme, setScheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    setPreferenceState(parseThemePreference(localStorage.getItem(THEME_PREFERENCE_STORAGE_KEY)));
+    setPreferenceState(parseThemePreference(readLocalPref('theme.preference')));
     setScheme(deviceScheme());
     const media = window.matchMedia?.(DARK_QUERY);
     if (!media) return;
@@ -58,7 +58,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);
-    localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, next);
+    writeLocalPref('theme.preference', next);
   }, []);
 
   return <ThemeCtx.Provider value={{ preference, theme, setPreference }}>{children}</ThemeCtx.Provider>;

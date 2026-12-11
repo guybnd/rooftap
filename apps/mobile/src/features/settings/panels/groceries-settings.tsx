@@ -14,7 +14,7 @@
 //    for pre-sync paint) is dropped — native has no localStorage and
 //    `userSettings` already round-trips through the DataCacheProvider
 //    snapshot for the equivalent cold-start behavior.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronUp, GripVertical, RotateCcw, ShoppingCart } from 'lucide-react-native';
@@ -102,14 +102,8 @@ export function GroceriesSettings() {
       grocery_aisle_units?: Record<string, string>;
       grocery_suggest_dismiss?: string | null;
     }) => {
-      const supabase = getCurrentSupabaseClient();
-      const {
-        data: { user },
-      } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from('user_settings')
-        .upsert({ user_id: user.id, ...payload, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      await saveUserSettings(getCurrentSupabaseClient(), payload);
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
     },
     [refresh]

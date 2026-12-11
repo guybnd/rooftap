@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
 /**
  * A how-to line ("Double-click a time slot to add...") that shows on the
@@ -14,14 +15,11 @@ import { useEffect, useState } from 'react';
 export function useFirstUseHint(key: string): boolean {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const storageKey = `rooftap.hint-seen.${key}`;
-    try {
-      if (localStorage.getItem(storageKey)) return;
-      localStorage.setItem(storageKey, '1');
-      setShow(true);
-    } catch {
-      // Storage off (private mode): show nothing rather than nag every visit.
-    }
+    // Storage off (private mode): the write keeps nothing, so a reader that
+    // cannot tell shows nothing rather than nag every visit.
+    if (readLocalPref('hints.seen', key)) return;
+    writeLocalPref('hints.seen', '1', key);
+    if (readLocalPref('hints.seen', key)) setShow(true);
   }, [key]);
   return show;
 }

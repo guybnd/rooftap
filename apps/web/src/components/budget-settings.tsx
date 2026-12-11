@@ -1,6 +1,6 @@
 "use client";
 
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -27,21 +27,11 @@ export function BudgetSettings() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       setSaving(true);
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user) { setSaving(false); return; }
-
-      const payload = {
-        user_id: user.id,
+      await saveUserSettings(createClient(), {
         rent_min: rentMin ? parseInt(rentMin, 10) : null,
         rent_max: rentMax ? parseInt(rentMax, 10) : null,
-        updated_at: new Date().toISOString(),
-      };
-
-      await supabase
-        .from("user_settings")
-        .upsert(payload, { onConflict: "user_id" });
-
+      });
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
       setSaving(false);
     }, 800);

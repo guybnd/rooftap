@@ -7,7 +7,7 @@
 // from. Reads/writes default_section + calendar_show_pulled_events_in_todo
 // straight off `userSettings` via the same persist-then-refresh upsert
 // pattern this ticket's household-settings.tsx/costs-settings.tsx panels use.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { History, SlidersHorizontal } from 'lucide-react-native';
@@ -20,14 +20,7 @@ import { sectionIcons } from '@/lib/section-icons';
 
 async function persistUserSettings(payload: Record<string, unknown>) {
   try {
-    const supabase = getCurrentSupabaseClient();
-    const {
-      data: { user },
-    } = await authGateway.getUser(supabase);
-    if (!user) return;
-    await supabase
-      .from('user_settings')
-      .upsert({ user_id: user.id, updated_at: new Date().toISOString(), ...payload }, { onConflict: 'user_id' });
+    await saveUserSettings(getCurrentSupabaseClient(), payload);
   } catch {
     // Offline, or the client isn't bound yet — local state already reflects
     // the change; the next successful edit will persist it.

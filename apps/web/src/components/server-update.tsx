@@ -15,7 +15,6 @@ import {
   SERVER_UPDATER_INSTALL_COMMAND,
   SERVER_UPGRADE_COMMANDS,
   SERVER_UPGRADE_DOCS_URL,
-  SEEN_SERVER_UPDATE_KEY,
   currentUpdaterStatus,
   refreshServerUpdate,
   serverUpdateNotice,
@@ -31,6 +30,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { SettingsPanel } from "@/components/settings-panel";
 import { useDataCache } from "@/lib/data-cache";
 import { cn } from "@/lib/utils";
+import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
 const ABOUT_HREF = "/settings/whats-new";
 const TOAST_MS = 15000;
@@ -183,13 +183,13 @@ export function ServerUpdateToast() {
     if (!update) return;
     let seen: string | null = null;
     try {
-      seen = window.localStorage.getItem(SEEN_SERVER_UPDATE_KEY);
+      seen = readLocalPref('server.seenUpdate');
     } catch {
       // Storage unavailable: announce, and maybe again next visit.
     }
     if (!shouldAnnounceServerUpdate(update, seen)) return;
     try {
-      window.localStorage.setItem(SEEN_SERVER_UPDATE_KEY, update.latest);
+      writeLocalPref('server.seenUpdate', update.latest);
     } catch {
       // Worst case the toast repeats next visit.
     }

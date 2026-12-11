@@ -1,6 +1,6 @@
 "use client";
 
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect } from "react";
 import { useSectionSettings } from "@/lib/use-section";
 import { getEnabledSections, useModules } from "@homeup/core";
@@ -45,16 +45,10 @@ export function SectionPreferences() {
   async function handleToggleCalendarEventsInTodo() {
     setSavingCalendarToggle(true);
     try {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from("user_settings")
-        .upsert({
-          user_id: user.id,
-          calendar_show_pulled_events_in_todo: !showCalendarEventsInTodo,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "user_id" });
+      await saveUserSettings(createClient(), {
+        calendar_show_pulled_events_in_todo: !showCalendarEventsInTodo,
+      });
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
     } finally {
       setSavingCalendarToggle(false);

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { UserSettings } from '../types';
 import { createWriteGate } from '../hero';
+import { saveUserSettings } from '../module-settings';
 
 type Countdown = UserSettings['home_hero_countdown'];
 
@@ -60,10 +61,8 @@ export function useHeroModuleConfig({ userSettings, currentUserId, refresh }: He
       async (next) => {
         const userId = currentUserIdRef.current;
         if (!userId) return;
-        await getClientRef
-          .current()
-          .from('user_settings')
-          .upsert({ user_id: userId, updated_at: new Date().toISOString(), home_hero_countdown: next }, { onConflict: 'user_id' });
+        await saveUserSettings(getClientRef.current(), { home_hero_countdown: next }, { userId });
+        // Reload either way: a refused write puts the stored value back on screen.
         await refreshRef.current();
       },
       { onSettle: () => setSettleTick((t) => t + 1) }
@@ -95,9 +94,7 @@ export function useHeroModuleConfig({ userSettings, currentUserId, refresh }: He
     const supabase = getClient();
     pendingWrites.current += 1;
     const write = writeQueue.current.then(() =>
-      supabase
-        .from('user_settings')
-        .upsert({ user_id: currentUserId, updated_at: new Date().toISOString(), home_hero_modules: next }, { onConflict: 'user_id' })
+      saveUserSettings(supabase, { home_hero_modules: next }, { userId: currentUserId })
     );
     writeQueue.current = write.then(
       () => undefined,

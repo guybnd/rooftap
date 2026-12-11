@@ -16,6 +16,7 @@ import type { Change } from '@legendapp/state';
 import type { PersistMetadata } from '@legendapp/state/sync';
 import { observablePersistIndexedDB } from '@legendapp/state/persist-plugins/indexeddb';
 import { createClient } from '@/lib/supabase/client';
+import { browserStore } from '@/lib/local-prefs-web';
 import { STORE_MODULES, configureStoreEnvironment, stripSymbolKeys, type StoreEnvironment } from '@homeup/core';
 
 // Every IndexedDB-backed store's persist `name` must be declared up front: the
@@ -113,14 +114,8 @@ const browserStoreEnvironment: StoreEnvironment = {
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   },
-  keyValue: {
-    getItem(key) {
-      return window.localStorage.getItem(key);
-    },
-    setItem(key, value) {
-      window.localStorage.setItem(key, value);
-    },
-  },
+  // The same device store as the preferences (lib/local-prefs-web.ts).
+  keyValue: browserStore,
   randomUUID: () => crypto.randomUUID(),
 };
 

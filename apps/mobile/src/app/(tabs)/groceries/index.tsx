@@ -30,7 +30,7 @@
 // ScrollView) instead of a per-aisle ternary inside one ScrollView. The lede,
 // controls, session panel, suggest-re-add, and add-custom-aisle control are
 // shared between both branches via `GroceriesListHeader`/`GroceriesAddAisleFooter`.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,10 +43,9 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
-import * as SecureStore from 'expo-secure-store';
 import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Plus, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
 import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
-import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, GROCERY_SHOW_KEY, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
+import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
@@ -82,12 +81,10 @@ import { GroupCardSlice, ListSlice, RowHost, groupFrameClass, listCards, useGrou
 import { GroceriesListHeader, GroceriesTripSummary, GroceriesCollapsedBar, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
+import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
-// HOUP-225: aisle-collapse state now persists across sessions (was
-// in-memory-only) — mirrors web page.tsx's localStorage mirror, via
-// expo-secure-store (the established local-pref store on native, see
-// theme-context.tsx's header comment).
-const COLLAPSED_AISLES_KEY = 'homeup-grocery-collapsed-aisles';
+// HOUP-225: aisle-collapse state persists across sessions as a local pref
+// (core local-prefs.ts; moved out of SecureStore once by HOUP-865).
 
 // HOUP-207: the browse-path flattened row union — one aisle produces a
 // header row, its (possibly empty) item rows, then an optional quick-add
@@ -327,7 +324,7 @@ export default function GroceriesSectionScreen() {
     collapsedHydratedRef.current = true;
     (async () => {
       try {
-        const raw = await SecureStore.getItemAsync(COLLAPSED_AISLES_KEY);
+        const raw = await migrateFromSecureStore('groceries.collapsedAislesPhone');
         if (raw) setCollapsedAisles(new Set(JSON.parse(raw)));
       } catch {
         // best effort — falls back to the in-memory default
@@ -336,7 +333,7 @@ export default function GroceriesSectionScreen() {
   }, []);
 
   React.useEffect(() => {
-    void SecureStore.getItemAsync(GROCERY_SHOW_KEY)
+    void migrateFromSecureStore('groceries.show')
       .then((raw) => {
         if (raw) setShow(parseGroceryShow(raw));
       })
@@ -344,7 +341,7 @@ export default function GroceriesSectionScreen() {
   }, []);
   const handleShowChange = React.useCallback((next: GroceryShowFilter) => {
     setShow(next);
-    void SecureStore.setItemAsync(GROCERY_SHOW_KEY, next).catch(() => {});
+    writeLocalPref('groceries.show', next);
   }, []);
 
   // HOUP-317: list view mode syncs via user_settings.grocery_sort_mode —
@@ -361,12 +358,7 @@ export default function GroceriesSectionScreen() {
 
   const persistSortMode = React.useCallback(async (mode: GrocerySortMode) => {
     try {
-      const supabase = getCurrentSupabaseClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from('user_settings')
-        .upsert({ user_id: user.id, grocery_sort_mode: mode, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      await saveUserSettings(getCurrentSupabaseClient(), { grocery_sort_mode: mode });
     } catch {
       // Offline — local state already reflects the change; the next
       // successful write will persist it (AC 9: reaches the DB "next write").
@@ -1030,7 +1022,7 @@ export default function GroceriesSectionScreen() {
       const next = new Set(prev);
       if (next.has(aisleKey)) next.delete(aisleKey);
       else next.add(aisleKey);
-      void SecureStore.setItemAsync(COLLAPSED_AISLES_KEY, JSON.stringify([...next])).catch(() => {});
+      writeLocalPref('groceries.collapsedAislesPhone', JSON.stringify([...next]));
       return next;
     });
   }, []);

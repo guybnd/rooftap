@@ -7,6 +7,7 @@ import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
 import { fetchGroupData, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
+import { browserStore } from '@/lib/local-prefs-web';
 
 // FLUX-150 slice 8: DataCacheProvider is now a slim group/identity provider.
 // Every section table it used to fetch directly (apartments, agents,
@@ -46,7 +47,7 @@ if (typeof window !== "undefined") {
   setHouseholdCurrency(householdCurrency(snap?.group));
   // This month's last totals (core up-overview.ts), so Home's Budget opens on them.
   try {
-    initUpOverviewMemory(window.localStorage);
+    initUpOverviewMemory(browserStore);
   } catch {
     // Storage blocked: Home waits for the bank read instead.
   }

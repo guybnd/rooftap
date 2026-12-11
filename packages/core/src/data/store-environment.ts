@@ -41,6 +41,8 @@ export interface StoreEnvironment {
   keyValue: {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
+    /** Optional: a store without it keeps the old value (core local-prefs.ts). */
+    removeItem?(key: string): void;
   };
   /**
    * Native-safe UUID generation (HOUP-93). Replaces the browser-only

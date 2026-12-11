@@ -3,6 +3,7 @@
 import { createContext, useContext, useLayoutEffect, useEffect, useState } from "react";
 import { DEFAULT_SITE_LOOK, SITE_LOOK_DATA, SITE_LOOK_KEY, SITE_LOOKS, asSiteLook, type SiteLook } from "./site-look";
 import { DESKTOP_SCREEN_IDS, SCREEN_IDS } from "./screens";
+import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
 /** The look the page wears now. SitePage provides it; outside one every part is Pop. */
 export const SiteLookContext = createContext<SiteLook>(DEFAULT_SITE_LOOK);
@@ -29,7 +30,7 @@ export function useSiteLookState(root: React.RefObject<HTMLElement | null>) {
     // page mounted in the browser), read the pick itself.
     let stored: string | null = null;
     try {
-      stored = localStorage.getItem(SITE_LOOK_KEY);
+      stored = readLocalPref('site.look');
     } catch {
       // Storage off: the default look.
     }
@@ -40,7 +41,7 @@ export function useSiteLookState(root: React.RefObject<HTMLElement | null>) {
   const setLook = (next: SiteLook) => {
     setLookState(next);
     try {
-      localStorage.setItem(SITE_LOOK_KEY, next);
+      writeLocalPref('site.look', next);
     } catch {
       // Private mode or storage off: the pick lasts this visit only.
     }

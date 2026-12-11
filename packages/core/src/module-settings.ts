@@ -84,16 +84,32 @@ export function moduleSettingsTitle(label: string): string {
   return `${label} settings`;
 }
 
-/** Saves part of this person's user_settings row. Offline or signed out it does nothing; callers keep their local value. */
-export async function saveUserSettings(supabase: SupabaseClient, patch: Partial<UserSettings>): Promise<boolean> {
+/** Columns to change in a user_settings row; null clears one. */
+export type UserSettingsPatch = { [K in keyof UserSettings]?: UserSettings[K] | null };
+
+/**
+ * Saves part of this person's user_settings row: the one place apps write it
+ * (HOUP-865, settings gateway; settings-gateway.test.ts). Offline or signed out
+ * it does nothing and answers false; callers keep their local value. Pass
+ * `userId` when the caller already knows who is signed in, to skip the lookup.
+ */
+export async function saveUserSettings(
+  supabase: SupabaseClient,
+  patch: UserSettingsPatch,
+  { userId }: { userId?: string | null } = {},
+): Promise<boolean> {
   try {
-    const {
-      data: { user },
-    } = await authGateway.getUser(supabase);
-    if (!user) return false;
+    let id = userId ?? null;
+    if (!id) {
+      const {
+        data: { user },
+      } = await authGateway.getUser(supabase);
+      id = user?.id ?? null;
+    }
+    if (!id) return false;
     const { error } = await supabase
       .from('user_settings')
-      .upsert({ user_id: user.id, updated_at: new Date().toISOString(), ...patch }, { onConflict: 'user_id' });
+      .upsert({ user_id: id, updated_at: new Date().toISOString(), ...patch }, { onConflict: 'user_id' });
     return !error;
   } catch {
     return false;

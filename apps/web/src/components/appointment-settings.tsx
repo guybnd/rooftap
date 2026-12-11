@@ -1,6 +1,6 @@
 "use client";
 
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -26,18 +26,8 @@ export function AppointmentSettings() {
       if (isNaN(parsed) || parsed < 1 || parsed > 180) return;
 
       setSaving(true);
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user) { setSaving(false); return; }
-
-      await supabase
-        .from("user_settings")
-        .upsert({
-          user_id: user.id,
-          appointment_duration_minutes: parsed,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "user_id" });
-
+      await saveUserSettings(createClient(), { appointment_duration_minutes: parsed });
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
       setSaving(false);
     }, 800);

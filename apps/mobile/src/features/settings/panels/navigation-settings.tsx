@@ -10,7 +10,7 @@
 // signature to next/navigation's), so the "current section stays visible"
 // guard ports verbatim. Persists hidden_sections/section_order via the same
 // getCurrentSupabaseClient() upsert pattern as this ticket's sibling panels.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { usePathname } from 'expo-router';
@@ -35,14 +35,7 @@ import { SettingsPanel } from './settings-panel';
 
 async function persistUserSettings(payload: Record<string, unknown>) {
   try {
-    const supabase = getCurrentSupabaseClient();
-    const {
-      data: { user },
-    } = await authGateway.getUser(supabase);
-    if (!user) return;
-    await supabase
-      .from('user_settings')
-      .upsert({ user_id: user.id, updated_at: new Date().toISOString(), ...payload }, { onConflict: 'user_id' });
+    await saveUserSettings(getCurrentSupabaseClient(), payload);
   } catch {
     // Offline, or the client isn't bound yet — local state already reflects
     // the change; the next successful edit will persist it.

@@ -55,6 +55,7 @@ import { HelperMark, RooftapMark, RooftapTile } from "@/components/brand/rooftap
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { sectionIconFor } from "@/lib/section-icons";
 import { useSpectrumEdge } from "@/components/spectrum-edge";
+import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
 const popupToast = { error: (m: string) => toast.error(m), message: (m: string) => toast(m) };
 
@@ -497,13 +498,12 @@ function BackToChat({
   );
 }
 
-const BUBBLE_SPOT_KEY = "rooftap:bubble-spot";
 /** Room kept free above the bubble's highest spot. */
 const BUBBLE_TOP_ROOM = 72;
 
 function savedBubbleSpot() {
   try {
-    const raw = window.localStorage.getItem(BUBBLE_SPOT_KEY);
+    const raw = readLocalPref('assistant.bubbleSpot');
     const v = raw ? JSON.parse(raw) : null;
     if (v && (v.side === "left" || v.side === "right") && typeof v.lift === "number") setBubbleSpot(v);
   } catch {
@@ -581,7 +581,7 @@ function DraggableBubble({
     dropped.current = rect ? { left: rect.left, top: rect.top } : null;
     setBubbleSpot(next);
     try {
-      window.localStorage.setItem(BUBBLE_SPOT_KEY, JSON.stringify(next));
+      writeLocalPref('assistant.bubbleSpot', JSON.stringify(next));
     } catch {
       // Kept for this visit only.
     }

@@ -27,7 +27,6 @@ import { useRouter, type Href } from 'expo-router';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
-import * as SecureStore from 'expo-secure-store';
 import { AlarmClock, Check, ChevronRight, Clock, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles, User } from 'lucide-react-native';
 import {
   Text,
@@ -92,6 +91,7 @@ import {
 } from '@homeup/core';
 import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
+import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 type Priority = 'low' | 'medium' | 'high';
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
@@ -152,25 +152,23 @@ function absoluteDateLabel(dueDate: string): string {
 }
 
 // HOUP-283: tapping a due date toggles relative<->absolute display, app-wide
-// and persisted (mirrors apps/mobile/src/app/(tabs)/tasks/index.tsx's
-// COUNTDOWN_DISMISSED_KEY SecureStore pattern). One module-level observable
+// and persisted as a local pref (core local-prefs.ts). One module-level observable
 // (not per-row state) so every mounted TaskRow — the Tasks screen and the
 // home agenda both render this same component — reacts together.
 type DateDisplayMode = 'relative' | 'absolute';
-const TASKS_DATE_DISPLAY_KEY = 'tasks_date_display_mode';
 const dateDisplayMode$ = observable<DateDisplayMode>('relative');
 let dateDisplayModeLoaded = false;
 function ensureDateDisplayModeLoaded() {
   if (dateDisplayModeLoaded) return;
   dateDisplayModeLoaded = true;
-  SecureStore.getItemAsync(TASKS_DATE_DISPLAY_KEY).then((stored) => {
+  migrateFromSecureStore('tasks.dateDisplay').then((stored) => {
     if (stored === 'relative' || stored === 'absolute') dateDisplayMode$.set(stored);
   });
 }
 function toggleDateDisplayMode() {
   const next: DateDisplayMode = dateDisplayMode$.get() === 'relative' ? 'absolute' : 'relative';
   dateDisplayMode$.set(next);
-  void SecureStore.setItemAsync(TASKS_DATE_DISPLAY_KEY, next);
+  writeLocalPref('tasks.dateDisplay', next);
 }
 
 // ── Swipe configs (Hearth M3: right=complete/left=snooze) ──────────────────

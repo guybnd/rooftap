@@ -4,7 +4,7 @@
 // reminder consumer reads this column yet (apps/mobile/src/app/setup is still
 // a Phase 2 placeholder), but persisting it here already unblocks that screen
 // once it ships.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { BellRing } from 'lucide-react-native';
@@ -37,16 +37,8 @@ function useDaysSetting(column: DaysColumn, fallback: number, min: number) {
       setSaving(true);
       const parsed = val ? Math.max(min, Math.round(Number(val))) : fallback;
       try {
-        const supabase = getCurrentSupabaseClient();
-        const {
-          data: { user },
-        } = await authGateway.getUser(supabase);
-        if (!user) return;
-
-        await supabase.from('user_settings').upsert(
-          { user_id: user.id, [column]: parsed, updated_at: new Date().toISOString() },
-          { onConflict: 'user_id' }
-        );
+        await saveUserSettings(getCurrentSupabaseClient(), { [column]: parsed });
+        // Refresh even when the save fails, so the panel shows the stored value again.
         await refresh();
       } catch {
         // Offline, or the client isn't bound yet — local state already

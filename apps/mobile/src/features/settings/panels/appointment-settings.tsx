@@ -4,7 +4,7 @@
 // native Appointments screen (HOUP-81, apps/mobile/src/app/appointments)
 // already reads via useDataCache().userSettings — no new plumbing needed
 // for that screen to pick up an edit made here.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Clock } from 'lucide-react-native';
@@ -31,20 +31,8 @@ export function AppointmentSettings() {
 
       setSaving(true);
       try {
-        const supabase = getCurrentSupabaseClient();
-        const {
-          data: { user },
-        } = await authGateway.getUser(supabase);
-        if (!user) return;
-
-        await supabase.from('user_settings').upsert(
-          {
-            user_id: user.id,
-            appointment_duration_minutes: parsed,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
+        await saveUserSettings(getCurrentSupabaseClient(), { appointment_duration_minutes: parsed });
+        // Refresh even when the save fails, so the panel shows the stored value again.
         await refresh();
       } catch {
         // Offline, or the client isn't bound yet — local state already

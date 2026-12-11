@@ -9,6 +9,7 @@
 // `.desk-top` or `.desk-classic`).
 import { useSyncExternalStore } from "react";
 import { DESKTOP_LAYOUT_STORAGE_KEY } from "./desktop-layout-key";
+import { readLocalPref, removeLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
 export { DESKTOP_LAYOUT_STORAGE_KEY };
 
@@ -23,7 +24,7 @@ const listeners = new Set<() => void>();
 
 function readLayout(): DesktopLayout {
   try {
-    return window.localStorage.getItem(DESKTOP_LAYOUT_STORAGE_KEY) === "classic" ? "classic" : "top";
+    return readLocalPref('desktop.layout') === "classic" ? "classic" : "top";
   } catch {
     return "top";
   }
@@ -31,8 +32,8 @@ function readLayout(): DesktopLayout {
 
 export function setDesktopLayout(layout: DesktopLayout) {
   try {
-    if (layout === "classic") window.localStorage.setItem(DESKTOP_LAYOUT_STORAGE_KEY, "classic");
-    else window.localStorage.removeItem(DESKTOP_LAYOUT_STORAGE_KEY);
+    if (layout === "classic") writeLocalPref('desktop.layout', "classic");
+    else removeLocalPref('desktop.layout');
   } catch {
     // Storage blocked: the switch still applies until the tab closes.
   }

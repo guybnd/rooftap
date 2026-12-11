@@ -40,15 +40,15 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
 import { CookCard } from './cook-card';
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
-const DOCK_KEY = 'rooftap.cook-heads';
 const EDGE = 10;
 // The phone tab bar's height, kept clear by the stop target.
 const BOTTOM_INSET = 72;
 
 function readDock(): HeadDock {
   try {
-    return parseHeadDock(window.localStorage.getItem(DOCK_KEY));
+    return parseHeadDock(readLocalPref('cook.headsDock'));
   } catch {
     return DEFAULT_HEAD_DOCK;
   }
@@ -56,7 +56,7 @@ function readDock(): HeadDock {
 
 function saveDock(dock: HeadDock): void {
   try {
-    window.localStorage.setItem(DOCK_KEY, JSON.stringify(dock));
+    writeLocalPref('cook.headsDock', JSON.stringify(dock));
   } catch {
     // Private windows keep the spot for this visit only.
   }

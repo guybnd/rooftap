@@ -1,6 +1,6 @@
 // Cloudflare R2 request signing (AWS Signature V4, query-string presign).
 // Plain .mjs with node:crypto so both the web API routes and the one-off copy
-// script (scripts/storage/copy-to-r2.mjs) share one implementation without a
+// script (scripts/storage/copy-files.mjs) share one implementation without a
 // TS runner. Server-only: never import this from client code, it handles the
 // R2 secret. See .docs/r2-storage.md.
 

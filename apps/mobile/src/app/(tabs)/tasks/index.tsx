@@ -36,7 +36,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { use$ } from '@legendapp/state/react';
 import { syncState } from '@legendapp/state';
-import * as SecureStore from 'expo-secure-store';
 import {
   AlertTriangle,
   CalendarClock,
@@ -133,10 +132,10 @@ import { ArriveView, DropIn, ListSlice, RowHost, flattenGroups, groupFrameClass,
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { useHelperEntry } from '@/components/helper-button';
+import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 // FLUX-193 parity: the move-in countdown is one-time info once you've moved
 // in — dismissible, persisted per move-in date (a new date re-shows it).
-const COUNTDOWN_DISMISSED_KEY = 'tasks_countdown_dismissed';
 
 // FLUX-234 parity: "just added" tasks float above the normal buckets for a
 // beat instead of being immediately re-sorted into a due-date section —
@@ -497,7 +496,7 @@ export default function TasksSectionScreen() {
     if (!moveInDate) return;
     perfMark('tasks:effect:countdown:start');
     let cancelled = false;
-    SecureStore.getItemAsync(COUNTDOWN_DISMISSED_KEY).then((stored) => {
+    migrateFromSecureStore('tasks.countdownDismissed').then((stored) => {
       perfMark('tasks:effect:countdown:resolved');
       if (!cancelled) setCountdownDismissed(stored === moveInDate);
     });
@@ -507,7 +506,7 @@ export default function TasksSectionScreen() {
   }, [moveInDate]);
 
   const dismissCountdown = () => {
-    if (moveInDate) void SecureStore.setItemAsync(COUNTDOWN_DISMISSED_KEY, moveInDate);
+    if (moveInDate) writeLocalPref('tasks.countdownDismissed', moveInDate);
     setCountdownDismissed(true);
   };
 

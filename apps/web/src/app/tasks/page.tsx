@@ -51,6 +51,7 @@ import { DropIn } from '@/components/ui/drop-in';
 import { useRows, wasJustAdded } from '@homeup/core';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SkeletonPage } from "@/components/ui/skeleton";
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
 // FLUX-60: Household tasks & reminders — generic recurring tasks + moving template
 // FLUX-64: Mobile-first UX pass — overflow menus, pill filters, group-by, undo toasts
@@ -163,11 +164,11 @@ export default function TasksPage() {
   const moveInDate = group?.home_move_in_date ?? null;
 
   useEffect(() => {
-    setCountdownDismissed(!!moveInDate && localStorage.getItem('tasks_countdown_dismissed') === moveInDate);
+    setCountdownDismissed(!!moveInDate && readLocalPref('tasks.countdownDismissed') === moveInDate);
   }, [moveInDate]);
 
   const dismissCountdown = () => {
-    if (moveInDate) localStorage.setItem('tasks_countdown_dismissed', moveInDate);
+    if (moveInDate) writeLocalPref('tasks.countdownDismissed', moveInDate);
     setCountdownDismissed(true);
   };
 

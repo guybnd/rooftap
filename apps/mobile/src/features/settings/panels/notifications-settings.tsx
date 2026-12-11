@@ -6,7 +6,7 @@
 // since native has no cookie jar for the web origin. The registered
 // token is persisted in SecureStore so the toggle state survives app restarts
 // and disable can DELETE the exact token that was registered.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -244,14 +244,8 @@ function LeaveAlertSetting() {
   const change = async (next: string) => {
     setValue(next);
     try {
-      const supabase = getCurrentSupabaseClient();
-      const {
-        data: { user },
-      } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from('user_settings')
-        .upsert({ user_id: user.id, leave_alert_minutes: Number(next), updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      await saveUserSettings(getCurrentSupabaseClient(), { leave_alert_minutes: Number(next) });
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
     } catch {
       // Offline: the choice shows now and is saved the next time it changes online.

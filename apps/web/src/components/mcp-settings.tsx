@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -59,19 +59,9 @@ export function McpSettings() {
       mcp_allowed_tools?: string[] | null;
     }) => {
       setSaving(true);
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await authGateway.getUser(supabase);
-      if (user) {
-        await supabase
-          .from("user_settings")
-          .upsert(
-            { user_id: user.id, ...patch, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" }
-          );
-        await refresh();
-      }
+      await saveUserSettings(createClient(), patch);
+      // Refresh even when the save fails, so the panel shows the stored value again.
+      await refresh();
       setSaving(false);
     },
     [refresh]

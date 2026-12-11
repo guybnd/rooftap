@@ -1,6 +1,5 @@
 'use client';
 
-import { authGateway } from '../../auth/gateway';
 // The X on a "Might be running low" suggestion, shared by both apps' Groceries
 // screens. It runs the user's remembered choice
 // (user_settings.grocery_suggest_dismiss). When none is stored yet, the screen
@@ -12,23 +11,12 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GroceryItem } from '../../types';
 import { resolveGroceryDismissAction, type GroceryDismissAction } from './grocery-dismiss';
+import { saveUserSettings } from '../../module-settings';
 
 /** Saves the pick to user_settings. Offline it does nothing; the local pick still applies for the session. */
 export async function saveGroceryDismissAction(supabase: SupabaseClient, action: GroceryDismissAction | null) {
-  try {
-    const {
-      data: { user },
-    } = await authGateway.getUser(supabase);
-    if (!user) return;
-    await supabase
-      .from('user_settings')
-      .upsert(
-        { user_id: user.id, grocery_suggest_dismiss: action, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id' }
-      );
-  } catch {
-    // Offline: the local pick still applies for this session.
-  }
+  // Offline it answers false: the local pick still applies for this session.
+  await saveUserSettings(supabase, { grocery_suggest_dismiss: action });
 }
 
 export function useSuggestDismiss(opts: {

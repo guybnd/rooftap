@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { appointments$, apartments$, agents$, useReconnectSync, useStoreHelpers } from "@homeup/core";
+import { appointments$, apartments$, agents$, useReconnectSync, useStoreHelpers, saveUserSettings } from "@homeup/core";
 import { downloadIcs } from "@/lib/ics";
 import type { Agent, Apartment, Appointment } from '@homeup/core';
 import { useRows } from '@homeup/core';
@@ -101,10 +101,7 @@ export function AppointmentModal({
     setLoading(true);
 
     if (duration !== (userSettings?.appointment_duration_minutes ?? 20) && currentUserId) {
-      const supabase = createClient();
-      await supabase
-        .from("user_settings")
-        .upsert({ user_id: currentUserId, appointment_duration_minutes: duration }, { onConflict: "user_id" });
+      await saveUserSettings(createClient(), { appointment_duration_minutes: duration }, { userId: currentUserId });
     }
 
     if (!currentUserId || !group?.id) {

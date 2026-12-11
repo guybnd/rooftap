@@ -8,7 +8,7 @@
 // backend surface needed. Both platforms use the settings shell's Switch rows
 // and the app's own checkbox rows (settings-panel.tsx). MCP_TOOLS comes from
 // @homeup/core, the same list web's panel and the MCP route use.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Server } from 'lucide-react-native';
@@ -105,16 +105,9 @@ export function McpSettings() {
     async (patch: { mcp_enabled?: boolean; mcp_read_only?: boolean; mcp_allowed_tools?: string[] | null }) => {
       setSaving(true);
       try {
-        const supabase = getCurrentSupabaseClient();
-        const {
-          data: { user },
-        } = await authGateway.getUser(supabase);
-        if (user) {
-          await supabase
-            .from('user_settings')
-            .upsert({ user_id: user.id, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-          await refresh();
-        }
+        await saveUserSettings(getCurrentSupabaseClient(), patch);
+        // Refresh even when the save fails, so the panel shows the stored value again.
+        await refresh();
       } finally {
         setSaving(false);
       }

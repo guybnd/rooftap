@@ -47,11 +47,11 @@ import { PanelsSheet } from '@/components/panels-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { memberLabel } from '../member-label';
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
 type Profiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type CareMode = 'due' | 'seasons' | 'rooms';
 
-const MODE_KEY = 'homeup-care-mode';
 const MODES: { value: CareMode; label: string }[] = [
   { value: 'due', label: 'Due' },
   { value: 'seasons', label: 'Seasons' },
@@ -95,7 +95,7 @@ export function CareView({
   const [mode, setModeState] = useState<CareMode>('due');
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(MODE_KEY);
+      const saved = readLocalPref('care.mode');
       if (saved === 'due' || saved === 'seasons' || saved === 'rooms') setModeState(saved);
     } catch {
       // storage blocked: stay on Due
@@ -104,7 +104,7 @@ export function CareView({
   const setMode = (m: CareMode) => {
     setModeState(m);
     try {
-      localStorage.setItem(MODE_KEY, m);
+      writeLocalPref('care.mode', m);
     } catch {
       // ignore
     }

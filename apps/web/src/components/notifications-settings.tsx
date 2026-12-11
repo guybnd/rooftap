@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect, useCallback } from "react";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { ReplyNotificationRows } from "@/components/assistant-settings";
@@ -212,12 +212,8 @@ function LeaveAlertSetting() {
 
   const change = async (next: string) => {
     setValue(next);
-    const supabase = createClient();
-    const { data: { user } } = await authGateway.getUser(supabase);
-    if (!user) return;
-    await supabase
-      .from("user_settings")
-      .upsert({ user_id: user.id, leave_alert_minutes: Number(next), updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    await saveUserSettings(createClient(), { leave_alert_minutes: Number(next) });
+    // Refresh even when the save fails, so the panel shows the stored value again.
     await refresh();
   };
 

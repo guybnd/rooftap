@@ -5,7 +5,7 @@
 // section-preferences.tsx; applies live, no Save (M4). Each list can still
 // override these on this device from its own header menu
 // (use-checklist-view-prefs.ts) — these are just the starting point.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { ListChecks } from 'lucide-react-native';
@@ -24,14 +24,7 @@ const SORT_OPTIONS = CHECKLIST_SORT_MODES.map((mode) => ({
 
 async function persist(payload: Record<string, unknown>) {
   try {
-    const supabase = getCurrentSupabaseClient();
-    const {
-      data: { user },
-    } = await authGateway.getUser(supabase);
-    if (!user) return;
-    await supabase
-      .from('user_settings')
-      .upsert({ user_id: user.id, updated_at: new Date().toISOString(), ...payload }, { onConflict: 'user_id' });
+    await saveUserSettings(getCurrentSupabaseClient(), payload);
   } catch {
     // Offline, or the client isn't bound yet — local state already reflects
     // the change; the next successful edit will persist it.

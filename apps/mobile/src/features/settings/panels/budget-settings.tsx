@@ -5,7 +5,7 @@
 // persisting them here already unblocks that screen's apartment-card
 // color-coding once it ships — settings and its downstream consumer commonly
 // land as separate tickets on native, unlike web where one page owns both.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Banknote } from 'lucide-react-native';
@@ -33,21 +33,10 @@ export function BudgetSettings() {
     debounceRef.current = setTimeout(async () => {
       setSaving(true);
       try {
-        const supabase = getCurrentSupabaseClient();
-        const {
-          data: { user },
-        } = await authGateway.getUser(supabase);
-        if (!user) return;
-
-        await supabase.from('user_settings').upsert(
-          {
-            user_id: user.id,
-            rent_min: rentMin ? parseInt(rentMin, 10) : null,
-            rent_max: rentMax ? parseInt(rentMax, 10) : null,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
+        await saveUserSettings(getCurrentSupabaseClient(), {
+          rent_min: rentMin ? parseInt(rentMin, 10) : null,
+          rent_max: rentMax ? parseInt(rentMax, 10) : null,
+        });
         await refresh();
       } catch {
         // Offline, or the client isn't bound yet — local state already

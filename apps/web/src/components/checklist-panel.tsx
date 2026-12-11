@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRows } from '@homeup/core';
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -299,12 +300,12 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
 
   const [showTutorial, setShowTutorial] = useState(() => {
     if (typeof window === "undefined") return true;
-    return localStorage.getItem("homeup-checklist-tutorial-dismissed") !== "1";
+    return readLocalPref('checklists.tutorialDismissed') !== "1";
   });
 
   const dismissTutorial = () => {
     setShowTutorial(false);
-    localStorage.setItem("homeup-checklist-tutorial-dismissed", "1");
+    writeLocalPref('checklists.tutorialDismissed', "1");
   };
 
   // ─── Render ──────────────────────────────────────────────────────────────────

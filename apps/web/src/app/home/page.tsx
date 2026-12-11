@@ -30,7 +30,7 @@ import type {
 } from '@homeup/core';
 import { homeFeedGates, useHomeAgenda } from '@homeup/core';
 import { upcomingWindowDays, hasVisibleReminders, hiddenWithDisabledModules, useModules, type TaskSnooze } from '@homeup/core';
-import { ALL_CLEAR_MOMENT_STORAGE_KEY, HOME_LENS_META, earnedAllClear, heroItemOpenTarget, type HomeLensKey } from '@homeup/core';
+import { HOME_LENS_META, earnedAllClear, heroItemOpenTarget, type HomeLensKey } from '@homeup/core';
 import { setGlowOverride } from '@/lib/glow-override';
 import { toastUndoAction } from '@/lib/undo-toast';
 import { EventModal } from '@/app/calendar/event-modal';
@@ -51,6 +51,7 @@ import { FirstWeek } from './first-week';
 import { DeskHome } from './desk-home';
 import { UpOverviewProvider, homeSpaces, isModuleShown } from '@homeup/core';
 import { upBankApi } from '@/lib/up-bank-client';
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
 // The bank overview wraps Home so the Budget figures follow real payments and
 // the Budget space can show the latest ones. Opening Home reads Up once.
@@ -134,11 +135,10 @@ function HomeHub() {
   // and the hub tile section is absent — no error UI.
   // FLUX-239: read-through cache, keyed per range (the fetch below is range-scoped,
   // so a single/unkeyed snapshot would bleed one range's events into another).
-  const calendarEventsCacheKey = (range: HeroRange) => `homeup:hero-cal-events:v1:${range}`;
   const readCalendarEventsCache = (range: HeroRange): GoogleCalendarEventWithAttribution[] | null => {
     if (typeof window === 'undefined') return null;
     try {
-      const raw = window.localStorage.getItem(calendarEventsCacheKey(range));
+      const raw = readLocalPref('home.calendarEvents', range);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -194,7 +194,7 @@ function HomeHub() {
           const events = data.events ?? [];
           setCalendarEvents(events);
           try {
-            window.localStorage.setItem(calendarEventsCacheKey(heroRange), JSON.stringify(events));
+            writeLocalPref('home.calendarEvents', JSON.stringify(events), heroRange);
           } catch {
             // best-effort — cache write failure doesn't affect the current render
           }
@@ -210,11 +210,10 @@ function HomeHub() {
 
   // FLUX-235: per-device dismiss for calendar hero rows — localStorage, keyed by
   // the stable gcal_event_id (not the DB id, which can churn on re-sync).
-  const DISMISSED_CALENDAR_EVENTS_KEY = 'homeup:hero:dismissedCalendarEvents';
   const [dismissedCalendarEventIds, setDismissedCalendarEventIds] = useState<Set<string>>(() => {
     if (typeof window === 'undefined') return new Set();
     try {
-      const raw = window.localStorage.getItem(DISMISSED_CALENDAR_EVENTS_KEY);
+      const raw = readLocalPref('home.dismissedCalendarEvents');
       return raw ? new Set(JSON.parse(raw)) : new Set();
     } catch {
       return new Set();
@@ -227,7 +226,7 @@ function HomeHub() {
       const next = new Set(prev);
       next.add(gcalId);
       try {
-        window.localStorage.setItem(DISMISSED_CALENDAR_EVENTS_KEY, JSON.stringify([...next]));
+        writeLocalPref('home.dismissedCalendarEvents', JSON.stringify([...next]));
       } catch {
         // best-effort — dismissal still works for this session even if persistence fails
       }
@@ -238,11 +237,10 @@ function HomeHub() {
   // A household event swiped off Home: per device, like the calendar rows
   // above, and it stays on the calendar. Ids of events that no longer exist
   // drop out whenever the list changes.
-  const HIDDEN_EVENTS_KEY = 'homeup:hero:hiddenEvents';
   const [hiddenEventIds, setHiddenEventIds] = useState<Set<string>>(() => {
     if (typeof window === 'undefined') return new Set();
     try {
-      const raw = window.localStorage.getItem(HIDDEN_EVENTS_KEY);
+      const raw = readLocalPref('home.hiddenEvents');
       return raw ? new Set(JSON.parse(raw)) : new Set();
     } catch {
       return new Set();
@@ -255,7 +253,7 @@ function HomeHub() {
       if (hide) next.add(eventId);
       else next.delete(eventId);
       try {
-        window.localStorage.setItem(HIDDEN_EVENTS_KEY, JSON.stringify([...next]));
+        writeLocalPref('home.hiddenEvents', JSON.stringify([...next]));
       } catch {
         // best-effort: the row stays hidden for this session
       }
@@ -390,13 +388,13 @@ function HomeHub() {
   const maybeShowAllClear = (finishedId: string) => {
     let lastShown: string | null = null;
     try {
-      lastShown = localStorage.getItem(ALL_CLEAR_MOMENT_STORAGE_KEY);
+      lastShown = readLocalPref('home.allClearShown');
     } catch {
       // Storage blocked: the moment may show again today, which is harmless.
     }
     if (!earnedAllClear(todayHeroItems, finishedId, lastShown, today, new Date())) return;
     try {
-      localStorage.setItem(ALL_CLEAR_MOMENT_STORAGE_KEY, today);
+      writeLocalPref('home.allClearShown', today);
     } catch {
       // As above.
     }

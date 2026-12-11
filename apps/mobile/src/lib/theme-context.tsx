@@ -7,20 +7,18 @@
 // a useAppTheme() hook so the Appearance settings panel can switch themes.
 import * as React from 'react';
 import { useColorScheme } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, type Theme } from 'expo-router';
 import { ThemeProvider, useThemeMaterial } from '@homeup/ui';
 import {
   DEFAULT_THEME_PREFERENCE,
-  THEME_PREFERENCE_STORAGE_KEY,
   parseThemePreference,
   resolveThemePreference,
   type ThemeId,
   type ThemePreference,
 } from '@homeup/core';
-import { nativeStoreEnvironment } from './legend/environment';
+import { readLocalPref, writeLocalPref, migrateFromSecureStore, dropSecureStoreCopy } from '@/lib/local-prefs';
 
 // Hearth v2: what Appearance settings stores is a preference: a theme family
 // plus Light, Dark or Auto (Auto follows the phone's light/dark setting via
@@ -72,12 +70,12 @@ function NavigationThemeSync({ children }: { children: React.ReactNode }) {
   return <NavigationThemeProvider value={theme}>{children}</NavigationThemeProvider>;
 }
 
-// Cold-start fix: the preference is mirrored into the synchronous SQLite
-// kv-store and read in the useState initializer, so the first frame is
-// already the right theme (an async-only SecureStore read flashed the default
-// theme on every launch). SecureStore stays the fallback for a mirror that
-// failed to write. useColorScheme() is synchronous too, so Auto also
-// paints correctly on the first frame.
+// Cold-start fix: the preference is a local pref (core local-prefs.ts) in the
+// synchronous SQLite kv-store, read in the useState initializer, so the first
+// frame is already the right theme (an async-only SecureStore read flashed the
+// default theme on every launch). An install that only kept it in SecureStore
+// moves it over once. useColorScheme() is synchronous too, so Auto also paints
+// correctly on the first frame.
 // Profiling builds only: EXPO_PUBLIC_PERF_THEME (a preference like
 // `ember:light`) pins the theme, so one build can be timed under two themes.
 const PERF_THEME = process.env.EXPO_PUBLIC_PERF_THEME;
@@ -86,7 +84,7 @@ function readMirroredPreference(): ThemePreference | null {
   if (PERF_THEME) return parseThemePreference(PERF_THEME);
   try {
     // A value from before the Light/Dark/Auto switch parses too (core parseThemePreference).
-    const stored = nativeStoreEnvironment.keyValue.getItem(THEME_PREFERENCE_STORAGE_KEY);
+    const stored = readLocalPref('theme.preference');
     return stored ? parseThemePreference(stored) : null;
   } catch {
     return null;
@@ -94,11 +92,8 @@ function readMirroredPreference(): ThemePreference | null {
 }
 
 function mirrorPreference(preference: ThemePreference): void {
-  try {
-    nativeStoreEnvironment.keyValue.setItem(THEME_PREFERENCE_STORAGE_KEY, preference);
-  } catch {
-    // kv-store unavailable — SecureStore still has it, at the cost of a flash.
-  }
+  // kv-store unavailable: the theme still applies for this session.
+  writeLocalPref('theme.preference', preference);
 }
 
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
@@ -107,13 +102,16 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const scheme = useColorScheme();
 
   React.useEffect(() => {
-    if (mirrored) return;
+    if (mirrored) {
+      // Mirrored before the move: the SecureStore copy is stale, so drop it.
+      dropSecureStoreCopy('theme.preference');
+      return;
+    }
     let cancelled = false;
-    SecureStore.getItemAsync(THEME_PREFERENCE_STORAGE_KEY).then((stored) => {
+    // An install from before local prefs kept it in SecureStore only: move it over once.
+    void migrateFromSecureStore('theme.preference').then((stored) => {
       if (cancelled || !stored) return;
-      const parsed = parseThemePreference(stored);
-      setPreferenceState(parsed);
-      mirrorPreference(parsed);
+      setPreferenceState(parseThemePreference(stored));
     });
     return () => {
       cancelled = true;
@@ -123,9 +121,6 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const setPreference = React.useCallback((next: ThemePreference) => {
     setPreferenceState(next);
     mirrorPreference(next);
-    SecureStore.setItemAsync(THEME_PREFERENCE_STORAGE_KEY, next).catch(() => {
-      // Storage unavailable — theme still applies for this session.
-    });
   }, []);
 
   const themeId = resolveThemePreference(preference, scheme === 'dark' ? 'dark' : 'light');

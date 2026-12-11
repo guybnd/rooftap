@@ -1,12 +1,9 @@
-import { authGateway } from "@homeup/core";
+import { authGateway, saveUserSettings } from "@homeup/core";
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getSection } from "@homeup/core";
+import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
-const LAST_USED_SECTION_KEY = "homeup_last_used_section";
-const HIDDEN_SECTIONS_KEY = "homeup_hidden_sections";
-// FLUX-165: per-user section order (array of section ids) for the switcher.
-const SECTION_ORDER_KEY = "homeup_section_order";
 // Same-tab broadcast so every useSectionSettings() instance (notably the sidebar,
 // which lives outside DataCacheProvider) reflects a visibility change immediately.
 const HIDDEN_SECTIONS_EVENT = "homeup:hidden-sections-changed";
@@ -20,10 +17,10 @@ interface SectionSettings {
   sectionOrder: string[];
 }
 
-function readStringArrayMirror(key: string): string[] {
+function readStringArrayMirror(key: "sections.hidden" | "sections.order"): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(key);
+    const raw = readLocalPref(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
   } catch {
@@ -32,11 +29,11 @@ function readStringArrayMirror(key: string): string[] {
 }
 
 function readHiddenMirror(): string[] {
-  return readStringArrayMirror(HIDDEN_SECTIONS_KEY);
+  return readStringArrayMirror("sections.hidden");
 }
 
 function readOrderMirror(): string[] {
-  return readStringArrayMirror(SECTION_ORDER_KEY);
+  return readStringArrayMirror("sections.order");
 }
 
 export function useSectionSettings() {
@@ -120,12 +117,12 @@ export function useSectionSettings() {
             if (!data) return;
             if (Array.isArray(data.hidden_sections)) {
               const ids = data.hidden_sections.filter((x: unknown) => typeof x === "string") as string[];
-              try { localStorage.setItem(HIDDEN_SECTIONS_KEY, JSON.stringify(ids)); } catch { /* noop */ }
+              try { writeLocalPref('sections.hidden', JSON.stringify(ids)); } catch { /* noop */ }
               setSettings((prev) => ({ ...prev, hiddenSections: ids }));
             }
             if (Array.isArray(data.section_order)) {
               const order = data.section_order.filter((x: unknown) => typeof x === "string") as string[];
-              try { localStorage.setItem(SECTION_ORDER_KEY, JSON.stringify(order)); } catch { /* noop */ }
+              try { writeLocalPref('sections.order', JSON.stringify(order)); } catch { /* noop */ }
               setSettings((prev) => ({ ...prev, sectionOrder: order }));
             }
           }
@@ -159,7 +156,7 @@ export function useSectionSettings() {
 
       if (error && (error.code === "PGRST200" || error.message?.includes("400"))) {
         // Columns don't exist yet, fall back to localStorage
-        const lastUsed = localStorage.getItem(LAST_USED_SECTION_KEY) || "household";
+        const lastUsed = readLocalPref('sections.lastUsed') || "household";
         setSettings({
           defaultSection: null,
           lastUsedSection: lastUsed,
@@ -180,12 +177,12 @@ export function useSectionSettings() {
           sectionOrder: order,
         });
         // Sync with localStorage mirrors
-        localStorage.setItem(LAST_USED_SECTION_KEY, settings.last_used_section || "household");
-        try { localStorage.setItem(HIDDEN_SECTIONS_KEY, JSON.stringify(hidden)); } catch { /* noop */ }
-        try { localStorage.setItem(SECTION_ORDER_KEY, JSON.stringify(order)); } catch { /* noop */ }
+        writeLocalPref('sections.lastUsed', settings.last_used_section || "household");
+        try { writeLocalPref('sections.hidden', JSON.stringify(hidden)); } catch { /* noop */ }
+        try { writeLocalPref('sections.order', JSON.stringify(order)); } catch { /* noop */ }
       } else {
         // Initialize settings for new user
-        const lastUsed = localStorage.getItem(LAST_USED_SECTION_KEY) || "household";
+        const lastUsed = readLocalPref('sections.lastUsed') || "household";
         setSettings({
           defaultSection: null,
           lastUsedSection: lastUsed,
@@ -196,7 +193,7 @@ export function useSectionSettings() {
     } catch (error) {
       console.error("Failed to load section settings:", error);
       // Fall back to localStorage
-      const lastUsed = localStorage.getItem(LAST_USED_SECTION_KEY) || "household";
+      const lastUsed = readLocalPref('sections.lastUsed') || "household";
       setSettings({
         defaultSection: null,
         lastUsedSection: lastUsed,
@@ -212,20 +209,11 @@ export function useSectionSettings() {
     if (!getSection(sectionId)) return;
 
     // Update localStorage immediately
-    localStorage.setItem(LAST_USED_SECTION_KEY, sectionId);
+    writeLocalPref('sections.lastUsed', sectionId);
     setSettings((prev) => ({ ...prev, lastUsedSection: sectionId }));
 
     try {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (user) {
-        await supabase
-          .from("user_settings")
-          .upsert(
-            { user_id: user.id, last_used_section: sectionId, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" }
-          );
-      }
+      await saveUserSettings(createClient(), { last_used_section: sectionId });
     } catch {
       // Silently fail
     }
@@ -237,16 +225,7 @@ export function useSectionSettings() {
     setSettings((prev) => ({ ...prev, defaultSection: sectionId }));
 
     try {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (user) {
-        await supabase
-          .from("user_settings")
-          .upsert(
-            { user_id: user.id, default_section: sectionId, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" }
-          );
-      }
+      await saveUserSettings(createClient(), { default_section: sectionId });
     } catch {
       // Silently fail
     }
@@ -258,21 +237,12 @@ export function useSectionSettings() {
     // Optimistic: update this instance, mirror to localStorage, and broadcast to
     // sibling instances (sidebar) so the switcher reflects the change with no reload.
     setSettings((prev) => ({ ...prev, hiddenSections: next }));
-    try { localStorage.setItem(HIDDEN_SECTIONS_KEY, JSON.stringify(next)); } catch { /* noop */ }
+    try { writeLocalPref('sections.hidden', JSON.stringify(next)); } catch { /* noop */ }
     window.dispatchEvent(new CustomEvent(HIDDEN_SECTIONS_EVENT, { detail: next }));
 
     // Persist (upsert: the settings row may not exist yet for a new user).
     try {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (user) {
-        await supabase
-          .from("user_settings")
-          .upsert(
-            { user_id: user.id, hidden_sections: next, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" }
-          );
-      }
+      await saveUserSettings(createClient(), { hidden_sections: next });
     } catch (error) {
       // Silently fail if persistence fails (columns may not exist yet)
     }
@@ -286,21 +256,12 @@ export function useSectionSettings() {
     // Optimistic: update this instance, mirror to localStorage, and broadcast to
     // sibling instances (sidebar) so the switcher reflects the change with no reload.
     setSettings((prev) => ({ ...prev, sectionOrder: next }));
-    try { localStorage.setItem(SECTION_ORDER_KEY, JSON.stringify(next)); } catch { /* noop */ }
+    try { writeLocalPref('sections.order', JSON.stringify(next)); } catch { /* noop */ }
     window.dispatchEvent(new CustomEvent(SECTION_ORDER_EVENT, { detail: next }));
 
     // Persist (upsert: the settings row may not exist yet for a new user).
     try {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (user) {
-        await supabase
-          .from("user_settings")
-          .upsert(
-            { user_id: user.id, section_order: next, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" }
-          );
-      }
+      await saveUserSettings(createClient(), { section_order: next });
     } catch (error) {
       // Silently fail if persistence fails (columns may not exist yet)
     }

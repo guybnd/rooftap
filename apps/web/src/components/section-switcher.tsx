@@ -40,6 +40,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { browserStore } from "@/lib/local-prefs-web";
 
 interface SwitcherProps {
   currentSectionId: string;
@@ -529,7 +530,7 @@ export function SectionTabBar({
   // last-opened spaces, never the bar's own or the one you're on.
   useEffect(() => {
     try {
-      initRecentSections(window.localStorage);
+      initRecentSections(browserStore);
     } catch {
       // Storage blocked: the strip just stays empty.
     }

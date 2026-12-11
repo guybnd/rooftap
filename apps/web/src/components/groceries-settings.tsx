@@ -1,6 +1,6 @@
 "use client";
 
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   DndContext,
@@ -35,8 +35,8 @@ import {
 import type { GroceryCustomAisle } from '@homeup/core';
 import { ShoppingCart, RotateCcw, GripVertical } from "lucide-react";
 import { GroceryGlyph } from '@/components/grocery-glyph';
+import { removeLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
-const AISLE_ORDER_KEY = "homeup_grocery_aisle_order";
 const UNIT_SUGGESTIONS = ["kg", "g", "L", "ml", "pack", "bunch", "dozen", "can", "box", "bottle"];
 
 /**
@@ -104,15 +104,8 @@ export function GroceriesSettings() {
       grocery_aisle_units?: Record<string, string>;
       grocery_suggest_dismiss?: string | null;
     }) => {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from("user_settings")
-        .upsert(
-          { user_id: user.id, ...payload, updated_at: new Date().toISOString() },
-          { onConflict: "user_id" },
-        );
+      await saveUserSettings(createClient(), payload);
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
     },
     [refresh],
@@ -131,7 +124,7 @@ export function GroceriesSettings() {
     if (oldIdx === -1 || newIdx === -1) return;
     const next = arrayMove(order, oldIdx, newIdx);
     setOrder(next);
-    try { localStorage.setItem(AISLE_ORDER_KEY, JSON.stringify(next)); } catch { /* noop */ }
+    try { writeLocalPref('groceries.aisleOrder', JSON.stringify(next)); } catch { /* noop */ }
     void persist({ grocery_aisle_order: next });
   };
 
@@ -154,7 +147,7 @@ export function GroceriesSettings() {
     try {
       orderHydratedRef.current = true; // keep DB-null from re-applying a stale order
       setOrder([...(AISLE_ORDER as string[]), ...customAisles.map((a) => a.name)]);
-      try { localStorage.removeItem(AISLE_ORDER_KEY); } catch { /* noop */ }
+      try { removeLocalPref('groceries.aisleOrder'); } catch { /* noop */ }
       await persist({ grocery_aisle_order: null });
     } finally {
       setResetting(false);

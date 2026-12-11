@@ -17,20 +17,21 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ChevronDown, CloudOff, MapPin, type LucideIcon } from 'lucide-react';
 import type { RibbonHour } from '@homeup/core';
-import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, SKY_RIBBON_OPEN_STORAGE_KEY, VAPOR, describeDayRibbon, isSkyDark, popSkyFill, popSkyName, smoothPath } from '@homeup/core';
+import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, VAPOR, describeDayRibbon, isSkyDark, popSkyFill, popSkyName, smoothPath } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { stickerAttrs } from '@/components/ui/sticker';
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { PopShrinkBandChrome, PopShrinkPart } from '@/components/ui/pop-shrink-header';
 import { iconAndLabelForCode, type WeatherData } from './use-weather';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
 /** Whether the day ribbon is open on this device. Starts collapsed. */
 export function useSkyRibbonOpen(): [boolean, () => void] {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     try {
-      setOpen(window.localStorage.getItem(SKY_RIBBON_OPEN_STORAGE_KEY) === '1');
+      setOpen(readLocalPref('home.skyRibbonOpen') === '1');
     } catch {
       // Storage blocked: the ribbon just starts collapsed.
     }
@@ -39,7 +40,7 @@ export function useSkyRibbonOpen(): [boolean, () => void] {
     setOpen((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem(SKY_RIBBON_OPEN_STORAGE_KEY, next ? '1' : '0');
+        writeLocalPref('home.skyRibbonOpen', next ? '1' : '0');
       } catch {
         // Not persisted; the toggle still works for this visit.
       }

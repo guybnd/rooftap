@@ -1,6 +1,6 @@
 'use client';
 
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SpectrumSweep } from '@/components/ui/spectrum-sweep';
 import { Fragment, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react';
@@ -48,7 +48,6 @@ import {
   canonicalizeItemName,
   sortGroceriesFlat,
   DEFAULT_GROCERY_SORT_MODE,
-  GROCERY_SHOW_KEY,
   parseGroceryShow,
   type GroceryShowFilter,
 } from '@homeup/core';
@@ -102,27 +101,25 @@ import { prefersStillMotion } from "@/lib/still-motion";
 import { AddButton } from '@/components/ui/add-button';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
+import { readLocalPref, removeLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
-const SHOPPING_TOOLTIP_KEY = 'homeup_shopping_tooltip_dismissed';
 
 // "This trip" card verbs: small secondary pills, neutral (H5), 44px tall (M2).
 const TRIP_PILL_CLASS =
   'inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-muted px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50';
-const AISLE_ORDER_KEY = 'homeup_grocery_aisle_order';
 
 function loadAisleOrder(): string[] | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(AISLE_ORDER_KEY);
+    const raw = readLocalPref('groceries.aisleOrder');
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 }
 
 function saveAisleOrder(order: string[]) {
-  try { localStorage.setItem(AISLE_ORDER_KEY, JSON.stringify(order)); } catch { /* noop */ }
+  try { writeLocalPref('groceries.aisleOrder', JSON.stringify(order)); } catch { /* noop */ }
 }
 
-const SORT_MODE_KEY = 'homeup_grocery_sort_mode';
 
 function isGrocerySortMode(v: unknown): v is GrocerySortMode {
   return v === 'aisle' || v === 'flat';
@@ -131,27 +128,26 @@ function isGrocerySortMode(v: unknown): v is GrocerySortMode {
 function loadSortMode(): GrocerySortMode | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(SORT_MODE_KEY);
+    const raw = readLocalPref('groceries.sortModePending');
     return isGrocerySortMode(raw) ? raw : null;
   } catch { return null; }
 }
 
 function saveSortMode(mode: GrocerySortMode) {
-  try { localStorage.setItem(SORT_MODE_KEY, mode); } catch { /* noop */ }
+  try { writeLocalPref('groceries.sortModePending', mode); } catch { /* noop */ }
 }
 
-const COLLAPSED_AISLES_KEY = 'homeup_grocery_collapsed_aisles';
 
 function loadCollapsedAisles(): string[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(COLLAPSED_AISLES_KEY);
+    const raw = readLocalPref('groceries.collapsedAisles');
     return raw ? JSON.parse(raw) : [];
   } catch { return []; }
 }
 
 function saveCollapsedAisles(ids: string[]) {
-  try { localStorage.setItem(COLLAPSED_AISLES_KEY, JSON.stringify([...ids])); } catch { /* noop */ }
+  try { writeLocalPref('groceries.collapsedAisles', JSON.stringify([...ids])); } catch { /* noop */ }
 }
 
 export default function GroceriesPage() {
@@ -299,14 +295,14 @@ export default function GroceriesPage() {
 
   useEffect(() => {
     try {
-      setShow(parseGroceryShow(localStorage.getItem(GROCERY_SHOW_KEY)));
+      setShow(parseGroceryShow(readLocalPref('groceries.show')));
     } catch {
       /* storage blocked: keep the default */
     }
   }, []);
   const handleShowChange = useCallback((next: GroceryShowFilter) => {
     setShow(next);
-    try { localStorage.setItem(GROCERY_SHOW_KEY, next); } catch { /* noop */ }
+    try { writeLocalPref('groceries.show', next); } catch { /* noop */ }
   }, []);
 
   // Hydrate collapsed-aisle state from localStorage once on mount. Done in an
@@ -323,15 +319,8 @@ export default function GroceriesPage() {
   const persistAisleOrder = useCallback(async (order: string[]) => {
     saveAisleOrder(order); // localStorage mirror (offline / first paint)
     try {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from('user_settings')
-        .upsert(
-          { user_id: user.id, grocery_aisle_order: order, updated_at: new Date().toISOString() },
-          { onConflict: 'user_id' }
-        );
+      await saveUserSettings(createClient(), { grocery_aisle_order: order });
+      // Refresh even when the save fails, as before the settings gateway.
       refreshCache();
     } catch {
       /* offline — localStorage mirror still holds the order */
@@ -346,20 +335,12 @@ export default function GroceriesPage() {
     // only once the write is actually confirmed.
     saveSortMode(mode);
     try {
-      const supabase = createClient();
-      const { data: { user } } = await authGateway.getUser(supabase);
-      if (!user) return; // unconfirmed — marker stays
-      const { error } = await supabase
-        .from('user_settings')
-        .upsert(
-          { user_id: user.id, grocery_sort_mode: mode, updated_at: new Date().toISOString() },
-          { onConflict: 'user_id' }
-        );
-      if (error) return; // unconfirmed — marker stays
+      // Signed out or not saved: unconfirmed, the marker stays.
+      if (!(await saveUserSettings(createClient(), { grocery_sort_mode: mode }))) return;
       // The DB write is confirmed, so it — not the mirror — is now the source
       // of truth; clear the pending marker or a stale mirror value would win
       // at the next hydration and mask this device's own successful write.
-      localStorage.removeItem(SORT_MODE_KEY);
+      removeLocalPref('groceries.sortModePending');
       refreshCache();
     } catch {
       /* unconfirmed — marker stays */
@@ -373,7 +354,7 @@ export default function GroceriesPage() {
   }, [sortMode, persistSortMode]);
 
   useEffect(() => {
-    const dismissed = localStorage.getItem(SHOPPING_TOOLTIP_KEY);
+    const dismissed = readLocalPref('groceries.shoppingTooltipDismissed');
     if (!dismissed) setShowShoppingTooltip(true);
   }, []);
 
@@ -1125,7 +1106,7 @@ export default function GroceriesPage() {
 
   const dismissShoppingTooltip = () => {
     setShowShoppingTooltip(false);
-    localStorage.setItem(SHOPPING_TOOLTIP_KEY, '1');
+    writeLocalPref('groceries.shoppingTooltipDismissed', '1');
   };
 
   // All aisles (built-in + custom) for bulk aisle picker

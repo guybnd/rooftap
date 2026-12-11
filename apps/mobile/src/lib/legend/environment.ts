@@ -88,6 +88,9 @@ const nativeStoreEnvironment: StoreEnvironment = {
     setItem(key, value) {
       sqliteStorage.setItemSync(key, value);
     },
+    removeItem(key: string) {
+      sqliteStorage.removeItemSync(key);
+    },
   },
   randomUUID: () => Crypto.randomUUID(),
 };

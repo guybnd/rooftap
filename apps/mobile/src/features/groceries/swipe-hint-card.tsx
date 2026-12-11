@@ -3,16 +3,14 @@
 // visible, non-gesture-taught path). Swipe right toggles needed<->bought,
 // swipe left toggles needed<->have (see grocery-item-card.tsx's
 // SwipeActions config) — this card is the discovery surface for that.
-// Dismissal persists across sessions via expo-secure-store, mirroring
-// apps/mobile/src/app/(tabs)/tasks/index.tsx's move-in countdown dismissal
-// (SecureStore.getItemAsync/setItemAsync with a keyed constant).
+// Dismissal persists across sessions as a local pref (core local-prefs.ts),
+// moved out of SecureStore once by HOUP-865.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Card, Text } from '@homeup/ui';
-import * as SecureStore from 'expo-secure-store';
 import { ArrowRightLeft, X } from 'lucide-react-native';
+import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
-const SWIPE_HINT_DISMISSED_KEY = 'groceries_swipe_hint_dismissed';
 
 export function SwipeHintCard() {
   // null = not yet loaded from storage (render nothing to avoid a flash of
@@ -21,7 +19,7 @@ export function SwipeHintCard() {
 
   React.useEffect(() => {
     let cancelled = false;
-    SecureStore.getItemAsync(SWIPE_HINT_DISMISSED_KEY).then((stored) => {
+    migrateFromSecureStore('groceries.swipeHintDismissed').then((stored) => {
       if (!cancelled) setDismissed(stored === '1');
     });
     return () => {
@@ -30,7 +28,7 @@ export function SwipeHintCard() {
   }, []);
 
   const dismiss = () => {
-    void SecureStore.setItemAsync(SWIPE_HINT_DISMISSED_KEY, '1');
+    writeLocalPref('groceries.swipeHintDismissed', '1');
     setDismissed(true);
   };
 

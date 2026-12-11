@@ -43,7 +43,7 @@ export const MODULE_BASELINE: Partial<Record<ModuleId, ModuleBaseline>> = {
   calendar: { gaps: ["web-no-list-item"] },
   checklists: { gaps: ["mobile-skips-core-hook", "mobile-no-row-menu"], duplicated: ["checklistTypeIcon", "scheduledDateMeta"] },
   documents: { gaps: ["mobile-no-row-menu"], dataCalls: 2 },
-  groceries: { duplicated: ["useGroceryAux", "useGroceryUndo", "useSuggestDismiss"], dataCalls: 15 },
+  groceries: { duplicated: ["useGroceryAux", "useGroceryUndo", "useSuggestDismiss"], dataCalls: 12 },
   recipes: {
     duplicated: ["capitalize", "computeReviewState", "dotClass", "emptyRow", "freshName", "freshRowKey", "lineDetail", "missingPreview", "statusWord"],
   },

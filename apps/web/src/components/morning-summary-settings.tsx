@@ -1,6 +1,6 @@
 "use client";
 
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 // The morning summary push: on by default, at the person's own time
 // (supabase/functions/notify-morning-summary). Saved to user_settings; the
 // rules and defaults are core's morning-summary.ts.
@@ -28,12 +28,8 @@ export function MorningSummarySettings() {
   if (!modules.server("notify.morning-summary")) return null;
 
   const save = async (patch: Partial<MorningSummaryPrefs>) => {
-    const supabase = createClient();
-    const { data: { user } } = await authGateway.getUser(supabase);
-    if (!user) return;
-    await supabase
-      .from("user_settings")
-      .upsert({ user_id: user.id, ...morningSummaryColumns(patch), updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    await saveUserSettings(createClient(), morningSummaryColumns(patch));
+    // Refresh even when the save fails, so the panel shows the stored value again.
     await refresh();
   };
   const change = (patch: Partial<MorningSummaryPrefs>) => {

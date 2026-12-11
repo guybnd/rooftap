@@ -1,0 +1,126 @@
+// Settings and device preferences go through one door each (HOUP-865,
+// settings gateway, epic HOUP-859).
+//
+// - Account settings: a client writes user_settings only through core
+//   saveUserSettings (module-settings.ts), so the upsert shape, the
+//   updated_at stamp and the error handling live in one place. Server code
+//   (API routes, the Assistant's tools, *-server files) may write with the
+//   admin client.
+// - Device preferences on the web: only the adapter in lib/local-prefs-web.ts
+//   touches localStorage; everything else names a key from core LOCAL_PREFS.
+//   The files below keep raw localStorage for a reason given next to each.
+// - On the phone, SecureStore holds secrets only. UI flags live in local prefs
+//   (apps/mobile lib/local-prefs.ts), which moved the old ones out once.
+//
+// These lists only shrink.
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const repoRoot = path.resolve(__dirname, "../../../..");
+
+function sourceFiles(...dirs: string[]): string[] {
+  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...dirs], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter((f) => /\.(ts|tsx|js|mjs)$/.test(f) && !/\.test\.tsx?$/.test(f));
+}
+
+function codeLines(file: string): string[] {
+  return readFileSync(path.join(repoRoot, file), "utf8")
+    .split("\n")
+    .map((line) => (/^\s*(\/\/|\*|\/\*)/.test(line) ? "" : line));
+}
+
+function offenders(files: string[], pattern: RegExp, allowed: Record<string, string>): string[] {
+  const found: string[] = [];
+  for (const file of files) {
+    if (file in allowed) continue;
+    codeLines(file).forEach((line, i) => {
+      if (pattern.test(line)) found.push(`${file}:${i + 1}`);
+    });
+  }
+  return found;
+}
+
+/** Server code writes user_settings with the admin client, for any member. */
+function isServerFile(file: string): boolean {
+  return (
+    file.startsWith("apps/web/src/app/api/") ||
+    file.startsWith("apps/web/src/lib/mcp/") ||
+    /-server\.tsx?$/.test(file) ||
+    file.startsWith("supabase/")
+  );
+}
+
+const SETTINGS_WRITER = "packages/core/src/module-settings.ts";
+
+const LOCAL_STORAGE_ALLOWED: Record<string, string> = {
+  "apps/web/src/lib/local-prefs-web.ts": "the adapter itself",
+  "apps/web/src/app/layout.tsx": "theme boot script runs before any JS bundle loads",
+  "apps/web/src/components/landing/site-look-context.ts": "site look boot script runs before any JS bundle loads",
+  "apps/web/src/hooks/use-bulk-upload-session.ts": "an upload in progress, not a preference",
+  "apps/web/src/lib/legend/data-cache-snapshot.ts": "a snapshot of synced data, not a preference",
+};
+
+const SECURE_STORE_ALLOWED: Record<string, string> = {
+  "apps/mobile/src/lib/server-config.ts": "server address and keys",
+  "apps/mobile/src/lib/push-registration.ts": "push token",
+  "apps/mobile/src/features/settings/panels/notifications-settings.tsx": "push token",
+  "apps/mobile/src/lib/secure-storage-adapter.ts": "the auth session",
+  "apps/mobile/src/lib/local-prefs.ts": "moves old UI flags out of SecureStore once",
+};
+
+describe("settings gateway", () => {
+  it("finds the source files", () => {
+    expect(sourceFiles("apps/web/src").length).toBeGreaterThan(100);
+    expect(sourceFiles("apps/mobile/src").length).toBeGreaterThan(100);
+    expect(sourceFiles("packages/core/src").length).toBeGreaterThan(100);
+  });
+
+  it("writes user_settings from client code only through saveUserSettings", () => {
+    const found: string[] = [];
+    for (const file of sourceFiles("apps/web/src", "apps/mobile/src", "packages/core/src", "packages/ui/src")) {
+      if (file === SETTINGS_WRITER || isServerFile(file)) continue;
+      const lines = codeLines(file);
+      lines.forEach((line, i) => {
+        // The line and the next, so `.from(\n  "user_settings")` counts too.
+        const here = `${line} ${(lines[i + 1] ?? "").trim()}`;
+        if (!/\.from\(\s*["'`]user_settings["'`]\s*\)/.test(here)) return;
+        const next = lines.slice(i, i + 4).join("\n");
+        if (/\.(upsert|update|insert|delete)\(/.test(next)) found.push(`${file}:${i + 1}`);
+      });
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("touches localStorage on the web only in the local prefs adapter", () => {
+    expect(offenders(sourceFiles("apps/web/src"), /\blocalStorage\s*\.|\blocalStorage\s*\[/, LOCAL_STORAGE_ALLOWED)).toEqual([]);
+  });
+
+  it("keeps only secrets in the phone's SecureStore", () => {
+    expect(offenders(sourceFiles("apps/mobile/src"), /\bSecureStore\.\w+/, SECURE_STORE_ALLOWED)).toEqual([]);
+  });
+
+  it("keeps the web's first-paint key constants equal to the registry", async () => {
+    // layout.tsx's boot script and the site look read these constants before
+    // any JS loads, so they must name the same keys as LOCAL_PREFS.
+    const { LOCAL_PREFS } = await import("@homeup/core");
+    const { DESKTOP_LAYOUT_STORAGE_KEY } = await import("@/lib/desktop-layout-key");
+    const { SITE_LOOK_KEY } = await import("@/components/landing/site-look");
+    const keys = Object.values(LOCAL_PREFS).map((p) => p.key);
+    expect(keys).toContain(DESKTOP_LAYOUT_STORAGE_KEY);
+    expect(keys).toContain(SITE_LOOK_KEY);
+  });
+
+  it("lists only files that still need their exception", () => {
+    const stale = [
+      ...Object.keys(LOCAL_STORAGE_ALLOWED).filter((f) => !codeLines(f).some((l) => /\blocalStorage\b/.test(l))),
+      ...Object.keys(SECURE_STORE_ALLOWED).filter((f) => !codeLines(f).some((l) => /\bSecureStore\.\w+/.test(l))),
+    ];
+    expect(stale).toEqual([]);
+  });
+});

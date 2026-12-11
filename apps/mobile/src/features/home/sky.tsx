@@ -3,27 +3,27 @@
 // the count and opens the day ribbon under it: the next 12 hours as a
 // rain-chance area under a temperature line, the current hour marked, a dot where a timed item falls
 // and a sun line at sunset. Whether the ribbon is open is remembered per
-// device (SecureStore, the same keyed-flag pattern as swipe-hint-card.tsx).
+// device (a local pref, core local-prefs.ts).
 // Columns and the headline come from core (buildDayRibbon, skyHeadline).
 //
 // The rain area wears the sky section hue: the one place weather data shows a
 // colour, signed off with the day ribbon design.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 import { ChevronDown, CloudOff, MapPin } from 'lucide-react-native';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { POP_FACE, PopMarker, PopOnBlock, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
-import { POP_HEADER_BAND, POP_SKY_BAND, VAPOR, isSkyDark, popSkyFill, popSkyName, hueSchemeTone, hueSwatch, SKY_RIBBON_OPEN_STORAGE_KEY, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
+import { POP_HEADER_BAND, POP_SKY_BAND, VAPOR, isSkyDark, popSkyFill, popSkyName, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, type RibbonHour, type WeatherData } from '@homeup/core';
 import type { LucideIcon } from 'lucide-react-native';
 import { iconAndLabelForCode } from './weather-icons';
+import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 /** Whether the day ribbon is open on this device. Starts collapsed. */
 export function useSkyRibbonOpen(): [boolean, () => void] {
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
-    SecureStore.getItemAsync(SKY_RIBBON_OPEN_STORAGE_KEY)
+    migrateFromSecureStore('home.skyRibbonOpen')
       .then((stored) => {
         if (!cancelled && stored === '1') setOpen(true);
       })
@@ -38,7 +38,7 @@ export function useSkyRibbonOpen(): [boolean, () => void] {
     haptics.tick();
     setOpen((prev) => {
       const next = !prev;
-      void SecureStore.setItemAsync(SKY_RIBBON_OPEN_STORAGE_KEY, next ? '1' : '0').catch(() => {});
+      writeLocalPref('home.skyRibbonOpen', next ? '1' : '0');
       return next;
     });
   }, []);

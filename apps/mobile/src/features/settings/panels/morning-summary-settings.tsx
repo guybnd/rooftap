@@ -1,7 +1,7 @@
 // The morning summary push: on by default, at the person's own time
 // (supabase/functions/notify-morning-summary). Saved to user_settings; the
 // rules and defaults are core's morning-summary.ts.
-import { authGateway } from "@homeup/core";
+import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Sun } from 'lucide-react-native';
@@ -27,14 +27,8 @@ export function MorningSummarySettings() {
 
   const save = async (patch: Partial<MorningSummaryPrefs>) => {
     try {
-      const supabase = getCurrentSupabaseClient();
-      const {
-        data: { user },
-      } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from('user_settings')
-        .upsert({ user_id: user.id, ...morningSummaryColumns(patch), updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      await saveUserSettings(getCurrentSupabaseClient(), morningSummaryColumns(patch));
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
     } catch {
       // Offline: the choice shows now and is saved the next time it changes online.

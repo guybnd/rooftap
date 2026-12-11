@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@/lib/api-client";
-import { authGateway } from "@homeup/core";
+import { authGateway, saveUserSettings, type UserSettings } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -241,18 +241,9 @@ export function CalendarSetup() {
   };
 
   const patchUserSettings = useCallback(
-    async (patch: Record<string, unknown>) => {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await authGateway.getUser(supabase);
-      if (!user) return;
-      await supabase
-        .from("user_settings")
-        .upsert(
-          { user_id: user.id, ...patch, updated_at: new Date().toISOString() },
-          { onConflict: "user_id" }
-        );
+    async (patch: Partial<UserSettings>) => {
+      await saveUserSettings(createClient(), patch);
+      // Refresh even when the save fails, so the panel shows the stored value again.
       await refresh();
     },
     [refresh]
