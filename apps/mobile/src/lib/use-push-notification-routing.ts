@@ -7,8 +7,9 @@
 // this hook.
 import * as React from 'react';
 import * as Notifications from 'expo-notifications';
-import { assistantConversationFromUrl, openAssistantPopup, snoozeMinutesFromAction } from '@homeup/core';
+import { COMMENT_REPLY_ACTION, assistantConversationFromUrl, openAssistantPopup, snoozeMinutesFromAction } from '@homeup/core';
 import { handleSnoozeResponse } from './notification-snooze';
+import { handleCommentReply } from './comment-reply';
 import { useOpenRoute } from './tab-routes';
 
 Notifications.setNotificationHandler({
@@ -25,6 +26,8 @@ Notifications.setNotificationHandler({
 });
 
 async function routeFromResponse(openRoute: (href: string) => void, response: Notifications.NotificationResponse) {
+  // A Reply on a tag push posts the comment and opens nothing (HOUP-876).
+  if (await handleCommentReply(response).catch(() => true)) return;
   // A snooze button hides the notification for later and opens nothing.
   if (await handleSnoozeResponse(response).catch(() => true)) return;
   const url = response.notification.request.content.data?.url;
@@ -62,7 +65,7 @@ export function usePushNotificationRouting(): void {
       handledLaunchResponse.current = true;
       // A snooze button never opens the app: its background task already
       // snoozed it, and snoozing again now would push it later still.
-      if (snoozeMinutesFromAction(response.actionIdentifier) !== null) {
+      if (snoozeMinutesFromAction(response.actionIdentifier) !== null || response.actionIdentifier === COMMENT_REPLY_ACTION) {
         void Notifications.clearLastNotificationResponseAsync();
         return;
       }

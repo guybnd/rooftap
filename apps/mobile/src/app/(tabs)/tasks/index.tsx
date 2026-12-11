@@ -395,6 +395,9 @@ export default function TasksSectionScreen() {
 
   const focusParam = useLocalSearchParams<{ focus?: string }>().focus;
   const focusId = Array.isArray(focusParam) ? focusParam[0] : focusParam;
+  // HOUP-876: a tag push adds &comment=<id>: the row opens its comments and that one glows.
+  const commentParam = useLocalSearchParams<{ comment?: string }>().comment;
+  const focusComment = (Array.isArray(commentParam) ? commentParam[0] : commentParam) ?? null;
   const addParam = useLocalSearchParams<{ add?: string }>().add;
   const addRequested = isFlagParamSet(addParam);
 
@@ -808,6 +811,7 @@ export default function TasksSectionScreen() {
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
             focused={task.id === focusId}
+            focusComment={focusComment}
             onToggleComplete={handleToggleComplete}
             onEdit={(t) => { setEditingTask(t); setModalOpen(true); }}
             onDelete={(t) => { softDeleteRow(t.id); taskDeleteUndo.addAndShow(t); }}
@@ -834,6 +838,7 @@ export default function TasksSectionScreen() {
       flatData,
       newTaskIds,
       focusId,
+      focusComment,
       effectiveShowLater,
       groupMembers,
       memberProfiles,

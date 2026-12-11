@@ -11,6 +11,8 @@ export interface EntityComment {
   user_id: string;
   content: string;
   created_at: string;
+  /** HOUP-876: the people the comment tags (comment-mentions.ts). Null on older rows and servers. */
+  mentions?: string[] | null;
 }
 
 export interface EntityCommentsTarget {
@@ -72,11 +74,16 @@ export async function postEntityComment(
   supabase: SupabaseClient,
   target: EntityCommentsTarget,
   userId: string,
-  content: string
+  content: string,
+  mentions: readonly string[] = []
 ): Promise<EntityComment> {
+  // A comment that tags nobody leaves `mentions` out, so it still saves on a
+  // server from before the column (server feature comments.mentions).
+  const row: Record<string, unknown> = { [target.fkColumn]: target.entityId, user_id: userId, content };
+  if (mentions.length > 0) row.mentions = [...mentions];
   const { data, error } = await supabase
     .from(target.table)
-    .insert({ [target.fkColumn]: target.entityId, user_id: userId, content })
+    .insert(row)
     .select()
     .single();
   if (error) throw error;

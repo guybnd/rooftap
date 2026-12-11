@@ -4,14 +4,34 @@
 // never fork comment CRUD, only markup. Takes `supabase` as a prop (mirrors
 // @homeup/core/documents.ts's injectable-client convention) so this stays
 // decoupled from either platform's client singleton.
+//
+// HOUP-876: @ tags. The draft is core useMentionDraft (shared with the web
+// box), the rules core mentions.ts and comment-mentions.ts; this file draws
+// the @ list (pick page tag=A), the pink tags and the glow on a comment a
+// push opened.
 import * as React from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { Send, Trash2 } from 'lucide-react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { timeAgo, useEntityComments } from '@homeup/core';
+import {
+  MENTION_LOOK,
+  NO_ONE_TO_TAG,
+  mentionSegments,
+  mentionedNames,
+  taggablePeople,
+  timeAgo,
+  useEntityComments,
+  useMentionDraft,
+  caretAfterEdit,
+  useModules,
+  type CommentItemPrivacy,
+  type MentionOption,
+} from '@homeup/core';
 import { cn } from '../lib/cn';
+import * as haptics from '../lib/haptics';
 import { Input } from './input';
 import { Button } from './button';
+import { useThemeMaterial } from '../theme/theme-provider';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -27,6 +47,12 @@ export interface EntityCommentsProps {
   memberProfiles: MemberProfiles;
   onChanged?: () => void;
   className?: string;
+  /** HOUP-876: who can see the item, so @ offers only them (a Just me item offers nobody). */
+  privacy?: CommentItemPrivacy;
+  /** What the item is called in the @ list's heading: "Can see this to-do". */
+  itemLabel?: string;
+  /** A comment a push opened: it glows for a moment. */
+  highlightId?: string | null;
 }
 
 export function EntityComments({
@@ -38,6 +64,9 @@ export function EntityComments({
   memberProfiles,
   onChanged,
   className,
+  privacy,
+  itemLabel = 'item',
+  highlightId,
 }: EntityCommentsProps) {
   const target = React.useMemo(() => ({ table, fkColumn, entityId }), [table, fkColumn, entityId]);
   const { comments, loading, submitting, error, addComment, removeComment } = useEntityComments(
@@ -46,14 +75,37 @@ export function EntityComments({
     currentUserId,
     onChanged
   );
-  const [text, setText] = React.useState('');
+  const canTag = useModules().server('comments.mentions');
+  const people = React.useMemo(
+    () => taggablePeople(privacy ?? {}, memberProfiles, currentUserId),
+    [privacy?.private, privacy?.owner, memberProfiles, currentUserId] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const draft = useMentionDraft(people, canTag, !!privacy?.private);
+  const text = draft.text;
+  // A pick moves the caret once, after the tag; the next selection event lets go.
+  const [place, setPlace] = React.useState<{ start: number; end: number } | undefined>();
+  const [glowing, setGlowing] = React.useState(false);
+  const ready = !loading && comments.some((c) => c.id === highlightId);
+  React.useEffect(() => {
+    if (!highlightId || !ready) return;
+    setGlowing(true);
+    const t = setTimeout(() => setGlowing(false), MENTION_LOOK.glowMs);
+    return () => clearTimeout(t);
+  }, [highlightId, ready]);
+
+  const pick = (person: MentionOption) => {
+    haptics.select();
+    const caret = draft.choose(person);
+    setPlace({ start: caret, end: caret });
+  };
 
   const handleSubmit = async () => {
     const content = text.trim();
     if (!content) return;
-    setText('');
-    const ok = await addComment(content);
-    if (!ok) setText(content);
+    const mentions = draft.mentions;
+    draft.setText('');
+    const ok = await addComment(content, mentions);
+    if (!ok) draft.setText(content);
   };
 
   const getDisplayName = (userId: string) => {
@@ -66,10 +118,26 @@ export function EntityComments({
 
   return (
     <View className={cn('gap-3', className)}>
-      <View className="flex-row items-center gap-2">
+      <View className="relative z-10 flex-row items-center gap-2">
+        {/* The @ list floats above the box, as in the mock, so the box never
+            moves down under the keyboard while you pick. */}
+        {draft.open && (
+          <View className="absolute inset-x-0 bottom-full mb-2">
+            <MentionList label={`Can see this ${itemLabel}`} people={draft.suggestions} onPick={pick} />
+          </View>
+        )}
         <Input
           value={text}
-          onChangeText={setText}
+          onChangeText={(next) =>
+            // Keyboards send the text and the selection in either order: put
+            // the caret after the changed part, so @ typed mid-text still opens the list.
+            draft.setText(next, next === text ? draft.caret : caretAfterEdit(text, next))
+          }
+          selection={place}
+          onSelectionChange={(e) => {
+            draft.setCaret(e.nativeEvent.selection.end);
+            if (place) setPlace(undefined);
+          }}
           placeholder="Add a comment…"
           className="flex-1"
           editable={!submitting}
@@ -102,7 +170,15 @@ export function EntityComments({
             const avatar = memberProfiles[comment.user_id]?.avatar ?? null;
             const name = getDisplayName(comment.user_id);
             return (
-              <View key={comment.id} className="rounded-lg border border-border bg-muted/30 px-3 py-2">
+              <View
+                key={comment.id}
+                className="rounded-lg border border-border bg-muted/30 px-3 py-2"
+                style={
+                  glowing && comment.id === highlightId
+                    ? { backgroundColor: MENTION_LOOK.glow, boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}` }
+                    : undefined
+                }
+              >
                 <View className="mb-1.5 flex-row items-center justify-between">
                   <View className="flex-row items-center gap-2">
                     {avatar ? (
@@ -130,7 +206,17 @@ export function EntityComments({
                     )}
                   </View>
                 </View>
-                <Text className="pl-7 text-caption text-muted-foreground">{comment.content}</Text>
+                <Text className="pl-7 text-caption text-muted-foreground">
+                  {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((seg, i) =>
+                    seg.mention ? (
+                      <Text key={i} className="font-bold text-foreground" style={{ backgroundColor: MENTION_LOOK.tag, borderRadius: 5 }}>
+                        {seg.text}
+                      </Text>
+                    ) : (
+                      seg.text
+                    )
+                  )}
+                </Text>
               </View>
             );
           })}
@@ -139,3 +225,39 @@ export function EntityComments({
     </View>
   );
 }
+
+/** The @ list over the comment box (pick page tag=A): who can see the item, or why nobody. */
+function MentionList({ label, people, onPick }: { label: string; people: MentionOption[]; onPick: (p: MentionOption) => void }) {
+  // The theme's own card shadow: Pop's hard ink offset by day, none on flat themes.
+  const material = useThemeMaterial();
+  return (
+    <View
+      className="overflow-hidden rounded-[14px] border-foreground bg-card"
+      style={{ borderWidth: 2.5, boxShadow: material.cardShadow }}
+    >
+      {people.length === 0 ? (
+        <Text className="px-3 py-2.5 text-body text-muted-foreground">{NO_ONE_TO_TAG}</Text>
+      ) : (
+        <>
+          <Text className="px-3 pb-1 pt-2 text-caption text-muted-foreground">{label}</Text>
+          {people.map((p, i) => (
+            <Pressable
+              key={p.userId ?? p.name}
+              onPress={() => onPick(p)}
+              accessibilityRole="button"
+              accessibilityLabel={`Tag ${p.name}`}
+              className="flex-row items-center gap-2 px-3 py-2"
+              style={i === 0 ? { backgroundColor: MENTION_LOOK.activeRow } : undefined}
+            >
+              <View className="h-6 w-6 items-center justify-center rounded-full bg-muted">
+                <Text className="text-[11px] font-bold uppercase text-muted-foreground">{p.name.charAt(0)}</Text>
+              </View>
+              <Text className="text-body font-medium text-foreground">{p.name}</Text>
+            </Pressable>
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
+

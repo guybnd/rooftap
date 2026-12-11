@@ -26,6 +26,7 @@ const notifications = {
   registerTaskAsync: vi.fn(async () => {}),
   SchedulableTriggerInputTypes: { DATE: 'date' },
 };
+vi.mock('./comment-reply', () => ({ handleCommentReply: vi.fn(async () => false), registerCommentReplyCategory: vi.fn(async () => {}) }));
 vi.mock('expo-notifications', () => notifications);
 vi.mock('expo-task-manager', () => ({ defineTask: () => {} }));
 vi.mock('expo-sqlite/kv-store', () => ({

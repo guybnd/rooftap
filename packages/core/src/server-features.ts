@@ -193,6 +193,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261211040000_document_links_tasks_policies',
     label: 'files on to-dos and insurance policies',
   },
+  'comments.mentions': {
+    minSchema: '20261211130000_comment_mentions',
+    label: 'tagging people in comments',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

@@ -192,6 +192,8 @@ interface TaskRowProps {
   currentUserId: string | null;
   /** HOUP-121: deep-linked via /tasks?focus=<id> — briefly highlights the row. */
   focused?: boolean;
+  /** HOUP-876: a comment a push opened on the focused row: comments open and it glows. */
+  focusComment?: string | null;
   onToggleComplete: (task: HouseholdTask) => void;
   onEdit: (task: HouseholdTask) => void;
   onDelete: (task: HouseholdTask) => void;
@@ -224,6 +226,7 @@ function TaskRowView({
   memberProfiles,
   currentUserId,
   focused = false,
+  focusComment = null,
   onToggleComplete,
   onEdit,
   onDelete,
@@ -243,7 +246,10 @@ function TaskRowView({
   const priority = (task.priority ?? 'medium') as Priority;
   const due = !task.done && task.due_date ? dueMeta(task.due_date) : null;
 
-  const [showComments, setShowComments] = React.useState(false);
+  const [showComments, setShowComments] = React.useState(focused && !!focusComment);
+  React.useEffect(() => {
+    if (focused && focusComment) setShowComments(true);
+  }, [focused, focusComment]);
   const [showChecklist, setShowChecklist] = React.useState(false);
   // HOUP-175: swipe-left reveals this inline undercard instead of escalating
   // straight to the quick-menu sheet (mirrors web's SnoozePicker).
@@ -565,6 +571,9 @@ function TaskRowView({
             currentUserId={currentUserId}
             memberProfiles={memberProfiles}
             onChanged={onCommentsChanged}
+            privacy={{ private: task.private, owner: task.assigned_to }}
+            itemLabel="to-do"
+            highlightId={focused ? focusComment : null}
           />
         </ListItemBody>
       )}

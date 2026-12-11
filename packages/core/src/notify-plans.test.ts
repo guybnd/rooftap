@@ -22,6 +22,10 @@ import {
   readExpoTickets,
   taskCommentPush,
   zoneOrFallback,
+  COMMENT_REPLY_CATEGORY,
+  commentHref,
+  mentionPush,
+  pushFirstName,
   type BinPlanRow,
   type DueTask,
   type LeaveEvent,
@@ -151,6 +155,59 @@ describe('new comment', () => {
     expect(commentSnippet(long).endsWith('…')).toBe(true);
     expect(commentSnippet('  short  ')).toBe('short');
     expect(commentSnippet(null)).toBe('');
+  });
+});
+
+describe('tag pushes (HOUP-876)', () => {
+  const todo = { kind: 'task' as const, id: 't1', title: 'Book the plumber', template_key: null, private: false, owner: 'ava' };
+  const members = ['ava', 'noa', 'mia'];
+  const comment = { id: 'c1', user_id: 'ava', content: '@Noa can you let him in on Monday?', mentions: ['noa', 'ava', 'noa'] };
+
+  it('tells each tagged person once, never the writer, and opens the to-do at the comment', () => {
+    const plan = mentionPush(todo, comment, 'Ava', members, ALL);
+    expect(plan?.to).toEqual(['noa']);
+    expect(plan?.payload).toMatchObject({
+      title: 'Ava tagged you · Book the plumber',
+      body: '@Noa can you let him in on Monday?',
+      url: '/tasks?focus=t1&comment=c1',
+      tag: 'mention-c1',
+      reply: { table: 'household_task_comments', fkColumn: 'household_task_id', itemId: 't1', to: 'ava', toName: 'Ava' },
+    });
+  });
+
+  it('never reaches someone outside the household or who cannot see a Just me item', () => {
+    expect(mentionPush(todo, { ...comment, mentions: ['stranger'] }, 'Ava', members, ALL)).toBeNull();
+    expect(mentionPush({ ...todo, private: true, owner: 'ava' }, comment, 'Ava', members, ALL)).toBeNull();
+  });
+
+  it('opens cost lines and setup items on their own page, and stays quiet with their module off', () => {
+    const cost = { kind: 'cost' as const, id: 'k1', title: 'Electricity' };
+    expect(commentHref(cost, 'c9', ALL)).toBe('/costs?focus=k1&comment=c9');
+    expect(commentHref({ kind: 'setup', id: 's1', title: 'Sofa' }, 'c9', ALL)).toBeNull();
+    expect(mentionPush(cost, { ...comment, mentions: ['mia'] }, 'Ava', members, ALL)?.payload.reply?.table).toBe('cost_item_comments');
+  });
+
+  it('keeps a bill reminder opening where it lives, without a comment to jump to', () => {
+    expect(commentHref({ ...todo, template_key: 'cost-reminder:k1:due' }, 'c1', NO_TASKS)).toBe('/costs');
+  });
+
+  it('puts the Reply button on the phone push', () => {
+    const plan = mentionPush(todo, comment, 'Ava', members, ALL)!;
+    const msg = expoMessage('tok', plan.payload);
+    expect(msg.categoryId).toBe(COMMENT_REPLY_CATEGORY);
+    expect(msg.data).toMatchObject({ url: '/tasks?focus=t1&comment=c1', reply: { to: 'ava' } });
+  });
+
+  it('leaves tagged people out of the plain "New comment" push', () => {
+    const t = { id: 't1', group_id: 'g1', template_key: null, title: 'Book the plumber', assigned_to: 'noa', assignees: ['noa', 'mia'] };
+    expect(taskCommentPush(t, comment, [], ALL, ['noa'])?.to).toEqual(['mia']);
+    expect(taskCommentPush({ ...t, assignees: ['noa'] }, comment, [], ALL, ['noa'])).toBeNull();
+  });
+
+  it('names the writer by first name, like the comment box does', () => {
+    expect(pushFirstName({ display_name: 'Ava Cohen', email: 'a@x.com' })).toBe('Ava');
+    expect(pushFirstName({ display_name: '', email: 'noa.b@x.com' })).toBe('noab');
+    expect(pushFirstName(null)).toBe('Someone');
   });
 });
 

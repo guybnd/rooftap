@@ -426,6 +426,8 @@ interface TaskRowProps {
   currentUserId?: string | null;
   /** When true, scroll into view + briefly highlight (deep-linked via /tasks?focus=). */
   focused?: boolean;
+  /** HOUP-876: a comment a push opened on the focused row: comments open and it glows. */
+  focusComment?: string | null;
   onToggleComplete: (task: HouseholdTask) => void;
   onUpdate: (task: HouseholdTask) => void;
   onSnooze: (task: HouseholdTask, dur: SnoozeDuration) => void;
@@ -444,6 +446,7 @@ export function TaskRow({
   memberProfiles,
   currentUserId,
   focused = false,
+  focusComment = null,
   onToggleComplete,
   onUpdate,
   onSnooze,
@@ -452,8 +455,11 @@ export function TaskRow({
   checklistsById,
   checklistItemsByChecklistId,
 }: TaskRowProps) {
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(focused && !!focusComment);
   const [showChecklist, setShowChecklist] = useState(false);
+  useEffect(() => {
+    if (focused && focusComment) setShowComments(true);
+  }, [focused, focusComment]);
   const supabase = createClient();
   const commentCount = useEntityCommentCount(supabase, {
     table: 'household_task_comments',
@@ -872,6 +878,9 @@ export function TaskRow({
             fkColumn="household_task_id"
             entityId={task.id}
             onChanged={commentCount.refresh}
+            privacy={{ private: task.private, owner: task.assigned_to }}
+            itemLabel="to-do"
+            highlightId={focused ? focusComment : null}
           />
         </ListItemBody>
       )}

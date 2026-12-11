@@ -355,6 +355,7 @@ describe('server schema', () => {
       'starting new to-dos as Just me',
       'a morning summary of your day',
       'files on to-dos and insurance policies',
+      'tagging people in comments',
     ]);
 
     act(() => setServerSchema('20261020050000_mcp_oauth'));
@@ -416,6 +417,7 @@ describe('server schema', () => {
         'starting new to-dos as Just me',
         'a morning summary of your day',
         'files on to-dos and insurance policies',
+        'tagging people in comments',
       ]);
     } finally {
       delete mcp.minSchema;

@@ -24,7 +24,7 @@ export interface UseEntityCommentsResult {
   submitting: boolean;
   error: string | null;
   /** Resolves true on success, false on failure (caller decides whether to restore input text). */
-  addComment: (content: string) => Promise<boolean>;
+  addComment: (content: string, mentions?: readonly string[]) => Promise<boolean>;
   removeComment: (commentId: string) => Promise<void>;
 }
 
@@ -54,7 +54,7 @@ export function useEntityComments(
   }, [supabase, target.table, target.fkColumn, target.entityId]);
 
   const addComment = useCallback(
-    async (content: string): Promise<boolean> => {
+    async (content: string, mentions: readonly string[] = []): Promise<boolean> => {
       const trimmed = content.trim();
       if (!trimmed || !currentUserId) return false;
 
@@ -65,11 +65,12 @@ export function useEntityComments(
         user_id: currentUserId,
         content: trimmed,
         created_at: new Date().toISOString(),
+        mentions: mentions.length > 0 ? [...mentions] : null,
       };
       setComments((prev) => [optimistic, ...prev]);
 
       try {
-        const saved = await postEntityComment(supabase, target, currentUserId, trimmed);
+        const saved = await postEntityComment(supabase, target, currentUserId, trimmed, mentions);
         setComments((prev) => prev.map((c) => (c.id === optimistic.id ? saved : c)));
         onChanged?.();
         return true;

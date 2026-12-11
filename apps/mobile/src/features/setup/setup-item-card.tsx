@@ -345,6 +345,8 @@ export function SetupItemCard({
             currentUserId={currentUserId}
             memberProfiles={memberProfiles}
             onChanged={onCommentsChanged}
+            privacy={{ private: item.private, owner: item.assigned_to }}
+            itemLabel="item"
           />
         </ListItemBody>
       )}

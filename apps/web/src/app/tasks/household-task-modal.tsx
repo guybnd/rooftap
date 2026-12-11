@@ -433,7 +433,14 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
           )}
           {task && (
             <PropertyRow id="comments" leading={<PropertyIcon Icon={MessageSquare} />} label="Comments" value="Open" valueSet={false}>
-              <EntityComments table="household_task_comments" fkColumn="household_task_id" entityId={task.id} onChanged={onCommentsChanged} />
+              <EntityComments
+                table="household_task_comments"
+                fkColumn="household_task_id"
+                entityId={task.id}
+                onChanged={onCommentsChanged}
+                privacy={{ private: task.private, owner: task.assigned_to }}
+                itemLabel="to-do"
+              />
             </PropertyRow>
           )}
         </PropertyGroup>

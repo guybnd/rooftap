@@ -13,6 +13,7 @@ const notifications = {
 };
 const tasks = new Map<string, (body: { data?: unknown; error?: unknown }) => Promise<void>>();
 
+vi.mock('./comment-reply', () => ({ handleCommentReply: vi.fn(async () => false), registerCommentReplyCategory: vi.fn(async () => {}) }));
 vi.mock('expo-notifications', () => notifications);
 vi.mock('expo-task-manager', () => ({
   defineTask: (name: string, fn: (body: { data?: unknown; error?: unknown }) => Promise<void>) => tasks.set(name, fn),

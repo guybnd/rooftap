@@ -24,7 +24,22 @@ export interface PushPayload {
   snooze?: SnoozeKind;
   // An event reminder's start, so a snooze never lands after the event.
   startsAt?: string;
+  // HOUP-876: a tag push carries what a Reply from the phone's notification
+  // needs: the comment table, the item, and who to tag back.
+  reply?: CommentReply;
 }
+
+/** What the phone's Reply button posts a comment to, and who it tags back. */
+export interface CommentReply {
+  table: string;
+  fkColumn: string;
+  itemId: string;
+  to: string;
+  toName: string;
+}
+
+/** The phone's notification category with the Reply button (apps/mobile lib/comment-reply.ts). */
+export const COMMENT_REPLY_CATEGORY = "comment-reply";
 
 /** One push and the people it goes to. */
 export interface PushPlan {
@@ -136,12 +151,15 @@ export function taskCommentPush(
   comment: { user_id: string; content: string },
   priorCommenters: readonly (string | null)[],
   enabled: ReadonlySet<string>,
+  // HOUP-876: people this comment tags get the tag push instead, never both.
+  skip: readonly string[] = [],
 ): PushPlan | null {
   const url = taskOpenHref(task, enabled);
   if (!url) return null;
   const to = new Set<string>(assigneesOf(task));
   for (const id of priorCommenters) if (id) to.add(id);
   to.delete(comment.user_id);
+  for (const id of skip) to.delete(id);
   if (to.size === 0) return null;
   return {
     to: [...to],
@@ -153,6 +171,89 @@ export function taskCommentPush(
       snooze: "task",
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Tags in comments (HOUP-876)
+
+/** An item a comment hangs on, as the tag push needs it. */
+export interface CommentItem {
+  kind: "task" | "cost" | "setup";
+  id: string;
+  title: string;
+  /** A Just me row, and its owner (assigned_to). */
+  private?: boolean | null;
+  owner?: string | null;
+  /** To-dos only: where a to-do opens (a bill reminder opens in Costs). */
+  template_key?: string | null;
+}
+
+/** Where each kind of comment lives: table and the column naming its item. */
+export const COMMENT_TABLES: Record<CommentItem["kind"], { table: string; fkColumn: string }> = {
+  task: { table: "household_task_comments", fkColumn: "household_task_id" },
+  cost: { table: "cost_item_comments", fkColumn: "cost_item_id" },
+  setup: { table: "setup_item_comments", fkColumn: "setup_item_id" },
+};
+
+/**
+ * The people who can see an item: its owner for a Just me row, else the
+ * household. The twin of core comment-mentions.ts itemReaders (checked by
+ * comment-mentions.test.ts).
+ */
+export function commentReaders(item: { private?: boolean | null; owner?: string | null }, members: readonly string[]): string[] {
+  if (item.private && item.owner) return members.includes(item.owner) ? [item.owner] : [];
+  return [...new Set(members)];
+}
+
+/** Where a tag push opens: the item, with its comments open at this comment. */
+export function commentHref(item: CommentItem, commentId: string, enabled: ReadonlySet<string>): string | null {
+  if (item.kind === "task") {
+    const href = taskOpenHref({ id: item.id, template_key: item.template_key ?? null }, enabled);
+    if (!href) return null;
+    return href.startsWith("/tasks?") ? `${href}&comment=${commentId}` : href;
+  }
+  const module = item.kind === "cost" ? "costs" : "setup";
+  if (!enabled.has(module)) return null;
+  return `/${module}?focus=${item.id}&comment=${commentId}`;
+}
+
+/**
+ * "Ava tagged you": to each person the comment tags who is in the household
+ * and can see the item, never the writer. Null when nobody is left or the
+ * item's module is off.
+ */
+export function mentionPush(
+  item: CommentItem,
+  comment: { id: string; user_id: string; content: string; mentions?: readonly string[] | null },
+  authorName: string,
+  members: readonly string[],
+  enabled: ReadonlySet<string>,
+): PushPlan | null {
+  const readers = new Set(commentReaders(item, members));
+  const to = [...new Set(comment.mentions ?? [])].filter((id) => readers.has(id) && id !== comment.user_id);
+  const url = commentHref(item, comment.id, enabled);
+  if (!url || to.length === 0) return null;
+  const { table, fkColumn } = COMMENT_TABLES[item.kind];
+  return {
+    to,
+    payload: {
+      title: `${authorName} tagged you · ${item.title || "an item"}`,
+      body: commentSnippet(comment.content, 140),
+      url,
+      tag: `mention-${comment.id}`,
+      reply: { table, fkColumn, itemId: item.id, to: comment.user_id, toName: authorName },
+    },
+  };
+}
+
+/**
+ * A member's first name for a push title, from get_member_profiles. The twin
+ * of core mentions.ts mentionName, with "Someone" when nothing is set.
+ */
+export function pushFirstName(profile: { display_name?: string | null; email?: string | null } | null | undefined): string {
+  const full = profile?.display_name?.trim() || profile?.email?.split("@")[0]?.trim() || "";
+  const first = full.split(/\s+/)[0] ?? "";
+  return first.replace(/[^\p{L}\p{N}_'-]/gu, "") || "Someone";
 }
 
 // ---------------------------------------------------------------------------
@@ -274,8 +375,13 @@ export function expoMessage(token: string, payload: PushPayload) {
     to: token,
     title: payload.title,
     body: payload.body,
-    data: { url: payload.url, ...(payload.startsAt ? { startsAt: payload.startsAt } : {}) },
+    data: {
+      url: payload.url,
+      ...(payload.startsAt ? { startsAt: payload.startsAt } : {}),
+      ...(payload.reply ? { reply: payload.reply } : {}),
+    },
     ...(payload.snooze ? { categoryId: snoozeCategoryId(payload.snooze) } : {}),
+    ...(payload.reply ? { categoryId: COMMENT_REPLY_CATEGORY } : {}),
   };
 }
 

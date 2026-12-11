@@ -468,6 +468,8 @@ function HouseholdTaskSheet({
                 currentUserId={currentUserId}
                 memberProfiles={memberProfiles}
                 onChanged={onCommentsChanged}
+                privacy={{ private: task.private, owner: task.assigned_to }}
+                itemLabel="to-do"
               />
             </PropertyRow>
           )}

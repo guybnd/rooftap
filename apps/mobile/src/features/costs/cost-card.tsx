@@ -515,6 +515,7 @@ export function CostRow({
               currentUserId={currentUserId}
               memberProfiles={memberProfiles}
               onChanged={commentCount.refresh}
+              itemLabel="cost"
             />
           )}
         </ListItemBody>

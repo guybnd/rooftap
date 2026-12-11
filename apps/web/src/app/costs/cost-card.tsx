@@ -651,7 +651,7 @@ export function CostCard({
               )}
             </div>
           ) : (
-            <EntityComments table="cost_item_comments" fkColumn="cost_item_id" entityId={item.id} onChanged={commentCount.refresh} />
+            <EntityComments table="cost_item_comments" fkColumn="cost_item_id" entityId={item.id} onChanged={commentCount.refresh} itemLabel="cost" />
           )}
         </ListItemBody>
       )}

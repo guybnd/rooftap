@@ -3,5 +3,6 @@ declare module 'expo-sqlite/kv-store' {
     constructor(databaseName: string);
     getItemSync(key: string): string | null;
     setItemSync(key: string, value: string): void;
+    removeItemSync(key: string): boolean;
   }
 }

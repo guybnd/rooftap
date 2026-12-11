@@ -11,6 +11,7 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { handleCommentReply, registerCommentReplyCategory } from './comment-reply';
 import {
   SNOOZE_KINDS,
   normalizeSnoozePick,
@@ -102,8 +103,10 @@ export async function handleSnoozeResponse(response: Notifications.NotificationR
 
 // Runs when a button is tapped while the app isn't running. Defined at module
 // scope and imported from index.js, so it exists before any screen mounts.
+// HOUP-876: the same task answers a Reply on a tag push (comment-reply.ts).
 TaskManager.defineTask<Notifications.NotificationTaskPayload>(SNOOZE_TASK, async ({ data, error }) => {
   if (error || !data || !('actionIdentifier' in data)) return;
+  if (await handleCommentReply(data).catch(() => true)) return;
   await handleSnoozeResponse(data).catch(() => {});
 });
 
@@ -111,4 +114,5 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(SNOOZE_TASK, async
 export function setUpNotificationSnooze(): void {
   void Notifications.registerTaskAsync(SNOOZE_TASK).catch(() => {});
   void registerSnoozeCategories();
+  void registerCommentReplyCategory();
 }

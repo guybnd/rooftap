@@ -578,7 +578,7 @@ export function SetupItemCard({
       {/* Comments section (expandable) — opened in place from the Comments portal chip */}
       {showComments && (
         <ListItemBody expanded={showComments}>
-          <SetupItemComments itemId={item.id} onChanged={onCommentsChanged} />
+          <SetupItemComments itemId={item.id} onChanged={onCommentsChanged} privacy={{ private: item.private, owner: item.assigned_to }} />
         </ListItemBody>
       )}
     </div>

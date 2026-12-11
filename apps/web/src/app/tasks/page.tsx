@@ -152,8 +152,12 @@ export default function TasksPage() {
   const [countdownDismissed, setCountdownDismissed] = useState(false);
   // FLUX-116: deep-link target from /tasks?focus=<id> (read client-side to avoid a Suspense boundary).
   const [focusId, setFocusId] = useState<string | null>(null);
+  // HOUP-876: a tag push adds &comment=<id>: the row opens its comments and that one glows.
+  const [focusComment, setFocusComment] = useState<string | null>(null);
   useEffect(() => {
-    setFocusId(new URLSearchParams(window.location.search).get('focus'));
+    const params = new URLSearchParams(window.location.search);
+    setFocusId(params.get('focus'));
+    setFocusComment(params.get('comment'));
   }, []);
 
   const moveInDate = group?.home_move_in_date ?? null;
@@ -354,7 +358,7 @@ export default function TasksPage() {
         <ListGroup>
           {items.map((task) => (
             <DropIn key={task.id} id={task.id} when={newSet.has(task.id) || wasJustAdded(task.id)}>
-              <TaskRow task={task} focused={task.id === focusId} {...cardProps} />
+              <TaskRow task={task} focused={task.id === focusId} focusComment={focusComment} {...cardProps} />
             </DropIn>
           ))}
         </ListGroup>
@@ -377,7 +381,7 @@ export default function TasksPage() {
           </h2>
           <ListGroup>
             {items.map((task) => (
-              <TaskRow key={task.id} task={task} focused={task.id === focusId} {...cardProps} />
+              <TaskRow key={task.id} task={task} focused={task.id === focusId} focusComment={focusComment} {...cardProps} />
             ))}
           </ListGroup>
         </div>
@@ -607,7 +611,7 @@ export default function TasksPage() {
               {(showLater || wide) && (
                 <ListGroup>
                   {later.map((task) => (
-                    <TaskRow key={task.id} task={task} focused={task.id === focusId} {...cardProps} />
+                    <TaskRow key={task.id} task={task} focused={task.id === focusId} focusComment={focusComment} {...cardProps} />
                   ))}
                 </ListGroup>
               )}
