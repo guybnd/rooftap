@@ -1,3 +1,4 @@
+import { githubRequest } from "@/lib/gateways/github";
 import { appEnv } from "@/lib/env";
 import { MIN_APP_RUNTIME, type AppRelease, type ServerRelease } from "@homeup/core";
 
@@ -23,9 +24,9 @@ export function resetAppReleaseCache(): void {
 
 async function releasePage(repo: string, version: string, fetchImpl: typeof fetch): Promise<string | null> {
   try {
-    const res = await fetchImpl(`https://api.github.com/repos/${repo}/releases/tags/v${encodeURIComponent(version)}`, {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "Rooftap" },
-      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    const res = await githubRequest(`/repos/${repo}/releases/tags/v${encodeURIComponent(version)}`, {
+      timeoutMs: LOOKUP_TIMEOUT_MS,
+      fetchImpl,
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { html_url?: unknown; draft?: unknown; assets?: { name?: unknown }[] };

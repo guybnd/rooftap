@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/supabase/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireModules } from "@/lib/server-modules";
 import { decryptHouseholdKey } from "@/lib/ai/household-keys";
-import { checkHomeAssistantHost, homeAssistantRow } from "@/lib/assistant/home-assistant";
+import { checkHomeAssistantHost, homeAssistantGet, homeAssistantRow } from "@/lib/assistant/home-assistant";
 
 // Bin night: read bin days from Home Assistant's Waste Collection Schedule
 // add-on, which shows each council's collections as a calendar entity. Uses
@@ -16,7 +16,6 @@ import { checkHomeAssistantHost, homeAssistantRow } from "@/lib/assistant/home-a
 // { entityId } reads that one. Both list the calendars Home Assistant has,
 // so the sheet can offer another when none matched.
 
-const HA_TIMEOUT_MS = 8_000;
 const WEEKS_AHEAD = 16;
 const BIN_CALENDAR = /waste|bin|rubbish|garbage|recycl|collection|refuse|trash|abfall/i;
 
@@ -28,17 +27,6 @@ interface HaCalendar {
 interface HaEvent {
   summary?: string;
   start?: { date?: string; dateTime?: string };
-}
-
-async function haGet<T>(base: string, token: string, path: string): Promise<T> {
-  const res = await fetch(`${base}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    redirect: "error",
-    signal: AbortSignal.timeout(HA_TIMEOUT_MS),
-  });
-  if (res.status === 401 || res.status === 403) throw new Error("Home Assistant refused the saved token. Paste it again in Settings > Assistant.");
-  if (!res.ok) throw new Error(`Home Assistant answered ${res.status}.`);
-  return (await res.json()) as T;
 }
 
 export async function POST(request: Request) {
@@ -61,7 +49,7 @@ export async function POST(request: Request) {
   const body = ((await request.json().catch(() => null)) ?? {}) as { entityId?: unknown };
   const base = row.url.replace(/\/+$/, "");
   try {
-    const all = await haGet<HaCalendar[]>(base, token, "/api/calendars");
+    const all = await homeAssistantGet<HaCalendar[]>(base, token, "/api/calendars");
     const calendars = (Array.isArray(all) ? all : [])
       .filter((c) => typeof c?.entity_id === "string" && c.entity_id.startsWith("calendar."))
       .map((c) => ({ entityId: c.entity_id, name: c.name || c.entity_id }));
@@ -75,7 +63,7 @@ export async function POST(request: Request) {
     const end = new Date(start.getTime() + WEEKS_AHEAD * 7 * 86_400_000);
     const collections: { date: string; name: string }[] = [];
     for (const cal of wanted.slice(0, 4)) {
-      const events = await haGet<HaEvent[]>(
+      const events = await homeAssistantGet<HaEvent[]>(
         base,
         token,
         `/api/calendars/${encodeURIComponent(cal.entityId)}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`

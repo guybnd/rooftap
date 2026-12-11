@@ -5,7 +5,7 @@
 // reminder push adds the same text (supabase/functions/_shared/event-forecast.ts
 // is this file's Deno twin, checked by event-forecast.test.ts).
 
-import { conditionForWeatherCode } from '../../weather-tips';
+import { conditionForWeatherCode, openMeteoForecastUrl } from '../../weather-tips';
 
 /** How far ahead a forecast is worth showing; Open-Meteo forecasts 16 days. */
 export const EVENT_FORECAST_DAYS = 14;
@@ -43,7 +43,7 @@ export function eventForecastRequest(
 
 /** Open-Meteo request for one local day at a place. */
 export function openMeteoEventForecastUrl(lat: number, lng: number, date: string): string {
-  const params = new URLSearchParams({
+  return openMeteoForecastUrl({
     latitude: String(lat),
     longitude: String(lng),
     hourly: 'temperature_2m,weather_code,precipitation_probability',
@@ -52,7 +52,6 @@ export function openMeteoEventForecastUrl(lat: number, lng: number, date: string
     start_date: date,
     end_date: date,
   });
-  return `https://api.open-meteo.com/v1/forecast?${params}`;
 }
 
 function num(value: unknown): number | null {

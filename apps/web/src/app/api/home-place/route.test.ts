@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/session", () => ({ getSessionUser: getSessionUserMock })
 
 const forwardMock = vi.fn();
 const reverseMock = vi.fn();
-vi.mock("@/lib/geocode", () => ({
+vi.mock("@/lib/gateways/maps", () => ({
   geocodeHomePlace: (...args: unknown[]) => forwardMock(...args),
   reverseGeocodeHomePlace: (...args: unknown[]) => reverseMock(...args),
 }));

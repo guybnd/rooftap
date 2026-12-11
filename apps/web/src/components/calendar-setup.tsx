@@ -1,4 +1,5 @@
 "use client";
+import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { CalendarClock, Unlink } from "lucide-react";
@@ -156,8 +157,7 @@ export function CalendarSetup() {
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/calendar-callback`,
-        scopes:
-          "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.calendars",
+        scopes: GOOGLE_CALENDAR_SCOPES,
         queryParams: {
           access_type: "offline",
           prompt: "consent",

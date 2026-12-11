@@ -6,6 +6,8 @@
 // no-credit-vs-invalid distinction on OpenAI/ScraperAPI. Never echo the key
 // value into a TestResult or a log line (C3).
 
+import { GOOGLE_OAUTH_API, MAPBOX_API, SCRAPER_API } from "./hosts";
+
 export interface TestResult {
   status: "valid" | "invalid" | "no-credit" | "unreachable" | "unsupported";
   detail?: string;
@@ -84,7 +86,7 @@ async function testOpenRouter(value: string): Promise<TestResult> {
 
 async function testScraperAPI(value: string): Promise<TestResult> {
   try {
-    const res = await fetch(`https://api.scraperapi.com/account?api_key=${encodeURIComponent(value)}`, {
+    const res = await fetch(`${SCRAPER_API}/account?api_key=${encodeURIComponent(value)}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.status === 200) return { status: "valid" };
@@ -100,7 +102,7 @@ async function testScraperAPI(value: string): Promise<TestResult> {
 
 async function testMapbox(value: string): Promise<TestResult> {
   try {
-    const res = await fetch(`https://api.mapbox.com/tokens/v2?access_token=${encodeURIComponent(value)}`, {
+    const res = await fetch(`${MAPBOX_API}/tokens/v2?access_token=${encodeURIComponent(value)}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.status === 401) return { status: "invalid" };
@@ -158,7 +160,7 @@ export const KEY_VALIDATORS: Record<string, (value: string) => Promise<TestResul
 // refresh token was rejected, "invalid_client" means the secret is wrong.
 export async function testGoogleOAuthPair(clientId: string, clientSecret: string): Promise<TestResult> {
   try {
-    const res = await fetch("https://oauth2.googleapis.com/token", {
+    const res = await fetch(`${GOOGLE_OAUTH_API}/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({

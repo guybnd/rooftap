@@ -4,7 +4,7 @@ import { useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, Play, Square, CheckCircle2, XCircle, Loader2, ExternalLink } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { geocodeAddress } from "@/lib/geocode";
+import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { useDataCache } from "@/lib/data-cache";
 import { apartments$, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers } from "@homeup/core";

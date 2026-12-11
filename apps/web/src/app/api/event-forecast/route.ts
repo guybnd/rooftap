@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { openMeteoEventForecastUrl, pickEventForecast } from "@homeup/core";
-import { geocodeAddress } from "@/lib/geocode";
+import { geocodeAddress } from "@/lib/gateways/maps";
 import { getSessionUser } from "@/lib/supabase/session";
 
 // Calendar: the forecast for one event. `place` is the event's free-text

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
-import { geocodeAddress } from "@/lib/geocode";
+import { geocodeAddress } from "@/lib/gateways/maps";
 
 // HOUP-149: native has no Mapbox token in its bundle (by design — see
 // apps/mobile/src/features/homesearch/create-apartment-from-parsed.ts), so

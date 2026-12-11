@@ -1,3 +1,4 @@
+import { serperRequest } from "@/lib/gateways/web-search";
 import { priceTextToCents, type SourceOffer } from "@homeup/core";
 import type { ShopperSource } from "./types";
 
@@ -26,11 +27,12 @@ export const serperGoogleShopping: ShopperSource = {
   },
 
   async searchOffers(query, ctx) {
-    const res = await ctx.fetch("https://google.serper.dev/shopping", {
-      method: "POST",
-      headers: { "X-API-KEY": ctx.keys.SERPER_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ q: query, gl: ctx.region.toLowerCase(), hl: "en", num: 20 }),
-    });
+    const res = await serperRequest(
+      ctx.keys.SERPER_API_KEY,
+      "shopping",
+      { q: query, gl: ctx.region.toLowerCase(), hl: "en", num: 20 },
+      { fetchImpl: ctx.fetch }
+    );
     if (!res.ok) throw new Error(`Serper answered ${res.status}`);
     const body = (await res.json()) as { shopping?: SerperShoppingResult[] };
     const offers: SourceOffer[] = [];

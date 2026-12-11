@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
+import { openMeteoForecastUrl } from "@homeup/core";
 
 interface WeatherPayload {
   tempC: number;
@@ -88,7 +89,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(cached.data);
   }
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&hourly=temperature_2m,precipitation,precipitation_probability,uv_index,weather_code&daily=temperature_2m_max,temperature_2m_min,sunset,uv_index_max,weather_code,precipitation_probability_max&timezone=auto&forecast_days=7`;
+  const url = openMeteoForecastUrl({
+    latitude: String(lat),
+    longitude: String(lng),
+    current: "temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m",
+    hourly: "temperature_2m,precipitation,precipitation_probability,uv_index,weather_code",
+    daily: "temperature_2m_max,temperature_2m_min,sunset,uv_index_max,weather_code,precipitation_probability_max",
+    timezone: "auto",
+    forecast_days: "7",
+  });
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);

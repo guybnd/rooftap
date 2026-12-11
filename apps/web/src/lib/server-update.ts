@@ -1,3 +1,4 @@
+import { githubRequest } from "@/lib/gateways/github";
 import { appEnv } from "@/lib/env";
 import { compareVersion, versionFromTag, type ServerUpdate } from "@homeup/core";
 
@@ -30,10 +31,7 @@ export function serverUpdateRepo(): string | null {
 async function newestRelease(repo: string, fetchImpl: typeof fetch): Promise<{ version: string; url: string } | null> {
   try {
     // /releases/latest skips drafts and pre-releases.
-    const res = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "Rooftap" },
-      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
-    });
+    const res = await githubRequest(`/repos/${repo}/releases/latest`, { timeoutMs: LOOKUP_TIMEOUT_MS, fetchImpl });
     if (!res.ok) return null;
     const body = (await res.json()) as { tag_name?: unknown; html_url?: unknown };
     const version = versionFromTag(body.tag_name);

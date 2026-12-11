@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Check, Sparkles, Loader2, Camera, FileText, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { geocodeAddress } from "@/lib/geocode";
+import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { useDataCache } from "@/lib/data-cache";
 import { apartments$, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers, uploadApartmentPhoto } from "@homeup/core";

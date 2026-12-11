@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
+import { queryOverpass } from "@/lib/gateways/overpass";
 import type { NearbyPOI } from '@homeup/core';
 
 const cache = new Map<string, { pois: NearbyPOI[]; expires: number }>();
@@ -52,35 +53,6 @@ function parseElements(elements: OverpassElement[], south: number, west: number,
   return pois;
 }
 
-const OVERPASS_ENDPOINTS = [
-  "https://overpass-api.de/api/interpreter",
-  "https://lz4.overpass-api.de/api/interpreter",
-  "https://z.overpass-api.de/api/interpreter",
-];
-
-async function queryOverpass(query: string): Promise<OverpassElement[]> {
-  const body = `data=${encodeURIComponent(query)}`;
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "Rooftap/1.0 (apartment search tool)",
-        },
-        body,
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        return json.elements ?? [];
-      }
-    } catch {
-      continue;
-    }
-  }
-  throw new Error("All Overpass endpoints failed");
-}
 
 export async function GET(request: NextRequest) {
   // Signed-in people only: the middleware lets any request with a Bearer
@@ -116,7 +88,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const query = buildBBoxQuery(south, west, north, east);
-    const elements = await queryOverpass(query);
+    // Nodes only (the query asks for nodes), so every element has its point.
+    const elements = (await queryOverpass(query, { userAgent: "Rooftap/1.0 (apartment search tool)" })) as OverpassElement[];
     const pois = parseElements(elements, south, west, north, east);
 
     cache.set(cacheKey, { pois, expires: Date.now() + CACHE_TTL_MS });

@@ -8,6 +8,7 @@
 // than also migrating its Icon-returning contract in this pass).
 
 import { formatTime12h } from './date-utils';
+import { OPEN_METEO_API } from './hosts';
 
 export interface WeatherData {
   tempC: number;
@@ -320,4 +321,14 @@ export function describeDayRibbon(hours: RibbonHour[]): string {
  */
 export function weatherWaiting(on: boolean, data: WeatherData | null, error: boolean, lat: number | null | undefined, lng: number | null | undefined): boolean {
   return on && !data && !error && lat != null && lng != null;
+}
+
+/**
+ * An Open-Meteo forecast request (HOUP-862, gateway audit): the one place a
+ * forecast address is built, for the weather tile and event forecasts. The
+ * Edge Functions' twin (supabase/functions/_shared/event-forecast.ts) builds
+ * the same address; event-forecast.test.ts checks the two agree.
+ */
+export function openMeteoForecastUrl(params: Record<string, string>): string {
+  return `${OPEN_METEO_API}/v1/forecast?${new URLSearchParams(params)}`;
 }

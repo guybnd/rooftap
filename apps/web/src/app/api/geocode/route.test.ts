@@ -9,7 +9,7 @@ const getSessionUserMock = vi.fn();
 vi.mock("@/lib/supabase/session", () => ({ getSessionUser: getSessionUserMock }));
 
 const geocodeAddressMock = vi.fn();
-vi.mock("@/lib/geocode", () => ({ geocodeAddress: (...args: unknown[]) => geocodeAddressMock(...args) }));
+vi.mock("@/lib/gateways/maps", () => ({ geocodeAddress: (...args: unknown[]) => geocodeAddressMock(...args) }));
 
 function req(params: Record<string, string>): NextRequest {
   const url = new URL("https://example.com/api/geocode");

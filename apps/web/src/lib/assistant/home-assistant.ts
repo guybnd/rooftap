@@ -148,6 +148,23 @@ export async function checkHomeAssistantHost(base: string): Promise<string | nul
   return null;
 }
 
+/**
+ * One read from Home Assistant's REST API (`path` like "/api/calendars"),
+ * with the household's saved token. The one place Rooftap talks to Home
+ * Assistant outside its MCP connection (HOUP-862, gateway audit). Call
+ * checkHomeAssistantHost on `base` first.
+ */
+export async function homeAssistantGet<T>(base: string, token: string, path: string): Promise<T> {
+  const res = await fetch(`${base}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(HA_TIMEOUT_MS),
+  });
+  if (res.status === 401 || res.status === 403) throw new Error("Home Assistant refused the saved token. Paste it again in Settings > Assistant.");
+  if (!res.ok) throw new Error(`Home Assistant answered ${res.status}.`);
+  return (await res.json()) as T;
+}
+
 // ── Talking to Home Assistant ───────────────────────────────────────────
 
 interface ListedTool {

@@ -1,3 +1,4 @@
+import { scraperRequest } from "@/lib/gateways/web-search";
 import { NextResponse } from "next/server";
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { parseListingFromHtml, parseListingFromImages } from "@/lib/ai/parser";
@@ -42,14 +43,7 @@ async function fetchListingHtml(url: string): Promise<string> {
 
   if (scraperApiKey) {
     const hostname = new URL(url).hostname;
-    const params = new URLSearchParams({
-      api_key: scraperApiKey,
-      url,
-      render: "true",
-    });
-    const fetchUrl = `https://api.scraperapi.com?${params}`;
-
-    const res = await fetch(fetchUrl, { signal: AbortSignal.timeout(60_000) });
+    const res = await scraperRequest(scraperApiKey, url, { timeoutMs: 60_000 });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       if (body.includes("upgrade your plan")) {

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/supabase/session";
 import { requireModules } from "@/lib/server-modules";
-import { geocodeAddress } from "@/lib/geocode";
+import { geocodeAddress } from "@/lib/gateways/maps";
 
 export async function POST() {
   const user = await getSessionUser();

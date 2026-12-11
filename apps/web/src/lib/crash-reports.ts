@@ -1,3 +1,4 @@
+import { githubRequest } from "@/lib/gateways/github";
 import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -127,17 +128,9 @@ async function editIssueBody(url: string, body: string): Promise<void> {
   const gh = feedbackGithub();
   const n = issueNumber(url);
   if (!gh || !n) return;
-  await fetch(`https://api.github.com/repos/${gh.repo}/issues/${n}`, {
-    method: "PATCH",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${gh.token}`,
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    body: JSON.stringify({ body }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  }).catch(() => undefined);
+  await githubRequest(`/repos/${gh.repo}/issues/${n}`, { method: "PATCH", token: gh.token, body: { body }, timeoutMs: TIMEOUT_MS }).catch(
+    () => undefined
+  );
 }
 
 /** The inbox row's text: the issue title, then the report. */

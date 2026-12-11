@@ -20,8 +20,9 @@ import type { LedgerRow } from './cost-month';
 import type { DaySpend } from './recent-spend';
 import { CATEGORY_META } from './costs';
 import { compareStrings } from '../../sort';
+import { UP_API } from '../../hosts';
 
-export const UP_API_BASE = 'https://api.up.com.au/api/v1';
+export const UP_API_BASE = UP_API;
 
 /** Up personal access tokens start with this. */
 const UP_TOKEN_PREFIX = 'up:yeah:';

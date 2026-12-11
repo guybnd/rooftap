@@ -1,6 +1,6 @@
 "use client";
 
-import { appEnv } from "@/lib/env";
+import { mapToken } from "@/lib/gateways/maps";
 import { useMemo } from "react";
 import MapGL, { Marker, NavigationControl } from "react-map-gl/mapbox";
 import type { NearbyPOI, POICategory } from '@homeup/core';
@@ -33,7 +33,7 @@ function ApartmentDetailMapInner({ lat, lng }: ApartmentDetailMapProps) {
 
   const { pois, isLoading } = useNearbyPois({ bbox, enabled: true });
 
-  if (!appEnv.NEXT_PUBLIC_MAPBOX_TOKEN) return null;
+  if (!mapToken()) return null;
 
   return (
     <div className="rounded-xl overflow-hidden border border-border h-[300px] relative">
@@ -44,7 +44,7 @@ function ApartmentDetailMapInner({ lat, lng }: ApartmentDetailMapProps) {
       )}
       <MapGL
         initialViewState={{ longitude: lng, latitude: lat, zoom: 15 }}
-        mapboxAccessToken={appEnv.NEXT_PUBLIC_MAPBOX_TOKEN}
+        mapboxAccessToken={mapToken()}
         mapStyle="mapbox://styles/mapbox/streets-v12"
         style={{ width: "100%", height: "100%" }}
       >

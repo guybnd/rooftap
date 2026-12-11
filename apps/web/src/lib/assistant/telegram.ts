@@ -1,3 +1,4 @@
+import { TELEGRAM_API } from "@homeup/core";
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -63,7 +64,7 @@ export interface TelegramApi {
 export function telegramApi(token: string, fetchImpl: typeof fetch = fetch): TelegramApi {
   return {
     async call<T>(method: string, body: Record<string, unknown>) {
-      const res = await fetchImpl(`https://api.telegram.org/bot${token}/${method}`, {
+      const res = await fetchImpl(`${TELEGRAM_API}/bot${token}/${method}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

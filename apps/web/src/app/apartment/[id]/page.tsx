@@ -10,7 +10,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreLoaded, currencySymbol } from "@homeup/core";
 import type { Agent, Apartment, ApartmentAgent, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { cn } from "@/lib/utils";
-import { geocodeAddress } from "@/lib/geocode";
+import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { ChecklistScoring } from "@/components/checklist-scoring";
 import { ApartmentComments } from "@/components/apartment-comments";

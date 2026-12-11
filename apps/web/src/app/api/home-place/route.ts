@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
-import { geocodeHomePlace, reverseGeocodeHomePlace } from "@/lib/geocode";
+import { geocodeHomePlace, reverseGeocodeHomePlace } from "@/lib/gateways/maps";
 
 // The welcome flow's Where step (core first-run.ts) on both apps: finds the
 // household's address anywhere in the world (?q=, with ?country= the device's

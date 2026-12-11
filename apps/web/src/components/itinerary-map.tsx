@@ -1,6 +1,6 @@
 "use client";
 
-import { appEnv } from "@/lib/env";
+import { mapToken } from "@/lib/gateways/maps";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import MapGL, { Marker, Source, Layer, NavigationControl } from "react-map-gl/mapbox";
@@ -202,7 +202,7 @@ export function ItineraryMap({ initialDate }: { initialDate?: string } = {}) {
     return { longitude: centerLng, latitude: centerLat, zoom };
   }, [allWaypoints, myPosition]);
 
-  if (!appEnv.NEXT_PUBLIC_MAPBOX_TOKEN) {
+  if (!mapToken()) {
     return (
       <div className="flex items-center justify-center h-[500px] rounded-xl border border-border bg-card text-muted-foreground text-sm">
         Mapbox token not configured. Add NEXT_PUBLIC_MAPBOX_TOKEN to .env.local
@@ -270,7 +270,7 @@ export function ItineraryMap({ initialDate }: { initialDate?: string } = {}) {
           <div className="h-[500px] sm:h-[600px] rounded-xl overflow-hidden border border-border">
             <MapGL
               initialViewState={initialViewState}
-              mapboxAccessToken={appEnv.NEXT_PUBLIC_MAPBOX_TOKEN}
+              mapboxAccessToken={mapToken()}
               mapStyle="mapbox://styles/mapbox/dark-v11"
               style={{ width: "100%", height: "100%" }}
             >

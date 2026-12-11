@@ -1,3 +1,4 @@
+import { serpapiRequest, serperRequest } from "@/lib/gateways/web-search";
 import { lookup as dnsLookup } from "node:dns/promises";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -174,17 +175,12 @@ async function serperSearch(key: string, kind: "web" | "places" | "shopping", q:
     body.gl = region;
     body.num = 10;
   }
-  return fetch(`https://google.serper.dev/${endpoint}`, {
-    method: "POST",
-    headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  return serperRequest(key, endpoint, body, { timeoutMs: TIMEOUT_MS });
 }
 
 /** One search through SerpApi. */
 async function serpapiSearch(key: string, kind: "web" | "places" | "shopping", q: string, region: string, origin: WebHere | null) {
-  const params = new URLSearchParams({ hl: "en", api_key: key, q });
+  const params = new URLSearchParams({ hl: "en", q });
   if (kind === "places") {
     params.set("engine", "google_maps");
     params.set("type", "search");
@@ -194,7 +190,7 @@ async function serpapiSearch(key: string, kind: "web" | "places" | "shopping", q
     params.set("gl", region);
     params.set("num", "10");
   }
-  return fetch(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return serpapiRequest(key, Object.fromEntries(params), { timeoutMs: TIMEOUT_MS });
 }
 
 export interface WebToolOptions {

@@ -1,4 +1,4 @@
-import { appEnv } from "@/lib/env";
+import { mapToken, routeBetween } from "@/lib/gateways/maps";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
 
@@ -8,8 +8,7 @@ export async function GET(request: NextRequest) {
   if (!(await getSessionUser())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const token = appEnv.NEXT_PUBLIC_MAPBOX_TOKEN;
-  if (!token) {
+  if (!mapToken()) {
     return NextResponse.json({ error: "Mapbox token not configured" }, { status: 500 });
   }
 
@@ -29,15 +28,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "At least 2 coordinate pairs required" }, { status: 400 });
   }
 
-  const url = `https://api.mapbox.com/directions/v5/mapbox/${profile}/${coordinates}?geometries=geojson&overview=full&steps=true&access_token=${token}`;
-
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) {
-    const text = await res.text();
-    return NextResponse.json({ error: `Mapbox API error: ${text}` }, { status: res.status });
+  const answer = await routeBetween(profile, coordinates, { full: true });
+  if (!answer) return NextResponse.json({ error: "Mapbox token not configured" }, { status: 500 });
+  if (!answer.ok) {
+    return NextResponse.json({ error: `Mapbox API error: ${answer.error}` }, { status: answer.status });
   }
 
-  const data = await res.json();
+  const data = answer.data;
   const route = data.routes?.[0];
 
   if (!route) {

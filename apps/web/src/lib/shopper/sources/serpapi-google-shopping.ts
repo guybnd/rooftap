@@ -1,3 +1,4 @@
+import { serpapiRequest } from "@/lib/gateways/web-search";
 import { priceTextToCents, type SourceOffer } from "@homeup/core";
 import type { ShopperSource } from "./types";
 
@@ -29,15 +30,11 @@ export const serpapiGoogleShopping: ShopperSource = {
   },
 
   async searchOffers(query, ctx) {
-    const params = new URLSearchParams({
-      engine: "google_shopping",
-      q: query,
-      gl: ctx.region.toLowerCase(),
-      hl: "en",
-      num: "20",
-      api_key: ctx.keys.SERPAPI_API_KEY,
-    });
-    const res = await ctx.fetch(`https://serpapi.com/search.json?${params}`);
+    const res = await serpapiRequest(
+      ctx.keys.SERPAPI_API_KEY,
+      { engine: "google_shopping", q: query, gl: ctx.region.toLowerCase(), hl: "en", num: "20" },
+      { fetchImpl: ctx.fetch }
+    );
     if (!res.ok) throw new Error(`SerpApi answered ${res.status}`);
     const body = (await res.json()) as { shopping_results?: SerpShoppingResult[] };
     const offers: SourceOffer[] = [];

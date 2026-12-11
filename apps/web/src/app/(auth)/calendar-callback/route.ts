@@ -1,3 +1,4 @@
+import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
@@ -11,8 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // redirect back to /settings — except an account-mismatch abort (see below),
 // which signs the swapped session out and redirects to /login.
 
-const REQUESTED_SCOPES =
-  "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.calendars";
+const REQUESTED_SCOPES = GOOGLE_CALENDAR_SCOPES;
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);

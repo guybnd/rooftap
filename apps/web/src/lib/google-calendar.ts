@@ -1,3 +1,4 @@
+import { GOOGLE_CALENDAR_API, GOOGLE_OAUTH_API } from "@homeup/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveServerKey } from "@/lib/admin-config";
 import type { GoogleCalendarConnection } from '@homeup/core';
@@ -8,9 +9,9 @@ import type { GoogleCalendarConnection } from '@homeup/core';
 // have their OWN copy of this logic under supabase/functions/_shared/ — keep
 // the response shapes documented below in sync if either side changes.
 
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
-const CALENDAR_API_BASE = "https://www.googleapis.com/calendar/v3";
+const TOKEN_URL = `${GOOGLE_OAUTH_API}/token`;
+const REVOKE_URL = `${GOOGLE_OAUTH_API}/revoke`;
+const CALENDAR_API_BASE = GOOGLE_CALENDAR_API;
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 export interface GoogleEventDTO {

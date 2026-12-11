@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, CheckCircle, AlertCircle, Calendar } from "lucide-react";
 import imageCompression from "browser-image-compression";
 import { createClient } from "@/lib/supabase/client";
-import { geocodeAddress } from "@/lib/geocode";
+import { geocodeAddress } from "@/lib/gateways/maps";
 import { renderPdfToImages } from "@/lib/pdf-utils";
 import { useDataCache } from "@/lib/data-cache";
 import { parseIcs, type ParsedEvent, apartments$, agents$, appointments$, getEnabledModules, isFeatureEnabled, syncedGroupId, useModules, useReconnectSync, useStoreHelpers } from '@homeup/core';

@@ -1,3 +1,4 @@
+import { githubRequest } from "@/lib/gateways/github";
 import { deployedCommit } from "@/lib/hosting/build-info";
 import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -60,16 +61,11 @@ export async function openIssue(
   labels: string[] = ["feedback"]
 ): Promise<string | null> {
   try {
-    const res = await fetch(`https://api.github.com/repos/${gh.repo}/issues`, {
+    const res = await githubRequest(`/repos/${gh.repo}/issues`, {
       method: "POST",
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${gh.token}`,
-        "Content-Type": "application/json",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      body: JSON.stringify({ title, body, labels }),
-      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+      token: gh.token,
+      body: { title, body, labels },
+      timeoutMs: GITHUB_TIMEOUT_MS,
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { html_url?: string };
