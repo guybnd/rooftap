@@ -243,6 +243,11 @@ export const POP_ALL_CLEAR = {
    * grows by `peelDropPx`), then it flies off to the right and up.
    */
   streakOutMs: 140,
+  /**
+   * Not in the mock (it waited for a tap): the stamp peels itself off this long after the streak has
+   * settled, so it never sits over the Next up card that Home's empty day shows under it (HOUP-904).
+   */
+  stayMs: 2500,
   peelLiftMs: 150,
   peelLiftTiltDeg: -12,
   peelScale: 1.06,

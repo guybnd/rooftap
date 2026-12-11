@@ -848,7 +848,10 @@ function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, 
           onContentHeight: (height) => onContent(item.id, height),
         }}
       />}
-      <Animated.View pointerEvents="none" style={[FILL, POP_CORNERS, { borderWidth: SKETCH_LINE, borderColor: night ? VAPOR.ink : POP_INK, backgroundColor: fill }, veilStyle]} />
+      {/* Only a card under the top one is ever veiled, so the veil is not there at all on any other card:
+          a redraw by React could hand the veil an old "under" answer and cover the top card's words with a
+          blank card (phone, Dec 11 2026). Mounted fresh, it starts from what it is now. */}
+      {role === 'next' && <Animated.View pointerEvents="none" style={[FILL, POP_CORNERS, { borderWidth: SKETCH_LINE, borderColor: night ? VAPOR.ink : POP_INK, backgroundColor: fill }, veilStyle]} />}
       {stamp && item && (
         <Animated.View pointerEvents="none" style={[STAMP_AT, stampStyle]} onLayout={(e) => setStampBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           <DoneStamp big delayMs={POP_CARD_STAMP.delayMs} onHit={stamp} />

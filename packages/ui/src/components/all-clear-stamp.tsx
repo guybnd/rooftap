@@ -4,12 +4,12 @@
 // slams on, ink flies off its edge, the page takes the blow (`onHit`, with
 // the stamp's centre, so the host can jolt the page and hop its stickers),
 // and a streak sticker springs on after it. A tap peels the stamp off; so
-// does Back.
+// does Back, and so does the stamp itself a little later (POP_ALL_CLEAR.stayMs).
 //
 // Other themes keep the Moment screen (moment.tsx). The numbers are in core
 // POP_ALL_CLEAR, the colours in POP/VAPOR.
 import * as React from 'react';
-import { BackHandler, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, runOnJS, runOnUI, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { Flame } from 'lucide-react-native';
 import { POP_ALL_CLEAR, POP_DROPS, POP_INK, VAPOR, springAt } from '@homeup/core';
@@ -99,6 +99,14 @@ export function AllClearStamp({ open, onDismiss, streak, onHit, delayMs = 0 }: A
     setTimeout(onDismiss, peelLiftMs + peelFlyMs);
   };
 
+  const peelIfSighted = () => {
+    AccessibilityInfo.isScreenReaderEnabled()
+      .then((reader) => {
+        if (!reader) leave();
+      })
+      .catch(leave);
+  };
+
   const laidOut = React.useRef(false);
   const playing = React.useRef<{ hitAt: number; landAt: number; timers: ReturnType<typeof setTimeout>[]; on?: boolean; slamAt: number } | null>(null);
   // The clock is set going by the UI thread two frames after the stamp was laid out, and the page is
@@ -107,7 +115,13 @@ export function AllClearStamp({ open, onDismiss, streak, onHit, delayMs = 0 }: A
     const now = playing.current;
     if (!now) return;
     const t0 = Date.now();
-    now.timers.push(setTimeout(commitHaptic, wait + now.hitAt), setTimeout(celebrateHaptic, wait + now.landAt));
+    now.timers.push(
+      setTimeout(commitHaptic, wait + now.hitAt),
+      setTimeout(celebrateHaptic, wait + now.landAt),
+      // Then it peels itself off, the same peel as a tap, so Home under it can be read. Not with a screen
+      // reader on: its Dismiss button would go away under the reader's focus.
+      setTimeout(peelIfSighted, wait + PLAY_MS + POP_ALL_CLEAR.stayMs)
+    );
     // How long until the hit, read off the stamp's own clock each time it is asked (the JS thread hears of the start late).
     const left = () => (clock.value > 0 ? Math.max(0, now.hitAt - clock.value) : Math.max(0, wait - (Date.now() - t0)) + now.hitAt);
     place.current?.measureInWindow((x, y, w, h) => onHit?.(x + w / 2, y + h / 2, left));
@@ -157,7 +171,8 @@ export function AllClearStamp({ open, onDismiss, streak, onHit, delayMs = 0 }: A
     if (still) {
       clock.value = PLAY_MS;
       setShown(true);
-      return;
+      const off = setTimeout(peelIfSighted, POP_ALL_CLEAR.stayMs);
+      return () => clearTimeout(off);
     }
     // Held at its start, out of sight, until the stamp has been put on the screen. Its first frame can
     // take a phone a second (a big new sticker to draw): a slam set going at once had played out

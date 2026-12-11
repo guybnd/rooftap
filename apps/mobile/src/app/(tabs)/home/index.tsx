@@ -110,6 +110,7 @@ import {
   WeatherPillPlace,
   Avatar as UiAvatar,
   usePopInk,
+  StillWhile,
 } from '@homeup/ui';
 import {
   HOME_LENS_META,
@@ -1731,6 +1732,10 @@ function HomeSectionBody() {
           // Hearth v2 (Feed, H4): the feed sits on the ground and each day is
           // its own card under a micro-label day header, mirroring web.
           <View className="gap-3" style={showIf(!shownLens)}>
+            {/* While a shortcut shows its Space the feed is hidden and does not redraw (HOUP-905: redrawing
+                it took about half of a chip tap). Held from the tap itself (`lens`) until the Space has gone
+                again (`shownLens`), so going back draws it once, with what is current. */}
+            <StillWhile still={lens != null || shownLens != null}>
             <ArriveView>
             <FeedControls
               range={heroRange}
@@ -1833,6 +1838,7 @@ function HomeSectionBody() {
                 <ChevronRight size={16} className="text-primary" />
               </Pressable>
             )}
+            </StillWhile>
           </View>
         )}
 

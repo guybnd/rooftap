@@ -107,6 +107,7 @@ export * from './components/all-clear-stamp';
 export * from './components/ink-dust';
 export * from './components/now-card';
 export * from './components/now-card-stack';
+export * from './components/still-while';
 export * from './components/tab-glide';
 export * from './components/moment';
 export * from './components/no-group-state';
