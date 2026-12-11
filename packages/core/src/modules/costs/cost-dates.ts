@@ -7,14 +7,15 @@ import { daysBetweenISO, toISODate } from '../../date-utils';
 import { timeAgo } from '../../relative-time';
 import { isOneOff, nextOccurrence, parseLocalDateOnly } from './costs';
 import { compareStrings } from '../../sort';
+import { displayLocale } from '../../locale';
 
 export function costDateLabel(d: Date, now: Date = new Date()): string {
   const diff = daysBetweenISO(toISODate(now), toISODate(d));
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
-  if (diff > 1 && diff < 7) return d.toLocaleDateString('en-US', { weekday: 'short' });
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (diff > 1 && diff < 7) return d.toLocaleDateString(displayLocale('us'), { weekday: 'short' });
+  return d.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
 }
 
 /** An expiry fragment for a cost row ("Discount ends in 20d", "Contract ended 3d ago"). */

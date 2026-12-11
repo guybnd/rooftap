@@ -5,6 +5,7 @@
 import { ListTodo, Repeat, ShoppingCart, type LucideIcon } from 'lucide-react';
 import { daysBetweenISO, dueDayLabel, todayISO, type ChecklistType } from '@homeup/core';
 import { cn } from '@/lib/utils';
+import { displayLocale } from '@homeup/core';
 
 const TYPE_ICON: Record<ChecklistType, LucideIcon> = {
   plain: ListTodo,
@@ -36,8 +37,8 @@ export function scheduledDateMeta(
   const date = new Date(`${dateISO}T00:00:00`);
   const label =
     diff < 7
-      ? date.toLocaleDateString('en-US', { weekday: 'long' })
-      : date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      ? date.toLocaleDateString(displayLocale('us'), { weekday: 'long' })
+      : date.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
   return { label, tone };
 }
 

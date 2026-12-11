@@ -8,7 +8,7 @@ import * as React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { BellRing, ExternalLink, FileText, FolderInput, Pencil, Share2, type LucideIcon } from 'lucide-react-native';
-import { Text, BottomSheet, Button, cn } from '@homeup/ui';
+import { Text, BottomSheet, Button, JustMeRow, ListGroup, cn } from '@homeup/ui';
 import {
   documentDetailRows,
   documentExpiryNote,
@@ -66,6 +66,7 @@ export function DocumentFileSheet({
   onSetReminder,
   onOpenReminder,
   onOpenLink,
+  justMe = null,
 }: {
   /** The file shown; null closes the sheet. */
   doc: UnifiedDocument | null;
@@ -85,6 +86,8 @@ export function DocumentFileSheet({
   /** Null when the reminder's task can't be opened (Tasks off). */
   onOpenReminder: ((taskId: string) => void) | null;
   onOpenLink: (link: Pick<DocumentLink, 'entity_type' | 'entity_id'>) => void;
+  /** HOUP-851: the "Just me" switch, for the person who uploaded the file. Null hides it. */
+  justMe?: { checked: boolean; onChange: (next: boolean) => void } | null;
 }) {
   // The last file shown, kept while the sheet slides away.
   const [shown, setShown] = React.useState<UnifiedDocument | null>(doc);
@@ -218,6 +221,12 @@ export function DocumentFileSheet({
             </View>
           ) : null}
         </View>
+
+        {justMe ? (
+          <ListGroup>
+            <JustMeRow checked={justMe.checked} onChange={justMe.onChange} />
+          </ListGroup>
+        ) : null}
       </ScrollView>
     </BottomSheet>
   );

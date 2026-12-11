@@ -15,6 +15,7 @@
 
 import { addDaysISO, daysBetweenISO } from '../../date-utils';
 import { compareStrings } from '../../sort';
+import { displayLocale } from '../../locale';
 
 export type CareUnit = 'day' | 'week' | 'month' | 'year';
 
@@ -246,7 +247,7 @@ export function careDue(job: Pick<CareJob, 'next_due' | 'season_month'>, todayIS
   const tone: CareDueTone = diff <= CARE_SOON_DAYS ? 'soon' : 'later';
   if (diff === 0) return { tone, text: 'Today' };
   if (diff === 1) return { tone, text: 'Tomorrow' };
-  if (diff < 7) return { tone, text: date.toLocaleDateString('en-AU', { weekday: 'long' }) };
+  if (diff < 7) return { tone, text: date.toLocaleDateString(displayLocale('au'), { weekday: 'long' }) };
   const [ty] = parts(todayISO);
   // A season job is due across its month, so it reads as the month.
   if (job.season_month && d === 1) {

@@ -21,6 +21,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { TimePicker } from "@/components/time-picker";
 import type { GoogleCalendarSuggestMode, GoogleCalendarEventVisibility } from '@homeup/core';
+import { MACHINE_LOCALE } from "@homeup/core";
 
 /**
  * FLUX-157: opt-in Google Calendar connection. Separate OAuth flow from the
@@ -298,7 +299,7 @@ export function CalendarSetup() {
     const value = timezoneInput.trim();
     if (!value) return;
     try {
-      new Intl.DateTimeFormat("en-US", { timeZone: value });
+      new Intl.DateTimeFormat(MACHINE_LOCALE, { timeZone: value });
     } catch {
       setTimezoneError(`"${value}" is not a valid timezone.`);
       return;

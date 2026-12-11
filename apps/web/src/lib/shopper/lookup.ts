@@ -14,6 +14,7 @@ import {
   sourceCacheKey,
   storeKey,
   todayISO,
+  addDaysISO,
   wantQuery,
   type Group,
   type ShopperSourceCapability,
@@ -225,7 +226,7 @@ async function cachedOffers(admin: SupabaseClient, source: ShopperSource, query:
 
 /** Clears shared results older than a few days (the daily price check calls it). */
 export async function pruneSourceCache(admin: SupabaseClient): Promise<void> {
-  const cutoff = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const cutoff = addDaysISO(todayISO(), -3);
   await admin.from("shopper_source_cache").delete().lt("day", cutoff);
 }
 

@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { cn } from '@/lib/utils';
+import { displayLocale } from '@homeup/core';
 
 export function MealNightSheet({
   open,
@@ -67,7 +68,7 @@ export function MealNightSheet({
   const [query, setQuery] = useState('');
   const [other, setOther] = useState('');
   const { weekday, day } = mealNightLabel(date);
-  const month = new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { month: 'short' });
+  const month = new Date(`${date}T12:00:00`).toLocaleDateString(displayLocale('us'), { month: 'short' });
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();

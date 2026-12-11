@@ -80,6 +80,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { EventTickets } from './event-tickets';
 import { sectionIconFor } from '@/lib/section-icons';
+import { displayLocale } from '@homeup/core';
 
 // Hearth v2 (E1): the sheet header wears the section's identity tile.
 const CALENDAR_SECTION = { id: 'calendar', Icon: sectionIconFor('calendar') };
@@ -552,7 +553,7 @@ function EventSheet({
             minutes: travel.minutes,
             startsAt: localDateTimeToISO(startDate || todayISO(), startTime || '09:00'),
             alertMinutes: leaveAlertMinutes(userSettings),
-            formatClock: (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            formatClock: (d) => d.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' }),
           })}
         >
           <SegmentedControl

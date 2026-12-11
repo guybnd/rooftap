@@ -24,6 +24,7 @@ import type {
   CostItem,
   HouseholdTask,
 } from '../../types';
+import { utcDayKey } from '../../locale';
 
 // ── Type metadata ────────────────────────────────────────────────────────────
 export const CHECKLIST_TYPES: ChecklistType[] = ['plain', 'repeating', 'shopping'];
@@ -638,7 +639,7 @@ export function isRepeatingDue(checklist: Checklist, today: string): boolean {
 export function addDays(dateISO: string, days: number): string {
   const d = new Date(`${dateISO}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+  return utcDayKey(d);
 }
 
 /**

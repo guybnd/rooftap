@@ -8,6 +8,8 @@ import {
   filterDocuments,
   groupDocumentsByCost,
   isBrowsingDocuments,
+  isMyJustMeFile,
+  myJustMeFiles,
   sortDocuments,
   type DocumentListFilters,
 } from './document-list-view';
@@ -178,5 +180,24 @@ describe('documentExpiryLabel', () => {
     expect(documentExpiryLabel(400, '2031-03-04').tone).toBe('later');
     expect(documentExpiryLabel(400, '2031-03-04').text).toBe('expires Mar 2031');
     expect(documentExpiryLabel(-400, '2020-03-04').text).toBe('expired Mar 2020');
+  });
+});
+
+describe('My files (HOUP-851)', () => {
+  const docs = [
+    doc('mine-private', { uploadedBy: 'me', private: true, folderId: 'f1' }),
+    doc('mine-shared', { uploadedBy: 'me', private: false }),
+    doc('theirs-private', { uploadedBy: 'them', private: true }),
+    doc('legacy', { uploadedBy: null }),
+  ];
+
+  it('lists only your own Just me files, from every folder', () => {
+    expect(myJustMeFiles(docs, 'me').map((d) => d.key)).toEqual(['mine-private']);
+    expect(myJustMeFiles(docs, 'them').map((d) => d.key)).toEqual(['theirs-private']);
+  });
+
+  it('lists nothing before the person is known', () => {
+    expect(myJustMeFiles(docs, null)).toEqual([]);
+    expect(isMyJustMeFile({ private: true, uploadedBy: null }, null)).toBe(false);
   });
 });

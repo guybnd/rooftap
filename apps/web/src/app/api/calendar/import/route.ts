@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
 import { requireModules } from "@/lib/server-modules";
-import type { GoogleCalendarEvent } from '@homeup/core';
+import { zonedDateTime, type GoogleCalendarEvent } from '@homeup/core';
 
 // FLUX-157: convert a staged google_calendar_events row into a real
 // appointment/task. Echo-control order matters: the google_calendar_pushed_events
@@ -33,20 +33,8 @@ function splitStartsAt(
     // component to lose — safe to slice directly with no zone conversion.
     return { due_date: startsAt.slice(0, 10), due_time: null };
   }
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(startsAt));
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return {
-    due_date: `${get("year")}-${get("month")}-${get("day")}`,
-    due_time: `${get("hour")}:${get("minute")}`,
-  };
+  const { date, time } = zonedDateTime(new Date(startsAt), timezone);
+  return { due_date: date, due_time: time };
 }
 
 export async function POST(request: Request) {

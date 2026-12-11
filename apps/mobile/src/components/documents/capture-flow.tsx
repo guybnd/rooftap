@@ -72,6 +72,7 @@ import {
   isCaptureCategoryEnabled,
   isFeatureEnabled,
   useModules,
+  todayISO,
   type CostItem,
   type DocType,
   type Document,
@@ -257,7 +258,7 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
   const [invCostItems, setInvCostItems] = React.useState<CostItem[]>([]);
   const [invName, setInvName] = React.useState('');
   const [invAmount, setInvAmount] = React.useState(''); // dollars, as typed
-  const [invDate, setInvDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [invDate, setInvDate] = React.useState(() => todayISO());
 
   // Multi-file confirm state.
   const [multiFiles, setMultiFiles] = React.useState<PickedFile[]>([]);
@@ -280,7 +281,7 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
     setInvCostItems([]);
     setInvName('');
     setInvAmount('');
-    setInvDate(new Date().toISOString().slice(0, 10));
+    setInvDate(todayISO());
     setMultiFiles([]);
     setRows([]);
   }, []);
@@ -377,7 +378,7 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
       setExistingId('');
       setInvName('');
       setInvAmount('');
-      setInvDate(new Date().toISOString().slice(0, 10));
+      setInvDate(todayISO());
       setInvCostItems([]);
       const supabase = getCurrentSupabaseClient();
       listCostItems(supabase, groupId).then(setInvCostItems).catch(() => {});

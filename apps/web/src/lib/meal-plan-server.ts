@@ -13,6 +13,7 @@ import {
 } from "@homeup/core";
 import { visibleEvents, visibleGroceryItems } from "@/lib/pat";
 import { compareStrings } from '@homeup/core';
+import { MACHINE_LOCALE } from "@homeup/core";
 
 // The meal plan as the server reads it, for the assistant's meal tools and
 // Draft my week: the household's recipes, a week of nights, and (while their
@@ -35,7 +36,7 @@ export async function personTimeZone(admin: SupabaseClient, userId: string): Pro
   const { data } = await admin.from("user_settings").select("timezone").eq("user_id", userId).maybeSingle();
   const tz = (data?.timezone as string | undefined) || "UTC";
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    new Intl.DateTimeFormat(MACHINE_LOCALE, { timeZone: tz });
     return tz;
   } catch {
     return "UTC";

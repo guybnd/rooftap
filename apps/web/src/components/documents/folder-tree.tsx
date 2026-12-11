@@ -7,8 +7,8 @@
 // time (folder-ui.tsx).
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Clock, Files, Folder, FolderOpen, FolderPlus, MoreHorizontal, TriangleAlert } from 'lucide-react';
-import { folderAncestorIds, folderContentsLabel, folderTreeRows, type DocumentFolder } from '@homeup/core';
+import { ChevronRight, Clock, Files, Folder, FolderOpen, FolderPlus, Lock, MoreHorizontal, TriangleAlert } from 'lucide-react';
+import { documentCountLabel, folderAncestorIds, folderContentsLabel, folderTreeRows, MY_FILES_VIEW, type DocumentFolder } from '@homeup/core';
 import { ListItem, ListItemContent, ListItemLeading, ListItemTitle } from '@/components/ui/list-item';
 import { DOC_TABLE_COLUMNS } from '@/app/documents/document-card';
 import { rowMotionClass, type RowMotion } from './folder-browser';
@@ -61,6 +61,7 @@ export function FolderTree({
   soonCount,
   expiredCount,
   receivingFolderId,
+  myFilesCount = 0,
   onOpenFolder,
   onView,
   onCreateFolder,
@@ -78,6 +79,8 @@ export function FolderTree({
   soonCount: number;
   expiredCount: number;
   receivingFolderId: string | null;
+  /** HOUP-851: how many of your own Just me files there are. 0 hides "My files". */
+  myFilesCount?: number;
   onOpenFolder: (id: string | null) => void;
   onView: (view: 'soon' | 'expired') => void;
   onCreateFolder: (name: string) => void;
@@ -118,6 +121,18 @@ export function FolderTree({
         <span className="min-w-0 flex-1 truncate text-foreground">All files</span>
         <span className="text-xs tabular-nums text-muted-foreground">{totalCount}</span>
       </button>
+      {myFilesCount > 0 && (
+        <button
+          type="button"
+          onClick={() => onOpenFolder(MY_FILES_VIEW)}
+          aria-current={view === 'folder' && folderId === MY_FILES_VIEW ? 'page' : undefined}
+          className={cn(NODE, 'pl-2.5', view === 'folder' && folderId === MY_FILES_VIEW && 'bg-primary/10')}
+        >
+          <Lock className={cn('h-4 w-4 shrink-0', view === 'folder' && folderId === MY_FILES_VIEW ? 'text-primary' : 'text-muted-foreground')} />
+          <span className="min-w-0 flex-1 truncate text-foreground">My files</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{myFilesCount}</span>
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onView('soon')}
@@ -267,6 +282,48 @@ function FolderTreeNode({
  * the narrow list's folders card. Click opens it, a right-click or the more
  * button gives its menu, and a document dropped on it is filed inside.
  */
+/**
+ * HOUP-851: "My files", the first row of the folders card at the top level.
+ * It opens a view of your own "Just me" files from every folder. It is not a
+ * folder: no menu, and nothing is dropped into it. Phone twin: MyFilesRow in
+ * folder-ui.tsx.
+ */
+export function MyFilesRow({ layout = 'table', count, onOpen }: { layout?: 'table' | 'list'; count: number; onOpen: () => void }) {
+  const contents = documentCountLabel(count);
+  return (
+    <ListItem onClick={onOpen} className={cn('cursor-pointer gap-3', layout === 'table' ? 'px-3 py-2.5' : 'px-3.5 py-3')}>
+      <ListItemLeading>
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+          <Lock />
+        </span>
+      </ListItemLeading>
+      <ListItemContent className="gap-0.5">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          aria-label={`My files, only you can see them, ${contents}`}
+          className="block w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <ListItemTitle>My files</ListItemTitle>
+        </button>
+        <p className="truncate text-xs tabular-nums text-muted-foreground">{contents}</p>
+      </ListItemContent>
+      {layout === 'table' && (
+        <>
+          <span className={cn(DOC_TABLE_COLUMNS.type, 'text-xs text-muted-foreground')}>Just me</span>
+          <span className={DOC_TABLE_COLUMNS.expires} />
+          <span className={DOC_TABLE_COLUMNS.added} />
+          <span className={DOC_TABLE_COLUMNS.menu} />
+        </>
+      )}
+      {layout === 'list' && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+    </ListItem>
+  );
+}
+
 export function FolderTableRow({
   layout = 'table',
   folder,

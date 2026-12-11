@@ -1,6 +1,7 @@
 import { RegionProvider, GroceryStapleTemplate } from "./types";
+import { MONEY_LOCALE } from "../locale";
 
-const AUDFormatter = new Intl.NumberFormat("en-AU", {
+const AUDFormatter = new Intl.NumberFormat(MONEY_LOCALE, {
   style: "currency",
   currency: "AUD",
   minimumFractionDigits: 0,

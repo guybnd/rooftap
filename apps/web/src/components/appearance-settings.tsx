@@ -1,7 +1,7 @@
 "use client";
 
 import { PanelLeft, PanelTop, Palette } from "lucide-react";
-import { preferenceFamily, setNavSpeed, setPopKeywords, useNavSpeed, usePopKeywords, type NavSpeed } from "@homeup/core";
+import { preferenceFamily, setNavSpeed, setPopGraffiti, setPopKeywords, useNavSpeed, usePopGraffiti, usePopKeywords, type NavSpeed } from "@homeup/core";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { setDesktopLayout, useDesktopLayout } from "@/lib/desktop-layout";
@@ -19,6 +19,7 @@ export function AppearanceSettings() {
   const speed = useNavSpeed();
   const { preference } = useTheme();
   const keywords = usePopKeywords();
+  const graffiti = usePopGraffiti();
   return (
     <SettingsPanel icon={Palette} title="Appearance" summary={themePreferenceLabel(preference)}>
       <ThemeSwitcher />
@@ -29,6 +30,12 @@ export function AppearanceSettings() {
             description="A row about the dentist, the bins or a birthday shows a matching picture."
             checked={keywords}
             onChange={setPopKeywords}
+          />
+          <SettingsSwitchRow
+            title="Graffiti"
+            description="Doodles behind each page by day, in that page's colours."
+            checked={graffiti}
+            onChange={setPopGraffiti}
           />
         </SettingsInset>
       )}

@@ -6,6 +6,7 @@ import type { DocumentUploadInput } from '../documents/documents';
 import { gateUpload } from '../../data/file-gate-client';
 import { isFeatureEnabled } from '../../module-features';
 import { getEnabledModules } from '../../modules-store';
+import { displayLocale } from '../../locale';
 
 const BUCKET = 'cost-documents';
 
@@ -19,7 +20,7 @@ export function todayStr(): string {
 export function formatDateLabel(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   const dt = new Date(y, (m ?? 1) - 1, d ?? 1);
-  return dt.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  return dt.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short' });
 }
 
 /** An item counts toward today's session if it was marked Got it today. */

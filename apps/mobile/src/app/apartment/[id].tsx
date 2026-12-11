@@ -91,6 +91,7 @@ import { PhotoGallery } from '@/features/homesearch/photo-gallery';
 import { PreliminaryScoreDetail } from '@/features/homesearch/preliminary-score';
 import { fetchNearestPoiDistances, geocodeAddress } from '@/lib/geocode-api';
 import { useRows } from '@homeup/core';
+import { displayLocale } from '@homeup/core';
 
 type ViewMode = 'full' | 'checklist';
 
@@ -102,7 +103,7 @@ function formatMoveIn(dateStr: string): string {
   today.setHours(0, 0, 0, 0);
   const days = Math.round((d.getTime() - today.getTime()) / 86_400_000);
   if (days >= 0 && days <= 6) return formatRelativeDay(d);
-  return d.toLocaleDateString('en-US', {
+  return d.toLocaleDateString(displayLocale('us'), {
     month: 'short',
     day: 'numeric',
     ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}),

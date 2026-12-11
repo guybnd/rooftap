@@ -13,6 +13,7 @@ import { withoutStaples } from '../recipes/scan-match';
 import { lookupDefaultShelfLife } from '../groceries/shelf-life-defaults';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
 import { compareStrings } from '../../sort';
+import { displayLocale, zonedDateTime } from '../../locale';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
 
@@ -73,14 +74,14 @@ function parseISO(dateISO: string): Date {
 /** "Mon 27": a night's row label. */
 export function mealNightLabel(dateISO: string): { weekday: string; day: string } {
   const date = parseISO(dateISO);
-  return { weekday: date.toLocaleDateString('en-US', { weekday: 'short' }), day: String(date.getDate()) };
+  return { weekday: date.toLocaleDateString(displayLocale('us'), { weekday: 'short' }), day: String(date.getDate()) };
 }
 
 /** "Mon 27 Oct to Sun 2 Nov": the week's caption. */
 export function mealWeekRangeLabel(weekStart: string): string {
   const fmt = (iso: string) => {
     const d = parseISO(iso);
-    return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}`;
+    return `${d.toLocaleDateString(displayLocale('us'), { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString(displayLocale('us'), { month: 'short' })}`;
   };
   return `${fmt(weekStart)} to ${fmt(addDaysISO(weekStart, WEEK_NIGHTS - 1))}`;
 }
@@ -461,12 +462,7 @@ export function localDateTime(iso: string, timeZone?: string): { date: string; t
   if (!timeZone) {
     return { date: toISODate(d), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
   }
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(d)
-      .map((p) => [p.type, p.value]),
-  );
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  return zonedDateTime(d, timeZone);
 }
 
 /** Calendar events as agenda items, in `timeZone` (server) or the device's zone (apps). */
@@ -586,7 +582,7 @@ Rules:
 /** The draft request's user message. */
 export function mealDraftPrompt(req: MealDraftRequest): string {
   const lines: string[] = [];
-  lines.push(`Dates to fill: ${req.dates.map((d) => `${d} (${parseISO(d).toLocaleDateString('en-US', { weekday: 'short' })})`).join(', ')}`);
+  lines.push(`Dates to fill: ${req.dates.map((d) => `${d} (${parseISO(d).toLocaleDateString(displayLocale('us'), { weekday: 'short' })})`).join(', ')}`);
   if (req.planned.length) lines.push(`Already planned: ${req.planned.map((p) => `${p.date} ${p.title}`).join('; ')}`);
   if (req.busy.length) lines.push(`Busy evenings: ${req.busy.map((b) => `${b.date} ${b.title} at ${b.time}`).join('; ')}`);
   if (req.goingOff.length) {

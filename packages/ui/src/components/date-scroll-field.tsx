@@ -5,6 +5,7 @@
 import * as React from 'react';
 import { Text, View } from 'react-native';
 import { ScrollField, ScrollFieldRow } from './scroll-field';
+import { displayLocale } from '@homeup/core';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -45,7 +46,7 @@ export function DateScrollField({ value, onChange, minYear, maxYear, emptyLabel 
   const emit = (y: number, m: number, d: number) => onChange(toISO(y, m, Math.min(d, daysInMonth(y, m))));
 
   const readout = parsed
-    ? new Date(year, month, clampedDay).toLocaleDateString('en-AU', {
+    ? new Date(year, month, clampedDay).toLocaleDateString(displayLocale('au'), {
         weekday: 'short',
         day: 'numeric',
         month: 'short',

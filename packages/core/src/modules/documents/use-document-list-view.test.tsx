@@ -3,6 +3,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useDocumentListView } from './use-document-list-view';
+import { MY_FILES_VIEW } from './document-folders';
 import type { UnifiedDocument } from './documents';
 import type { DocumentFolder } from '../../types';
 
@@ -131,5 +132,21 @@ describe('useDocumentListView', () => {
       vi.advanceTimersByTime(350);
     });
     expect(result.current.sortedDocs.map((d) => d.key)).toEqual(['manual']);
+  });
+});
+
+describe('useDocumentListView: My files (HOUP-851)', () => {
+  it('lists your own Just me files from every folder, with no folders of its own', () => {
+    const docs = [
+      doc('pay', { uploadedBy: 'me', private: true, folderId: 'work' }),
+      doc('lease', { uploadedBy: 'me', private: false }),
+      doc('theirs', { uploadedBy: 'them', private: true }),
+    ];
+    const { result } = renderHook(() => useDocumentListView(docs, [folder('work')], MY_FILES_VIEW, 'me'));
+    expect(result.current.inMyFiles).toBe(true);
+    expect(result.current.childFolders).toEqual([]);
+    expect(result.current.sortedDocs.map((d) => d.key)).toEqual(['pay']);
+    expect(result.current.ledeDocs.map((d) => d.key)).toEqual(['pay']);
+    expect(result.current.myFiles.map((d) => d.key)).toEqual(['pay']);
   });
 });

@@ -35,6 +35,7 @@ import { getDocumentStorage, requestDocumentStorage } from './document-storage';
 import { gateFileUrl, gateRemoveFile, gateUpload } from '../../data/file-gate-client';
 import { DOCUMENT_FILE_LIMITS } from '../../entitlements';
 import type { SectionHue } from '../../section-hues';
+import { displayLocale } from '../../locale';
 
 // Canonical label + chip colour for each document category. Single source of
 // truth for the capture flow (FLUX-114) and the documents explorer (FLUX-118);
@@ -75,7 +76,7 @@ export const EXPIRY_CATEGORIES = new Set<DocType>([
 
 /** Default name: "<Category> – <date>[ – <OCR title>]". */
 export function defaultDocName(docType: DocType, ocrTitle?: string | null): string {
-  const datePart = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+  const datePart = new Date().toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short', year: 'numeric' });
   const base = `${docTypeLabel(docType)} – ${datePart}`;
   return ocrTitle ? `${base} – ${ocrTitle}` : base;
 }
@@ -143,6 +144,8 @@ export interface UploadDocumentArgs {
   metadata?: Record<string, unknown>;  // FLUX-133: per-category sub-fields
   /** Filing folder (document_folders); left out = root. */
   folderId?: string | null;
+  /** HOUP-851: file it as "Just me" (an upload into My files). Needs documents.just-me. */
+  justMe?: boolean;
 }
 
 /** Normalise a tag list: trim, lowercase, drop blanks, de-dupe. */
@@ -172,6 +175,7 @@ export async function uploadDocument({
   tags,
   metadata,
   folderId,
+  justMe,
 }: UploadDocumentArgs): Promise<Document> {
   const validationError = validateDocumentMeta({ mimeType: input.mimeType, sizeBytes: input.sizeBytes });
   if (validationError) throw new Error(validationError);
@@ -222,6 +226,7 @@ export async function uploadDocument({
       metadata: metadata ?? {},
       uploaded_by: user.id,
       ...(folderId ? { folder_id: folderId } : {}),
+      ...(justMe ? { private: true } : {}),
     })
     .select()
     .single();
@@ -345,6 +350,23 @@ export interface LinkDocumentArgs {
 }
 
 /** Attach a document to a service. Idempotent via the UNIQUE constraint. */
+/**
+ * HOUP-851: make a file "Just me" (or shared again). It writes straight to the
+ * server, not through the synced store, because the server can refuse: a file
+ * that someone else's older receipt row or a shop also names stays shared.
+ * The server carries the setting to the file's older receipt rows and its
+ * reminder. Returns null on success, else the words to show.
+ */
+export async function setDocumentJustMe(supabase: SupabaseClient, documentId: string, isPrivate: boolean): Promise<string | null> {
+  const { data, error } = await supabase.from('documents').update({ private: isPrivate }).eq('id', documentId).select('id');
+  if (error) {
+    return /stays shared/.test(error.message)
+      ? 'This file belongs to a cost line or a shop, so it stays shared.'
+      : 'Could not change who sees this file. Try again.';
+  }
+  return data && data.length > 0 ? null : 'Could not change who sees this file. Try again.';
+}
+
 export async function linkDocument({
   supabase,
   documentId,
@@ -491,6 +513,8 @@ export interface UnifiedDocument {
   tags: string[];               // FLUX-113: store rows only; legacy entries are empty
   metadata: Record<string, unknown>;  // FLUX-133: store rows only; legacy entries are empty
   uploadedBy: string | null;   // FLUX-125: store rows only; legacy entries are null
+  /** HOUP-851: "Just me", only the uploader sees it. Store rows only. */
+  private?: boolean;
   /** Filing folder; null = root. Always null for legacy entries, which have
    *  no store row to record a folder on and so always read as root. */
   folderId: string | null;
@@ -534,7 +558,7 @@ export async function listUnifiedDocuments(
       docType: d.doc_type, source: d.source, createdAt: d.created_at,
       storagePath: d.storage_path, bucket: documentBucket(d.source), legacy: false, groupId: d.group_id,
       expiryDate: d.expiry_date, tags: d.tags ?? [], metadata: d.metadata ?? {}, uploadedBy: d.uploaded_by,
-      folderId: d.folder_id ?? null,
+      folderId: d.folder_id ?? null, private: d.private === true,
     });
   }
 

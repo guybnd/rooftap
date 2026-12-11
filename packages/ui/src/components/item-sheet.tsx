@@ -34,6 +34,7 @@ import Animated, {
 import {
   dialog,
   dueQuickChoices,
+  hueSwatch,
   newWordPops,
   wordPopKey,
   wordPopKeys,
@@ -58,6 +59,7 @@ import { MonthDatePicker } from './month-date-picker';
 import { Text } from './text';
 import { TimePicker } from './time-picker';
 import { WordPop } from './word-pop';
+import { Switch } from './switch';
 
 /** Body's resting cap in list mode, as a fraction of the window. */
 const BODY_REST_FRACTION = 0.62;
@@ -726,6 +728,33 @@ export function PropertyIcon({ Icon }: { Icon: LucideIcon }) {
     <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-muted">
       <Icon size={15} className="text-muted-foreground" strokeWidth={2.1} />
     </View>
+  );
+}
+
+/** The lock tile of the "Just me" row, in lilac as picked (HOUP-851 pick page). */
+function JustMeTile() {
+  const material = useThemeMaterial();
+  const swatch = hueSwatch('lilac', material.scheme);
+  return (
+    <View className="h-7 w-7 items-center justify-center rounded-[9px]" style={{ backgroundColor: swatch.tile }}>
+      <Lock size={15} color={swatch.glyph} strokeWidth={2.1} />
+    </View>
+  );
+}
+
+/**
+ * The "Just me" switch: a lock tile, the words and a switch in one row. Every
+ * item that can be kept to one person uses it (files, contacts, policies).
+ * Put it in a PropertyGroup or a ListGroup.
+ */
+export function JustMeRow({ checked, onChange, disabled }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
+  return (
+    <PropertyRow
+      id="just-me"
+      leading={<JustMeTile />}
+      label="Just me"
+      control={<Switch checked={checked} onChange={onChange} label="Just me" disabled={disabled} />}
+    />
   );
 }
 

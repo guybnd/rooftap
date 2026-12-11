@@ -12,6 +12,7 @@ import type {
 import type { CalendarEntry } from '../../slots/types';
 import { daysBetweenISO, toISODate } from '../../date-utils';
 import { getEventsForDay, isEventStartDay } from './calendar-overlap';
+import { displayLocale } from '../../locale';
 
 /** Same local calendar day. */
 export function isSameLocalDay(a: Date, b: Date): boolean {
@@ -20,7 +21,7 @@ export function isSameLocalDay(a: Date, b: Date): boolean {
 
 /** "4:30 PM". */
 export function formatClockTime(d: Date): string {
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' });
 }
 
 /** A wall-clock "HH:MM" (a task's due time) as "4:30 PM". */
@@ -42,8 +43,8 @@ export function heroDayLabel(day: Date, now: Date = new Date()): string {
   if (diff === 0) return 'on today';
   if (diff === 1) return 'on tomorrow';
   if (diff === -1) return 'on yesterday';
-  if (diff > 1 && diff < 7) return `on ${day.toLocaleDateString('en-US', { weekday: 'long' })}`;
-  return `on ${day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+  if (diff > 1 && diff < 7) return `on ${day.toLocaleDateString(displayLocale('us'), { weekday: 'long' })}`;
+  return `on ${day.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' })}`;
 }
 
 /** The apartment picker's search: address or suburb, any case. A blank query keeps them all. */

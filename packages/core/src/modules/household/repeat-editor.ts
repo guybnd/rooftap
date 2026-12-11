@@ -17,6 +17,7 @@ import {
   type RepeatRule,
   type Weekday,
 } from './repeat-rule';
+import { utcDayKey } from '../../locale';
 
 /** What a task row stores about repeating. */
 export interface TaskRepeatFields {
@@ -134,7 +135,7 @@ export function repeatPreview(task: TaskRepeatFields, dueDate: string | null, to
     } else if (task.recurrence_days && task.recurrence_days > 0) {
       const [y, m, d] = at.split('-').map(Number);
       const dt = new Date(Date.UTC(y, m - 1, d + task.recurrence_days));
-      at = dt.toISOString().slice(0, 10);
+      at = utcDayKey(dt);
     } else break;
     out.push(at);
   }
@@ -194,7 +195,7 @@ function addMonthsISO(iso: string, months: number): string {
   const dt = new Date(Date.UTC(y, m - 1 + months, 1));
   const dim = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
   dt.setUTCDate(Math.min(d, dim));
-  return dt.toISOString().slice(0, 10);
+  return utcDayKey(dt);
 }
 
 /** The builder's starting state for a task's repeat (monthly, ending never, when it has none). */

@@ -24,7 +24,9 @@ describe("document_links row-level security", () => {
   const typesSql = newest(/document_links_entity_type_check/);
   const constraint = typesSql.slice(typesSql.lastIndexOf("check (entity_type in"));
   const kinds = [...constraint.slice(0, constraint.indexOf(")")).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-  const policy = newest(/create policy "Group members can manage document links"/);
+  // From the policy itself: the same file can hold other tables' policies first (HOUP-851).
+  const policySql = newest(/create policy "Group members can manage document links"/);
+  const policy = policySql.slice(policySql.indexOf('create policy "Group members can manage document links"'));
   const check = policy.slice(policy.indexOf("with check"));
 
   it("checks the document and the item are in the link's household for every kind of link", () => {

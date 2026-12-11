@@ -83,6 +83,7 @@ import { calendarApi } from '@/features/calendar/calendar-api';
 import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet';
 import { useRows } from '@homeup/core';
 import { FOCUS_SCROLL_DELAY_MS, useFocusId } from '@/components/focus-flash';
+import { displayLocale } from '@homeup/core';
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -468,7 +469,7 @@ export default function CalendarSectionScreen() {
               className="flex-row items-center gap-1 rounded-md px-2.5 py-2"
             >
               <Text className="text-sm font-semibold text-foreground">
-                {currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                {currentDate.toLocaleDateString(displayLocale('us'), { month: 'long', year: 'numeric' })}
               </Text>
               <ChevronDown size={14} className="text-muted-foreground" />
             </Pressable>
@@ -558,7 +559,7 @@ export default function CalendarSectionScreen() {
                       }}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      accessibilityLabel={`${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${isToday ? ', today' : ''}`}
+                      accessibilityLabel={`${d.toLocaleDateString(displayLocale('us'), { weekday: 'long', month: 'long', day: 'numeric' })}${isToday ? ', today' : ''}`}
                       className={cn(
                         'min-h-11 flex-1 items-center justify-center gap-0.5 rounded-xl py-1.5',
                         selected ? 'bg-primary/15' : isToday && 'border border-border'

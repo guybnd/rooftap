@@ -46,6 +46,7 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { AppointmentModal } from '@/features/appointments/appointment-modal';
 import { useRows } from '@homeup/core';
+import { displayLocale } from '@homeup/core';
 
 export function ApartmentAppointment({ apartmentId }: { apartmentId: string }) {
   const { group, currentUserId, userSettings } = useDataCache();
@@ -86,7 +87,7 @@ export function ApartmentAppointment({ apartmentId }: { apartmentId: string }) {
 
   const formatWhen = (dateString: string) => {
     const d = new Date(dateString);
-    const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const time = d.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' });
     return `${formatRelativeDay(d)} · ${time}`;
   };
 

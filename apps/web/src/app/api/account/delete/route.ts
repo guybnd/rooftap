@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSessionUser } from "@/lib/supabase/session";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { apartmentPhotoPath } from "@homeup/core";
+import { apartmentPhotoPath, documentBucket, type DocumentSource } from "@homeup/core";
 import { homePhotoGroups, isLegacyPdfPath } from "@/lib/files/kinds";
 import { safePathParts } from "@/lib/files/paths";
 import { serverFiles } from "@/lib/files/server-files";
@@ -51,6 +51,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not read your households" }, { status: 500 });
   }
 
+  // HOUP-851: the person's own "Just me" files leave with them, also from
+  // households that stay. Their rows go with the account; their bytes here.
+  const { data: justMeRows, error: justMeError } = await admin
+    .from("documents")
+    .select("storage_path, source")
+    .eq("uploaded_by", user.id)
+    .eq("private", true);
+  if (justMeError) return NextResponse.json({ error: "Could not read your files" }, { status: 500 });
+  const { data: justMeReceipts, error: receiptError } = await admin
+    .from("cost_documents")
+    .select("storage_path")
+    .eq("uploaded_by", user.id)
+    .eq("private", true);
+  if (receiptError) return NextResponse.json({ error: "Could not read your files" }, { status: 500 });
+  const justMeFiles = [
+    ...((justMeRows ?? []) as { storage_path: string; source: DocumentSource }[]).map((r) => ({ bucket: documentBucket(r.source), path: r.storage_path })),
+    ...((justMeReceipts ?? []) as { storage_path: string }[]).map((r) => ({ bucket: "cost-documents", path: r.storage_path })),
+  ];
+
   const { data: deleted, error: prepError } = await admin.rpc("prepare_account_deletion", { p_user: user.id });
   if (prepError) {
     console.error("[account/delete] prepare failed:", prepError.message);
@@ -66,6 +85,11 @@ export async function POST(request: Request) {
   await removeHouseholdFiles(admin, (deleted ?? []) as string[], homePhotoPaths).catch((err) =>
     console.error("[account/delete] file cleanup failed:", err)
   );
+  for (const f of justMeFiles) {
+    await serverFiles(admin).remove(f.bucket, [f.path]).catch((err) =>
+      console.error("[account/delete] could not remove a Just me file:", err instanceof Error ? err.message : err)
+    );
+  }
 
   return NextResponse.json({ ok: true });
 }

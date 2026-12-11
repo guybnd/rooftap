@@ -42,6 +42,7 @@ import { CaptureSheet } from "@/components/capture/capture-sheet";
 import { DesktopCaptureButton, DockCaptureFab } from "@/components/capture/capture-buttons";
 import { SectionSubnav, TopBar } from "@/components/top-bar";
 import { SectionGlow } from "@/components/ui/section-glow";
+import { PageGraffiti } from "@/components/ui/graffiti";
 import { useApplyNavSpeed } from "@/lib/nav-speed";
 import { LeadingTile } from "@/components/ui/leading-tile";
 
@@ -575,6 +576,8 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
               currentSection.id
             )}
           />
+          {/* Pop graffiti (HOUP-888): the page's doodles on the same ground, holding still like the glow. */}
+          {!onSettings && <PageGraffiti sectionId={currentSection.id} />}
           {!onSettings && <SectionSubnav section={currentSection} isActive={isActive} />}
           <div
             className="route-transition-region relative isolate flex-1 overflow-y-auto origin-top transition-[transform,filter] duration-[var(--motion-slow)] ease-[var(--motion-ease-out)]"

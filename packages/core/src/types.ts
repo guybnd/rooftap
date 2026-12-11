@@ -492,6 +492,11 @@ export interface Document {
   deleted: boolean;
   /** Filing folder; null = root. Legacy documents have no row here at all. */
   folder_id: string | null;
+  /**
+   * HOUP-851: "Just me". Only the uploader can see the file. Missing on
+   * servers from before 20261211150000 (server feature documents.just-me).
+   */
+  private?: boolean;
 }
 
 /** A node in the Documents section's filing tree. Null parent_id = top level. */

@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ExternalLink, Home, ListTodo, X } from "lucide-react";
 import { formatRelativeDay } from '@homeup/core';
 import type { GoogleCalendarEvent, ApartmentWithScore } from '@homeup/core';
+import { displayLocale } from "@homeup/core";
 
 /**
  * FLUX-157: banner of classifier-flagged, viewing-looking Google Calendar
@@ -121,7 +122,7 @@ export function CalendarSuggestions({ apartments }: CalendarSuggestionsProps) {
                 <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                   {formatRelativeDay(date)}
                   {" · "}
-                  {date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                  {date.toLocaleTimeString(displayLocale("us"), { hour: "numeric", minute: "2-digit" })}
                 </p>
                 {s.location && <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.location}</p>}
               </div>

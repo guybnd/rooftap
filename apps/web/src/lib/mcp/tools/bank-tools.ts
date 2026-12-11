@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listCostItems, CATEGORY_META, summariseAccounts, summariseSpending, bankRowJoint, costCategoryFromUp } from "@homeup/core";
+import { listCostItems, CATEGORY_META, summariseAccounts, summariseSpending, bankRowJoint, costCategoryFromUp, utcDayKey } from "@homeup/core";
 import { bankSharing, visibleBankAccounts, visibleBankTransactions } from "@/lib/up-bank";
 import {
   changeBankTransaction,
@@ -71,7 +71,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
         rows = rows.filter((r) => bankRowJoint(r, sharing) === (accounts === "joint"));
       }
       if (unfiled) rows = rows.filter((r) => !r.cost_item_id);
-      const summary = summariseSpending(rows, from ?? new Date(start).toISOString().slice(0, 10), { recent: 0 });
+      const summary = summariseSpending(rows, from ?? utcDayKey(new Date(start)), { recent: 0 });
       // A joint payment arrives once per partner who shares it; keep the
       // caller's own copy, the one they can change.
       const byPayment = new Map<string, (typeof rows)[number]>();
@@ -107,8 +107,8 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
           joint: a.joint,
           balance_cents: a.balanceCents,
         })),
-        from: new Date(start).toISOString().slice(0, 10),
-        to: new Date(end - 1).toISOString().slice(0, 10),
+        from: utcDayKey(new Date(start)),
+        to: utcDayKey(new Date(end - 1)),
         spent_cents: summary.spentCents,
         received_cents: summary.receivedCents,
         payments_out: payments,

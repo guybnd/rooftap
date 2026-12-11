@@ -95,6 +95,7 @@ import { useRows } from '@homeup/core';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
+import { displayLocale } from '@homeup/core';
 
 // Full 24h grid — was 7am-9pm, which silently dropped events starting outside
 // that window from the Day/Week grid entirely (FLUX-1562).
@@ -117,11 +118,11 @@ function pad2(n: number) {
 // The week range for the desktop header: "Oct 18 – 24", or "Oct 28 – Nov 3"
 // across a month boundary.
 function formatWeekRange(start: Date, end: Date) {
-  const startLabel = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const startLabel = start.toLocaleDateString(displayLocale("us"), { month: "short", day: "numeric" });
   const endLabel =
     start.getMonth() === end.getMonth()
       ? String(end.getDate())
-      : end.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      : end.toLocaleDateString(displayLocale("us"), { month: "short", day: "numeric" });
   return `${startLabel} – ${endLabel}`;
 }
 
@@ -1162,7 +1163,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
             onClick={() => setDatePickerOpen(true)}
             className="h-10 flex-1 flex items-center justify-center gap-1 text-center text-sm font-semibold rounded-lg hover:bg-muted transition-colors"
           >
-            {mobileDay.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+            {mobileDay.toLocaleDateString(displayLocale("us"), { month: "long", year: "numeric" })}
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
           <ModuleSettingsButton moduleId="calendar" className="h-10 w-10 rounded-lg bg-transparent hover:bg-muted" />
@@ -1195,7 +1196,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                   type="button"
                   onClick={() => setMobileDayOffset(i)}
                   aria-pressed={isSelected}
-                  aria-label={day.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+                  aria-label={day.toLocaleDateString(displayLocale("us"), { weekday: "long", month: "long", day: "numeric" })}
                   // The picked day is the strip's active state, tinted like
                   // the tab bar's active tab rather than a second coral fill
                   // (H5); today is marked by a neutral ring, not a hue.
@@ -1209,7 +1210,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                   )}
                 >
                   <span className={cn("text-[10.5px] font-medium uppercase", isSelected ? "" : "text-muted-foreground")}>
-                    {day.toLocaleDateString("en-US", { weekday: "narrow" })}
+                    {day.toLocaleDateString(displayLocale("us"), { weekday: "narrow" })}
                   </span>
                   <span className="text-sm font-semibold tabular-nums">{day.getDate()}</span>
                   <span
@@ -1253,7 +1254,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
             return (
               <div key={i} className="flex flex-col items-center gap-0.5 border-l py-2">
                 <div className={cn("text-xs font-medium", isToday ? "text-foreground" : "text-muted-foreground")}>
-                  {day.toLocaleDateString("en-US", { weekday: "short" })}
+                  {day.toLocaleDateString(displayLocale("us"), { weekday: "short" })}
                 </div>
                 {/* Today: the date in a neutral filled disc (identity of the
                     day, not an action, so not coral; H2). */}
@@ -1569,7 +1570,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                 <ScrollField value={bookingMinute} onChange={setBookingMinute} min={0} max={55} step={5} label="Min" />
               </div>
               <div className="text-center text-xs text-muted-foreground">
-                {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleDateString(displayLocale("us"), { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleTimeString(displayLocale("us"), { hour: "numeric", minute: "2-digit" })}
               </div>
             </div>
 
@@ -1738,11 +1739,11 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
             const startDate = new Date(ev.starts_at);
             const endDate = ev.ends_at ? new Date(ev.ends_at) : null;
             const timeRange = isAllDay
-              ? startDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + " · All day"
-              : `${startDate.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${startDate.toLocaleTimeString(
-                  "en-US",
+              ? startDate.toLocaleDateString(displayLocale("us"), { weekday: "long", month: "long", day: "numeric" }) + " · All day"
+              : `${startDate.toLocaleString(displayLocale("us"), { weekday: "short", month: "short", day: "numeric" })} · ${startDate.toLocaleTimeString(
+                  displayLocale("us"),
                   { hour: "numeric", minute: "2-digit" }
-                )}${endDate ? ` – ${endDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""}`;
+                )}${endDate ? ` – ${endDate.toLocaleTimeString(displayLocale("us"), { hour: "numeric", minute: "2-digit" })}` : ""}`;
 
             return (
               <>

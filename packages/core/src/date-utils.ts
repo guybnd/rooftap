@@ -5,6 +5,7 @@
 // parses as UTC midnight and silently shifts a day in non-UTC zones, which
 // would mis-bucket "due today" tasks as overdue.
 
+import { displayLocale } from './locale';
 /** Today's local date as YYYY-MM-DD. */
 export function todayISO(): string {
   return toISODate(new Date());
@@ -107,8 +108,8 @@ export function formatRelativeDay(date: Date, now: Date = new Date()): string {
   const diffDays = daysBetweenISO(toISODate(now), toISODate(date));
   if (diffDays === 0) return 'Today';
   if (diffDays === 1) return 'Tomorrow';
-  if (diffDays > 1 && diffDays <= 6) return date.toLocaleDateString('en-US', { weekday: 'long' });
-  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  if (diffDays > 1 && diffDays <= 6) return date.toLocaleDateString(displayLocale('us'), { weekday: 'long' });
+  return date.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 /**
@@ -119,8 +120,8 @@ export function formatPastDay(date: Date, now: Date = new Date()): string {
   const ago = daysBetweenISO(toISODate(date), toISODate(now));
   if (ago <= 0) return 'Today';
   if (ago === 1) return 'Yesterday';
-  if (ago < 7) return date.toLocaleDateString('en-US', { weekday: 'short' });
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (ago < 7) return date.toLocaleDateString(displayLocale('us'), { weekday: 'short' });
+  return date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
 }
 
 /**
@@ -136,8 +137,8 @@ export function dueDayLabel(dueISO: string, todayISOStr: string = todayISO()): s
   const [y, m, d] = dueISO.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   return diff < 7
-    ? date.toLocaleDateString('en-US', { weekday: 'short' })
-    : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    ? date.toLocaleDateString(displayLocale('us'), { weekday: 'short' })
+    : date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
 }
 
 /**

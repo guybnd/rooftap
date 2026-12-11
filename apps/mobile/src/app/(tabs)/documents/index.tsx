@@ -21,11 +21,11 @@ import { use$ } from '@legendapp/state/react';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
-import { Check, FileText, FolderInput, FolderOpen, SearchX, Trash2, X } from 'lucide-react-native';
+import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from 'lucide-react-native';
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
-import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
+import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
-import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useStoreHelpers, listCostItems, listDocumentTags, listLinksForGroup, listUnifiedDocuments, listDocumentFolders, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, documentReminderMap, groupDocumentsByCost, useDocumentListView, isFilable, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref, type CostItem, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
+import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useStoreHelpers, listCostItems, listDocumentTags, listLinksForGroup, listUnifiedDocuments, listDocumentFolders, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, documentReminderMap, groupDocumentsByCost, useDocumentListView, isFilable, MY_FILES_VIEW, setDocumentJustMe, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref, type CostItem, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -54,6 +54,7 @@ const SORT_LABEL: Record<DocumentSort, string> = { recent: 'Newest', expiry: 'So
 type DocRow =
   | { kind: 'label'; id: string; label: string; count: number; first: boolean }
   | { kind: 'folder'; id: string; folder: DocumentFolder; pos: RowPos }
+  | { kind: 'myfiles'; id: string; count: number; pos: RowPos }
   | { kind: 'doc'; id: string; doc: UnifiedDocument; pos: RowPos };
 
 function rowPos(index: number, length: number): RowPos {
@@ -82,7 +83,7 @@ export default function DocumentsSectionScreen() {
   // Pop: each card slice casts its share of the card's hard ink drop.
   const popFrame = usePopGroupFrame();
   const router = useRouter();
-  const { group, memberProfiles, loading: cacheLoading } = useDataCache();
+  const { group, memberProfiles, currentUserId, loading: cacheLoading } = useDataCache();
   const groupId = group?.id ?? null;
 
   useReconnectSync(documents$(groupId));
@@ -114,6 +115,8 @@ export default function DocumentsSectionScreen() {
   const reminderLinkOn = modules.feature('tasks.from-document');
   // "Add to calendar" on a document links it to an event or makes one from it (document-calendar-flow.tsx).
   const calendarOn = modules.feature('calendar.event-documents');
+  // HOUP-851: "Just me" files need a server with 20261211150000_just_me_files.
+  const justMeOn = modules.server('documents.just-me');
   const [calendarDoc, setCalendarDoc] = React.useState<UnifiedDocument | null>(null);
 
   const [sortSheetOpen, setSortSheetOpen] = React.useState(false);
@@ -143,7 +146,9 @@ export default function DocumentsSectionScreen() {
     openFolder,
     ledeDocs,
     expiryCounts,
-  } = useDocumentListView(docs, folders, folderId);
+    myFiles,
+    inMyFiles,
+  } = useDocumentListView(docs, folders, folderId, currentUserId);
   // What the move sheet is filing, and where it sits now. Kept after the
   // sheet closes so its title doesn't change mid-dismiss; moveOpen drives it.
   const [moving, setMoving] = React.useState<MoveTarget | null>(null);
@@ -240,10 +245,10 @@ export default function DocumentsSectionScreen() {
     const { data } = await authGateway.getSession(supabase);
     const userId = data.session?.user.id;
     if (!userId) return null;
-    const draft = draftDocumentFolder({ groupId, name, parentId: folderId, createdBy: userId });
+    const draft = draftDocumentFolder({ groupId, name, parentId: folderId === MY_FILES_VIEW ? null : folderId, createdBy: userId });
     setFolders((prev) => [...prev, draft]);
     try {
-      await createDocumentFolder(supabase, { groupId, name, parentId: folderId, createdBy: userId, id: draft.id });
+      await createDocumentFolder(supabase, { groupId, name, parentId: folderId === MY_FILES_VIEW ? null : folderId, createdBy: userId, id: draft.id });
       return draft;
     } catch (e) {
       setFolders((prev) => prev.filter((f) => f.id !== draft.id));
@@ -362,7 +367,8 @@ export default function DocumentsSectionScreen() {
         ? childFolders.some((f) => f.id === target.id)
         : flatData.some((r) => r.kind === 'doc' && r.id === rowKey);
     // A search spans the whole tree, so there a moved row stays where it is.
-    const leavesView = browsing && destination !== folderId && !!rowKey && onScreen;
+    // In My files a filed document stays in view (HOUP-851).
+    const leavesView = browsing && !inMyFiles && destination !== folderId && !!rowKey && onScreen;
     const landsOnScreen = destination !== null && childFolders.some((f) => f.id === destination);
     const land = () => {
       animateReflow();
@@ -697,6 +703,24 @@ export default function DocumentsSectionScreen() {
     }
   };
 
+  // HOUP-851: Just me changes at once, like every switch, and flips back if
+  // the server refuses (a file a cost line or a shop also names).
+  const setJustMe = (doc: UnifiedDocument, next: boolean) => {
+    const id = doc.storeId;
+    if (!id) return;
+    setDocs((prev) => prev.map((d) => (d.key === doc.key ? { ...d, private: next } : d)));
+    void setDocumentJustMe(getCurrentSupabaseClient(), id, next).then((problem) => {
+      if (problem) {
+        setDocs((prev) => prev.map((d) => (d.key === doc.key ? { ...d, private: !next } : d)));
+        dialog.alert('Just me', problem);
+        return;
+      }
+      // The server has it; keep this device's copy in step.
+      patchRow(id, { private: next });
+    });
+  };
+
+
   const openEdit = (doc: UnifiedDocument) => {
     if (!doc.storeId) {
       void adoptLegacy(doc).then((row) => row && setEditingDoc(row));
@@ -713,10 +737,16 @@ export default function DocumentsSectionScreen() {
   // sit next to each other; the order is the pairing (no rail, §3).
   const flatData = React.useMemo<DocRow[]>(() => {
     const rows: DocRow[] = [];
-    if (childFolders.length > 0) {
-      rows.push({ kind: 'label', id: 'label:folders', label: 'Folders', count: childFolders.length, first: true });
+    // HOUP-851: "My files" leads the folders card at the top level while you
+    // have a Just me file. The header counts the rows the card shows.
+    const myFilesRow = justMeOn && browsing && folderId === null && myFiles.length > 0;
+    const cardLength = childFolders.length + (myFilesRow ? 1 : 0);
+    if (cardLength > 0) {
+      rows.push({ kind: 'label', id: 'label:folders', label: 'Folders', count: cardLength, first: true });
+      if (myFilesRow) rows.push({ kind: 'myfiles', id: 'myfiles', count: myFiles.length, pos: rowPos(0, cardLength) });
+      const offset = myFilesRow ? 1 : 0;
       childFolders.forEach((folder, i) =>
-        rows.push({ kind: 'folder', id: `folder:${folder.id}`, folder, pos: rowPos(i, childFolders.length) })
+        rows.push({ kind: 'folder', id: `folder:${folder.id}`, folder, pos: rowPos(i + offset, cardLength) })
       );
     }
     for (const section of sections) {
@@ -725,7 +755,7 @@ export default function DocumentsSectionScreen() {
       ordered.forEach((doc, i) => rows.push({ kind: 'doc', id: doc.key, doc, pos: rowPos(i, ordered.length) }));
     }
     return rows;
-  }, [childFolders, sections, costIdByKey]);
+  }, [childFolders, sections, costIdByKey, justMeOn, browsing, folderId, myFiles.length]);
   // Each row's card, so a section's label and rows move as one in the page's arrive (HOUP-783).
   // The rows draw their own frame slice (they move on their own when filed away), so the slice around them draws none.
   const cards = useListCards(flatData);
@@ -736,6 +766,18 @@ export default function DocumentsSectionScreen() {
         return (
           <ListSlice card={cards.get(item.id) ?? item.id}>
             <DocumentsSectionLabel label={item.label} count={item.count} first={item.first} />
+          </ListSlice>
+        );
+      }
+      if (item.kind === 'myfiles') {
+        return (
+          <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
+            <MyFilesRow
+              count={item.count}
+              className={docFrameClass(item.pos)}
+              style={popFrame(item.pos)}
+              onOpen={() => setFolderId(MY_FILES_VIEW)}
+            />
           </ListSlice>
         );
       }
@@ -856,6 +898,8 @@ export default function DocumentsSectionScreen() {
       description="Try another search, or clear the filters."
       secondaryAction={{ label: 'Clear filters', onPress: clearAllFilters }}
     />
+  ) : inMyFiles ? (
+    <EmptyState icon={Lock} title="No Just me files" description="Turn on Just me on a file to keep it to yourself. It shows here." />
   ) : folderId !== null ? (
     <EmptyState icon={FolderOpen} title="This folder is empty" description="File a document here with Move to folder in its menu." />
   ) : (
@@ -1036,6 +1080,11 @@ export default function DocumentsSectionScreen() {
         onSetReminder={(doc) => void setReminder(doc)}
         onOpenReminder={reminderLinkOn ? (taskId) => router.push(`/tasks?focus=${taskId}`) : null}
         onOpenLink={openLink}
+        justMe={
+          justMeOn && sheetDoc?.storeId && currentUserId && sheetDoc.uploadedBy === currentUserId && sheetDoc.source !== 'grocery'
+            ? { checked: sheetDoc.private === true, onChange: (next) => setJustMe(sheetDoc, next) }
+            : null
+        }
       />
 
       {previewingDoc && (

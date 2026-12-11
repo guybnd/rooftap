@@ -12,4 +12,6 @@ import type { Document } from '../../types';
 export const documents$ = createGroupStore<Document>({
   collection: 'documents',
   storageName: 'documents',
+  // HOUP-851: a file someone makes "Just me" drops out of housemates' copies.
+  privateRows: true,
 });

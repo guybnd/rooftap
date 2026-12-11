@@ -18,6 +18,7 @@ import { appointments$, apartments$, agents$, useReconnectSync, useStoreHelpers,
 import { downloadIcs } from "@/lib/ics";
 import type { Agent, Apartment, Appointment } from '@homeup/core';
 import { useRows } from '@homeup/core';
+import { displayLocale } from "@homeup/core";
 
 
 function getDaysInMonth(year: number, month: number) {
@@ -200,14 +201,14 @@ export function AppointmentModal({
               <ScrollField value={minute} onChange={setMinute} min={0} max={55} step={5} label="Min" />
             </div>
             <div className="text-center text-xs text-muted-foreground">
-              {new Date(year, month, clampedDay, hour, minute).toLocaleDateString("en-US", {
+              {new Date(year, month, clampedDay, hour, minute).toLocaleDateString(displayLocale("us"), {
                 weekday: "long",
                 month: "long",
                 day: "numeric",
                 year: "numeric",
               })}{" "}
               at{" "}
-              {new Date(year, month, clampedDay, hour, minute).toLocaleTimeString("en-US", {
+              {new Date(year, month, clampedDay, hour, minute).toLocaleTimeString(displayLocale("us"), {
                 hour: "numeric",
                 minute: "2-digit",
               })}

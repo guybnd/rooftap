@@ -6,6 +6,7 @@
 // count so an app or server that predates the rule still repeats the task.
 
 import { recurrenceLabel } from '../../date-utils';
+import { utcDayKey } from '../../locale';
 
 export type RepeatFreq = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 export type Weekday = 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU';
@@ -45,7 +46,7 @@ function toUTC(iso: string): Date {
   return new Date(Date.UTC(y, m - 1, d));
 }
 function fromUTC(dt: Date): string {
-  return dt.toISOString().slice(0, 10);
+  return utcDayKey(dt);
 }
 function ymd(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;

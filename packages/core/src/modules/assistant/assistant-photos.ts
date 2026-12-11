@@ -8,6 +8,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EntitlementTier } from '../../entitlements';
 import { putToUploadLink } from '../../data/file-gate-client';
+import { utcDayKey } from '../../locale';
 
 export const ASSISTANT_PHOTOS_BUCKET = 'assistant-photos';
 
@@ -35,7 +36,7 @@ export function assistantPhotoKeepDays(_tier: EntitlementTier): number {
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
 function day(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return utcDayKey(date);
 }
 
 /**

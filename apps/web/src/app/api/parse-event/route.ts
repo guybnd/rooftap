@@ -102,7 +102,8 @@ async function readGroupDocument(
   const admin = createAdminClient();
   const { data: doc } = await admin.from("documents").select("*").eq("id", documentId).eq("deleted", false).maybeSingle();
   const document = doc as Document | null;
-  if (!document) return { error: "That document wasn't found.", status: 404 };
+  // Someone else's Just me file reads as missing, before anything about it is said (HOUP-851).
+  if (!document || (document.private === true && document.uploaded_by !== userId)) return { error: "That document wasn't found.", status: 404 };
   const mimeType = document.mime_type ?? "";
   if (mimeType !== "application/pdf" && !mimeType.startsWith("image/")) {
     return { error: "Only a photo or PDF can fill an event.", status: 422 };

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { zonedDateTime } from "@homeup/core";
 
 // Pure helpers for the demo account (lib/demo-account/reset.ts): they turn the
 // landing demo's fixtures (landing-static/demo/fixtures.ts), which use short
@@ -36,9 +37,7 @@ export function daysBetween(from: string, to: string): number {
 
 /** The calendar date in `timeZone` at `at`, YYYY-MM-DD. */
 export function dateIn(timeZone: string, at: Date): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
-  const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  return zonedDateTime(at, timeZone).date;
 }
 
 export interface Retime {

@@ -188,13 +188,20 @@ export const FILE_KINDS = {
   "cost-document": {
     areas: [COST_DOCUMENTS_AREA],
     async find(admin, ref, opts) {
-      const row = await one(admin, "cost_documents", "id, storage_path, cost_item_id", ref.id);
+      const row = await one(admin, "cost_documents", "*", ref.id);
       if (!row) return null;
       const item = await one(admin, "cost_items", "*", String(row.cost_item_id));
       if (!item || (item.deleted === true && !opts?.anyState)) return null;
       const groupId = String(item.group_id);
       if (!pathInGroup(row.storage_path, groupId)) return null;
-      return { groupId, area: COST_DOCUMENTS_AREA, path: row.storage_path, visibleTo: ruled("cost_items", item, groupId) };
+      const itemVisible = ruled("cost_items", item, groupId);
+      return {
+        groupId,
+        area: COST_DOCUMENTS_AREA,
+        path: row.storage_path,
+        // HOUP-851: a "Just me" receipt is only for the person who uploaded it.
+        visibleTo: (userId) => itemVisible(userId) && (row.private !== true || row.uploaded_by === userId),
+      };
     },
     namedBy(admin, groupId, area, path): Promise<FoundFile[]> {
       return idsWhere(admin, "cost_documents", (q) => q.eq("storage_path", path)).then((ids) => foundAll(this, admin, ids, groupId, area));

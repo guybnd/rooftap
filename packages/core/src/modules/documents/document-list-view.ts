@@ -8,6 +8,7 @@ import { compareStrings } from '../../sort';
 import { parseReminderKey } from '../../reminders';
 import { expiryDaysOf, SOON_DAYS, type UnifiedDocument } from './documents';
 import { folderDescendantIds } from './document-folders';
+import { displayLocale } from '../../locale';
 
 export type DocumentExpiryFilter = 'all' | 'soon' | 'expired';
 export type DocumentSort = 'recent' | 'expiry' | 'name';
@@ -16,6 +17,16 @@ export interface DocumentListFilters {
   categories: Set<DocType>;
   tags: string[];
   expiry: DocumentExpiryFilter;
+}
+
+/** A file only this person can see: their own "Just me" file. */
+export function isMyJustMeFile(d: Pick<UnifiedDocument, 'private' | 'uploadedBy'>, userId: string | null | undefined): boolean {
+  return !!userId && d.private === true && d.uploadedBy === userId;
+}
+
+/** The "My files" view: this person's own "Just me" files, from every folder. */
+export function myJustMeFiles<T extends Pick<UnifiedDocument, 'private' | 'uploadedBy'>>(docs: T[], userId: string | null | undefined): T[] {
+  return docs.filter((d) => isMyJustMeFile(d, userId));
 }
 
 /**
@@ -167,7 +178,7 @@ export function documentExpiryLabel(
     return {
       text: ago <= SOON_DAYS
         ? `expired ${ago}d ago`
-        : `expired ${date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`,
+        : `expired ${date.toLocaleDateString(displayLocale('us'), { month: 'short', year: 'numeric' })}`,
       tone: 'expired',
     };
   }
@@ -177,7 +188,7 @@ export function documentExpiryLabel(
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return {
     text: `expires ${date.toLocaleDateString(
-      'en-US',
+      displayLocale('us'),
       sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', year: 'numeric' }
     )}`,
     tone: 'later',

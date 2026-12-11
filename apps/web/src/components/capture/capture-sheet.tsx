@@ -70,6 +70,7 @@ import {
 import { uploadReceipt } from '@/lib/grocery-sessions';
 import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
 import type { CostItem, DocType, GroceryItem, HouseholdTask, SetupItem, SetupStore, Recipe, Checklist, ShopperWant } from '@homeup/core';
+import { displayLocale } from "@homeup/core";
 
 type Step = "launcher" | "source" | "category" | "invoice" | "details" | "multi";
 
@@ -102,7 +103,7 @@ const EXPIRY_CATEGORIES = new Set<DocType>([
 
 /** Default name: "<Category> – <date>[ – <OCR title>]". */
 function defaultDocName(docType: DocType, ocrTitle?: string | null): string {
-  const datePart = new Date().toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+  const datePart = new Date().toLocaleDateString(displayLocale("au"), { day: "numeric", month: "short", year: "numeric" });
   const base = `${docTypeLabel(docType)} – ${datePart}`;
   return ocrTitle ? `${base} – ${ocrTitle}` : base;
 }

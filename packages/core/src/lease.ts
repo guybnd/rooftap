@@ -9,6 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDaysISO, daysBetweenISO, todayISO } from './date-utils';
 import { REMINDER_LEAD_DAYS, reminderKey } from './reminders';
+import { displayLocale } from './locale';
 
 export const LEASE_REMINDER_TITLE = 'Renew the lease or give notice';
 
@@ -69,7 +70,7 @@ export function leaseReminderDueDate(terms: LeaseTerms, today = todayISO()): str
 function shortDate(iso: string, today: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const sameYear = y === Number(today.slice(0, 4));
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+  return new Date(y, m - 1, d).toLocaleDateString(displayLocale('us'), {
     month: 'short',
     day: 'numeric',
     ...(sameYear ? {} : { year: 'numeric' }),

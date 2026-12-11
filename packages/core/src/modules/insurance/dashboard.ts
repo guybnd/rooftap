@@ -24,6 +24,7 @@ import {
   type InsuranceKind,
   type InsurancePolicy,
 } from './insurance';
+import { displayLocale } from '../../locale';
 
 export interface MoneyTotal {
   currency: string;
@@ -125,8 +126,8 @@ export function monthlyOutgoings(rows: readonly InsurancePolicy[], home: string,
     const d = new Date(Date.UTC(y, m - 1 + i, 1));
     months.push({
       month: d.toISOString().slice(0, 7),
-      initial: d.toLocaleDateString('en-US', { month: 'narrow', timeZone: 'UTC' }),
-      name: d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
+      initial: d.toLocaleDateString(displayLocale('us'), { month: 'narrow', timeZone: 'UTC' }),
+      name: d.toLocaleDateString(displayLocale('us'), { month: 'short', timeZone: 'UTC' }),
       cents: 0,
       next: false,
     });
@@ -187,7 +188,7 @@ export function policyTimeline(rows: readonly InsurancePolicy[], today: string =
 }
 
 function shortDay(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 // ── Cover map ────────────────────────────────────────────────────────────
@@ -600,7 +601,7 @@ function daysFromTo(from: string, to: string): number {
 }
 
 function monthYear(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(displayLocale('us'), { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** The Insurance screen's panels in their default order (screen-panels.ts). The policy list is kept: it holds every line the totals count. */

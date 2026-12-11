@@ -5,6 +5,7 @@
 
 import type { CostItem, HouseholdTask } from '../../types';
 import { compareStrings } from '../../sort';
+import { utcDayKey } from '../../locale';
 
 export type ShopperWantStatus = 'watching' | 'idea' | 'bought';
 
@@ -428,7 +429,7 @@ export function parsePriceInput(raw: string): number | null {
 function shiftDay(day: string, delta: number): string {
   const [y, m, d] = day.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + delta));
-  return dt.toISOString().slice(0, 10);
+  return utcDayKey(dt);
 }
 
 /**

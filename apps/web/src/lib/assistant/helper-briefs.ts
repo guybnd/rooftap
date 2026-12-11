@@ -11,6 +11,7 @@ import {
   type HouseholdTask,
   type Occasion,
   stapleKeys,
+  addDaysISO,
   type GroceryItem,
   type HelperBrief,
   type MealPlanEntry,
@@ -48,7 +49,7 @@ function mealsLinked(enabled: ReadonlySet<ModuleId>): boolean {
 async function groceries(ctx: HelperBriefContext): Promise<HelperBrief> {
   const today = todayIn(ctx.timeZone, ctx.now);
   const linked = mealsLinked(ctx.enabled);
-  const last = new Date(Date.parse(`${today}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const last = addDaysISO(today, 6);
   const [itemRes, entryRes, recipeRes, ingredientRes, stapleRes] = await Promise.all([
     ctx.admin.from("grocery_items").select("*").eq("group_id", ctx.groupId).eq("deleted", false),
     linked
@@ -96,7 +97,7 @@ async function week(ctx: HelperBriefContext): Promise<HelperBrief> {
 async function dinners(ctx: HelperBriefContext): Promise<HelperBrief | null> {
   if (!ctx.enabled.has("meals" as ModuleId)) return null;
   const today = todayIn(ctx.timeZone, ctx.now);
-  const last = new Date(Date.parse(`${today}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const last = addDaysISO(today, 6);
   const [entryRes, recipeRes] = await Promise.all([
     ctx.admin.from("meal_plan_entries").select("*").eq("group_id", ctx.groupId).eq("deleted", false).gte("date", today).lte("date", last),
     ctx.admin.from("recipes").select("*").eq("group_id", ctx.groupId).eq("deleted", false),

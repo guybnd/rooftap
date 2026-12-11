@@ -1,6 +1,7 @@
 "use client";
 
 import { ScrollField } from "@/components/scroll-field";
+import { displayLocale } from "@homeup/core";
 
 // Drag/scroll/tap date spinner — the date-only counterpart to the time spinner
 // in the appointment modal, built on the same ScrollField (wheel + pointer-drag
@@ -49,7 +50,7 @@ export function DateScrollField({ value, onChange, minYear, maxYear, emptyLabel 
   const emit = (y: number, m: number, d: number) => onChange(toISO(y, m, Math.min(d, daysInMonth(y, m))));
 
   const readout = parsed
-    ? new Date(year, month, clampedDay).toLocaleDateString("en-AU", {
+    ? new Date(year, month, clampedDay).toLocaleDateString(displayLocale("au"), {
         weekday: "short",
         day: "numeric",
         month: "short",

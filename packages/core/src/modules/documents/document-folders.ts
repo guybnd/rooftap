@@ -39,11 +39,29 @@ export function foldersInParent(
  * Defends against a cycle even though the database rejects them: a row written
  * before that trigger existed would otherwise hang the render loop.
  */
+/**
+ * HOUP-851: the "My files" view. It is not a folder: it lists the open
+ * person's own "Just me" files from every folder. Screens open it like a
+ * folder, with this id in place of a folder id, and its crumb reads "My files".
+ */
+export const MY_FILES_VIEW = 'my-files';
+
+const MY_FILES_CRUMB: DocumentFolder = {
+  id: MY_FILES_VIEW,
+  group_id: '',
+  name: 'My files',
+  parent_id: null,
+  created_by: '',
+  created_at: '',
+  updated_at: '',
+};
+
 export function folderBreadcrumb(
   folders: DocumentFolder[],
   folderId: string | null
 ): DocumentFolder[] {
   if (!folderId) return [];
+  if (folderId === MY_FILES_VIEW) return [MY_FILES_CRUMB];
   const byId = new Map(folders.map((f) => [f.id, f]));
   const path: DocumentFolder[] = [];
   const seen = new Set<string>();
@@ -174,6 +192,11 @@ export function folderDocumentCount<T extends { folderId?: string | null }>(
  * direct children, the ones a tap on the tile shows. Both apps' folder tiles
  * print this, so they never disagree on what a folder holds.
  */
+/** "1 document", "4 documents", "Empty": a folder row's count words, also for "My files". */
+export function documentCountLabel(count: number): string {
+  return count > 0 ? `${count} ${count === 1 ? 'document' : 'documents'}` : 'Empty';
+}
+
 export function folderContentsLabel<T extends { folderId?: string | null }>(
   folders: DocumentFolder[],
   documents: T[],
@@ -182,7 +205,7 @@ export function folderContentsLabel<T extends { folderId?: string | null }>(
   const docs = folderDocumentCount(folders, documents, folderId);
   const subfolders = foldersInParent(folders, folderId).length;
   const parts: string[] = [];
-  if (docs > 0) parts.push(`${docs} ${docs === 1 ? 'document' : 'documents'}`);
+  if (docs > 0) parts.push(documentCountLabel(docs));
   if (subfolders > 0) parts.push(`${subfolders} ${subfolders === 1 ? 'folder' : 'folders'}`);
   return parts.length > 0 ? parts.join(' · ') : 'Empty';
 }

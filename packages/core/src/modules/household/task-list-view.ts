@@ -6,6 +6,7 @@
 
 import type { Checklist, ChecklistTaskItem, HouseholdTask } from '../../types';
 import { daysBetweenISO, taskSnoozePatch, taskSnoozeUndoLabel, todayISO, type TaskSnooze } from '../../date-utils';
+import { displayLocale } from '../../locale';
 
 /** The list order: date ascending, all-day before timed, then time, then the user's own order. Undated last. */
 export function compareTasksByDueDateTimeOrder(a: HouseholdTask, b: HouseholdTask): number {
@@ -70,7 +71,7 @@ export function moveInCountdown(
   today: string = todayISO()
 ): { label: string; sub: string } | null {
   if (!moveInDate) return null;
-  const sub = new Date(`${moveInDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const sub = new Date(`${moveInDate}T00:00:00`).toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
   const d = daysBetweenISO(today, moveInDate);
   if (d > 0) return { label: `${d} day${d === 1 ? '' : 's'} until move-in`, sub };
   if (d === 0) return { label: 'Move-in day is today', sub };

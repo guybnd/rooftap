@@ -28,6 +28,7 @@ import { compareStrings } from '../../sort';
 import { getRegionProvider } from '../../region';
 import { currencyForCountry } from '../../region/currency-by-country';
 import type { InsuranceCompareSite } from '../../region/types';
+import { displayLocale, utcDayKey } from '../../locale';
 
 export const INSURANCE_KINDS = [
   'home_contents',
@@ -368,7 +369,7 @@ export function addYearISO(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   const next = new Date(Date.UTC(y + 1, m - 1, d));
   if (next.getUTCMonth() !== m - 1) next.setUTCDate(0);
-  return next.toISOString().slice(0, 10);
+  return utcDayKey(next);
 }
 
 /**
@@ -412,7 +413,7 @@ export function renewalRibbon(rows: readonly InsurancePolicy[], home: string, to
   for (let i = 0; i < 12; i++) {
     const d = new Date(Date.UTC(y, m - 1 + i, 1));
     const key = d.toISOString().slice(0, 7);
-    months.push({ month: key, initial: d.toLocaleDateString('en-US', { month: 'narrow', timeZone: 'UTC' }), cents: 0, next: false });
+    months.push({ month: key, initial: d.toLocaleDateString(displayLocale('us'), { month: 'narrow', timeZone: 'UTC' }), cents: 0, next: false });
   }
   for (const p of live) {
     if (p.premium_period !== 'year' || !p.premium_cents || !p.renews_on) continue;
@@ -667,7 +668,7 @@ export function renewalChangeLine(p: Pick<InsurancePolicy, 'premium_cents' | 're
 export function renewButtonLabel(p: InsurancePolicy, home: string, today: string = todayISO()): string {
   const next = renewalPatch(p, today);
   const [y, m, d] = (next.renews_on ?? today).split('-').map(Number);
-  const when = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const when = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   return next.premium_cents ? `Renew to ${when} at ${policyMoney(p, home, next.premium_cents)}` : `Renew to ${when}`;
 }
 

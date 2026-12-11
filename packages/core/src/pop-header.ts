@@ -273,6 +273,16 @@ export function popHeaderLineOpacity(p: number): number {
 }
 
 /**
+ * Pop graffiti (HOUP-888/889): with doodles on the page ground, the header's
+ * ground is clear at rest and fills in over the first quarter of the fold, so
+ * the page under the folded bar never shows (it only reaches the bar at 1).
+ */
+export function popHeaderGroundFill(p: number): number {
+  'worklet';
+  return Math.min(1, Math.max(0, p * 4));
+}
+
+/**
  * The mock only drew a one-digit count (56 px wide). A wider count (10 or
  * more) would run into the label at the end of the fold, so the label keeps
  * the mock's gap to the shrunk number: it moves this much further right at

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { actualsSinceOf, costBankLinks, costMonths, ledgerRows, listCostItems, type CostBankLink, type CostInsightMarks, type CostItem, type CostMonth } from "@homeup/core";
 import { bankLinkRows, visibleBankTransactions } from "@/lib/up-bank";
+import { MACHINE_LOCALE } from "@homeup/core";
 
 // The Costs month on the server, for the assistant and the MCP tools: the
 // same costMonth the apps show, from the household's cost lines and the bank
@@ -12,7 +13,7 @@ const DAY_MS = 86_400_000;
 export function zoneOffsetMinutes(timeZone: string | null | undefined, at: Date = new Date()): number {
   if (!timeZone) return 0;
   try {
-    const parts = new Intl.DateTimeFormat("en-US", {
+    const parts = new Intl.DateTimeFormat(MACHINE_LOCALE, {
       timeZone,
       hourCycle: "h23",
       year: "numeric",

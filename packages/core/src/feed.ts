@@ -7,6 +7,7 @@ import { parseLocalISODate } from './hero';
 import { addDaysISO, daysBetweenISO } from './date-utils';
 import { taskOwnerModule, isReminderOwner, reminderOwnerSection } from './task-modules';
 import { compareStrings } from './sort';
+import { displayLocale } from './locale';
 
 /** Whether a feed item is for `userId`: one of its people, or its one person. */
 export function isMine(item: Pick<HeroItem, 'assignedTo' | 'assignees'>, userId: string | null): boolean {
@@ -25,9 +26,9 @@ export function feedDayLabel(dateISO: string, todayISO: string): string {
   if (dateISO === addDaysISO(todayISO, 1)) return 'Tomorrow';
   const date = parseLocalISODate(dateISO);
   if (daysBetweenISO(todayISO, dateISO) < 7) {
-    return date.toLocaleDateString('en-US', { weekday: 'long' });
+    return date.toLocaleDateString(displayLocale('us'), { weekday: 'long' });
   }
-  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export interface FeedGroup {

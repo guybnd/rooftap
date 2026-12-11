@@ -25,6 +25,7 @@ import {
   Files,
   Folder,
   FolderInput,
+  Lock,
   FolderPlus,
   MoreHorizontal,
   Pencil,
@@ -49,6 +50,7 @@ import {
   haptics,
   useHoldFill, GroupLabel } from '@homeup/ui';
 import {
+  documentCountLabel,
   folderBreadcrumb,
   folderContentsLabel,
   folderMoveOptions,
@@ -152,6 +154,57 @@ const LONG_PRESS_MS = 500;
  * its MoveMotion, drawn with the card slice the screen passes as className,
  * so a folder filed away leaves and one receiving an item swells.
  */
+/** A folder row's tile, name and contents line. "My files" wears the same face. */
+function FolderRowFace({ Icon, name, contents }: { Icon: typeof Folder; name: string; contents: string }) {
+  return (
+    <>
+      <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
+        <Icon size={18} className="text-muted-foreground" />
+      </View>
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text numberOfLines={1} className="font-medium text-foreground">
+          {name}
+        </Text>
+        <Text numberOfLines={1} className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+          {contents}
+        </Text>
+      </View>
+    </>
+  );
+}
+
+/**
+ * HOUP-851: "My files", the first row of the folders card at the top level.
+ * It opens a view of your own "Just me" files from every folder. It is not a
+ * folder, so it has no menu and nothing can be moved into it.
+ */
+export function MyFilesRow({
+  count,
+  onOpen,
+  className,
+  style,
+}: {
+  count: number;
+  onOpen: () => void;
+  className?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const contents = documentCountLabel(count);
+  return (
+    <View className={className} style={style}>
+      <Pressable
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={`My files, only you can see them, ${contents}`}
+        className="min-h-[60px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-accent/30"
+      >
+        <FolderRowFace Icon={Lock} name="My files" contents={contents} />
+        <ChevronRight size={16} className="text-muted-foreground" />
+      </Pressable>
+    </View>
+  );
+}
+
 export function FolderRow({
   folder,
   folders,
@@ -201,17 +254,7 @@ export function FolderRow({
           className="min-h-[60px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-accent/30"
         >
           <HoldFillOverlay progress={holdFill.progress} />
-          <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
-            <Folder size={18} className="text-muted-foreground" />
-          </View>
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Text numberOfLines={1} className="font-medium text-foreground">
-              {folder.name}
-            </Text>
-            <Text numberOfLines={1} className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-              {contents}
-            </Text>
-          </View>
+          <FolderRowFace Icon={Folder} name={folder.name} contents={contents} />
           <Pressable
             onPress={() => setMenuOpen(true)}
             hitSlop={4}

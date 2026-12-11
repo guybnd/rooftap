@@ -31,6 +31,7 @@ import {
   popSkyChartWidth,
   POP_SKY_CHART,
   popHeaderLineOpacity,
+  popHeaderGroundFill,
   popHeaderBandMove,
   popHeaderMove,
   popHeaderProgress,
@@ -42,6 +43,7 @@ import {
   type PopSkyChartLook,
 } from "@homeup/core";
 import { cn } from "@/lib/utils";
+import { useGraffitiOn } from "@/components/ui/graffiti";
 
 interface PartEntry {
   /** `bandChrome`: the sky band's own box (PopShrinkBandChrome), drawn from the band's weather (part bandSky). */
@@ -101,6 +103,9 @@ export function PopShrinkHeader({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLDivElement>(null);
+  const graffiti = useGraffitiOn();
+  const graffitiOn = useRef(graffiti);
+  graffitiOn.current = graffiti;
   const line = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLButtonElement>(null);
   const parts = useRef(new Set<PartEntry>());
@@ -159,7 +164,11 @@ export function PopShrinkHeader({
         e.el.style.visibility = gone ? "hidden" : "";
       }
     }
-    if (ground.current) ground.current.style.height = `${-statusBottom + height - range * p}px`;
+    if (ground.current) {
+      ground.current.style.height = `${-statusBottom + height - range * p}px`;
+      // Pop graffiti (HOUP-888): at rest the ground lets the page's doodles show; it fills in as the header folds.
+      ground.current.style.backgroundColor = graffitiOn.current ? `color-mix(in srgb, var(--background) ${Math.round(popHeaderGroundFill(p) * 100)}%, transparent)` : "";
+    }
     if (line.current) line.current.style.opacity = String(popHeaderLineOpacity(p));
     // The weather fades to its bare temperature and its chart grows out (HOUP-750, pop-sky-fold.tsx).
     const h = host.current;
@@ -261,6 +270,11 @@ export function PopShrinkHeader({
       geo.current.measured = false;
     };
   }, [enabled, apply, measure]);
+
+  // The Graffiti switch or the theme changed: redraw the ground's fill now.
+  useEffect(() => {
+    apply();
+  }, [graffiti, apply]);
 
   const value = useMemo<ShrinkValue>(() => ({ on: enabled, register, skyChartWidth, graphite, skyLook }), [enabled, register, skyChartWidth, graphite, skyLook]);
 

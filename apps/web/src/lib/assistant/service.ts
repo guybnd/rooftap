@@ -84,6 +84,7 @@ import { webTools } from "./web-tools";
 import { isUnread, markConversationRead, readStates } from "./reads";
 import { memberNames } from "@/lib/member-names";
 import { submitFeedback } from "@/lib/feedback";
+import { displayLocale } from "@homeup/core";
 
 export { memberNames };
 
@@ -431,7 +432,7 @@ export function budgetFor(
 
 function formatNow(timeZone: string, now = new Date()): string {
   try {
-    return new Intl.DateTimeFormat("en-AU", {
+    return new Intl.DateTimeFormat(displayLocale("au"), {
       timeZone,
       weekday: "long",
       day: "numeric",

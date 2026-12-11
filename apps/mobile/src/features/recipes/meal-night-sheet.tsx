@@ -36,6 +36,7 @@ import {
   type MealRole,
   type Recipe,
 } from '@homeup/core';
+import { displayLocale } from '@homeup/core';
 
 export function MealNightSheet({
   open,
@@ -77,7 +78,7 @@ export function MealNightSheet({
   const [other, setOther] = React.useState('');
   const { weekday, day } = mealNightLabel(date);
   const [y, m, d] = date.split('-').map(Number);
-  const month = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short' });
+  const month = new Date(y, m - 1, d).toLocaleDateString(displayLocale('us'), { month: 'short' });
 
   const shown = React.useMemo(() => {
     const q = query.trim().toLowerCase();

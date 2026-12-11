@@ -83,6 +83,12 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "cl3", contact_id: "c1", entity_type: "household_task", entity_id: "t2" },
       { ...base, id: "cl4", contact_id: "c1", entity_type: "insurance_policy", entity_id: "ip2" },
     ],
+    // HOUP-851: someone else's "Just me" file, also linked to a shared to-do.
+    documents: [
+      { ...base, id: "d1", title: "Open lease", filename: "lease.pdf", doc_type: "contract", source: "upload", storage_path: `${G}/d1/lease.pdf`, tags: [], metadata: {}, folder_id: null, expiry_date: null, private: false, uploaded_by: ME },
+      { ...base, id: "d2", title: "SECRET payslip", filename: "SECRET-payslip.pdf", doc_type: "other", source: "upload", storage_path: `${G}/d2/SECRET.pdf`, tags: ["SECRET"], metadata: {}, folder_id: null, expiry_date: null, private: true, uploaded_by: OTHER },
+    ],
+    document_links: [{ ...base, id: "dl1", document_id: "d2", entity_type: "household_task", entity_id: "t1" }],
     shopper_wants: [
       { ...base, id: "sw1", name: "Open want", query: "Open want", hidden_from: [], created_by: ME, status: "watching" },
       { ...base, id: "sw2", name: "SECRET want", query: "SECRET want", hidden_from: [ME], created_by: OTHER, status: "watching" },
@@ -149,5 +155,40 @@ describe.each([
       return;
     }
     expect(text).not.toMatch(/SECRET/);
+  });
+});
+
+describe("a Just me file (HOUP-851)", () => {
+  const run = async (userId: string, shared: boolean) => {
+    const tools = householdTools({ admin: fakeAdmin(fixture()), userId, groupId: G, enabled, shared });
+    const res = await tools.find((t) => t.name === "find_documents")!.handler({});
+    return res.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+  };
+
+  it("shows in its uploader's private chat only", async () => {
+    expect(await run(OTHER, false)).toMatch(/SECRET payslip/);
+    expect(await run(OTHER, true)).not.toMatch(/SECRET payslip/);
+    expect(await run(ME, false)).not.toMatch(/SECRET payslip/);
+    expect(await run(ME, false)).toMatch(/Open lease/);
+  });
+
+  it("can't be read by id by a housemate, or by its uploader in the household chat", async () => {
+    const read = async (userId: string, shared: boolean) => {
+      const tools = householdTools({ admin: fakeAdmin(fixture()), userId, groupId: G, enabled, shared });
+      try {
+        const res = await tools.find((t) => t.name === "read_document")!.handler({ document_id: "d2" });
+        return res.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
+    };
+    expect(await read(ME, false)).not.toMatch(/SECRET/);
+    expect(await read(OTHER, true)).not.toMatch(/SECRET/);
+  });
+
+  it("hides its link on a shared to-do from its uploader in the household chat", async () => {
+    const tools = householdTools({ admin: fakeAdmin(fixture()), userId: OTHER, groupId: G, enabled, shared: true });
+    const res = await tools.find((t) => t.name === "get_tasks")!.handler({});
+    expect(res.content.map((c) => ("text" in c ? c.text : "")).join("\n")).not.toMatch(/SECRET/);
   });
 });

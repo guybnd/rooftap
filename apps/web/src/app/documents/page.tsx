@@ -45,6 +45,8 @@ import {
   PRESETS,
   sameSet,
   useDocumentListView,
+  MY_FILES_VIEW,
+  setDocumentJustMe,
   type DocumentFolder,
 } from '@homeup/core';
 import { documents$, useStoreHelpers, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
@@ -56,9 +58,9 @@ import { HeroLede } from '@/components/ui/hero-lede';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
 import type { Document, DocumentLink, CostItem } from '@homeup/core';
-import { ArrowDown, ChevronDown, ChevronRight, FileText, FolderInput, FolderOpen, Loader2, MousePointerClick, Plus, SearchX, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ChevronDown, ChevronRight, FileText, FolderInput, FolderOpen, Loader2, Lock, MousePointerClick, Plus, SearchX, Trash2, Upload, X } from 'lucide-react';
 import { DocumentCard, DOC_TABLE_COLUMNS } from './document-card';
-import { DOC_DRAG_TYPE, FolderTableRow, FolderTree, type ExplorerView } from '@/components/documents/folder-tree';
+import { DOC_DRAG_TYPE, FolderTableRow, FolderTree, MyFilesRow, type ExplorerView } from '@/components/documents/folder-tree';
 import { DocumentInspector } from '@/components/documents/document-inspector';
 import { FirstSteps } from '@/components/first-steps';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
@@ -110,7 +112,7 @@ export default function DocumentsPage() {
 type MoveTarget = { kind: 'document' | 'folder'; id: string; from: string | null; name: string };
 
 function DocumentsView() {
-  const { group, memberProfiles, loading: cacheLoading } = useDataCache();
+  const { group, memberProfiles, currentUserId, loading: cacheLoading } = useDataCache();
   const groupId = group?.id ?? null;
   // The drag-and-drop how-to shows on a first visit; the empty states keep their own.
   const showDropHint = useFirstUseHint('documents-drop');
@@ -151,6 +153,8 @@ function DocumentsView() {
   const costsOn = modules.feature('documents.costs');
   const groceriesOn = modules.feature('documents.groceries');
   const reminderLinkOn = modules.feature('tasks.from-document');
+  // HOUP-851: "Just me" files need a server with 20261211150000_just_me_files.
+  const justMeOn = modules.server('documents.just-me');
 
   const [folders, setFolders] = useState<DocumentFolder[]>([]);
   // The open folder lives in the URL, so browser and Android back climb out
@@ -160,7 +164,7 @@ function DocumentsView() {
   const searchParams = useSearchParams();
   const folderParam = searchParams.get('folder');
   const folderId =
-    folderParam && (loading || folders.some((f) => f.id === folderParam)) ? folderParam : null;
+    folderParam && (loading || (justMeOn && folderParam === MY_FILES_VIEW) || folders.some((f) => f.id === folderParam)) ? folderParam : null;
   // Search, filters and sort, and the folders and sections they leave
   // (shared with mobile's documents screen).
   const {
@@ -186,7 +190,11 @@ function DocumentsView() {
     openFolder,
     ledeDocs,
     expiryCounts,
-  } = useDocumentListView(docs, folders, folderId);
+    myFiles,
+    inMyFiles,
+  } = useDocumentListView(docs, folders, folderId, currentUserId);
+  // "My files" leads the folders at the top level while you have a Just me file (HOUP-851).
+  const myFilesRow = justMeOn && browsing && folderId === null && myFiles.length > 0;
   const setFolderId = (id: string | null, opts?: { replace?: boolean }) => {
     const href = id ? `/documents?folder=${encodeURIComponent(id)}` : '/documents';
     if (opts?.replace) router.replace(href, { scroll: false });
@@ -284,10 +292,10 @@ function DocumentsView() {
     const { data } = await authGateway.getSession(supabase);
     const userId = data.session?.user.id;
     if (!userId) return null;
-    const draft = draftDocumentFolder({ groupId, name, parentId: folderId, createdBy: userId });
+    const draft = draftDocumentFolder({ groupId, name, parentId: folderId === MY_FILES_VIEW ? null : folderId, createdBy: userId });
     setFolders((prev) => [...prev, draft]);
     try {
-      await createDocumentFolder(supabase, { groupId, name, parentId: folderId, createdBy: userId, id: draft.id });
+      await createDocumentFolder(supabase, { groupId, name, parentId: folderId === MY_FILES_VIEW ? null : folderId, createdBy: userId, id: draft.id });
       return draft;
     } catch (e) {
       setFolders((prev) => prev.filter((f) => f.id !== draft.id));
@@ -391,7 +399,8 @@ function DocumentsView() {
   const confirmMove = (target: MoveTarget, destination: string | null, destinationName: string) => {
     const rowKey = target.kind === 'folder' ? `folder:${target.id}` : docs.find((d) => d.storeId === target.id)?.key;
     // A search spans the whole tree, so there a moved row stays where it is.
-    const leavesView = browsing && destination !== folderId && !!rowKey;
+    // In My files a filed document stays in view (HOUP-851).
+    const leavesView = browsing && !inMyFiles && destination !== folderId && !!rowKey;
     const landsOnScreen = destination !== null && childFolders.some((f) => f.id === destination);
     const land = () => {
       applyMove(target, destination);
@@ -680,13 +689,14 @@ function DocumentsView() {
   const [fileDragOver, setFileDragOver] = useState(false);
   const uploadFiles = async (files: File[]) => {
     if (!groupId || files.length === 0) return;
-    const into = explorerView === 'folder' && !search.trim() ? folderId : null;
+    const into = explorerView === 'folder' && !search.trim() && folderId !== MY_FILES_VIEW ? folderId : null;
     setUploading((n) => n + files.length);
     const supabase = createClient();
     let failed = 0;
     for (const file of files) {
       try {
-        await uploadDocument({ supabase, groupId, file, source: 'capture', folderId: into, ...quickUploadFields(file.name, file.type || null) });
+        // A file dropped on My files is filed as Just me (HOUP-851).
+        await uploadDocument({ supabase, groupId, file, source: 'capture', folderId: into, justMe: justMeOn && folderId === MY_FILES_VIEW, ...quickUploadFields(file.name, file.type || null) });
       } catch (e) {
         failed += 1;
         toast.error(e instanceof Error ? e.message : "Couldn't add that file");
@@ -733,6 +743,24 @@ function DocumentsView() {
     </button>
   );
 
+  // HOUP-851: Just me changes at once, like every switch, and flips back if
+  // the server refuses (a file a cost line or a shop also names).
+  const setJustMe = (doc: UnifiedDocument, next: boolean) => {
+    const id = doc.storeId;
+    if (!id) return;
+    setDocs((prev) => prev.map((d) => (d.key === doc.key ? { ...d, private: next } : d)));
+    void setDocumentJustMe(createClient(), id, next).then((problem) => {
+      if (problem) {
+        setDocs((prev) => prev.map((d) => (d.key === doc.key ? { ...d, private: !next } : d)));
+        dialog.alert('Just me', problem);
+        return;
+      }
+      // The server has it; keep this device's copy in step.
+      patchRow(id, { private: next });
+    });
+  };
+
+
   const inspector = (activeDoc: UnifiedDocument) => (
     <DocumentInspector
       key={activeDoc.key}
@@ -753,6 +781,11 @@ function DocumentsView() {
       }}
       onChanged={load}
       onClose={() => setActiveKey(null)}
+      justMe={
+        justMeOn && activeDoc.storeId && currentUserId && activeDoc.uploadedBy === currentUserId && activeDoc.source !== 'grocery'
+          ? { checked: activeDoc.private === true, onChange: (next) => setJustMe(activeDoc, next) }
+          : null
+      }
     />
   );
 
@@ -871,6 +904,7 @@ function DocumentsView() {
           soonCount={allExpiry.soon}
           expiredCount={allExpiry.expired}
           receivingFolderId={receivingFolderId}
+          myFilesCount={justMeOn ? myFiles.length : 0}
           onOpenFolder={openInTree}
           onView={showView}
           onCreateFolder={handleCreateFolder}
@@ -920,7 +954,7 @@ function DocumentsView() {
               />
             )}
           </div>
-          {browsing && explorerView === 'folder' && <NewFolderButton onCreate={handleCreateFolder} />}
+          {browsing && explorerView === 'folder' && !inMyFiles && <NewFolderButton onCreate={handleCreateFolder} />}
           <Button className="h-9" disabled={uploading > 0} onClick={() => fileInputRef.current?.click()}>
             {uploading > 0 ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {uploading > 0 ? `Adding ${uploading}` : 'Add files'}
@@ -1009,6 +1043,7 @@ function DocumentsView() {
               <span className={DOC_TABLE_COLUMNS.menu} />
             </div>
             <ListGroup>
+              {myFilesRow && <MyFilesRow count={myFiles.length} onOpen={() => openInTree(MY_FILES_VIEW)} />}
               {childFolders.map((f) => (
                 <FolderTableRow
                   key={f.id}
@@ -1097,7 +1132,7 @@ function DocumentsView() {
             }
           />
         )}
-        {browsing && (
+        {browsing && !inMyFiles && (
           <div className="ml-auto flex shrink-0 items-center gap-2 pt-1">
             <NewFolderButton onCreate={handleCreateFolder} />
           </div>
@@ -1195,7 +1230,7 @@ function DocumentsView() {
         <div className="flex justify-center py-12">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
-      ) : sortedDocs.length === 0 && childFolders.length === 0 ? (
+      ) : sortedDocs.length === 0 && childFolders.length === 0 && !myFilesRow ? (
         // Hearth §11 empty states: centered on the ground, one headline, one
         // line, at most one action.
         docs.length === 0 ? (
@@ -1213,6 +1248,8 @@ function DocumentsView() {
             description="Try another search, or clear the filters."
             secondaryAction={{ label: 'Clear filters', onClick: clearAllFilters }}
           />
+        ) : inMyFiles ? (
+          <EmptyState icon={Lock} title="No Just me files" description="Turn on Just me on a file to keep it to yourself. It shows here." />
         ) : (
           <EmptyState
             icon={FolderOpen}
@@ -1226,11 +1263,12 @@ function DocumentsView() {
               folder never reads as one more row: folders lead as a grid of
               tiles (a container before its contents), documents follow as
               line items in one card per section. */}
-          {childFolders.length > 0 && (
+          {(childFolders.length > 0 || myFilesRow) && (
             <section>
-              <DocumentsSectionLabel label="Folders" count={childFolders.length} />
+              <DocumentsSectionLabel label="Folders" count={childFolders.length + (myFilesRow ? 1 : 0)} />
               {/* Folders as rows, one card above the files (the phone's grammar). */}
               <ListGroup>
+                {myFilesRow && <MyFilesRow layout="list" count={myFiles.length} onOpen={() => setFolderId(MY_FILES_VIEW)} />}
                 {childFolders.map((f) => (
                   <FolderTableRow
                     key={f.id}

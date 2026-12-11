@@ -5,6 +5,7 @@
 // the original cost-only cost-reminders.ts (which now delegates here).
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { addDaysISO, todayISO } from './date-utils';
 
 export const REMINDER_LEAD_DAYS = 14;
 
@@ -49,12 +50,13 @@ export function parseReminderKey(
 }
 
 /** The reminder due date: REMINDER_LEAD_DAYS before expiry, or today if that's past. */
+// Plain YYYY-MM-DD strings compare in date order. The old Date version
+// clamped to local midnight and then read the UTC day, so east of UTC the
+// "today" it returned was yesterday (HOUP-866).
 export function reminderLeadDate(expiryISO: string): string {
-  const d = new Date(expiryISO);
-  d.setDate(d.getDate() - REMINDER_LEAD_DAYS);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return (d < today ? today : d).toISOString().slice(0, 10);
+  const lead = addDaysISO(expiryISO.slice(0, 10), -REMINDER_LEAD_DAYS);
+  const today = todayISO();
+  return lead < today ? today : lead;
 }
 
 export interface SyncReminderArgs {

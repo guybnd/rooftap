@@ -23,6 +23,7 @@ import { ApartmentDetailMapLazy as ApartmentDetailMap } from "@/components/apart
 import { toast } from "sonner";
 import ApartmentLoading from "./loading";
 import { useRows } from '@homeup/core';
+import { displayLocale } from "@homeup/core";
 
 // Hearth v2 pass: the detail view is a Display-step address on the ground,
 // one meta line (suburb, move-in, main location), the listing's actions, then
@@ -39,7 +40,7 @@ function moveInLabel(iso: string): string {
   today.setHours(0, 0, 0, 0);
   const days = Math.round((date.getTime() - today.getTime()) / 86_400_000);
   if (days >= 0 && days <= 6) return formatRelativeDay(date);
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(displayLocale("us"), {
     month: "short",
     day: "numeric",
     ...(y !== today.getFullYear() ? { year: "numeric" } : {}),

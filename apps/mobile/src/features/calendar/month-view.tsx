@@ -13,6 +13,7 @@ import {
 } from '@homeup/core';
 import { Text, cn, haptics } from '@homeup/ui';
 import { groupEventFillClasses } from './day-grid';
+import { displayLocale } from '@homeup/core';
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const SHOWN = 2;
@@ -73,7 +74,7 @@ export function MonthView({ month, selectedDay, appointments, groupEvents, calen
               }}
               accessibilityRole="button"
               accessibilityState={{ selected }}
-              accessibilityLabel={`${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}${
+              accessibilityLabel={`${day.toLocaleDateString(displayLocale('us'), { weekday: 'long', month: 'long', day: 'numeric' })}${
                 bars.length ? `, ${bars.length} on` : ''
               }`}
               style={{ width: `${100 / 7}%`, height: 64 }}

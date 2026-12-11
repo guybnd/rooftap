@@ -10,11 +10,12 @@ import { useCallback, useMemo, useState } from 'react';
 import type { DocType, DocumentFolder } from '../../types';
 import { useFuzzySearch } from '../../hooks/use-fuzzy-search';
 import { documentExpiryCounts, documentListSections, PRESETS, sameSet, type UnifiedDocument } from './documents';
-import { documentsInFolder, foldersInParent } from './document-folders';
+import { documentsInFolder, foldersInParent, MY_FILES_VIEW } from './document-folders';
 import {
   documentsUnderFolder,
   filterDocuments,
   isBrowsingDocuments,
+  myJustMeFiles,
   sortDocuments,
   type DocumentExpiryFilter,
   type DocumentSort,
@@ -23,7 +24,10 @@ import {
 export function useDocumentListView<T extends UnifiedDocument>(
   docs: T[],
   folders: DocumentFolder[],
-  folderId: string | null
+  /** The open folder, null for the top level, or MY_FILES_VIEW for "My files". */
+  folderId: string | null,
+  /** The person looking, for the "My files" view (HOUP-851). */
+  userId?: string | null
 ) {
   const [categoryFilters, setCategoryFilters] = useState<Set<DocType>>(new Set());
   const [expiryFilter, setExpiryFilter] = useState<DocumentExpiryFilter>('all');
@@ -57,20 +61,24 @@ export function useDocumentListView<T extends UnifiedDocument>(
   }, []);
 
   const browsing = isBrowsingDocuments(search, { categories: categoryFilters, tags: tagFilters, expiry: expiryFilter });
+  // "My files" (HOUP-851) is a view, not a folder: your own Just me files
+  // from every folder, with no folders of its own.
+  const myFiles = useMemo(() => myJustMeFiles(docs, userId), [docs, userId]);
+  const inMyFiles = folderId === MY_FILES_VIEW;
   const childFolders = useMemo(
-    () => (browsing ? foldersInParent(folders, folderId) : []),
-    [browsing, folders, folderId]
+    () => (browsing && !inMyFiles ? foldersInParent(folders, folderId) : []),
+    [browsing, inMyFiles, folders, folderId]
   );
 
   // Legacy documents have no folder_id, so they always read as root.
   const filtered = useMemo(
     () =>
-      filterDocuments(browsing ? documentsInFolder(docs, folderId) : docs, {
+      filterDocuments(inMyFiles ? myFiles : browsing ? documentsInFolder(docs, folderId) : docs, {
         categories: categoryFilters,
         tags: tagFilters,
         expiry: expiryFilter,
       }),
-    [browsing, docs, folderId, categoryFilters, tagFilters, expiryFilter]
+    [inMyFiles, myFiles, browsing, docs, folderId, categoryFilters, tagFilters, expiryFilter]
   );
 
   // Fuzzy search narrows the already-filtered set (FLUX-110).
@@ -88,8 +96,8 @@ export function useDocumentListView<T extends UnifiedDocument>(
   // subtree inside one. Its caption is that set's expiry state.
   const openFolder = browsing && folderId !== null ? (folders.find((f) => f.id === folderId) ?? null) : null;
   const ledeDocs = useMemo(
-    () => documentsUnderFolder(docs, folders, openFolder?.id ?? null),
-    [docs, folders, openFolder]
+    () => (inMyFiles ? myFiles : documentsUnderFolder(docs, folders, openFolder?.id ?? null)),
+    [inMyFiles, myFiles, docs, folders, openFolder]
   );
   const expiryCounts = useMemo(() => documentExpiryCounts(ledeDocs), [ledeDocs]);
 
@@ -117,6 +125,9 @@ export function useDocumentListView<T extends UnifiedDocument>(
     showSoonGroup,
     sections,
     openFolder,
+    /** This person's own Just me files, for the "My files" row and view. */
+    myFiles,
+    inMyFiles,
     ledeDocs,
     expiryCounts,
   };

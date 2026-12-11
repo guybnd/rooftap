@@ -92,6 +92,7 @@ import {
 import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
+import { displayLocale } from '@homeup/core';
 
 type Priority = 'low' | 'medium' | 'high';
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
@@ -141,14 +142,14 @@ function dueMeta(dueDate: string): { label: string; className: string } {
   const date = new Date(`${dueDate}T00:00:00`);
   const label =
     diff > 0 && diff < 7
-      ? date.toLocaleDateString('en-US', { weekday: 'short' })
-      : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      ? date.toLocaleDateString(displayLocale('us'), { weekday: 'short' })
+      : date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
   return { label, className: 'text-muted-foreground' };
 }
 
 function absoluteDateLabel(dueDate: string): string {
   const d = new Date(`${dueDate}T00:00:00`);
-  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short' });
 }
 
 // HOUP-283: tapping a due date toggles relative<->absolute display, app-wide

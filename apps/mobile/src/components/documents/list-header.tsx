@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { ArrowUpDown, ChevronDown, Plus, X } from 'lucide-react-native';
 import { Text, Button, HeroLede, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
 import { FolderPath, NewFolderButton } from '@/components/documents/folder-ui';
-import { docTypeLabel, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';
+import { docTypeLabel, MY_FILES_VIEW, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';
 
 export type ExpiryFilter = 'all' | 'soon' | 'expired';
 
@@ -109,7 +109,7 @@ export function DocumentsListHeader({
       <View className="min-h-9 flex-row items-center justify-between gap-3">
         <FolderPath folders={folders} folderId={browsing ? folderId : null} onNavigate={onNavigateFolder} />
         <View className="flex-row items-center gap-2">
-          {browsing && <NewFolderButton onPress={onNewFolder} />}
+          {browsing && folderId !== MY_FILES_VIEW && <NewFolderButton onPress={onNewFolder} />}
           <Button size="sm" hitSlop={4} onPress={onAddDocument} accessibilityLabel="Add document">
             <Plus size={14} className="text-primary-foreground" />
             <Text className="text-sm font-medium text-primary-foreground">Add</Text>

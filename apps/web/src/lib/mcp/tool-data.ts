@@ -22,7 +22,7 @@ export type PrivacyRule =
   /** Every member sees every row. */
   | { kind: "household" }
   /** A row marked private ("Just me") is only for the member in `owner`. */
-  | { kind: "private"; owner: "assigned_to" | "created_by" }
+  | { kind: "private"; owner: "assigned_to" | "created_by" | "uploaded_by" }
   /** A row is hidden from the members in `hidden_from` (a surprise). */
   | { kind: "kept" }
   /** Each row is one member's own, in `owner`. */
@@ -51,7 +51,8 @@ export const TOOL_TABLES = {
   cost_items: { rule: HOUSEHOLD },
   document_folders: { rule: HOUSEHOLD, soft: false },
   document_links: { rule: HOUSEHOLD, soft: false },
-  documents: { rule: HOUSEHOLD },
+  // HOUP-851: a "Just me" file is only for the person who uploaded it.
+  documents: { rule: { kind: "private", owner: "uploaded_by" } },
   events: { rule: { kind: "private", owner: "created_by" } },
   gift_ideas: { rule: KEPT },
   grocery_items: { rule: { kind: "private", owner: "assigned_to" } },

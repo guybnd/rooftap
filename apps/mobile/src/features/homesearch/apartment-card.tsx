@@ -96,6 +96,7 @@ import { ScoreBadge } from './score-badge';
 import { PreliminaryScorePill, PreliminaryScoreInput } from './preliminary-score';
 import { MapPlaceholderTile } from './map-placeholder-tile';
 import { ApartmentAppointment } from './apartment-appointment';
+import { displayLocale } from '@homeup/core';
 
 /**
  * Where the rent sits in the household's range, as a status dot (H2: a dot,
@@ -115,7 +116,7 @@ function bookingDay(dateStr: string): string {
   const rel = formatRelativeDay(d);
   if (rel === 'Today' || rel === 'Tomorrow') return rel.toLowerCase();
   if (!rel.includes(',')) return rel;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
 }
 
 function getScoreColor(score: number): string {

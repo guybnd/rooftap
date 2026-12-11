@@ -7,7 +7,8 @@
 // "£", "₪"), not "EUR 12": en-AU's plain symbol for anything but AUD is the
 // ISO code. The household has one currency, so "$" for USD or CAD is not
 // ambiguous inside it.
-const LOCALE = 'en-AU';
+import { MONEY_LOCALE } from './locale';
+const LOCALE = MONEY_LOCALE;
 
 // Intl.NumberFormat is expensive to build and formatMoney runs per row.
 const formatters = new Map<string, Intl.NumberFormat>();

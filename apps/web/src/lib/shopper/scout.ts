@@ -20,6 +20,7 @@ import {
   type ShopperSearch,
   type ShopperWant,
   type SourceOffer,
+  displayLocale,
 } from "@homeup/core";
 import { billingMode, householdTier } from "@/lib/limits";
 import { householdKeys } from "@/lib/ai/household-keys";
@@ -120,7 +121,7 @@ export async function hasOfferSources(group: Group): Promise<boolean> {
 }
 
 export function money(cents: number, currency: string): string {
-  return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+  return new Intl.NumberFormat(displayLocale("us"), { style: "currency", currency, maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 }
 
 export function scoutSystemPrompt(brief: ScoutBrief, group: Pick<Group, "region" | "currency">, currency: string, today = todayISO()): string {

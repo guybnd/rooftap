@@ -7,6 +7,7 @@ import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Building2, Clock, ExternalLink, EyeOff, ListPlus, MapPin, Search, Share2 } from 'lucide-react-native';
 import type { Apartment, GoogleCalendarEventWithAttribution } from '@homeup/core';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
+import { displayLocale } from '@homeup/core';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -20,11 +21,11 @@ function memberLabel(userId: string | null, profiles: MemberProfiles): string {
 function formatTimeRange(ev: GoogleCalendarEventWithAttribution): string {
   const start = new Date(ev.starts_at);
   if (ev.is_all_day) {
-    return `${start.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · All day`;
+    return `${start.toLocaleDateString(displayLocale('us'), { weekday: 'long', month: 'long', day: 'numeric' })} · All day`;
   }
   const end = ev.ends_at ? new Date(ev.ends_at) : null;
-  const startLabel = `${start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-  return end ? `${startLabel} – ${end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : startLabel;
+  const startLabel = `${start.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' })}`;
+  return end ? `${startLabel} – ${end.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' })}` : startLabel;
 }
 
 export interface CalendarEventSheetProps {

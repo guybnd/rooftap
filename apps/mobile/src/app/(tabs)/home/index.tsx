@@ -205,6 +205,7 @@ import { randomUUID } from '@/lib/uuid';
 import { sectionIconFor } from '@/lib/section-icons';
 import { nativeStoreEnvironment } from '@/lib/legend/environment';
 import { perfMark } from '@/lib/perf-log';
+import { displayLocale } from '@homeup/core';
 
 // The people line's helpers (whosOnHookBuckets, unassignedCount) and the
 // lede's countdown come from core's home/hero-modules.ts, shared with web.
@@ -578,7 +579,7 @@ function HomeSectionBody() {
   const popTop = material.pop;
   // Graphite: the number head (kit.head 'number'): weather pill and gear in the top row, the label beside the number.
   const numberHead = material.kit.head === 'number';
-  const todayLabel = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const todayLabel = now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' });
 
   // HOUP-222: web parity (apps/web/src/app/home/summary-hero.tsx) — count/
   // nextUp now gate the whisper/lede instead of always rendering.
@@ -1345,9 +1346,9 @@ function HomeSectionBody() {
               <>
                 <PopShrinkPart part="fade">
                 <ArriveView>
-                  <Text className="text-caption font-medium text-muted-foreground">{now.toLocaleDateString('en-US', { weekday: 'long' })}</Text>
+                  <Text className="text-caption font-medium text-muted-foreground">{now.toLocaleDateString(displayLocale('us'), { weekday: 'long' })}</Text>
                   <Text className="font-semibold text-foreground" style={{ fontSize: 17, letterSpacing: -0.17 }}>
-                    {now.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}
+                    {now.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'long' })}
                   </Text>
                 </ArriveView>
                 </PopShrinkPart>

@@ -15,6 +15,7 @@ import {
   type BankTransaction,
   type CsvTransaction,
   type ImportedAccount,
+  formatNumber,
 } from "@homeup/core";
 import { saveBankAccounts, saveBankTransactions } from "@/lib/connectors/bank-feed";
 import { applyBankLinks, saveBankFeedSettings, shareModeOf, upConnectionRow, upRequest } from "@/lib/up-bank";
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
   const list = Array.isArray(body.transactions) ? body.transactions : [];
   if (!list.length) return NextResponse.json({ error: "There are no payments in that file." }, { status: 400 });
   if (list.length > CSV_IMPORT_MAX_ROWS) {
-    return NextResponse.json({ error: `One file can have up to ${CSV_IMPORT_MAX_ROWS.toLocaleString("en")} payments. Export a shorter stretch.` }, { status: 400 });
+    return NextResponse.json({ error: `One file can have up to ${formatNumber(CSV_IMPORT_MAX_ROWS)} payments. Export a shorter stretch.` }, { status: 400 });
   }
   if (!list.every(validRow)) return NextResponse.json({ error: "Some payments in that file couldn't be read." }, { status: 400 });
 

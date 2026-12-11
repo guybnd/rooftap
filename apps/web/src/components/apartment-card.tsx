@@ -19,6 +19,7 @@ import { dialog } from '@homeup/core';
 import { toast } from "sonner";
 import type { Agent, ApartmentWithScore, Appointment } from '@homeup/core';
 import { useRows } from '@homeup/core';
+import { displayLocale } from "@homeup/core";
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -53,7 +54,7 @@ function bookingDay(dateStr: string): string {
   const rel = formatRelativeDay(d);
   if (rel === "Today" || rel === "Tomorrow") return rel.toLowerCase();
   if (!rel.includes(",")) return rel;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return d.toLocaleDateString(displayLocale("us"), { month: "short", day: "numeric" });
 }
 
 function getScoreColor(score: number) {

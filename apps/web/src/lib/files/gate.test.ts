@@ -111,6 +111,7 @@ const CASES: Record<FileKindId, () => Case> = {
     uploadItem: id(9),
     otherItem: "not-a-uuid",
     mimeType: "application/pdf",
+    privateTo: (t) => Object.assign(t.documents[0], { private: true, uploaded_by: HOUSEMATE }),
   }),
   "cost-document": () => ({
     tables: {
@@ -126,6 +127,7 @@ const CASES: Record<FileKindId, () => Case> = {
     uploadItem: id(2),
     otherItem: id(3),
     mimeType: "application/pdf",
+    privateTo: (t) => Object.assign(t.cost_documents[0], { private: true, uploaded_by: HOUSEMATE }),
   }),
   "grocery-receipt": () => ({
     tables: {
@@ -246,7 +248,7 @@ describe("file gate", () => {
       expect(await gate.remove(kind, c.ref)).toBe(false);
     });
 
-    // Kinds with private files today; HOUP-851 adds documents and receipts.
+    // Kinds with private files: documents and receipts (HOUP-851), Assistant photos.
     it.runIf(!!CASES[kind]().privateTo)("keeps a private file from a housemate", async () => {
       const { c, tables, gate } = setup(kind, ME);
       if (!c.privateTo) return;
@@ -290,6 +292,25 @@ describe("file gate", () => {
     const gate = fileGate(fakeAdmin(tables) as never, ME, { primary: fakeStore("s3", [c.key]), fallback: null });
     expect(await gate.view("assistant-photo", { id: id(21), index: 0 })).toBeNull();
     expect(await gate.remove("assistant-photo", { id: id(21), index: 0 })).toBe(false);
+  });
+
+  it("keeps a Just me document from a housemate who opens it through its shared receipt twin", async () => {
+    // HOUP-851: web's cost card wrote a cost_documents row and a documents row
+    // for one upload. The document is HOUSEMATE's Just me file; the old
+    // receipt row is still shared. ME must not open it through either.
+    const path = `${MINE}/${id(2)}/bill.pdf`;
+    const tables: Record<string, Row[]> = {
+      group_members: members,
+      cost_items: [{ id: id(2), group_id: MINE, deleted: false }],
+      cost_documents: [{ id: id(4), cost_item_id: id(2), storage_path: path, private: false, uploaded_by: HOUSEMATE }],
+      documents: [{ id: id(1), group_id: MINE, storage_path: path, source: "cost", deleted: false, uploaded_by: HOUSEMATE, private: true }],
+    };
+    const stores = { primary: fakeStore("s3", [`cost-documents/${path}`]), fallback: null };
+    const gate = fileGate(fakeAdmin(tables) as never, ME, stores);
+    expect(await gate.view("cost-document", { id: id(4) })).toBeNull();
+    expect(await gate.view("document", { id: id(1) })).toBeNull();
+    const owner = fileGate(fakeAdmin(tables) as never, HOUSEMATE, stores);
+    expect(await owner.view("cost-document", { id: id(4) })).not.toBeNull();
   });
 
   it("checks rows of every kind that share the file's area", async () => {

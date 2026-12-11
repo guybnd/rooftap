@@ -197,6 +197,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261211130000_comment_mentions',
     label: 'tagging people in comments',
   },
+  'documents.just-me': {
+    minSchema: '20261211150000_just_me_files',
+    label: 'keeping a file to yourself (Just me)',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

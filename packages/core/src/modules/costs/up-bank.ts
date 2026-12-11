@@ -21,6 +21,7 @@ import type { DaySpend } from './recent-spend';
 import { CATEGORY_META } from './costs';
 import { compareStrings } from '../../sort';
 import { UP_API } from '../../hosts';
+import { displayLocale, utcDayKey } from '../../locale';
 
 export const UP_API_BASE = UP_API;
 
@@ -329,7 +330,7 @@ export function dayRows(all: readonly BankTransaction[], since: string, tzOffset
   for (const r of rows) {
     if (r.is_transfer || r.hidden || r.amount_cents >= 0 || r.occurred_at < since || seen.has(r.external_id)) continue;
     seen.add(r.external_id);
-    const day = new Date(Date.parse(r.occurred_at) - tzOffset * 60_000).toISOString().slice(0, 10);
+    const day = utcDayKey(new Date(Date.parse(r.occurred_at) - tzOffset * 60_000));
     const costItemId = r.cost_item_id ?? null;
     const category = ownCostCategory(r.cost_category);
     const sourceCategory = r.category ?? null;
@@ -975,7 +976,7 @@ export function bankDayLabel(iso: string, now: Date = new Date()): string {
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
-  const label = d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  const label = d.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'short' });
   return d.getFullYear() === now.getFullYear() ? label : `${label} ${d.getFullYear()}`;
 }
 

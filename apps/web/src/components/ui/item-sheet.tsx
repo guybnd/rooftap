@@ -44,6 +44,8 @@ import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListGroup, ListItem, ListItemBody, ListItemContent, ListItemLeading, ListItemTrailing } from "@/components/ui/list-item";
 import { MonthDatePicker } from "@/components/month-date-picker";
 import { TimePicker } from "@/components/time-picker";
+import { Switch } from "@/components/ui/switch";
+import { displayLocale } from "@homeup/core";
 
 let nextPopId = 0;
 
@@ -619,6 +621,28 @@ export function PropertyIcon({ Icon }: { Icon: LucideIcon }) {
   );
 }
 
+/**
+ * The "Just me" switch: a lock tile, the words and a switch in one row. Every
+ * item that can be kept to one person uses it (files, contacts, policies).
+ * Put it in a PropertyGroup or a ListGroup.
+ */
+export function JustMeRow({ checked, onChange, disabled }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
+  return (
+    <PropertyRow
+      id="just-me"
+      leading={
+        // The lock wears lilac, as picked (HOUP-851 pick page): the one tile
+        // in a property list that says who can see the item.
+        <span data-hue="lilac" className="grid size-7 place-items-center rounded-[9px]" style={{ backgroundColor: "var(--hue-tile)", color: "var(--hue-glyph)" }}>
+          <Lock className="size-[15px]" strokeWidth={2.1} />
+        </span>
+      }
+      label="Just me"
+      control={<Switch checked={checked} onChange={onChange} label="Just me" disabled={disabled} />}
+    />
+  );
+}
+
 // ── Editors ─────────────────────────────────────────────────────────────
 
 export interface ChoiceOption<T extends string> {
@@ -706,7 +730,7 @@ export function DueEditor({ value, onChange, allowNone = true }: { value: string
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={new Date(`${d.iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+              aria-label={new Date(`${d.iso}T12:00:00`).toLocaleDateString(displayLocale("us"), { weekday: "long", month: "long", day: "numeric" })}
               onClick={() => {
                 tick();
                 pick(d.iso);

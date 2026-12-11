@@ -20,6 +20,7 @@ import {
 import { PopOnBlock, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
 import { calendarEventClasses, calendarEventTextClasses, calendarStickerKind, groupEventClasses, usePopEventSticker } from './day-grid';
 import { FOCUS_SCROLL_MS, FocusTint } from '@/components/focus-flash';
+import { displayLocale } from '@homeup/core';
 
 /** Narrower than DayGrid's 56: a week needs more of the day on screen at once. */
 export const WEEK_SLOT_HEIGHT = 44;
@@ -106,7 +107,7 @@ export function WeekView({
                 onPressDay(day);
               }}
               accessibilityRole="button"
-              accessibilityLabel={`Open ${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`}
+              accessibilityLabel={`Open ${day.toLocaleDateString(displayLocale('us'), { weekday: 'long', month: 'long', day: 'numeric' })}`}
               className="min-h-11 flex-1 items-center justify-center gap-0.5"
             >
               <Text className={cn('text-[10px] font-medium', isToday ? 'text-primary' : 'text-muted-foreground')}>

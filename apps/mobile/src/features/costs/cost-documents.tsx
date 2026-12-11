@@ -57,6 +57,7 @@ function toUnified(d: Document): UnifiedDocument {
     tags: d.tags ?? [],
     metadata: d.metadata ?? {},
     uploadedBy: d.uploaded_by,
+    private: d.private === true,
   };
 }
 

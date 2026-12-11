@@ -76,6 +76,7 @@ import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-heade
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
 import { DayRibbon, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
+import { displayLocale } from '@homeup/core';
 
 const TIPS_CAP = 2;
 /** Shortcuts (the `home` group) show one compact row of at most three. */
@@ -362,12 +363,12 @@ export function SummaryHero({
           <PopShrinkPart part="fade">
             {numberHead ? (
               <p className="flex flex-col">
-                <span className="text-xs font-medium text-muted-foreground">{ctx.now.toLocaleDateString('en-US', { weekday: 'long' })}</span>
-                <span className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">{ctx.now.toLocaleDateString('en-AU', { day: 'numeric', month: 'long' })}</span>
+                <span className="text-xs font-medium text-muted-foreground">{ctx.now.toLocaleDateString(displayLocale('us'), { weekday: 'long' })}</span>
+                <span className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">{ctx.now.toLocaleDateString(displayLocale('au'), { day: 'numeric', month: 'long' })}</span>
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                {ctx.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                {ctx.now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })}
               </p>
             )}
           </PopShrinkPart>

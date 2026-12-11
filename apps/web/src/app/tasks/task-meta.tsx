@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { TASK_SNOOZE_PRESETS, type TaskSnooze } from '@homeup/core';
 import { daysBetweenISO, todayISO, addDaysISO } from './moving-tasks';
+import { displayLocale } from '@homeup/core';
 
 export type Priority = 'low' | 'medium' | 'high';
 
@@ -56,8 +57,8 @@ export function dueMeta(dueDate: string): { label: string; className: string } {
   const date = new Date(`${dueDate}T00:00:00`);
   const label =
     diff > 0 && diff < 7
-      ? date.toLocaleDateString('en-US', { weekday: 'short' })
-      : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      ? date.toLocaleDateString(displayLocale('us'), { weekday: 'short' })
+      : date.toLocaleDateString(displayLocale('us'), { month: 'short', day: 'numeric' });
   return { label, className: 'text-muted-foreground' };
 }
 

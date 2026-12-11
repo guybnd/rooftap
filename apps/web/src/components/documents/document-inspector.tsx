@@ -16,6 +16,8 @@ import { memberLabel } from '@/app/setup/member-label';
 import { DOC_TYPE_GLYPH, SOURCE_LABEL } from '@/app/documents/document-card';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
 import { Button } from '@/components/ui/button';
+import { JustMeRow } from '@/components/ui/item-sheet';
+import { ListGroup } from '@/components/ui/list-item';
 import { DocumentPreview } from './document-preview';
 import { DocumentEditModal } from './document-edit-modal';
 import { useDocumentActions } from './use-document-actions';
@@ -37,6 +39,7 @@ export function DocumentInspector({
   onMoveToFolder,
   onChanged,
   onClose,
+  justMe = null,
 }: {
   doc: UnifiedDocument;
   docLinks: DocumentLink[];
@@ -52,6 +55,8 @@ export function DocumentInspector({
   onMoveToFolder: (storeId: string) => void;
   onChanged: () => Promise<void> | void;
   onClose: () => void;
+  /** HOUP-851: the "Just me" switch, for the person who uploaded the file. Null hides it. */
+  justMe?: { checked: boolean; onChange: (next: boolean) => void } | null;
 }) {
   const { busy, storeId, ensureStored, share, download, createReminder } = useDocumentActions(doc, onChanged);
   const [previewing, setPreviewing] = useState(false);
@@ -202,6 +207,12 @@ export function DocumentInspector({
           </div>
         ))}
       </dl>
+
+      {justMe && (
+        <ListGroup>
+          <JustMeRow checked={justMe.checked} onChange={justMe.onChange} />
+        </ListGroup>
+      )}
 
       {chips.length > 0 && <PortalChipRow chips={chips} />}
 

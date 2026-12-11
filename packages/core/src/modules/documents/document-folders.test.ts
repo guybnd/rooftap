@@ -3,6 +3,7 @@ import {
   listDocumentFolders,
   foldersInParent,
   folderBreadcrumb,
+  MY_FILES_VIEW,
   folderDescendantIds,
   canMoveFolder,
   moveTargetsFor,
@@ -225,5 +226,11 @@ describe('draftDocumentFolder', () => {
     expect(a).toMatchObject({ group_id: 'g1', name: 'Bills', parent_id: 'a', created_by: 'u1' });
     expect(a.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(a.id).not.toBe(b.id);
+  });
+});
+
+describe('the My files view (HOUP-851)', () => {
+  it('reads as one crumb named My files, never as a folder of the tree', () => {
+    expect(folderBreadcrumb([], MY_FILES_VIEW).map((f) => f.name)).toEqual(['My files']);
   });
 });

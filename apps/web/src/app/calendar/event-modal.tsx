@@ -74,6 +74,7 @@ import { useEventTravel } from '@/lib/use-event-travel';
 import { useDataCache } from '@/lib/data-cache';
 import type { Document, EventCategory, GroupEvent, ParsedEventDetails } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
+import { displayLocale } from '@homeup/core';
 
 // Hearth v2 (E1): the sheet header wears the section's identity tile.
 const CALENDAR_SECTION = { id: 'calendar', Icon: sectionIconFor('calendar') };
@@ -642,7 +643,7 @@ export function EventModal({
               minutes: travel.minutes,
               startsAt: localDateTimeToISO(formData.start_date || todayISO(), formData.start_time || '09:00'),
               alertMinutes: leaveAlertMinutes(userSettings),
-              formatClock: (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+              formatClock: (d) => d.toLocaleTimeString(displayLocale('us'), { hour: 'numeric', minute: '2-digit' }),
             })}
           >
             <SegmentedControl

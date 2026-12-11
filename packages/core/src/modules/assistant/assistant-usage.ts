@@ -1,4 +1,5 @@
 import { compareStrings } from '../../sort';
+import { displayLocale } from '../../locale';
 // Rooftap Assistant: what the household spends, shaped for the usage panel
 // on both apps (HOUP-444). Rows come from `assistant_usage`, one per person,
 // month, feature, model and key; this folds them into totals and the three
@@ -86,7 +87,7 @@ export function formatTokens(n: number): string {
 /** "October 2026" for an `assistant_usage.month` value ("2026-10-01"). */
 export function usageMonthLabel(month: string): string {
   const [y, m] = month.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(displayLocale('us'), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** The month before or after an `assistant_usage.month` value. */
