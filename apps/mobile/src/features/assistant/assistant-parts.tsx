@@ -5,8 +5,8 @@
 // Web twin: apps/web/src/app/assistant/assistant-parts.tsx.
 import * as React from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { ImagePicker } from '@/lib/device/image-picker';
+import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import Animated, {
   Easing,

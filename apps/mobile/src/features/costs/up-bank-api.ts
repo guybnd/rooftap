@@ -2,8 +2,8 @@
 // so request shapes match web. Signed through the phone's API client
 // (lib/api-client.ts), like features/shopper/shopper-api.ts.
 // Web twin: apps/web/src/lib/up-bank-client.ts.
-import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { DocumentPicker } from '@/lib/device/document-picker';
+import { FileSystem } from '@/lib/device/files';
 import { createBankImportApi, createUpBankApi, type UpBankCall } from '@homeup/core';
 import { api, isNoServerError } from '@/lib/api-client';
 

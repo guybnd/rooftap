@@ -9,7 +9,7 @@
 // once: copy, then delete the old key. SecureStore keeps only secrets (the
 // server config, the push token, the auth session); settings-gateway.test.ts
 // fails a SecureStore call for anything else.
-import * as SecureStore from 'expo-secure-store';
+import { SecureStore } from '@/lib/device/secure-store';
 import { configureLocalPrefs, localPrefKey, migrateLocalPref, readLocalPref, type LocalPrefName, type LocalPrefsAdapter } from '@homeup/core';
 import { nativeStoreEnvironment } from './legend/environment';
 

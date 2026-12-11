@@ -12,9 +12,9 @@
 // component picks the intent up once expo-share-intent has parsed it,
 // regardless of which screen the redirect landed on.
 import { useEffect, useMemo, useState } from 'react';
-import * as FileSystem from 'expo-file-system/legacy';
+import { FileSystem } from '@/lib/device/files';
 import { useRouter, type Href } from 'expo-router';
-import { useShareIntent } from 'expo-share-intent';
+import { useShareIntent } from '@/lib/platform/share-intent';
 import { toast } from '@homeup/ui';
 import { getEnabledModules, isFeatureEnabled, listDocumentTags } from '@homeup/core';
 import { setPendingShareIcs } from '@/lib/share-ingest';

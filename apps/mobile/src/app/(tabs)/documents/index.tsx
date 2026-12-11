@@ -19,8 +19,8 @@ import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { use$ } from '@legendapp/state/react';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
+import { FileSystem } from '@/lib/device/files';
+import { Sharing } from '@/lib/device/sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from 'lucide-react-native';
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';

@@ -6,7 +6,7 @@
 // goes to Home and ignores the link.
 import * as React from 'react';
 import { Redirect } from 'expo-router';
-import * as Application from 'expo-application';
+import { Application } from '@/lib/platform/application';
 import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {

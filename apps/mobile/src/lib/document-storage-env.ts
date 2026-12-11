@@ -6,7 +6,7 @@
 // memory when the file falls back to Supabase Storage.
 // Registered as a side effect from lib/legend/environment.ts.
 
-import * as FileSystem from 'expo-file-system/legacy';
+import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { configureDocumentStorage, type DocumentStorageEnvironment } from '@homeup/core';
 import { api } from './api-client';

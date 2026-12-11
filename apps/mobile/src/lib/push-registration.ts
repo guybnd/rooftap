@@ -5,9 +5,9 @@
 // origin). The registered token is kept in SecureStore so the switch survives
 // restarts and turning off can DELETE the exact token.
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
-import * as SecureStore from 'expo-secure-store';
-import Constants from 'expo-constants';
+import { Notifications } from '@/lib/platform/notifications';
+import { SecureStore } from '@/lib/device/secure-store';
+import { Constants } from '@/lib/platform/constants';
 import type { PushEnableResult, PushState } from '@homeup/core';
 import { api } from '@/lib/api-client';
 

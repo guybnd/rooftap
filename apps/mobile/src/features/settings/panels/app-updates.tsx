@@ -4,8 +4,8 @@
 // of only ever picking up updates silently on cold launch.
 import * as React from 'react';
 import { Linking, View } from 'react-native';
-import * as Updates from 'expo-updates';
-import * as Application from 'expo-application';
+import { Updates } from '@/lib/platform/updates';
+import { Application } from '@/lib/platform/application';
 import { useRouter } from 'expo-router';
 import { Download, Info, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react-native';
 import { Text, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Button } from '@homeup/ui';

@@ -12,7 +12,7 @@
 // the toast host (mounted after it) still shows a failed save.
 import * as React from 'react';
 import { BackHandler, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
+import { WebBrowser } from '@/lib/platform/web-browser';
 import { router, type Href } from 'expo-router';
 import { Check, ChevronLeft, LocateFixed, Lock, Share2 } from 'lucide-react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -46,7 +46,7 @@ import {
 } from '@homeup/core';
 import { RooftapHero } from '@/components/brand/rooftap-mark';
 import { useDataCache } from '@/lib/data-cache';
-import { devicePosition } from '@/lib/device-position';
+import { devicePosition } from '@/lib/device/position';
 import { api } from '@/lib/api-client';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';

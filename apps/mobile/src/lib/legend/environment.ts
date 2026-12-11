@@ -14,7 +14,7 @@ import { observablePersistSqlite } from '@legendapp/state/persist-plugins/expo-s
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState, type AppStateStatus } from 'react-native';
-import * as Crypto from 'expo-crypto';
+import { Crypto } from '@/lib/device/crypto';
 import { configureStoreEnvironment, type StoreEnvironment } from '@homeup/core';
 import { getCurrentSupabaseClient } from '../supabase-client';
 

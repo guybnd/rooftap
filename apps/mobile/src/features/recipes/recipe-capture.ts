@@ -14,8 +14,8 @@
 // write them to the legend-state store itself — `useStoreHelpers` is a React
 // hook, so the caller (the recipes index screen) does that write, then opens
 // the review sheet.
-import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { ImagePicker } from '@/lib/device/image-picker';
+import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GroceryItem, Recipe, RecipeIngredient } from '@homeup/core';

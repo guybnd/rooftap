@@ -3,8 +3,8 @@
 // POST /api/parse-event (AI) through the phone's API client
 // (lib/api-client.ts); a calendar file (.ics) is read on
 // the device with core's parseIcs.
-import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { DocumentPicker } from '@/lib/device/document-picker';
+import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { normalizeParsedEvent, parseIcs, parsedEventFromIcs, type DocumentUploadInput, type ParsedEventDetails } from '@homeup/core';
 import { AI_TIMEOUT_MS, api, isNoServerError } from '@/lib/api-client';

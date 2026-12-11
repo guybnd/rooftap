@@ -9,8 +9,8 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import * as Notifications from 'expo-notifications';
-import * as SecureStore from 'expo-secure-store';
+import { Notifications } from '@/lib/platform/notifications';
+import { SecureStore } from '@/lib/device/secure-store';
 import { AlarmClock, Bell, BellOff, BellRing } from 'lucide-react-native';
 import { ListItem, ListItemContent, SegmentedControl, Text } from '@homeup/ui';
 import {

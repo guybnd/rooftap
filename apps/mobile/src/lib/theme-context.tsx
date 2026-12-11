@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import * as SystemUI from 'expo-system-ui';
+import { SystemUI } from '@/lib/platform/system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, type Theme } from 'expo-router';
 import { ThemeProvider, useThemeMaterial } from '@homeup/ui';
 import {

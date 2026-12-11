@@ -18,7 +18,7 @@ const config: ExpoConfig = {
   version: '1.5.0',
   // iOS only. On Android, plugins/large-screens removes the manifest lock
   // (Android 16 ignores it on tablets and foldables, and Play flags it), and
-  // phones stay portrait through a run-time lock (src/lib/phone-portrait-lock.ts).
+  // phones stay portrait through a run-time lock (src/lib/device/portrait-lock.ts).
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'mobile',

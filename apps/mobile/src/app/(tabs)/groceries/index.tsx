@@ -42,7 +42,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
-import * as FileSystem from 'expo-file-system/legacy';
+import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Plus, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
 import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';

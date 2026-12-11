@@ -16,7 +16,7 @@ import { reportError } from '@homeup/core';
 import * as React from 'react';
 import { ScrollView, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Updates from 'expo-updates';
+import { Updates } from '@/lib/platform/updates';
 import { ChevronDown, ChevronUp, Download, RotateCcw } from 'lucide-react-native';
 import {
   DEFAULT_THEME_PREFERENCE,

@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import * as Application from 'expo-application';
+import { Application } from '@/lib/platform/application';
 import { ScreenBackground, Text } from '@homeup/ui';
 import {
   OFFICIAL_SERVER_URL,

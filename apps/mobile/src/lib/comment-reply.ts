@@ -9,7 +9,7 @@
 // for one tap, so each notification is answered once (a kept mark per id).
 // All JS: expo-notifications already draws text-input actions, so this needs
 // no new native code. A phone without the category simply shows no button.
-import * as Notifications from 'expo-notifications';
+import { Notifications } from '@/lib/platform/notifications';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { authGateway, COMMENT_REPLY_ACTION, COMMENT_REPLY_CATEGORY, commentReplyFromData, postEntityComment, replyText } from '@homeup/core';
 import { getStoredServer } from './server-config';

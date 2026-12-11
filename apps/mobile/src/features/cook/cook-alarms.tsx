@@ -15,7 +15,7 @@
 // Alarm-grade ringing and a live countdown come with the R8 APK.
 import * as React from 'react';
 import { AppState, Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import { Notifications } from '@/lib/platform/notifications';
 import { cookDeviceId, liveDeviceTimers, timerDoneText, timerLiveText, timersToRing, useCooks } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 

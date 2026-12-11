@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
-import * as WebBrowser from 'expo-web-browser';
+import { WebBrowser } from '@/lib/platform/web-browser';
 import { ExternalLink, FileText } from 'lucide-react-native';
 import { Text, BottomSheet, Button } from '@homeup/ui';
 import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS } from '@homeup/core';

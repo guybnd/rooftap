@@ -24,9 +24,9 @@
 // not a separate sheet, per that ticket's plan.
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { ImagePicker } from '@/lib/device/image-picker';
+import { DocumentPicker } from '@/lib/device/document-picker';
+import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { useRouter } from 'expo-router';
 import { Building2, Camera, File as FileIcon, Image as ImageIcon, Receipt, ShoppingCart, FileText } from 'lucide-react-native';

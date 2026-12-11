@@ -1,4 +1,4 @@
-import Constants from 'expo-constants';
+import { Constants } from '@/lib/platform/constants';
 
 /**
  * The short main-branch commit this bundle was built from, or null on local

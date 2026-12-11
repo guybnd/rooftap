@@ -5,7 +5,7 @@
 // auth state — <ShareIntentHandler/> is mounted in the root layout (so it
 // runs on every route) and drains the pending intent once expo-share-intent
 // finishes parsing it, then pushes to the real destination screen.
-import { getShareExtensionKey } from 'expo-share-intent';
+import { getShareExtensionKey } from '@/lib/platform/share-intent';
 
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   if (path.includes(`dataUrl=${getShareExtensionKey()}`)) {

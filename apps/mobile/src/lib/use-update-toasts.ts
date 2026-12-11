@@ -29,7 +29,7 @@
 // Mobile only: web is served fresh per deploy and has no pending-bundle state.
 import * as React from 'react';
 import { AppState, Linking } from 'react-native';
-import * as Updates from 'expo-updates';
+import { Updates } from '@/lib/platform/updates';
 import { useRouter } from 'expo-router';
 import { toast } from '@homeup/ui';
 import {

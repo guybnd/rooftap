@@ -3,9 +3,9 @@
 // or PDF goes to POST /api/parse-bins (AI); Home Assistant's Waste Collection
 // Schedule is read through POST /api/bins/home-assistant. Both answer raw
 // data, normalized here against the device's today.
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { DocumentPicker } from '@/lib/device/document-picker';
+import { ImagePicker } from '@/lib/device/image-picker';
+import { FileSystem } from '@/lib/device/files';
 import { createBinsSetupApi, todayISO, type BinSetupResult, type BinsPost } from '@homeup/core';
 import { AI_TIMEOUT_MS, api as server, isNoServerError } from '@/lib/api-client';
 

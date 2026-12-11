@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Platform } from 'react-native';
 import { usePathname } from 'expo-router';
-import * as Updates from 'expo-updates';
+import { Updates } from '@/lib/platform/updates';
 import { sendKeptCrashes, type CrashContext, type CrashReceipt, type CrashSender } from '@homeup/core';
 import { api, serverSession } from '@/lib/api-client';
 import { buildCommit } from '@/lib/build-info';

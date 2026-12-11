@@ -32,7 +32,7 @@ import {
   type RewardPerk,
   type RewardScheme,
 } from '@homeup/core';
-import { useKeepAwakeWhile } from '@/lib/keep-awake';
+import { useKeepAwakeWhile } from '@/lib/device/keep-awake-while';
 import { MiniFace } from './card-face';
 
 export function CardSheet({

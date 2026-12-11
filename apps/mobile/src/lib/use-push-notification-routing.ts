@@ -6,7 +6,7 @@
 // foreground notification is still presented even before any screen mounts
 // this hook.
 import * as React from 'react';
-import * as Notifications from 'expo-notifications';
+import { Notifications } from '@/lib/platform/notifications';
 import { COMMENT_REPLY_ACTION, assistantConversationFromUrl, openAssistantPopup, snoozeMinutesFromAction } from '@homeup/core';
 import { handleSnoozeResponse } from './notification-snooze';
 import { handleCommentReply } from './comment-reply';

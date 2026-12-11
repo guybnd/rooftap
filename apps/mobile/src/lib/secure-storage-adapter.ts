@@ -2,7 +2,7 @@
 // Wrapped by @homeup/core's `createChunkedStorage` because a Supabase
 // session (access + refresh token + user metadata JSON) regularly exceeds
 // SecureStore's ~2KB per-value limit.
-import * as SecureStore from 'expo-secure-store';
+import { SecureStore } from '@/lib/device/secure-store';
 import { createChunkedStorage, type StorageAdapter } from '@homeup/core';
 
 const rawSecureStoreAdapter: StorageAdapter = {

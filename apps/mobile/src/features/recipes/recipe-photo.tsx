@@ -7,8 +7,8 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { ImagePicker } from '@/lib/device/image-picker';
+import { FileSystem } from '@/lib/device/files';
 import { Camera } from 'lucide-react-native';
 import { Text, haptics, toast, useRowMenuSheet } from '@homeup/ui';
 import { removeRecipePhoto, useRecipePhotoUrl, type Recipe } from '@homeup/core';

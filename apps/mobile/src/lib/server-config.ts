@@ -2,7 +2,7 @@
 // lives in @homeup/core (`normalizeServerOrigin`, `isPublicConfig`) where it
 // can be unit-tested with vitest; this file is the platform (SecureStore +
 // fetch) glue around it.
-import * as SecureStore from 'expo-secure-store';
+import { SecureStore } from '@/lib/device/secure-store';
 import { OFFICIAL_SERVER_ORIGIN, isPublicConfig, normalizeServerOrigin, officialServerMove, type PublicConfig } from '@homeup/core';
 
 export type { PublicConfig };

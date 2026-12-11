@@ -57,7 +57,7 @@ import { assistantApi } from './assistant-api';
 import { archiveToast } from '@/lib/archive-toast';
 import { ConversationRow } from './conversation-row';
 import { ThreadFooter, ThreadMessages } from './thread-body';
-import { devicePosition } from '@/lib/device-position';
+import { devicePosition } from '@/lib/device/position';
 import { HelperMark, RooftapTile } from '@/components/brand/rooftap-mark';
 import { SpectrumOutline } from '@/components/brand/spectrum-outline';
 import { perfMark, perfWatchJs } from '@/lib/perf-log';

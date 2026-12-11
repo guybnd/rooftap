@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', () => ({ Platform: { OS: 'android' }, Dimensions: { get: vi.fn(), addEventListener: vi.fn() } }));
 vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
 
-import { orientationLockFor } from './phone-portrait-lock';
+import { orientationLockFor } from './portrait-lock';
 
 describe('orientationLockFor', () => {
   it('locks phones to portrait either way up', () => {

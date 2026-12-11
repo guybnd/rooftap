@@ -13,7 +13,7 @@ import * as React from 'react';
 import { PanResponder, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useKeepAwake } from 'expo-keep-awake';
+import { useKeepAwake } from '@/lib/device/keep-awake';
 import { use$ } from '@legendapp/state/react';
 import { ArrowLeft, ChefHat, ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react-native';
 import { Button, ScreenBackground, Text, cn, haptics, toast } from '@homeup/ui';

@@ -1,7 +1,7 @@
 // Pick a photo, screenshot or PDF to keep in Documents. Null when cancelled.
 // Used by the Files row and an event's tickets.
-import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system/legacy';
+import { DocumentPicker } from '@/lib/device/document-picker';
+import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import type { DocumentUploadInput } from '@homeup/core';
 

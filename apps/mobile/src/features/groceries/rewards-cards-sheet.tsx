@@ -34,7 +34,7 @@ import {
   dialog,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
-import { useKeepAwakeWhile } from '@/lib/keep-awake';
+import { useKeepAwakeWhile } from '@/lib/device/keep-awake-while';
 
 type SheetView = { kind: 'list' } | { kind: 'show'; id: string } | { kind: 'edit'; id: string | null };
 

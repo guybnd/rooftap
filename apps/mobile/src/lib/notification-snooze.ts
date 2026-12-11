@@ -8,8 +8,8 @@
 // running (use-push-notification-routing.ts), and the background task below
 // when it isn't. Both can fire for one tap; the snoozed copy has a fixed id per
 // original notification, so the second schedule replaces the first.
-import * as Notifications from 'expo-notifications';
-import * as TaskManager from 'expo-task-manager';
+import { Notifications } from '@/lib/platform/notifications';
+import { TaskManager } from '@/lib/platform/background-tasks';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { handleCommentReply, registerCommentReplyCategory } from './comment-reply';
 import {

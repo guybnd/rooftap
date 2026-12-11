@@ -19,19 +19,7 @@ import {
   type VoiceInput,
 } from '@homeup/core';
 import { Text, useStillMotion } from '@homeup/ui';
-
-type SpeechModule = typeof import('expo-speech-recognition');
-
-// Loaded lazily so a build without the native module never crashes on import.
-function loadSpeech(): SpeechModule | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require('expo-speech-recognition') as SpeechModule;
-    return mod.ExpoSpeechRecognitionModule?.isRecognitionAvailable?.() ? mod : null;
-  } catch {
-    return null;
-  }
-}
+import { loadSpeech } from '@/lib/device/speech';
 
 let engine: VoiceEngine | null = null;
 

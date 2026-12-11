@@ -4,7 +4,7 @@
 // foldables, and Google Play flags an app that sets them. `orientation` in
 // app.config.ts stays 'portrait' for iOS, so this removes what Expo writes
 // for it on Android. Phones stay upright through a run-time lock instead
-// (src/lib/phone-portrait-lock.ts).
+// (src/lib/device/portrait-lock.ts).
 const { withAndroidManifest } = require('expo/config-plugins');
 
 const LIMITS = ['android:screenOrientation', 'android:resizeableActivity'];

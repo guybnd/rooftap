@@ -61,7 +61,7 @@ import { CookAlarms } from '@/features/cook/cook-alarms';
 import { CookHeadsHost } from '@/features/cook/cook-heads-host';
 import { useUpdateToasts } from '@/lib/use-update-toasts';
 import { useWidgetSync } from '@/widgets/use-widget-sync';
-import { usePhonePortraitLock } from '@/lib/phone-portrait-lock';
+import { usePhonePortraitLock } from '@/lib/device/portrait-lock';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -134,7 +134,7 @@ function RootEffects() {
 }
 
 export default function RootLayout() {
-  // Phones stay upright; tablets and open foldables turn (phone-portrait-lock.ts).
+  // Phones stay upright; tablets and open foldables turn (lib/device/portrait-lock.ts).
   usePhonePortraitLock();
   // HOUP-170: Hearth's native type foundation — Bricolage Grotesque (heading),
   // Geist (sans), Geist Mono (mono),
