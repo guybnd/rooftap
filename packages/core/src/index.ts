@@ -214,6 +214,7 @@ export * from './sort';
 // (server-only), which breaks every native bundle when exported from here.
 export * from './auth/identifier';
 export * from './auth/gateway';
+export * from './api-client';
 export * from './data/group-data';
 export * from './data/group-admin';
 export * from './data/setup-stores';

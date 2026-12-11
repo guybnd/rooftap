@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -175,7 +176,7 @@ function ConnectedApps() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/oauth/connections");
+      const res = await api.fetch("/api/oauth/connections");
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       setConnections((await res.json()).connections);
     } catch (err) {
@@ -191,7 +192,7 @@ function ConnectedApps() {
   const disconnect = useCallback(
     async (id: string) => {
       setError(null);
-      const res = await fetch(`/api/oauth/connections?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const res = await api.fetch(`/api/oauth/connections?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) setError("Could not disconnect that app.");
       await load();
     },

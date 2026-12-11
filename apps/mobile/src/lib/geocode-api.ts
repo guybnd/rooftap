@@ -1,37 +1,19 @@
 // HOUP-149: native calls to GET /api/geocode (apps/web/src/app/api/geocode/
 // route.ts — the Mapbox token stays server-side there) and to the existing
-// token-free GET /api/nearby-pois. Same authedFetch pattern as
-// apps/mobile/src/features/homesearch/parse-listing-api.ts: an
-// absolute-origin fetch with the current Supabase session's access token
-// attached as `Authorization: Bearer`. The nearest-POI haversine reduction
+// token-free GET /api/nearby-pois, through the phone's API client
+// (lib/api-client.ts), which signs them with the session's token. The nearest-POI haversine reduction
 // mirrors apps/web/src/lib/nearest-pois-client.ts (that file lives in
 // apps/web, so the pure calc is duplicated here rather than imported).
-import { authGateway } from "@homeup/core";
 import { haversineMeters, type NearbyPOI } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
-
-async function authedFetch(path: string): Promise<Response | null> {
-  const server = await getStoredServer();
-  if (!server) return null;
-
-  const supabase = getCurrentSupabaseClient();
-  const {
-    data: { session },
-  } = await authGateway.getSession(supabase);
-
-  return fetch(`${server.origin}${path}`, {
-    headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
-  });
-}
+import { api } from '@/lib/api-client';
 
 /** Best-effort geocode via the server proxy. Returns null on any failure — callers already have the row saved locally. */
 export async function geocodeAddress(address: string, suburb?: string | null): Promise<{ lat: number; lng: number } | null> {
   try {
     const params = new URLSearchParams({ address });
     if (suburb) params.set('suburb', suburb);
-    const res = await authedFetch(`/api/geocode?${params}`);
-    if (!res || !res.ok) return null;
+    const res = await api.fetch(`/api/geocode?${params}`);
+    if (!res.ok) return null;
     return res.json();
   } catch {
     return null;
@@ -54,8 +36,8 @@ export async function fetchNearestPoiDistances(
       north: (lat + pad).toFixed(5),
       east: (lng + pad).toFixed(5),
     });
-    const res = await authedFetch(`/api/nearby-pois?${params}`);
-    if (!res || !res.ok) return fallback;
+    const res = await api.fetch(`/api/nearby-pois?${params}`);
+    if (!res.ok) return fallback;
 
     const json = await res.json();
     const pois: NearbyPOI[] = json.pois ?? [];

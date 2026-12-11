@@ -6,6 +6,7 @@
 // on (scripts/updater/, core server-updater.ts) the panel has an Update
 // button and follows the run; without them it shows the manual steps. The
 // phone twin is apps/mobile's ServerUpdatePanel and useUpdateToasts.
+import { api } from "@/lib/api-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -35,13 +36,13 @@ const ABOUT_HREF = "/settings/whats-new";
 const TOAST_MS = 15000;
 
 async function fetchServerUpdate(): Promise<unknown> {
-  const res = await fetch("/api/server-update", { cache: "no-store" });
+  const res = await api.fetch("/api/server-update", { cache: "no-store" });
   if (!res.ok) throw new Error(`Server responded ${res.status}`);
   return res.json();
 }
 
 async function startServerUpdate(version: string): Promise<void> {
-  const res = await fetch("/api/server-update/install", {
+  const res = await api.fetch("/api/server-update/install", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ version }),

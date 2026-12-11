@@ -3,14 +3,12 @@
 // go only to the server this phone signs in to (POST /api/feedback/crash),
 // never anywhere else; that server decides whether they go on to the
 // Rooftap team.
-import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Platform } from 'react-native';
 import { usePathname } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { sendKeptCrashes, type CrashContext, type CrashReceipt, type CrashSender } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { api, serverSession } from '@/lib/api-client';
 import { buildCommit } from '@/lib/build-info';
 
 // The error screen sits above the router's providers, so it can't ask for
@@ -44,17 +42,15 @@ export function crashContext(): CrashContext {
  * one (signed out, an older server, over its limit).
  */
 export const sendCrash: CrashSender = async (report) => {
-  const server = await getStoredServer().catch(() => null);
-  if (!server) return null;
-  const {
-    data: { session },
-  } = await authGateway.getSession(getCurrentSupabaseClient());
-  if (!session?.access_token) return null;
-  const res = await fetch(`${server.origin}/api/feedback/crash`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(report),
-  });
+  let token: string | null;
+  try {
+    ({ token } = await serverSession());
+  } catch {
+    // No server yet, or the stored server or session can't be read: keep the report for later.
+    return null;
+  }
+  if (!token) return null;
+  const res = await api.fetch('/api/feedback/crash', { method: 'POST', body: JSON.stringify(report) });
   if (!res.ok) return null;
   return (await res.json()) as CrashReceipt;
 };

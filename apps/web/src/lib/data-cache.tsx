@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
@@ -56,7 +57,7 @@ if (typeof window !== "undefined") {
 // a failure leaves the last known list in place.
 async function refreshAvailableModules(): Promise<void> {
   try {
-    const res = await fetch("/api/public-config");
+    const res = await api.fetch("/api/public-config");
     if (!res.ok) return;
     const json: unknown = await res.json();
     if (!isPublicConfig(json)) return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, CheckCircle, AlertCircle, Calendar } from "lucide-react";
@@ -152,11 +153,11 @@ function ShareTargetContent() {
         images = [dataUrl];
       }
 
-      const res = await fetch("/api/parse-listing", {
+      const res = await api.fetch("/api/parse-listing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ images }),
-      });
+      }, { timeoutMs: 70_000 });
 
       if (!res.ok) {
         const text = await res.text();

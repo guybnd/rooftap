@@ -13,6 +13,7 @@
 // card, TodayHero is the feed, the tiles below are Spaces, and finishing the
 // day's last item shows the All clear moment once a day.
 
+import { api } from "@/lib/api-client";
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDataCache } from '@/lib/data-cache';
@@ -169,7 +170,7 @@ function HomeHub() {
     if (cached) setCalendarEvents(cached);
     (async () => {
       try {
-        const statusRes = await fetch('/api/calendar/status');
+        const statusRes = await api.fetch('/api/calendar/status');
         if (!statusRes.ok) return;
         const status = await statusRes.json();
         if (!cancelled) setCalendarConnected(!!status.connected);
@@ -186,7 +187,7 @@ function HomeHub() {
         toDate.setHours(23, 59, 59, 999);
         const from = fromDate.toISOString();
         const to = toDate.toISOString();
-        const eventsRes = await fetch(`/api/calendar/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+        const eventsRes = await api.fetch(`/api/calendar/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
         if (!eventsRes.ok) return;
         const data = await eventsRes.json();
         if (!cancelled) {

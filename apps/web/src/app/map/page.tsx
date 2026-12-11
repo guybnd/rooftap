@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDataCache } from "@/lib/data-cache";
@@ -79,7 +80,7 @@ function MapPage() {
     setBackfilling(true);
     setBackfillResult(null);
     try {
-      const res = await fetch("/api/geocode-backfill", { method: "POST" });
+      const res = await api.fetch("/api/geocode-backfill", { method: "POST" }, { timeoutMs: null });
       const data = await res.json();
       setBackfillResult({ updated: data.updated, failed: data.failed });
       if (data.updated > 0) await refresh();

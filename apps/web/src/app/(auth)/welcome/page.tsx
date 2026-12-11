@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { FIELD_IN_GROUP, FieldGroup, FirstRunHeader } from "@/components/first-run";
 import { createClient } from "@/lib/supabase/client";
@@ -21,7 +22,7 @@ export default function WelcomePage() {
   const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
-    fetch("/api/setup/status")
+    api.fetch("/api/setup/status")
       .then((res) => res.json())
       .then((data) => {
         if (!data.needsFirstUser) {
@@ -39,7 +40,7 @@ export default function WelcomePage() {
     setAuthLoading(true);
     try {
       const email = normalizeIdentifier(identifier);
-      const res = await fetch("/api/setup/first-user", {
+      const res = await api.fetch("/api/setup/first-user", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier, password, displayName }),

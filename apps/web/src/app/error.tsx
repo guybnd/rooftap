@@ -10,6 +10,7 @@
 // button there sends it by hand. The web app is served by the server it
 // reports to, so a report that can't be sent isn't kept for later.
 
+import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, RotateCcw, RotateCw, type LucideIcon } from "lucide-react";
 import {
@@ -60,7 +61,7 @@ function crashContext(): CrashContext {
 }
 
 const sendCrash: CrashSender = async (report) => {
-  const res = await fetch("/api/feedback/crash", {
+  const res = await api.fetch("/api/feedback/crash", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(report),

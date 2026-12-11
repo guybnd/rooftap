@@ -3,35 +3,23 @@
 // or PDF goes to POST /api/parse-bins (AI); Home Assistant's Waste Collection
 // Schedule is read through POST /api/bins/home-assistant. Both answer raw
 // data, normalized here against the device's today.
-import { authGateway } from "@homeup/core";
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { createBinsSetupApi, todayISO, type BinSetupResult, type BinsPost } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { AI_TIMEOUT_MS, api as server, isNoServerError } from '@/lib/api-client';
 
 export type { BinSetupResult, HomeAssistantBinCalendar, HomeAssistantBinsResult } from '@homeup/core';
 
 const post: BinsPost = async (path, body) => {
   try {
-    const server = await getStoredServer();
-    if (!server) return { ok: false, error: 'No server configured.' };
-    const {
-      data: { session },
-    } = await authGateway.getSession(getCurrentSupabaseClient());
-    const res = await fetch(`${server.origin}${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-      body: JSON.stringify(body),
-    });
+    // Reading a council calendar calls an AI model, so it gets the AI routes' longer wait.
+    const res = await server.fetch(path, { method: 'POST', body: JSON.stringify(body) }, { timeoutMs: AI_TIMEOUT_MS });
     const data = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, error: data?.error ?? "Couldn't read that. Try again." };
     return { ok: true, data: data ?? {} };
-  } catch {
+  } catch (err) {
+    if (isNoServerError(err)) return { ok: false, error: 'No server configured.' };
     return { ok: false, error: "Couldn't reach the server. Try again." };
   }
 };

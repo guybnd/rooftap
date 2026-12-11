@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useState, useEffect, useCallback } from "react";
 import { SettingsLabel, SettingsPanel } from "@/components/settings-panel";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -38,7 +39,7 @@ export function PatSettings() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/pat");
+      const res = await api.fetch("/api/pat");
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       const data = await res.json();
       setState(data.active ? { state: "active", pat: data.pat } : { state: "none" });
@@ -56,7 +57,7 @@ export function PatSettings() {
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/pat", {
+      const res = await api.fetch("/api/pat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ expiry }),
@@ -76,7 +77,7 @@ export function PatSettings() {
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/pat", {
+      const res = await api.fetch("/api/pat", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ expiry }),
@@ -103,7 +104,7 @@ export function PatSettings() {
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/pat", { method: "DELETE" });
+      const res = await api.fetch("/api/pat", { method: "DELETE" });
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       setState({ state: "none" });
     } catch (err) {

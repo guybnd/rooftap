@@ -5,6 +5,7 @@
 // it went. Native twin: apps/mobile/src/features/shopper/shopper-api.ts.
 import type { ScoutBrief, ScoutMessage, ScoutThread, ShopperPick, ShopperSearch, ShopperWant, SourceDeal } from "@homeup/core";
 import { overrideScoutRun } from "@homeup/core";
+import { api } from "@/lib/api-client";
 
 export interface ShopperLookupResult {
   offers: number;
@@ -30,7 +31,7 @@ export class ShopperApiError extends Error {
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
+  const res = await api.fetch(path, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } }, { timeoutMs: 70_000 });
   const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
   if (!res.ok) throw new ShopperApiError(body.error ?? `Request failed (${res.status})`, body.code ?? null, res.status);
   return body as T;

@@ -1,13 +1,11 @@
 // HOUP-434: native calls to /api/shopper. Prices land in the synced offer and
 // snapshot stores; these calls only start the work and report how it went.
-// Same authedFetch pattern as features/recipes/parse-recipe-api.ts: an
-// absolute-origin fetch with the Supabase session as `Authorization: Bearer`.
+// Calls go through the phone's API client (lib/api-client.ts), which signs
+// them with the session's token.
 // Web twin: apps/web/src/lib/shopper-api.ts.
-import { authGateway } from "@homeup/core";
 import type { ScoutBrief, ScoutMessage, ScoutThread, ShopperPick, ShopperSearch, ShopperWant, SourceDeal } from '@homeup/core';
 import { overrideScoutRun } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
 
 export interface ShopperLookupResult {
   offers: number;
@@ -37,19 +35,8 @@ export class ShopperApiError extends Error {
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-  const {
-    data: { session },
-  } = await authGateway.getSession(getCurrentSupabaseClient());
-  const res = await fetch(`${server.origin}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      ...init?.headers,
-    },
-  });
+  // Lookups and scout runs call an AI model, so they get the AI routes' longer wait.
+  const res = await api.fetch(path, init, { timeoutMs: AI_TIMEOUT_MS });
   const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
   if (!res.ok) throw new ShopperApiError(body.error ?? `Request failed (${res.status})`, body.code ?? null, res.status);
   return body as T;

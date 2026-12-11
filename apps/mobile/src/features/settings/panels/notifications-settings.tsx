@@ -1,9 +1,9 @@
 // HOUP-154: real native push registration, replacing HOUP-84's honest
 // "not wired" card now that expo-notifications is installed. getPermissionsAsync
 // resolves current OS state; enabling requests permission (if needed), pulls an
-// Expo push token, and POSTs it to /api/push/device-token via the same
-// authedFetch pattern apps/mobile/src/features/calendar/calendar-api.ts uses
-// (Bearer token — native has no cookie jar for the web origin). The registered
+// Expo push token, and POSTs it to /api/push/device-token through the
+// phone's API client (lib/api-client.ts), signed with the session's token,
+// since native has no cookie jar for the web origin. The registered
 // token is persisted in SecureStore so the toggle state survives app restarts
 // and disable can DELETE the exact token that was registered.
 import { authGateway } from "@homeup/core";
@@ -25,7 +25,8 @@ import {
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { useDataCache } from '@/lib/data-cache';
 import { readSnoozePick, saveSnoozePick } from '@/lib/notification-snooze';
-import { TOKEN_KEY, authedFetch, enablePush } from '@/lib/push-registration';
+import { TOKEN_KEY, enablePush } from '@/lib/push-registration';
+import { api } from '@/lib/api-client';
 import { ReplyNotificationRows } from './assistant-settings';
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
@@ -80,7 +81,7 @@ export function NotificationsSettings() {
     if (!isOnline || !registeredToken) return;
     setBusy(true);
     try {
-      await authedFetch('/api/push/device-token', {
+      await api.fetch('/api/push/device-token', {
         method: 'DELETE',
         body: JSON.stringify({ expoPushToken: registeredToken }),
       }).catch(() => {});

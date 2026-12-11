@@ -4,9 +4,10 @@
 // client so request shapes match native. Native twin:
 // apps/mobile/src/features/costs/up-bank-api.ts.
 import { createBankImportApi, createUpBankApi, type UpBankCall } from "@homeup/core";
+import { api } from "@/lib/api-client";
 
 const call: UpBankCall = async (path, init) => {
-  const res = await fetch(path, {
+  const res = await api.fetch(path, {
     method: init?.method ?? "GET",
     headers: init?.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,

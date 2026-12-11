@@ -1,27 +1,11 @@
-// HOUP-436: native calls to /api/ai-keys (Settings > AI keys). Same
-// authedFetch pattern as features/shopper/shopper-api.ts.
-import { authGateway } from "@homeup/core";
+// HOUP-436: native calls to /api/ai-keys (Settings > AI keys), through the
+// phone's API client (lib/api-client.ts).
 import type { AiKeyProvider, AiProvidersStatus, FeedbackInbox, HouseholdAiKeysStatus } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { api } from '@/lib/api-client';
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-  const {
-    data: { session },
-  } = await authGateway.getSession(getCurrentSupabaseClient());
-  const res = await fetch(`${server.origin}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      ...init?.headers,
-    },
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error((body as { error?: string }).error ?? `Request failed (${res.status})`), { status: res.status });
-  return body as T;
+/** The JSON answer, or an ApiError with the server's message and `.status`. */
+function call<T>(path: string, init?: RequestInit): Promise<T> {
+  return api.json<T>(path, init);
 }
 
 export function householdAiKeys(): Promise<HouseholdAiKeysStatus> {

@@ -1,37 +1,24 @@
 // Calendar: fill an event from a link or a ticket, the native side of
 // apps/web/src/lib/event-parse.ts. Links, photos and PDFs go to
-// POST /api/parse-event (AI) with the session's Bearer token, the same
-// authedFetch pattern as calendar-api.ts; a calendar file (.ics) is read on
+// POST /api/parse-event (AI) through the phone's API client
+// (lib/api-client.ts); a calendar file (.ics) is read on
 // the device with core's parseIcs.
-import { authGateway } from "@homeup/core";
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { normalizeParsedEvent, parseIcs, parsedEventFromIcs, type DocumentUploadInput, type ParsedEventDetails } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { AI_TIMEOUT_MS, api, isNoServerError } from '@/lib/api-client';
 
 export type EventParseResult = { ok: true; details: ParsedEventDetails } | { ok: false; error: string };
 
 async function post(body: Record<string, unknown>): Promise<EventParseResult> {
   try {
-    const server = await getStoredServer();
-    if (!server) return { ok: false, error: 'No server configured.' };
-    const {
-      data: { session },
-    } = await authGateway.getSession(getCurrentSupabaseClient());
-    const res = await fetch(`${server.origin}/api/parse-event`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-      body: JSON.stringify(body),
-    });
+    const res = await api.fetch('/api/parse-event', { method: 'POST', body: JSON.stringify(body) }, { timeoutMs: AI_TIMEOUT_MS });
     const data = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, error: data?.error ?? "Couldn't read that. Try again." };
     return { ok: true, details: normalizeParsedEvent(data) };
-  } catch {
+  } catch (err) {
+    if (isNoServerError(err)) return { ok: false, error: 'No server configured.' };
     return { ok: false, error: "Couldn't reach the server. Try again." };
   }
 }

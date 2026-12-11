@@ -25,6 +25,7 @@
 // recognizable recipe), nothing is created — no recipe row, no document
 // upload — matching the "no draft, no silent failure" fallback.
 
+import { api } from "@/lib/api-client";
 import imageCompression from 'browser-image-compression';
 import type { createClient } from '@/lib/supabase/client';
 import type { GroceryItem, Recipe, RecipeIngredient } from '@homeup/core';
@@ -101,11 +102,11 @@ export async function captureRecipeFromPhoto({
 
   const libraryNames = itemMatchLibrary(groceryItems, existingIngredients);
 
-  const res = await fetch('/api/parse-recipe', {
+  const res = await api.fetch('/api/parse-recipe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ images: [dataUrl], libraryNames }),
-  });
+  }, { timeoutMs: 70_000 });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new Error(body?.error || `Recipe scan failed (${res.status})`);

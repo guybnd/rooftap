@@ -37,6 +37,7 @@ import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, List
 import { AvatarBubble, type MemberProfiles } from '@/app/home/hub-shared';
 import { cn } from '@/lib/utils';
 import { MealNightSheet } from './meal-night-sheet';
+import { api } from "@/lib/api-client";
 
 export function MealWeek({
   groupId,
@@ -76,7 +77,7 @@ export function MealWeek({
   const runDraft = async () => {
     setDrafting(true);
     try {
-      const nights = await requestMealDraft((path, init) => fetch(path, init), weekStart);
+      const nights = await requestMealDraft((path, init) => api.fetch(path, init, { timeoutMs: 70_000 }), weekStart);
       if (nights.length === 0) toast('Every night this week is already planned.');
       else setDraft(nights);
     } catch (err) {

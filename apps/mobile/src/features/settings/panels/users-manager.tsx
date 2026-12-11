@@ -14,35 +14,18 @@
 // in apps/mobile yet, matching the caution appointment-modal.tsx already
 // noted for expo-file-system) in favor of a selectable Text the user can
 // long-press to copy natively.
-import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { UserPlus } from 'lucide-react-native';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { api } from '@/lib/api-client';
 import { SettingsPanel } from './settings-panel';
 
 type CreatedAccount = { email: string; password: string; displayName: string };
 
 async function callAdminUsersApi(method: 'POST', body: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-
-  const supabase = getCurrentSupabaseClient();
-  const {
-    data: { session },
-  } = await authGateway.getSession(supabase);
-
-  const res = await fetch(`${server.origin}/api/admin/users`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
+  const res = await api.fetch('/api/admin/users', { method, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `Server responded ${res.status}`);
   return data as Record<string, unknown>;

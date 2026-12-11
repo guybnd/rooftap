@@ -1,3 +1,4 @@
+import { api } from "@/lib/api-client";
 import { normalizeParsedEvent, parseIcs, parsedEventFromIcs, type ParsedEventDetails } from "@homeup/core";
 
 // Calendar: fill an event from a link or a ticket. Links, photos and PDFs go
@@ -16,11 +17,11 @@ function fileToDataUrl(file: File): Promise<string> {
 
 async function post(body: Record<string, unknown>): Promise<EventParseResult> {
   try {
-    const res = await fetch("/api/parse-event", {
+    const res = await api.fetch("/api/parse-event", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    });
+    }, { timeoutMs: 70_000 });
     const data = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, error: data?.error ?? "Couldn't read that. Try again." };
     return { ok: true, details: normalizeParsedEvent(data) };

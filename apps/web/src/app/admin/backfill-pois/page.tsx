@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useState } from "react";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 
@@ -17,7 +18,7 @@ export default function BackfillPoisPage() {
     setStatus("running");
     setLog(["Fetching apartments needing backfill..."]);
 
-    const res = await fetch("/api/poi-backfill");
+    const res = await api.fetch("/api/poi-backfill");
     const { apartments }: { apartments: AptRow[] } = await res.json();
     setLog((l) => [...l, `Found ${apartments.length} apartments`]);
 
@@ -40,11 +41,11 @@ export default function BackfillPoisPage() {
     }
 
     setLog((l) => [...l, "Saving to database..."]);
-    const saveRes = await fetch("/api/poi-backfill", {
+    const saveRes = await api.fetch("/api/poi-backfill", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ updates }),
-    });
+    }, { timeoutMs: null });
     const result = await saveRes.json();
     setLog((l) => [...l, `Done! Updated ${result.updated}/${result.total} apartments.`]);
     setStatus("done");

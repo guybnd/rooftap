@@ -5,6 +5,7 @@
 // run on it with no monthly limit and nothing charged to the server. Members
 // see which providers have a key (last four characters only); owners add and
 // remove them. Native twin: apps/mobile/src/features/settings/panels/household-ai-keys.tsx.
+import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
 
 async function call(method: "PUT" | "DELETE", provider: AiKeyProvider, key?: string) {
-  const res = await fetch(method === "DELETE" ? `/api/ai-keys?provider=${provider}` : "/api/ai-keys", {
+  const res = await api.fetch(method === "DELETE" ? `/api/ai-keys?provider=${provider}` : "/api/ai-keys", {
     method,
     headers: { "Content-Type": "application/json" },
     body: method === "PUT" ? JSON.stringify({ provider, key }) : undefined,
@@ -43,7 +44,7 @@ export function HouseholdAiKeys() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/ai-keys");
+      const res = await api.fetch("/api/ai-keys");
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       setStatus(await res.json());
     } catch {

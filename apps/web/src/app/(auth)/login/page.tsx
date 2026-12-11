@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { FIELD_IN_GROUP, FieldGroup, FirstRunHeader, LegalLine, OrRule } from "@/components/first-run";
 import { createClient } from "@/lib/supabase/client";
@@ -35,7 +36,7 @@ function LoginContent() {
   const legal = useLegalLinks();
 
   useEffect(() => {
-    fetch("/api/setup/status")
+    api.fetch("/api/setup/status")
       .then((res) => res.json())
       .then((data) => {
         if (data.needsFirstUser) router.replace("/welcome");
@@ -84,7 +85,7 @@ function LoginContent() {
     setDevError("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/bypass", {
+      const res = await api.fetch("/api/auth/bypass", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),

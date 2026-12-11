@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, Play, Square, CheckCircle2, XCircle, Loader2, ExternalLink } from "lucide-react";
@@ -68,11 +69,11 @@ export default function BulkUploadPage() {
       );
 
       try {
-        const res = await fetch("/api/parse-listing", {
+        const res = await api.fetch("/api/parse-listing", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: initial[i].url }),
-        });
+        }, { timeoutMs: 70_000 });
 
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));

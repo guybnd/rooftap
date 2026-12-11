@@ -4,6 +4,7 @@
 // per location, shared by the summary hero and the week board). Web reaches
 // /api/weather relative to its own origin.
 
+import { api } from "@/lib/api-client";
 import { Sun, Cloud, CloudSun, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, type LucideIcon } from 'lucide-react';
 import {
   conditionForWeatherCode,
@@ -16,7 +17,7 @@ import {
 export type { WeatherData };
 
 const fetchWeather: WeatherFetcher = async (lat, lng) => {
-  const res = await fetch(`/api/weather?lat=${lat}&lng=${lng}`);
+  const res = await api.fetch(`/api/weather?lat=${lat}&lng=${lng}`);
   if (!res.ok) throw new Error('weather fetch failed');
   return (await res.json()) as WeatherData;
 };

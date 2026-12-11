@@ -1,33 +1,10 @@
 // HOUP-78: native calls to POST /api/parse-listing (the AI listing-parse
 // backend at apps/web/src/app/api/parse-listing/route.ts — untouched here).
-// Same authedFetch pattern already established by
-// apps/mobile/src/features/calendar/calendar-api.ts: an absolute-origin
-// fetch (native has no cookie jar for the web origin) with the current
-// Supabase session's access token attached as `Authorization: Bearer`,
-// which the route's createServerSupabase() session lookup accepts as a
-// fallback to the cookie path.
-import { authGateway } from "@homeup/core";
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+// Signed through the phone's API client (lib/api-client.ts): native has no
+// cookie jar for the web origin, and the route's session lookup accepts the
+// Bearer token as a fallback to the cookie path.
+import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
 
-async function authedFetch(path: string, init?: RequestInit): Promise<Response> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-
-  const supabase = getCurrentSupabaseClient();
-  const {
-    data: { session },
-  } = await authGateway.getSession(supabase);
-
-  return fetch(`${server.origin}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      ...init?.headers,
-    },
-  });
-}
 
 // Mirrors apps/web/src/lib/ai/parser.ts's ParsedListing/ParsedAgent — that
 // file lives in apps/web (imports Node-only provider SDKs), so the shape is
@@ -59,10 +36,11 @@ export interface ParseListingInput {
 }
 
 export async function parseListing(input: ParseListingInput): Promise<ParsedListing> {
-  const res = await authedFetch('/api/parse-listing', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+  const res = await api.fetch(
+    '/api/parse-listing',
+    { method: 'POST', body: JSON.stringify(input) },
+    { timeoutMs: AI_TIMEOUT_MS },
+  );
 
   if (!res.ok) {
     const raw = await res.text();

@@ -26,7 +26,6 @@
 // intentionally excluded from the test list: its validator decodes with
 // Node's `Buffer`, which isn't polyfilled in this RN runtime, and the key it
 // validates (web push identification) has no native counterpart anyway.
-import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { KeyRound } from 'lucide-react-native';
@@ -34,8 +33,7 @@ import { Text, Button, FieldRow, FormSection, Input, cn } from '@homeup/ui';
 import { AI_CATALOG, KEY_VALIDATORS, testGoogleOAuthPair, type TestResult } from '@homeup/core';
 import { hasAiProvidersPanel } from '../ai-keys-api';
 import { useDataCache } from '@/lib/data-cache';
-import { getStoredServer } from '@/lib/server-config';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { signedInFetch } from '@/lib/api-client';
 import { SettingsPanel } from './settings-panel';
 
 interface KeyRow {
@@ -50,21 +48,7 @@ interface KeyStatus {
 }
 
 async function adminKeysRequest(method: 'GET' | 'PUT', body?: Record<string, unknown>): Promise<Response> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-  const supabase = getCurrentSupabaseClient();
-  const {
-    data: { session },
-  } = await authGateway.getSession(supabase);
-  if (!session) throw new Error('Not signed in.');
-  return fetch(`${server.origin}/api/admin/keys`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${session.access_token}`,
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+  return signedInFetch('/api/admin/keys', { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
 
 // Mirrors apps/web/src/lib/admin-keys.ts's RUNTIME_KEYS (that file lives in

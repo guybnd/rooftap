@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
 
 type TravelProfile = "walking" | "cycling" | "driving";
@@ -54,7 +55,7 @@ export function useMultiRoute(waypoints: Waypoint[]): UseMultiRouteResult {
     try {
       const results = await Promise.all(
         profiles.map(async (p) => {
-          const res = await fetch(`/api/directions?coordinates=${coords}&profile=${p}`);
+          const res = await api.fetch(`/api/directions?coordinates=${coords}&profile=${p}`);
           if (!res.ok) return null;
           return (await res.json()) as RouteData;
         })

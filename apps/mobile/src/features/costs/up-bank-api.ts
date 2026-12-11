@@ -1,41 +1,27 @@
 // Up Bank connector: native calls to /api/up-bank, through core's shared client
-// so request shapes match web. Same authed pattern as
-// features/shopper/shopper-api.ts: the server origin plus the Supabase
-// session as `Authorization: Bearer`.
+// so request shapes match web. Signed through the phone's API client
+// (lib/api-client.ts), like features/shopper/shopper-api.ts.
 // Web twin: apps/web/src/lib/up-bank-client.ts.
-import { authGateway } from "@homeup/core";
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { createBankImportApi, createUpBankApi, type UpBankCall } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { api, isNoServerError } from '@/lib/api-client';
 
 /** Reading Up can take a while on the first connect (90 days of transactions). */
 const WAIT_MS = 45_000;
 
 const call: UpBankCall = async (path, init) => {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-  const {
-    data: { session },
-  } = await authGateway.getSession(getCurrentSupabaseClient());
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), WAIT_MS);
   let res: Response;
   try {
-    res = await fetch(`${server.origin}${path}`, {
-      method: init?.method ?? 'GET',
-      headers: {
-        ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-      body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
-      signal: controller.signal,
-    });
-  } catch {
+    res = await api.fetch(
+      path,
+      { method: init?.method ?? 'GET', body: init?.body !== undefined ? JSON.stringify(init.body) : undefined },
+      { timeoutMs: WAIT_MS },
+    );
+  } catch (err) {
+    // No server set is its own message; anything else is the network or the wait.
+    if (isNoServerError(err)) throw err;
     throw new Error("Couldn't reach Rooftap. Check your connection and try again.");
-  } finally {
-    clearTimeout(timer);
   }
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);

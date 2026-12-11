@@ -4,36 +4,16 @@
 // (/api/push/device-token, Bearer token: native has no cookie jar for the web
 // origin). The registered token is kept in SecureStore so the switch survives
 // restarts and turning off can DELETE the exact token.
-import { authGateway } from "@homeup/core";
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import type { PushEnableResult, PushState } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { api } from '@/lib/api-client';
 
 // HOUP-174: the settings hub row reads the same key for its "On/Off" value.
 export const TOKEN_KEY = 'homeup.pushToken';
 
-export async function authedFetch(path: string, init?: RequestInit): Promise<Response> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-
-  const supabase = getCurrentSupabaseClient();
-  const {
-    data: { session },
-  } = await authGateway.getSession(supabase);
-
-  return fetch(`${server.origin}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      ...init?.headers,
-    },
-  });
-}
 
 export function getEasProjectId(): string | undefined {
   return Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
@@ -63,7 +43,7 @@ export async function enablePush(): Promise<PushEnableResult & { token?: string 
       return { ok: false, blocked: true, message: 'Notifications are blocked. Enable them in your device settings.' };
     }
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    const res = await authedFetch('/api/push/device-token', {
+    const res = await api.fetch('/api/push/device-token', {
       method: 'POST',
       body: JSON.stringify({ expoPushToken: token, platform: Platform.OS }),
     });

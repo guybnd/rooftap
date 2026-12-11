@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -212,11 +213,11 @@ function NewApartmentPage() {
         }
       }
 
-      const res = await fetch("/api/parse-listing", {
+      const res = await api.fetch("/api/parse-listing", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url || undefined, text: text || undefined, images }),
-      });
+      }, { timeoutMs: 70_000 });
 
       if (!res.ok) {
         const text = await res.text();

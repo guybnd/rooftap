@@ -43,7 +43,7 @@ import {
   type MealNight,
   type MealPick,
 } from '@homeup/core';
-import { authedFetch } from './parse-recipe-api';
+import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
 import { MealNightSheet } from './meal-night-sheet';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
@@ -85,7 +85,7 @@ export function MealWeek({
   const runDraft = async () => {
     setDrafting(true);
     try {
-      const nights = await requestMealDraft((path, init) => authedFetch(path, init), weekStart);
+      const nights = await requestMealDraft((path, init) => api.fetch(path, init, { timeoutMs: AI_TIMEOUT_MS }), weekStart);
       if (nights.length === 0) toast.message('Every night this week is already planned.');
       else setDraft(nights);
     } catch (err) {

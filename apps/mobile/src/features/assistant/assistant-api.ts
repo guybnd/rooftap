@@ -1,11 +1,9 @@
 // HOUP-443: native calls to /api/assistant, through core's shared client so
-// request shapes match web. Same authed pattern as features/shopper/shopper-api.ts:
-// the server origin plus the Supabase session as `Authorization: Bearer`.
+// request shapes match web. Signed through the phone's API client
+// (lib/api-client.ts); the streamed chat uses XHR with serverSession().
 // Web twin: apps/web/src/lib/assistant-client.ts.
-import { authGateway } from "@homeup/core";
 import { assistantError, createAssistantApi, setAssistantUnread } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { api, authHeaders, serverSession } from '@/lib/api-client';
 
 // Bounded waits, so a screen never sits on its skeleton: waking from a
 // notification, supabase-js first refreshes an expired token (retried for
@@ -29,13 +27,9 @@ function within<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
 
 const TOO_SLOW = "Rooftap didn't answer in time. Check your connection and try again.";
 
-async function signedIn() {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-  const {
-    data: { session },
-  } = await within(authGateway.getSession(getCurrentSupabaseClient()), SESSION_WAIT_MS, 'Still signing you in. Check your connection and try again.');
-  return { origin: server.origin, token: session?.access_token ?? null };
+/** The server and token, with the session lookup bounded (a token refresh can hang offline). */
+function signedIn() {
+  return within(serverSession(), SESSION_WAIT_MS, 'Still signing you in. Check your connection and try again.');
 }
 
 /**
@@ -59,7 +53,7 @@ async function streamChat(path: string, body: unknown, onChunk: (text: string) =
     xhr.open('POST', `${origin}${path}`);
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.setRequestHeader('Accept', 'text/event-stream');
-    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    for (const [name, value] of Object.entries(authHeaders(token))) xhr.setRequestHeader(name, value);
     xhr.timeout = SEND_WAIT_MS;
     // Set before send: React Native only reports text as it arrives when someone is listening.
     xhr.onprogress = take;
@@ -74,19 +68,17 @@ async function streamChat(path: string, body: unknown, onChunk: (text: string) =
 }
 
 export const assistantApi = createAssistantApi(async (path, init) => {
-  const { origin, token } = await signedIn();
+  // Bounds the session lookup first, so api.fetch finds the token ready.
+  await signedIn();
   const method = init?.method ?? 'GET';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), method === 'POST' && path === '/api/assistant/chat' ? SEND_WAIT_MS : READ_WAIT_MS);
   let res: Response;
   let body: unknown;
   try {
-    res = await fetch(`${origin}${path}`, {
+    // Its own signal, so the client adds no timer: this one also covers reading the body.
+    res = await api.fetch(path, {
       method,
-      headers: {
-        ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
       body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: controller.signal,
     });

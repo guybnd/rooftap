@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { appEnv } from "@/lib/env";
 // Web Push for this browser, shared by Settings > Notifications and the
 // one-time ask after sign-in (components/notification-ask.tsx). FLUX-128: the
@@ -108,7 +109,7 @@ export async function enableWebPush(): Promise<PushEnableResult> {
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
       });
     }
-    const res = await fetch("/api/push/subscribe", {
+    const res = await api.fetch("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subscription: sub.toJSON() }),

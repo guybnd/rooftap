@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { useState } from "react";
 import { UserXIcon } from "lucide-react";
@@ -30,7 +31,7 @@ export function useDeleteAccount() {
     if (!ok) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/account/delete", {
+      const res = await api.fetch("/api/account/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirm: "delete" }),

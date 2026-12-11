@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useState, useEffect, useCallback } from "react";
 import { ExternalLink, Home, ListTodo, X } from "lucide-react";
 import { formatRelativeDay } from '@homeup/core';
@@ -24,7 +25,7 @@ export function CalendarSuggestions({ apartments }: CalendarSuggestionsProps) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/calendar/suggestions");
+        const res = await api.fetch("/api/calendar/suggestions");
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled) setSuggestions(data.suggestions ?? []);
@@ -46,7 +47,7 @@ export function CalendarSuggestions({ apartments }: CalendarSuggestionsProps) {
     async (eventId: string, apartmentId: string) => {
       setBusyId(eventId);
       try {
-        const res = await fetch("/api/calendar/import", {
+        const res = await api.fetch("/api/calendar/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ eventId, target: "appointment", apartmentId }),
@@ -62,7 +63,7 @@ export function CalendarSuggestions({ apartments }: CalendarSuggestionsProps) {
   const importAsTask = useCallback(async (eventId: string) => {
     setBusyId(eventId);
     try {
-      const res = await fetch("/api/calendar/import", {
+      const res = await api.fetch("/api/calendar/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ eventId, target: "task" }),
@@ -76,7 +77,7 @@ export function CalendarSuggestions({ apartments }: CalendarSuggestionsProps) {
   const dismiss = useCallback(async (eventId: string) => {
     setBusyId(eventId);
     try {
-      const res = await fetch("/api/calendar/dismiss", {
+      const res = await api.fetch("/api/calendar/dismiss", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ eventId }),

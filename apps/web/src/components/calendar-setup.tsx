@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 
@@ -103,7 +104,7 @@ export function CalendarSetup() {
 
   const loadStatus = useCallback(async () => {
     try {
-      const res = await fetch("/api/calendar/status");
+      const res = await api.fetch("/api/calendar/status");
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       const data = await res.json();
       if (data.connected && data.settings) {
@@ -111,7 +112,7 @@ export function CalendarSetup() {
         setKeywordsInput((data.settings.keywords ?? []).join(", "));
         setPastDaysInput(String(data.settings.pull_window_past_days ?? 7));
         setFutureDaysInput(String(data.settings.pull_window_future_days ?? 30));
-        const calRes = await fetch("/api/calendar/calendars");
+        const calRes = await api.fetch("/api/calendar/calendars");
         if (calRes.ok) {
           const calData = await calRes.json();
           setCalendars(calData.calendars ?? []);
@@ -171,7 +172,7 @@ export function CalendarSetup() {
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/calendar/connection", { method: "DELETE" });
+      const res = await api.fetch("/api/calendar/connection", { method: "DELETE" });
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       setStatus({ state: "disconnected" });
       setCalendars([]);
@@ -192,7 +193,7 @@ export function CalendarSetup() {
       setStatus({ state: "connected", settings: nextSettings });
       setBusy(true);
       try {
-        const res = await fetch("/api/calendar/calendars", {
+        const res = await api.fetch("/api/calendar/calendars", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(patch),

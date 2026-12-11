@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useState, useCallback } from "react";
 import { useDataCache } from "@/lib/data-cache";
 import { SettingsPanel } from "@/components/settings-panel";
@@ -36,7 +37,7 @@ export function UsersManager() {
     }
     setBusy(true);
     try {
-      const res = await fetch("/api/admin/users", {
+      const res = await api.fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ groupId: group?.id, identifier, password, displayName }),

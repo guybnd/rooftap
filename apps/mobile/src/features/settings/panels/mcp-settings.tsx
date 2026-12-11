@@ -23,7 +23,7 @@ import {
   haptics,
 } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
-import { getStoredServer } from '@/lib/server-config';
+import { api, serverSession } from '@/lib/api-client';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { MCP_TOOLS, mcpToolsForModules, timeAgo, useModules, type McpToolMeta } from '@homeup/core';
 import {
@@ -206,20 +206,13 @@ interface Connection {
   sharedDevice?: boolean;
 }
 
-// Same session-bearer pattern as pat-settings.tsx's patRequest.
+// Signed through the phone's API client; the origin also shows as the MCP address.
 async function connectionsRequest(method: 'GET' | 'DELETE', id?: string): Promise<{ res: Response; origin: string }> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-  const {
-    data: { session },
-  } = await authGateway.getSession(getCurrentSupabaseClient());
-  if (!session) throw new Error('Not signed in.');
+  const { origin, token } = await serverSession();
+  if (!token) throw new Error('Not signed in.');
   const query = id ? `?id=${encodeURIComponent(id)}` : '';
-  const res = await fetch(`${server.origin}/api/oauth/connections${query}`, {
-    method,
-    headers: { Authorization: `Bearer ${session.access_token}` },
-  });
-  return { res, origin: server.origin };
+  const res = await api.fetch(`/api/oauth/connections${query}`, { method });
+  return { res, origin };
 }
 
 // Port of web's ConnectedApps (components/mcp-settings.tsx): apps connected

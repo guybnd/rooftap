@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -89,7 +90,7 @@ export default function JoinPage() {
     }
     setBusy(true);
     try {
-      const res = await fetch("/api/invite/account", {
+      const res = await api.fetch("/api/invite/account", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, identifier, password, displayName: name }),

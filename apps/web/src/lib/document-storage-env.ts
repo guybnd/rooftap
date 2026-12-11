@@ -6,10 +6,11 @@
 // Registered as a side effect from lib/legend/environment.ts.
 
 import { configureDocumentStorage, type DocumentStorageEnvironment } from '@homeup/core';
+import { api } from "@/lib/api-client";
 
 const webDocumentStorage: DocumentStorageEnvironment = {
   async postJson(path, body) {
-    const res = await fetch(path, {
+    const res = await api.fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

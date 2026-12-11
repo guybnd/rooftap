@@ -1,3 +1,4 @@
+import { api } from "@/lib/api-client";
 import { haversineMeters, type NearbyPOI } from '@homeup/core';
 
 
@@ -15,7 +16,7 @@ export async function fetchNearestPoiDistancesClient(
   });
 
   try {
-    const res = await fetch(`/api/nearby-pois?${params}`);
+    const res = await api.fetch(`/api/nearby-pois?${params}`);
     if (!res.ok) return { nearest_supermarket_m: null, nearest_transport_m: null };
 
     const json = await res.json();

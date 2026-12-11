@@ -1,6 +1,5 @@
 // Settings > Connected > Server, and About's Sign out (HOUP-616). Both were
 // rows on the old Settings hub; they now sit in the tab they belong to.
-import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LogOut, Server, UserX } from 'lucide-react-native';
@@ -8,6 +7,7 @@ import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemTitle, T
 import { DELETE_ACCOUNT_COPY, deletionPlanLines, dialog, fetchAccountDeletionPlan, useModules } from '@homeup/core';
 import { OFFICIAL_SERVER_LABEL, getStoredServer, type ServerSelection } from '@/lib/server-config';
 import { getCurrentSupabaseClient, signOut } from '@/lib/supabase-client';
+import { api } from '@/lib/api-client';
 import { SettingsPanel } from './settings-panel';
 
 function useStoredServer(): ServerSelection | null {
@@ -108,17 +108,7 @@ export function DeleteAccountRow() {
     if (!ok) return;
     setBusy(true);
     try {
-      const {
-        data: { session },
-      } = await authGateway.getSession(supabase);
-      const res = await fetch(`${server.origin}/api/account/delete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-        },
-        body: JSON.stringify({ confirm: 'delete' }),
-      });
+      const res = await api.fetch('/api/account/delete', { method: 'POST', body: JSON.stringify({ confirm: 'delete' }) });
       if (!res.ok) {
         toast.error(DELETE_ACCOUNT_COPY.failed);
         return;

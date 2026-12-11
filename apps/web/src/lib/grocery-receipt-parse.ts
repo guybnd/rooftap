@@ -1,3 +1,4 @@
+import { api } from "@/lib/api-client";
 import type { ParsedReceipt } from "@homeup/core";
 
 /** Read a file as a data URL (for the parse-receipt API). */
@@ -17,11 +18,11 @@ export async function parseReceiptFile(file: File): Promise<ParsedReceipt | null
     const body = file.type === 'application/pdf'
       ? { pdf: dataUrl }
       : { images: [dataUrl] };
-    const res = await fetch('/api/parse-receipt', {
+    const res = await api.fetch('/api/parse-receipt', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }, { timeoutMs: 70_000 });
     if (!res.ok) { console.error('parse-receipt failed:', res.status); return null; }
     return (await res.json()) as ParsedReceipt;
   } catch (err) {

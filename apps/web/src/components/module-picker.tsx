@@ -34,6 +34,7 @@ import {
   type StartingSetId,
   type WelcomeGetJson,
 } from "@homeup/core";
+import { api } from "@/lib/api-client";
 
 function ModuleTile({ module: m, size }: { module: ModuleDef; size: "xs" | "sm" | "md" }) {
   const Icon = sectionIcons[m.iconId];
@@ -42,7 +43,7 @@ function ModuleTile({ module: m, size }: { module: ModuleDef; size: "xs" | "sm" 
 
 const getJson: WelcomeGetJson = async (path) => {
   try {
-    const res = await fetch(path, { signal: AbortSignal.timeout(15_000) });
+    const res = await api.fetch(path, {}, { timeoutMs: 15_000 });
     const json = (res.headers.get("content-type") ?? "").includes("json") ? await res.json().catch(() => undefined) : undefined;
     return { ok: res.ok, status: res.status, json };
   } catch {

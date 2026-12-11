@@ -7,6 +7,7 @@
 // reports go on to the Rooftap team. Native twin:
 // apps/mobile/src/features/settings/panels/feedback-inbox.tsx.
 
+import { api } from "@/lib/api-client";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { MessageSquareText } from "lucide-react";
@@ -23,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 
 async function request(body?: { id: string; done: boolean } | { crashSharing: "share" | "off" }): Promise<Inbox> {
-  const res = await fetch("/api/admin/feedback", {
+  const res = await api.fetch("/api/admin/feedback", {
     method: body ? "PATCH" : "GET",
     headers: { "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),

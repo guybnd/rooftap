@@ -4,7 +4,6 @@
 // which shrinks and stores it and answers with the path; the screen then
 // saves the path on the recipe (core recipes/photos.ts).
 // Web twin: apps/web/src/app/recipes/recipe-photo.tsx.
-import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -14,7 +13,7 @@ import { Camera } from 'lucide-react-native';
 import { Text, haptics, toast, useRowMenuSheet } from '@homeup/ui';
 import { removeRecipePhoto, useRecipePhotoUrl, type Recipe } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { getStoredServer } from '@/lib/server-config';
+import { authHeaders, serverSession } from '@/lib/api-client';
 
 type Source = 'camera' | 'library';
 
@@ -32,15 +31,11 @@ async function pickPhoto(source: Source): Promise<string | null> {
 
 /** Sends the picture to the server, which shrinks and stores it; its storage path. */
 async function uploadPhoto(recipeId: string, uri: string): Promise<string> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server');
-  const {
-    data: { session },
-  } = await authGateway.getSession(getCurrentSupabaseClient());
-  const res = await FileSystem.uploadAsync(`${server.origin}/api/recipe-photo?recipe=${encodeURIComponent(recipeId)}`, uri, {
+  const { origin, token } = await serverSession();
+  const res = await FileSystem.uploadAsync(`${origin}/api/recipe-photo?recipe=${encodeURIComponent(recipeId)}`, uri, {
     httpMethod: 'POST',
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-    headers: { 'Content-Type': 'image/jpeg', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
+    headers: { 'Content-Type': 'image/jpeg', ...authHeaders(token) },
   });
   if (res.status < 200 || res.status >= 300) throw new Error(`Upload failed (${res.status})`);
   const body = JSON.parse(res.body) as { path?: string };

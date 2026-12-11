@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useEffect, useRef, useState } from "react";
 import type { NearbyPOI } from '@homeup/core';
 
@@ -61,7 +62,7 @@ export function useNearbyPois({
       east: bbox.east.toFixed(5),
     });
 
-    fetch(`/api/nearby-pois?${params}`, { signal: controller.signal })
+    api.fetch(`/api/nearby-pois?${params}`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`POI proxy returned ${res.status}`);
         return res.json();

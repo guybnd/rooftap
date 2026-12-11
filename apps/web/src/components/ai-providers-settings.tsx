@@ -6,6 +6,7 @@
 // rules live in core ai-providers.ts; this panel only edits the settings.
 // Native twin: apps/mobile/src/features/settings/panels/ai-providers-settings.tsx.
 
+import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Cpu, Loader2, Plus, Trash2 } from "lucide-react";
@@ -35,7 +36,7 @@ import { SettingsCheckbox, SettingsChoiceRow, SettingsInset, SettingsLabel, Sett
 import { cn } from "@/lib/utils";
 
 async function request(body?: unknown): Promise<AiProvidersStatus> {
-  const res = await fetch("/api/admin/ai-providers", {
+  const res = await api.fetch("/api/admin/ai-providers", {
     method: body ? "PUT" : "GET",
     headers: { "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
@@ -48,7 +49,7 @@ async function request(body?: unknown): Promise<AiProvidersStatus> {
 /** Whether this server has the AI providers panel (older ones answer 404), so the API keys panel can step aside. */
 export async function hasAiProvidersPanel(): Promise<boolean> {
   try {
-    return (await fetch("/api/admin/ai-providers")).ok;
+    return (await api.fetch("/api/admin/ai-providers")).ok;
   } catch {
     return false;
   }

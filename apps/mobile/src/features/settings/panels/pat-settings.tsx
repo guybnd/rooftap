@@ -10,7 +10,6 @@
 // long-press-to-select `<Text selectable>` instead of a copy button — that
 // needs no new package and uses the OS's native text-selection "Copy" menu
 // on both iOS and Android.
-import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Bot, KeyRound } from 'lucide-react-native';
@@ -26,8 +25,7 @@ import {
   haptics,
 } from '@homeup/ui';
 import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice, dialog } from '@homeup/core';
-import { getStoredServer } from '@/lib/server-config';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { signedInFetch } from '@/lib/api-client';
 import { SettingsLabel, SettingsPanel } from './settings-panel';
 
 interface PatStatus {
@@ -42,21 +40,7 @@ interface PatStatus {
 type State = { state: 'checking' } | { state: 'none' } | { state: 'active'; pat: PatStatus };
 
 async function patRequest(method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: object): Promise<Response> {
-  const server = await getStoredServer();
-  if (!server) throw new Error('No server configured.');
-  const supabase = getCurrentSupabaseClient();
-  const {
-    data: { session },
-  } = await authGateway.getSession(supabase);
-  if (!session) throw new Error('Not signed in.');
-  return fetch(`${server.origin}/api/pat`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${session.access_token}`,
-      ...(body ? { 'content-type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  return signedInFetch('/api/pat', { method, body: body ? JSON.stringify(body) : undefined });
 }
 
 export function PatSettings() {

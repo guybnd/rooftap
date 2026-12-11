@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useState, useEffect, useCallback } from "react";
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel } from "@/components/settings-panel";
 import { Button } from "@/components/ui/button";
@@ -104,7 +105,7 @@ export function ApiKeysSettings() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/keys");
+      const res = await api.fetch("/api/admin/keys");
       if (res.status === 403) {
         setIsOperator(false);
         return;
@@ -120,7 +121,7 @@ export function ApiKeysSettings() {
 
   const loadParsingProvider = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/parsing-provider");
+      const res = await api.fetch("/api/admin/parsing-provider");
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       const data = await res.json();
       setParsingProvider(data.provider ?? "");
@@ -148,7 +149,7 @@ export function ApiKeysSettings() {
     const previous = parsingProvider;
     setParsingProvider(provider);
     try {
-      const res = await fetch("/api/admin/parsing-provider", {
+      const res = await api.fetch("/api/admin/parsing-provider", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider }),
@@ -172,7 +173,7 @@ export function ApiKeysSettings() {
       setSaveError(null);
       setBusyKey(key);
       try {
-        const res = await fetch("/api/admin/keys", {
+        const res = await api.fetch("/api/admin/keys", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ key, value }),
@@ -199,7 +200,7 @@ export function ApiKeysSettings() {
   const testKey = useCallback(async (key: string) => {
     setTestingKey(key);
     try {
-      const res = await fetch("/api/admin/keys/test", {
+      const res = await api.fetch("/api/admin/keys/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key }),

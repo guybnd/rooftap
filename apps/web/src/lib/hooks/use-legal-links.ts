@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/api-client";
 import { useEffect, useState } from "react";
 import { resolveLegalLinks, type LegalLinks } from "@homeup/core";
 
@@ -8,7 +9,7 @@ export function useLegalLinks(): LegalLinks | null {
   const [legal, setLegal] = useState<LegalLinks | null>(null);
   useEffect(() => {
     let live = true;
-    fetch("/api/public-config")
+    api.fetch("/api/public-config")
       .then((res) => res.json())
       .then((data) => {
         if (live) setLegal(resolveLegalLinks(data?.legal, window.location.origin));

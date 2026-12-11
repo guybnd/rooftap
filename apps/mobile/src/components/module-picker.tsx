@@ -10,7 +10,6 @@
 //
 // An overlay above the stack and tab bar rather than a route or a Modal, so
 // the toast host (mounted after it) still shows a failed save.
-import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { BackHandler, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
@@ -48,6 +47,7 @@ import {
 import { RooftapHero } from '@/components/brand/rooftap-mark';
 import { useDataCache } from '@/lib/data-cache';
 import { devicePosition } from '@/lib/device-position';
+import { api } from '@/lib/api-client';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
 import { sectionIconFor, sectionIcons } from '@/lib/section-icons';
@@ -55,18 +55,11 @@ import { sectionIconFor, sectionIcons } from '@/lib/section-icons';
 /** Short names on the set control; the full ones are in core STARTING_SETS. */
 const SET_LABELS: Record<StartingSetId, string> = { everyday: 'Everyday', moving: 'Moving', everything: 'Everything' };
 
-/** A GET to the household's server with the session's token, as geocode-api.ts does. */
+/** A GET to the household's server with the session's token, through the phone's API client. */
 const getJson: WelcomeGetJson = async (path) => {
   try {
-    const server = await getStoredServer();
-    if (!server) return null;
-    const {
-      data: { session },
-    } = await authGateway.getSession(getCurrentSupabaseClient());
-    const res = await fetch(`${server.origin}${path}`, {
-      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
-      signal: AbortSignal.timeout(15_000),
-    });
+    // No server configured throws, and lands in the catch below as null.
+    const res = await api.fetch(path, undefined, { timeoutMs: 15_000 });
     const json = (res.headers.get('content-type') ?? '').includes('json') ? await res.json().catch(() => undefined) : undefined;
     return { ok: res.ok, status: res.status, json };
   } catch {
