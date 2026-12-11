@@ -9,6 +9,7 @@ import type { Document, DocumentFolder, GroupEvent } from '../../types';
 import { createDocumentFolder, listDocumentFolders } from '../documents/document-folders';
 import { linkDocument, uploadDocument, type DocumentUploadInput } from '../documents/documents';
 import { compareStrings } from '../../sort';
+import { canSee } from '../../privacy';
 
 export const EVENT_TICKETS_FOLDER_NAME = 'Event tickets';
 
@@ -78,7 +79,7 @@ export function linkEventTicket(supabase: SupabaseClient, groupId: string, docum
 export function linkableEvents(events: readonly GroupEvent[], viewerId: string | null | undefined, now: Date = new Date()): GroupEvent[] {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   return events
-    .filter((e) => !e.deleted && (!e.private || e.created_by === viewerId))
+    .filter((e) => !e.deleted && canSee('events', e, { userId: viewerId }))
     .filter((e) => new Date(e.ends_at ?? e.starts_at).getTime() >= startOfToday)
     .sort((a, b) => compareStrings(a.starts_at, b.starts_at));
 }

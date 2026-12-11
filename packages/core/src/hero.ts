@@ -11,6 +11,7 @@ import { parseReminderKey } from './reminders';
 import { addDaysISO, daysBetweenISO, pad2 } from './date-utils';
 import { DEFAULT_UPCOMING_WINDOW_DAYS, isTaskOverdue } from './modules/household/household-tasks';
 import { assigneesOf } from './assignees';
+import { canSee } from './privacy';
 
 /** Format a Date as a local YYYY-MM-DD (no UTC shift). */
 export function localDateISO(d: Date): string {
@@ -254,7 +255,7 @@ export function buildHeroItems(opts: {
   if (opts.groupEventsVisible !== false) {
     for (const ev of opts.groupEvents ?? []) {
       if (ev.deleted) continue;
-      if (ev.private && ev.created_by !== opts.viewerId) continue;
+      if (!canSee('events', ev, { userId: opts.viewerId })) continue;
       const when = new Date(ev.starts_at);
       const eventDate = localDateISO(when);
       if (eventDate < from || eventDate > to) continue;

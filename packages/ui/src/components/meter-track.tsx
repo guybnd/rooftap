@@ -42,12 +42,12 @@ export function usePopStatusFill(status: PopStatus): ViewStyle | undefined {
   return fill && { ...fill, backgroundColor: POP_STATUS[status] };
 }
 
-export function MeterTrack({ style, children, ...props }: ViewProps) {
+export function MeterTrack({ style, children, heightPx, ...props }: ViewProps & { /** Pop: a bar of its own height (Home's chips: 10). */ heightPx?: number }) {
   const { pop, scheme } = useThemeMaterial();
   if (!pop) return <View style={style} {...props}>{children}</View>;
   const night = scheme === 'dark';
   return (
-    <View style={[style, night ? POP_TRACK_NIGHT : POP_TRACK]} {...props}>
+    <View style={[style, night ? POP_TRACK_NIGHT : POP_TRACK, heightPx != null && { height: heightPx }]} {...props}>
       <View style={HATCH_ROW} pointerEvents="none">
         {STRIPES.map((i) => (
           <View key={i} style={night ? STRIPE_NIGHT : STRIPE} />

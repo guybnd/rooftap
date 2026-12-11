@@ -23,6 +23,7 @@
 // applies here (see the `buildHeroItems`/`visibleHeroItems`/`heroGrouped`/
 // `whosOnHookBuckets` useMemo wrapping below) since this is the first screen
 // after cold boot.
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import * as React from 'react';
 import { Image, Linking, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
@@ -38,6 +39,7 @@ import {
   ExternalLink,
   LayoutGrid,
   ShoppingCart,
+  Receipt,
   ShoppingBag,
   CloudRain,
   CloudSnow,
@@ -60,8 +62,10 @@ import {
   HeroLede,
   POP_FACE,
   POP_LABEL_FACE,
+  TodayBar,
+  NowCardNav,
+  type NowCardPagerHandle,
   PopSkyFold,
-  SegmentMeter,
   LeadingTile,
   ListItem,
   ListItemContent,
@@ -190,10 +194,11 @@ import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
 import { HeroCustomizeSheet } from '@/features/home/hero-customize-sheet';
 import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading';
+import { NewCommentsCard } from '@homeup/ui';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { addDaysISO, POP_SKY_BAND, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -452,6 +457,7 @@ function HomeSectionBody() {
     costItems: costItemsList,
     setupItems: setupItemsList,
     groceryToBuyCount,
+    groceries: groceryRows,
     shopperShortcut,
     checklistsById,
     checklistItemsByChecklistId,
@@ -862,6 +868,10 @@ function HomeSectionBody() {
   const nextBill = soonestBills[0] ?? null;
   const showBillsTile = heroOn('billsDue') && !!nextBill;
   const showGroceriesTile = heroOn('shoppingList') && groceryToBuyCount > 0;
+  // Round 4 tiles A2 (HOUP-885): under Pop each lens chip says two lines (core home-chips).
+  const billsChip = popSide ? homeChipBills(soonestBills, now) : null;
+  const groceriesChip = popSide ? homeChipGroceries(groceryRows.filter((g) => g.status === 'needed').map((g) => g.name)) : null;
+  const budgetChip = popSide && costMonth && budgetCents != null ? homeChipBudget(costMonth.paidCents, budgetCents) : null;
   const showShopperTile = heroOn('shopperWatch') && shopperShortcut != null;
   const showSetupTile = heroOn('setupProgress') && setup.total > 0 && setup.done < setup.total;
   const countdownDisplayValue = countdownDisplay(countdown, todayISOStr);
@@ -869,7 +879,8 @@ function HomeSectionBody() {
 
   // Hearth v2: shortcuts, in registry order, the first SHORTCUTS_CAP that have
   // something to say (an empty one doesn't take a slot).
-  const shortcutClass = 'bg-card/70 px-3 py-2';
+  // Under Pop the row sits under the card: a plain tile (Shopper, Setup) fills its share's height like the chips.
+  const shortcutClass = popSide ? 'flex-1 bg-card/70 px-3 py-2' : 'bg-card/70 px-3 py-2';
   type Shortcut = { key: string; node: React.ReactNode };
   // Budget, Bills and Groceries open their lens in place (tap again for
   // Today); setup and countdown keep their plain behaviour.
@@ -890,7 +901,10 @@ function HomeSectionBody() {
               label="Budget"
               section="costs"
               tone={budgetPulseTone}
-              value={
+              chip="budgetPulse"
+              Icon={popSide ? Wallet : undefined}
+              sub={budgetChip?.sub}
+              value={budgetChip ? budgetChip.value : 
                 // Before the bank's payments are in no figure shows: one without them jumps once they land.
                 costMonth ? (
                   <Text numberOfLines={1} className={`text-sm font-semibold tabular-nums ${budgetPulseTone === 'danger' ? 'text-destructive' : 'text-foreground'}`}>
@@ -915,7 +929,11 @@ function HomeSectionBody() {
               {...lensTap('billsDue')}
               label="Bills"
               section="costs"
-              value={`${nextBill.discountEnding ? 'Discount ends ' : ''}${daysUntilLabel(nextBill.days)}${soonestBills.length > 1 ? ` · +${soonestBills.length - 1}` : ''}`}
+              chip="billsDue"
+              Icon={popSide ? Receipt : undefined}
+              sub={billsChip?.sub}
+              valueEnd={billsChip?.valueEnd}
+              value={billsChip ? billsChip.value : `${nextBill.discountEnding ? 'Discount ends ' : ''}${daysUntilLabel(nextBill.days)}${soonestBills.length > 1 ? ` · +${soonestBills.length - 1}` : ''}`}
               className={shortcutClass}
             />
           ),
@@ -930,6 +948,8 @@ function HomeSectionBody() {
               label="Groceries"
               section="groceries"
               Icon={ShoppingCart}
+              chip="shoppingList"
+              sub={groceriesChip?.sub}
               value={`${groceryToBuyCount} to buy`}
               className={shortcutClass}
             />
@@ -1216,6 +1236,15 @@ function HomeSectionBody() {
     return <PopStickerRow key={item.id}>{row()}</PopStickerRow>;
   };
 
+  // Round 4 G (HOUP-884): the Now card's place, for the today bar and the Back / Next row. Hooks stay above the early returns.
+  const pager = React.useRef<NowCardPagerHandle>(null);
+  const [cardTop, setCardTop] = React.useState<{ id: string | null; index: number; count: number }>({ id: null, index: 0, count: 0 });
+  // A tapped segment shows as the card's at once; the card's own report takes over once it has paged there.
+  const [pickedId, setPickedId] = React.useState<string | null>(null);
+  const onCardTop = React.useCallback((id: string | null, index: number, count: number) => {
+    setCardTop({ id, index, count });
+    setPickedId((picked) => (picked === id ? null : picked));
+  }, []);
   if (cacheLoading) {
     return (
       <ScreenBackground className="items-center justify-center">
@@ -1243,7 +1272,7 @@ function HomeSectionBody() {
   // timed item, warning-tinted when due within the hour; only for today's
   // timed items (an overdue item's time is a past day's). A dated
   // checklist's to-do opens its list in place, with its own meter.
-  const nowCards: NowCardPagerItem[] = nowQueue.map((item) => {
+  const toNowCard = (item: HeroItem): NowCardPagerItem => {
     const { countdown, dueSoon, eyebrow } = nowCardTiming(item, now);
     const section = heroItemSectionId(item);
     const linkedId = taskChecklistsVisible && item.checklistHref ? item.task?.linked_checklist_id : null;
@@ -1287,7 +1316,22 @@ function HomeSectionBody() {
         <EventCardFooter item={item} onOpen={heroItemOpenTarget(item) ? () => openNowItem(item) : undefined} />
       ),
     };
-  });
+  };
+  const nowCards: NowCardPagerItem[] = nowQueue.map(toNowCard);
+  // Round 4 G (HOUP-884): under Pop the today bar marks the card's item, and the card wears that segment's colour.
+  const queueIds = nowQueue.map((i) => i.id);
+  const allClear = progress.left === 0;
+  // A day with nothing left: one full segment (the mock's empty day).
+  // Plain values, not hooks: this runs after the screen's early return for a missing household.
+  const barSegments = allClear ? [{ id: TODAY_BAR_ALL_CLEAR, state: 'done' as const }] : todayBarSegments(todayItems, queueIds, clock);
+  // The empty day's card: the next thing coming, on a white card with no slider.
+  const nextUpItem = popSide && allClear && nextUpEnabled ? nextUpAfter(heroItemsFor('upcoming'), todayISOStr) : null;
+  const nextUpCards: NowCardPagerItem[] = nextUpItem
+    ? [{ ...toNowCard(nextUpItem), id: `next:${nextUpItem.id}`, eyebrow: 'Next up', eyebrowTone: 'muted', onComplete: undefined, footer: undefined, meta: feedDayLabel(nextUpItem.dueDate!, todayISOStr) }]
+    : [];
+  const popDark = material.scheme === 'dark';
+  // At night the empty day's card keeps its own colour: a white card would be the brightest thing on a dark page.
+  const cardFill = popSide ? (allClear ? (popDark ? undefined : POP_TODAY_BAR.emptyCard.day) : POP_TODAY_BAR.cardFill[popDark ? 'night' : 'day']) : undefined;
   const feedGroups = withCalledDay(groupFeedItems(visibleHeroItems, todayISOStr), tomorrowCalled ? tomorrowISO : null, feedDayLabel(tomorrowISO, todayISOStr));
   const tomorrowIds = feedGroups.find((g) => g.key === tomorrowISO)?.items.map((i) => i.id);
   // Where a row carried to Tomorrow lands: its sorted place among tomorrow's rows.
@@ -1333,7 +1377,8 @@ function HomeSectionBody() {
           scrollY={pageScrollY}
           belowStatusPx={16}
           // Graphite's number head folds too (HOUP-760), onto the Graphite mock's bar.
-          enabled={(popSide || (numberHead && countEnabled)) && !shownLens}
+          // Pop keeps its header with a lens open: the chips switch only the list under the card (HOUP-885).
+          enabled={popSide || (numberHead && countEnabled && !shownLens)}
           band={popSide}
           onBarPress={() => pageRef.current?.scrollTo({ y: 0, animated: true })}
           pageTopRef={pageTop}
@@ -1475,7 +1520,7 @@ function HomeSectionBody() {
                           <PopShrinkPart part="label" pointerEvents="none">
                             <ArriveView>
                               <Text className="text-foreground" style={[POP_LABEL_FACE, { fontSize: POP_SKY_BAND.labelPx, lineHeight: Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight) }]}>
-                                to do today
+                                {allClear ? 'all clear today' : 'to do today'}
                               </Text>
                             </ArriveView>
                           </PopShrinkPart>
@@ -1492,7 +1537,7 @@ function HomeSectionBody() {
                     )}
                   </View>
                   {/* HOUP-172: who is on the hook today, one person a line beside the count (it fades as the header folds). */}
-                  {(showWhosOnHook || showUnassignedChip) && (
+                  {!allClear && (showWhosOnHook || showUnassignedChip) && (
                     <PopShrinkPart part="chips" className="shrink-0">
                       <PeopleRow stacked>
                         {showWhosOnHook &&
@@ -1513,12 +1558,22 @@ function HomeSectionBody() {
               )}
               {/* Pop keeps the meter at full once the day is done, as the mock does: taken away at 0,
                   everything under it jumped up a line just before All clear. It moves with the count. */}
-              {countEnabled && (progress.left > 0 || (material.pop && progress.total > 0)) && (
-                <PopShrinkPart part="meter" pointerEvents="none" style={{ marginTop: POP_SKY_BAND.meterGap - 12 }}>
+              {/* Round 4 G (HOUP-884): the today bar, one segment per item by state, the card's item in the card's colour.
+                  Tap a segment for its card; hold for the key. A day with nothing left is one full segment. */}
+              {countEnabled && (
+                <PopShrinkPart part="meter" pointerEvents="box-none" style={{ marginTop: POP_TODAY_BAR.topGap - 12, zIndex: 5 /* the hold key draws over what follows */ }}>
                   <ArriveView>
-                    <PendingProgress progress={progress} openIds={openTodayIds}>
-                      {(shown) => <SegmentMeter done={shown.done} total={shown.total} />}
-                    </PendingProgress>
+                    <TodayBar
+                      segments={barSegments}
+                      currentId={allClear ? null : pickedId ?? cardTop.id}
+                      pickable={queueIds}
+                      onPick={(id) => {
+                        setPickedId(id);
+                        // A tap the card could not take (mid-move) lets go of the mark.
+                        setTimeout(() => setPickedId((picked) => (picked === id ? null : picked)), POP_TODAY_BAR.keyShowMs);
+                        pager.current?.goTo(id);
+                      }}
+                    />
                   </ArriveView>
                 </PopShrinkPart>
               )}
@@ -1603,7 +1658,7 @@ function HomeSectionBody() {
           ))}
           {/* Hearth v2: the home-group pulse tiles are opt-in shortcuts, one
               compact row of at most SHORTCUTS_CAP (web summary-hero.tsx). */}
-          {shortcuts.length > 0 && (
+          {!popSide && shortcuts.length > 0 && (
             <PopShrinkPart part="fade" className="flex-row gap-2">
               {shortcuts.map((tile) => (
                 // Each tile is one part of Graphite's page rise; a plain View elsewhere.
@@ -1631,7 +1686,38 @@ function HomeSectionBody() {
         {/* Always mounted: under Pop the last card is still drawn while it is
             stamped and peels off, after its item has left the queue. With
             nothing to show it renders nothing. */}
-        <NowCardPager items={nowCards} style={showIf(!shownLens)} gap={COLUMN_GAP} />
+        <NowCardPager
+          items={nextUpCards.length ? nextUpCards : nowCards}
+          style={showIf(popSide || !shownLens)}
+          gap={COLUMN_GAP}
+          fill={cardFill}
+          onTop={popSide ? onCardTop : undefined}
+          handle={pager}
+        />
+        {/* Round 4 G: Back, where the card is, Next card (the card has no strip of its own under the bar). */}
+        {popSide && countEnabled && (nowCards.length > 0 || nextUpCards.length > 0) && (
+          <View style={{ marginTop: POP_TODAY_BAR.nav.gap - COLUMN_GAP }}>
+            <NowCardNav
+              index={cardTop.index}
+              count={allClear ? 0 : cardTop.count}
+              doneToday={progress.done}
+              onBack={() => pager.current?.back()}
+              onNext={() => pager.current?.next()}
+            />
+          </View>
+        )}
+
+        {/* Round 4 G + tiles A2 (HOUP-885): Budget, Bills and Groceries under the card, equal height; a tap
+            switches the list below and the card and the bar stay. */}
+        {popSide && shortcuts.length > 0 && (
+          <View className="flex-row items-stretch" style={{ gap: POP_HOME_CHIP.gap, marginTop: POP_HOME_CHIP.topGap - COLUMN_GAP }}>
+            {shortcuts.map((tile) => (
+              <View key={tile.key} className="min-w-0 flex-1">
+                {tile.node}
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* Meal plan: tonight's dinner, one row (hub.meals). */}
         <TonightMeal groupId={group?.id} style={showIf(!shownLens)} />
@@ -1661,6 +1747,9 @@ function HomeSectionBody() {
               filtered={isHeroFeedFiltered(feedFilter)}
             />
             </ArriveView>
+
+            {/* HOUP-893: comments by others you have not opened yet (row comments, unread B). */}
+            <NewCommentsCard className="mx-4" supabase={getCurrentSupabaseClient()} groupId={group?.id} memberProfiles={memberProfiles} />
 
             {visibleHeroItems.length === 0 ? (
               <Card className="rounded-3xl px-4">

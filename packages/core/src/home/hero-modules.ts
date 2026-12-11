@@ -383,6 +383,8 @@ export interface UpcomingBill {
   label: string;
   days: number;
   discountEnding: boolean;
+  /** The line's amount in minor units (Home's Bills chip, HOUP-885). */
+  amount: number;
 }
 
 /** Cost items with a derived due date or ending discount within the window, soonest first. */
@@ -395,13 +397,13 @@ export function upcomingBills(items: CostItem[], now: Date): UpcomingBill[] {
     const occurrence = item.cadence !== 'one_off' && !isBill(item) ? null : nextOccurrence(item, fromMidnight);
     if (occurrence) {
       const days = daysBetweenDates(fromMidnight, occurrence);
-      if (days <= BILLS_DUE_WINDOW_DAYS) results.push({ key: `${item.id}-due`, label, days, discountEnding: false });
+      if (days <= BILLS_DUE_WINDOW_DAYS) results.push({ key: `${item.id}-due`, label, days, discountEnding: false, amount: item.amount });
     }
     if (item.discount_end_date) {
       const discountEnd = parseLocalDateOnly(item.discount_end_date);
       const days = daysBetweenDates(fromMidnight, discountEnd);
       if (days >= 0 && days <= BILLS_DUE_WINDOW_DAYS) {
-        results.push({ key: `${item.id}-discount`, label, days, discountEnding: true });
+        results.push({ key: `${item.id}-discount`, label, days, discountEnding: true, amount: item.amount });
       }
     }
   }

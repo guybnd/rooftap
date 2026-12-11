@@ -22,7 +22,7 @@
 // below it, which slides to finish and pages through the next few things.
 // A dated checklist's card opens its list in place, with its own meter.
 
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Bell, CalendarClock, MapPin, Navigation, Settings } from 'lucide-react';
 import type { Checklist, ChecklistTaskItem, CostItem, HomeLensKey, HouseholdTask } from '@homeup/core';
 import {
@@ -51,12 +51,17 @@ import {
   GRAPHITE_SKY_CHART,
   weatherWaiting,
   POP_SKY_BAND,
+  POP_TODAY_BAR,
+  todayBarSegments,
+  feedDayLabel,
+  type TodayBarSegment,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel } from '@/app/setup/member-label';
-import { HeroLede, SegmentMeter } from '@/components/ui/hero-lede';
+import { HeroLede } from '@/components/ui/hero-lede';
 import { useTheme } from '@/components/theme-provider';
-import { NowCardPager, type NowCardPagerItem } from '@/components/ui/now-card';
+import { NowCardPager, type NowCardPagerHandle, type NowCardPagerItem } from '@/components/ui/now-card';
+import { NowCardNav, TodayBar } from '@/components/ui/today-bar';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { sectionIconFor } from '@/lib/section-icons';
 import { TaskChecklistPanel } from '@/app/tasks/task-checklist-panel';
@@ -76,7 +81,7 @@ import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-heade
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
 import { DayRibbon, PopHeaderDate, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
-import { displayLocale } from '@homeup/core';
+import { displayLocale, POP_HOME_CHIP, TODAY_BAR_ALL_CLEAR } from '@homeup/core';
 
 const TIPS_CAP = 2;
 /** Shortcuts (the `home` group) show one compact row of at most three. */
@@ -108,12 +113,14 @@ export function SummaryHero({
   lng,
   todayCount,
   todayItems,
+  nextUp = null,
   memberProfiles,
   currentUserId,
   tasks,
   budgetCents,
   costItems,
   groceryToBuyCount,
+  groceryNames,
   setup,
   shopperShortcut,
   today,
@@ -132,6 +139,8 @@ export function SummaryHero({
   todayCount: number;
   /** FLUX-254: today-scoped hero items — independent of the range picker (see page.tsx todayCount). */
   todayItems: HeroItem[];
+  /** The next thing coming after today: the card on a day with nothing left (round 4 G, HOUP-884). */
+  nextUp?: HeroItem | null;
   memberProfiles: MemberProfiles;
   currentUserId: string | null;
   /** FLUX-254: full task list (unfiltered by range) — only the streak module needs multi-day history. */
@@ -139,6 +148,8 @@ export function SummaryHero({
   budgetCents: number | null;
   costItems: CostItem[];
   groceryToBuyCount: number;
+  /** The names still to buy (the Groceries chip's second line under Pop). */
+  groceryNames?: string[];
   setup: { done: number; total: number };
   /** HOUP-434: the Shopper shortcut's figure, null with nothing watched. */
   shopperShortcut: string | null;
@@ -179,6 +190,10 @@ export function SummaryHero({
   const costMonth = useCurrentCostMonth(costItems);
   // Ticks each minute, so a finished event leaves the Now card on its own.
   const now = useMinuteClock();
+  const { theme } = useTheme();
+  const popNight = theme === 'pop-night';
+  // Pop phone-width Home draws Budget, Bills and Groceries as two-line chips under the card (HOUP-885).
+  const popChipsOn = isPopTheme(theme) && !wide;
   const ctx: HeroModuleContext = {
     todayCount,
     weather,
@@ -198,6 +213,8 @@ export function SummaryHero({
     // Tapping the open lens's shortcut again returns to Today.
     onLens: (key) => onLensChange(lens === key ? null : key),
     skyShown: isOn('weather') && weather != null,
+    popChips: popChipsOn ? { night: popNight } : undefined,
+    groceryNames,
   };
   const modulesIn = (group: HeroModuleGroup) =>
     HERO_MODULES.filter((m) => m.group === group && isOn(m.key));
@@ -220,6 +237,15 @@ export function SummaryHero({
   const skyWaiting = weatherWaiting(isOn('weather'), weather, !!weatherError, lat, lng);
   // The pill grows out of its waiting place only when that place was on screen (HOUP-764).
   const [skyGrow, setSkyGrow] = useState(false);
+  // Round 4 G (HOUP-884): which card is on top, so the today bar can mark it, and a handle to steer the stack.
+  const pager = useRef<NowCardPagerHandle>(null);
+  const [cardTop, setCardTop] = useState<{ id: string | null; index: number; count: number }>({ id: null, index: 0, count: 0 });
+  // A tapped segment shows as the card's at once; the card's own report takes over once it has paged there.
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const onCardTop = useCallback((id: string | null, index: number, count: number) => {
+    setCardTop({ id, index, count });
+    setPickedId((picked) => (picked === id ? null : picked));
+  }, []);
   const showSky = sky != null;
   const ribbon = sky ? buildDayRibbon(sky, todayItems.filter((i) => i.dueTime && !i.done).map((i) => `${today}T${i.dueTime}`), { long: wide }) : [];
   const headline = sky ? skyHeadline(sky, ctx.now).text : '';
@@ -249,8 +275,6 @@ export function SummaryHero({
   // a side stack on the right, the weather as a sticker in the colour of the
   // sky and each tip as a small coloured tile; the meter runs under both. The
   // wide Today band keeps its own layout.
-  const { theme } = useTheme();
-  const popNight = theme === 'pop-night';
   const popTips = isPopTheme(theme) && !wide ? heroTips(weather, ctx.now, isOn) : [];
   // Round 4 (HOUP-883): every Pop phone-width Home has the band row (it holds the gear even with no weather or tips).
   const popSide = isPopTheme(theme) && !wide;
@@ -297,7 +321,7 @@ export function SummaryHero({
 
   // One page per queued item: its section tile, what kind of "now" it is, and
   // a coarse countdown on a timed item, warning-tinted within the hour.
-  const nowCards: NowCardPagerItem[] = nowQueue.map((item) => {
+  const toNowCard = (item: HeroItem): NowCardPagerItem => {
     const { countdown, dueSoon, eyebrow } = nowCardTiming(item, ctx.now);
     const section = heroItemSectionId(item);
     const linkedId = item.checklistHref ? item.task?.linked_checklist_id : null;
@@ -330,7 +354,19 @@ export function SummaryHero({
         <EventCardFooter item={item} onOpen={heroItemOpenTarget(item) ? () => onOpenItem(item) : undefined} />
       ),
     };
-  });
+  };
+  const nowCards: NowCardPagerItem[] = nowQueue.map(toNowCard);
+  // Round 4 G (HOUP-884): under Pop the today bar marks the card's item, and the card wears that segment's colour.
+  const allClear = progress.left === 0;
+  const queueIds = nowQueue.map((i) => i.id);
+  const barSegments: TodayBarSegment[] = allClear ? [{ id: TODAY_BAR_ALL_CLEAR, state: 'done' }] : todayBarSegments(ctx.todayItems, queueIds, ctx.now);
+  const nextUpCards: NowCardPagerItem[] =
+    popSide && allClear && nextUp && isOn('nextUp')
+      ? [{ ...toNowCard(nextUp), id: `next:${nextUp.id}`, eyebrow: 'Next up', eyebrowTone: 'muted', onComplete: undefined, footer: undefined, meta: feedDayLabel(nextUp.dueDate!, today) }]
+      : [];
+  // At night the empty day's card keeps its own colour: a white card would be the brightest thing on a dark page.
+  const cardFill = popSide ? (allClear ? (popNight ? undefined : POP_TODAY_BAR.emptyCard.day) : POP_TODAY_BAR.cardFill[popNight ? 'night' : 'day']) : undefined;
+  const pagerCards = nextUpCards.length ? nextUpCards : nowCards;
 
   const ribbonNode =
     showSky && ribbonOpen && ribbon.length > 0 ? (
@@ -339,7 +375,15 @@ export function SummaryHero({
       </div>
     ) : null;
   const nowNode =
-    !lens && nowCards.length > 0 ? <NowCardPager items={nowCards} finishAs={wide ? 'button' : 'slide'} fitActive /> : null;
+    (popSide || !lens) && pagerCards.length > 0 ? (
+      <div>
+        <NowCardPager items={pagerCards} finishAs={wide ? 'button' : 'slide'} fitActive fill={cardFill} onTop={popSide ? onCardTop : undefined} handle={pager} />
+        {/* Round 4 G: Back, where the card is, Next card (the card has no dots row of its own under the bar). */}
+        {popSide && countEnabled && (
+          <NowCardNav index={cardTop.index} count={allClear ? 0 : cardTop.count} doneToday={progress.done} onBack={() => pager.current?.back()} onNext={() => pager.current?.next()} night={popNight} />
+        )}
+      </div>
+    ) : null;
   const aside = wide && (ribbonNode || nowNode || (band && beside));
   const bandCols = band && aside;
 
@@ -350,7 +394,8 @@ export function SummaryHero({
       {/* Pop on a phone-width Home (round 2 "header", picked A): the header folds into a slim bar as the page scrolls. */}
       <PopShrinkHeader
         // Graphite's number head folds too (HOUP-760).
-        enabled={(popSide || (numberHead && !wide && countEnabled)) && !lens && phoneWidth}
+        // Pop keeps its header with a lens open: the chips switch only the list under the card (HOUP-885).
+        enabled={(popSide || (numberHead && !wide && countEnabled && !lens)) && phoneWidth}
         graphite={numberHead && !popSide}
         band={popSide}
         className={cn(
@@ -465,20 +510,10 @@ export function SummaryHero({
               <div className="relative z-10 flex items-stretch justify-between gap-3" style={{ marginTop: POP_SKY_BAND.countGap - 12 }}>
                 {/* The count's h1 already keeps 10 px after the number for its screen-reader label, so the row adds the rest of the mock's gap. */}
                 <div className="flex min-w-0 items-center" style={{ gap: POP_SKY_BAND.labelGap - 10 }}>
-                  {countEnabled &&
-                    (progress.left === 0 ? (
-                      <span className="flex flex-col" style={{ gap: POP_SKY_BAND.dateGap }}>
-                        <PopShrinkPart part="num" className="pointer-events-none self-start">
-                          {lede}
-                        </PopShrinkPart>
-                        <PopShrinkPart part="fade" className="pointer-events-none">
-                          <PopHeaderDate now={ctx.now} night={popNight} />
-                        </PopShrinkPart>
-                      </span>
-                    ) : (
+                  {countEnabled && (
                       <>
                         <PopShrinkPart part="num" fontPx={POP_SKY_BAND.numPx} className="pointer-events-none shrink-0">
-                          <HeroLede size="section" valuePx={POP_SKY_BAND.numPx} value={progress.left} label={<span className="sr-only">to do today</span>} />
+                          <HeroLede size="section" valuePx={POP_SKY_BAND.numPx} value={progress.left} label={<span className="sr-only">{allClear ? 'all clear today' : 'to do today'}</span>} />
                         </PopShrinkPart>
                         <span className="flex shrink-0 flex-col" style={{ gap: POP_SKY_BAND.dateGap }}>
                           <PopShrinkPart part="label" className="pointer-events-none shrink-0">
@@ -488,7 +523,7 @@ export function SummaryHero({
                               // Round 4 G (HOUP-883): Bricolage 800, as the mock's label. Phone twin: POP_LABEL_FACE.
                               style={{ fontFamily: 'var(--font-heading)', fontWeight: 800, letterSpacing: '-0.01em', fontSize: POP_SKY_BAND.labelPx, lineHeight: `${Math.round(POP_SKY_BAND.labelPx * POP_SKY_BAND.labelLineHeight)}px` }}
                             >
-                              to do today
+                              {allClear ? 'all clear today' : 'to do today'}
                             </span>
                           </PopShrinkPart>
                           <PopShrinkPart part="fade" className="pointer-events-none">
@@ -496,7 +531,7 @@ export function SummaryHero({
                           </PopShrinkPart>
                         </span>
                       </>
-                    ))}
+                    )}
                   {!countEnabled && (
                     <PopShrinkPart part="fade" className="pointer-events-none">
                       <PopHeaderDate now={ctx.now} night={popNight} />
@@ -504,16 +539,29 @@ export function SummaryHero({
                   )}
                 </div>
                 {/* HOUP-172: who is on the hook today, one person a line beside the count (it fades as the header folds). */}
-                {peopleLine && (
+                {peopleLine && !allClear && (
                   <PopShrinkPart part="chips" className="shrink-0">
                     {peopleLine}
                   </PopShrinkPart>
                 )}
               </div>
             )}
-            {countEnabled && progress.left > 0 && (
-              <PopShrinkPart part="meter" className="pointer-events-none relative z-10" style={{ marginTop: POP_SKY_BAND.meterGap - 12 }}>
-                <SegmentMeter done={progress.done} total={progress.total} />
+            {/* Round 4 G (HOUP-884): the today bar, one segment per item by state, the card's item in the card's colour.
+                Click a segment for its card; hold for the key. A day with nothing left is one full segment. */}
+            {countEnabled && (
+              <PopShrinkPart part="meter" className="relative z-10" style={{ marginTop: POP_TODAY_BAR.topGap - 12 }}>
+                <TodayBar
+                  segments={barSegments}
+                  currentId={allClear ? null : pickedId ?? cardTop.id}
+                  pickable={queueIds}
+                  onPick={(id) => {
+                    setPickedId(id);
+                    // A tap the card could not take (mid-move) lets go of the mark.
+                    setTimeout(() => setPickedId((picked) => (picked === id ? null : picked)), POP_TODAY_BAR.keyShowMs);
+                    pager.current?.goTo(id);
+                  }}
+                  night={popNight}
+                />
               </PopShrinkPart>
             )}
           </>
@@ -550,7 +598,7 @@ export function SummaryHero({
             {t.node}
           </PopShrinkPart>
         ))}
-        {shortcuts.length > 0 && (
+        {!popSide && shortcuts.length > 0 && (
           <PopShrinkPart part="fade" className="relative z-10 grid grid-cols-3 gap-2 [&>*]:bg-card/70" aria-label="Shortcuts">
             {shortcuts.map((t) => (
               <Fragment key={t.key}>{t.node}</Fragment>
@@ -574,6 +622,18 @@ export function SummaryHero({
       ) : null}
       </PopShrinkHeader>
       {!wide && nowNode}
+      {/* Round 4 G + tiles A2 (HOUP-885): Budget, Bills and Groceries under the card, equal height; a tap switches
+          the list below and the card and the bar stay. */}
+      {popSide && shortcuts.length > 0 && (
+        <div className="flex items-stretch" style={{ gap: POP_HOME_CHIP.gap, marginTop: POP_HOME_CHIP.topGap - 16 /* the page column's gap-4 */ }} aria-label="Shortcuts">
+          {shortcuts.map((t) => (
+            // Each its own equal share; a plain tile (Shopper, Setup) fills it like the chips do.
+            <div key={t.key} className="flex min-w-0 flex-1 flex-col [&>*]:flex-1 [&>*]:bg-card/70">
+              {t.node}
+            </div>
+          ))}
+        </div>
+      )}
       <HeroCustomizeSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}

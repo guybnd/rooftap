@@ -135,7 +135,7 @@ function cardColours(sectionId: string, night: boolean): { fill: string; shade: 
   return { fill: tile.cardFill, shade: tile.cardShadow };
 }
 
-export function NowCardStack({ items, className, style, gap = 16 }: NowCardPagerProps) {
+export function NowCardStack({ items, className, style, gap = 16, fill: cardFill, onTop, handle }: NowCardPagerProps) {
   const still = useStillMotion();
   const night = !!usePopPage().night;
   const off = night ? NIGHT_STEP : DAY_STEP;
@@ -365,6 +365,31 @@ export function NowCardStack({ items, className, style, gap = 16 }: NowCardPager
     setExpandedId(null);
     stepOn();
   };
+  // Home's today bar and the row under the card steer the stack (HOUP-884).
+  const goToRef = React.useRef(goTo);
+  goToRef.current = goTo;
+  React.useImperativeHandle(
+    handle,
+    () => ({
+      goTo: (id: string) => {
+        const to = now.current.ids.indexOf(id);
+        if (to >= 0) goToRef.current(to);
+      },
+      next: () => {
+        const { index: from, n: count } = now.current;
+        if (count > 1) goToRef.current((from + 1) % count);
+      },
+      back: () => {
+        const { index: from, n: count } = now.current;
+        if (count > 1) goToRef.current((from - 1 + count) % count);
+      },
+    }),
+    []
+  );
+  const topId = leaving ? null : n ? at(0).id : null;
+  React.useEffect(() => {
+    onTop?.(topId, index, n);
+  }, [onTop, topId, index, n]);
   // The next step of a tap starts once the last one is over.
   React.useEffect(() => {
     if (!busy && !leaving && !copyOn && queued.current !== 0) stepOn();
@@ -581,7 +606,8 @@ export function NowCardStack({ items, className, style, gap = 16 }: NowCardPager
   for (let k = most; k >= 1; k--) edges.push({ rank: step + k, item: stacked && n > 0 && k <= depth + 1 ? at(k - lead) : null });
   // Each card says where it is in the queue. A card that is leaving keeps the
   // place it had, and the card under it already shows the queue without it.
-  const stripFor = (place: number, count: number) => (count > 1 ? { index: place, count, onPick: goTo } : undefined);
+  // Under the today bar (a fixed fill) the bar says where the card is, so the card has no strip of its own.
+  const stripFor = (place: number, count: number) => (count > 1 && !cardFill ? { index: place, count, onPick: goTo } : undefined);
   const live = !busy && !leaving;
 
   return (
@@ -605,12 +631,12 @@ export function NowCardStack({ items, className, style, gap = 16 }: NowCardPager
             off={off}
             ink={ink}
             on={!!edge.item}
-            fill={cardColours(edge.item?.sectionId ?? '', night).fill}
+            fill={cardFill ?? cardColours(edge.item?.sectionId ?? '', night).fill}
           />
         ))}
         {RING.map((slot) => {
           const role = ROLES[(((slot - step) % ROLES.length) + ROLES.length) % ROLES.length];
-          const shared = { deck, depth, off, night, onContent };
+          const shared = { deck, depth, off, night, onContent, fill: cardFill };
           if (role === 'top') {
             return (
               <StackCard
@@ -681,12 +707,16 @@ interface StackCardProps {
   dust?: number;
   onContent: (id: string, height: number) => void;
   onBox?: (id: string, height: number) => void;
+  /** Every card in this colour (Home's card under the today bar). */
+  fill?: string | null;
 }
 
-function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, stacked, live, press: given, strip, headGesture, expanded, onToggleExpanded, onComplete, stamp, dust = 0, onContent, onBox }: StackCardProps) {
+function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, stacked, live, press: given, strip, headGesture, expanded, onToggleExpanded, onComplete, stamp, dust = 0, onContent, onBox, fill: cardFill }: StackCardProps) {
   const own = usePopPress();
   const press = given ?? own;
-  const { shade, fill } = cardColours(item?.sectionId ?? '', night);
+  const colours = cardColours(item?.sectionId ?? '', night);
+  const fill = cardFill ?? colours.fill;
+  const shade = cardFill ? (night ? VAPOR.ink : POP_INK) : colours.shade;
   const shown = !!item;
   const dx = off.dx;
   const dy = off.dy;
@@ -809,6 +839,7 @@ function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, 
         onComplete={onComplete ?? (item.onComplete ? NOTHING : undefined)}
         headGesture={headGesture}
         strip={strip}
+        fill={cardFill}
         deck={{
           press,
           travel: off,

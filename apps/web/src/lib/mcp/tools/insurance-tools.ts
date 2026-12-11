@@ -28,6 +28,7 @@ import { compact, fail, ISO_DATE, names, notAllMembers, ok, personToday, toolReg
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
 import { latestUpdates, WAITING_ON, waitingInput, waitingNotes } from "./item-updates";
+import { canSee } from "@homeup/core";
 
 // Insurance: the household's policies (.docs/modules.md section 14). db
 // applies insurance_policies' rule ("Just me" policies are only for the
@@ -51,7 +52,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { admin, userId, shared } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
 
-  const visible = (p: InsurancePolicy) => !p.private || (!shared && p.created_by === userId);
+  const visible = (p: InsurancePolicy) => canSee("insurance_policies", p, { userId, shared });
   const policies = async () => (await db.rows<InsurancePolicy>("insurance_policies")).filter(visible);
   const findPolicy = async (id: string) => {
     const p = await db.row<InsurancePolicy>("insurance_policies", id);

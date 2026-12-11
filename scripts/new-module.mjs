@@ -224,7 +224,8 @@ function plan(n) {
   // Web.
   atMarker('apps/web/src/lib/mcp/household-tools.ts', 'tool-import', `import { ${n.camel}Tools } from "./tools/${n.id}-tools";`);
   atMarker('apps/web/src/lib/mcp/household-tools.ts', 'tool-push', `...${n.camel}Tools(ctx),`);
-  atMarker('apps/web/src/lib/mcp/tool-data.ts', 'tool-table', `${n.table}: { rule: HOUSEHOLD },`);
+  atMarker(core + 'privacy.ts', 'privacy-table', `${n.table}: HOUSEHOLD,`);
+  atMarker('apps/web/src/lib/mcp/tool-data.ts', 'tool-table', `${n.table}: { rule: TABLE_PRIVACY.${n.table} },`);
   sectionIcon('apps/web/src/lib/section-icons.ts', n, '"');
   // The landing page's module map leaves a module out until it has a spot and demo screens.
   edit('apps/web/src/components/landing/module-map-data.ts', (s) => {

@@ -96,6 +96,7 @@ import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { displayLocale } from '@homeup/core';
+import { visibleTo } from "@homeup/core";
 
 // Full 24h grid — was 7am-9pm, which silently dropped events starting outside
 // that window from the Day/Week grid entirely (FLUX-1562).
@@ -182,7 +183,7 @@ function CalendarPage() {
   const { linkedCostOf, saveEvent: saveEventWithCost, deleteEvent: deleteEventWithCost } = useEventSave(group?.id, currentUserId, showBudget);
   const allGroupEvents = useRows(events$);
   const groupEvents = useMemo(
-    () => allGroupEvents.filter((e) => !e.private || e.created_by === currentUserId),
+    () => allGroupEvents.filter(visibleTo("events", currentUserId)),
     [allGroupEvents, currentUserId]
   );
   // Travel between back-to-back events with places, on the later one's agenda line (core event-legs.ts).

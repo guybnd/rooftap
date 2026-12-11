@@ -1,4 +1,5 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
+import { canSee as canSeeRow, TABLE_PRIVACY, type PrivacyRule } from "@homeup/core";
 
 // The privacy layer for the Assistant's household tools.
 //
@@ -17,19 +18,9 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 type Admin = ReturnType<typeof createAdminClient>;
 type Row = Record<string, unknown>;
 
-/** Who may see a table's rows, beyond being in the household. */
-export type PrivacyRule =
-  /** Every member sees every row. */
-  | { kind: "household" }
-  /** A row marked private ("Just me") is only for the member in `owner`. */
-  | { kind: "private"; owner: "assigned_to" | "created_by" | "uploaded_by" }
-  /** A row is hidden from the members in `hidden_from` (a surprise). */
-  | { kind: "kept" }
-  /** Each row is one member's own, in `owner`. */
-  | { kind: "own"; owner: "user_id" };
-
-const HOUSEHOLD = { kind: "household" } as const;
-const KEPT = { kind: "kept" } as const;
+// The rules themselves live in core privacy.ts (HOUP-868): one place for the
+// app, the server and these tools.
+export type { PrivacyRule };
 
 /**
  * Every table a tool reads or writes, with its privacy rule. `soft: false`
@@ -37,47 +28,47 @@ const KEPT = { kind: "kept" } as const;
  * with the rule its RLS policy has.
  */
 export const TOOL_TABLES = {
-  apartments: { rule: HOUSEHOLD },
-  appointments: { rule: HOUSEHOLD },
-  bin_changes: { rule: HOUSEHOLD },
-  bin_plans: { rule: HOUSEHOLD },
-  bin_streams: { rule: HOUSEHOLD },
-  care_jobs: { rule: HOUSEHOLD },
-  checklist_task_items: { rule: HOUSEHOLD },
-  checklist_template_items: { rule: HOUSEHOLD },
-  checklist_templates: { rule: HOUSEHOLD },
-  checklists: { rule: HOUSEHOLD },
-  cook_sessions: { rule: { kind: "own", owner: "user_id" } },
-  cost_items: { rule: HOUSEHOLD },
-  document_folders: { rule: HOUSEHOLD, soft: false },
-  document_links: { rule: HOUSEHOLD, soft: false },
+  apartments: { rule: TABLE_PRIVACY.apartments },
+  appointments: { rule: TABLE_PRIVACY.appointments },
+  bin_changes: { rule: TABLE_PRIVACY.bin_changes },
+  bin_plans: { rule: TABLE_PRIVACY.bin_plans },
+  bin_streams: { rule: TABLE_PRIVACY.bin_streams },
+  care_jobs: { rule: TABLE_PRIVACY.care_jobs },
+  checklist_task_items: { rule: TABLE_PRIVACY.checklist_task_items },
+  checklist_template_items: { rule: TABLE_PRIVACY.checklist_template_items },
+  checklist_templates: { rule: TABLE_PRIVACY.checklist_templates },
+  checklists: { rule: TABLE_PRIVACY.checklists },
+  cook_sessions: { rule: TABLE_PRIVACY.cook_sessions },
+  cost_items: { rule: TABLE_PRIVACY.cost_items },
+  document_folders: { rule: TABLE_PRIVACY.document_folders, soft: false },
+  document_links: { rule: TABLE_PRIVACY.document_links, soft: false },
   // HOUP-851: a "Just me" file is only for the person who uploaded it.
-  documents: { rule: { kind: "private", owner: "uploaded_by" } },
-  events: { rule: { kind: "private", owner: "created_by" } },
-  gift_ideas: { rule: KEPT },
-  grocery_items: { rule: { kind: "private", owner: "assigned_to" } },
-  household_tasks: { rule: { kind: "private", owner: "assigned_to" } },
+  documents: { rule: TABLE_PRIVACY.documents },
+  events: { rule: TABLE_PRIVACY.events },
+  gift_ideas: { rule: TABLE_PRIVACY.gift_ideas },
+  grocery_items: { rule: TABLE_PRIVACY.grocery_items },
+  household_tasks: { rule: TABLE_PRIVACY.household_tasks },
   /** An update is for whoever sees its to-do: tools read it only for a to-do db already let through (item-updates.ts). */
-  household_task_comments: { rule: HOUSEHOLD, soft: false },
-  ingredient_aliases: { rule: HOUSEHOLD },
-  loyalty_cards: { rule: { kind: "private", owner: "created_by" } },
-  meal_plan_entries: { rule: HOUSEHOLD },
-  occasions: { rule: KEPT },
-  recipe_ingredients: { rule: HOUSEHOLD },
-  recipe_staples: { rule: HOUSEHOLD },
-  recipes: { rule: HOUSEHOLD },
-  reward_partners: { rule: HOUSEHOLD },
-  reward_perks: { rule: HOUSEHOLD },
-  reward_schemes: { rule: HOUSEHOLD },
-  setup_items: { rule: { kind: "private", owner: "assigned_to" } },
-  shopper_searches: { rule: KEPT },
-  shopper_wants: { rule: KEPT },
-  wishlist_items: { rule: HOUSEHOLD },
-  insurance_policies: { rule: { kind: "private", owner: "created_by" } },
+  household_task_comments: { rule: TABLE_PRIVACY.household_task_comments, soft: false },
+  ingredient_aliases: { rule: TABLE_PRIVACY.ingredient_aliases },
+  loyalty_cards: { rule: TABLE_PRIVACY.loyalty_cards },
+  meal_plan_entries: { rule: TABLE_PRIVACY.meal_plan_entries },
+  occasions: { rule: TABLE_PRIVACY.occasions },
+  recipe_ingredients: { rule: TABLE_PRIVACY.recipe_ingredients },
+  recipe_staples: { rule: TABLE_PRIVACY.recipe_staples },
+  recipes: { rule: TABLE_PRIVACY.recipes },
+  reward_partners: { rule: TABLE_PRIVACY.reward_partners },
+  reward_perks: { rule: TABLE_PRIVACY.reward_perks },
+  reward_schemes: { rule: TABLE_PRIVACY.reward_schemes },
+  setup_items: { rule: TABLE_PRIVACY.setup_items },
+  shopper_searches: { rule: TABLE_PRIVACY.shopper_searches },
+  shopper_wants: { rule: TABLE_PRIVACY.shopper_wants },
+  wishlist_items: { rule: TABLE_PRIVACY.wishlist_items },
+  insurance_policies: { rule: TABLE_PRIVACY.insurance_policies },
   /** An update is for whoever sees its policy: tools read it only for a policy db already let through (item-updates.ts). */
-  insurance_policy_comments: { rule: HOUSEHOLD, soft: false },
-  contacts: { rule: { kind: "private", owner: "created_by" } },
-  contact_links: { rule: HOUSEHOLD },
+  insurance_policy_comments: { rule: TABLE_PRIVACY.insurance_policy_comments, soft: false },
+  contacts: { rule: TABLE_PRIVACY.contacts },
+  contact_links: { rule: TABLE_PRIVACY.contact_links },
   // new-module:tool-table (scripts/new-module.mjs adds above this line)
 } satisfies Record<string, { rule: PrivacyRule; soft?: false }>;
 
@@ -99,23 +90,9 @@ function isSoft(table: ToolTable): boolean {
   return !("soft" in TOOL_TABLES[table]);
 }
 
-/** Whether this person may see (and so change) a row of the table. */
+/** Whether this person may see (and so change) a row of the table (core canSee). */
 export function canSee(table: ToolTable, item: object, viewer: Viewer): boolean {
-  const row = item as Row;
-  const rule = ruleOf(table);
-  switch (rule.kind) {
-    case "household":
-      return true;
-    case "private":
-      if (!row.private) return true;
-      return !viewer.shared && row[rule.owner] === viewer.userId;
-    case "kept": {
-      const kept = (row.hidden_from as string[] | null | undefined) ?? [];
-      return viewer.shared ? kept.length === 0 : !kept.includes(viewer.userId);
-    }
-    case "own":
-      return row[rule.owner] === viewer.userId;
-  }
+  return canSeeRow(table, item, viewer);
 }
 
 /** The columns a rule needs, added to a narrow select so the check can run. */

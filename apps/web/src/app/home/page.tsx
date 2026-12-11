@@ -28,7 +28,7 @@ import type {
   GoogleCalendarEventWithAttribution,
   GroupEvent,
 } from '@homeup/core';
-import { homeFeedGates, useHomeAgenda } from '@homeup/core';
+import { homeFeedGates, nextUpAfter, useHomeAgenda } from '@homeup/core';
 import { upcomingWindowDays, hasVisibleReminders, hiddenWithDisabledModules, useModules, type TaskSnooze } from '@homeup/core';
 import { HOME_LENS_META, earnedAllClear, heroItemOpenTarget, type HomeLensKey } from '@homeup/core';
 import { setGlowOverride } from '@/lib/glow-override';
@@ -86,6 +86,7 @@ function HomeHub() {
     checklistByTaskId,
   } = home;
   const groupEvents = home.events;
+  const groceryNames = useMemo(() => home.groceries.filter((g) => g.status === 'needed').map((g) => g.name), [home.groceries]);
   const apartments = home.apartmentsWithScore;
   const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } = useStoreHelpers(home.stores.tasks$, currentUserId);
   const snoozeWithUndo = useTaskSnoozeUndo(patchTask);
@@ -330,6 +331,8 @@ function HomeHub() {
     ]
   );
   const heroItems = useMemo(() => heroItemsFor(heroRange), [heroItemsFor, heroRange]);
+  // A day with nothing left (round 4 G, HOUP-884): the card shows the next thing coming.
+  const nextUpItem = useMemo(() => nextUpAfter(heroItemsFor('upcoming'), today), [heroItemsFor, today]);
 
   // FLUX-242/254: today's items for the summary hero — a dedicated range: 'today'
   // call, independent of the range picker's heroItems above, so the "Your day"
@@ -570,12 +573,14 @@ function HomeHub() {
                 lng={group.home_lng ?? null}
                 todayCount={todayCount}
                 todayItems={todayHeroItems}
+                nextUp={nextUpItem}
                 memberProfiles={memberProfiles}
                 currentUserId={currentUserId}
                 tasks={tasks}
                 budgetCents={userSettings?.costs_budget_monthly ?? null}
                 costItems={costItemsList}
                 groceryToBuyCount={groceryToBuyCount}
+                groceryNames={groceryNames}
                 setup={setupSummary}
                 shopperShortcut={shopperShortcut}
                 today={today}
@@ -645,12 +650,14 @@ function HomeHub() {
             lng={group.home_lng ?? null}
             todayCount={todayCount}
             todayItems={todayHeroItems}
+            nextUp={nextUpItem}
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
             tasks={tasks}
             budgetCents={userSettings?.costs_budget_monthly ?? null}
             costItems={costItemsList}
             groceryToBuyCount={groceryToBuyCount}
+                groceryNames={groceryNames}
             setup={setupSummary}
             shopperShortcut={shopperShortcut}
             today={today}

@@ -1,0 +1,88 @@
+// Pop Home's today bar (round 4 pick G, HOUP-884): one segment per item the
+// count counts today, coloured by its state, with the Now card's item marked.
+// Values: the pick page's live mock (design/home-top-tidy/src/live.html).
+import type { HeroItem } from './hero';
+import { heroItemEnded } from './feed';
+import { VAPOR } from './pop-theme';
+
+export type TodayBarState = 'done' | 'late' | 'today';
+
+export interface TodayBarSegment {
+  id: string;
+  state: TodayBarState;
+}
+
+/** The bar's look, from the mock. */
+export const POP_TODAY_BAR = {
+  height: 16,
+  line: 2.5,
+  /** Space between the count row and the bar. */
+  topGap: 12,
+  /** Space between the bar and the Now card under it. */
+  cardGap: 14,
+  fill: {
+    day: { done: '#CDF24A', late: '#FF8FA0', today: '#8CC4FF', current: '#C9BEFF' },
+    // The mock drew day only: night takes the Vapor colours of the same roles.
+    night: { done: VAPOR.mint, late: VAPOR.pink, today: VAPOR.cyan, current: VAPOR.lavender },
+  },
+  /** A hold this long on the bar shows the key under it, for `keyShowMs`. There is no key otherwise. */
+  keyHoldMs: 450,
+  keyShowMs: 2500,
+  key: { gap: 6, px: 11.5, swatch: { w: 12, h: 9, line: 2, radius: 3 }, pad: { x: 9, y: 6 }, radius: 10, line: 2, drop: 's' as const },
+  /** The row under the card: Back, "n of N left", Next card. */
+  nav: { gap: 8, px: 12.5, ink: '#555555' },
+  /** The card shows in the current segment's colour, so the two read as one. */
+  cardFill: { day: '#C9BEFF', night: VAPOR.lavender },
+  /** A day with nothing left: one full segment, and the next item on a white card with no slider. */
+  emptyCard: { day: '#FFFFFF' },
+} as const;
+
+/**
+ * The bar's segments: done first, then the Now card's queue in its order, then
+ * any other open item (one the card does not show: no "now", or past its cap).
+ * With `now`, an event that is already over counts as done, as the count does.
+ */
+export function todayBarSegments(todayItems: HeroItem[], queueIds: readonly string[], now?: Date): TodayBarSegment[] {
+  const isDone = (i: HeroItem) => i.done || (!!now && heroItemEnded(i, now));
+  const byId = new Map(todayItems.map((i) => [i.id, i]));
+  const stateOf = (i: HeroItem): TodayBarState => (isDone(i) ? 'done' : i.overdue ? 'late' : 'today');
+  const out: TodayBarSegment[] = todayItems.filter(isDone).map((i) => ({ id: i.id, state: 'done' }));
+  const taken = new Set(out.map((s) => s.id));
+  for (const id of queueIds) {
+    const item = byId.get(id);
+    if (!item || taken.has(id)) continue;
+    taken.add(id);
+    out.push({ id, state: stateOf(item) });
+  }
+  for (const item of todayItems) {
+    if (taken.has(item.id)) continue;
+    taken.add(item.id);
+    out.push({ id: item.id, state: stateOf(item) });
+  }
+  return out;
+}
+
+/** "3 of 8 left": where the card is in the queue, for the row under it. */
+export function todayBarPlace(index: number, count: number, doneToday = 0): string {
+  if (count > 0) return `${index + 1} of ${count} left`;
+  return doneToday > 0 ? 'All done today' : 'Nothing due today';
+}
+
+/** The bar's spoken label: "2 of 5 done, 1 late", or "All clear today" for the empty day's one full segment. */
+export function todayBarWords(segments: readonly TodayBarSegment[], done: number, late: number): string {
+  if (segments.length === 1 && segments[0].id === TODAY_BAR_ALL_CLEAR) return 'All clear today';
+  return `${done} of ${segments.length} done${late ? `, ${late} late` : ''}`;
+}
+
+/** The id of the empty day's one full segment. */
+export const TODAY_BAR_ALL_CLEAR = 'all-clear';
+
+/** The empty day's "Next up": the soonest open item after today, by day then time (items come unsorted). */
+export function nextUpAfter(items: readonly HeroItem[], todayISO: string): HeroItem | null {
+  let best: HeroItem | null = null;
+  for (const i of items) {
+    if (i.done || !i.dueDate || i.dueDate <= todayISO) continue;
+    if (!best || i.dueDate < best.dueDate! || (i.dueDate === best.dueDate && (i.dueTime ?? '99') < (best.dueTime ?? '99'))) best = i;
+  }
+  return best;
+}

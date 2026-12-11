@@ -38,6 +38,7 @@ import {
   type InsuranceStatus,
 } from './insurance';
 import { insuranceCostLede, insuranceKpis, monthlyOutgoings, policyTimeline, spendByKind } from './dashboard';
+import { visibleTo } from '../../privacy';
 
 /** `groupId` undefined opens the inert store (the module is off). `region` picks the compare sites and cover notes. */
 export function useInsurance(groupId: string | undefined, currentUserId: string | null | undefined, region?: string | null) {
@@ -46,7 +47,7 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
   const loaded = useStoreLoaded(store$);
   // RLS already keeps another person's "Just me" policy off this device; this
   // keeps a row cached before it went private off the screen too.
-  const rows = useRows(store$, (p) => !(p.private && p.created_by !== currentUserId));
+  const rows = useRows(store$, visibleTo('insurance_policies', currentUserId));
   const helpers = useStoreHelpers(store$, currentUserId);
   const today = todayISO();
   // Country, currency, review statuses and who it covers need

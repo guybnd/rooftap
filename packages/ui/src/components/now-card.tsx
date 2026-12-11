@@ -100,6 +100,8 @@ export interface NowCardInternalProps extends NowCardProps {
   onToggleExpanded?: () => void;
   /** Pop: the card is one of a stack. */
   deck?: NowCardDeckSlot;
+  /** Pop: the card's fill, whatever its item's section (Home's card under the today bar, HOUP-884). */
+  fill?: string | null;
   /**
    * Graphite's deck (now-card-deck.tsx): the card fills the box the deck gives it, so every card is
    * the deck's one height with one face, and reports its content's height (padding included; add NOW_CARD_CHROME for the border).
@@ -149,10 +151,11 @@ export function NowCardFrame({
   strip,
   deck,
   box,
+  fill,
 }: NowCardInternalProps) {
   const material = useThemeMaterial();
   // The Now card is Home's main card: at night it keeps its full colour.
-  const sketch = useSketchBox({ main: true });
+  const sketch = useSketchBox({ main: true, fill });
   const headingFace = useSketchHeading();
   const opensInPlace = body != null && !!onToggleExpanded;
   const onPress = opensInPlace ? onToggleExpanded : onOpen;
@@ -396,9 +399,23 @@ export interface NowCardPagerItem extends Omit<NowCardProps, 'className'> {
   id: string;
 }
 
+/** Steers the Pop stack from outside (Home's today bar and the row under the card, HOUP-884). */
+export interface NowCardPagerHandle {
+  /** Brings this item's card on top, the short way round. */
+  goTo: (id: string) => void;
+  next: () => void;
+  back: () => void;
+}
+
 export interface NowCardPagerProps {
   /** The queue, in order (core pickNowQueue). Empty renders nothing. */
   items: NowCardPagerItem[];
+  /** Pop: every card in this colour (the today bar's current segment), and no strip in the card's top edge. */
+  fill?: string | null;
+  /** Pop: tells which item is on top, its place and the queue's length, whenever that changes. */
+  onTop?: (id: string | null, index: number, count: number) => void;
+  /** Pop: steer the stack from outside. */
+  handle?: React.Ref<NowCardPagerHandle>;
   className?: string;
   style?: StyleProp<ViewStyle>;
   /**

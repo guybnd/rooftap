@@ -4,17 +4,21 @@
 // calls core openCommentsSheet(); this host, mounted once in the app shell,
 // shows the item's name, its comments and the comment box. Close it and you
 // are where you were. Phone twin: @homeup/ui CommentsSheet.
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
   closeCommentsSheet,
   getCommentsSheet,
   commentsSheetCaption,
   commentsSheetSource,
+  useCommentsRead,
   useCommentsSheet,
+  type CommentsSheetTarget,
 } from "@homeup/core";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { EntityComments } from "@/components/entity-comments";
+import { createClient } from "@/lib/supabase/client";
+import { useDataCache } from "@/lib/data-cache";
 
 const SHEET =
   "flex max-h-[88dvh] flex-col rounded-t-[26px] border-t-[2.5px] border-foreground bg-background px-4 pb-[max(22px,env(safe-area-inset-bottom))] pt-2.5 text-foreground shadow-[0_-4px_0_var(--foreground)] sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[26px] sm:border-[2.5px] sm:pt-4";
@@ -60,18 +64,28 @@ export function CommentsSheetHost() {
             <h2 ref={titleRef} tabIndex={-1} className="mb-3 mt-0.5 font-heading text-[22px] font-black leading-tight text-foreground outline-none">
               {target.title}
             </h2>
-            <EntityComments
-              key={`${target.kind}:${target.entityId}`}
-              {...commentsSheetSource(target)}
-              onChanged={target.onChanged}
-              privacy={target.privacy}
-              highlightId={target.highlightId}
-              pinBox
-              listRef={contentRef}
-            />
+            <SheetComments key={`${target.kind}:${target.entityId}`} target={target} listRef={contentRef} />
           </div>
         )
       }
     </BottomSheet>
+  );
+}
+
+/** The item's comments, marking what is new since I last opened them (HOUP-893). */
+function SheetComments({ target, listRef }: { target: CommentsSheetTarget; listRef: (el: HTMLElement | null) => void }) {
+  const { currentUserId } = useDataCache();
+  const supabase = useMemo(() => createClient(), []);
+  const newSince = useCommentsRead(supabase, currentUserId, target.kind, target.entityId);
+  return (
+    <EntityComments
+      {...commentsSheetSource(target)}
+      onChanged={target.onChanged}
+      privacy={target.privacy}
+      highlightId={target.highlightId}
+      newSince={newSince}
+      pinBox
+      listRef={listRef}
+    />
   );
 }

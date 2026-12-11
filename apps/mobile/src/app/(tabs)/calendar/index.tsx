@@ -84,6 +84,7 @@ import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet'
 import { useRows } from '@homeup/core';
 import { FOCUS_SCROLL_DELAY_MS, useFocusId } from '@/components/focus-flash';
 import { displayLocale } from '@homeup/core';
+import { visibleTo } from '@homeup/core';
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -130,7 +131,7 @@ export default function CalendarSectionScreen() {
   );
   const allGroupEvents = useRows(events$);
   const groupEvents = React.useMemo(
-    () => allGroupEvents.filter((e) => !e.private || e.created_by === currentUserId),
+    () => allGroupEvents.filter(visibleTo('events', currentUserId)),
     [allGroupEvents, currentUserId]
   );
   // Travel between back-to-back events with places, on the later one's agenda row (core event-legs.ts).

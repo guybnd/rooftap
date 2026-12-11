@@ -23,6 +23,7 @@ import { moneyBrief } from './modules/costs/helper-brief';
 import { weekBrief } from './modules/household/helper-brief';
 import { dinnersBrief } from './modules/meals/helper-brief';
 import { giftsBrief } from './modules/occasions/helper-brief';
+import { visibleTo } from './privacy';
 
 interface BriefInput {
   /** Set only while this helper's chat is open. */
@@ -55,7 +56,7 @@ export function useMoneyHelper({ groupId, today }: BriefInput): HelperBriefState
 export function useWeekHelper({ groupId, currentUserId, today }: BriefInput): HelperBriefState {
   const tasks$ = householdTasks$(groupId ?? undefined);
   useReconnectSync(tasks$);
-  const tasks = use$(() => live<HouseholdTask>(tasks$.get()).filter((t) => !(t.private && t.assigned_to !== currentUserId)));
+  const tasks = use$(() => live<HouseholdTask>(tasks$.get()).filter(visibleTo('household_tasks', currentUserId)));
   const brief = useMemo(() => (groupId ? weekBrief({ tasks, today, me: currentUserId }) : null), [groupId, tasks, today, currentUserId]);
   return factsOnly(brief);
 }
@@ -75,9 +76,8 @@ export function useGiftsHelper({ groupId, currentUserId, today }: BriefInput): H
   const ideas$ = giftIdeas$(groupId ?? undefined);
   useReconnectSync(occ$);
   useReconnectSync(ideas$);
-  const kept = (r: { hidden_from?: string[] | null }) => !!currentUserId && (r.hidden_from ?? []).includes(currentUserId);
-  const occasions = use$(() => live<Occasion>(occ$.get()).filter((o) => !kept(o)));
-  const ideas = use$(() => live<GiftIdea>(ideas$.get()).filter((i) => !kept(i)));
+  const occasions = use$(() => live<Occasion>(occ$.get()).filter(visibleTo('occasions', currentUserId)));
+  const ideas = use$(() => live<GiftIdea>(ideas$.get()).filter(visibleTo('gift_ideas', currentUserId)));
   const brief = useMemo(() => (groupId ? giftsBrief({ occasions, ideas, today, me: currentUserId }) : null), [groupId, occasions, ideas, today, currentUserId]);
   return factsOnly(brief);
 }

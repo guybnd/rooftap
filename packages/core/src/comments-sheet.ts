@@ -7,9 +7,9 @@ import type { CommentItemPrivacy } from './comment-mentions';
 
 /** The kinds of item that hold comments today, with their tables. */
 export const COMMENT_KINDS = {
-  task: { table: 'household_task_comments', fkColumn: 'household_task_id', noun: 'to-do', caption: 'To-do' },
-  cost: { table: 'cost_item_comments', fkColumn: 'cost_item_id', noun: 'cost', caption: 'Cost' },
-  setup: { table: 'setup_item_comments', fkColumn: 'setup_item_id', noun: 'item', caption: 'Setup' },
+  task: { table: 'household_task_comments', fkColumn: 'household_task_id', noun: 'to-do', caption: 'To-do', module: 'household' },
+  cost: { table: 'cost_item_comments', fkColumn: 'cost_item_id', noun: 'cost', caption: 'Cost', module: 'costs' },
+  setup: { table: 'setup_item_comments', fkColumn: 'setup_item_id', noun: 'item', caption: 'Setup', module: 'setup' },
 } as const;
 export type CommentKind = keyof typeof COMMENT_KINDS;
 

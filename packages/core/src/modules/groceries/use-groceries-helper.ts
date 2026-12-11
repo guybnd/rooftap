@@ -21,6 +21,7 @@ import { buildNeededGroceryItem, recipeNoteFor } from '../recipes/recipes';
 import { useRecipeMatch } from '../recipes/use-recipe-match';
 import { briefMissing, groceriesBrief } from './helper-brief';
 import { useRows } from '../../data/use-rows';
+import { visibleTo } from '../../privacy';
 
 
 export function useGroceriesHelper(input: {
@@ -41,8 +42,7 @@ export function useGroceriesHelper(input: {
   const { writeRow, patchRow } = useStoreHelpers(items$, currentUserId);
   const { staples } = useRecipeMatch(mealGroup, currentUserId);
 
-  const items = useRows(items$, (i) => !(i.private && i.assigned_to !== currentUserId)
-  );
+  const items = useRows(items$, visibleTo('grocery_items', currentUserId));
   const entries = useRows(entries$);
   const recipeRows = useRows(recs$);
   const ingredientRows = useRows(ings$);

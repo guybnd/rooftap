@@ -2,6 +2,7 @@ import { withinTokenRateLimit } from "@/lib/limits";
 import { randomBytes, createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HouseholdTask, GroupEvent, GroceryItem } from '@homeup/core';
+import { visibleTo } from "@homeup/core";
 
 const TOKEN_PREFIX = "houp_pat_";
 
@@ -133,17 +134,17 @@ export async function resolveGroupId(admin: SupabaseClient, userId: string): Pro
 export function visibleTasks(tasks: HouseholdTask[], userId: string): HouseholdTask[] {
   return tasks
     .filter((t) => !t.deleted)
-    .filter((t) => !(t.private && t.assigned_to !== userId));
+    .filter(visibleTo("household_tasks", userId));
 }
 
 export function visibleEvents(events: GroupEvent[], userId: string): GroupEvent[] {
   return events
     .filter((e) => !e.deleted)
-    .filter((e) => !(e.private && e.created_by !== userId));
+    .filter(visibleTo("events", userId));
 }
 
 export function visibleGroceryItems(items: GroceryItem[], userId: string): GroceryItem[] {
   return items
     .filter((i) => !i.deleted)
-    .filter((i) => !(i.private && i.assigned_to !== userId));
+    .filter(visibleTo("grocery_items", userId));
 }

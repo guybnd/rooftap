@@ -21,6 +21,8 @@ const { server: SERVER, account: ACCOUNT } = REACH_REASONS;
 
 /** Tables that belong to no module: the household, accounts and server bookkeeping. */
 const PLATFORM_TABLES: Record<string, Reach> = {
+  // HOUP-893: when a person last opened an item's comments; their own read marks, no use to the Assistant.
+  comment_reads: { none: 'Read marks for comments: each person sees only their own, and they only drive the New marks' },
   groups: { none: 'The household itself. Tools read its region and currency as they need them.' },
   group_members: { none: 'Members are named in the prompt; changing membership stays in Settings.' },
   group_invitations: { none: ACCOUNT },

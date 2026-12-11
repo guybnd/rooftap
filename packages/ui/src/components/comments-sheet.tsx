@@ -7,7 +7,14 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Text } from './text';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { closeCommentsSheet, commentsSheetCaption, commentsSheetSource, useCommentsSheet } from '@homeup/core';
+import {
+  closeCommentsSheet,
+  commentsSheetCaption,
+  commentsSheetSource,
+  useCommentsRead,
+  useCommentsSheet,
+  type CommentsSheetTarget,
+} from '@homeup/core';
 import { BottomSheet } from './bottom-sheet';
 import { EntityComments, type EntityCommentsProps } from './entity-comments';
 
@@ -40,19 +47,31 @@ export function CommentsSheetHost({ supabase, currentUserId, memberProfiles }: C
           <Text className="mb-3 mt-0.5 font-heading text-[22px] text-foreground" numberOfLines={2}>
             {target.title}
           </Text>
-          <EntityComments
+          <SheetComments
             key={`${target.kind}:${target.entityId}`}
-            {...commentsSheetSource(target)}
+            target={target}
             supabase={supabase}
             currentUserId={currentUserId}
             memberProfiles={memberProfiles}
-            onChanged={target.onChanged}
-            privacy={target.privacy}
-            highlightId={target.highlightId}
-            pinBox
           />
         </View>
       )}
     </BottomSheet>
+  );
+}
+
+/** The item's comments, marking what is new since I last opened them (HOUP-893). */
+function SheetComments({ target, ...host }: CommentsSheetHostProps & { target: CommentsSheetTarget }) {
+  const newSince = useCommentsRead(host.supabase, host.currentUserId, target.kind, target.entityId);
+  return (
+    <EntityComments
+      {...commentsSheetSource(target)}
+      {...host}
+      onChanged={target.onChanged}
+      privacy={target.privacy}
+      highlightId={target.highlightId}
+      newSince={newSince}
+      pinBox
+    />
   );
 }

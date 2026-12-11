@@ -21,9 +21,9 @@
 // and turning the page folds it too. `progress` gives such a card its own
 // segmented meter under the meta line (H3: the meter sits with its list).
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { MOTION_DURATIONS_MS, MOTION_EASE, isPopTheme, nowQueueIndex } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, POP_INK, VAPOR, isPopTheme, nowQueueIndex } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
 import { NowCardStack } from "./now-card-stack";
@@ -140,7 +140,7 @@ export function NowCardFrame({
         deck?.fill && "absolute inset-0 overflow-hidden",
         className
       )}
-      style={deck?.shadow ? { boxShadow: deck.shadow === "none" ? "none" : deck.shadow } : undefined}
+      style={{ ...(deck?.shadow ? { boxShadow: deck.shadow === "none" ? "none" : deck.shadow } : null), ...(deck?.paint ? paintVars(deck.paint) : null) }}
     >
       {/* Graphite: the item's hue lights the card's corner and breathes. */}
       <EdgeLight sectionId={sectionId} breathe />
@@ -200,6 +200,36 @@ export interface NowCardDeckSlot {
   hideContent?: boolean;
   /** The card's drop, or "none" where the stack stands in its place. */
   shadow?: string;
+  /** Pop: the card in this colour whatever its tiles (Home's card under the today bar, HOUP-884); a bright block with ink text at night. */
+  paint?: { fill: string; night: boolean };
+}
+
+/** The CSS a painted card takes (pop-css.ts draws a one-section card the same way). */
+function paintVars({ fill, night }: { fill: string; night: boolean }): CSSProperties {
+  const vars: Record<string, string> = { "--pop-card-fill": fill, "--pop-card-shadow": night ? VAPOR.ink : POP_INK, "--pop-dots": "none" };
+  if (night) {
+    Object.assign(vars, {
+      "--foreground": VAPOR.ink,
+      "--card-foreground": VAPOR.ink,
+      "--muted-foreground": VAPOR.inkSoft,
+      "--pop-tile-in": VAPOR.ink,
+      "--pop-glyph-in": fill,
+      "--pop-btn": VAPOR.ink,
+      "--pop-btn-rim": VAPOR.ink,
+      "--pop-btn-text": "#fff",
+      "--pop-warn-text": VAPOR.ink,
+      "--pop-rule": VAPOR.ink,
+      color: VAPOR.ink,
+    });
+  }
+  return vars as CSSProperties;
+}
+
+/** Steers the Pop stack from outside (Home's today bar and the row under the card, HOUP-884). */
+export interface NowCardPagerHandle {
+  goTo: (id: string) => void;
+  next: () => void;
+  back: () => void;
 }
 
 export interface NowCardPagerItem extends Omit<NowCardProps, "className"> {
@@ -240,6 +270,9 @@ export function NowCardPager(props: NowCardPagerProps) {
         className={props.className}
         finishAs={props.finishAs}
         night={theme === "pop-night"}
+        fill={props.fill}
+        onTop={props.onTop}
+        handle={props.handle}
       />
     );
   }
@@ -257,6 +290,12 @@ export interface NowCardPagerProps {
    * moves as you page. On by default (audit pick nowgap A).
    */
   fitActive?: boolean;
+  /** Pop: every card in this colour (the today bar's current segment), and no dots row under it. */
+  fill?: string | null;
+  /** Pop: tells which item is on top, its place and the queue's length, whenever that changes. */
+  onTop?: (id: string | null, index: number, count: number) => void;
+  /** Pop: steer the stack from outside. */
+  handle?: Ref<NowCardPagerHandle>;
 }
 
 function NowCardStrip({

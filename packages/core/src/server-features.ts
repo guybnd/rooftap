@@ -205,6 +205,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261211160000_updates_waiting_on',
     label: 'waiting on someone, and dated updates, on to-dos and insurance policies',
   },
+  'comments.reads': {
+    minSchema: '20261211170000_comment_reads',
+    label: 'new comments marked until you read them',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

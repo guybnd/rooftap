@@ -12,6 +12,7 @@ import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import { daysUntilISO } from '../../date-utils';
 import { useModules } from '../../modules-store';
+import { visibleTo } from '../../privacy';
 import {
   contactFromInput,
   contactLinkedItems,
@@ -120,7 +121,7 @@ function useVisibleContacts(groupId: string | undefined, currentUserId: string |
   const store$ = contacts$(groupId);
   useReconnectSync(store$);
   const loaded = useStoreLoaded(store$);
-  const rows = useRows(store$, (c) => !(c.private && c.created_by !== currentUserId));
+  const rows = useRows(store$, visibleTo('contacts', currentUserId));
   const contacts = useMemo(() => sortContacts(rows), [rows]);
   return { loaded, contacts };
 }

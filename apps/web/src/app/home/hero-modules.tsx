@@ -13,7 +13,9 @@
 
 import { type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { CloudRain, CloudSnow, Flame, ShoppingBag, ShoppingCart, Sun, Sunset, Wind, type LucideIcon } from 'lucide-react';
+import { CloudRain, CloudSnow, Flame, Receipt, ShoppingBag, ShoppingCart, Sun, Sunset, Wallet, Wind, type LucideIcon } from 'lucide-react';
+import { homeChipBills, homeChipBudget, homeChipGroceries } from '@homeup/core';
+import { PopHomeChip } from '@/components/ui/pulse-tile';
 import type { HeroTipGlyph, HeroModuleMeta, HomeLensKey, HouseholdTask, CostItem, ModuleFeatureId, WeatherData } from '@homeup/core';
 import {
   HERO_MODULES as CORE_HERO_MODULES,
@@ -60,6 +62,10 @@ export interface HeroModuleContext {
   onLens?: (key: HomeLensKey) => void;
   /** The weather block is showing, so the weather tip stays quiet (core heroTip). */
   skyShown?: boolean;
+  /** Pop's phone layout (round 4 tiles A2, HOUP-885): Budget, Bills and Groceries draw as chips with two lines. */
+  popChips?: { night: boolean };
+  /** The names still to buy, for the Groceries chip's second line. */
+  groceryNames?: string[];
 }
 
 /** A lens shortcut's tap: filter Home in place when the page offers it, else open the section. */
@@ -67,6 +73,12 @@ function lensTap(ctx: HeroModuleContext, key: HomeLensKey, href: string): Pick<P
   const onLens = ctx.onLens;
   if (!onLens) return { href };
   return { onPress: () => onLens(key), selected: ctx.lens === key };
+}
+
+/** A Pop chip's tap: it switches the list below (a chip never links away). */
+function chipTap(ctx: HeroModuleContext, key: HomeLensKey): { onPress?: () => void; selected?: boolean } {
+  const onLens = ctx.onLens;
+  return onLens ? { onPress: () => onLens(key), selected: ctx.lens === key } : {};
 }
 
 export interface HeroModule extends HeroModuleMeta {
@@ -225,6 +237,23 @@ const RENDERS: Partial<Record<string, NonNullable<HeroModule['render']>>> = {
     }
     const spend = ctx.costMonth.paidCents;
     const tone = goalTone(ctx.costMonth, ctx.budgetCents, ctx.now);
+    if (ctx.popChips) {
+      const lines = homeChipBudget(spend, ctx.budgetCents);
+      return (
+        <PopHomeChip
+          {...chipTap(ctx, 'budgetPulse')}
+          chip="budgetPulse"
+          ariaLabel={`Budget, ${formatMoney(spend)} of ${formatMoney(ctx.budgetCents)} so far`}
+          label="Budget"
+          Icon={Wallet}
+          value={lines.value}
+          sub={lines.sub}
+          meter={{ value: spend, total: ctx.budgetCents }}
+          tone={tone}
+          night={ctx.popChips.night}
+        />
+      );
+    }
     return (
       <PulseTile
         {...lensTap(ctx, 'budgetPulse', '/costs')}
@@ -240,6 +269,10 @@ const RENDERS: Partial<Record<string, NonNullable<HeroModule['render']>>> = {
     const soonest = upcomingBills(ctx.costItems, ctx.now).slice(0, BILLS_DUE_MAX_ROWS);
     const next = soonest[0];
     if (!next) return null;
+    const chipLines = ctx.popChips ? homeChipBills(soonest, ctx.now) : null;
+    if (ctx.popChips && chipLines) {
+      return <PopHomeChip {...chipTap(ctx, 'billsDue')} chip="billsDue" label="Bills" Icon={Receipt} value={chipLines.value} valueEnd={chipLines.valueEnd} sub={chipLines.sub} night={ctx.popChips.night} />;
+    }
     return (
       <PulseTile
         {...lensTap(ctx, 'billsDue', '/costs')}
@@ -257,6 +290,20 @@ const RENDERS: Partial<Record<string, NonNullable<HeroModule['render']>>> = {
   },
   shoppingList: (ctx) => {
     if (ctx.groceryToBuyCount === 0) return null;
+    if (ctx.popChips) {
+      const lines = homeChipGroceries(ctx.groceryNames ?? []);
+      return (
+        <PopHomeChip
+          {...chipTap(ctx, 'shoppingList')}
+          chip="shoppingList"
+          label="Groceries"
+          Icon={ShoppingCart}
+          value={`${ctx.groceryToBuyCount} to buy`}
+          sub={lines?.sub}
+          night={ctx.popChips.night}
+        />
+      );
+    }
     return (
       <PulseTile
         {...lensTap(ctx, 'shoppingList', '/groceries')}

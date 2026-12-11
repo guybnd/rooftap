@@ -13,6 +13,7 @@ import {
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { canSee } from "@/lib/mcp/tool-data";
 import { isUuid, pathInGroup, safePathParts } from "./paths";
+import { canSee as canSeeRow } from "@homeup/core";
 
 // Every kind of hosted file, and how the file gate finds one from its row.
 // A file is always named by the row that owns it (a document, a cost line's
@@ -200,7 +201,7 @@ export const FILE_KINDS = {
         area: COST_DOCUMENTS_AREA,
         path: row.storage_path,
         // HOUP-851: a "Just me" receipt is only for the person who uploaded it.
-        visibleTo: (userId) => itemVisible(userId) && (row.private !== true || row.uploaded_by === userId),
+        visibleTo: (userId) => itemVisible(userId) && canSeeRow("cost_documents", row, { userId }),
       };
     },
     namedBy(admin, groupId, area, path): Promise<FoundFile[]> {

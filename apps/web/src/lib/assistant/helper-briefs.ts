@@ -23,6 +23,7 @@ import {
 } from "@homeup/core";
 import { visibleGroceryItems, visibleTasks } from "@/lib/pat";
 import { todayIn } from "@/lib/meal-plan-server";
+import { visibleTo } from "@homeup/core";
 
 // A module helper's brief on the server (core module-helpers.ts): the same
 // pure function the apps run on their stores, fed from the database with the
@@ -112,10 +113,9 @@ async function gifts(ctx: HelperBriefContext): Promise<HelperBrief> {
     ctx.admin.from("occasions").select("*").eq("group_id", ctx.groupId).eq("deleted", false),
     ctx.admin.from("gift_ideas").select("*").eq("group_id", ctx.groupId).eq("deleted", false),
   ]);
-  const seen = <T extends { hidden_from?: string[] | null }>(rows: T[]) => rows.filter((r) => !(r.hidden_from ?? []).includes(ctx.userId));
   return giftsBrief({
-    occasions: seen((occRes.data ?? []) as Occasion[]),
-    ideas: seen((ideaRes.data ?? []) as GiftIdea[]),
+    occasions: ((occRes.data ?? []) as Occasion[]).filter(visibleTo("occasions", ctx.userId)),
+    ideas: ((ideaRes.data ?? []) as GiftIdea[]).filter(visibleTo("gift_ideas", ctx.userId)),
     today: todayIn(ctx.timeZone, ctx.now),
     me: ctx.userId,
   });

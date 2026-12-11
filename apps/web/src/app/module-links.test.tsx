@@ -393,12 +393,17 @@ async function crawl(surface: () => React.ReactElement): Promise<Set<string>> {
   // Home's big card is a stack under Pop: a card further down the queue is
   // only drawn once it comes on top. Step to each card and tap what it holds.
   await mount(surface);
-  const cards = Number(document.querySelector('[data-stack] [role="status"]')?.getAttribute("aria-label")?.split(" of ")[1] ?? 0);
+  // The stack's own dots, or under Pop's round 4 layout the row under the card ("1 of 3 left", HOUP-884).
+  const place = Array.from(document.querySelectorAll("span")).find((e) => /^\d+ of \d+ left$/.test(e.textContent ?? ""))?.textContent;
+  const cards = Number(document.querySelector('[data-stack] [role="status"]')?.getAttribute("aria-label")?.split(" of ")[1] ?? place?.split(" of ")[1]?.split(" ")[0] ?? 0);
   await unmount();
   for (let steps = 1; steps < cards; steps++) {
     await mount(surface);
     for (let step = 0; step < steps; step++) {
-      const next = document.querySelector<HTMLElement>('[data-stack] button[aria-label="Next item"]');
+      const next =
+        document.querySelector<HTMLElement>('[data-stack] button[aria-label="Next item"]') ??
+        Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => b.textContent === "Next card") ??
+        null;
       if (next) await act(async () => next.click());
     }
     const top = document.querySelector('[data-stack] [data-card="top"]');

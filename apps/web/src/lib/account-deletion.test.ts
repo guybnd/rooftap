@@ -18,6 +18,7 @@ const PERSONAL = new Set([
   "apartment_comments.user_id",
   "apartment_preliminary_scores.user_id",
   "app_feedback.user_id",
+  "comment_reads.user_id",
   "assistant_conversations.owner_id", // private chats only; household chats have no owner
   "assistant_member_limits.user_id",
   "assistant_memories.owner_id", // private notes only

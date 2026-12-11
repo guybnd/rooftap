@@ -24,6 +24,7 @@
 // button that wears a coral dot while any is on. Quick add went: the tab
 // bar's + already adds.
 
+import { NewCommentsCard } from '@/components/new-comments-card';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
@@ -503,6 +504,11 @@ export function TodayHero({
           </div>
         }
       />
+
+      {/* HOUP-893: comments by others you have not opened yet (row comments, unread B). */}
+      <div className="mx-4 mb-3 empty:hidden">
+        <NewCommentsCard groupId={groupId} />
+      </div>
 
       {/* List */}
       <div id="heroList">

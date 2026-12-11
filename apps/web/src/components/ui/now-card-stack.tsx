@@ -19,13 +19,13 @@
 // transitions on the spring tokens (`--pop-spring`, `--pop-stack-step`), and
 // a card that leaves is animated with the Web Animations API, which the
 // pager already uses for a card arriving.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
 import { POP_CARD_STAMP, POP_STACK, VAPOR, nowQueueIndex, popTile, sectionHue } from '@homeup/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from './slide-to-complete';
 import { DoneStamp } from '@/components/done-stamp';
-import { NowCardFrame, PagerButton, type NowCardPagerItem, type NowCardProps } from './now-card';
+import { NowCardFrame, PagerButton, type NowCardPagerHandle, type NowCardPagerItem, type NowCardProps } from './now-card';
 
 /** A card's step down the stack: where its hard drop would be. */
 const DAY_STEP = { dx: 5, dy: 6 };
@@ -52,11 +52,18 @@ export function NowCardStack({
   className,
   finishAs,
   night,
+  fill: cardFill,
+  onTop,
+  handle,
 }: {
   items: NowCardPagerItem[];
   className?: string;
   finishAs?: NowCardProps['finishAs'];
   night: boolean;
+  /** Every card in this colour (Home's card under the today bar, HOUP-884), and no dots row under it. */
+  fill?: string | null;
+  onTop?: (id: string | null, index: number, count: number) => void;
+  handle?: Ref<NowCardPagerHandle>;
 }) {
   const step = night ? NIGHT_STEP : DAY_STEP;
   // Which item the person flicked to (null follows the head) and where it was.
@@ -295,6 +302,33 @@ export function NowCardStack({
   useEffect(() => {
     if (live && !incoming && queued.current !== 0) stepOn();
   });
+  // Home's today bar and the row under the card steer the stack (HOUP-884).
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+  const place = useRef({ index, n, ids });
+  place.current = { index, n, ids };
+  useImperativeHandle(
+    handle,
+    () => ({
+      goTo: (id: string) => {
+        const to = place.current.ids.indexOf(id);
+        if (to >= 0) goToRef.current(to);
+      },
+      next: () => {
+        const { index: from, n: count } = place.current;
+        if (count > 1) goToRef.current((from + 1) % count);
+      },
+      back: () => {
+        const { index: from, n: count } = place.current;
+        if (count > 1) goToRef.current((from - 1 + count) % count);
+      },
+    }),
+    []
+  );
+  const topId = leaving ? null : n ? at(0).id : null;
+  useEffect(() => {
+    onTop?.(topId, index, n);
+  }, [onTop, topId, index, n]);
 
   // ── Finishing ──────────────────────────────────────────────────────────
   const celebrate = (item: NowCardPagerItem) => {
@@ -379,7 +413,7 @@ export function NowCardStack({
             className="pointer-events-none absolute inset-0 rounded-3xl border-[2.5px]"
             style={{
               borderColor: night ? VAPOR.ink : '#161616',
-              background: colours(edge.item.sectionId, night).fill,
+              background: cardFill ?? colours(edge.item.sectionId, night).fill,
               transform: `translate(${step.dx * slot(edge.rank)}px, ${step.dy * slot(edge.rank)}px)`,
               ...move,
             }}
@@ -394,6 +428,7 @@ export function NowCardStack({
             night={night}
             stacked={stacked}
             finishAs={finishAs}
+            paint={cardFill ? { fill: cardFill, night } : undefined}
             style={{ transform: `translate(${step.dx * slot(rank + 1)}px, ${step.dy * slot(rank + 1)}px)`, ...move }}
             hideContent={dragX >= 0 && !leaving}
           />
@@ -406,6 +441,7 @@ export function NowCardStack({
           night={night}
           stacked={stacked}
           finishAs={finishAs}
+          paint={cardFill ? { fill: cardFill, night } : undefined}
           style={
             leaving
               ? {}
@@ -442,6 +478,7 @@ export function NowCardStack({
             night={night}
             stacked={false}
             finishAs={finishAs}
+            paint={cardFill ? { fill: cardFill, night } : undefined}
             style={{
               transform: `translateX(${inX ?? 0}px) rotate(${Math.max(-POP_STACK.backTiltMax, Math.min(0, (inX ?? 0) / POP_STACK.backTiltPer))}deg)`,
               ...(dragging ? {} : { transition: 'transform var(--pop-stack-land-ms,320ms) var(--pop-stack-land,ease-out)' }),
@@ -450,7 +487,7 @@ export function NowCardStack({
         )}
       </div>
       {/* Where the card is in the queue, and the way through it with a mouse. */}
-      {n > 1 && (
+      {n > 1 && !cardFill && (
         <div className="flex items-center justify-center gap-2" aria-label="Up next" role="group">
           <PagerButton label="Previous item" disabled={!live || index === 0} onClick={() => goTo(index - 1)}>
             <ChevronLeft className="h-4 w-4" />
@@ -480,6 +517,7 @@ function StackCard({
   hideContent,
   stamp,
   hitKey,
+  paint,
   ...rest
 }: {
   ref?: React.Ref<HTMLDivElement>;
@@ -492,6 +530,8 @@ function StackCard({
   /** Done is stamped on the card: called at the hit. */
   stamp?: () => void;
   hitKey?: number;
+  /** The card in this colour (Home's card under the today bar). */
+  paint?: { fill: string; night: boolean };
   finishAs?: NowCardProps['finishAs'];
   expanded?: boolean;
   onToggleExpanded?: () => void;
@@ -499,7 +539,7 @@ function StackCard({
   onComplete?: () => void;
   headProps?: React.HTMLAttributes<HTMLDivElement>;
 }) {
-  const { shade } = colours(item.sectionId, night);
+  const shade = paint ? (night ? VAPOR.ink : '#161616') : colours(item.sectionId, night).shade;
   return (
     <div
       ref={ref}
@@ -520,7 +560,7 @@ function StackCard({
         footer={item.footer}
         {...rest}
         onComplete={rest.onComplete ?? (item.onComplete ? NOTHING : undefined)}
-        deck={{ fill: role !== 'top', hideContent, shadow: stacked && role === 'top' ? 'none' : `${night ? 6 : 5}px ${night ? 7 : 6}px 0 0 ${shade}` }}
+        deck={{ fill: role !== 'top', hideContent, paint, shadow: stacked && role === 'top' ? 'none' : `${night ? 6 : 5}px ${night ? 7 : 6}px 0 0 ${shade}` }}
         className="w-full"
       />
       {stamp && (

@@ -11,6 +11,7 @@ import { useRows } from './use-rows';
 import { useModules } from '../modules-store';
 import { compareStrings } from '../sort';
 import type { Contact } from '../modules/contacts/contacts';
+import { visibleTo } from '../privacy';
 import {
   CLEAR_WAITING,
   isWaiting,
@@ -55,7 +56,7 @@ export function useWaitingOn({
   const contactsOn = enabled && modules.feature(CONTACT_FEATURE[kind]);
   const store$ = contacts$(contactsOn ? (groupId ?? undefined) : undefined);
   useReconnectSync(store$);
-  const visible = useRows(store$, (c) => !(c.private && c.created_by !== currentUserId));
+  const visible = useRows(store$, visibleTo('contacts', currentUserId));
 
   /** A "Just me" contact only goes on its owner's private item (the database checks the same). */
   const candidates = useMemo(() => {
@@ -106,7 +107,7 @@ export function useWaitingStickers(groupId: string | null | undefined, currentUs
   const on = modules.server('household.waiting-on');
   const contactsOn = on && modules.feature(CONTACT_FEATURE[kind]);
   const store$ = contacts$(contactsOn ? (groupId ?? undefined) : undefined);
-  const visible = useRows(store$, (c) => !(c.private && c.created_by !== currentUserId));
+  const visible = useRows(store$, visibleTo('contacts', currentUserId));
   const byId = useMemo(() => new Map(visible.map((c: Contact) => [c.id, c])), [visible]);
   return useCallback(
     (item: WaitingFields) => (on ? waitingStickerLabel(item, item.waiting_on_contact_id ? byId.get(item.waiting_on_contact_id) : null) : null),

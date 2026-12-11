@@ -121,7 +121,7 @@ export function useRegisterSketchHue(hue: SectionHue): void {
  * `style` is undefined off the sketch themes; wrap children in `Group`
  * either way (it renders them as they are when there is nothing to collect).
  */
-export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean; rowFill?: string | null }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
+export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean; rowFill?: string | null; /** Pop: a box in this colour whatever its tiles (Home's Now card under the today bar, HOUP-884). */ fill?: string | null }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
   const rowSticker = !!opts?.rowSticker;
   // An unframed group (a ListGroup with no border) draws no box of its own:
   // its rows keep the block and fill of the box around it.
@@ -189,10 +189,13 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
   const popNight = material.pop && material.scheme === 'dark';
   const distinctPop = [...new Set(hues.values())];
   // A Home row sticker is always white (a purple panel at night), whatever its tile.
-  const singlePop = material.pop && hues.size === 1 && !rowSticker ? popTile(distinctPop[0], popNight) : null;
+  const fixed = material.pop && !rowSticker && opts?.fill ? opts.fill : null;
+  const singlePop = fixed
+    ? { cardFill: fixed, cardShadow: POP_INK }
+    : material.pop && hues.size === 1 && !rowSticker ? popTile(distinctPop[0], popNight) : null;
   // Vapor: the screen's main card (opts.main) keeps its full colour; every
   // other block is 15% calmer, so one card leads (audit pick, Dec 5).
-  const nightFill = singlePop ? (opts?.main ? singlePop.cardFill : popCalm(singlePop.cardFill)) : null;
+  const nightFill = singlePop ? (opts?.main || fixed ? singlePop.cardFill : popCalm(singlePop.cardFill)) : null;
   // A Home row sticker with a due fill (pick H) is a bright block at night: ink text.
   const rowFill = rowSticker && material.pop ? (opts?.rowFill ?? null) : null;
   const blockFill = inherit ? parentBlock : popNight && nightFill ? nightFill : popNight && rowFill ? rowFill : null;

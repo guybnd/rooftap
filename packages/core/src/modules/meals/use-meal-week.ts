@@ -47,6 +47,7 @@ import {
 } from './meal-plan';
 import { useRows } from '../../data/use-rows';
 import { compareStrings } from '../../sort';
+import { visibleTo } from '../../privacy';
 
 /** One dish on a night. */
 export interface MealDish {
@@ -134,7 +135,7 @@ export function useMealWeek(input: {
   const allRecipes = useRows(recs$, (r) => !r.draft);
   const allIngredients = useRows(ings$);
   const groceryItems = useRows(items$);
-  const events = useRows(events$, (e) => !(e.private && e.created_by !== currentUserId),);
+  const events = useRows(events$, visibleTo('events', currentUserId));
 
   const recipes = useMemo(() => [...allRecipes].sort((a, b) => compareStrings(a.title, b.title)), [allRecipes]);
   const recipesById = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
