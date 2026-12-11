@@ -72,6 +72,8 @@ describe('file types and names', () => {
     expect(documentDisplayFilename('C:\\scans\\Migdal 2027.PDF', 'application/pdf')).toBe('Migdal 2027.pdf');
     expect(documentDisplayFilename('photo.pdf', 'image/png')).toBe('photo.png');
     expect(documentDisplayFilename('.pdf', 'application/pdf')).toBe('file.pdf');
+    expect(documentDisplayFilename('bill\u202Egnp.exe.pdf', 'application/pdf')).toBe('billgnp.exe.pdf');
+    expect(documentDisplayFilename('a\u200Bb\u2066c.pdf', 'application/pdf')).toBe('abc.pdf');
   });
 });
 

@@ -113,6 +113,8 @@ export function documentDisplayFilename(filename: string, mimeType: string): str
     .pop()!
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f]/g, '')
+    // Direction and zero-width marks can make "bill\u202Efdp.exe" read as another type.
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
     .replace(/\.[^.]*$/, '')
     .trim()
     .slice(0, 150);

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dateIn, daysBetween, demoUuid, toDbValue } from "./seed-rows";
-import { clearOthers, demoConfig, isDemoUser, DEMO_GROUP_ID, DEMO_USER_IDS, passwordMark, personUpdate } from "./reset";
+import { clearOthers, demoConfig, demoPasswordWorks, isDemoUser, DEMO_GROUP_ID, DEMO_USER_IDS, passwordMark, personUpdate } from "./reset";
 import { demoPdf } from "./demo-pdf";
 import { recipeSteps, recipeTimerCount } from "@homeup/core";
 import { recipes } from "../../../landing-static/demo/fixtures";
@@ -149,5 +149,20 @@ describe("clearOthers", () => {
     const { admin, calls } = fakeAdmin(["seed", "today-check"]);
     expect(await clearOthers(admin, "shopper_price_snapshots", ["seed"])).toBeNull();
     expect(calls).toEqual([`delete shopper_price_snapshots group_id=${DEMO_GROUP_ID}`]);
+  });
+});
+
+describe("demoPasswordWorks", () => {
+  const answer = (status: number, body: object = {}) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  it("is false only when Auth refuses the password", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://db.test");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon");
+    expect(await demoPasswordWorks("demo@example.com", "pw", answer(200))).toBe(true);
+    expect(await demoPasswordWorks("demo@example.com", "pw", answer(400, { error_code: "invalid_credentials" }))).toBe(false);
+    expect(await demoPasswordWorks("demo@example.com", "pw", answer(400, { error_code: "captcha_failed" }))).toBe(true);
+    expect(await demoPasswordWorks("demo@example.com", "pw", answer(503))).toBe(true);
+    const down = (async () => { throw new Error("down"); }) as unknown as typeof fetch;
+    expect(await demoPasswordWorks("demo@example.com", "pw", down)).toBe(true);
+    vi.unstubAllEnvs();
   });
 });

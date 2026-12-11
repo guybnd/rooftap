@@ -238,10 +238,38 @@ export function personUpdate(
   return stored === undefined ? { ...attrs, app_metadata } : { ...attrs, password, app_metadata };
 }
 
+/**
+ * False only when Supabase Auth refuses the configured password: a visitor
+ * signed in to the public demo changed it. An outage or a missing key
+ * counts as "works", so a reset never signs people out by mistake.
+ */
+export async function demoPasswordWorks(email: string, password: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return true;
+  try {
+    const res = await fetchImpl(`${url.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { apikey: key, "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok || (res.status !== 400 && res.status !== 401)) return true;
+    // Only a wrong password counts: a captcha or a ban also answers 400.
+    const body = (await res.json().catch(() => null)) as { error_code?: string; error?: string } | null;
+    return !(body?.error_code === "invalid_credentials" || body?.error === "invalid_grant");
+  } catch {
+    return true;
+  }
+}
+
 /** password null: a person nobody signs in as, given a random password once. */
 async function ensurePerson(admin: SupabaseClient, id: string, email: string, password: string | null, name: string): Promise<string | null> {
   const existing = (await admin.auth.admin.getUserById(id)).data?.user ?? null;
   const attrs = personUpdate(existing, email, password, name);
+  // The demo login is public, so anyone signed in can change its password.
+  // Put the configured one back when it no longer works.
+  if (existing && password && !("password" in attrs) && !(await demoPasswordWorks(email, password))) attrs.password = password;
   const { error } = existing ? await admin.auth.admin.updateUserById(id, attrs) : await admin.auth.admin.createUser({ id, ...attrs });
   return error ? `${name}: ${error.message}` : null;
 }

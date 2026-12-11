@@ -22,6 +22,11 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   if (isDemoUser(user.id)) return NextResponse.json({ error: "The demo account can't be deleted" }, { status: 403 });
 
+  // JSON only: a cross-site form can send a text/plain body with the same
+  // words, but not this content type without a CORS preflight.
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+    return NextResponse.json({ error: "Send JSON" }, { status: 415 });
+  }
   const body = await request.json().catch(() => null);
   if (body?.confirm !== "delete") return NextResponse.json({ error: "Confirm the delete" }, { status: 400 });
 
