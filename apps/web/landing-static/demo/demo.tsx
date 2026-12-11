@@ -8,6 +8,8 @@ import "../../src/app/globals.css";
 import { sectionHueCss } from "../../src/lib/section-hue-css";
 import { AppSidebar } from "../../src/components/app-sidebar";
 import { ThemeProvider } from "../../src/components/theme-provider";
+// Registers the demo store environment before any page mounts (mocks/supabase-client.ts).
+import "@/lib/supabase/client";
 import { installFetchShim } from "./fetch-shim";
 import { seedLiveExtras } from "./live-extras";
 import { findScene, livePage, SCENES, type Scene } from "./scenes";

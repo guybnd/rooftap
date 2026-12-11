@@ -53,7 +53,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { perfMark } from '@/lib/perf-log';
 import { whyRender } from '@/lib/why-render';
-import { useGroupTableRealtime } from '@/lib/use-group-table-realtime';
+import { useGroupTableRealtime } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { isFlagParamSet } from '@/lib/route-params';
 import { useGroceryAux } from '@/features/groceries/use-grocery-aux';

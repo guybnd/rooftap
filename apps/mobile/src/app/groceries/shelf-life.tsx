@@ -18,6 +18,7 @@ import { useRouter } from 'expo-router';
 import { ArrowLeft, Clock, Eye, EyeOff, Plus, RotateCcw, Trash2 } from 'lucide-react-native';
 import { Text, BottomSheet, Button, Card, GroceryGlyph, Input, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, ScreenBackground, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
 import { AISLE_ORDER, getAisleMeta, getGroceryEmoji, canonicalizeItemName, formatMoney, formatRebuyInterval, SHELF_LIFE_DEFAULTS } from '@homeup/core';
+import { deleteItemLibraryEntry, fetchGroceryListAisles, fetchItemLibrary, upsertLibrary } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
@@ -73,15 +74,9 @@ export default function ItemLibraryScreen() {
   const fetchData = React.useCallback(async () => {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
-    const [overridesRes, itemsRes] = await Promise.all([
-      supabase
-        .from('grocery_item_library')
-        .select('item_name, shelf_life_days, typical_price_cents, aisle, hidden, created_at')
-        .eq('group_id', group.id),
-      supabase.from('grocery_items').select('name, aisle').eq('group_id', group.id),
-    ]);
-    setOverrides((overridesRes.data ?? []) as Override[]);
-    setListItems((itemsRes.data ?? []) as ListEntry[]);
+    const [overrideRows, itemRows] = await Promise.all([fetchItemLibrary(supabase, group.id), fetchGroceryListAisles(supabase, group.id)]);
+    setOverrides(overrideRows as Override[]);
+    setListItems(itemRows as ListEntry[]);
     setLoading(false);
   }, [group]);
 
@@ -187,7 +182,7 @@ export default function ItemLibraryScreen() {
   const upsert = async (name: string, patch: Partial<Omit<Override, 'item_name'>>) => {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
-    await supabase.from('grocery_item_library').upsert({ group_id: group.id, item_name: name, ...patch }, { onConflict: 'group_id,item_name' });
+    await upsertLibrary(supabase, group.id, name, patch);
     setOverrides((prev) => {
       const i = prev.findIndex((o) => canon(o.item_name) === canon(name));
       if (i >= 0) {
@@ -205,7 +200,7 @@ export default function ItemLibraryScreen() {
   const removeOverride = async (name: string) => {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
-    await supabase.from('grocery_item_library').delete().eq('group_id', group.id).eq('item_name', name);
+    await deleteItemLibraryEntry(supabase, group.id, name);
     setOverrides((prev) => prev.filter((o) => canon(o.item_name) !== canon(name)));
   };
 

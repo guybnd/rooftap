@@ -1,8 +1,7 @@
 import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
-import { appEnv } from "@/lib/env";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createRouteClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,22 +32,7 @@ export async function GET(request: Request) {
   }
 
   const cookieStore = await cookies();
-  const supabase = createServerClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
+  const supabase = await createRouteClient();
 
   const { error: exchangeError } = await authGateway.exchangeCodeForSession(supabase, code);
   if (exchangeError) {

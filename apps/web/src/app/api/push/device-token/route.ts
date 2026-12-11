@@ -1,6 +1,5 @@
 import { reportError } from "@homeup/core";
-import { appEnv } from "@/lib/env";
-import { createClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/supabase/session";
 
@@ -13,11 +12,7 @@ import { getSessionUser } from "@/lib/supabase/session";
 // would 401 every mobile call).
 
 function adminClient() {
-  return createClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  );
+  return createAdminClient();
 }
 
 // POST: upsert the device token for the current user (keyed on the token itself).

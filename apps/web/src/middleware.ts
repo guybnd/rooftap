@@ -1,36 +1,10 @@
 import { authGateway } from "@homeup/core/src/auth/gateway";
-import { appEnv } from "@/lib/env";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createMiddlewareClient } from "@/lib/supabase/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 import { isLandingPageEnabled } from "@/lib/landing";
 
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
-
-  const supabase = createServerClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
-          supabaseResponse = NextResponse.next({
-            request,
-          });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
+  const { supabase, response } = createMiddlewareClient(request);
 
   const isPublicRoute =
     request.nextUrl.pathname.startsWith("/login") ||
@@ -72,7 +46,7 @@ export async function middleware(request: NextRequest) {
   // The public landing page (lib/landing.ts says where it is on).
   const landing = isLandingPageEnabled();
   if (isPublicRoute || (landing && request.nextUrl.pathname === "/landing")) {
-    return supabaseResponse;
+    return response();
   }
 
   // HOUP-154 fix: native clients authenticate API calls with a Bearer token,
@@ -84,7 +58,7 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/api/") &&
     request.headers.get("authorization")?.startsWith("Bearer ")
   ) {
-    return supabaseResponse;
+    return response();
   }
 
   const {
@@ -108,7 +82,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return supabaseResponse;
+  return response();
 }
 
 export const config = {

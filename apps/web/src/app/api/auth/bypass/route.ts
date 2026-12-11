@@ -1,8 +1,7 @@
 import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
+import { createRouteClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -28,11 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
   }
 
-  const supabaseAdmin = createClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  );
+  const supabaseAdmin = createAdminClient();
 
   const bypassEmail = `${expectedUsername}@homeup.local`;
 
@@ -65,24 +60,7 @@ export async function POST(request: Request) {
   if (linkError || !linkData) {
     return NextResponse.json({ error: "Failed to generate session" }, { status: 500 });
   }
-
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
+  const supabase = await createRouteClient();
 
   const linkUrl = new URL(linkData.properties.action_link);
   const token_hash = linkUrl.searchParams.get("token_hash") ?? linkUrl.searchParams.get("token");

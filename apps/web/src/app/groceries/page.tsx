@@ -89,7 +89,7 @@ import { uploadReceipt } from '@/lib/grocery-sessions';
 import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
 import { RewardsCardsSheet } from './rewards-cards-sheet';
 import { fetchTodaySession, isBoughtToday, syncSession, todayStr, closeSession, updateSession as updateGrocerySession, effectiveSessionTotal, applyReceiptLearning, getEnabledModules, isFeatureEnabled } from '@homeup/core';
-import { useGroupTableRealtime } from '@/lib/hooks/use-group-table-realtime';
+import { useGroupTableRealtime } from '@homeup/core';
 import { ReAddSuggestions } from './re-add-suggestions';
 import { QuickAddMatches } from './quick-add-matches';
 import { GrocerySearchAdd } from './grocery-search-add';

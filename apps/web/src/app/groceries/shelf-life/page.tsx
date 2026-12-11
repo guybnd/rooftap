@@ -9,6 +9,7 @@ import { getGroceryEmoji } from '@homeup/core';
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { AISLE_META, AISLE_ORDER, getAisleColor } from '@homeup/core';
 import { formatMoney } from '@homeup/core';
+import { deleteItemLibraryEntry, fetchGroceryListAisles, fetchItemLibrary, upsertLibrary } from '@homeup/core';
 import {
   ArrowLeft, Search, Check, X, Plus, Trash2, RotateCcw, Repeat, DollarSign,
   MoreVertical, EyeOff, Eye,
@@ -77,18 +78,9 @@ export default function ItemLibraryPage() {
   const fetchData = useCallback(async () => {
     if (!group?.id) return;
     const supabase = createClient();
-    const [overridesRes, itemsRes] = await Promise.all([
-      supabase
-        .from('grocery_item_library')
-        .select('item_name, shelf_life_days, typical_price_cents, aisle, hidden, created_at')
-        .eq('group_id', group.id),
-      supabase
-        .from('grocery_items')
-        .select('name, aisle')
-        .eq('group_id', group.id),
-    ]);
-    setOverrides((overridesRes.data ?? []) as Override[]);
-    setListItems((itemsRes.data ?? []) as ListItem[]);
+    const [overrideRows, itemRows] = await Promise.all([fetchItemLibrary(supabase, group.id), fetchGroceryListAisles(supabase, group.id)]);
+    setOverrides(overrideRows as Override[]);
+    setListItems(itemRows as ListItem[]);
     setLoading(false);
   }, [group?.id]);
 
@@ -197,9 +189,7 @@ export default function ItemLibraryPage() {
     try {
       const supabase = createClient();
       const patch = field === 'days' ? { shelf_life_days: value } : { typical_price_cents: value };
-      await supabase
-        .from('grocery_item_library')
-        .upsert({ group_id: group.id, item_name: name, ...patch }, { onConflict: 'group_id,item_name' });
+      await upsertLibrary(supabase, group.id, name, patch);
       setOverrides((prev) => {
         const i = prev.findIndex((o) => canon(o.item_name) === canon(name));
         if (i >= 0) {
@@ -220,11 +210,7 @@ export default function ItemLibraryPage() {
     setSaving(name);
     try {
       const supabase = createClient();
-      await supabase
-        .from('grocery_item_library')
-        .delete()
-        .eq('group_id', group.id)
-        .eq('item_name', name);
+      await deleteItemLibraryEntry(supabase, group.id, name);
       setOverrides((prev) => prev.filter((o) => canon(o.item_name) !== canon(name)));
     } finally {
       setSaving(null);
@@ -236,9 +222,7 @@ export default function ItemLibraryPage() {
     setSaving(name);
     try {
       const supabase = createClient();
-      await supabase
-        .from('grocery_item_library')
-        .upsert({ group_id: group.id, item_name: name, hidden }, { onConflict: 'group_id,item_name' });
+      await upsertLibrary(supabase, group.id, name, { hidden });
       setOverrides((prev) => {
         const i = prev.findIndex((o) => canon(o.item_name) === canon(name));
         if (i >= 0) {
@@ -267,13 +251,11 @@ export default function ItemLibraryPage() {
       run: async () => {
         if (!group?.id) return;
         const supabase = createClient();
-        await supabase.from('grocery_item_library').upsert({
-          group_id: group.id,
-          item_name: entry.name,
+        await upsertLibrary(supabase, group.id, entry.name, {
           shelf_life_days: entry.effectiveDays,
           typical_price_cents: entry.effectivePriceCents,
           aisle: entry.aisle,
-        }, { onConflict: 'group_id,item_name' });
+        });
         await fetchData();
       },
     });
@@ -287,12 +269,10 @@ export default function ItemLibraryPage() {
     setAddSaving(true);
     try {
       const supabase = createClient();
-      await supabase.from('grocery_item_library').upsert({
-        group_id: group.id,
-        item_name: newName.trim(),
+      await upsertLibrary(supabase, group.id, newName.trim(), {
         shelf_life_days: isNaN(days) ? null : days,
         typical_price_cents: isNaN(priceDollars) ? null : Math.round(priceDollars * 100),
-      }, { onConflict: 'group_id,item_name' });
+      });
       await fetchData();
       setNewName(''); setNewDays(''); setNewPrice('');
       setShowAdd(false);

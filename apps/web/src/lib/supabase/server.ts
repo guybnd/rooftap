@@ -27,3 +27,23 @@ export const createClient = cache(async () => {
     }
   );
 });
+
+/**
+ * The signed-in person's client for a route handler or server action: reads
+ * and writes the session cookies (sign-in callbacks, sign-out, push routes).
+ * Unlike createClient above, a failed cookie write is not swallowed, and
+ * nothing is cached across calls.
+ */
+export async function createRouteClient() {
+  const cookieStore = await cookies();
+  return createServerClient(appEnv.NEXT_PUBLIC_SUPABASE_URL!, appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
+        cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+      },
+    },
+  });
+}

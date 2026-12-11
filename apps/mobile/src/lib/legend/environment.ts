@@ -17,6 +17,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { Crypto } from '@/lib/device/crypto';
 import { configureStoreEnvironment, type StoreEnvironment } from '@homeup/core';
 import { getCurrentSupabaseClient } from '../supabase-client';
+import { perfMark } from '../perf-log';
 
 // Pre-rename file name, kept: changing it would strand every install's local cache.
 const sqliteStorage = new SQLiteStorage('HomeUp.db');
@@ -93,6 +94,7 @@ const nativeStoreEnvironment: StoreEnvironment = {
     },
   },
   randomUUID: () => Crypto.randomUUID(),
+  trace: perfMark,
 };
 
 configureStoreEnvironment(nativeStoreEnvironment);

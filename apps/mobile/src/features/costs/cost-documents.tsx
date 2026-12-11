@@ -33,7 +33,7 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { useGroupTableRefetch } from '@/lib/use-group-table-realtime';
+import { useGroupTableRefetch } from '@homeup/core';
 import { DocumentRow } from '@/components/documents/document-row';
 import { CaptureFlow } from '@/components/documents/capture-flow';
 import { DocumentEditSheet } from '@/components/documents/document-edit-sheet';

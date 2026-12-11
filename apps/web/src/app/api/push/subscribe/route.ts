@@ -1,9 +1,7 @@
 import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
-import { appEnv } from "@/lib/env";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createRouteClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
 // FLUX-128: persist / remove a browser's Web Push subscription.
@@ -11,19 +9,7 @@ import { NextResponse } from "next/server";
 // client writes the row.
 
 async function getSessionUser() {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() { return cookieStore.getAll(); },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
-        },
-      },
-    }
-  );
+  const supabase = await createRouteClient();
   // getUser() validates the token with the Auth server; getSession() only reads
   // the cookie and is not trustworthy server-side.
   const { data: { user } } = await authGateway.getUser(supabase);
@@ -31,11 +17,7 @@ async function getSessionUser() {
 }
 
 function adminClient() {
-  return createClient(
-    appEnv.NEXT_PUBLIC_SUPABASE_URL!,
-    appEnv.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  );
+  return createAdminClient();
 }
 
 // A push endpoint is later POSTed to verbatim by the service-role Edge Function, so

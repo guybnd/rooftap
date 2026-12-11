@@ -10,8 +10,8 @@
 // diffed on save, same shape as web); search uses the shared
 // `useFuzzySearch` (promoted to packages/core in HOUP-121 — no longer
 // web-only); and `document_links` changes now trigger a debounced refetch via
-// `use-group-table-realtime.ts` (apps/mobile's first realtime-refetch hook,
-// mirroring apps/web/src/lib/hooks/use-group-table-realtime.ts :212).
+// core `useGroupTableRefetch` (data/group-realtime.ts, the one realtime hook
+// both apps share since HOUP-911).
 import { reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import * as React from 'react';
@@ -30,7 +30,7 @@ import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocume
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { useGroupTableRefetch } from '@/lib/use-group-table-realtime';
+import { useGroupTableRefetch } from '@homeup/core';
 import { DocumentRow } from '@/components/documents/document-row';
 import { DocumentCalendarFlow } from '@/features/calendar/document-calendar-flow';
 import { CaptureFlow } from '@/components/documents/capture-flow';

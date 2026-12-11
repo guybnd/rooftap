@@ -10,7 +10,7 @@ import { authGateway } from "@homeup/core";
 
 import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDataCache } from '@/lib/data-cache';
-import { useGroupTableRefetch } from '@/lib/hooks/use-group-table-realtime';
+import { useGroupTableRefetch } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';

@@ -38,7 +38,7 @@ import { redirectToLogin } from './auth-redirect';
 import { fetchPublicConfig, getStoredServer } from './server-config';
 import { getSupabaseClient, onSupabaseClientChange } from './supabase-client';
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from './legend/data-cache-snapshot';
-import { useGroupTableRealtime } from './use-group-table-realtime';
+import { useGroupTableRealtime } from '@homeup/core';
 
 // Quiet retries after a failed household fetch, before the banner shows.
 const FETCH_RETRY_DELAYS_MS = [2_000, 6_000, 15_000];

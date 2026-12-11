@@ -52,8 +52,8 @@ export function resolveItemDefaults(name: string, library?: Map<string, LibraryO
   };
 }
 
-/** Upsert one field of a library entry without disturbing the other (partial merge). */
-async function upsertLibrary(
+/** Upserts one library row for the item without touching its other fields (Shelf life edits, learn-on-edit). */
+export async function upsertLibrary(
   supabase: SupabaseClient,
   groupId: string,
   name: string,
@@ -94,4 +94,15 @@ export async function learnItemLibrary(
   if (fields.aisle !== undefined && fields.aisle !== null && fields.aisle !== '') patch.aisle = fields.aisle;
   if (Object.keys(patch).length === 0) return;
   await upsertLibrary(supabase, groupId, name.trim(), patch);
+}
+
+/** Removes the household's own row for an item, so a built-in falls back to its defaults. */
+export async function deleteItemLibraryEntry(supabase: SupabaseClient, groupId: string, name: string): Promise<void> {
+  await supabase.from('grocery_item_library').delete().eq('group_id', groupId).eq('item_name', name);
+}
+
+/** The names and aisles on the household's grocery list (the Shelf life screen lists them). */
+export async function fetchGroceryListAisles(supabase: SupabaseClient, groupId: string): Promise<{ name: string; aisle: string | null }[]> {
+  const { data } = await supabase.from('grocery_items').select('name, aisle').eq('group_id', groupId);
+  return (data ?? []) as { name: string; aisle: string | null }[];
 }

@@ -1,7 +1,11 @@
+// @vitest-environment jsdom
+// HOUP-911: moved from the phone app with the hook itself; the client now
+// comes from the store environment instead of a mocked phone module.
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, render, type RenderResult } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGroupTableRealtime, useGroupTableRefetch } from './use-group-table-realtime';
+import { useGroupTableRealtime, useGroupTableRefetch } from './group-realtime';
+import { configureStoreEnvironment } from './store-environment';
 
 type RealtimeHandler = (payload: unknown) => void;
 
@@ -21,9 +25,8 @@ const supabase = {
 
 let latestHandler: RealtimeHandler | undefined;
 
-vi.mock('./supabase-client', () => ({
-  getCurrentSupabaseClient: vi.fn(() => supabase),
-}));
+const trace = vi.fn();
+configureStoreEnvironment({ supabase, trace } as never);
 
 function RefetchProbe({
   groupId,
@@ -39,7 +42,7 @@ function RefetchProbe({
 }
 
 describe('useGroupTableRefetch', () => {
-  let renderer: ReactTestRenderer | undefined;
+  let renderer: RenderResult | undefined;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -55,7 +58,7 @@ describe('useGroupTableRefetch', () => {
 
   afterEach(() => {
     if (renderer) {
-      act(() => renderer?.unmount());
+      renderer?.unmount();
       renderer = undefined;
     }
     vi.useRealTimers();
@@ -63,7 +66,7 @@ describe('useGroupTableRefetch', () => {
 
   it('keeps the subscription inert until a group id exists', () => {
     act(() => {
-      renderer = create(<RefetchProbe groupId={null} refetch={vi.fn()} />);
+      renderer = render(React.createElement(RefetchProbe, { groupId: null, refetch: vi.fn() }));
     });
 
     expect(supabase.channel).not.toHaveBeenCalled();
@@ -74,7 +77,7 @@ describe('useGroupTableRefetch', () => {
     const refetch = vi.fn();
 
     act(() => {
-      renderer = create(<RefetchProbe groupId="group-a" refetch={refetch} />);
+      renderer = render(React.createElement(RefetchProbe, { groupId: "group-a", refetch }));
     });
 
     // HOUP-258: the topic carries a per-subscription suffix, so match the shape.
@@ -89,7 +92,7 @@ describe('useGroupTableRefetch', () => {
     expect(channelSubscribe).toHaveBeenCalledTimes(1);
 
     act(() => {
-      renderer?.update(<RefetchProbe groupId="group-b" refetch={refetch} />);
+      renderer?.rerender(React.createElement(RefetchProbe, { groupId: "group-b", refetch }));
     });
 
     expect(removeChannel).toHaveBeenCalledWith(channel);
@@ -102,7 +105,7 @@ describe('useGroupTableRefetch', () => {
     const refetch = vi.fn();
 
     act(() => {
-      renderer = create(<RefetchProbe groupId="group-a" refetch={refetch} debounceMs={100} />);
+      renderer = render(React.createElement(RefetchProbe, { groupId: "group-a", refetch, debounceMs: 100 }));
     });
 
     act(() => {
@@ -123,7 +126,7 @@ describe('useGroupTableRefetch', () => {
     const refetch = vi.fn();
 
     act(() => {
-      renderer = create(<RefetchProbe groupId="group-a" refetch={refetch} debounceMs={100} />);
+      renderer = render(React.createElement(RefetchProbe, { groupId: "group-a", refetch, debounceMs: 100 }));
     });
     act(() => {
       latestHandler?.({ eventType: 'UPDATE' });
@@ -191,9 +194,9 @@ describe('useGroupTableRealtime channel ownership', () => {
       return 'ok';
     });
 
-    let renderer: ReactTestRenderer | undefined;
+    let renderer: RenderResult | undefined;
     act(() => {
-      renderer = create(<RealtimeProbe groupId="group-a" />);
+      renderer = render(React.createElement(RealtimeProbe, { groupId: "group-a" }));
     });
 
     // Unmount and remount within one synchronous turn — react-freeze unfreezing a
@@ -202,13 +205,40 @@ describe('useGroupTableRealtime channel ownership', () => {
     expect(() =>
       act(() => {
         renderer?.unmount();
-        renderer = create(<RealtimeProbe groupId="group-a" />);
+        renderer = render(React.createElement(RealtimeProbe, { groupId: "group-a" }));
       })
     ).not.toThrow();
 
     expect(topics).toHaveLength(2);
     expect(topics[0]).not.toBe(topics[1]);
 
-    act(() => renderer?.unmount());
+    renderer?.unmount();
+  });
+});
+
+describe('useGroupTableRealtime trace', () => {
+  it('reports subscribe and teardown steps through the environment trace', async () => {
+    trace.mockClear();
+    supabase.channel.mockReset().mockImplementation(() => channel);
+    channelOn.mockReset().mockReturnValue(channel);
+    channelSubscribe.mockReset().mockImplementation((cb?: (s: string) => void) => {
+      cb?.('SUBSCRIBED');
+      return channel;
+    });
+    removeChannel.mockReset().mockImplementation(() => Promise.resolve('ok'));
+    function Probe() {
+      useGroupTableRealtime({ table: 'grocery_items', groupId: 'g', onChange: () => {} });
+      return null;
+    }
+    const view = render(React.createElement(Probe));
+    view.unmount();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(trace.mock.calls.map((c) => c.join(' '))).toEqual([
+      'realtime:subscribe:start grocery_items',
+      'realtime:subscribe:status grocery_items SUBSCRIBED',
+      'realtime:teardown:start grocery_items',
+      'realtime:teardown:done grocery_items',
+    ]);
   });
 });

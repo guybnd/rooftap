@@ -45,8 +45,11 @@ vi.mock('expo-router', () => ({
 const fetchGroupData = vi.fn();
 vi.mock('@homeup/core', async () => ({
   // The real sign-in gateway: it hands each call to the fake client below.
-  authGateway: (await vi.importActual<typeof import('@homeup/core')>('@homeup/core')).authGateway,
+  // Only the gateway file, not all of core: loading the whole package on each
+  // reset made the first test time out on the CI runner.
+  authGateway: (await vi.importActual<typeof import('../../../../packages/core/src/auth/gateway')>('../../../../packages/core/src/auth/gateway')).authGateway,
   fetchGroupData,
+  useGroupTableRealtime: vi.fn(),
   setModuleRows: vi.fn(),
   setAvailableModules: vi.fn(),
   setServerSchema: vi.fn(),
@@ -62,8 +65,6 @@ vi.mock('@homeup/core', async () => ({
 const getStoredServer = vi.fn();
 const fetchPublicConfig = vi.fn(() => Promise.reject(new Error('offline')));
 vi.mock('./server-config', () => ({ getStoredServer, fetchPublicConfig }));
-
-vi.mock('./use-group-table-realtime', () => ({ useGroupTableRealtime: vi.fn() }));
 
 const getSupabaseClient = vi.fn();
 const onSupabaseClientChange = vi.fn(() => () => {});

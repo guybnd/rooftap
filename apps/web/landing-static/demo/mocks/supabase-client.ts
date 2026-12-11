@@ -2,6 +2,7 @@
 // returns itself; awaiting it resolves the fixture rows of the table that
 // `.from()` named (none for a `.single()`), so the pages' own loaders paint
 // the seeded household without a server.
+import { configureStoreEnvironment } from "@homeup/core";
 import { documents, HOUSEHOLD } from "../fixtures";
 
 // A stored file, drawn as one sheet of paper with the document's title, so a
@@ -69,3 +70,21 @@ const client = chain(null, false) as unknown as import("@supabase/supabase-js").
 export function createClient() {
   return client;
 }
+
+// The app registers its store environment in app/layout.tsx, which the demo
+// does not load. Core hooks that read the client from it (the realtime hooks,
+// HOUP-911) get this demo client instead.
+configureStoreEnvironment({
+  supabase: client,
+  getPersistConfig: () => ({}),
+  isOnline: () => true,
+  isForeground: () => true,
+  subscribeReconnect: () => () => {},
+  subscribeForeground: () => () => {},
+  keyValue: {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: (key) => localStorage.removeItem(key),
+  },
+  randomUUID: () => crypto.randomUUID(),
+});

@@ -1,19 +1,19 @@
-// HOUP-230: native port of apps/web/src/lib/hooks/use-group-table-realtime.ts —
-// apps/mobile had no realtime-refetch hook at all (every prior port left this
-// gap open, per apps/mobile/src/app/(tabs)/documents/index.tsx's own header comment).
-// Same debounced-refetch shape as web; swaps web's `createClient()` for
-// `getCurrentSupabaseClient()` since native binds its client once at boot
-// rather than constructing one per call.
+'use client';
+
+// HOUP-911: the one realtime door. Web and phone each had their own copy of
+// this hook, differing only in where the Supabase client came from and the
+// phone's perf marks. Both now read the client from the store environment
+// (each app registers it once at startup) and the phone's marks go through
+// its optional `trace`.
 import { useCallback, useEffect, useRef } from 'react';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
-import { perfMark } from './perf-log';
-import { getCurrentSupabaseClient } from './supabase-client';
+import { getStoreEnvironment } from './store-environment';
 
 export type GroupRow = { [key: string]: unknown };
 export type GroupRowPayload = RealtimePostgresChangesPayload<GroupRow>;
 
-interface Options {
-  /** Postgres table name, e.g. 'document_links'. Must be in the supabase_realtime publication. */
+export interface GroupTableRealtimeOptions {
+  /** Postgres table name, e.g. 'grocery_items'. Must be in the supabase_realtime publication. */
   table: string;
   /** Group to scope the subscription to. Subscription is inert until this is set. */
   groupId: string | null | undefined;
@@ -28,14 +28,14 @@ interface Options {
 // SUBSCRIBED channel when one with that topic is still registered, while
 // `removeChannel()` is async (it awaits `unsubscribe()` before `teardown()`
 // drops it from the registry). A screen that unmounts and remounts faster than
-// that teardown resolves — exactly what react-freeze does when you swap pages —
-// got the live channel back, and `.on('postgres_changes', …)` throws on a joined
-// channel ("cannot add `postgres_changes` callbacks … after `subscribe()`"),
-// escaping this effect into the router error boundary. A per-subscription topic
-// means `channel()` always returns a fresh, closed channel, which is what this
-// hook's cleanup — it removes the channel it created — already assumed it owned.
-// It also stops two components on the same (table, groupId) from sharing one
-// channel, where whichever unmounted first killed the other's subscription.
+// that teardown resolves (react-freeze page swaps on the phone, StrictMode's
+// double effect and fast route remounts on web) got the live channel back, and
+// `.on('postgres_changes', …)` throws on a joined channel ("cannot add
+// `postgres_changes` callbacks … after `subscribe()`"). A per-subscription
+// topic means `channel()` always returns a fresh, closed channel, which is what
+// the cleanup (it removes the channel it created) assumes it owns. It also
+// stops two components on the same (table, groupId) from sharing one channel,
+// where whichever unmounted first killed the other's subscription.
 let subscriptionSeq = 0;
 
 /**
@@ -47,9 +47,12 @@ let subscriptionSeq = 0;
  * unmount or when table/groupId/enabled changes.
  *
  * The latest `onChange` is kept in a ref so passing a fresh closure each render
- * does NOT resubscribe — only table/groupId/enabled drive (re)subscription.
+ * does NOT resubscribe: only table/groupId/enabled drive (re)subscription.
+ *
+ * Note: group-filtered DELETE events require the table to have
+ * `replica identity full` so the old row still carries `group_id`.
  */
-export function useGroupTableRealtime({ table, groupId, enabled = true, onChange }: Options): void {
+export function useGroupTableRealtime({ table, groupId, enabled = true, onChange }: GroupTableRealtimeOptions): void {
   const cb = useRef(onChange);
   useEffect(() => {
     cb.current = onChange;
@@ -57,8 +60,10 @@ export function useGroupTableRealtime({ table, groupId, enabled = true, onChange
 
   useEffect(() => {
     if (!enabled || !groupId) return;
-    perfMark('realtime:subscribe:start', table);
-    const supabase = getCurrentSupabaseClient();
+    const env = getStoreEnvironment();
+    const trace = env.trace;
+    trace?.('realtime:subscribe:start', table);
+    const supabase = env.supabase;
     const channel = supabase
       .channel(`rt:${table}:${groupId}:${++subscriptionSeq}`)
       .on(
@@ -66,16 +71,16 @@ export function useGroupTableRealtime({ table, groupId, enabled = true, onChange
         { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` },
         (payload) => cb.current(payload as GroupRowPayload),
       )
-      .subscribe((status) => perfMark('realtime:subscribe:status', `${table} ${status}`));
+      .subscribe((status) => trace?.('realtime:subscribe:status', `${table} ${status}`));
 
     return () => {
-      perfMark('realtime:teardown:start', table);
-      void supabase.removeChannel(channel).then(() => perfMark('realtime:teardown:done', table));
+      trace?.('realtime:teardown:start', table);
+      void Promise.resolve(supabase.removeChannel(channel)).then(() => trace?.('realtime:teardown:done', table));
     };
   }, [table, groupId, enabled]);
 }
 
-interface RefetchOptions {
+export interface GroupTableRefetchOptions {
   table: string;
   groupId: string | null | undefined;
   enabled?: boolean;
@@ -86,8 +91,15 @@ interface RefetchOptions {
 }
 
 /**
- * Convenience wrapper over `useGroupTableRealtime` for screens that already have a
- * single fetch function: on any group row change, schedule a debounced refetch.
+ * Convenience wrapper over `useGroupTableRealtime` for screens that already
+ * have a single fetch function: on any group row change, schedule a debounced
+ * refetch.
+ *
+ * Refetching (vs. fine-grained id reconciliation) keeps the screen's existing
+ * filters and derived data correct, and reuses the fetch's own cache write so
+ * the offline cache stays fresh. The latest `refetch` is kept in a ref, so a
+ * fresh closure each render neither resubscribes nor leaks a stale fetch. The
+ * debounce timer is cleared on unmount.
  */
 export function useGroupTableRefetch({
   table,
@@ -95,7 +107,7 @@ export function useGroupTableRefetch({
   enabled = true,
   refetch,
   debounceMs = 350,
-}: RefetchOptions): void {
+}: GroupTableRefetchOptions): void {
   const refetchRef = useRef(refetch);
   useEffect(() => {
     refetchRef.current = refetch;

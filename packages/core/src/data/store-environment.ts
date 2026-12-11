@@ -49,6 +49,11 @@ export interface StoreEnvironment {
    * `crypto.randomUUID` global, which is `undefined` on React Native/Hermes.
    */
   randomUUID(): string;
+  /**
+   * Optional perf trace for core's own steps (the phone passes its perfMark;
+   * HOUP-911 realtime subscribe and teardown marks).
+   */
+  trace?(label: string, detail?: string): void;
 }
 
 let current: StoreEnvironment | null = null;
