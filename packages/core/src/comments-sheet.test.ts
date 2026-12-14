@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   closeCommentsSheet,
   commentLineParts,
+  commentRowAction,
   openCommentsSheetForPush,
   commentsSheetCaption,
   commentsSheetSource,
@@ -78,5 +79,21 @@ describe('comments sheet (HOUP-892, peek A)', () => {
       { lastUserId: 'noa', lastContent: 'Can you call them?' }
     );
     expect(line).toEqual({ name: 'Noa', text: 'Can you call them?', more: 2, unread: true });
+  });
+});
+
+describe('commentRowAction (HOUP-895, add B)', () => {
+  it('sits right under Mark done, in the pink of the mock', async () => {
+    const { arrangeRowActions } = await import('./row-actions');
+    const run = () => {};
+    const groups = arrangeRowActions([
+      { id: 'edit', label: 'Edit details', group: 'edit', run },
+      { id: 'due', label: 'Due', group: 'set', options: [{ id: 't', label: 'Today', run }] },
+      { id: 'done', label: 'Mark done', group: 'state', run },
+      commentRowAction(0, run),
+    ]);
+    expect(groups[0].map((a) => a.label)).toEqual(['Mark done', 'Add a comment']);
+    expect(groups[0][1].accent).toBe('rgba(255, 122, 184, 0.28)');
+    expect(commentRowAction(3, run)).toMatchObject({ label: 'Comments', value: '3' });
   });
 });

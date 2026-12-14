@@ -279,8 +279,12 @@ function RowContextMenu({ at, onClose }: { at: OpenState; onClose: () => void })
                   "mx-1.5 flex h-9 w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-lg px-2 text-left text-[13px] font-medium outline-none transition-colors",
                   action.disabled && "opacity-45",
                   danger ? "text-destructive" : "text-foreground",
-                  (active === i || subOpen) && (danger ? "bg-destructive/12" : "bg-accent")
+                  (active === i || subOpen) && (danger ? "bg-destructive/12" : "bg-accent"),
+                  action.accent && "rounded-full font-bold",
+                  action.accent && (active === i || subOpen) && "ring-2 ring-inset ring-foreground/45"
                 )}
+                // HOUP-895: an accented action (Add a comment) keeps its fill; focus and hover draw a ring.
+                style={action.accent ? { backgroundColor: action.accent } : undefined}
               >
                 <span className={cn("flex size-4 shrink-0 items-center justify-center", danger ? "text-destructive" : "text-muted-foreground")}>
                   {Icon && <Icon className="size-4" />}

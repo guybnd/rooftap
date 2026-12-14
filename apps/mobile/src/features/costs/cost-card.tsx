@@ -29,7 +29,6 @@ import {
   FileText,
   HeartPulse,
   Landmark,
-  MessageSquare,
   MoreHorizontal,
   ArrowDownLeft,
   Paperclip,
@@ -70,7 +69,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  type PickerOption, stickerStyle, usePopInk, usePopKeywordGlyph } from '@homeup/ui';
+  type PickerOption, RowMenuItem, stickerStyle, usePopInk, usePopKeywordGlyph } from '@homeup/ui';
 import {
   CADENCE_LABEL,
   CATEGORY_META,
@@ -82,6 +81,7 @@ import {
   useEntityCommentCount,
   openCommentsSheet,
   commentLineParts,
+  commentRowAction,
   useCommentsUnread,
   useModules,
   useCostBankLink,
@@ -521,6 +521,9 @@ export function CostRow({
               {formatMoney(item.amount)}
             </Text>
           </View>
+          {/* HOUP-895 (add B): Add a comment first, right under the header. Open
+              once the hold sheet has gone, so two sheets never overlap. */}
+          <RowMenuItem action={commentRowAction(commentCount.count, openComments)} onPress={() => closeThenCommit(setQuickSheetOpen, openComments)} />
 
           <View className="gap-1.5">
             <Text className="text-caption font-medium text-muted-foreground">Amount</Text>
@@ -587,24 +590,6 @@ export function CostRow({
                 </ListItemTrailing>
               </ListItem>
             )}
-            <ListItem
-              onPress={() => {
-                // Open once the hold sheet has gone, so two sheets never overlap.
-                closeThenCommit(setQuickSheetOpen, openComments);
-              }}
-            >
-              <ListItemLeading>
-                <MessageSquare size={16} className="text-muted-foreground" />
-              </ListItemLeading>
-              <ListItemContent>
-                <ListItemTitle>Comments</ListItemTitle>
-              </ListItemContent>
-              <ListItemTrailing>
-                <Text className="text-caption text-muted-foreground">
-                  {commentCount.count > 0 ? commentCount.count : 'Add'}
-                </Text>
-              </ListItemTrailing>
-            </ListItem>
             <ListItem
               onPress={() => {
                 onEdit(item);

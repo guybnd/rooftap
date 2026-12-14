@@ -27,7 +27,7 @@ import Animated from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
-import { AlarmClock, Check, ChevronRight, Clock, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles, User } from 'lucide-react-native';
+import { AlarmClock, Check, ChevronRight, Clock, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles } from 'lucide-react-native';
 import {
   Text,
   AssigneePicker,
@@ -66,7 +66,6 @@ import {
   useThemeMaterial,
   type LiftAct,
   PopMineIn,
-  notePopRowMine,
   memoRow,
 } from '@homeup/ui';
 import {
@@ -543,11 +542,10 @@ function TaskRowView({
             onSwipeLeft={() => setShowSnooze(true)}
             right={DONE_CFG}
             left={SNOOZE_CFG}
-            // Pop's peel line: Done then Mine on one side, Tomorrow then Later
+            // Pop's peel line: Done on one side (Guy, Dec 11: no Mine), Tomorrow then Later
             // on the other. The first of each is still the one-move finish.
             rightLine={[
               { label: 'Done', kind: 'done', icon: (c) => <Check size={16} strokeWidth={3} color={c} />, onPress: exit.startComplete, onPeel: () => onToggleComplete(task) },
-              { label: 'Mine', kind: 'mine', icon: (c) => <User size={16} strokeWidth={2.5} color={c} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
             ]}
             leftLine={[
               { label: 'Tomorrow', kind: 'tomorrow', icon: (c) => <CornerUpRight size={16} strokeWidth={2.5} color={c} />, onPress: () => exit.startSnooze('1d') },
@@ -815,7 +813,6 @@ function HeroTaskRowView({
             left={opensElsewhere ? undefined : SNOOZE_CFG}
             rightLine={[
               { label: 'Done', kind: 'done', icon: (c) => <Check size={16} strokeWidth={3} color={c} />, onPress: exit.startComplete, onPeel: () => onToggleComplete(task) },
-              { label: 'Mine', kind: 'mine', icon: (c) => <User size={16} strokeWidth={2.5} color={c} />, onPress: () => { notePopRowMine(task.id); onReassign(task, currentUserId); } },
             ]}
             leftLine={
               opensElsewhere

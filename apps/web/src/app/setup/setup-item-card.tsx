@@ -18,7 +18,7 @@ import {
   scoutPrefillHref,
   useModules,
 } from '@homeup/core';
-import { commentLineParts, dialog, openCommentsSheet, useCommentsUnread, setupPriceDelta, setupPriceEdit } from '@homeup/core';
+import { commentLineParts, commentRowAction, dialog, openCommentsSheet, useCommentsUnread, setupPriceDelta, setupPriceEdit } from '@homeup/core';
 import { useRouter } from 'next/navigation';
 import {
   ExternalLink,
@@ -274,14 +274,7 @@ export function SetupItemCard({
         options: PRIORITY_ORDER.map((p) => ({ id: p, label: PRIORITY_LABEL[p], checked: item.priority === p, run: () => handlePriorityChange(p) })),
       },
       !!store?.url && { id: 'store', label: 'Visit store', group: 'share', icon: 'directions', run: () => window.open(store.url as string, '_blank', 'noopener,noreferrer') },
-      {
-        id: 'comments',
-        label: commentCount > 0 ? 'Comments' : 'Add a comment',
-        group: 'edit',
-        icon: 'comment',
-        value: commentCount > 0 ? String(commentCount) : undefined,
-        run: openComments,
-      },
+      commentRowAction(commentCount, openComments),
       { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: () => onEdit(item) },
       { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, run: () => void handleDelete() },
     ],

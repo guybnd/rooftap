@@ -87,9 +87,15 @@ function MenuItem({ action, onClick }: { action: RowAction; onClick: () => void 
   const Icon = action.icon ? ICONS[action.icon] : undefined;
   const danger = action.danger || action.group === 'danger';
   return (
-    <button type="button" role="menuitem" onClick={onClick} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left hover:bg-muted/50">
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={cn('flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left hover:bg-muted/50', action.accent && 'rounded-full hover:brightness-95')}
+      style={action.accent ? { backgroundColor: action.accent } : undefined}
+    >
       {Icon ? <Icon className={cn('h-3.5 w-3.5', danger ? 'text-destructive' : 'text-muted-foreground')} /> : null}
-      <span className={cn('flex-1 text-base', danger ? 'font-medium text-destructive' : 'text-foreground')}>{action.label}</span>
+      <span className={cn('flex-1 text-base', danger ? 'font-medium text-destructive' : 'text-foreground', action.accent && 'font-bold')}>{action.label}</span>
       {action.value ? <span className="text-sm text-muted-foreground">{action.value}</span> : null}
     </button>
   );

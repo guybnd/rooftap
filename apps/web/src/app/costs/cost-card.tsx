@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import type { CostItem, CostCadence, CostCategory, GroupMember } from '@homeup/core';
-import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, commentLineParts, useCommentsUnread, type StepBackResult, currencySymbol } from '@homeup/core';
+import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, commentLineParts, commentRowAction, useCommentsUnread, type StepBackResult, currencySymbol } from '@homeup/core';
 import { monthLabel, timeAgo, useCostActual, useCostBankLink, useCostCategoryChoices } from '@homeup/core';
 import { CATEGORY_ICON, CategoryGlyph } from './category-glyph';
 import { EditableText } from '@/components/ui/editable-text';
@@ -262,14 +262,7 @@ export function CostCard({
         ],
       },
       { id: 'files', label: 'Files', group: 'edit', icon: 'note', value: docCount ? String(docCount) : undefined, run: () => setExpanded('docs') },
-      {
-        id: 'comments',
-        label: commentCount.count > 0 ? 'Comments' : 'Add a comment',
-        group: 'edit',
-        icon: 'comment',
-        value: commentCount.count > 0 ? String(commentCount.count) : undefined,
-        run: openComments,
-      },
+      commentRowAction(commentCount.count, openComments),
       { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: () => onEdit(item) },
       { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, run: () => onRequestDelete(item) },
     ],

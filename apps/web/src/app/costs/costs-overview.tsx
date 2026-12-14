@@ -23,6 +23,8 @@ import { createClient } from '@/lib/supabase/client';
 import { ChevronDown, ChevronRight, FileText, Landmark, LayoutDashboard, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import {
   RowCommentsContext,
+  MOTION_DURATIONS_MS,
+  openCommentsSheet,
   costLineItemIds,
   useEntityCommentCounts,
   useRowCommentLine,
@@ -257,6 +259,9 @@ export function CostsOverview(props: CostsOverviewProps) {
       onAsk: ask,
       onArchive: canArchive ? onArchive : null,
       onHide: canHide(l) ? () => hide(l) : null,
+      // Once the menu sheet has gone, so two sheets never overlap.
+      onComments: (item) => setTimeout(() => openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: lineComments.refresh }), MOTION_DURATIONS_MS.exit),
+      commentCount: l.item ? (lineComments.counts[l.item.id] ?? 0) : 0,
     });
   const lineSheet = (l: CostMonthLine, c: CostMonthCategory) => {
     commit();

@@ -21,6 +21,8 @@ const POP_COST_BAR = { height: 20 } as const;
 const POP_LINE = { paddingLeft: 30 } as const;
 import {
   RowCommentsContext,
+  MOTION_DURATIONS_MS,
+  openCommentsSheet,
   costLineItemIds,
   useEntityCommentCounts,
   useRowCommentLine,
@@ -244,6 +246,9 @@ export function CostsOverview(props: CostsOverviewProps) {
         onAsk: ask,
         onArchive: canArchive ? onArchive : null,
         onHide: canHide(l) ? () => hide(l) : null,
+        // Once the menu sheet has gone, so two sheets never overlap.
+        onComments: (item) => setTimeout(() => openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: lineComments.refresh }), MOTION_DURATIONS_MS.exit),
+        commentCount: l.item ? (lineComments.counts[l.item.id] ?? 0) : 0,
       }),
     });
   };

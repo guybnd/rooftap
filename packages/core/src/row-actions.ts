@@ -75,6 +75,8 @@ export interface RowAction {
   disabled?: boolean;
   /** Red, for Delete and friends. Implied for the danger group. */
   danger?: boolean;
+  /** A fill that makes the action stand out, a CSS colour; its label goes bold (Add a comment, HOUP-895). */
+  accent?: string;
 }
 
 /** A row's menu: the actions plus the name drawn at the top. */

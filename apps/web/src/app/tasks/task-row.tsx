@@ -16,7 +16,7 @@ import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, commentLineParts, useCommentsUnread, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
+import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, commentLineParts, commentRowAction, useCommentsUnread, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { LeadingTile, leadingTileShape } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -33,7 +33,7 @@ import {
   ListItemBody,
 } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
-import { Repeat, CalendarClock, Sparkles, Check, ListTodo, AlarmClock, RotateCcw, User, CornerUpRight, Clock } from 'lucide-react';
+import { Repeat, CalendarClock, Sparkles, Check, ListTodo, AlarmClock, RotateCcw, CornerUpRight, Clock } from 'lucide-react';
 import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu } from '@homeup/core';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';
@@ -326,6 +326,8 @@ function taskRowMenu(t: TaskRowMenuInput): RowMenu {
         icon: t.isDone ? 'undo' : 'done',
         run: t.onToggleDone,
       },
+      // HOUP-895 (add B): right under Mark done.
+      t.onOpenComments && commentRowAction(t.commentCount, t.onOpenComments),
       !t.isDone &&
         onDate && {
           id: 'due',
@@ -404,14 +406,6 @@ function taskRowMenu(t: TaskRowMenuInput): RowMenu {
       t.hasChecklist
         ? t.onOpenChecklist && { id: 'checklist', label: 'Show checklist', group: 'edit', icon: 'checklist', run: t.onOpenChecklist }
         : !t.isDone && t.onAddChecklist && { id: 'checklist', label: 'Add checklist', group: 'edit', icon: 'checklist', run: t.onAddChecklist },
-      t.onOpenComments && {
-        id: 'comments',
-        label: t.commentCount > 0 ? 'Comments' : 'Add a comment',
-        group: 'edit',
-        icon: 'comment',
-        value: t.commentCount > 0 ? String(t.commentCount) : undefined,
-        run: t.onOpenComments,
-      },
       t.onAddDescription && { id: 'note', label: 'Add description', group: 'edit', icon: 'note', run: t.onAddDescription },
       { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: t.onEdit },
       t.onDelete && { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, run: t.onDelete },
@@ -851,11 +845,10 @@ export function TaskRow({
           onSwipeLeft={() => setShowSnooze(true)}
           right={DONE_CFG}
           left={SNOOZE_CFG}
-          // Pop's peel line: Done then Mine on one side, Tomorrow then Later
+          // Pop's peel line: Done on one side (Guy, Dec 11: no Mine), Tomorrow then Later
           // on the other. The first of each is still the one-move finish.
           rightLine={[
             { label: 'Done', kind: 'done', icon: <Check size={16} strokeWidth={3} />, onPress: exit.startComplete },
-            { label: 'Mine', kind: 'mine', icon: <User size={16} strokeWidth={2.5} />, onPress: () => handleReassign(currentUserId ?? '') },
           ]}
           leftLine={[
             { label: 'Tomorrow', kind: 'tomorrow', icon: <CornerUpRight size={16} strokeWidth={2.5} />, onPress: () => exit.startSnooze('1d') },

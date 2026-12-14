@@ -28,6 +28,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
+  RowMenuItem,
 } from '@homeup/ui';
 import {
   Check,
@@ -38,7 +39,6 @@ import {
   ExternalLink,
   FileText,
   GripVertical,
-  MessageSquare,
   MoreVertical,
   Pencil,
   RotateCcw,
@@ -62,6 +62,7 @@ import {
   setupPriceEdit,
   useModules,
   openCommentsSheet,
+  commentRowAction,
   commentLineParts,
   useCommentsUnread,
   type LatestComment,
@@ -358,6 +359,9 @@ export function SetupItemCard({
               </ListItemContent>
             </ListItem>
           ))}
+          {/* HOUP-895 (add B): Add a comment right under the status verbs. Open
+              once the menu sheet has gone, so two sheets never overlap. */}
+          <RowMenuItem action={commentRowAction(commentCount, openComments)} onPress={() => closeThenCommit(setMenuOpen, openComments)} />
           <ListItem
             onPress={() => {
               onEdit(item);
@@ -370,24 +374,6 @@ export function SetupItemCard({
             <ListItemContent>
               <ListItemTitle>Edit item</ListItemTitle>
             </ListItemContent>
-          </ListItem>
-          <ListItem
-            onPress={() => {
-              // Open once the menu sheet has gone, so two sheets never overlap.
-              closeThenCommit(setMenuOpen, openComments);
-            }}
-          >
-            <ListItemLeading>
-              <MessageSquare size={16} className="text-muted-foreground" />
-            </ListItemLeading>
-            <ListItemContent>
-              <ListItemTitle>Comments</ListItemTitle>
-            </ListItemContent>
-            <ListItemTrailing>
-              <Text className="text-xs font-medium text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                {commentCount > 0 ? String(commentCount) : 'Add'}
-              </Text>
-            </ListItemTrailing>
           </ListItem>
           <ListItem
             onPress={() => {

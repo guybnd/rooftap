@@ -107,7 +107,8 @@ const STRIP_MIN = 3;
 export function splitRowMenu(actions: RowMenu['actions']): { strip: RowAction[]; rows: RowAction[][]; danger: RowAction[] } {
   const groups = arrangeRowActions(actions);
   const flat = groups.flat();
-  const candidates = STRIP_GROUPS.flatMap((g) => flat.filter((a) => a.group === g && a.icon));
+  // An accented action (Add a comment) keeps its own row and fill.
+  const candidates = STRIP_GROUPS.flatMap((g) => flat.filter((a) => a.group === g && a.icon && !a.accent));
   const strip = candidates.length >= STRIP_MIN ? candidates.slice(0, STRIP_MAX) : [];
   const inStrip = new Set(strip.map((a) => a.id));
   const rows = groups
@@ -260,10 +261,11 @@ export function RowMenuItem({ action, onPress }: { action: RowAction; onPress: (
       accessibilityState={{ disabled: !!action.disabled }}
       disabled={!!action.disabled}
       onPress={onPress}
-      className={cn('min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-muted/60', action.disabled && 'opacity-50')}
+      className={cn('min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-muted/60', action.accent && 'mx-1.5 rounded-full px-2.5 active:opacity-80', action.disabled && 'opacity-50')}
+      style={action.accent ? { backgroundColor: action.accent } : undefined}
     >
       {Icon ? <SheetIconChip Icon={Icon} tone={danger ? 'danger' : 'neutral'} className={danger ? 'text-destructive' : 'text-muted-foreground'} /> : null}
-      <Text className={cn('flex-1 text-body', danger ? 'font-medium text-destructive' : 'text-foreground')}>{action.label}</Text>
+      <Text className={cn('flex-1 text-body', danger ? 'font-medium text-destructive' : 'text-foreground', action.accent && 'font-bold')}>{action.label}</Text>
       {action.value ? <Text className="text-sm text-muted-foreground">{action.value}</Text> : null}
       {action.options ? <ChevronRight size={14} className="text-muted-foreground" /> : null}
     </Pressable>

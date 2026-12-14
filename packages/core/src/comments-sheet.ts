@@ -4,6 +4,7 @@
 // name, its comments and the comment box. A plain pub-sub singleton like
 // dialog-store.ts, so a row or a menu item can open it with no hook plumbing.
 import type { CommentItemPrivacy } from './comment-mentions';
+import type { RowAction } from './row-actions';
 
 /** The kinds of item that hold comments today, with their tables. */
 export const COMMENT_KINDS = {
@@ -93,6 +94,9 @@ export const COMMENT_LOOK = {
   /** The row's comment line while unread (badge B): the pink at 22% over the card. */
   lineFillPct: 22,
   lineFill: 'rgba(255, 122, 184, 0.22)',
+  /** "Add a comment" in a hold menu (add B): the pink at 28%, label bold. */
+  menuFillPct: 28,
+  menuFill: 'rgba(255, 122, 184, 0.28)',
   send: '#FFE566',
   sendInk: '#161616',
   cardRadius: 14,
@@ -135,4 +139,21 @@ export function commentLineParts(
   const more = summary.count - 1;
   if (unread) return { name: commentAuthor(unread.lastUserId, me, profiles), text: unread.lastContent, more, unread: true };
   return { name: commentAuthor(summary.latest.user_id, me, profiles), text: summary.latest.content, more, unread: false };
+}
+
+/**
+ * HOUP-895 (add B): every row's comments action, the same in every hold menu.
+ * It sits in the state group, so it lands right under Mark done (or at the
+ * top when a row has no main verb), in the pink of the mock.
+ */
+export function commentRowAction(count: number, run: () => void): RowAction {
+  return {
+    id: 'comments',
+    label: count > 0 ? 'Comments' : 'Add a comment',
+    group: 'state',
+    icon: 'comment',
+    value: count > 0 ? String(count) : undefined,
+    accent: COMMENT_LOOK.menuFill,
+    run,
+  };
 }

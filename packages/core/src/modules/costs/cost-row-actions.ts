@@ -16,6 +16,7 @@ import { costCategoryFromUp, monthRange, type BankTransactionView, type ShopChan
 import { costCategoryLabel, type CostMonth, type CostMonthLine } from './cost-month';
 import { formatMoney } from '../../money-format';
 import type { RowMenu } from '../../row-actions';
+import { commentRowAction } from '../../comments-sheet';
 import type { CostCategory, CostItem } from '../../types';
 
 /** The category a payment's own pick would replace: its line's, else the shop's. */
@@ -102,6 +103,9 @@ export interface CostRowMenuInput {
   onAsk?: ((question: string) => void) | null;
   onArchive?: ((item: CostItem, archived: boolean) => void) | null;
   onHide?: (() => void) | null;
+  /** HOUP-895: the cost line's comments, with how many it has (not on shops). */
+  onComments?: ((item: CostItem) => void) | null;
+  commentCount?: number;
 }
 
 const KIND: Record<CostMonthLine['kind'], string> = {
@@ -136,6 +140,7 @@ export function costRowMenu(input: CostRowMenuInput): RowMenu {
     kind: KIND[line.kind],
     actions: [
       line.kind === 'shop' && input.onPayments && { id: 'payments', label: 'See its payments', group: 'open', icon: 'open', run: input.onPayments },
+      item && input.onComments && commentRowAction(input.commentCount ?? 0, () => input.onComments!(item)),
       canMove && {
         id: 'move',
         label: 'Move to',
