@@ -49,7 +49,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { addManualPrice, lookupWhenSynced, removeManualPrice, shopperSources, wantDeals, type ShopperSourceInfo } from '@/lib/shopper-api';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { HeroLede } from '@/components/ui/hero-lede';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -359,7 +359,7 @@ function OfferRow({ offer, currency, onRemove }: { offer: ShopperOffer; currency
     <>
       <ListItemContent>
         <ListItemTitle>
-          <span className="truncate">{offer.store}</span>
+          <ListItemTitleText>{offer.store}</ListItemTitleText>
         </ListItemTitle>
         {meta.length > 0 && (
           <ListItemMeta>

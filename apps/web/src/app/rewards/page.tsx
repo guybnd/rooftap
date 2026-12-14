@@ -39,7 +39,7 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { HeroLede } from '@/components/ui/hero-lede';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
@@ -341,7 +341,7 @@ function MatchRow({ match, symbol, onClick }: { match: StoreMatch; symbol: strin
         <MiniFace color={cardFaceColor(scheme)} />
         <ListItemContent>
           <ListItemTitle>
-            <span className="truncate">{scheme.name}</span>
+            <ListItemTitleText>{scheme.name}</ListItemTitleText>
           </ListItemTitle>
           {meta && (
             <ListItemMeta>
@@ -392,7 +392,7 @@ function PerksList({
         <button type="button" onClick={() => onOpen(perk)} className="text-left">
           <ListItemContent>
             <ListItemTitle>
-              <span className="truncate">{perk.title}</span>
+              <ListItemTitleText>{perk.title}</ListItemTitleText>
             </ListItemTitle>
             <ListItemMeta>
               <span className="truncate">{meta}</span>

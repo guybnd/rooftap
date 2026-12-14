@@ -22,7 +22,7 @@ import {
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { Input } from '@/components/ui/input';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
@@ -135,7 +135,7 @@ export function ScanMatchSheet({
                   <ListItem key={r.ingredient.id} className="items-center">
                     <ListItemContent>
                       <ListItemTitle>
-                        <span className="truncate">{ingredientMatchKey(r.ingredient)}</span>
+                        <ListItemTitleText>{ingredientMatchKey(r.ingredient)}</ListItemTitleText>
                       </ListItemTitle>
                       <ListItemMeta>
                         is it your <span className="font-medium text-warning">{r.match.kind === 'check' ? r.match.item : ''}</span>?
@@ -171,7 +171,7 @@ export function ScanMatchSheet({
                   <ListItem key={r.ingredient.id} className="items-center">
                     <ListItemContent>
                       <ListItemTitle>
-                        <span className="truncate">{freshName(r)}</span>
+                        <ListItemTitleText>{freshName(r)}</ListItemTitleText>
                       </ListItemTitle>
                       <ListItemMeta>
                         <span className="truncate">{r.ingredient.name}</span>

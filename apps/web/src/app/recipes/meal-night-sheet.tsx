@@ -25,7 +25,7 @@ import {
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { cn } from '@/lib/utils';
 import { displayLocale } from '@homeup/core';
 
@@ -169,7 +169,7 @@ export function MealNightSheet({
                 <ListItem key={d.id} className="items-center">
                   <ListItemContent>
                     <ListItemTitle>
-                      <span className="truncate">{d.title}</span>
+                      <ListItemTitleText>{d.title}</ListItemTitleText>
                     </ListItemTitle>
                     {d.time && <ListItemMeta className="tabular-nums">{d.time}</ListItemMeta>}
                   </ListItemContent>
@@ -217,7 +217,7 @@ export function MealNightSheet({
                       <ListItemLeading className="h-8 w-8 rounded-xl bg-muted text-base">{recipeGlyph(r.title, r.method)}</ListItemLeading>
                       <ListItemContent>
                         <ListItemTitle className={on ? 'font-semibold' : undefined}>
-                          <span className="truncate">{r.title}</span>
+                          <ListItemTitleText>{r.title}</ListItemTitleText>
                         </ListItemTitle>
                         {time && <ListItemMeta className="tabular-nums">{time}</ListItemMeta>}
                       </ListItemContent>

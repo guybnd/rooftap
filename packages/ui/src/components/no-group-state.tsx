@@ -68,7 +68,7 @@ export function NoGroupState({ pendingInvitations, creating = false, onCreateHou
                     <Text className="text-body font-semibold text-foreground">{name.slice(0, 1).toUpperCase()}</Text>
                   </View>
                   <ListItemContent>
-                    <ListItemTitle numberOfLines={1}>{name}</ListItemTitle>
+                    <ListItemTitle>{name}</ListItemTitle>
                     <ListItemMeta>
                       <Text className="text-caption text-muted-foreground">You are invited</Text>
                     </ListItemMeta>

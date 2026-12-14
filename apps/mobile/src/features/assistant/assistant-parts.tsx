@@ -505,7 +505,7 @@ function ReplyItems({ text }: { text: string }) {
             >
               <LeadingTile sectionId={row.module} Icon={sectionIconFor(row.module)} size="md" />
               <ListItemContent>
-                <ListItemTitle numberOfLines={1}>{row.title}</ListItemTitle>
+                <ListItemTitle>{row.title}</ListItemTitle>
                 {row.meta ? (
                   <ListItemMeta>
                     <Text className={cn('text-caption tabular-nums', row.good ? 'text-success' : 'text-muted-foreground')}>{row.meta}</Text>

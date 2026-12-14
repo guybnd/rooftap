@@ -47,7 +47,7 @@ import { createClient } from "@/lib/supabase/client";
 import { sectionIconFor } from "@/lib/section-icons";
 import { toastUndoDelete } from "@/lib/undo-toast";
 import { LeadingTile } from "@/components/ui/leading-tile";
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from "@/components/ui/list-item";
 import { TaskRow } from "@/app/tasks/task-row";
 import { useTaskSnoozeUndo } from "@/app/tasks/use-task-snooze-undo";
 import { GroceryItemCardStandalone } from "@/app/groceries/grocery-item-card";
@@ -130,7 +130,7 @@ function PlainHitRow({ hit, onClick }: { hit: GlobalHit; onClick: () => void }) 
         <LeadingTile sectionId={sectionId} Icon={sectionIconFor(sectionId)} size="md" />
         <ListItemContent>
           <ListItemTitle>
-            <span className="truncate">{hit.title}</span>
+            <ListItemTitleText>{hit.title}</ListItemTitleText>
           </ListItemTitle>
           {hit.subtitle ? (
             <ListItemMeta>

@@ -116,7 +116,7 @@ function LinkedRow({ item, onOpen }: { item: ContactLinkedItem; onOpen: () => vo
           )}
         </ListItemLeading>
         <ListItemContent>
-          <ListItemTitle className="truncate">{item.title}</ListItemTitle>
+          <ListItemTitle>{item.title}</ListItemTitle>
         </ListItemContent>
         <ListItemTrailing className="mt-0">
           <span className="text-sm tabular-nums text-muted-foreground">{item.value}</span>

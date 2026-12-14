@@ -26,7 +26,7 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
-import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
@@ -199,9 +199,7 @@ export default function BinsPage() {
                     <ListItem key={c.id} className="gap-3">
                       <ListItemContent>
                         <ListItemTitle>
-                          <span className="truncate">
-                            {binChangeTitle(c, streamName)}
-                          </span>
+                          <ListItemTitleText>{binChangeTitle(c, streamName)}</ListItemTitleText>
                         </ListItemTitle>
                         <ListItemMeta>
                           <span className="truncate">{binChangeMeta(c)}</span>
@@ -236,7 +234,7 @@ export default function BinsPage() {
                       </ListItemLeading>
                       <ListItemContent>
                         <ListItemTitle>
-                          <span className="truncate">{s.name}</span>
+                          <ListItemTitleText>{s.name}</ListItemTitleText>
                         </ListItemTitle>
                         <ListItemMeta>
                           <span className="truncate">{binCadenceLabel(s)}</span>
@@ -297,7 +295,7 @@ function CollectionRow({
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle>
-          <span className="truncate">{binNamesPhrase(collection.streams)}</span>
+          <ListItemTitleText>{binNamesPhrase(collection.streams)}</ListItemTitleText>
         </ListItemTitle>
         {meta && (
           <ListItemMeta>

@@ -44,7 +44,7 @@ import {
 import { cn } from '@/lib/utils';
 import { sectionIconFor } from '@/lib/section-icons';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { useDataCache } from '@/lib/data-cache';
@@ -364,7 +364,7 @@ function ReplyItemLine({ row, onToggleToTry }: { row: ReplyItemRow; onToggleToTr
         <LeadingTile sectionId={row.module} Icon={Icon} size="md" />
         <ListItemContent>
           <ListItemTitle>
-            <span className="truncate text-foreground">{row.title}</span>
+            <ListItemTitleText className="text-foreground">{row.title}</ListItemTitleText>
           </ListItemTitle>
           {row.meta && <ListItemMeta className={cn('tabular-nums', row.good && 'text-success')}>{row.meta}</ListItemMeta>}
         </ListItemContent>

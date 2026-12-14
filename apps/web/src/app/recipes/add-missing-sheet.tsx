@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { trimQty, type RecipeIngredient, type RecipeShoppingLine } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { HeroLede } from '@/components/ui/hero-lede';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
@@ -96,7 +96,7 @@ export function AddMissingSheet({
                     >
                       <ListItemContent>
                         <ListItemTitle>
-                          <span className="truncate">{line.name}</span>
+                          <ListItemTitleText>{line.name}</ListItemTitleText>
                         </ListItemTitle>
                         <ListItemMeta>
                           <span className="line-clamp-2">{lineDetail(line)}</span>

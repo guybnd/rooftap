@@ -89,7 +89,7 @@ export function AddMissingSheet({
                   accessibilityLabel={`Edit ${line.name}`}
                 >
                   <ListItemContent>
-                    <ListItemTitle numberOfLines={1}>{line.name}</ListItemTitle>
+                    <ListItemTitle>{line.name}</ListItemTitle>
                     <ListItemMeta>
                       <Text numberOfLines={2} className="text-caption text-muted-foreground">
                         {lineDetail(line)}

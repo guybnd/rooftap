@@ -26,7 +26,7 @@ export function WantRow({ row, currency, onPress }: { row: ShopperRowSummary; cu
     <ListItem onPress={onPress}>
       <LeadingTile sectionId="shopper" Icon={ShoppingBag} size="md" />
       <ListItemContent>
-        <ListItemTitle numberOfLines={1}>{want.title}</ListItemTitle>
+        <ListItemTitle>{want.title}</ListItemTitle>
         <ListItemMeta>
           <Text numberOfLines={1} className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
             {status && <Text className={`text-caption font-medium ${status.className}`}>{status.text}</Text>}

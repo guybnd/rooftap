@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { todayISO, useModules, useTonightMeal } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { sectionIconFor } from '@/lib/section-icons';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 
@@ -29,7 +29,7 @@ export function TonightMeal({ groupId }: { groupId: string }) {
           <LeadingTile sectionId="recipes" Icon={sectionIconFor('recipes')} size="lg" />
           <ListItemContent>
             <ListItemTitle>
-              <span className="truncate">{tonight.title}</span>
+              <ListItemTitleText>{tonight.title}</ListItemTitleText>
             </ListItemTitle>
           </ListItemContent>
           {tonight.time && <ListItemTrailing className="text-xs tabular-nums">{tonight.time}</ListItemTrailing>}

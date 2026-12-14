@@ -153,7 +153,7 @@ export function ContactSheet({
                   )}
                 </ListItemLeading>
                 <ListItemContent>
-                  <ListItemTitle numberOfLines={1}>{item.title}</ListItemTitle>
+                  <ListItemTitle>{item.title}</ListItemTitle>
                 </ListItemContent>
                 <ListItemTrailing className="mt-0">
                   <Text

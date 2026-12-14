@@ -167,7 +167,7 @@ export function MealNightSheet({
             {dishes.map((dish) => (
               <ListItem key={dish.id} className="items-center">
                 <ListItemContent>
-                  <ListItemTitle numberOfLines={1}>{dish.title}</ListItemTitle>
+                  <ListItemTitle>{dish.title}</ListItemTitle>
                   {dish.time && (
                     <ListItemMeta>
                       <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>

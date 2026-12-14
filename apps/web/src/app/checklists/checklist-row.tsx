@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { CalendarDays, RotateCcw, Check } from 'lucide-react';
 import { typeMeta, completion, type Checklist, type ChecklistTaskItem } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
-import { ListItem, ListItemContent, ListItemTitle, ListItemMeta, ListItemTrailing } from '@/components/ui/list-item';
+import { ListItem, ListItemContent, ListItemTitle, ListItemTitleText, ListItemMeta, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { cn } from '@/lib/utils';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -86,9 +86,7 @@ export function ChecklistRow({
         <LeadingTile sectionId="checklists" Icon={complete ? Check : checklistTypeIcon(list.type)} size="md" />
         <ListItemContent>
           <ListItemTitle>
-            <span className={cn('truncate', list.completed_at ? 'text-muted-foreground' : 'text-foreground')}>
-              {list.title}
-            </span>
+            <ListItemTitleText className={list.completed_at ? 'text-muted-foreground' : 'text-foreground'}>{list.title}</ListItemTitleText>
           </ListItemTitle>
           {/* Meta fragments, no pills: type word (Plain is silence), the
               relative date, then the count with its local meter. */}

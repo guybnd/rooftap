@@ -135,7 +135,7 @@ export function DocumentCalendarFlow({
                   <CalendarPlus size={16} className="text-foreground" />
                 </ListItemLeading>
                 <ListItemContent>
-                  <ListItemTitle numberOfLines={1}>{event.title}</ListItemTitle>
+                  <ListItemTitle>{event.title}</ListItemTitle>
                   <ListItemMeta>
                     <Text className="text-caption text-muted-foreground">{eventWhenText(event)}</Text>
                   </ListItemMeta>

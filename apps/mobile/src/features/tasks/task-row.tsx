@@ -43,6 +43,7 @@ import {
   ListItemLeading,
   ListItemMeta,
   ListItemTitle,
+  ListItemTitleText,
   ListItemTrailing,
   PortalChipRow,
   CommentLine,
@@ -416,9 +417,7 @@ function TaskRowView({
             triggerClassName="min-w-0"
           >
             <ScratchOff done={task.done || exit.pendingDone} animate={exit.pendingDone}>
-              <Text numberOfLines={1} className="font-medium text-foreground">
-                {task.title}
-              </Text>
+              <ListItemTitleText>{task.title}</ListItemTitleText>
             </ScratchOff>
           </EditableText>
           {!task.done && <PopKeywordMark text={task.title} />}

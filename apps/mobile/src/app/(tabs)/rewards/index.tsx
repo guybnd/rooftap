@@ -350,7 +350,7 @@ function MatchRow({ match, symbol, onPress }: { match: StoreMatch; symbol: strin
     <ListItem onPress={onPress} accessibilityRole="button">
       <MiniFace color={cardFaceColor(scheme)} />
       <ListItemContent>
-        <ListItemTitle numberOfLines={1}>{scheme.name}</ListItemTitle>
+        <ListItemTitle>{scheme.name}</ListItemTitle>
         <ListItemMeta>
           <Text numberOfLines={1} className="text-caption text-muted-foreground">
             {cards.length === 0 && best ? `${meta} · no card added` : meta}
@@ -391,7 +391,7 @@ function PerksList({
     return (
       <ListItem key={perk.id} onPress={() => onOpen(perk)} accessibilityRole="button">
         <ListItemContent>
-          <ListItemTitle numberOfLines={1}>{perk.title}</ListItemTitle>
+          <ListItemTitle>{perk.title}</ListItemTitle>
           <ListItemMeta>
             <Text numberOfLines={1} className="shrink text-caption text-muted-foreground">
               {meta}

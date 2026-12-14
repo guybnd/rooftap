@@ -114,7 +114,7 @@ export default function ContactsScreen() {
                     <LeadingTile sectionId="contacts" Icon={ContactIcon} size="sm" />
                   </ListItemLeading>
                   <ListItemContent>
-                    <ListItemTitle numberOfLines={1}>{c.name}</ListItemTitle>
+                    <ListItemTitle>{c.name}</ListItemTitle>
                     {meta ? (
                       <ListItemMeta>
                         <Text numberOfLines={1} className="text-caption text-muted-foreground">

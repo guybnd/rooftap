@@ -51,7 +51,7 @@ export function ConversationRow({
         </View>
       )}
       <ListItemContent>
-        <ListItemTitle numberOfLines={1} className={conversation?.unread ? 'font-semibold' : undefined}>
+        <ListItemTitle className={conversation?.unread ? 'font-semibold' : undefined}>
           {conversation ? conversationTitle(conversation) : 'Household'}
         </ListItemTitle>
         {meta && (

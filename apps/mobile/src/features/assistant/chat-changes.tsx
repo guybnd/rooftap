@@ -370,7 +370,7 @@ export function SuggestLine({
           <Plus size={16} className="text-primary" />
         </Pressable>
         <ListItemContent>
-          <ListItemTitle numberOfLines={1}>{title}</ListItemTitle>
+          <ListItemTitle>{title}</ListItemTitle>
           {meta ? (
             <ListItemMeta>
               <Text className="text-caption text-muted-foreground">{meta}</Text>

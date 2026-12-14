@@ -475,7 +475,7 @@ function CareRow({
     <ListItem onPress={onOpen} accessibilityRole="button" accessibilityLabel={job.title}>
       <LeadingTile sectionId="setup" Icon={Wrench} size="sm" />
       <ListItemContent>
-        <ListItemTitle numberOfLines={1}>{job.title}</ListItemTitle>
+        <ListItemTitle>{job.title}</ListItemTitle>
         <Text className="text-xs text-muted-foreground" numberOfLines={1}>
           {when && <Text className={cn('font-medium', DUE_TONE[when.tone])}>{when.text}</Text>}
           {when && facts ? ' · ' : ''}
@@ -542,7 +542,7 @@ function OffList({
             {jobs.map((j) => (
               <ListItem key={j.id} onPress={() => onOpen(j)} accessibilityRole="button">
                 <ListItemContent>
-                  <ListItemTitle numberOfLines={1} className="text-muted-foreground">
+                  <ListItemTitle className="text-muted-foreground">
                     {j.title}
                   </ListItemTitle>
                   <Text className="text-xs text-muted-foreground" numberOfLines={1}>

@@ -156,7 +156,7 @@ export default function InsuranceScreen() {
           <LeadingTile sectionId="insurance" Icon={KIND_ICON[p.kind]} size="md" />
         </ListItemLeading>
         <ListItemContent>
-          <ListItemTitle numberOfLines={1}>{p.title}</ListItemTitle>
+          <ListItemTitle>{p.title}</ListItemTitle>
           {meta ? (
             <ListItemMeta>
               <Text numberOfLines={1} className="text-caption text-muted-foreground">
@@ -192,7 +192,7 @@ export default function InsuranceScreen() {
           <LeadingTile sectionId="insurance" Icon={CircleAlert} size="md" />
         </ListItemLeading>
         <ListItemContent>
-          <ListItemTitle numberOfLines={1}>{api.gapsRow.title}</ListItemTitle>
+          <ListItemTitle>{api.gapsRow.title}</ListItemTitle>
           <ListItemMeta>
             <Text numberOfLines={1} className="text-caption text-muted-foreground">
               {api.gapsRow.meta}

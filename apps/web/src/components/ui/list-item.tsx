@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cva } from "class-variance-authority"
 
+import { LIST_TITLE_LINES } from "@homeup/core"
 import { cn } from "@/lib/utils"
 import { EdgeLight } from "./edge-light"
 import { HoldFillOverlay } from "@/components/ui/hold-fill-overlay"
@@ -160,7 +161,7 @@ function ListItemContent({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function ListItemTitle({ className, ...props }: React.ComponentProps<"div">) {
+function ListItemTitle({ className, children, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="list-item-title"
@@ -168,6 +169,31 @@ function ListItemTitle({ className, ...props }: React.ComponentProps<"div">) {
         "flex min-w-0 items-center gap-1.5 truncate font-medium text-foreground",
         className
       )}
+      {...props}
+    >
+      {isPlainText(children) ? <ListItemTitleText>{children}</ListItemTitleText> : children}
+    </div>
+  )
+}
+
+/** Text alone (a string, or a list of strings and numbers): the same test as the phone's shouldWrapTitleChildren. */
+function isPlainText(children: React.ReactNode): boolean {
+  if (Array.isArray(children)) return children.length > 0 && children.every((c) => c == null || typeof c === "string" || typeof c === "number" || typeof c === "boolean")
+  return typeof children === "string" || typeof children === "number"
+}
+
+/**
+ * A row title's words: they wrap to core LIST_TITLE_LINES lines, then end in
+ * "..." (Guy's pick T2, HOUP-924). ListItemTitle wraps plain text in it; a row
+ * that builds its own title (an inline editor, a done line) wraps its words.
+ * Phone twin: packages/ui ListItemTitleText.
+ */
+function ListItemTitleText({ className, style, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="list-item-title-text"
+      className={cn("min-w-0 overflow-hidden whitespace-normal break-words", className)}
+      style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: LIST_TITLE_LINES, ...style }}
       {...props}
     />
   )
@@ -226,6 +252,7 @@ export {
   ListItemLeading,
   ListItemContent,
   ListItemTitle,
+  ListItemTitleText,
   ListItemMeta,
   ListItemTrailing,
   ListItemBody,

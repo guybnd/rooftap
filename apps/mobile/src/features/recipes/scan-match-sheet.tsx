@@ -139,7 +139,7 @@ export function ScanMatchSheet({
               {summary.check.map((r) => (
                 <ListItem key={r.ingredient.id} className="items-center">
                   <ListItemContent>
-                    <ListItemTitle numberOfLines={1}>{ingredientMatchKey(r.ingredient)}</ListItemTitle>
+                    <ListItemTitle>{ingredientMatchKey(r.ingredient)}</ListItemTitle>
                     <ListItemMeta>
                       <Text className="text-caption text-muted-foreground">
                         is it your <Text className="text-caption font-medium text-warning">{r.match.kind === 'check' ? r.match.item : ''}</Text>?
@@ -178,7 +178,7 @@ export function ScanMatchSheet({
               {summary.fresh.map((r) => (
                 <ListItem key={r.ingredient.id} className="items-center">
                   <ListItemContent>
-                    <ListItemTitle numberOfLines={1}>{freshName(r)}</ListItemTitle>
+                    <ListItemTitle>{freshName(r)}</ListItemTitle>
                     <ListItemMeta>
                       <Text numberOfLines={1} className="text-caption text-muted-foreground">
                         {r.ingredient.name}

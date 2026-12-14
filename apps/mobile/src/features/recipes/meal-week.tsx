@@ -178,7 +178,7 @@ export function MealWeek({
                 <ListItem key={n.date} className="items-center" onPress={() => setPicking({ date: n.date, draft: true })} accessibilityLabel={`${title ?? 'Nothing drafted'}, swap`}>
                   <NightDate date={n.date} today={n.date === today} />
                   <ListItemContent>
-                    <ListItemTitle className={cn(!title && 'text-muted-foreground')} numberOfLines={1}>
+                    <ListItemTitle className={cn(!title && 'text-muted-foreground')}>
                       {title ?? 'Nothing drafted'}
                     </ListItemTitle>
                     <Meta parts={meta} />
@@ -327,7 +327,7 @@ function NightRow({
     >
       <NightDate date={night.date} today={night.isToday} />
       <ListItemContent>
-        <ListItemTitle className={cn(!night.planned && 'text-muted-foreground')} numberOfLines={1}>
+        <ListItemTitle className={cn(!night.planned && 'text-muted-foreground')}>
           {night.title ?? 'Pick a dinner'}
         </ListItemTitle>
         <Meta parts={meta} />

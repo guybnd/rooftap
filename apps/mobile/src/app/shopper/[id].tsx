@@ -400,7 +400,7 @@ function OfferRow({ offer, currency, onRemove }: { offer: ShopperOffer; currency
   return (
     <ListItem onPress={url ? () => void Linking.openURL(url) : undefined} accessibilityRole={url ? 'link' : undefined}>
       <ListItemContent>
-        <ListItemTitle numberOfLines={1}>{offer.store}</ListItemTitle>
+        <ListItemTitle>{offer.store}</ListItemTitle>
         {meta.length > 0 && (
           <ListItemMeta>
             <Text

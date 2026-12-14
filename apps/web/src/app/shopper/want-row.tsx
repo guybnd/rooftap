@@ -11,7 +11,7 @@ import { DEAL_META, formatMoney, hitTarget, type ShopperRowSummary } from '@home
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
-import { ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { Sparkline, dealToneClass } from './price-chart';
 
 export function WantRow({
@@ -85,7 +85,7 @@ export function WantRow({
         <LeadingTile sectionId="shopper" Icon={ShoppingBag} size="md" />
         <ListItemContent>
           <ListItemTitle>
-            <span className="truncate">{want.title}</span>
+            <ListItemTitleText>{want.title}</ListItemTitleText>
           </ListItemTitle>
           <ListItemMeta>
             {status && <span className={status.className}>{status.text}</span>}

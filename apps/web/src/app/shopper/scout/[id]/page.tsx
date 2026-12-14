@@ -46,7 +46,7 @@ import { Composer, ReplyText, Thinking } from '@/app/assistant/assistant-parts';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { HeroLede } from '@/components/ui/hero-lede';
-import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 
 const API = { load: scoutRun, send: sendScoutFollowUp };
 
@@ -271,7 +271,7 @@ function RunBlock({
                 </ListItemLeading>
                 <ListItemContent>
                   <ListItemTitle>
-                    <span className="truncate">{pick.title}</span>
+                    <ListItemTitleText>{pick.title}</ListItemTitleText>
                   </ListItemTitle>
                   <ListItemMeta>
                     <PickMeta pick={pick} />

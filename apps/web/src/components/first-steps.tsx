@@ -29,7 +29,7 @@ function Row({ lead, title, meta, onClick, disabled }: { lead: ReactNode; title:
       <button type="button" onClick={onClick} disabled={disabled} className="w-full items-center text-left hover:bg-muted/60 disabled:opacity-50">
         <ListItemLeading className="mt-0">{lead}</ListItemLeading>
         <ListItemContent>
-          <ListItemTitle className="line-clamp-2 block whitespace-normal">{title}</ListItemTitle>
+          <ListItemTitle>{title}</ListItemTitle>
           {meta && <ListItemMeta>{meta}</ListItemMeta>}
         </ListItemContent>
         <ListItemTrailing>

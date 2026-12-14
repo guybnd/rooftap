@@ -35,7 +35,7 @@ function InfoLine({ row }: { row: Extract<BriefRow, { kind: 'item' }> }) {
       accessibilityRole={row.href ? 'link' : undefined}
     >
       <ListItemContent>
-        <ListItemTitle numberOfLines={1}>{row.title}</ListItemTitle>
+        <ListItemTitle>{row.title}</ListItemTitle>
         {row.meta ? (
           <ListItemMeta>
             <Text className="text-caption text-muted-foreground">{row.meta}</Text>

@@ -22,7 +22,7 @@ import { updateScoutRun } from '@/lib/shopper-api';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { ListItem, ListItemContent, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
+import { ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
 
 export function ScoutRunRow({ run, onChanged }: { run: ShopperSearch; onChanged?: () => void }) {
   const router = useRouter();
@@ -63,7 +63,7 @@ export function ScoutRunRow({ run, onChanged }: { run: ShopperSearch; onChanged?
           <LeadingTile sectionId="shopper" Icon={Sparkles} size="md" />
           <ListItemContent>
             <ListItemTitle>
-              <span className="truncate">{scoutTitle(run.brief)}</span>
+              <ListItemTitleText>{scoutTitle(run.brief)}</ListItemTitleText>
             </ListItemTitle>
             <ListItemMeta>
               <span>{meta}</span>

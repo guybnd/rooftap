@@ -91,7 +91,7 @@ export function CardSheet({
                 return (
                   <ListItem key={perk.id}>
                     <ListItemContent>
-                      <ListItemTitle numberOfLines={1}>{perk.title}</ListItemTitle>
+                      <ListItemTitle>{perk.title}</ListItemTitle>
                       {!!meta && (
                         <ListItemMeta>
                           <Text numberOfLines={1} className="text-caption text-muted-foreground">

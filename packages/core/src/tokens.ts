@@ -27,6 +27,13 @@ export {
 // mirrors that default so a native scale can multiply from the same root.
 export const SPACING_BASE_PX = 4;
 
+/**
+ * How many lines a row's title shows before it ends in "...". Guy's pick T2
+ * (HOUP-924, Dec 14): two lines, so most titles read whole on the row and the
+ * item sheet shows the rest. Phone ListItemTitle and web ListItemTitleText read it.
+ */
+export const LIST_TITLE_LINES = 2;
+
 // ── Radius (Hearth §10, "themes own... radius") ──────────────────────────────
 // Each theme's base `--radius` lives in theme-colors.ts (rem string, as
 // authored in globals.css). The sm/md/lg/xl relationship mirrors the

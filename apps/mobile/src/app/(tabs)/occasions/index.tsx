@@ -245,7 +245,7 @@ export default function OccasionsScreen() {
                           >
                             <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
                             <ListItemContent>
-                              <ListItemTitle numberOfLines={1}>{occasionTitle(o, currentUserId)}</ListItemTitle>
+                              <ListItemTitle>{occasionTitle(o, currentUserId)}</ListItemTitle>
                               <ListItemMeta>
                                 <Text numberOfLines={1} className="text-caption text-muted-foreground">
                                   {occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}
@@ -269,7 +269,7 @@ export default function OccasionsScreen() {
                       {mineRows.shown.map((w) => (
                         <ListItem key={w.id} onPress={() => wishSheet.show({ id: w.id })} accessibilityRole="button">
                           <ListItemContent>
-                            <ListItemTitle numberOfLines={1}>{w.title}</ListItemTitle>
+                            <ListItemTitle>{w.title}</ListItemTitle>
                             {!!w.notes && (
                               <ListItemMeta>
                                 <Text numberOfLines={1} className="text-caption text-muted-foreground">
@@ -413,7 +413,7 @@ function FocusBlock({
           {ideaRows.shown.map((idea) => (
             <ListItem key={idea.id} onPress={() => onOpenIdea(idea)} onLongPress={() => onHoldIdea(idea)} accessibilityRole="button">
               <ListItemContent>
-                <ListItemTitle numberOfLines={1}>{idea.title}</ListItemTitle>
+                <ListItemTitle>{idea.title}</ListItemTitle>
                 <ListItemMeta>
                   <Text numberOfLines={1} className="text-caption text-muted-foreground">
                     {ideaRowMeta(idea, occasion, profiles, allKept)}
@@ -480,7 +480,7 @@ function OtherWishlist({
               accessibilityRole={w.url ? 'link' : undefined}
             >
               <ListItemContent>
-                <ListItemTitle numberOfLines={1}>{w.title}</ListItemTitle>
+                <ListItemTitle>{w.title}</ListItemTitle>
                 {!!meta && (
                   <ListItemMeta>
                     <Text numberOfLines={1} className="text-caption text-muted-foreground">

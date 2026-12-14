@@ -233,7 +233,7 @@ export default function ShopperScreen() {
                   <Archive size={18} className="text-muted-foreground" />
                 </View>
                 <ListItemContent>
-                  <ListItemTitle numberOfLines={1}>Archived</ListItemTitle>
+                  <ListItemTitle>Archived</ListItemTitle>
                   <ListItemMeta>
                     <Text className="text-caption text-muted-foreground">{archivedRuns === 1 ? '1 search' : `${archivedRuns} searches`}</Text>
                   </ListItemMeta>

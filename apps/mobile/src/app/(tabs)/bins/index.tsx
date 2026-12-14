@@ -156,7 +156,7 @@ export default function BinsScreen() {
                     </Hop>
                   </ListItemLeading>
                   <ListItemContent>
-                    <ListItemTitle numberOfLines={1}>{night.out ? 'Bins are out' : 'Bins out tonight'}</ListItemTitle>
+                    <ListItemTitle>{night.out ? 'Bins are out' : 'Bins out tonight'}</ListItemTitle>
                     <ListItemMeta>
                       <Text numberOfLines={1} className="text-caption text-muted-foreground">
                         {night.out && plan?.out_by ? `${who(plan.out_by)} put them out` : `${binNamesPhrase(collection.streams)}, collected tomorrow`}
@@ -221,7 +221,7 @@ export default function BinsScreen() {
                   {comingChanges.map((c) => (
                     <ListItem key={c.id}>
                       <ListItemContent>
-                        <ListItemTitle numberOfLines={1}>
+                        <ListItemTitle>
                           {binChangeTitle(c, streamName)}
                         </ListItemTitle>
                         <ListItemMeta>
@@ -258,7 +258,7 @@ export default function BinsScreen() {
                       <BinLidMark lid={s.lid} />
                     </ListItemLeading>
                     <ListItemContent>
-                      <ListItemTitle numberOfLines={1}>{s.name}</ListItemTitle>
+                      <ListItemTitle>{s.name}</ListItemTitle>
                       <ListItemMeta>
                         <Text numberOfLines={1} className="text-caption text-muted-foreground">
                           {binCadenceLabel(s)}
@@ -309,7 +309,7 @@ function CollectionRow({ collection, today, turn, who }: { collection: BinCollec
         </View>
       </ListItemLeading>
       <ListItemContent>
-        <ListItemTitle numberOfLines={1}>{binNamesPhrase(collection.streams)}</ListItemTitle>
+        <ListItemTitle>{binNamesPhrase(collection.streams)}</ListItemTitle>
         {meta ? (
           <ListItemMeta>
             <Text numberOfLines={1} className="text-caption text-muted-foreground">

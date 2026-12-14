@@ -116,7 +116,7 @@ export default function AssistantScreen() {
                 </Text>
               </View>
               <ListItemContent>
-                <ListItemTitle numberOfLines={1}>{status!.pending === 1 ? 'A change waits on your OK' : 'Changes wait on your OK'}</ListItemTitle>
+                <ListItemTitle>{status!.pending === 1 ? 'A change waits on your OK' : 'Changes wait on your OK'}</ListItemTitle>
                 <ListItemMeta>
                   <Text className="text-caption text-muted-foreground">Open the chat to approve or skip</Text>
                 </ListItemMeta>
@@ -146,7 +146,7 @@ export default function AssistantScreen() {
                     <Archive size={18} className="text-muted-foreground" />
                   </View>
                   <ListItemContent>
-                    <ListItemTitle numberOfLines={1}>Archived</ListItemTitle>
+                    <ListItemTitle>Archived</ListItemTitle>
                     <ListItemMeta>
                       <Text className="text-caption text-muted-foreground">{archived === 1 ? '1 chat' : `${archived} chats`}</Text>
                     </ListItemMeta>

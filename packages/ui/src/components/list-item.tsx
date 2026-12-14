@@ -22,7 +22,7 @@ import { kitFaceStyle } from '../lib/kit-face';
 import { EdgeLight } from './edge-light';
 import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
-import { POP_INK, POP_LIFT, POP_PRESS, VAPOR } from '@homeup/core';
+import { LIST_TITLE_LINES, POP_INK, POP_LIFT, POP_PRESS, VAPOR } from '@homeup/core';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { PopPressContext, PopSinkBox, usePopPress, usePopPressScope } from '../primitives/pop-press';
 import { notePopGrowSource } from '../primitives/pop-grow-source';
@@ -34,6 +34,7 @@ import { usePopBlockInk } from '../theme/pop-ink';
 import { Pill } from './pill';
 import { ArriveView } from './arrive';
 import { RowHost } from './row-host';
+import { ScratchOffDoneContext } from './scratch-off';
 
 // H4: the outer `ListGroup` owns the single border level per view; rows
 // inside it are never individually bordered cards.
@@ -228,6 +229,8 @@ function PenLine({ run }: { run: SharedValue<number> }) {
 
 function ListItemTitle({ className, children, style, ...props }: TextProps & { children?: React.ReactNode }) {
   const pen = React.useContext(PopPenLineContext);
+  // A ticked title, or one with the Pop pen line, keeps to one line: each draws one line through it.
+  const lines = React.useContext(ScratchOffDoneContext) ? 1 : LIST_TITLE_LINES;
   // Vapor: on a bright block the title is ink, as the shared Text letters it
   // (the RN Text keeps its own face; HOUP-724 follow-up: Tonight on pink).
   const blockInk = usePopBlockInk(className);
@@ -246,12 +249,25 @@ function ListItemTitle({ className, children, style, ...props }: TextProps & { c
           <PenLine run={pen} />
         </View>
       ) : (
-        <Text numberOfLines={1} className={cn('font-medium text-foreground', className)} style={titleStyle} {...props}>
+        <Text numberOfLines={lines} className={cn('font-medium text-foreground', className)} style={titleStyle} {...props}>
           {children}
         </Text>
       )}
     </View>
   );
+}
+
+/**
+ * A row title's words when the row builds its own title (an inline editor, a
+ * done line): the same lines and letters as ListItemTitle's own text, so every
+ * row's title wraps the same (core LIST_TITLE_LINES).
+ */
+function ListItemTitleText({ className, style, ...props }: TextProps & { children?: React.ReactNode }) {
+  const blockInk = usePopBlockInk(className);
+  const lines = React.useContext(ScratchOffDoneContext) ? 1 : LIST_TITLE_LINES;
+  // The shared Text (its font cascade and Pop face), as the to-do title had before it moved here:
+  // the plain RN Text dropped the face, so To-dos titles lost their weight on the phone (HOUP-924 frames).
+  return <UiText numberOfLines={lines} className={cn('font-medium text-foreground', className)} style={blockInk ? [blockInk, style] : style} {...props} />;
 }
 
 function isChipChild(node: React.ReactNode): boolean {
@@ -340,6 +356,7 @@ export {
   ListItemLeading,
   ListItemContent,
   ListItemTitle,
+  ListItemTitleText,
   ListItemMeta,
   ListItemTrailing,
   ListItemBody,

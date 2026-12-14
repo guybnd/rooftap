@@ -41,7 +41,7 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
 import { OfflineHint } from '@/components/offline-hint';
@@ -187,7 +187,7 @@ export default function OccasionsPage() {
                                   <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
                                   <ListItemContent>
                                     <ListItemTitle>
-                                      <span className="truncate">{occasionTitle(o, currentUserId)}</span>
+                                      <ListItemTitleText>{occasionTitle(o, currentUserId)}</ListItemTitleText>
                                     </ListItemTitle>
                                     <ListItemMeta>
                                       <span className="truncate">{occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}</span>
@@ -215,7 +215,7 @@ export default function OccasionsPage() {
                               <button type="button" onClick={() => setEditingWish({ id: w.id })} className="text-left">
                                 <ListItemContent>
                                   <ListItemTitle>
-                                    <span className="truncate">{w.title}</span>
+                                    <ListItemTitleText>{w.title}</ListItemTitleText>
                                   </ListItemTitle>
                                   {w.notes && (
                                     <ListItemMeta>
@@ -427,7 +427,7 @@ function IdeaRow({
         >
           <ListItemContent>
             <ListItemTitle>
-              <span className="truncate">{idea.title}</span>
+              <ListItemTitleText>{idea.title}</ListItemTitleText>
             </ListItemTitle>
             <ListItemMeta>
               <span className="truncate">{meta}</span>
@@ -485,11 +485,11 @@ function OtherWishlist({
               <ListItemContent>
                 <ListItemTitle>
                   {w.url ? (
-                    <a href={w.url} target="_blank" rel="noreferrer" className="truncate hover:underline">
-                      {w.title}
+                    <a href={w.url} target="_blank" rel="noreferrer" className="min-w-0 hover:underline">
+                      <ListItemTitleText>{w.title}</ListItemTitleText>
                     </a>
                   ) : (
-                    <span className="truncate">{w.title}</span>
+                    <ListItemTitleText>{w.title}</ListItemTitleText>
                   )}
                 </ListItemTitle>
                 {meta && (

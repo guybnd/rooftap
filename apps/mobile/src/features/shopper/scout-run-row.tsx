@@ -26,7 +26,7 @@ export function ScoutRunRow({ run, onPress, onChanged }: { run: ShopperSearch; o
     <ListItem onPress={onPress} accessibilityRole="button">
       <LeadingTile sectionId="shopper" Icon={Sparkles} size="md" />
       <ListItemContent>
-        <ListItemTitle numberOfLines={1}>{scoutTitle(run.brief)}</ListItemTitle>
+        <ListItemTitle>{scoutTitle(run.brief)}</ListItemTitle>
         <ListItemMeta>
           <Text numberOfLines={1} className="text-caption text-muted-foreground">
             {meta}

@@ -33,7 +33,7 @@ import {
 } from '@homeup/core';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { Button } from '@/components/ui/button';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
+import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { AvatarBubble, type MemberProfiles } from '@/app/home/hub-shared';
 import { cn } from '@/lib/utils';
 import { MealNightSheet } from './meal-night-sheet';
@@ -182,7 +182,7 @@ export function MealWeek({
                   <NightDate date={n.date} today={n.date === today} />
                   <ListItemContent>
                     <ListItemTitle className={cn(!title && 'text-muted-foreground')}>
-                      <span className="truncate">{title ?? 'Nothing drafted'}</span>
+                      <ListItemTitleText>{title ?? 'Nothing drafted'}</ListItemTitleText>
                     </ListItemTitle>
                     {meta && <ListItemMeta>{meta}</ListItemMeta>}
                   </ListItemContent>
@@ -328,7 +328,7 @@ function NightRow({
         <NightDate date={night.date} today={night.isToday} />
         <ListItemContent>
           <ListItemTitle className={cn(!night.planned && 'text-muted-foreground')}>
-            <span className="truncate">{night.title ?? 'Pick a dinner'}</span>
+            <ListItemTitleText>{night.title ?? 'Pick a dinner'}</ListItemTitleText>
           </ListItemTitle>
           {meta && <ListItemMeta>{meta}</ListItemMeta>}
         </ListItemContent>

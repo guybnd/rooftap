@@ -20,7 +20,7 @@ import {
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { useDataCache } from '@/lib/data-cache';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
-import { ListItem, ListItemLeading, ListItemContent, ListItemTitle, ListItemMeta } from '@/components/ui/list-item';
+import { ListItem, ListItemLeading, ListItemContent, ListItemTitle, ListItemTitleText, ListItemMeta } from '@/components/ui/list-item';
 
 /** H3: ingredients-you-have progress, scoped to the row (~52px x 3px). */
 function HaveMeter({ have, total }: { have: number; total: number }) {
@@ -132,7 +132,7 @@ export function RecipeRow({
         </ListItemLeading>
         <ListItemContent>
           <ListItemTitle>
-            <span className="truncate">{recipe.title}</span>
+            <ListItemTitleText>{recipe.title}</ListItemTitleText>
           </ListItemTitle>
           <ListItemMeta className="gap-x-2.5">
             {/* Guy's pick A (Dec 6): a To try idea stays in the book with a small tag. Not a pill: pills are tappable chips (PC1). */}

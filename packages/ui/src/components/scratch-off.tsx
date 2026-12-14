@@ -12,6 +12,12 @@ import { useThemeMaterial, useStillMotion } from '../theme/theme-provider';
 import { usePopInk } from '../theme/sketch';
 import { PopOnBlockContext } from '../theme/pop-ink';
 
+/**
+ * True inside a ticked ScratchOff: a row title there keeps to one line, so the
+ * one done line runs through its words (HOUP-924; ListItemTitle reads it).
+ */
+export const ScratchOffDoneContext = React.createContext(false);
+
 export function ScratchOff({ done, animate, color, children }: { done: boolean; animate: boolean; color?: string; children: React.ReactNode }) {
   const material = useThemeMaterial();
   const ink = usePopInk();
@@ -25,13 +31,15 @@ export function ScratchOff({ done, animate, color, children }: { done: boolean; 
   const stroke = color ?? (material.pop ? (night && !onBlock ? '#FFFFFF' : ink) : night ? 'rgba(255,255,255,0.85)' : 'rgba(22,22,22,0.8)');
   return (
     <View style={{ position: 'relative', minWidth: 0, flexShrink: 1, alignSelf: 'flex-start' }}>
-      {flare ? (
-        <SinkText done={done} play={animate && !still}>
-          {children}
-        </SinkText>
-      ) : (
-        <View style={done ? { opacity: DONE_TEXT_OPACITY } : undefined}>{children}</View>
-      )}
+      <ScratchOffDoneContext.Provider value={done}>
+        {flare ? (
+          <SinkText done={done} play={animate && !still}>
+            {children}
+          </SinkText>
+        ) : (
+          <View style={done ? { opacity: DONE_TEXT_OPACITY } : undefined}>{children}</View>
+        )}
+      </ScratchOffDoneContext.Provider>
       {done ? <Line play={animate && !still} color={stroke} drawMs={flare ? GRAPHITE_DONE.strikeMs : DONE_LINE.drawMs} /> : null}
     </View>
   );

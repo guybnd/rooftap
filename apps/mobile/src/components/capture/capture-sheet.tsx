@@ -543,7 +543,7 @@ export function CaptureSheet() {
                   <ListItem onPress={() => askRooftap(q)} accessibilityRole="button" className="items-center gap-3">
                     <RooftapTile size="sm" />
                     <ListItemContent>
-                      <ListItemTitle numberOfLines={1}>Ask Rooftap</ListItemTitle>
+                      <ListItemTitle>Ask Rooftap</ListItemTitle>
                       <ListItemMeta>
                         <Text numberOfLines={1} className="text-caption text-muted-foreground">&ldquo;{q.trim()}&rdquo;</Text>
                       </ListItemMeta>
@@ -570,7 +570,7 @@ export function CaptureSheet() {
                       >
                         <LeadingTile sectionId={c.section} Icon={c.icon} size="sm" />
                         <ListItemContent>
-                          <ListItemTitle numberOfLines={1}>{c.label}</ListItemTitle>
+                          <ListItemTitle>{c.label}</ListItemTitle>
                         </ListItemContent>
                         <ListItemTrailing className="mt-0">
                           <Plus size={16} className="text-muted-foreground" />
@@ -624,7 +624,7 @@ export function CaptureSheet() {
                   >
                     <RooftapTile size="sm" />
                     <ListItemContent>
-                      <ListItemTitle numberOfLines={1}>Chat with Rooftap</ListItemTitle>
+                      <ListItemTitle>Chat with Rooftap</ListItemTitle>
                       <ListItemMeta>
                         <Text className="text-caption text-muted-foreground">
                           {assistantUnread > 0 ? 'A new answer is waiting' : 'Hold + to jump in'}

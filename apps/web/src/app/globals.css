@@ -2925,6 +2925,8 @@ html:not([data-layout="classic"]) .desk-classic {
    packages/ui scratch-off.tsx. */
 .scratch-off { position: relative; display: inline-block; min-width: 0; }
 .scratch-off.is-done > * { opacity: 0.5; }
+/* A ticked row title keeps to one line, so the one done line runs through its words (HOUP-924). */
+.scratch-off.is-done [data-slot="list-item-title-text"] { -webkit-line-clamp: 1 !important; line-clamp: 1; }
 .scratch-off.is-done::after {
   content: ""; position: absolute; pointer-events: none;
   left: -2px; right: -2px; top: 58%; height: 1.8px; margin-top: -0.9px;

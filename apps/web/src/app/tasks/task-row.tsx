@@ -28,6 +28,7 @@ import {
   ListItemLeading,
   ListItemContent,
   ListItemTitle,
+  ListItemTitleText,
   ListItemMeta,
   ListItemTrailing,
   ListItemBody,
@@ -698,12 +699,12 @@ export function TaskRow({
             value={task.title}
             onCommit={(v) => handleFieldChange('title', v)}
             hasChanged={(next, prev) => next.trim() !== prev}
-            triggerClassName="truncate font-medium text-foreground hover:text-primary transition-colors"
+            triggerClassName="min-w-0 font-medium text-foreground hover:text-primary transition-colors"
             inputClassName="w-full bg-muted border border-input rounded px-2 py-0.5 text-sm text-foreground"
             triggerTitle="Click to edit"
           >
             <span className={cn('scratch-off', isDoneVisual && 'is-done', exit.pendingDone && 'is-fresh')}>
-              <span>{task.title}</span>
+              <ListItemTitleText>{task.title}</ListItemTitleText>
             </span>
           </EditableText>
           {!isDoneVisual && <KeywordMark text={task.title} />}
@@ -1116,8 +1117,8 @@ export function HeroTaskRow({
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle>
-          <span className={cn('scratch-off min-w-0 truncate', isDone && 'is-done', exit.pendingDone && 'is-fresh')}>
-            <span>{item.title}</span>
+          <span className={cn('scratch-off min-w-0', isDone && 'is-done', exit.pendingDone && 'is-fresh')}>
+            <ListItemTitleText>{item.title}</ListItemTitleText>
           </span>
         </ListItemTitle>
         <ListItemMeta>

@@ -40,7 +40,7 @@ import {
   ListItem,
   ListGroup,
   ListItemContent,
-  ListItemTitle,
+  ListItemTitle, ListItemTitleText,
   ListItemMeta,
   ListItemTrailing,
 } from '@/components/ui/list-item';
@@ -301,7 +301,7 @@ export default function ChecklistTemplatesPage() {
                   <LeadingTile sectionId="checklists" Icon={checklistTypeIcon(tpl.default_type)} size="md" />
                   <ListItemContent>
                     <ListItemTitle>
-                      <span className="truncate">{tpl.title}</span>
+                      <ListItemTitleText>{tpl.title}</ListItemTitleText>
                     </ListItemTitle>
                     {/* One dot: the type (a repeating one says its cadence
                         instead), then the item count. */}

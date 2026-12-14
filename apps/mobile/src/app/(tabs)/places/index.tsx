@@ -110,7 +110,7 @@ export default function PlacesScreen() {
                   <LeadingTile sectionId="places" Icon={House} size="sm" />
                 </ListItemLeading>
                 <ListItemContent>
-                  <ListItemTitle numberOfLines={1}>{p.name}</ListItemTitle>
+                  <ListItemTitle>{p.name}</ListItemTitle>
                   <ListItemMeta>
                     <Text numberOfLines={1} className="text-caption text-muted-foreground">
                       {placeMeta(p)}

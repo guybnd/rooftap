@@ -290,7 +290,7 @@ function RunBlock({ run, picks, first, onOpen }: { run: ShopperSearch; picks: Sh
                 </View>
               </ListItemLeading>
               <ListItemContent>
-                <ListItemTitle numberOfLines={1}>{pick.title}</ListItemTitle>
+                <ListItemTitle>{pick.title}</ListItemTitle>
                 <ListItemMeta>
                   <Text numberOfLines={1} className="text-caption text-muted-foreground">
                     {pick.stretch && <Text className="text-caption font-medium text-warning">Stretch · </Text>}
