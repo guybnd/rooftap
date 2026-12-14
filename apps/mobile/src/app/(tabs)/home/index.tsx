@@ -65,6 +65,7 @@ import {
   TodayBar,
   NowCardNav,
   type NowCardPagerHandle,
+  useNowCardLink,
   PopSkyFold,
   LeadingTile,
   ListItem,
@@ -1239,6 +1240,8 @@ function HomeSectionBody() {
 
   // Round 4 G (HOUP-884): the Now card's place, for the today bar and the Back / Next row. Hooks stay above the early returns.
   const pager = React.useRef<NowCardPagerHandle>(null);
+  // The today bar's mark rides the stack (HOUP-932).
+  const nowLink = useNowCardLink();
   const [cardTop, setCardTop] = React.useState<{ id: string | null; index: number; count: number }>({ id: null, index: 0, count: 0 });
   // A tapped segment shows as the card's at once; the card's own report takes over once it has paged there.
   const [pickedId, setPickedId] = React.useState<string | null>(null);
@@ -1580,6 +1583,7 @@ function HomeSectionBody() {
                       currentId={allClear ? null : pickedId ?? cardTop.id}
                       pickable={queueIds}
                       onPick={(id) => steerMark(pager.current?.goTo(id))}
+                      link={nowLink}
                     />
                   </ArriveView>
                 </PopShrinkPart>
@@ -1700,6 +1704,7 @@ function HomeSectionBody() {
           fill={cardFill}
           onTop={popSide ? onCardTop : undefined}
           handle={pager}
+          link={nowLink}
         />
         {/* Round 4 G: Back, where the card is, Next card (the card has no strip of its own under the bar). */}
         {popSide && countEnabled && (nowCards.length > 0 || nextUpCards.length > 0) && (

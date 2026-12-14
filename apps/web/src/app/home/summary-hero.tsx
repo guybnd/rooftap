@@ -60,7 +60,7 @@ import { cn } from '@/lib/utils';
 import { memberLabel } from '@/app/setup/member-label';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { useTheme } from '@/components/theme-provider';
-import { NowCardPager, type NowCardPagerHandle, type NowCardPagerItem } from '@/components/ui/now-card';
+import { NowCardPager, useNowCardLink, type NowCardPagerHandle, type NowCardPagerItem } from '@/components/ui/now-card';
 import { NowCardNav, TodayBar } from '@/components/ui/today-bar';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -239,6 +239,8 @@ export function SummaryHero({
   const [skyGrow, setSkyGrow] = useState(false);
   // Round 4 G (HOUP-884): which card is on top, so the today bar can mark it, and a handle to steer the stack.
   const pager = useRef<NowCardPagerHandle>(null);
+  // The today bar's mark rides the stack (HOUP-932).
+  const nowLink = useNowCardLink();
   const [cardTop, setCardTop] = useState<{ id: string | null; index: number; count: number }>({ id: null, index: 0, count: 0 });
   // A tapped segment shows as the card's at once; the card's own report takes over once it has paged there.
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -388,7 +390,7 @@ export function SummaryHero({
   const nowNode =
     (popSide || !lens) && pagerCards.length > 0 ? (
       <div>
-        <NowCardPager items={pagerCards} finishAs={wide ? 'button' : 'slide'} fitActive fill={cardFill} onTop={popSide ? onCardTop : undefined} handle={pager} />
+        <NowCardPager items={pagerCards} finishAs={wide ? 'button' : 'slide'} fitActive fill={cardFill} onTop={popSide ? onCardTop : undefined} handle={pager} link={nowLink} />
         {/* Round 4 G: Back, where the card is, Next card (the card has no dots row of its own under the bar). */}
         {popSide && countEnabled && (
           <NowCardNav index={cardTop.index} count={allClear ? 0 : cardTop.count} doneToday={progress.done} onBack={() => steerMark(pager.current?.back())} onNext={() => steerMark(pager.current?.next())} night={popNight} />
@@ -567,6 +569,7 @@ export function SummaryHero({
                   pickable={queueIds}
                   onPick={(id) => steerMark(pager.current?.goTo(id))}
                   night={popNight}
+                  link={nowLink}
                 />
               </PopShrinkPart>
             )}

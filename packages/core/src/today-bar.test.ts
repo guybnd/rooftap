@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickNowQueue, todayProgress } from "./feed";
 import type { HeroItem } from "./hero";
-import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarNextLabel, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
+import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarNextLabel, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
 
 const TODAY = "2026-10-18";
 
@@ -104,3 +104,38 @@ describe("todayBarNextLabel (HOUP-917)", () => {
     expect(todayBarNextLabel(0, 1)).toBe("Next card");
   });
 });
+
+describe('todayBarMarkPlace (HOUP-932)', () => {
+  const segs = [4, 1, 2, 3, 1];
+  it('sits on the top card at rest', () => {
+    expect(todayBarMarkPlace(10, 9, segs)).toBe(1);
+  });
+  it('moves with the stack between two cards', () => {
+    expect(todayBarMarkPlace(10.25, 9, segs)).toBeCloseTo(1.25);
+    expect(todayBarMarkPlace(9.5, 9, segs)).toBeCloseTo(2.5);
+  });
+  it('runs back along the bar on the wrap', () => {
+    expect(todayBarMarkPlace(12.5, 9, segs)).toBeCloseTo(2);
+  });
+  it('keeps to the card the bar shows', () => {
+    expect(todayBarMarkPlace(10.5, 9, [-1, 1, -1])).toBe(1);
+    expect(todayBarMarkPlace(10.5, 9, [-1, -1, -1])).toBe(-1);
+    expect(todayBarMarkPlace(20, 9, segs)).toBe(-1);
+    expect(todayBarMarkPlace(10, 9, [2, -1, 3])).toBe(-1);
+  });
+});
+
+describe('todayBarRankSegs (HOUP-932)', () => {
+  const seg = (id: string, state: 'done' | 'today' = 'today') => ({ id, state });
+  it('finds each card on the bar', () => {
+    expect(todayBarRankSegs(['c', 'a', 'b', null], [seg('a'), seg('b'), seg('c')], null)).toEqual({ segs: [2, 0, 1, -1], held: null });
+  });
+  it('keeps a leaving card where it was when its done write moves it', () => {
+    const before = [seg('x', 'done'), seg('a'), seg('b'), seg('c')];
+    const first = todayBarRankSegs([null, 'b', 'a', 'c'], before, null);
+    expect(first.segs).toEqual([-1, 2, 1, 3]);
+    const after = [seg('x', 'done'), seg('b', 'done'), seg('a'), seg('c')];
+    expect(todayBarRankSegs([null, 'b', 'a', 'c'], after, first.held).segs).toEqual([-1, 2, 2, 3]);
+  });
+});
+

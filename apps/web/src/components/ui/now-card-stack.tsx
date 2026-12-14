@@ -20,12 +20,12 @@
 // a card that leaves is animated with the Web Animations API, which the
 // pager already uses for a card arriving.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
-import { POP_CARD_STAMP, POP_STACK, VAPOR, nowQueueIndex, nowStackSteps, popTile, sectionHue } from '@homeup/core';
+import { POP_CARD_STAMP, POP_STACK, VAPOR, nowQueueIndex, nowStackRankIds, nowStackSteps, popTile, sectionHue, type NowCardLink } from '@homeup/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from './slide-to-complete';
 import { DoneStamp } from '@/components/done-stamp';
-import { NowCardFrame, PagerButton, type NowCardPagerHandle, type NowCardPagerItem, type NowCardProps } from './now-card';
+import { NowCardFrame, PagerButton, type NowCardPagerHandle, type NowCardPagerItem, type NowCardProps, type NowStackPos } from './now-card';
 
 /** A card's step down the stack: where its hard drop would be. */
 const DAY_STEP = { dx: 5, dy: 6 };
@@ -55,6 +55,7 @@ export function NowCardStack({
   fill: cardFill,
   onTop,
   handle,
+  link,
 }: {
   items: NowCardPagerItem[];
   className?: string;
@@ -64,6 +65,7 @@ export function NowCardStack({
   fill?: string | null;
   onTop?: (id: string | null, index: number, count: number) => void;
   handle?: Ref<NowCardPagerHandle>;
+  link?: NowCardLink<NowStackPos> | null;
 }) {
   const step = night ? NIGHT_STEP : DAY_STEP;
   // Which item the person flicked to (null follows the head) and where it was.
@@ -255,7 +257,9 @@ export function NowCardStack({
       );
     }
     setDragX(0);
-    setPos(rank + 1);
+    // The rank now, not the one this function was made with: a tap's steps call it from a callback made
+    // on an earlier render, and the stack then stood still until the step was over (HOUP-932).
+    setPos(now.current.rank + 1);
     if (moves) later(() => settle(1), FLICK_COMMIT_MS);
     else settle(1);
   };
@@ -331,6 +335,13 @@ export function NowCardStack({
     }),
     []
   );
+  // Home's today bar reads where the stack is from here (HOUP-932): its mark goes where `pos` says, on the
+  // cards' own transition, so it moves with them and never a step ahead or behind.
+  const rankKey = nowStackRankIds(ids, index, leaving?.item.id ?? null).join('\n');
+  useLayoutEffect(() => {
+    link?.set({ pos: { at: pos, dragging }, rank0: rank - 1, ids: rankKey ? rankKey.split('\n').map((id) => id || null) : [] });
+  }, [link, pos, dragging, rank, rankKey]);
+  useEffect(() => (link ? () => link.set(null) : undefined), [link]);
   const topId = leaving ? null : n ? at(0).id : null;
   useEffect(() => {
     onTop?.(topId, index, n);

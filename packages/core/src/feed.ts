@@ -232,6 +232,21 @@ export function nowStackSteps(from: number, to: number, count: number, way: 'rou
 }
 
 /**
+ * The card at each rank of the Pop stack, from the rank before the top one (HOUP-932), so Home's
+ * today bar can put its mark where the stack is, frame by frame. `ids` is the queue without a card
+ * that is leaving, `index` the top card's place in it. A leaving card is on top, the queue under it.
+ * The list runs one card past a whole turn, so a step or a run of steps along the bar stays inside it.
+ */
+export function nowStackRankIds(ids: readonly string[], index: number, leavingId: string | null): (string | null)[] {
+  const n = ids.length;
+  const at = (k: number) => ids[(((index + k) % n) + n) % n];
+  const turn = n ? Array.from({ length: n + 1 }, (_, k) => at(k)) : [];
+  if (leavingId) return [null, leavingId, ...turn];
+  if (!n) return [];
+  return [n > 1 ? at(-1) : null, ...turn];
+}
+
+/**
  * Where tapping a hub item takes the person, so the Now card and the feed open
  * the same thing on both platforms: a dated checklist's to-do opens the
  * checklist, a reminder shown while Tasks isn't opens its owner screen

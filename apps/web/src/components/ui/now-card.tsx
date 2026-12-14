@@ -23,7 +23,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { MOTION_DURATIONS_MS, MOTION_EASE, POP_INK, VAPOR, isPopTheme, nowQueueIndex } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, POP_INK, VAPOR, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
 import { NowCardStack } from "./now-card-stack";
@@ -274,6 +274,7 @@ export function NowCardPager(props: NowCardPagerProps) {
         fill={props.fill}
         onTop={props.onTop}
         handle={props.handle}
+        link={props.link}
       />
     );
   }
@@ -297,6 +298,20 @@ export interface NowCardPagerProps {
   onTop?: (id: string | null, index: number, count: number) => void;
   /** Pop: steer the stack from outside. */
   handle?: Ref<NowCardPagerHandle>;
+  /** Pop: the stack tells Home's today bar where it is (HOUP-932, useNowCardLink). */
+  link?: NowCardLink<NowStackPos> | null;
+}
+
+/** The web stack's rank value for the today bar: where it is, and whether a finger holds it (no slide then). */
+export interface NowStackPos {
+  at: number;
+  dragging: boolean;
+}
+
+/** Home's link from the card stack to its today bar (HOUP-932): pass it to both. */
+export function useNowCardLink(): NowCardLink<NowStackPos> {
+  const [link] = useState(() => createNowCardLink<NowStackPos>());
+  return link;
 }
 
 function NowCardStrip({

@@ -27,9 +27,9 @@ import { notePopGrowSource } from '../primitives/pop-grow-source';
 import * as React from 'react';
 import { Pressable, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type AnimatedStyle } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type AnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { MOTION_DURATIONS_MS, VAPOR, nowQueueIndex } from '@homeup/core';
+import { MOTION_DURATIONS_MS, VAPOR, createNowCardLink, nowQueueIndex, type NowCardLink } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
 import { ArriveView } from './arrive';
@@ -411,6 +411,12 @@ export interface NowCardPagerHandle {
   back: () => string | null;
 }
 
+/** Home's link from the card stack to its today bar (HOUP-932): pass it to both. */
+export function useNowCardLink(): NowCardLink<SharedValue<number>> {
+  const [link] = React.useState(() => createNowCardLink<SharedValue<number>>());
+  return link;
+}
+
 export interface NowCardPagerProps {
   /** The queue, in order (core pickNowQueue). Empty renders nothing. */
   items: NowCardPagerItem[];
@@ -420,6 +426,8 @@ export interface NowCardPagerProps {
   onTop?: (id: string | null, index: number, count: number) => void;
   /** Pop: steer the stack from outside. */
   handle?: React.Ref<NowCardPagerHandle>;
+  /** Pop: the stack tells Home's today bar where it is, frame by frame (HOUP-932, useNowCardLink). */
+  link?: NowCardLink<SharedValue<number>> | null;
   className?: string;
   style?: StyleProp<ViewStyle>;
   /**

@@ -7,7 +7,7 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { ListChecks } from 'lucide-react-native';
-import { POP_CARD_LEAVE_MS } from '@homeup/core';
+import { POP_CARD_LEAVE_MS, createNowCardLink, type NowCardLink } from '@homeup/core';
 import { stubModule } from './stub-module';
 
 // The gesture handler is stubbed for every screen test, which leaves a
@@ -74,7 +74,7 @@ function queue(n: number, onComplete?: (id: string) => void): Item[] {
 }
 
 /** Home as it mounts the pager: the queue is state, so finishing an item takes it out. */
-function Stack({ n = 4, onDone, themeId = 'pop-day' as const }: { n?: number; onDone?: (id: string) => void; themeId?: 'pop-day' | 'pop-night' }) {
+function Stack({ n = 4, onDone, themeId = 'pop-day' as const, link }: { n?: number; onDone?: (id: string) => void; themeId?: 'pop-day' | 'pop-night'; link?: NowCardLink<never> }) {
   const [gone, setGone] = React.useState<string[]>([]);
   const items = queue(n, (id) => {
     onDone?.(id);
@@ -82,7 +82,7 @@ function Stack({ n = 4, onDone, themeId = 'pop-day' as const }: { n?: number; on
   }).filter((item) => !gone.includes(item.id));
   return (
     <ThemeProvider themeId={themeId}>
-      <NowCardPager items={items} gap={14} />
+      <NowCardPager items={items} gap={14} link={link as never} />
     </ThemeProvider>
   );
 }
@@ -199,6 +199,23 @@ describe('the big card as a stack', () => {
     expect(r.container.textContent).toContain('Item 2');
     expect(r.container.textContent).toContain('Item 3');
     expect(r.container.textContent).not.toContain('Item 0');
+  });
+
+  it('tells the today bar where it is, also while a finished card leaves (HOUP-932)', async () => {
+    const link = createNowCardLink<never>();
+    const r = render(<Stack n={3} link={link} />);
+    // The card before, the top card, then a whole turn and one more.
+    expect(link.get()?.rank0).toBe(-1);
+    expect(link.get()?.ids).toEqual(['i2', 'i0', 'i1', 'i2', 'i0']);
+    expect(link.get()?.pos).toBeDefined();
+    await finish();
+    // The finished card stays on top while it leaves, the queue under it.
+    expect(link.get()?.ids).toEqual([null, 'i0', 'i1', 'i2', 'i1']);
+    await until(() => !r.container.textContent?.includes('Item 0'));
+    expect(link.get()?.rank0).toBe(0);
+    expect(link.get()?.ids).toEqual(['i2', 'i1', 'i2', 'i1']);
+    r.unmount();
+    expect(link.get()).toBeNull();
   });
 
   it('draws at night too', () => {

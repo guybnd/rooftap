@@ -35,7 +35,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { POP_CARD_STAMP, POP_INK, POP_STACK, VAPOR, nowQueueIndex, nowStackSteps, popTile, sectionHue, springPhysics } from '@homeup/core';
+import { POP_CARD_STAMP, POP_INK, POP_STACK, VAPOR, nowQueueIndex, nowStackRankIds, nowStackSteps, popTile, sectionHue, springPhysics } from '@homeup/core';
 import { popPressThud, usePopPress, type PopPress } from '../primitives/pop-press';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_CORNERS, SKETCH_LINE, usePopPage } from '../theme/sketch';
@@ -135,7 +135,7 @@ function cardColours(sectionId: string, night: boolean): { fill: string; shade: 
   return { fill: tile.cardFill, shade: tile.cardShadow };
 }
 
-export function NowCardStack({ items, className, style, gap = 16, fill: cardFill, onTop, handle }: NowCardPagerProps) {
+export function NowCardStack({ items, className, style, gap = 16, fill: cardFill, onTop, handle, link }: NowCardPagerProps) {
   const still = useStillMotion();
   const night = !!usePopPage().night;
   const off = night ? NIGHT_STEP : DAY_STEP;
@@ -393,6 +393,14 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
     }),
     []
   );
+  // Home's today bar reads where the stack is from here (HOUP-932): its mark rides `pos`, so it moves
+  // with the cards frame by frame, also under a finger. Published as the step changes, in the same commit.
+  const rankKey = nowStackRankIds(ids, index, leaving?.item.id ?? null).join('\n');
+  React.useLayoutEffect(() => {
+    if (!link) return;
+    link.set({ pos: deck.pos, rank0: step - 1, ids: rankKey ? rankKey.split('\n').map((id) => id || null) : [] });
+  }, [link, deck.pos, step, rankKey]);
+  React.useEffect(() => (link ? () => link.set(null) : undefined), [link]);
   const topId = leaving ? null : n ? at(0).id : null;
   React.useEffect(() => {
     onTop?.(topId, index, n);

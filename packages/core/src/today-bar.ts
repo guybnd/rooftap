@@ -136,3 +136,47 @@ export function todayBarMarkBox(width: number, count: number, place: number): { 
   const centre = B.line + place * (share + B.line) + share / 2;
   return { left: centre - w / 2, width: w };
 }
+
+/**
+ * Where the mark sits on the bar while the card stack is at `pos` (HOUP-932): the mark moves with
+ * the stack's own value, so it is never a step ahead or behind the cards. `segs` is the bar segment
+ * of the card at each rank from `rank0` (-1 for a card the bar does not show). Between two ranks
+ * the mark is between their segments; -1 when neither card is on the bar.
+ */
+export function todayBarMarkPlace(pos: number, rank0: number, segs: readonly number[]): number {
+  'worklet';
+  const r = pos - rank0;
+  const i = Math.floor(r);
+  const f = r - i;
+  const a = i >= 0 && i < segs.length ? segs[i] : -1;
+  const b = i + 1 >= 0 && i + 1 < segs.length ? segs[i + 1] : -1;
+  // At rest on a card the bar does not show: the bar keeps its own place for the mark.
+  if (f === 0 || (a < 0 && b < 0)) return a;
+  if (a < 0) return b;
+  if (b < 0) return a;
+  return a + (b - a) * f;
+}
+
+/** The leaving card's segment, kept from when it began to leave (todayBarRankSegs). */
+export interface TodayBarHeldSeg {
+  id: string;
+  seg: number;
+}
+
+/**
+ * The bar segment of the card at each rank (core nowStackRankIds), for todayBarMarkPlace (HOUP-932).
+ * A finished card that peels off keeps the segment it had when it began to leave (`held`): once its
+ * done write lands it moves in among the done segments, and the mark must not jump back there.
+ */
+export function todayBarRankSegs(
+  ids: readonly (string | null)[],
+  segments: readonly TodayBarSegment[],
+  held: TodayBarHeldSeg | null
+): { segs: number[]; held: TodayBarHeldSeg | null } {
+  const find = (id: string | null) => (id ? segments.findIndex((s) => s.id === id) : -1);
+  const leavingId = ids[0] === null && ids.length > 1 ? ids[1] : null;
+  if (!leavingId) return { segs: ids.map(find), held: null };
+  const keep = held && held.id === leavingId ? held : { id: leavingId, seg: find(leavingId) };
+  return { segs: ids.map((id, i) => (i === 1 ? keep.seg : find(id))), held: keep };
+}
+

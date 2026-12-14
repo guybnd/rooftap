@@ -7,8 +7,8 @@
 // Numbers: core POP_TODAY_BAR. Web twin: apps/web/src/components/ui/today-bar.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarNextLabel, todayBarPlace, todayBarWords, type TodayBarSegment } from '@homeup/core';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
@@ -25,9 +25,11 @@ export interface TodayBarProps {
   onPick?: (id: string) => void;
   /** Ids the card can show (the Now queue); other segments take no tap. */
   pickable?: readonly string[];
+  /** The card stack's link (useNowCardLink): the mark then moves with the cards, frame by frame (HOUP-932). */
+  link?: NowCardLink<SharedValue<number>> | null;
 }
 
-export function TodayBar({ segments: stored, currentId, onPick, pickable }: TodayBarProps) {
+export function TodayBar({ segments: stored, currentId, onPick, pickable, link }: TodayBarProps) {
   const night = !!usePopPage().night;
   // A to-do finished on screen counts at the stamp's hit, like the count beside it (PendingProgress), not when the store write lands.
   const pending = usePendingDone();
@@ -91,7 +93,7 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable }: Toda
           );
         })}
       </Pressable>
-      <TodayBarMark at={markAt} count={segments.length} width={width} night={night} />
+      <TodayBarMark at={markAt} segments={segments} width={width} night={night} link={link} />
       {keyOn && <TodayBarKey night={night} showCurrent={!!currentId} />}
     </View>
   );
@@ -103,7 +105,11 @@ const STEP = springPhysics(POP_STACK.step);
  * The current card's mark (pick B): an outlined box over its segment and a pointer down to
  * the card. It slides to a new card's segment on the stack's step spring (pick M1).
  */
-function TodayBarMark({ at, count, width, night }: { at: number; count: number; width: number; night: boolean }) {
+const noSubscribe = () => () => {};
+const noRanks = () => null;
+
+function TodayBarMark({ at, segments, width, night, link }: { at: number; segments: readonly TodayBarSegment[]; width: number; night: boolean; link?: NowCardLink<SharedValue<number>> | null }) {
+  const count = segments.length;
   const B = POP_TODAY_BAR;
   const M = B.mark;
   const still = useStillMotion();
@@ -119,10 +125,24 @@ function TodayBarMark({ at, count, width, night }: { at: number; count: number; 
     place.value = still || !placed.current ? at : withSpring(at, STEP);
     placed.current = true;
   }, [at, width, still, place]);
+  // With the stack's link the mark rides the stack's own value, so it never runs a step ahead or behind
+  // the cards (HOUP-932, Guy: "staggered"). Its own spring is only for a bar with no stack.
+  const ranks = React.useSyncExternalStore(link?.subscribe ?? noSubscribe, link?.get ?? noRanks, link?.get ?? noRanks);
+  const pos = ranks?.pos ?? null;
+  const rank0 = ranks?.rank0 ?? 0;
+  // A leaving card keeps its segment until it is gone (core todayBarRankSegs).
+  const held = React.useRef<TodayBarHeldSeg | null>(null);
+  const segs = React.useMemo(() => {
+    if (!ranks) return [];
+    const r = todayBarRankSegs(ranks.ids, segments, held.current);
+    held.current = r.held;
+    return r.segs;
+  }, [ranks, segments]);
   const box = useAnimatedStyle(() => {
-    const b = todayBarMarkBox(width, count, place.value);
+    const riding = pos ? todayBarMarkPlace(pos.value, rank0, segs) : -1;
+    const b = todayBarMarkBox(width, count, riding >= 0 ? riding : place.value);
     return { left: b.left, width: b.width };
-  });
+  }, [pos, rank0, segs, width, count]);
   // The pointer goes as the header folds: the card it points at scrolls away under the bar (HOUP-931).
   const fold = usePopShrinkProgress();
   const pointer = useAnimatedStyle(() => ({ opacity: fold ? popHeaderFadeOut(fold.value) : 1 }));

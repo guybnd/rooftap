@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   compareHeroItems,
+  nowStackRankIds,
   NOW_QUEUE_MAX,
   earnedAllClear,
   feedDayLabel,
@@ -455,5 +456,19 @@ describe("feedRowTone (HOUP-837)", () => {
   it("keeps today's fill and none for done rows", () => {
     expect(feedRowTone(item({ task }), TODAY, TODAY)).toBe("today");
     expect(feedRowTone(item({ task, done: true, overdue: true }), "earlier", TODAY)).toBeNull();
+  });
+});
+
+describe('nowStackRankIds (HOUP-932)', () => {
+  it('lists the card before, then a whole turn and one more', () => {
+    expect(nowStackRankIds(['a', 'b', 'c'], 1, null)).toEqual(['a', 'b', 'c', 'a', 'b']);
+  });
+  it('has no card before a lone card', () => {
+    expect(nowStackRankIds(['a'], 0, null)).toEqual([null, 'a', 'a']);
+    expect(nowStackRankIds([], 0, null)).toEqual([]);
+  });
+  it('puts a leaving card on top of the queue', () => {
+    expect(nowStackRankIds(['b', 'c'], 0, 'a')).toEqual([null, 'a', 'b', 'c', 'b']);
+    expect(nowStackRankIds([], 0, 'a')).toEqual([null, 'a']);
   });
 });
