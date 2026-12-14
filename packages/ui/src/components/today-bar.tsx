@@ -1,12 +1,15 @@
 // Pop Home's today bar (round 4 pick G, HOUP-884): one segment per item the
 // count counts today, done / late / today in their own colours, and the Now
-// card's item in the card's colour. Tapping a segment brings that item's card
-// on top. There is no key on screen: a hold on the bar shows it for a moment
+// card's item marked by an outlined box with a pointer down to the card, in
+// the card's colour, that slides along the bar (picks B + M1, HOUP-916).
+// Tapping a segment brings that item's card on top. There is no key on screen: a hold on the bar shows it for a moment
 // (Guy: "I don't want to waste space on a one-time learning").
 // Numbers: core POP_TODAY_BAR. Web twin: apps/web/src/components/ui/today-bar.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarPlace, todayBarWords, type TodayBarSegment } from '@homeup/core';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, springPhysics, todayBarMarkBox, todayBarPlace, todayBarWords, type TodayBarSegment } from '@homeup/core';
+import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
 import { stickerStyle } from '../lib/sticker-style';
@@ -15,7 +18,7 @@ import { Text } from './text';
 
 export interface TodayBarProps {
   segments: readonly TodayBarSegment[];
-  /** The Now card's item: its segment wears the card's colour. */
+  /** The Now card's item: the mark sits over its segment, in the card's colour. */
   currentId?: string | null;
   /** A tap on an open segment the card can show. */
   onPick?: (id: string) => void;
@@ -35,6 +38,7 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable }: Toda
   const fills = night ? B.fill.night : B.fill.day;
   const ink = night ? VAPOR.ink : POP_INK;
   const [keyOn, setKeyOn] = React.useState(false);
+  const [width, setWidth] = React.useState(0);
   const hide = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(() => () => {
     if (hide.current) clearTimeout(hide.current);
@@ -45,6 +49,8 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable }: Toda
     if (hide.current) clearTimeout(hide.current);
     hide.current = setTimeout(() => setKeyOn(false), B.keyShowMs);
   };
+  // A card being finished turns done at the stamp's hit while it still shows: the mark stays on it until the next card lands, then slides.
+  const markAt = currentId ? segments.findIndex((s) => s.id === currentId) : -1;
   if (segments.length === 0) return null;
   const done = segments.filter((s) => s.state === 'done').length;
   const late = segments.filter((s) => s.state === 'late').length;
@@ -52,7 +58,7 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable }: Toda
   const canPick = (id: string) => !!onPick && (!pickable || pickable.includes(id));
   const last = segments.length - 1;
   return (
-    <View>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Pressable
         onLongPress={showKey}
         delayLongPress={B.keyHoldMs}
@@ -64,7 +70,8 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable }: Toda
         style={{ height: B.height, borderWidth: B.line, borderColor: ink, borderRadius: 999, backgroundColor: night ? VAPOR.panel : '#fff' }}
       >
         {segments.map((s, i) => {
-          const fill = s.id === currentId && s.state !== 'done' ? fills.current : fills[s.state];
+          // The mark carries the card's colour; the segment under it keeps its own (Guy, pick page).
+          const fill = fills[s.state];
           const pick = canPick(s.id) && s.state !== 'done';
           return (
             <Pressable
@@ -83,8 +90,62 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable }: Toda
           );
         })}
       </Pressable>
+      <TodayBarMark at={markAt} count={segments.length} width={width} night={night} />
       {keyOn && <TodayBarKey night={night} showCurrent={!!currentId} />}
     </View>
+  );
+}
+
+const STEP = springPhysics(POP_STACK.step);
+
+/**
+ * The current card's mark (pick B): an outlined box over its segment and a pointer down to
+ * the card. It slides to a new card's segment on the stack's step spring (pick M1).
+ */
+function TodayBarMark({ at, count, width, night }: { at: number; count: number; width: number; night: boolean }) {
+  const B = POP_TODAY_BAR;
+  const M = B.mark;
+  const still = useStillMotion();
+  const place = useSharedValue(Math.max(at, 0));
+  const placed = React.useRef(false);
+  React.useEffect(() => {
+    if (at < 0 || width <= 0) {
+      // Hidden (the day is clear): it comes back put down in place, as on the web.
+      placed.current = false;
+      return;
+    }
+    // The first time it shows it is put down where it belongs; after that it slides.
+    place.value = still || !placed.current ? at : withSpring(at, STEP);
+    placed.current = true;
+  }, [at, width, still, place]);
+  const box = useAnimatedStyle(() => {
+    const b = todayBarMarkBox(width, count, place.value);
+    return { left: b.left, width: b.width };
+  });
+  if (at < 0 || width <= 0) return null;
+  const line = night ? M.nightLine : POP_INK;
+  const fill = night ? B.fill.night.current : B.fill.day.current;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessible={false}
+      style={[{ position: 'absolute', top: -M.rise, height: B.height + 2 * M.rise, borderWidth: M.line, borderColor: line, borderRadius: M.radius, backgroundColor: fill, alignItems: 'center' }, box]}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          top: B.height + 2 * M.rise - M.line - M.pointer.overlap,
+          width: 0,
+          height: 0,
+          borderLeftWidth: M.pointer.w / 2,
+          borderRightWidth: M.pointer.w / 2,
+          borderTopWidth: M.pointer.h,
+          borderLeftColor: 'transparent',
+          borderRightColor: 'transparent',
+          borderTopColor: line,
+        }}
+      />
+    </Animated.View>
   );
 }
 

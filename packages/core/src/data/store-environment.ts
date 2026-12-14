@@ -63,6 +63,11 @@ export function configureStoreEnvironment(env: StoreEnvironment): void {
   current = env;
 }
 
+/** True once the app has registered its environment (false in a bare test render). */
+export function storeEnvironmentReady(): boolean {
+  return current !== null;
+}
+
 /**
  * Fails fast rather than silently no-syncing: a store used before its
  * platform's environment is registered is a wiring bug, not a runtime state

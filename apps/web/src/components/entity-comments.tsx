@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Send, Trash2, Loader2 } from "lucide-react";
 import {
   COMMENT_LOOK,
+  commentKey,
+  commentsOldestFirst,
   MENTION_LOOK,
   isNewComment,
   NO_ONE_TO_TAG,
@@ -22,6 +24,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { stickerAttrs } from "@/components/ui/sticker";
+import { useCommentSendMotion } from "@/components/comment-send-motion";
 
 interface EntityCommentsProps {
   /** Comments table, e.g. "setup_item_comments" or "household_task_comments" */
@@ -94,12 +97,30 @@ export function EntityComments({
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const glowing = useGlow(highlightId, !loading && comments.some((c) => c.id === highlightId));
+  // HOUP-920: oldest first, the newest by the box, and the send move.
+  const ordered = useMemo(() => commentsOldestFirst(comments), [comments]);
+  const motion = useCommentSendMotion(comments);
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // One stable ref: the sheet's drag listeners hang on it and must not reset each render.
+  const setScrollEl = useCallback(
+    (el: HTMLDivElement | null) => {
+      scrollRef.current = el;
+      listRef?.(el);
+    },
+    [listRef]
+  );
+  // The sheet opens on the newest comment, by the box, unless a push asks for one.
+  useEffect(() => {
+    if (pinBox && !loading && !highlightId && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [pinBox, loading, highlightId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const content = draft.text.trim();
     if (!content) return;
     const mentions = draft.mentions;
+    motion.pressSend(inputRef.current, sendRef.current);
     draft.setText("");
     const ok = await addComment(content, mentions);
     if (!ok) draft.setText(content);
@@ -174,6 +195,7 @@ export function EntityComments({
           aria-controls={draft.open ? "comment-mentions" : undefined}
         />
         <button
+          ref={sendRef}
           type="submit"
           disabled={submitting || !draft.text.trim()}
           aria-label={`Post ${noun}`}
@@ -270,15 +292,16 @@ export function EntityComments({
           No comments yet. Be the first to add one.
         </p>
       ) : (
-        <div className="flex flex-col gap-2">
-          {comments.map((comment) => {
+        <div ref={motion.listRef} className="flex flex-col gap-2">
+          {ordered.map((comment) => {
             const avatar = getAvatar(comment.user_id);
             const name = getDisplayName(comment.user_id);
             const glow = glowing && comment.id === highlightId;
             const isNew = isNewComment(comment, newSince, currentUserId);
             return (
               <div
-                key={comment.id}
+                key={commentKey(comment)}
+                data-comment-key={commentKey(comment)}
                 data-comment-id={comment.id}
                 data-new={isNew || undefined}
                 className="group px-3 py-2.5 transition-[background-color,box-shadow] duration-700"
@@ -357,7 +380,7 @@ export function EntityComments({
   if (pinBox) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={setScrollEl} className="min-h-0 flex-1 overflow-y-auto">
           {list}
         </div>
         <div className="mt-3.5 shrink-0">{form}</div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickNowQueue, todayProgress } from "./feed";
 import type { HeroItem } from "./hero";
-import { POP_TODAY_BAR, nextUpAfter, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
+import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
 
 const TODAY = "2026-10-18";
 
@@ -76,5 +76,23 @@ describe("todayBarPickHoldMs (HOUP-913)", () => {
     expect(todayBarPickHoldMs(0, 11)).toBeGreaterThan(11 * 300);
     expect(todayBarPickHoldMs(5, 4)).toBeGreaterThanOrEqual(POP_TODAY_BAR.keyShowMs);
     expect(todayBarPickHoldMs(0, 11)).toBe(todayBarPickHoldMs(11, 0));
+  });
+});
+
+describe("todayBarMarkBox (HOUP-916)", () => {
+  it("centres on its segment's fill and reaches 3 px past the divider lines, as the mock's mark", () => {
+    // The web demo at 412 wide: a 372 bar, 9 segments of 41.11 (39.11 fill + a 2 line), fills from 2, 43.11, ... (rounded lines there).
+    const share = (372 - 5 - 2.5 * 8) / 9;
+    const first = todayBarMarkBox(372, 9, 0);
+    expect(first.width).toBeCloseTo(share + 2.5 + 6);
+    expect(first.left + first.width / 2).toBeCloseTo(2.5 + share / 2);
+    const last = todayBarMarkBox(372, 9, 8);
+    expect(last.left + last.width / 2).toBeCloseTo(372 - 2.5 - share / 2);
+    // Halfway through a slide it is halfway between two fills.
+    expect(todayBarMarkBox(372, 9, 3.5).left).toBeCloseTo((todayBarMarkBox(372, 9, 3).left + todayBarMarkBox(372, 9, 4).left) / 2);
+  });
+  it("puts the pointer tip on the card: the bar's gap under it", () => {
+    const M = POP_TODAY_BAR.mark;
+    expect(M.rise - M.pointer.overlap + M.pointer.h).toBe(POP_TODAY_BAR.cardGap);
   });
 });

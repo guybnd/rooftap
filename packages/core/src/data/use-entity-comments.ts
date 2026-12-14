@@ -6,7 +6,7 @@
 // and the new native @homeup/ui EntityComments call this hook so the two
 // platforms never fork the comment-state logic, only the markup.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   listEntityComments,
@@ -16,7 +16,8 @@ import {
   summarizeEntityCommentsBulk,
 } from '../comments';
 import type { EntityComment, EntityCommentSummary, EntityCommentsTarget, LatestComment } from '../comments';
-import { envRandomUUID } from './store-environment';
+import { envRandomUUID, storeEnvironmentReady } from './store-environment';
+import { useTableRealtime, type GroupRowPayload } from './group-realtime';
 
 export interface UseEntityCommentsResult {
   comments: EntityComment[];
@@ -53,6 +54,36 @@ export function useEntityComments(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, target.table, target.fkColumn, target.entityId]);
 
+  // HOUP-920 (arrive=A): someone else's comment comes in live while the list
+  // is open, marked 'arrived' so it plays its move once. Your own echo is
+  // skipped: the optimistic copy already shows it. RLS decides which rows
+  // reach this device.
+  // Posts from this box still in flight, so their echo is not taken twice.
+  // Your own comments from another device or the Assistant still come in.
+  const posting = useRef<string[]>([]);
+  const onLive = useCallback(
+    (payload: GroupRowPayload) => {
+      if (payload.eventType !== 'INSERT') return;
+      const row = payload.new as unknown as EntityComment;
+      if (!row?.id) return;
+      if (row.user_id === currentUserId) {
+        const i = posting.current.indexOf(row.content);
+        if (i >= 0) {
+          posting.current.splice(i, 1);
+          return;
+        }
+      }
+      setComments((prev) => (prev.some((c) => c.id === row.id) ? prev : [{ ...row, fresh: 'arrived' }, ...prev]));
+    },
+    [currentUserId]
+  );
+  useTableRealtime({
+    table: target.table,
+    filter: `${target.fkColumn}=eq.${target.entityId}`,
+    enabled: !!target.entityId && !!currentUserId && storeEnvironmentReady(),
+    onChange: onLive,
+  });
+
   const addComment = useCallback(
     async (content: string, mentions: readonly string[] = []): Promise<boolean> => {
       const trimmed = content.trim();
@@ -60,21 +91,36 @@ export function useEntityComments(
 
       setSubmitting(true);
       setError(null);
+      // Never older than the newest comment shown, so a device clock that runs
+      // behind still puts it last, by the box.
+      const newest = comments.reduce((m, c) => Math.max(m, Date.parse(c.created_at) || 0), 0);
       const optimistic: EntityComment = {
         id: envRandomUUID(),
         user_id: currentUserId,
         content: trimmed,
-        created_at: new Date().toISOString(),
+        created_at: new Date(Math.max(Date.now(), newest + 1)).toISOString(),
         mentions: mentions.length > 0 ? [...mentions] : null,
+        fresh: 'sent',
       };
       setComments((prev) => [optimistic, ...prev]);
+      posting.current.push(trimmed);
 
       try {
         const saved = await postEntityComment(supabase, target, currentUserId, trimmed, mentions);
-        setComments((prev) => prev.map((c) => (c.id === optimistic.id ? saved : c)));
+        // A later echo is caught by its id; drop the in-flight mark.
+        const at = posting.current.indexOf(trimmed);
+        if (at >= 0) posting.current.splice(at, 1);
+        // The echo may have come in first: keep one copy, on the optimistic key.
+        setComments((prev) =>
+          prev
+            .filter((c) => c.id !== saved.id)
+            .map((c) => (c.id === optimistic.id ? { ...saved, localKey: optimistic.id, fresh: 'sent' } : c))
+        );
         onChanged?.();
         return true;
       } catch {
+        const i = posting.current.indexOf(trimmed);
+        if (i >= 0) posting.current.splice(i, 1);
         setComments((prev) => prev.filter((c) => c.id !== optimistic.id));
         setError('Failed to post comment. Please try again.');
         return false;
@@ -82,7 +128,7 @@ export function useEntityComments(
         setSubmitting(false);
       }
     },
-    [supabase, target, currentUserId, onChanged]
+    [supabase, target, currentUserId, onChanged, comments]
   );
 
   const removeComment = useCallback(

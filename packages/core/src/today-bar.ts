@@ -31,6 +31,24 @@ export const POP_TODAY_BAR = {
   key: { gap: 6, px: 11.5, swatch: { w: 12, h: 9, line: 2, radius: 3 }, pad: { x: 9, y: 6 }, radius: 10, line: 2, drop: 's' as const },
   /** The row under the card: Back, "n of N left", Next card. */
   nav: { gap: 8, px: 12.5, ink: '#555555' },
+  /**
+   * The current card's mark (Guy's pick B, HOUP-916): a box over its segment with a thick
+   * outline and a pointer down to the card, in the card's colour. It slides along the bar
+   * on POP_STACK.step (pick M1). Segments under it keep their own colour (Guy's comment).
+   * Values: pick page today-bar-tie, mock.css `.mkB`.
+   */
+  mark: {
+    /** It stands this far above and below the bar (26 high on a 16 bar). */
+    rise: 5,
+    /** It reaches this far past each side of its segment. */
+    overhang: 3,
+    line: 4,
+    radius: 8,
+    /** At night the ink is the dark Vapor ink, so the outline and pointer are white. */
+    nightLine: '#FFFFFF',
+    /** A triangle under the mark, its top `overlap` above the mark's bottom edge; the tip meets the card. */
+    pointer: { w: 18, h: 11, overlap: 2 },
+  },
   /** The card shows in the current segment's colour, so the two read as one. */
   cardFill: { day: '#C9BEFF', night: VAPOR.lavender },
   /** A day with nothing left: one full segment, and the next item on a white card with no slider. */
@@ -97,4 +115,16 @@ export function nextUpAfter(items: readonly HeroItem[], todayISO: string): HeroI
     if (!best || i.dueDate < best.dueDate! || (i.dueDate === best.dueDate && (i.dueTime ?? '99') < (best.dueTime ?? '99'))) best = i;
   }
   return best;
+}
+
+/** Where the mark's box sits over a bar `width` wide (outline included) with `count` segments, at `place` (a segment index, fractional while it slides): centred on that segment's fill, 3 px past its divider lines. */
+export function todayBarMarkBox(width: number, count: number, place: number): { left: number; width: number } {
+  'worklet';
+  const B = POP_TODAY_BAR;
+  if (count < 1 || width <= 0) return { left: 0, width: 0 };
+  // Every segment but the last carries a divider line on its right, so a fill is `share` wide and starts a `share + line` step after the one before.
+  const share = (width - 2 * B.line - B.line * (count - 1)) / count;
+  const w = share + B.line + 2 * B.mark.overhang;
+  const centre = B.line + place * (share + B.line) + share / 2;
+  return { left: centre - w / 2, width: w };
 }

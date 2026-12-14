@@ -1,11 +1,12 @@
 "use client";
 // Pop Home's today bar (round 4 pick G, HOUP-884): one segment per item the
 // count counts today, done / late / today in their own colours, and the Now
-// card's item in the card's colour. Clicking a segment brings that item's
+// card's item marked by an outlined box with a pointer down to the card, in the
+// card's colour, that slides along the bar (picks B + M1, HOUP-916). Clicking a segment brings that item's
 // card on top. There is no key on screen: a hold on the bar shows it for a
 // moment. Numbers: core POP_TODAY_BAR. Phone twin: packages/ui today-bar.tsx.
 import { useEffect, useRef, useState } from "react";
-import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarPlace, todayBarWords, type TodayBarSegment } from "@homeup/core";
+import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarPlace, todayBarWords, type TodayBarSegment } from "@homeup/core";
 import { stickerAttrs } from "./sticker";
 
 export function TodayBar({
@@ -16,7 +17,7 @@ export function TodayBar({
   night,
 }: {
   segments: readonly TodayBarSegment[];
-  /** The Now card's item: its segment wears the card's colour. */
+  /** The Now card's item: the mark sits over its segment, in the card's colour. */
   currentId?: string | null;
   onPick?: (id: string) => void;
   /** Ids the card can show (the Now queue); other segments take no click. */
@@ -30,6 +31,28 @@ export function TodayBar({
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
+  const empty = segments.length === 0;
+  const [width, setWidth] = useState(0);
+  // The mark is put down without a slide the first time it shows, then slides.
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.offsetWidth));
+    ro.observe(el);
+    setWidth(el.offsetWidth);
+    return () => ro.disconnect();
+    // The bar renders nothing with no segments, so the box is looked for again once it has some.
+  }, [empty]);
+  // A card being finished turns done while it still shows: the mark stays on it until the next card lands, then slides.
+  const markAt = currentId ? segments.findIndex((s) => s.id === currentId) : -1;
+  useEffect(() => {
+    if (markAt >= 0 && width > 0 && !moving) {
+      const t = setTimeout(() => setMoving(true), 50);
+      return () => clearTimeout(t);
+    }
+  }, [markAt, width, moving]);
   useEffect(
     () => () => {
       if (hold.current) clearTimeout(hold.current);
@@ -54,8 +77,11 @@ export function TodayBar({
   const done = segments.filter((s) => s.state === "done").length;
   const late = segments.filter((s) => s.state === "late").length;
   const last = segments.length - 1;
+  const M = B.mark;
+  const markLine = night ? M.nightLine : POP_INK;
+  const mark = markAt >= 0 && width > 0 ? todayBarMarkBox(width, segments.length, markAt) : null;
   return (
-    <div className="relative">
+    <div className="relative" ref={box}>
       <div
         role="progressbar"
         aria-label={todayBarWords(segments, done, late)}
@@ -71,7 +97,8 @@ export function TodayBar({
         onContextMenu={(e) => e.preventDefault()}
       >
         {segments.map((s, i) => {
-          const fill = s.id === currentId && s.state !== "done" ? fills.current : fills[s.state];
+          // The mark carries the card's colour; the segment under it keeps its own (Guy, pick page).
+          const fill = fills[s.state];
           const pick = !!onPick && s.state !== "done" && (!pickable || pickable.includes(s.id));
           const style = { flex: 1, background: fill, borderRight: i < last ? `${B.line}px solid ${ink}` : undefined };
           return pick ? (
@@ -92,6 +119,35 @@ export function TodayBar({
           );
         })}
       </div>
+      {mark && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-0 flex justify-center"
+          style={{
+            top: -M.rise,
+            height: B.height + 2 * M.rise,
+            width: mark.width,
+            transform: `translateX(${mark.left}px)`,
+            // Pick M1: it slides along the bar on the stack's step spring (none under reduced motion).
+            transition: moving ? "transform var(--pop-stack-step-ms) var(--pop-stack-step)" : undefined,
+            border: `${M.line}px solid ${markLine}`,
+            borderRadius: M.radius,
+            background: fills.current,
+          }}
+        >
+          <i
+            className="absolute block"
+            style={{
+              top: B.height + 2 * M.rise - M.line - M.pointer.overlap,
+              width: 0,
+              height: 0,
+              borderLeft: `${M.pointer.w / 2}px solid transparent`,
+              borderRight: `${M.pointer.w / 2}px solid transparent`,
+              borderTop: `${M.pointer.h}px solid ${markLine}`,
+            }}
+          />
+        </div>
+      )}
       {keyOn && (
         <div
           aria-live="polite"

@@ -10,11 +10,14 @@
 // the @ list (pick page tag=A), the pink tags and the glow on a comment a
 // push opened.
 import * as React from 'react';
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, TextInput, View, type ScrollView } from 'react-native';
 import { Send, Trash2 } from 'lucide-react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   COMMENT_LOOK,
+  type EntityComment,
+  commentKey,
+  commentsOldestFirst,
   MENTION_LOOK,
   isNewComment,
   NO_ONE_TO_TAG,
@@ -37,6 +40,8 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { useHueFill } from '../lib/hue-fill';
 import { useStickerStyle } from './sticker';
 import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
+import Animated from 'react-native-reanimated';
+import { CommentMotionRow, useCommentSend } from './comment-send-motion';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -95,7 +100,7 @@ export function EntityComments({
   waitingSince,
 }: EntityCommentsProps) {
   const target = React.useMemo(() => ({ table, fkColumn, entityId }), [table, fkColumn, entityId]);
-  const { comments, loading, submitting, error, addComment, removeComment } = useEntityComments(
+  const { comments, loading, error, addComment, removeComment } = useEntityComments(
     supabase,
     target,
     currentUserId,
@@ -115,10 +120,42 @@ export function EntityComments({
     shape: 'pill',
   });
   const text = draft.text;
+  // HOUP-920: oldest first, the newest by the box, and the send move.
+  const ordered = React.useMemo(() => commentsOldestFirst(comments), [comments]);
+  const ready = !loading && comments.some((c) => c.id === highlightId);
+  const scrollRef = React.useRef<ScrollView>(null);
+  const toEnd = React.useCallback(() => scrollRef.current?.scrollToEnd({ animated: false }), []);
+  // After a send the list holds on its newest comment while the sheet and the
+  // list settle (the new row, the keyboard, the sheet's height).
+  const stickUntil = React.useRef(0);
+  const holdEnd = React.useCallback(() => {
+    if (Date.now() < stickUntil.current) toEnd();
+  }, [toEnd]);
+  const inputRef = React.useRef<TextInput>(null);
+  // Whether the list sits at its newest comment, so a live reply scrolls into view only then.
+  const atEnd = React.useRef(true);
+  const onScrollEnd = (e: { nativeEvent: { contentOffset: { y: number }; layoutMeasurement: { height: number }; contentSize: { height: number } } }) => {
+    const n = e.nativeEvent;
+    atEnd.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 40;
+  };
+  const onArrived = React.useCallback(() => {
+    if (atEnd.current) requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+  }, []);
+  // The sheet opens on the newest comment, by the box, or on the one a push asks for.
+  const opened = React.useRef(false);
+  const scrolledTo = React.useRef<string | null>(null);
+  const onRowY = React.useCallback(
+    (id: string, y: number) => {
+      if (!pinBox || !highlightId || id !== highlightId || scrolledTo.current === id) return;
+      scrolledTo.current = id;
+      requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - 40), animated: true }));
+    },
+    [pinBox, highlightId],
+  );
+  const send = useCommentSend({ pinBox, onSent: toEnd, onArrived, onRowY });
   // A pick moves the caret once, after the tag; the next selection event lets go.
   const [place, setPlace] = React.useState<{ start: number; end: number } | undefined>();
   const [glowing, setGlowing] = React.useState(false);
-  const ready = !loading && comments.some((c) => c.id === highlightId);
   React.useEffect(() => {
     if (!highlightId || !ready) return;
     setGlowing(true);
@@ -136,6 +173,11 @@ export function EntityComments({
     const content = text.trim();
     if (!content) return;
     const mentions = draft.mentions;
+    stickUntil.current = Date.now() + 800;
+    send.pressSend();
+    // clear() also resets the keyboard's half-typed word, so the next letter
+    // typed is not swallowed by it.
+    inputRef.current?.clear();
     draft.setText('');
     const ok = await addComment(content, mentions);
     if (!ok) draft.setText(content);
@@ -213,6 +255,108 @@ export function EntityComments({
     </View>
   );
 
+  const card = (comment: EntityComment) => {
+    const avatar = memberProfiles[comment.user_id]?.avatar ?? null;
+    const name = getDisplayName(comment.user_id);
+    const isNew = isNewComment(comment, newSince, currentUserId);
+    const glow = glowing && comment.id === highlightId;
+    return (
+    <View
+      
+      className={cn('bg-card px-3 py-2.5', isNew ? 'border-foreground' : 'border-border')}
+      style={[
+        {
+          borderRadius: COMMENT_LOOK.cardRadius,
+          borderWidth: isNew ? 2 : 1.5,
+        },
+        glow && {
+          backgroundColor: MENTION_LOOK.glow,
+          boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}`,
+        },
+      ]}
+    >
+      {/* A new comment: the pink at 18% over the card. */}
+      {isNew && !glow && (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0"
+          style={{
+            backgroundColor: COMMENT_LOOK.newFill,
+            borderRadius: COMMENT_LOOK.cardRadius - 2,
+          }}
+        />
+      )}
+      <View className="mb-1.5 flex-row items-center gap-2">
+        {avatar ? (
+          <Image
+            source={{ uri: avatar }}
+            className="rounded-full border-foreground"
+            style={{
+              width: COMMENT_LOOK.avatar,
+              height: COMMENT_LOOK.avatar,
+              borderWidth: 1.5,
+            }}
+          />
+        ) : (
+          <View
+            className="items-center justify-center rounded-full border-foreground bg-muted"
+            style={{
+              width: COMMENT_LOOK.avatar,
+              height: COMMENT_LOOK.avatar,
+              borderWidth: 1.5,
+            }}
+          >
+            <Text className="text-[10px] font-extrabold uppercase text-foreground">{name.charAt(0)}</Text>
+          </View>
+        )}
+        <Text className="text-[13px] font-bold text-foreground">{name}</Text>
+        {isNew && (
+          <View
+            className="rounded-full border-foreground px-1.5"
+            style={{
+              backgroundColor: COMMENT_LOOK.pink,
+              borderWidth: 1.5,
+            }}
+          >
+            <Text className="text-[10px] font-extrabold" style={{ color: COMMENT_LOOK.sendInk }}>
+              New
+            </Text>
+          </View>
+        )}
+        <Text className="ml-auto text-caption text-muted-foreground">{timeAgo(comment.created_at)}</Text>
+        {comment.user_id === currentUserId && (
+          <Pressable
+            onPress={() => void removeComment(comment.id)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Delete comment"
+          >
+            <Trash2 size={12} className="text-muted-foreground" />
+          </Pressable>
+        )}
+      </View>
+      <Text className="pl-7 text-body text-foreground">
+        {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((seg, i) =>
+          seg.mention ? (
+            <Text
+              key={i}
+              className="font-bold text-foreground"
+              style={{
+                backgroundColor: MENTION_LOOK.tag,
+                borderRadius: 5,
+              }}
+            >
+              {seg.text}
+            </Text>
+          ) : (
+            seg.text
+          ),
+        )}
+      </Text>
+    </View>
+    );
+  };
+
   const list = noun === 'update' ? (
     <>
       {timeline}
@@ -229,109 +373,18 @@ export function EntityComments({
           No comments yet. Be the first to add one.
         </Text>
       ) : (
-        <View className="gap-2">
-          {comments.map((comment) => {
-            const avatar = memberProfiles[comment.user_id]?.avatar ?? null;
-            const name = getDisplayName(comment.user_id);
-            const isNew = isNewComment(comment, newSince, currentUserId);
-            const glow = glowing && comment.id === highlightId;
-            return (
-              <View
-                key={comment.id}
-                className={cn('bg-card px-3 py-2.5', isNew ? 'border-foreground' : 'border-border')}
-                style={[
-                  {
-                    borderRadius: COMMENT_LOOK.cardRadius,
-                    borderWidth: isNew ? 2 : 1.5,
-                  },
-                  glow && {
-                    backgroundColor: MENTION_LOOK.glow,
-                    boxShadow: `0 0 0 3px ${MENTION_LOOK.glowRing}`,
-                  },
-                ]}
-              >
-                {/* A new comment: the pink at 18% over the card. */}
-                {isNew && !glow && (
-                  <View
-                    pointerEvents="none"
-                    className="absolute inset-0"
-                    style={{
-                      backgroundColor: COMMENT_LOOK.newFill,
-                      borderRadius: COMMENT_LOOK.cardRadius - 2,
-                    }}
-                  />
-                )}
-                <View className="mb-1.5 flex-row items-center gap-2">
-                  {avatar ? (
-                    <Image
-                      source={{ uri: avatar }}
-                      className="rounded-full border-foreground"
-                      style={{
-                        width: COMMENT_LOOK.avatar,
-                        height: COMMENT_LOOK.avatar,
-                        borderWidth: 1.5,
-                      }}
-                    />
-                  ) : (
-                    <View
-                      className="items-center justify-center rounded-full border-foreground bg-muted"
-                      style={{
-                        width: COMMENT_LOOK.avatar,
-                        height: COMMENT_LOOK.avatar,
-                        borderWidth: 1.5,
-                      }}
-                    >
-                      <Text className="text-[10px] font-extrabold uppercase text-foreground">{name.charAt(0)}</Text>
-                    </View>
-                  )}
-                  <Text className="text-[13px] font-bold text-foreground">{name}</Text>
-                  {isNew && (
-                    <View
-                      className="rounded-full border-foreground px-1.5"
-                      style={{
-                        backgroundColor: COMMENT_LOOK.pink,
-                        borderWidth: 1.5,
-                      }}
-                    >
-                      <Text className="text-[10px] font-extrabold" style={{ color: COMMENT_LOOK.sendInk }}>
-                        New
-                      </Text>
-                    </View>
-                  )}
-                  <Text className="ml-auto text-caption text-muted-foreground">{timeAgo(comment.created_at)}</Text>
-                  {comment.user_id === currentUserId && (
-                    <Pressable
-                      onPress={() => void removeComment(comment.id)}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel="Delete comment"
-                    >
-                      <Trash2 size={12} className="text-muted-foreground" />
-                    </Pressable>
-                  )}
-                </View>
-                <Text className="pl-7 text-body text-foreground">
-                  {mentionSegments(comment.content, mentionedNames(comment.mentions, memberProfiles)).map((seg, i) =>
-                    seg.mention ? (
-                      <Text
-                        key={i}
-                        className="font-bold text-foreground"
-                        style={{
-                          backgroundColor: MENTION_LOOK.tag,
-                          borderRadius: 5,
-                        }}
-                      >
-                        {seg.text}
-                      </Text>
-                    ) : (
-                      seg.text
-                    ),
-                  )}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+        <Animated.View className="gap-2" style={send.shiftStyle}>
+          {ordered.map((comment) => (
+            <CommentMotionRow
+              key={commentKey(comment)}
+              rowKey={commentKey(comment)}
+              comment={comment}
+              state={send.state}
+            >
+              {card(comment)}
+            </CommentMotionRow>
+          ))}
+        </Animated.View>
       )}
 
       {error && <Text className="mt-2 text-caption text-destructive">{error}</Text>}
@@ -347,7 +400,9 @@ export function EntityComments({
         </View>
       )}
       <View className="flex-row items-center gap-2">
+        <View onLayout={send.onBoxLayout} className="flex-1">
         <TextInput
+          ref={inputRef}
           value={text}
           onChangeText={(next) =>
             // Keyboards send the text and the selection in either order: put
@@ -361,23 +416,25 @@ export function EntityComments({
           }}
           placeholder={noun === 'update' ? 'Add an update' : 'Add a comment…'}
           accessibilityLabel={noun === 'update' ? 'Add an update' : 'Add a comment'}
-          className="flex-1 rounded-full border-foreground bg-card px-4 text-body text-foreground placeholder:text-muted-foreground"
+          className="rounded-full border-foreground bg-card px-4 text-body text-foreground placeholder:text-muted-foreground"
           style={{ height: COMMENT_LOOK.box, borderWidth: 2 }}
-          editable={!submitting}
           onSubmitEditing={handleSubmit}
           returnKeyType="send"
         />
+        </View>
+        <Animated.View style={send.pressStyle}>
         <Pressable
+          onPressIn={send.pressIn}
           onPress={handleSubmit}
-          disabled={submitting || !text.trim()}
           accessibilityRole="button"
           accessibilityLabel={`Post ${noun}`}
-          accessibilityState={{ disabled: submitting || !text.trim() }}
+          accessibilityState={{ disabled: !text.trim() }}
           className="items-center justify-center"
           style={[sendSticker, { width: COMMENT_LOOK.box, height: COMMENT_LOOK.box }]}
         >
           <Send size={18} strokeWidth={2.4} color={COMMENT_LOOK.sendInk} />
         </Pressable>
+        </Animated.View>
       </View>
     </View>
   );
@@ -385,7 +442,20 @@ export function EntityComments({
   if (pinBox) {
     return (
       <View className={cn('shrink', className)}>
-        <BottomSheetScrollView keyboardShouldPersistTaps="handled" className="shrink">
+        <BottomSheetScrollView
+          ref={scrollRef}
+          keyboardShouldPersistTaps="handled"
+          className="shrink"
+          onScrollEndDrag={onScrollEnd}
+          onMomentumScrollEnd={onScrollEnd}
+          onLayout={holdEnd}
+          onContentSizeChange={() => {
+            holdEnd();
+            if (opened.current || loading || highlightId) return;
+            opened.current = true;
+            toEnd();
+          }}
+        >
           {list}
         </BottomSheetScrollView>
         {box}

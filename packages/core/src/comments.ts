@@ -13,6 +13,10 @@ export interface EntityComment {
   created_at: string;
   /** HOUP-876: the people the comment tags (comment-mentions.ts). Null on older rows and servers. */
   mentions?: string[] | null;
+  /** HOUP-920, in memory only: the key of the optimistic copy a saved comment replaced. */
+  localKey?: string;
+  /** HOUP-920, in memory only: posted from this box just now ('sent') or come in live from someone else ('arrived'), so it plays its move once. */
+  fresh?: 'sent' | 'arrived';
 }
 
 export interface EntityCommentsTarget {

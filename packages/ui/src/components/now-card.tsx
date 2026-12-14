@@ -401,10 +401,14 @@ export interface NowCardPagerItem extends Omit<NowCardProps, 'className'> {
 
 /** Steers the Pop stack from outside (Home's today bar and the row under the card, HOUP-884). */
 export interface NowCardPagerHandle {
-  /** Brings this item's card on top, the short way round. */
-  goTo: (id: string) => void;
-  next: () => void;
-  back: () => void;
+  /**
+   * Brings this item's card on top, along the today bar. Each move returns the id of the
+   * card it heads for, or null when the stack refuses it (a card is in flight), so the bar's
+   * mark can set off with the move and not wait for the card to land (HOUP-916).
+   */
+  goTo: (id: string) => string | null;
+  next: () => string | null;
+  back: () => string | null;
 }
 
 export interface NowCardPagerProps {

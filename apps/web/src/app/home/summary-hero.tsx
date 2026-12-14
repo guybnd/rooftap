@@ -242,8 +242,11 @@ export function SummaryHero({
   const [cardTop, setCardTop] = useState<{ id: string | null; index: number; count: number }>({ id: null, index: 0, count: 0 });
   // A tapped segment shows as the card's at once; the card's own report takes over once it has paged there.
   const [pickedId, setPickedId] = useState<string | null>(null);
+  // The last mark's let-go timer: a newer move replaces it, so an old one never clears a newer pick.
+  const markTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCardTop = useCallback((id: string | null, index: number, count: number) => {
-    setCardTop({ id, index, count });
+    // While a finished card leaves, the stack reports no top card: the bar's mark stays on it until the next one lands, then slides (HOUP-916).
+    setCardTop((was) => ({ id: id ?? (count > 0 ? was.id : null), index, count }));
     setPickedId((picked) => (picked === id ? null : picked));
   }, []);
   const showSky = sky != null;
@@ -359,6 +362,14 @@ export function SummaryHero({
   // Round 4 G (HOUP-884): under Pop the today bar marks the card's item, and the card wears that segment's colour.
   const allClear = progress.left === 0;
   const queueIds = nowQueue.map((i) => i.id);
+  // The bar's mark sets off with a move the stack takes (a tap, Back or Next), not when the card lands (pick M1, HOUP-916).
+  // It lets go once the move would have landed, in case the stack's own report never names it.
+  const steerMark = (to: string | null | undefined) => {
+    if (!to) return;
+    setPickedId(to);
+    if (markTimer.current) clearTimeout(markTimer.current);
+    markTimer.current = setTimeout(() => setPickedId((picked) => (picked === to ? null : picked)), todayBarPickHoldMs(cardTop.index, queueIds.indexOf(to)));
+  };
   const barSegments: TodayBarSegment[] = allClear ? [{ id: TODAY_BAR_ALL_CLEAR, state: 'done' }] : todayBarSegments(ctx.todayItems, queueIds, ctx.now);
   const nextUpCards: NowCardPagerItem[] =
     popSide && allClear && nextUp && isOn('nextUp')
@@ -380,7 +391,7 @@ export function SummaryHero({
         <NowCardPager items={pagerCards} finishAs={wide ? 'button' : 'slide'} fitActive fill={cardFill} onTop={popSide ? onCardTop : undefined} handle={pager} />
         {/* Round 4 G: Back, where the card is, Next card (the card has no dots row of its own under the bar). */}
         {popSide && countEnabled && (
-          <NowCardNav index={cardTop.index} count={allClear ? 0 : cardTop.count} doneToday={progress.done} onBack={() => pager.current?.back()} onNext={() => pager.current?.next()} night={popNight} />
+          <NowCardNav index={cardTop.index} count={allClear ? 0 : cardTop.count} doneToday={progress.done} onBack={() => steerMark(pager.current?.back())} onNext={() => steerMark(pager.current?.next())} night={popNight} />
         )}
       </div>
     ) : null;
@@ -554,12 +565,7 @@ export function SummaryHero({
                   segments={barSegments}
                   currentId={allClear ? null : pickedId ?? cardTop.id}
                   pickable={queueIds}
-                  onPick={(id) => {
-                    setPickedId(id);
-                    // A tap the card could not take (mid-move) lets go of the mark, once a move there would have landed.
-                    setTimeout(() => setPickedId((picked) => (picked === id ? null : picked)), todayBarPickHoldMs(cardTop.index, queueIds.indexOf(id)));
-                    pager.current?.goTo(id);
-                  }}
+                  onPick={(id) => steerMark(pager.current?.goTo(id))}
                   night={popNight}
                 />
               </PopShrinkPart>

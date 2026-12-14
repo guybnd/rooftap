@@ -360,13 +360,15 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
     }
   };
   // `line`: along Home's today bar, so the mark never runs back through the wrap (HOUP-913).
-  const goTo = (to: number, way: 'round' | 'line' = 'round') => {
-    if (busy || leaving || copyOn || queued.current !== 0) return;
+  // True when the stack takes the move (it refuses one while a card is in flight).
+  const goTo = (to: number, way: 'round' | 'line' = 'round'): boolean => {
+    if (busy || leaving || copyOn || queued.current !== 0) return false;
     const steps = nowStackSteps(index, to, n, way);
-    if (steps === 0) return;
+    if (steps === 0) return false;
     queued.current = steps;
     setExpandedId(null);
     stepOn();
+    return true;
   };
   // Home's today bar and the row under the card steer the stack (HOUP-884).
   const goToRef = React.useRef(goTo);
@@ -376,15 +378,17 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
     () => ({
       goTo: (id: string) => {
         const to = now.current.ids.indexOf(id);
-        if (to >= 0) goToRef.current(to, 'line');
+        return to >= 0 && goToRef.current(to, 'line') ? id : null;
       },
       next: () => {
-        const { index: from, n: count } = now.current;
-        if (count > 1) goToRef.current((from + 1) % count);
+        const { index: from, n: count, ids: list } = now.current;
+        const to = (from + 1) % count;
+        return count > 1 && goToRef.current(to) ? list[to] : null;
       },
       back: () => {
-        const { index: from, n: count } = now.current;
-        if (count > 1) goToRef.current((from - 1 + count) % count);
+        const { index: from, n: count, ids: list } = now.current;
+        const to = (from - 1 + count) % count;
+        return count > 1 && goToRef.current(to) ? list[to] : null;
       },
     }),
     []
@@ -610,7 +614,7 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
   // Each card says where it is in the queue. A card that is leaving keeps the
   // place it had, and the card under it already shows the queue without it.
   // Under the today bar (a fixed fill) the bar says where the card is, so the card has no strip of its own.
-  const stripFor = (place: number, count: number) => (count > 1 && !cardFill ? { index: place, count, onPick: (to: number) => goTo(to) } : undefined);
+  const stripFor = (place: number, count: number) => (count > 1 && !cardFill ? { index: place, count, onPick: (to: number) => void goTo(to) } : undefined);
   const live = !busy && !leaving;
 
   return (

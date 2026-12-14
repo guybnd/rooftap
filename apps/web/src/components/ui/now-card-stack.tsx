@@ -293,13 +293,15 @@ export function NowCardStack({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [later, settle]);
   // `line`: along Home's today bar, so the mark never runs back through the wrap (HOUP-913).
-  const goTo = (to: number, way: 'round' | 'line' = 'round') => {
-    if (!live || incoming || queued.current !== 0) return;
+  // True when the stack takes the move (it refuses one while a card is in flight).
+  const goTo = (to: number, way: 'round' | 'line' = 'round'): boolean => {
+    if (!live || incoming || queued.current !== 0) return false;
     const steps = nowStackSteps(index, to, n, way);
-    if (steps === 0) return;
+    if (steps === 0) return false;
     queued.current = steps;
     setExpandedId(null);
     stepOn();
+    return true;
   };
   useEffect(() => {
     if (live && !incoming && queued.current !== 0) stepOn();
@@ -314,15 +316,17 @@ export function NowCardStack({
     () => ({
       goTo: (id: string) => {
         const to = place.current.ids.indexOf(id);
-        if (to >= 0) goToRef.current(to, 'line');
+        return to >= 0 && goToRef.current(to, 'line') ? id : null;
       },
       next: () => {
-        const { index: from, n: count } = place.current;
-        if (count > 1) goToRef.current((from + 1) % count);
+        const { index: from, n: count, ids: list } = place.current;
+        const to = (from + 1) % count;
+        return count > 1 && goToRef.current(to) ? list[to] : null;
       },
       back: () => {
-        const { index: from, n: count } = place.current;
-        if (count > 1) goToRef.current((from - 1 + count) % count);
+        const { index: from, n: count, ids: list } = place.current;
+        const to = (from - 1 + count) % count;
+        return count > 1 && goToRef.current(to) ? list[to] : null;
       },
     }),
     []
@@ -491,7 +495,7 @@ export function NowCardStack({
       {/* Where the card is in the queue, and the way through it with a mouse. */}
       {n > 1 && !cardFill && (
         <div className="flex items-center justify-center gap-2" aria-label="Up next" role="group">
-          <PagerButton label="Previous item" disabled={!live || index === 0} onClick={() => goTo(index - 1)}>
+          <PagerButton label="Previous item" disabled={!live || index === 0} onClick={() => void goTo(index - 1)}>
             <ChevronLeft className="h-4 w-4" />
           </PagerButton>
           <div className="flex items-center gap-1.5 px-1" role="status" aria-label={`${index + 1} of ${n}`}>
@@ -499,7 +503,7 @@ export function NowCardStack({
               <span key={item.id} className={cn('size-1.5 rounded-full', k === index ? 'bg-foreground/70' : 'bg-foreground/20')} />
             ))}
           </div>
-          <PagerButton label="Next item" disabled={!live || index === n - 1} onClick={() => goTo(index + 1)}>
+          <PagerButton label="Next item" disabled={!live || index === n - 1} onClick={() => void goTo(index + 1)}>
             <ChevronRight className="h-4 w-4" />
           </PagerButton>
         </div>

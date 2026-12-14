@@ -33,6 +33,7 @@ export * from './mentions';
 export * from './comment-mentions';
 export * from './waiting-on';
 export * from './comments-sheet';
+export * from './comment-send';
 export * from './comment-reads';
 export * from './modules/costs/costs';
 export * from './money-format';

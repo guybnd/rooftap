@@ -227,9 +227,10 @@ function paintVars({ fill, night }: { fill: string; night: boolean }): CSSProper
 
 /** Steers the Pop stack from outside (Home's today bar and the row under the card, HOUP-884). */
 export interface NowCardPagerHandle {
-  goTo: (id: string) => void;
-  next: () => void;
-  back: () => void;
+  /** Each move returns the id of the card it heads for, or null when the stack refuses it, so the today bar's mark sets off with the move (HOUP-916). */
+  goTo: (id: string) => string | null;
+  next: () => string | null;
+  back: () => string | null;
 }
 
 export interface NowCardPagerItem extends Omit<NowCardProps, "className"> {

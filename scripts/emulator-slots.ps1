@@ -18,10 +18,85 @@ function Get-RunningEmulatorCount {
     @(Get-Process -Name "qemu-system-*" -ErrorAction SilentlyContinue).Count
 }
 
-function Get-MaxEmulators {
+# The limit while nobody uses the PC.
+function Get-BaseMaxEmulators {
     $n = 0
     if ([int]::TryParse("$env:ROOFTAP_MAX_EMULATORS", [ref]$n) -and $n -gt 0) { return $n }
     2
+}
+
+function Get-MaxEmulators {
+    $max = Get-BaseMaxEmulators
+    if (Test-PcInUse) { $max = [math]::Min($max, (Get-InUseMaxEmulators)) }
+    $max
+}
+
+# --- Guy at the PC (HOUP-927) ---------------------------------------------
+# Guy, Dec 14: "can we limit to one emulator at a time when im using my pc".
+# While someone uses the PC (keyboard or mouse input in the last
+# $env:ROOFTAP_IN_USE_IDLE_MINUTES, default 10), at most
+# $env:ROOFTAP_IN_USE_MAX_EMULATORS (default 1) emulators run. A second lane or
+# check waits for a slot as usual and starts once the PC is idle or the first
+# emulator stops. A running emulator is never stopped for this. Only a lane's
+# own reaper parks its lane, when that lane has had no command for
+# $env:ROOFTAP_IN_USE_PARK_MINUTES (default 10) and another emulator runs.
+# Override: ROOFTAP_IN_USE=off ignores the PC (the idle limit applies),
+# ROOFTAP_IN_USE=on always applies the in-use limit. Lane up and the check take
+# -IgnoreInUse, which sets ROOFTAP_IN_USE=off for that run.
+
+# Minutes since the last keyboard or mouse input in this Windows session, or
+# $null when it cannot be read (no interactive session, for example session 0).
+function Get-UserIdleMinutes {
+    try {
+        if ((Get-Process -Id $PID).SessionId -eq 0) { return $null }
+        if (-not ("RooftapLastInput" -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class RooftapLastInput {
+    [StructLayout(LayoutKind.Sequential)] struct Info { public uint cbSize; public uint dwTime; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Info info);
+    public static long IdleMs() {
+        Info i = new Info(); i.cbSize = (uint)Marshal.SizeOf(i);
+        if (!GetLastInputInfo(ref i)) return -1;
+        return (long)unchecked((uint)Environment.TickCount - i.dwTime);
+    }
+}
+"@
+        }
+        $ms = [RooftapLastInput]::IdleMs()
+        if ($ms -lt 0) { return $null }
+        return $ms / 60000.0
+    } catch { return $null }
+}
+
+function Get-InUseMinutes {
+    $n = 0
+    if ([int]::TryParse("$env:ROOFTAP_IN_USE_IDLE_MINUTES", [ref]$n) -and $n -gt 0) { return $n }
+    10
+}
+
+function Get-InUseMaxEmulators {
+    $n = 0
+    if ([int]::TryParse("$env:ROOFTAP_IN_USE_MAX_EMULATORS", [ref]$n) -and $n -gt 0) { return $n }
+    1
+}
+
+function Get-InUseParkMinutes {
+    $n = 0
+    if ([int]::TryParse("$env:ROOFTAP_IN_USE_PARK_MINUTES", [ref]$n) -and $n -gt 0) { return $n }
+    10
+}
+
+# $true while someone uses the PC. Unknown idle time counts as not in use, so
+# the scripts behave as before where the input time cannot be read.
+function Test-PcInUse {
+    switch ("$env:ROOFTAP_IN_USE".Trim().ToLower()) {
+        "off" { return $false }
+        "on" { return $true }
+    }
+    $idle = Get-UserIdleMinutes
+    [bool]($null -ne $idle -and $idle -lt (Get-InUseMinutes))
 }
 
 # Emulators nobody owns any more hold slots for days (Dec 8: rooftap_shots up
@@ -429,7 +504,6 @@ function Start-EmulatorInSlot {
         [scriptblock]$Log = { param($m) Write-Host $m },
         [switch]$FreeIdleLanes
     )
-    $max = Get-MaxEmulators
     $mutex = New-Object System.Threading.Mutex($false, "Global\rooftap-emulator-slots")
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     $said = $false
@@ -438,6 +512,9 @@ function Start-EmulatorInSlot {
     $freedLane = $false
     while ($true) {
         try { [void]$mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] {}
+        # Read the limit on each pass: it rises when the PC goes idle.
+        $inUse = Test-PcInUse
+        $max = Get-MaxEmulators
         $before = Get-RunningEmulatorCount
         if ($before -lt $max) {
             try {
@@ -468,13 +545,18 @@ function Start-EmulatorInSlot {
         $mutex.ReleaseMutex()
         if ((Get-Date) -ge $nextReap) {
             $nextReap = (Get-Date).AddMinutes(5)
-            if ((Stop-OwnerlessEmulators -Log $Log) -gt 0) { continue }
+            # Under the in-use limit alone, sweep only our own AVDs: an
+            # emulator Guy started by hand may be the one he uses right now.
+            $pattern = if ($before -lt (Get-BaseMaxEmulators)) { '^rooftap_' } else { '.*' }
+            if ((Stop-OwnerlessEmulators -Log $Log -AvdPattern $pattern) -gt 0) { continue }
         }
         if ((Get-Date) -gt $deadline) {
-            throw "$before emulators are already running (the limit is $max, so CI keeps enough CPU). Waited $WaitMinutes minutes. Stop one (emulator-lane.ps1 down) or try again later."
+            $why = if ($inUse) { "someone is using the PC, so the limit is $max" } else { "the limit is $max, so CI keeps enough CPU" }
+            throw "$before emulators are already running ($why). Waited $WaitMinutes minutes. Stop one (emulator-lane.ps1 down), pass -IgnoreInUse, or try again later."
         }
         if (-not $said) {
-            & $Log "Waiting for a free emulator slot: $before running, limit $max. Waits up to $WaitMinutes minutes."
+            $why = if ($inUse) { " (someone is using the PC; $(Get-BaseMaxEmulators) are allowed again after $(Get-InUseMinutes) idle minutes)" } else { "" }
+            & $Log "Waiting for a free emulator slot: $before running, limit $max$why. Waits up to $WaitMinutes minutes."
             $said = $true
         }
         Start-Sleep 15
