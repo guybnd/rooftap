@@ -121,7 +121,7 @@ export function useRegisterSketchHue(hue: SectionHue): void {
  * `style` is undefined off the sketch themes; wrap children in `Group`
  * either way (it renders them as they are when there is nothing to collect).
  */
-export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean; rowFill?: string | null; /** Pop: a box in this colour whatever its tiles (Home's Now card under the today bar, HOUP-884). */ fill?: string | null }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
+export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean; /** Pop: a list of details, always white, whatever tiles its rows wear (HOUP-934). */ plain?: boolean; rowFill?: string | null; /** Pop: a box in this colour whatever its tiles (Home's Now card under the today bar, HOUP-884). */ fill?: string | null }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
   const rowSticker = !!opts?.rowSticker;
   // An unframed group (a ListGroup with no border) draws no box of its own:
   // its rows keep the block and fill of the box around it.
@@ -192,7 +192,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
   const fixed = material.pop && !rowSticker && opts?.fill ? opts.fill : null;
   const singlePop = fixed
     ? { cardFill: fixed, cardShadow: POP_INK }
-    : material.pop && hues.size === 1 && !rowSticker ? popTile(distinctPop[0], popNight) : null;
+    : material.pop && hues.size === 1 && !rowSticker && !opts?.plain ? popTile(distinctPop[0], popNight) : null;
   // Vapor: the screen's main card (opts.main) keeps its full colour; every
   // other block is 15% calmer, so one card leads (audit pick, Dec 5).
   const nightFill = singlePop ? (opts?.main || fixed ? singlePop.cardFill : popCalm(singlePop.cardFill)) : null;
@@ -248,7 +248,8 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
     return { style: (blockFill ? [box, VAPOR_BLOCK_TEXT] : box) as ViewStyle, Group };
   }
   const distinct = [...new Set(hues.values())];
-  const only = distinct.length === 1 ? distinct[0] : null;
+  // A list of details (plain) never wears its rows' one tile, under any sketch look (HOUP-934).
+  const only = distinct.length === 1 && !opts?.plain ? distinct[0] : null;
   const block = distinct.length > 1 ? material.ink : hueSwatch(only ?? sectionHue(pageSection ?? 'home'), material.scheme).glow;
   const night = material.statusBarStyle === 'light';
   const style: ViewStyle = {
@@ -256,7 +257,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
     borderColor: material.ink,
     ...sketchCorners(seed),
     boxShadow: popDropShadow('xxl', block),
-    ...(night && only && hues.size === 1 ? { backgroundColor: sketchNightFill(only) } : null),
+    ...(night && only ? { backgroundColor: sketchNightFill(only) } : null),
   };
   return { style, Group };
 }

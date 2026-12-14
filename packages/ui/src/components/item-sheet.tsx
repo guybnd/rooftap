@@ -666,7 +666,7 @@ export function PropertyGroup({
       {!!label && <Text className="px-1 text-micro-label uppercase text-muted-foreground">{label}</Text>}
       <PropertyGroupContext.Provider value={value}>
         <SetFirstContext.Provider value={false}>
-          {setItems.length > 0 && <ListGroup>{setFirst ? setItems.map((el) => inSlot('set', el)) : children}</ListGroup>}
+          {setItems.length > 0 && <ListGroup plain>{setFirst ? setItems.map((el) => inSlot('set', el)) : children}</ListGroup>}
           {unsetItems.length > 0 && <NotSetList>{unsetItems.map((el) => inSlot('unset', el))}</NotSetList>}
         </SetFirstContext.Provider>
       </PropertyGroupContext.Provider>

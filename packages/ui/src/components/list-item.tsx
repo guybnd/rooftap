@@ -133,6 +133,11 @@ export interface ListGroupProps extends ViewProps {
   pressable?: boolean;
   /** The list's section: under the edge light (Graphite) its hue lights the card. */
   sectionId?: string;
+  /**
+   * A list of details (an item sheet's rows): Pop keeps it white. Without it a list whose rows all wear
+   * one section's tile takes that tile's colour, and a sheet's list changed colour as its rows loaded (HOUP-934).
+   */
+  plain?: boolean;
 }
 
 /**
@@ -151,12 +156,12 @@ const POP_DIVIDER_NIGHT = { height: 2, backgroundColor: '#43236B' };
 
 const GROUP_CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 
-function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, ...props }: ListGroupProps) {
+function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, plain = false, ...props }: ListGroupProps) {
   const items = React.Children.toArray(children);
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a block in the rows' section hue; at
   // night the dividers go faint white on the plum card.
-  const sketch = useSketchBox({ inherit: !bordered });
+  const sketch = useSketchBox({ inherit: !bordered, plain });
   const nightSketch = material.sketch && material.statusBarStyle === 'light';
   const rows = (
     <sketch.Group>
