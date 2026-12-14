@@ -7,7 +7,7 @@
 import { useCallback } from 'react';
 import { toast } from '@/lib/toast';
 import { Paperclip } from 'lucide-react';
-import { useEntityFiles, useModules, type Document, type DocumentEntityType, type ModuleFeatureId } from '@homeup/core';
+import { useEntityFiles, useModules, type EntityFiles, type Document, type DocumentEntityType, type ModuleFeatureId } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { fileUploadInput, signedUrlForDocument, validateDocumentFile } from '@/lib/documents';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -17,11 +17,13 @@ import { LinkedFileList } from './linked-file-list';
 const FEATURE: Partial<Record<DocumentEntityType, ModuleFeatureId>> = {
   household_task: 'documents.tasks',
   insurance_policy: 'documents.insurance',
+  place: 'places.documents',
 };
 
 const ITEM_WORD: Partial<Record<DocumentEntityType, string>> = {
   household_task: 'to-do',
   insurance_policy: 'policy',
+  place: 'place',
 };
 
 export function FilesRow({
@@ -29,6 +31,8 @@ export function FilesRow({
   entityType,
   entityId,
   standalone,
+  label = 'Files',
+  files,
   privateItem,
 }: {
   groupId: string | null | undefined;
@@ -36,6 +40,10 @@ export function FilesRow({
   entityId: string | null | undefined;
   /** Draw its own group, for a sheet that has no property rows (the policy card). */
   standalone?: boolean;
+  /** The row's label (a place says "Files and contracts"). */
+  label?: string;
+  /** The item's files from its own hook (a place reads them for its Lease fact), so both stay in step. */
+  files?: EntityFiles;
   /** A "Just me" item: its files still sit in the household's Documents, so say so. */
   privateItem?: boolean;
 }) {
@@ -43,7 +51,8 @@ export function FilesRow({
   const feature = FEATURE[entityType];
   const enabled = !!feature && modules.feature(feature) && modules.server('documents.entity-files');
   const getClient = useCallback(() => createClient(), []);
-  const f = useEntityFiles({ groupId, entityType, entityId, getClient, enabled });
+  const own = useEntityFiles({ groupId, entityType, entityId, getClient, enabled: enabled && !files });
+  const f = files ?? own;
   if (!enabled || !entityId) return null;
 
   const open = async (doc: Document) => {
@@ -70,7 +79,7 @@ export function FilesRow({
     <PropertyRow
       id="files"
       leading={<LeadingTile sectionId="documents" Icon={Paperclip} size="sm" />}
-      label="Files"
+      label={label}
       value={f.files.length ? String(f.files.length) : 'None'}
       valueSet={f.files.length > 0}
     >

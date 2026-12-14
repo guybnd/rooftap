@@ -5,7 +5,7 @@
 // hold no data logic.
 
 import { useCallback, useMemo } from 'react';
-import { contactLinks$, contacts$, householdTasks$, insurancePolicies$ } from '../../data/stores';
+import { contactLinks$, contacts$, householdTasks$, insurancePolicies$, places$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
 import { useRows } from '../../data/use-rows';
@@ -29,6 +29,7 @@ export type ContactInput = Parameters<typeof contactFromInput>[0];
 export const CONTACT_LINK_FEATURE = {
   household_task: 'contacts.tasks',
   insurance_policy: 'contacts.insurance',
+  place: 'contacts.places',
 } as const satisfies Record<ContactEntityType, string>;
 
 /** Writes on the contacts store, shared by the list and the item rows. */
@@ -133,17 +134,19 @@ export function useContacts(groupId: string | undefined, currentUserId: string |
   const modules = useModules();
   const tasksOn = modules.feature('contacts.tasks');
   const policiesOn = modules.feature('contacts.insurance');
+  const placesOn = modules.feature('contacts.places');
 
   const links$ = contactLinks$(groupId);
   useReconnectSync(links$);
   const links = useRows(links$);
   const tasks = useRows(householdTasks$(tasksOn ? groupId : undefined));
   const policies = useRows(insurancePolicies$(policiesOn ? groupId : undefined));
+  const places = useRows(places$(placesOn ? groupId : undefined));
 
   /** A contact's "Linked" list (only the items this person can see). */
   const linkedItems = useCallback(
-    (contactId: string) => contactLinkedItems(links, contactId, { tasks, policies }, daysUntilISO),
-    [links, tasks, policies],
+    (contactId: string) => contactLinkedItems(links, contactId, { tasks, policies, places }, daysUntilISO),
+    [links, tasks, policies, places],
   );
 
   return { loaded, items: contacts, ...writes, linkedItems };

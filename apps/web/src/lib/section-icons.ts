@@ -30,6 +30,7 @@ import {
   Utensils,
   Shield,
   Contact,
+  House,
 } from "lucide-react";
 import {
   BookOpen as PhBookOpen,
@@ -73,6 +74,7 @@ export type IconComponent = React.ComponentType<{ className?: string }>;
 // platform-neutral `iconId`, covering all 19 iconIds used across sections
 // and their nav items.
 const LUCIDE: Record<string, IconComponent> = {
+  house: House,
   contact: Contact,
   shield: Shield,
   "layout-grid": LayoutGrid,

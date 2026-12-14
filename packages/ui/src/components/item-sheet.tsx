@@ -47,6 +47,7 @@ import {
   weekStripOffsetFor,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
+import { stickerStyle } from '../lib/sticker-style';
 import { commit, select, tick, warn } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { notePopSlapField, usePopSlapHeld } from './pop-lift';
@@ -696,10 +697,10 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
             <>
               {value != null && (
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   style={{ fontVariant: ['tabular-nums'] }}
                   className={cn(
-                    'text-body',
+                    'shrink text-right text-body',
                     error ? 'font-medium text-destructive' : isOpen ? 'font-semibold text-primary' : valueSet ? 'font-medium text-foreground' : 'text-muted-foreground'
                   )}
                 >
@@ -766,21 +767,54 @@ export interface ChoiceOption<T extends string> {
 }
 
 /** Quick choices as chips. Picking fires tick(). */
+/** Pop ink for sticker chips (Pop's POP_INK). */
+const STICKER_INK = '#161616';
+
 export function ChoiceChips<T extends string>({
   options,
   value,
   onChange,
   accessibilityLabel,
+  sticker,
 }: {
   options: readonly ChoiceOption<T>[];
   value: T | null;
   onChange: (value: T) => void;
   accessibilityLabel?: string;
+  /**
+   * Under Pop, draw the chips as stickers (ink edge, hard drop) and fill the
+   * picked one with this colour, as a pick page's mock does. Other themes
+   * keep the plain chips.
+   */
+  sticker?: string;
 }) {
+  const { pop, scheme } = useThemeMaterial();
+  // By day only: Pop's night keeps the quiet chips.
+  const stick = pop && scheme !== 'dark' && !!sticker;
   return (
-    <View className="flex-row flex-wrap gap-1.5" accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View className={cn('flex-row flex-wrap', stick ? 'gap-2.5' : 'gap-1.5')} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((o) => {
         const on = o.value === value;
+        if (stick)
+          return (
+            <Pressable
+              key={o.value || '_none'}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              onPress={() => {
+                tick();
+                onChange(o.value);
+              }}
+              hitSlop={{ top: 4, bottom: 4 }}
+              className="justify-center px-3"
+              // The mock's .chip: 34 high, 12 across, 2.5 ink edge, a 2,2 drop.
+              style={[{ height: 34 }, stickerStyle({ fill: on ? sticker : '#FFFFFF', line: 2.5, drop: [2, 2], ink: STICKER_INK }, false)]}
+            >
+              <Text className="text-caption font-semibold" style={{ color: STICKER_INK }}>
+                {o.label}
+              </Text>
+            </Pressable>
+          );
         return (
           <Pressable
             key={o.value || '_none'}

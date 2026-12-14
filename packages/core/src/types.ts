@@ -470,7 +470,8 @@ export type DocumentEntityType =
   | "recipe"
   | "event"
   | "household_task"
-  | "insurance_policy";
+  | "insurance_policy"
+  | "place";
 
 export interface Document {
   id: string;

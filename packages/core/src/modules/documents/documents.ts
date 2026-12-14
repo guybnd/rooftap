@@ -943,6 +943,7 @@ export function serviceLabel(type: DocumentEntityType, id: string, costNames: Re
     case 'event': return 'Event';
     case 'household_task': return 'To-do';
     case 'insurance_policy': return 'Policy';
+    case 'place': return 'Place';
     default: return type;
   }
 }
@@ -978,6 +979,7 @@ export function documentLinkHref(link: Pick<DocumentLink, 'entity_type' | 'entit
     case 'recipe': return `/recipes/${link.entity_id}`;
     case 'household_task': return '/tasks';
     case 'insurance_policy': return '/insurance';
+    case 'place': return `/places?open=${link.entity_id}`;
   }
 }
 
@@ -994,6 +996,7 @@ const DOCUMENT_LINK_FEATURE: Record<DocumentEntityType, ModuleFeatureId> = {
   recipe: 'documents.recipes',
   household_task: 'documents.tasks',
   insurance_policy: 'documents.insurance',
+  place: 'places.documents',
 };
 
 /** The links to show on a document: a link into a switched-off module is

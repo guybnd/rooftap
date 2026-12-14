@@ -24,6 +24,7 @@ export const MODULE_DEFAULTS: ReadonlyArray<{ id: string; defaultEnabled: boolea
   { id: "assistant", defaultEnabled: false, requires: [] },
   { id: "insurance", defaultEnabled: false, requires: [] },
   { id: "contacts", defaultEnabled: false, requires: [] },
+  { id: "places", defaultEnabled: false, requires: [] },
   // new-module:module-defaults (scripts/new-module.mjs adds above this line)
   { id: "money-insights", defaultEnabled: true, requires: [] },
   { id: "home-care", defaultEnabled: false, requires: ["setup"] },

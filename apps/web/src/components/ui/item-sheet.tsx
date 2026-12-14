@@ -579,7 +579,7 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
             {value != null && (
               <span
                 className={cn(
-                  "truncate text-sm tabular-nums",
+                  "line-clamp-2 min-w-0 text-right text-sm tabular-nums",
                   error ? "font-medium text-destructive" : isOpen ? "font-semibold text-primary" : valueSet ? "font-medium text-foreground" : "text-muted-foreground"
                 )}
               >
@@ -656,11 +656,14 @@ export function ChoiceChips<T extends string>({
   value,
   onChange,
   ariaLabel,
+  sticker,
 }: {
   options: readonly ChoiceOption<T>[];
   value: T | null;
   onChange: (value: T) => void;
   ariaLabel?: string;
+  /** Under Pop, draw the chips as stickers and fill the picked one with this colour (globals.css .choice-sticker). */
+  sticker?: string;
 }) {
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -671,7 +674,13 @@ export function ChoiceChips<T extends string>({
     buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="flex flex-wrap gap-1.5" onKeyDown={onKeyDown}>
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className={cn("flex flex-wrap gap-1.5", sticker && "choice-sticker")}
+      style={sticker ? ({ "--chip-on": sticker } as React.CSSProperties) : undefined}
+      onKeyDown={onKeyDown}
+    >
       {options.map((o) => {
         const on = o.value === value;
         return (

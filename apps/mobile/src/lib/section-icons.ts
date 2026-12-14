@@ -35,6 +35,7 @@ import {
   type LucideIcon,
   Shield,
   Contact,
+  House,
 } from 'lucide-react-native';
 import { createElement, type ComponentProps } from 'react';
 import { cssInterop } from 'nativewind';
@@ -126,6 +127,7 @@ import { RooftapGlyph } from '@/components/brand/rooftap-mark';
 // 19-iconId set — this map previously only covered section-level icons, so
 // every NavItem row (never rendered until HOUP-142) had no icon to resolve.
 const LUCIDE: Record<string, LucideIcon> = {
+  house: House,
   contact: Contact,
   shield: Shield,
   'layout-grid': LayoutGrid,

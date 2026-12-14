@@ -30,10 +30,10 @@ export interface Contact {
   deleted: boolean;
 }
 
-/** The kinds of item a contact can be linked from. Places join with HOUP-836. */
-export type ContactEntityType = 'household_task' | 'insurance_policy';
+/** The kinds of item a contact can be linked from. */
+export type ContactEntityType = 'household_task' | 'insurance_policy' | 'place';
 
-export const CONTACT_ENTITY_TYPES: readonly ContactEntityType[] = ['household_task', 'insurance_policy'];
+export const CONTACT_ENTITY_TYPES: readonly ContactEntityType[] = ['household_task', 'insurance_policy', 'place'];
 
 export interface ContactLink {
   id: string;
@@ -211,9 +211,9 @@ export interface ContactLinkedItem {
   title: string;
   /** "Policy", "9 days", "Done". */
   value: string;
-  /** The tile's section and glyph: a policy wears Insurance's shield, a to-do a clock. */
-  sectionId: 'insurance' | 'household';
-  glyph: 'shield' | 'clock';
+  /** The tile's section and glyph: a policy wears Insurance's shield, a to-do a clock, a place a house. */
+  sectionId: 'insurance' | 'household' | 'places';
+  glyph: 'shield' | 'clock' | 'house';
   /** Where it opens. */
   href: string;
 }
@@ -230,8 +230,8 @@ export function contactTaskDueValue(task: { done: boolean; due_date: string | nu
 }
 
 /**
- * A contact's "Linked" list: the items this person can see, policies first
- * (as in the mock), then to-dos by due date. A link whose item is not here
+ * A contact's "Linked" list: the items this person can see, places first,
+ * then policies (as in the mock), then to-dos by due date. A link whose item is not here
  * (not synced yet, someone's "Just me" item, deleted) is left out.
  */
 export function contactLinkedItems(
@@ -240,15 +240,21 @@ export function contactLinkedItems(
   items: {
     tasks: readonly { id: string; title: string; done: boolean; due_date: string | null; deleted?: boolean }[];
     policies: readonly { id: string; title: string; deleted?: boolean }[];
+    places?: readonly { id: string; name: string; deleted?: boolean }[];
   },
   daysUntil: (iso: string) => number,
 ): ContactLinkedItem[] {
   const tasks = new Map(items.tasks.filter((t) => !t.deleted).map((t) => [t.id, t]));
   const policies = new Map(items.policies.filter((p) => !p.deleted).map((p) => [p.id, p]));
+  const places = new Map((items.places ?? []).filter((p) => !p.deleted).map((p) => [p.id, p]));
+  const placeRows: ContactLinkedItem[] = [];
   const policyRows: ContactLinkedItem[] = [];
   const taskRows: (ContactLinkedItem & { due: string })[] = [];
   for (const l of linksForContact(links, contactId)) {
-    if (l.entity_type === 'insurance_policy') {
+    if (l.entity_type === 'place') {
+      const p = places.get(l.entity_id);
+      if (p) placeRows.push({ linkId: l.id, entityType: l.entity_type, entityId: p.id, title: p.name, value: 'Place', sectionId: 'places', glyph: 'house', href: `/places?open=${p.id}` });
+    } else if (l.entity_type === 'insurance_policy') {
       const p = policies.get(l.entity_id);
       if (p) policyRows.push({ linkId: l.id, entityType: l.entity_type, entityId: p.id, title: p.title, value: 'Policy', sectionId: 'insurance', glyph: 'shield', href: `/insurance?policy=${p.id}` });
     } else if (l.entity_type === 'household_task') {
@@ -267,9 +273,10 @@ export function contactLinkedItems(
         });
     }
   }
+  placeRows.sort((a, b) => collator.compare(a.title, b.title));
   policyRows.sort((a, b) => collator.compare(a.title, b.title));
   taskRows.sort((a, b) => compareStrings(a.due, b.due) || collator.compare(a.title, b.title));
-  return [...policyRows, ...taskRows.map(({ due: _due, ...row }) => row)];
+  return [...placeRows, ...policyRows, ...taskRows.map(({ due: _due, ...row }) => row)];
 }
 
 /**

@@ -22,6 +22,7 @@ import { occasionsSearchSource } from '../modules/occasions/slots';
 import { rewardsSearchSource } from '../modules/rewards/slots';
 import { insuranceSearchSource } from '../modules/insurance/slots';
 import { contactsSearchSource } from '../modules/contacts/slots';
+import { placesSearchSource } from '../modules/places/slots';
 // new-module:search-source-import (a module's search source is imported above this line and listed below)
 import type { GlobalHit } from '../hooks/use-global-search-index';
 import type { SearchPart, SearchSource } from './types';
@@ -42,6 +43,7 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   rewardsSearchSource,
   insuranceSearchSource,
   contactsSearchSource,
+  placesSearchSource,
   // new-module:search-source (new modules' sources go above this line)
 ];
 

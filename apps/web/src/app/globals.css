@@ -3328,3 +3328,31 @@ html:not([data-layout="classic"]) .desk-classic {
 @media (prefers-reduced-motion: reduce) {
   .skeleton-breath > * { animation: none; }
 }
+
+/* Places rent grid (HOUP-836, pick rentlog A): the mock's stickers, numbers
+   from core RENT_GRID_LOOK. Pop by day: ink edges, lime in, yellow late,
+   dashed white missing. Other themes use their own success and warning. */
+.rent-cell {
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 5px 2px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  background: var(--card);
+  color: var(--foreground);
+}
+.rent-cell[data-state="in"] { background: color-mix(in srgb, var(--success) 28%, var(--card)); }
+.rent-cell[data-state="late"] { background: color-mix(in srgb, var(--warning) 34%, var(--card)); }
+.rent-cell[data-state="missing"] { border-style: dashed; }
+.rent-cell[data-state="upcoming"] { color: var(--muted-foreground); }
+[data-theme^="pop-"] .rent-cell { border-color: var(--pop-ink, #161616); color: #161616; background: var(--cell-day); }
+[data-theme="pop-night"] .rent-cell { border-color: var(--cell-night-edge); background: var(--cell-night); color: var(--foreground); }
+.rent-cell-picked { border-width: 3.5px; transform: translateY(-3px); box-shadow: 0 3px 0 currentColor; }
+[data-theme="pop-night"] .rent-cell:is([data-state="in"], [data-state="late"]) { color: #1a0b3a; }
+
+/* ChoiceChips sticker={colour}: Pop day draws the chips as the mock's .chip (34 high, 2.5px ink edge, 2px 2px drop), the picked one filled. */
+[data-theme="pop-day"] .choice-sticker { gap: 10px; }
+[data-theme="pop-day"] .choice-sticker > button { height: 34px; border: 2.5px solid #161616; background: #fff; color: #161616; font-size: 13px; font-weight: 600; box-shadow: 2px 2px 0 0 #161616; padding-inline: 12px; }
+[data-theme="pop-day"] .choice-sticker > button[aria-checked="true"] { background: var(--chip-on); }

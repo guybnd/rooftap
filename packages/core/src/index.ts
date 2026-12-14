@@ -66,6 +66,7 @@ export * from './modules/bins/bins-view';
 export * from './modules/insurance/insurance';
 export * from './modules/insurance/dashboard';
 export * from './modules/contacts/contacts';
+export * from './modules/places/places';
 // new-module:module-exports (scripts/new-module.mjs adds above this line)
 export * from './modules/shopper/shopper-sources';
 export * from './modules/shopper/shopper-relevance';
@@ -288,6 +289,8 @@ export * from './modules/insurance/use-insurance';
 export * from './modules/insurance/use-policy-form';
 export * from './modules/contacts/use-contacts';
 export * from './modules/contacts/use-contact-form';
+export * from './modules/places/use-places';
+export * from './modules/places/use-place-form';
 // new-module:module-hooks (scripts/new-module.mjs adds above this line)
 export * from './modules/recipes/use-recipe-match';
 export * from './modules/recipes/use-new-recipe';

@@ -254,6 +254,28 @@ export const MODULE_FEATURES = {
     modules: ['contacts', 'insurance'],
     what: 'The Contact row on an insurance policy, and policies on a contact\'s Linked list.',
   },
+  'contacts.places': {
+    modules: ['contacts', 'places'],
+    what: 'Contacts (tenants, agent, broker) on a place, and places on a contact\'s Linked list.',
+  },
+
+  // ── Places ───────────────────────────────────────────────────────────────
+  'places.costs': {
+    modules: ['places', 'costs'],
+    what: 'Cost lines (rent, mortgage, building fees) assigned to a place, and the place\'s Hero.',
+  },
+  'places.insurance': {
+    modules: ['places', 'insurance'],
+    what: 'Policies assigned to a place.',
+  },
+  'places.tasks': {
+    modules: ['places', 'household'],
+    what: 'To-dos assigned to a place.',
+  },
+  'places.documents': {
+    modules: ['places', 'documents'],
+    what: 'Files and contracts on a place, and its lease (a file with an expiry).',
+  },
 
   // ── Capture and share (platform surfaces) ────────────────────────────────
   'capture.document': {

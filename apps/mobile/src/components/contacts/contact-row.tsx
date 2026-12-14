@@ -22,13 +22,15 @@ import {
 import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyRow, Text, haptics } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 
-const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy' };
+const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place' };
 
 export function ContactRow({
   groupId,
   entityType,
   entityId,
   standalone,
+  label = 'Contact',
+  value,
   privateItem,
   onNavigate,
 }: {
@@ -37,6 +39,10 @@ export function ContactRow({
   entityId: string | null | undefined;
   /** Draw its own group, for a sheet that has no property rows. */
   standalone?: boolean;
+  /** The row's label (a place says "Contacts"). */
+  label?: string;
+  /** The row's value, when the sheet words it itself (a place lists every contact). */
+  value?: string;
   /** A "Just me" item: say that its contacts stay in the household's Contacts. */
   privateItem?: boolean;
   /** Closes the sheet this row sits in before a contact's page opens (a sheet stays on top of the next screen). */
@@ -68,8 +74,8 @@ export function ContactRow({
     <PropertyRow
       id="contact"
       leading={<LeadingTile sectionId="contacts" Icon={ContactIcon} size="sm" />}
-      label="Contact"
-      value={contactRowValue(c.linked)}
+      label={label}
+      value={value ?? contactRowValue(c.linked)}
       valueSet={c.linked.length > 0}
     >
       <View className="gap-1.5">

@@ -69,6 +69,11 @@ export const TOOL_TABLES = {
   insurance_policy_comments: { rule: TABLE_PRIVACY.insurance_policy_comments, soft: false },
   contacts: { rule: TABLE_PRIVACY.contacts },
   contact_links: { rule: TABLE_PRIVACY.contact_links },
+  places: { rule: TABLE_PRIVACY.places },
+  // A link shows only when its item does (the item's own rule, as in RLS):
+  // places tools name an item only after reading it through db (visible() in places-tools.ts).
+  asset_links: { rule: TABLE_PRIVACY.asset_links },
+  place_rent_months: { rule: TABLE_PRIVACY.place_rent_months },
   // new-module:tool-table (scripts/new-module.mjs adds above this line)
 } satisfies Record<string, { rule: PrivacyRule; soft?: false }>;
 

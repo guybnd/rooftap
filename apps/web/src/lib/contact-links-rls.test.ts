@@ -34,7 +34,9 @@ describe("contacts row-level security", () => {
 describe("contact_links row-level security", () => {
   const sql = newest(/create policy "Group members can manage contact links"/);
   const constraint = newest(/entity_type text not null check \(entity_type in|contact_links_entity_type_check/);
-  const list = constraint.slice(constraint.lastIndexOf("check (entity_type in"));
+  // From the constraint itself: the same file can hold other link tables (HOUP-836).
+  const named = constraint.lastIndexOf("contact_links_entity_type_check");
+  const list = named >= 0 ? constraint.slice(constraint.indexOf("check (entity_type in", named)) : constraint.slice(constraint.lastIndexOf("check (entity_type in"));
   const kinds = [...list.slice(0, list.indexOf(")")).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
   const policy = sql.slice(sql.indexOf('create policy "Group members can manage contact links"'));
   const using = policy.slice(policy.indexOf("using"), policy.indexOf("with check"));

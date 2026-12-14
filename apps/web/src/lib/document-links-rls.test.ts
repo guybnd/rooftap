@@ -22,7 +22,8 @@ function newest(pattern: RegExp): string {
 
 describe("document_links row-level security", () => {
   const typesSql = newest(/document_links_entity_type_check/);
-  const constraint = typesSql.slice(typesSql.lastIndexOf("check (entity_type in"));
+  // From the constraint itself: the same file can widen other link tables too (HOUP-836).
+  const constraint = typesSql.slice(typesSql.indexOf("check (entity_type in", typesSql.lastIndexOf("document_links_entity_type_check")));
   const kinds = [...constraint.slice(0, constraint.indexOf(")")).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   // From the policy itself: the same file can hold other tables' policies first (HOUP-851).
   const policySql = newest(/create policy "Group members can manage document links"/);

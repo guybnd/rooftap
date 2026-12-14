@@ -31,6 +31,7 @@ const KEPT = { kind: 'kept' } as const;
  */
 export const TABLE_PRIVACY = {
   apartments: HOUSEHOLD,
+  asset_links: HOUSEHOLD,
   appointments: HOUSEHOLD,
   bin_changes: HOUSEHOLD,
   bin_plans: HOUSEHOLD,
@@ -59,6 +60,8 @@ export const TABLE_PRIVACY = {
   loyalty_cards: { kind: 'private', owner: 'created_by' },
   meal_plan_entries: HOUSEHOLD,
   occasions: KEPT,
+  place_rent_months: HOUSEHOLD,
+  places: HOUSEHOLD,
   recipe_ingredients: HOUSEHOLD,
   recipe_staples: HOUSEHOLD,
   recipes: HOUSEHOLD,

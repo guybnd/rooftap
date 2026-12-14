@@ -2,30 +2,39 @@
 // files, tap to open, "From Documents" and "Attach a file". Hidden while the
 // item isn't saved, the server predates file links, or the feature is off.
 // Web twin: apps/web/src/components/documents/files-row.tsx.
-import * as React from 'react';
-import { Paperclip } from 'lucide-react-native';
+import * as React from "react";
+import { Paperclip } from "lucide-react-native";
 import {
   documentBucket,
   useEntityFiles,
   useModules,
   type Document,
   type DocumentEntityType,
+  type EntityFiles,
   type ModuleFeatureId,
-} from '@homeup/core';
-import { LeadingTile, PropertyGroup, PropertyRow, haptics, toast } from '@homeup/ui';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { openDocumentExternally } from './document-preview';
-import { LinkedFileList } from './linked-file-list';
-import { pickDocumentFile } from './pick-document-file';
+} from "@homeup/core";
+import {
+  LeadingTile,
+  PropertyGroup,
+  PropertyRow,
+  haptics,
+  toast,
+} from "@homeup/ui";
+import { getCurrentSupabaseClient } from "@/lib/supabase-client";
+import { openDocumentExternally } from "./document-preview";
+import { LinkedFileList } from "./linked-file-list";
+import { pickDocumentFile } from "./pick-document-file";
 
 const FEATURE: Partial<Record<DocumentEntityType, ModuleFeatureId>> = {
-  household_task: 'documents.tasks',
-  insurance_policy: 'documents.insurance',
+  household_task: "documents.tasks",
+  insurance_policy: "documents.insurance",
+  place: "places.documents",
 };
 
 const ITEM_WORD: Partial<Record<DocumentEntityType, string>> = {
-  household_task: 'to-do',
-  insurance_policy: 'policy',
+  household_task: "to-do",
+  insurance_policy: "policy",
+  place: "place",
 };
 
 export function FilesRow({
@@ -33,6 +42,8 @@ export function FilesRow({
   entityType,
   entityId,
   standalone,
+  label = "Files",
+  files,
   privateItem,
 }: {
   groupId: string | null | undefined;
@@ -40,17 +51,36 @@ export function FilesRow({
   entityId: string | null | undefined;
   /** Draw its own group, for a sheet that has no property rows (the policy card). */
   standalone?: boolean;
+  /** The row's label (a place says "Files and contracts"). */
+  label?: string;
+  /** The item's files from its own hook (a place reads them for its Lease fact), so both stay in step. */
+  files?: EntityFiles;
   /** A "Just me" item: its files still sit in the household's Documents, so say so. */
   privateItem?: boolean;
 }) {
   const modules = useModules();
   const feature = FEATURE[entityType];
-  const enabled = !!feature && modules.feature(feature) && modules.server('documents.entity-files');
+  const enabled =
+    !!feature &&
+    modules.feature(feature) &&
+    modules.server("documents.entity-files");
   const getClient = React.useCallback(() => getCurrentSupabaseClient(), []);
-  const f = useEntityFiles({ groupId, entityType, entityId, getClient, enabled });
+  const own = useEntityFiles({
+    groupId,
+    entityType,
+    entityId,
+    getClient,
+    enabled: enabled && !files,
+  });
+  const f = files ?? own;
   if (!enabled || !entityId) return null;
 
-  const open = (doc: Document) => void openDocumentExternally(getCurrentSupabaseClient(), doc.storage_path, documentBucket(doc.source));
+  const open = (doc: Document) =>
+    void openDocumentExternally(
+      getCurrentSupabaseClient(),
+      doc.storage_path,
+      documentBucket(doc.source),
+    );
   const upload = async () => {
     let input;
     try {
@@ -63,23 +93,26 @@ export function FilesRow({
     try {
       await f.upload(input);
       haptics.success();
-      toast.success('Saved in Documents.');
+      toast.success("Saved in Documents.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Upload failed. Please try again.');
+      toast.error(
+        err instanceof Error ? err.message : "Upload failed. Please try again.",
+      );
     }
   };
-  const pick = (id: string) => void f.link(id).catch(() => toast.error('Could not link the document.'));
+  const pick = (id: string) =>
+    void f.link(id).catch(() => toast.error("Could not link the document."));
   const remove = (doc: Document) => {
     haptics.remove();
-    void f.unlink(doc).catch(() => toast.error('Could not remove the file.'));
+    void f.unlink(doc).catch(() => toast.error("Could not remove the file."));
   };
 
   const row = (
     <PropertyRow
       id="files"
       leading={<LeadingTile sectionId="documents" Icon={Paperclip} size="sm" />}
-      label="Files"
-      value={f.files.length ? String(f.files.length) : 'None'}
+      label={label}
+      value={f.files.length ? String(f.files.length) : "None"}
       valueSet={f.files.length > 0}
     >
       <LinkedFileList
@@ -88,10 +121,14 @@ export function FilesRow({
         busy={f.busy}
         onOpen={open}
         onRemove={remove}
-        removeLabel={`Remove from this ${ITEM_WORD[entityType] ?? 'item'}`}
+        removeLabel={`Remove from this ${ITEM_WORD[entityType] ?? "item"}`}
         candidates={f.candidates}
         onPick={pick}
-        note={privateItem ? 'Files here are kept in Documents, where everyone in the household can see them.' : undefined}
+        note={
+          privateItem
+            ? "Files here are kept in Documents, where everyone in the household can see them."
+            : undefined
+        }
         onUpload={() => void upload()}
       />
     </PropertyRow>

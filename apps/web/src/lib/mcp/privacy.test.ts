@@ -83,13 +83,18 @@ function fixture(): Record<string, Row[]> {
       // A shared contact on someone else's Just me to-do and policy.
       { ...base, id: "cl3", contact_id: "c1", entity_type: "household_task", entity_id: "t2" },
       { ...base, id: "cl4", contact_id: "c1", entity_type: "insurance_policy", entity_id: "ip2" },
+      // Someone else's Just me contact on a place (HOUP-836).
+      { ...base, id: "cl5", contact_id: "c2", entity_type: "place", entity_id: "pl1" },
     ],
     // HOUP-851: someone else's "Just me" file, also linked to a shared to-do.
     documents: [
       { ...base, id: "d1", title: "Open lease", filename: "lease.pdf", doc_type: "contract", source: "upload", storage_path: `${G}/d1/lease.pdf`, tags: [], metadata: {}, folder_id: null, expiry_date: null, private: false, uploaded_by: ME },
       { ...base, id: "d2", title: "SECRET payslip", filename: "SECRET-payslip.pdf", doc_type: "other", source: "upload", storage_path: `${G}/d2/SECRET.pdf`, tags: ["SECRET"], metadata: {}, folder_id: null, expiry_date: null, private: true, uploaded_by: OTHER },
     ],
-    document_links: [{ ...base, id: "dl1", document_id: "d2", entity_type: "household_task", entity_id: "t1" }],
+    document_links: [
+      { ...base, id: "dl1", document_id: "d2", entity_type: "household_task", entity_id: "t1" },
+      { ...base, id: "dl2", document_id: "d2", entity_type: "place", entity_id: "pl1" },
+    ],
     // Updates on someone else's Just me to-do and policy (HOUP-837).
     household_task_comments: [
       { group_id: base.group_id, id: "u1", household_task_id: "t1", user_id: ME, content: "Open update", created_at: "2026-12-02T00:00:00Z" },
@@ -99,6 +104,15 @@ function fixture(): Record<string, Row[]> {
       { group_id: base.group_id, id: "pu1", insurance_policy_id: "ip1", user_id: ME, content: "Open policy update", created_at: "2026-12-02T00:00:00Z" },
       { group_id: base.group_id, id: "pu2", insurance_policy_id: "ip2", user_id: OTHER, content: "SECRET policy update", created_at: "2026-12-02T00:00:00Z" },
     ],
+    // HOUP-836: a place with someone else's Just me to-do and policy assigned,
+    // someone else's Just me contact and file linked to it.
+    places: [{ ...base, id: "pl1", name: "Open flat", country: "IL", role: "we_are_paid", sort_order: 0, created_by: ME }],
+    asset_links: [
+      { ...base, id: "al1", asset_type: "place", asset_id: "pl1", entity_type: "household_task", entity_id: "t2", link_role: null },
+      { ...base, id: "al2", asset_type: "place", asset_id: "pl1", entity_type: "insurance_policy", entity_id: "ip2", link_role: null },
+      { ...base, id: "al3", asset_type: "place", asset_id: "pl1", entity_type: "household_task", entity_id: "t1", link_role: null },
+    ],
+    place_rent_months: [{ ...base, id: "rm1", place_id: "pl1", month: `${today.slice(0, 7)}-01`, status: "in", came_in_on: today }],
     shopper_wants: [
       { ...base, id: "sw1", name: "Open want", query: "Open want", hidden_from: [], created_by: ME, status: "watching" },
       { ...base, id: "sw2", name: "SECRET want", query: "SECRET want", hidden_from: [ME], created_by: OTHER, status: "watching" },

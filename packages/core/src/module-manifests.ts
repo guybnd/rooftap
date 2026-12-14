@@ -27,6 +27,7 @@ import { googleCalendarModule } from './modules/google-calendar/manifest';
 import { mcpModule } from './modules/mcp/manifest';
 import { insuranceModule } from './modules/insurance/manifest';
 import { contactsModule } from './modules/contacts/manifest';
+import { placesModule } from './modules/places/manifest';
 // new-module:manifest-import (scripts/new-module.mjs adds above this line)
 
 export const MODULE_MANIFESTS = [
@@ -47,6 +48,7 @@ export const MODULE_MANIFESTS = [
   assistantModule,
   insuranceModule,
   contactsModule,
+  placesModule,
   // new-module:manifest (scripts/new-module.mjs adds above this line)
   // Integrations: modules with no section of their own.
   moneyInsightsModule,

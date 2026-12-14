@@ -18,6 +18,7 @@ import { shopperTools } from "./tools/shopper-tools";
 import { tasksTools } from "./tools/tasks-tools";
 import { insuranceTools } from "./tools/insurance-tools";
 import { contactsTools } from "./tools/contacts-tools";
+import { placesTools } from "./tools/places-tools";
 // new-module:tool-import (scripts/new-module.mjs adds above this line)
 
 // The household tool handlers behind both the public MCP server (/api/mcp)
@@ -54,6 +55,7 @@ export function householdTools(ctx: HouseholdToolContext): HouseholdTool[] {
     ...searchTools(ctx),
     ...insuranceTools(ctx),
     ...contactsTools(ctx),
+    ...placesTools(ctx),
     // new-module:tool-push (scripts/new-module.mjs adds above this line)
   ];
 }
