@@ -15,6 +15,7 @@ import {
   heroItemSectionId,
   meterSegments,
   nowQueueIndex,
+  nowStackSteps,
   pickNowItem,
   pickNowQueue,
   todayProgress,
@@ -235,6 +236,28 @@ describe("nowQueueIndex", () => {
     expect(nowQueueIndex(["a", "c"], "b", 1)).toBe(1);
     expect(nowQueueIndex(["a", "b"], "c", 2)).toBe(1);
     expect(nowQueueIndex([], "c", 2)).toBe(0);
+  });
+});
+
+describe("nowStackSteps (HOUP-913)", () => {
+  it("goes along the today bar: a tap to the right only moves right", () => {
+    // Guy's day: 8 cards, on the 2nd, tap the 7th. The short way round ran 2, 1, 8, 7.
+    expect(nowStackSteps(1, 6, 8, "line")).toBe(5);
+    expect(nowStackSteps(6, 1, 8, "line")).toBe(-5);
+    expect(nowStackSteps(7, 0, 8, "line")).toBe(-7);
+  });
+
+  it("goes the short way round the deck for the strip, Next and Back", () => {
+    expect(nowStackSteps(1, 6, 8, "round")).toBe(-3);
+    expect(nowStackSteps(7, 0, 8, "round")).toBe(1);
+    expect(nowStackSteps(0, 7, 8, "round")).toBe(-1);
+    expect(nowStackSteps(0, 2, 8, "round")).toBe(2);
+  });
+
+  it("does not move for the same card, a lone card or a card out of range", () => {
+    expect(nowStackSteps(3, 3, 8, "line")).toBe(0);
+    expect(nowStackSteps(0, 0, 1, "round")).toBe(0);
+    expect(nowStackSteps(0, 9, 8, "line")).toBe(0);
   });
 });
 

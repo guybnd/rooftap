@@ -199,7 +199,7 @@ import { NewCommentsCard } from '@homeup/ui';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -1570,8 +1570,8 @@ function HomeSectionBody() {
                       pickable={queueIds}
                       onPick={(id) => {
                         setPickedId(id);
-                        // A tap the card could not take (mid-move) lets go of the mark.
-                        setTimeout(() => setPickedId((picked) => (picked === id ? null : picked)), POP_TODAY_BAR.keyShowMs);
+                        // A tap the card could not take (mid-move) lets go of the mark, once a move there would have landed.
+                        setTimeout(() => setPickedId((picked) => (picked === id ? null : picked)), todayBarPickHoldMs(cardTop.index, queueIds.indexOf(id)));
                         pager.current?.goTo(id);
                       }}
                     />

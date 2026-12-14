@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickNowQueue, todayProgress } from "./feed";
 import type { HeroItem } from "./hero";
-import { nextUpAfter, todayBarPlace, todayBarSegments } from "./today-bar";
+import { POP_TODAY_BAR, nextUpAfter, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
 
 const TODAY = "2026-10-18";
 
@@ -67,5 +67,14 @@ describe("todayBarPlace", () => {
   it('the place text on a day with nothing left', () => {
     expect(todayBarPlace(0, 0, 3)).toBe('All done today');
     expect(todayBarPlace(0, 0)).toBe('Nothing due today');
+  });
+});
+
+describe("todayBarPickHoldMs (HOUP-913)", () => {
+  it("keeps a tapped mark until a long move along the bar has landed", () => {
+    // 1st to 12th: 11 steps of up to 300 ms each outlast the old fixed 2.5 s.
+    expect(todayBarPickHoldMs(0, 11)).toBeGreaterThan(11 * 300);
+    expect(todayBarPickHoldMs(5, 4)).toBeGreaterThanOrEqual(POP_TODAY_BAR.keyShowMs);
+    expect(todayBarPickHoldMs(0, 11)).toBe(todayBarPickHoldMs(11, 0));
   });
 });

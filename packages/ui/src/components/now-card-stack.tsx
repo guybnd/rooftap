@@ -35,7 +35,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { POP_CARD_STAMP, POP_INK, POP_STACK, VAPOR, nowQueueIndex, popTile, sectionHue, springPhysics } from '@homeup/core';
+import { POP_CARD_STAMP, POP_INK, POP_STACK, VAPOR, nowQueueIndex, nowStackSteps, popTile, sectionHue, springPhysics } from '@homeup/core';
 import { popPressThud, usePopPress, type PopPress } from '../primitives/pop-press';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_CORNERS, SKETCH_LINE, usePopPage } from '../theme/sketch';
@@ -289,8 +289,9 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
     if (now.current.n > 1) setCopyOn(true);
   };
   // ── A tap on the strip ─────────────────────────────────────────────────
-  // The stack goes to that card the short way round: cards are flicked to
-  // the back one after another, or the cards before come back on top.
+  // The stack goes to that card the short way round (along the line for
+  // Home's today bar): cards are flicked to the back one after another, or
+  // the cards before come back on top.
   /** Steps still to make: flicks when above zero, pulls back when below. */
   const queued = React.useRef(0);
   const flickNow = () => {
@@ -358,10 +359,12 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
       backNow();
     }
   };
-  const goTo = (to: number) => {
-    if (busy || leaving || copyOn || queued.current !== 0 || n < 2 || to === index || to < 0 || to >= n) return;
-    const ahead = (((to - index) % n) + n) % n;
-    queued.current = ahead <= n - ahead ? ahead : ahead - n;
+  // `line`: along Home's today bar, so the mark never runs back through the wrap (HOUP-913).
+  const goTo = (to: number, way: 'round' | 'line' = 'round') => {
+    if (busy || leaving || copyOn || queued.current !== 0) return;
+    const steps = nowStackSteps(index, to, n, way);
+    if (steps === 0) return;
+    queued.current = steps;
     setExpandedId(null);
     stepOn();
   };
@@ -373,7 +376,7 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
     () => ({
       goTo: (id: string) => {
         const to = now.current.ids.indexOf(id);
-        if (to >= 0) goToRef.current(to);
+        if (to >= 0) goToRef.current(to, 'line');
       },
       next: () => {
         const { index: from, n: count } = now.current;
@@ -607,7 +610,7 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
   // Each card says where it is in the queue. A card that is leaving keeps the
   // place it had, and the card under it already shows the queue without it.
   // Under the today bar (a fixed fill) the bar says where the card is, so the card has no strip of its own.
-  const stripFor = (place: number, count: number) => (count > 1 && !cardFill ? { index: place, count, onPick: goTo } : undefined);
+  const stripFor = (place: number, count: number) => (count > 1 && !cardFill ? { index: place, count, onPick: (to: number) => goTo(to) } : undefined);
   const live = !busy && !leaving;
 
   return (

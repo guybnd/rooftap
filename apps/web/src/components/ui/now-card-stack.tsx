@@ -20,7 +20,7 @@
 // a card that leaves is animated with the Web Animations API, which the
 // pager already uses for a card arriving.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
-import { POP_CARD_STAMP, POP_STACK, VAPOR, nowQueueIndex, popTile, sectionHue } from '@homeup/core';
+import { POP_CARD_STAMP, POP_STACK, VAPOR, nowQueueIndex, nowStackSteps, popTile, sectionHue } from '@homeup/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from './slide-to-complete';
@@ -260,7 +260,7 @@ export function NowCardStack({
     else settle(1);
   };
 
-  /** A tap on a chevron or a strip segment: one card at a time, the short way round. */
+  /** A tap on a chevron or a strip segment: one card at a time, the short way round (along the line for the today bar). */
   const queued = useRef(0);
   const stepOn = useCallback(() => {
     const todo = queued.current;
@@ -292,10 +292,12 @@ export function NowCardStack({
     // flyOut and the pull are stable for one step at a time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [later, settle]);
-  const goTo = (to: number) => {
-    if (!live || incoming || queued.current !== 0 || n < 2 || to === index || to < 0 || to >= n) return;
-    const ahead = (((to - index) % n) + n) % n;
-    queued.current = ahead <= n - ahead ? ahead : ahead - n;
+  // `line`: along Home's today bar, so the mark never runs back through the wrap (HOUP-913).
+  const goTo = (to: number, way: 'round' | 'line' = 'round') => {
+    if (!live || incoming || queued.current !== 0) return;
+    const steps = nowStackSteps(index, to, n, way);
+    if (steps === 0) return;
+    queued.current = steps;
     setExpandedId(null);
     stepOn();
   };
@@ -312,7 +314,7 @@ export function NowCardStack({
     () => ({
       goTo: (id: string) => {
         const to = place.current.ids.indexOf(id);
-        if (to >= 0) goToRef.current(to);
+        if (to >= 0) goToRef.current(to, 'line');
       },
       next: () => {
         const { index: from, n: count } = place.current;

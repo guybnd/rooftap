@@ -218,6 +218,20 @@ export function nowQueueIndex(ids: string[], anchorId: string | null, lastIndex:
 }
 
 /**
+ * How the big card's stack gets from card `from` to card `to` of `count`:
+ * flicks when above zero, pulls back when below. `round` goes the short way
+ * round the deck (the strip in the card, Next and Back). `line` goes along a
+ * straight bar (Home's today bar): a tap to the right only ever moves right,
+ * so the mark never runs backwards through the wrap (HOUP-913).
+ */
+export function nowStackSteps(from: number, to: number, count: number, way: 'round' | 'line'): number {
+  if (count < 2 || to === from || to < 0 || to >= count || from < 0 || from >= count) return 0;
+  if (way === 'line') return to - from;
+  const ahead = (((to - from) % count) + count) % count;
+  return ahead <= count - ahead ? ahead : ahead - count;
+}
+
+/**
  * Where tapping a hub item takes the person, so the Now card and the feed open
  * the same thing on both platforms: a dated checklist's to-do opens the
  * checklist, a reminder shown while Tasks isn't opens its owner screen

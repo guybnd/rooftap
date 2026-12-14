@@ -74,6 +74,18 @@ export function todayBarWords(segments: readonly TodayBarSegment[], done: number
   return `${done} of ${segments.length} done${late ? `, ${late} late` : ''}`;
 }
 
+/**
+ * How long a tapped segment keeps the mark while the stack travels to it
+ * (HOUP-913). The card's own report takes over once it lands; this only lets
+ * go of a tap the stack could not take. A move along the bar can be many
+ * cards long, so it waits for every step, then `keyShowMs` more.
+ */
+export function todayBarPickHoldMs(from: number, to: number): number {
+  return Math.abs(to - from) * TODAY_BAR_STEP_MS + POP_TODAY_BAR.keyShowMs;
+}
+/** The longest one card step takes: a pull back lands in 300 ms on phone and web. */
+const TODAY_BAR_STEP_MS = 320;
+
 /** The id of the empty day's one full segment. */
 export const TODAY_BAR_ALL_CLEAR = 'all-clear';
 

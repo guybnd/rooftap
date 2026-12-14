@@ -81,7 +81,7 @@ import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-heade
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
 import { DayRibbon, PopHeaderDate, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
-import { displayLocale, POP_HOME_CHIP, TODAY_BAR_ALL_CLEAR } from '@homeup/core';
+import { displayLocale, POP_HOME_CHIP, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs } from '@homeup/core';
 
 const TIPS_CAP = 2;
 /** Shortcuts (the `home` group) show one compact row of at most three. */
@@ -556,8 +556,8 @@ export function SummaryHero({
                   pickable={queueIds}
                   onPick={(id) => {
                     setPickedId(id);
-                    // A tap the card could not take (mid-move) lets go of the mark.
-                    setTimeout(() => setPickedId((picked) => (picked === id ? null : picked)), POP_TODAY_BAR.keyShowMs);
+                    // A tap the card could not take (mid-move) lets go of the mark, once a move there would have landed.
+                    setTimeout(() => setPickedId((picked) => (picked === id ? null : picked)), todayBarPickHoldMs(cardTop.index, queueIds.indexOf(id)));
                     pager.current?.goTo(id);
                   }}
                   night={popNight}
