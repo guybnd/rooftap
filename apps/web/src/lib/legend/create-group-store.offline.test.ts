@@ -125,8 +125,9 @@ vi.mock("@/lib/supabase/client", () => ({
 // HOUP-737: timers are fake in this file. Legend's write retry backs off
 // from 1 s to 30 s, so on a busy PC (CI next to running emulators) a real-time
 // wait grew the backoff until the test timed out. Only setTimeout and
-// setInterval are fake: Date stays real, so the deadlines below are real
-// time, and fake-indexeddb's setImmediate callbacks still run.
+// setInterval are fake: Date stays real, and fake-indexeddb's setImmediate
+// callbacks still run. pollUntil's budget is fake time (HOUP-930); only
+// sleep() below also waits real time.
 const realSetImmediate = globalThis.setImmediate;
 const realSetTimeout = globalThis.setTimeout;
 function useTestTimers() {
@@ -145,15 +146,24 @@ async function sleep(ms: number): Promise<void> {
   await new Promise((r) => realSetTimeout(r, ms));
 }
 
-// timeoutMs is real time on the PC. Each check moves fake time 100 ms, so a
-// retry Legend scheduled for later fires without waiting for it.
-async function pollUntil(predicate: () => boolean, timeoutMs = 8000): Promise<void> {
+// Each check moves fake time 100 ms and lets real I/O run once, so a retry
+// Legend scheduled for later fires without waiting for it. The budget is FAKE
+// time, that is a count of checks, not real time: on a busy runner each check
+// takes longer, but the work it takes to pass is the same (HOUP-930: main
+// failed twice on Dec 14 while the runner PC was loaded, though the test
+// passes in 5 s on an idle machine). The test's own vitest timeout is the
+// real-time backstop.
+async function pollUntil(predicate: () => boolean, budgetMs = 60000): Promise<void> {
   const start = Date.now();
-  while (!predicate()) {
-    if (Date.now() - start > timeoutMs) throw new Error("pollUntil: timed out");
+  for (let fake = 0; !predicate(); fake += 100) {
+    if (fake > budgetMs) throw new Error(`pollUntil: not true after ${budgetMs} ms of fake time (${Date.now() - start} ms real)`);
     await tick(100);
   }
 }
+
+// Real-time limit per test. A cold import of @homeup/core alone took over
+// 10 s on a loaded runner, so this is far above what an idle run needs.
+const LOADED_RUNNER_TIMEOUT = 180_000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function waitForInitialLoad(store$: any): Promise<void> {
@@ -252,7 +262,7 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // Reconnect: bring the fake server back online. Legend's infinite retry
     // (backoff 1s→30s, see create-group-store.ts) picks the queued write back up.
     online = true;
-    await pollUntil(() => table("grocery_items").length === 1, 15000);
+    await pollUntil(() => table("grocery_items").length === 1);
 
     expect(table("grocery_items")[0]).toMatchObject({ id: "item-1", group_id: groupId, name: "Milk" });
     // Idempotency (FLUX-263/265): even though the write may have been
@@ -260,7 +270,7 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // 'id') collapses every attempt into exactly one row — no duplicate/ghost
     // row regardless of how many retries fired before reconnect.
     expect(table("grocery_items")).toHaveLength(1);
-  }, 20000);
+  }, LOADED_RUNNER_TIMEOUT);
 
   it("keeps two groups' local caches isolated (HOUP-70 group-scoping fix)", async () => {
     const { groceryItems$ } = await importStores();
@@ -273,11 +283,10 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     storeA$["a-1"].set({ id: "a-1", group_id: "group-a", deleted: false, name: "Bread", created_at: null, updated_at: null });
     storeB$["b-1"].set({ id: "b-1", group_id: "group-b", deleted: false, name: "Eggs", created_at: null, updated_at: null });
 
-    // A busy CI runner can push these well past the default wait (main and
-    // PRs timed out here at 8 s on Oct 23, and at 15 s on Dec 7 while an
-    // emulator check held the same PC), so give it room. The assertions
-    // below are unchanged: this waits longer, it does not check less.
-    await pollUntil(() => table("grocery_items").length === 2, 30000);
+    // A busy CI runner pushed this past every real-time wait we gave it (8 s
+    // on Oct 23, 15 s on Dec 7, 30 s on Dec 14). pollUntil now counts fake
+    // time, so load no longer decides it. The assertions are unchanged.
+    await pollUntil(() => table("grocery_items").length === 2);
 
     // The fake "server" (standing in for Postgres+RLS) only ever received
     // each row tagged with its own group_id — the write path is correctly
@@ -293,7 +302,7 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // local table — each group's client-side view contains only its own rows.
     expect(storeA$["b-1"].peek()).toBeUndefined();
     expect(storeB$["a-1"].peek()).toBeUndefined();
-  }, 45000);
+  }, LOADED_RUNNER_TIMEOUT);
 });
 
 // HOUP-267: reconcileDeletedRows against a REAL synced-observable push path
@@ -375,7 +384,7 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
       .slice(upsertsBeforeReconcile)
       .filter((call) => call.table === "grocery_items" && call.payload.id === itemId);
     expect(redundantWrites).toEqual([]);
-  }, 15000);
+  }, LOADED_RUNNER_TIMEOUT);
   it("saves a checklist's items when they reach the server before the checklist does", async () => {
     // A checklist made from a template writes the checklist and its items to
     // two stores, which push on their own. The server refuses an item whose
@@ -407,7 +416,7 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
       items$[`li-${n}`].set({ id: `li-${n}`, group_id: groupId, checklist_id: "list-1", deleted: false, label: `Item ${n}`, order: n, created_at: null, updated_at: null });
     }
 
-    await pollUntil(() => table("checklist_task_items").length === 3, 15000);
+    await pollUntil(() => table("checklist_task_items").length === 3);
     expect(table("checklists")).toHaveLength(1);
 
     // The new list's date still saves after the create settles.
@@ -415,8 +424,8 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
     lists$["list-1"].assign({ scheduled_date: "2026-10-29" });
     lists$["list-1"].assign({ scheduled_date: "2026-10-30" });
     expect((lists$["list-1"].peek() as Row).scheduled_date).toBe("2026-10-30");
-    await pollUntil(() => table("checklists")[0]?.scheduled_date === "2026-10-30", 15000);
+    await pollUntil(() => table("checklists")[0]?.scheduled_date === "2026-10-30");
     await sleep(900);
     expect((lists$["list-1"].peek() as Row).scheduled_date).toBe("2026-10-30");
-  }, 30000);
+  }, LOADED_RUNNER_TIMEOUT);
 });
