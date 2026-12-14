@@ -180,3 +180,26 @@ export function todayBarRankSegs(
   return { segs: ids.map((id, i) => (i === 1 ? keep.seg : find(id))), held: keep };
 }
 
+/**
+ * The segment under a finger `x` px from the bar's left edge while it drags along the bar (HOUP-933),
+ * fractional so the mark follows the finger: the inverse of todayBarMarkBox's centre, kept on the bar.
+ */
+export function todayBarScrubAt(x: number, width: number, count: number): number {
+  'worklet';
+  const B = POP_TODAY_BAR;
+  if (count < 1 || width <= 0) return 0;
+  const share = (width - 2 * B.line - B.line * (count - 1)) / count;
+  const place = (x - B.line - share / 2) / (share + B.line);
+  return Math.min(Math.max(place, 0), count - 1);
+}
+
+/** Where a drag along the bar lets go: the open segment the card can show nearest `place`, or -1 (HOUP-933). */
+export function todayBarSnap(place: number, pickable: readonly boolean[]): number {
+  'worklet';
+  let best = -1;
+  for (let i = 0; i < pickable.length; i++) {
+    if (pickable[i] && (best < 0 || Math.abs(i - place) < Math.abs(best - place))) best = i;
+  }
+  return best;
+}
+

@@ -5,8 +5,8 @@
 // card's colour, that slides along the bar (picks B + M1, HOUP-916). Clicking a segment brings that item's
 // card on top. There is no key on screen: a hold on the bar shows it for a
 // moment. Numbers: core POP_TODAY_BAR. Phone twin: packages/ui today-bar.tsx.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from "@homeup/core";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarMarkPlace, todayBarPickHoldMs, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from "@homeup/core";
 import type { NowStackPos } from "./now-card";
 import { stickerAttrs } from "./sticker";
 
@@ -24,7 +24,8 @@ export function TodayBar({
   segments: readonly TodayBarSegment[];
   /** The Now card's item: the mark sits over its segment, in the card's colour. */
   currentId?: string | null;
-  onPick?: (id: string) => void;
+  /** A click on a segment, or a drag along the bar let go there (HOUP-933). Null: the card cannot go there now. */
+  onPick?: (id: string) => string | null | void;
   /** Ids the card can show (the Now queue); other segments take no click. */
   pickable?: readonly string[];
   night: boolean;
@@ -76,7 +77,72 @@ export function TodayBar({
     heldSeg.current = r.held;
     return r.segs;
   }, [ranks, segments]);
+  // ── A drag along the bar (HOUP-933): the mark follows the pointer; let go, it goes onto the nearest card
+  // it can show and waits there until the stack has brought that card up. `scrubAt` is where the pointer
+  // put it, `waiting` whether it waits for the stack.
+  const [scrubAt, setScrubAt] = useState<number | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const drag = useRef<{ id: number; x: number; on: boolean; seg: number } | null>(null);
+  const waitCap = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (waitCap.current) clearTimeout(waitCap.current);
+  }, []);
+  const ridingNow = ranks ? todayBarMarkPlace(ranks.pos.at, ranks.rank0, segs) : -1;
+  // The stack got there: it has the mark again, in the same place.
+  useEffect(() => {
+    if (waiting && scrubAt !== null && Math.abs((ridingNow < 0 ? markAt : ridingNow) - scrubAt) < 0.01) {
+      setWaiting(false);
+      setScrubAt(null);
+    }
+  }, [waiting, scrubAt, ridingNow, markAt]);
   if (segments.length === 0) return null;
+  const count = segments.length;
+  const open = segments.map((s) => !!onPick && s.state !== "done" && (!pickable || pickable.includes(s.id)));
+  const scrubs = width > 0 && count > 1 && markAt >= 0 && open.some(Boolean);
+  const xIn = (e: ReactPointerEvent<HTMLDivElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left;
+  const onDragDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    startHold();
+    if (scrubs) drag.current = { id: e.pointerId, x: e.clientX, on: false, seg: -1 };
+  };
+  const onDragMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.on) {
+      if (Math.abs(e.clientX - d.x) < 8) return;
+      d.on = true;
+      endHold();
+      if (waitCap.current) clearTimeout(waitCap.current);
+      setWaiting(false);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const p = todayBarScrubAt(xIn(e), width, count);
+    d.seg = Math.round(p);
+    setScrubAt(p);
+  };
+  const onDragUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    endHold();
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.on || d.id !== e.pointerId) return;
+    // The click that ends a drag picks nothing.
+    held.current = true;
+    const to = todayBarSnap(todayBarScrubAt(xIn(e), width, count), open);
+    const went = to >= 0 ? onPick?.(segments[to].id) : null;
+    if (went === null || to < 0) {
+      // Back to the card, on the transition, wherever the stack has it now.
+      setWaiting(false);
+      setScrubAt(null);
+      return;
+    }
+    setWaiting(true);
+    setScrubAt(to);
+    // Should the stack never get there (the queue changed), the mark goes back to it.
+    if (waitCap.current) clearTimeout(waitCap.current);
+    waitCap.current = setTimeout(() => {
+      setWaiting(false);
+      setScrubAt(null);
+    }, todayBarPickHoldMs(markAt, to) + 600);
+  };
   const startHold = () => {
     held.current = false;
     if (hold.current) clearTimeout(hold.current);
@@ -97,11 +163,13 @@ export function TodayBar({
   const markLine = night ? M.nightLine : POP_INK;
   // With the stack's link the mark goes where the stack is, on the cards' own transition, so the two
   // move as one (HOUP-932, Guy: "staggered"). With no stack it slides on the step spring (pick M1).
-  const riding = ranks ? todayBarMarkPlace(ranks.pos.at, ranks.rank0, segs) : -1;
-  const place = riding >= 0 ? riding : markAt;
+  const riding = ridingNow;
+  const place = scrubAt !== null ? scrubAt : riding >= 0 ? riding : markAt;
   const mark = markAt >= 0 && width > 0 ? todayBarMarkBox(width, segments.length, place) : null;
-  const slide = !moving || (riding >= 0 && ranks?.pos.dragging)
+  const slide = !moving || (riding >= 0 && ranks?.pos.dragging) || (scrubAt !== null && !waiting)
     ? undefined
+    : scrubAt !== null
+      ? "transform var(--pop-stack-step-ms) var(--pop-stack-step)"
     : riding >= 0
       ? "transform var(--pop-spring-ms,330ms) var(--pop-spring,ease-out)"
       : "transform var(--pop-stack-step-ms) var(--pop-stack-step)";
@@ -114,11 +182,16 @@ export function TodayBar({
         aria-valuemax={segments.length}
         aria-valuenow={done}
         className="flex overflow-hidden"
-        style={{ height: B.height, border: `${B.line}px solid ${ink}`, borderRadius: 999, background: night ? VAPOR.panel : "#fff" }}
-        onPointerDown={startHold}
-        onPointerUp={endHold}
+        style={{ height: B.height, border: `${B.line}px solid ${ink}`, borderRadius: 999, background: night ? VAPOR.panel : "#fff", touchAction: "pan-y" }}
+        onPointerDown={onDragDown}
+        onPointerMove={onDragMove}
+        onPointerUp={onDragUp}
         onPointerLeave={endHold}
-        onPointerCancel={endHold}
+        onPointerCancel={(e) => {
+          endHold();
+          if (drag.current?.on) onDragUp(e);
+          drag.current = null;
+        }}
         onContextMenu={(e) => e.preventDefault()}
       >
         {segments.map((s, i) => {
@@ -136,6 +209,10 @@ export function TodayBar({
               style={style}
               onClick={() => {
                 if (held.current) return;
+                // A click while the mark waits from a drag: the stack has it again.
+                if (waitCap.current) clearTimeout(waitCap.current);
+                setWaiting(false);
+                setScrubAt(null);
                 onPick?.(s.id);
               }}
             />

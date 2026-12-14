@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickNowQueue, todayProgress } from "./feed";
 import type { HeroItem } from "./hero";
-import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarNextLabel, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
+import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarNextLabel, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
 
 const TODAY = "2026-10-18";
 
@@ -136,6 +136,26 @@ describe('todayBarRankSegs (HOUP-932)', () => {
     expect(first.segs).toEqual([-1, 2, 1, 3]);
     const after = [seg('x', 'done'), seg('b', 'done'), seg('a'), seg('c')];
     expect(todayBarRankSegs([null, 'b', 'a', 'c'], after, first.held).segs).toEqual([-1, 2, 2, 3]);
+  });
+});
+
+describe('dragging along the bar (HOUP-933)', () => {
+  it('finds the segment under the finger, the inverse of the mark box', () => {
+    for (const place of [0, 1, 2.5, 7]) {
+      const b = todayBarMarkBox(372, 8, place);
+      expect(todayBarScrubAt(b.left + b.width / 2, 372, 8)).toBeCloseTo(place);
+    }
+  });
+  it('keeps the finger on the bar', () => {
+    expect(todayBarScrubAt(-40, 372, 8)).toBe(0);
+    expect(todayBarScrubAt(900, 372, 8)).toBe(7);
+  });
+  it('lets go on the nearest card it can show', () => {
+    const open = [false, false, true, true, false, true];
+    expect(todayBarSnap(0.2, open)).toBe(2);
+    expect(todayBarSnap(4.4, open)).toBe(5);
+    expect(todayBarSnap(3.4, open)).toBe(3);
+    expect(todayBarSnap(1, [false, false])).toBe(-1);
   });
 });
 

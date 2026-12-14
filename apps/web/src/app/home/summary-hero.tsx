@@ -567,7 +567,11 @@ export function SummaryHero({
                   segments={barSegments}
                   currentId={allClear ? null : pickedId ?? cardTop.id}
                   pickable={queueIds}
-                  onPick={(id) => steerMark(pager.current?.goTo(id))}
+                  onPick={(id) => {
+                    const to = pager.current?.goTo(id) ?? null;
+                    steerMark(to);
+                    return to;
+                  }}
                   night={popNight}
                   link={nowLink}
                 />

@@ -7,8 +7,9 @@
 // Numbers: core POP_TODAY_BAR. Web twin: apps/web/src/components/ui/today-bar.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
-import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from '@homeup/core';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { runOnJS, runOnUI, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarPickHoldMs, todayBarScrubAt, todayBarSnap, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
@@ -21,8 +22,11 @@ export interface TodayBarProps {
   segments: readonly TodayBarSegment[];
   /** The Now card's item: the mark sits over its segment, in the card's colour. */
   currentId?: string | null;
-  /** A tap on an open segment the card can show. */
-  onPick?: (id: string) => void;
+  /**
+   * A tap on an open segment the card can show, or a drag along the bar let go there (HOUP-933).
+   * Return null when the card cannot go there now: the mark then goes back to the card.
+   */
+  onPick?: (id: string) => string | null | void;
   /** Ids the card can show (the Now queue); other segments take no tap. */
   pickable?: readonly string[];
   /** The card stack's link (useNowCardLink): the mark then moves with the cards, frame by frame (HOUP-932). */
@@ -54,6 +58,89 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
   };
   // A card being finished turns done at the stamp's hit while it still shows: the mark stays on it until the next card lands, then slides.
   const markAt = currentId ? segments.findIndex((s) => s.id === currentId) : -1;
+  // ── A drag along the bar (HOUP-933, Guy: "swipe on the slider to swap between cards") ──
+  // The mark follows the finger on the UI thread, a tick on each segment it crosses. Let go, it springs
+  // onto the nearest card it can show and waits there while the stack brings that card up, then rides
+  // the stack again. `scrub` is where the finger put it (-1: not dragged), `hold` where it waits.
+  const scrub = useSharedValue(-1);
+  const hold = useSharedValue(-1);
+  const dragging = useSharedValue(0);
+  const crossed = useSharedValue(-1);
+  /** Where the stack puts the mark now (the mark writes it). */
+  const rider = useSharedValue(0);
+  const count = segments.length;
+  const open = React.useMemo(
+    () => segments.map((s) => !!onPick && s.state !== 'done' && (!pickable || pickable.includes(s.id))),
+    [segments, onPick, pickable]
+  );
+  const ids = React.useMemo(() => segments.map((s) => s.id), [segments]);
+  /** 0 to 1 while the mark goes back from where the finger left it to the card (`from`), -1 otherwise. */
+  const back = useSharedValue(-1);
+  const from = useSharedValue(0);
+  // Back to wherever the stack puts the mark, also while the stack is moving: a blend onto the live place.
+  const backToCard = () => {
+    runOnUI(() => {
+      'worklet';
+      if (scrub.value < 0 || dragging.value) return;
+      from.value = scrub.value;
+      hold.value = -1;
+      back.value = 0;
+      back.value = withSpring(1, STEP);
+    })();
+  };
+  const waitCap = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearCap = () => {
+    if (waitCap.current) clearTimeout(waitCap.current);
+    waitCap.current = null;
+  };
+  React.useEffect(() => clearCap, []);
+  const letGo = (to: number) => {
+    const id = to >= 0 ? ids[to] : undefined;
+    const went = id ? onPick?.(id) : null;
+    clearCap();
+    // Refused (a card is in flight) or nowhere to go: back to the card.
+    if (went === null || !id) return backToCard();
+    // The stack takes a step per card: should it never get there (the queue changed), the mark goes back to it.
+    const from = currentId ? ids.indexOf(currentId) : to;
+    waitCap.current = setTimeout(backToCard, todayBarPickHoldMs(from, to) + 600);
+  };
+  const pan = Gesture.Pan()
+    .enabled(width > 0 && count > 1 && markAt >= 0 && open.some(Boolean))
+    .activeOffsetX([-8, 8])
+    .failOffsetY([-10, 10])
+    .hitSlop({ top: 14, bottom: 14 })
+    .onStart((e) => {
+      'worklet';
+      dragging.value = 1;
+      hold.value = -1;
+      back.value = -1;
+      runOnJS(clearCap)();
+      const p = todayBarScrubAt(e.x, width, count);
+      scrub.value = p;
+      crossed.value = Math.round(p);
+    })
+    .onUpdate((e) => {
+      'worklet';
+      const p = todayBarScrubAt(e.x, width, count);
+      scrub.value = p;
+      const seg = Math.round(p);
+      if (seg !== crossed.value) {
+        crossed.value = seg;
+        runOnJS(haptics.tick)();
+      }
+    })
+    .onEnd(() => {
+      'worklet';
+      const to = todayBarSnap(scrub.value, open);
+      const target = to >= 0 ? to : rider.value;
+      hold.value = target;
+      scrub.value = withSpring(target, STEP);
+      runOnJS(letGo)(to);
+    })
+    .onFinalize(() => {
+      'worklet';
+      dragging.value = 0;
+    });
   if (segments.length === 0) return null;
   const done = segments.filter((s) => s.state === 'done').length;
   const late = segments.filter((s) => s.state === 'late').length;
@@ -62,6 +149,7 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
   const last = segments.length - 1;
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <GestureDetector gesture={pan}>
       <Pressable
         onLongPress={showKey}
         delayLongPress={B.keyHoldMs}
@@ -82,6 +170,9 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
               disabled={!pick}
               onPress={pick ? () => {
                 haptics.tick();
+                // A tap while the mark waits from a drag: the stack has it again.
+                clearCap();
+                backToCard();
                 onPick?.(s.id);
               } : undefined}
               onLongPress={showKey}
@@ -93,7 +184,8 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
           );
         })}
       </Pressable>
-      <TodayBarMark at={markAt} segments={segments} width={width} night={night} link={link} />
+      </GestureDetector>
+      <TodayBarMark at={markAt} segments={segments} width={width} night={night} link={link} drag={{ scrub, hold, dragging, rider, back, from }} />
       {keyOn && <TodayBarKey night={night} showCurrent={!!currentId} />}
     </View>
   );
@@ -108,7 +200,16 @@ const STEP = springPhysics(POP_STACK.step);
 const noSubscribe = () => () => {};
 const noRanks = () => null;
 
-function TodayBarMark({ at, segments, width, night, link }: { at: number; segments: readonly TodayBarSegment[]; width: number; night: boolean; link?: NowCardLink<SharedValue<number>> | null }) {
+interface TodayBarDrag {
+  scrub: SharedValue<number>;
+  hold: SharedValue<number>;
+  dragging: SharedValue<number>;
+  rider: SharedValue<number>;
+  back: SharedValue<number>;
+  from: SharedValue<number>;
+}
+
+function TodayBarMark({ at, segments, width, night, link, drag }: { at: number; segments: readonly TodayBarSegment[]; width: number; night: boolean; link?: NowCardLink<SharedValue<number>> | null; drag: TodayBarDrag }) {
   const count = segments.length;
   const B = POP_TODAY_BAR;
   const M = B.mark;
@@ -138,9 +239,30 @@ function TodayBarMark({ at, segments, width, night, link }: { at: number; segmen
     held.current = r.held;
     return r.segs;
   }, [ranks, segments]);
+  const { scrub, hold, dragging, rider, back, from } = drag;
+  // Where the stack puts the mark. A drag let go waits at its card until the stack is there too, then
+  // the stack has it again: the two are in one place then, so nothing jumps.
+  useAnimatedReaction(
+    () => {
+      const riding = pos ? todayBarMarkPlace(pos.value, rank0, segs) : -1;
+      return [riding >= 0 ? riding : place.value, scrub.value, back.value];
+    },
+    ([r, sc, t]) => {
+      rider.value = r;
+      const landed = hold.value >= 0 && !dragging.value && Math.abs(sc - hold.value) < 0.01 && Math.abs(r - hold.value) < 0.01;
+      if (landed || t >= 0.999) {
+        hold.value = -1;
+        scrub.value = -1;
+        back.value = -1;
+      }
+    },
+    [pos, rank0, segs]
+  );
   const box = useAnimatedStyle(() => {
     const riding = pos ? todayBarMarkPlace(pos.value, rank0, segs) : -1;
-    const b = todayBarMarkBox(width, count, riding >= 0 ? riding : place.value);
+    const card = riding >= 0 ? riding : place.value;
+    const shown = back.value >= 0 ? from.value + (card - from.value) * back.value : scrub.value >= 0 ? scrub.value : card;
+    const b = todayBarMarkBox(width, count, shown);
     return { left: b.left, width: b.width };
   }, [pos, rank0, segs, width, count]);
   // The pointer goes as the header folds: the card it points at scrolls away under the bar (HOUP-931).

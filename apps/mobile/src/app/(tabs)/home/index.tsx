@@ -1582,7 +1582,11 @@ function HomeSectionBody() {
                       segments={barSegments}
                       currentId={allClear ? null : pickedId ?? cardTop.id}
                       pickable={queueIds}
-                      onPick={(id) => steerMark(pager.current?.goTo(id))}
+                      onPick={(id) => {
+                        const to = pager.current?.goTo(id) ?? null;
+                        steerMark(to);
+                        return to;
+                      }}
                       link={nowLink}
                     />
                   </ArriveView>
