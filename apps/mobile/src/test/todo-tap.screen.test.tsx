@@ -59,4 +59,27 @@ describe('a tap on a to-do', () => {
     expect(sheetOpen()).toBe(false);
     r.unmount();
   });
+
+  // Guy (Dec 14): a to-do with a linked checklist keeps its old tap: it opens
+  // just the checklist in place, not the sheet.
+  const LIST_ID = 'list-tap';
+  const ITEM = 'Pack the spare keys';
+  const withChecklist = {
+    household_tasks: [row('household_tasks', { id: 'task-list', title: TITLE, due_date: TODAY, assigned_to: ME, done: false, linked_checklist_id: LIST_ID })],
+    checklists: [row('checklists', { id: LIST_ID, title: 'Moving out', linked_task_id: 'task-list' })],
+    checklist_task_items: [row('checklist_task_items', { checklist_id: LIST_ID, label: ITEM, is_done: false, order: 0 })],
+  };
+
+  for (const [where, path] of [['To-dos screen', '../app/(tabs)/tasks/index'], ['Home', '../app/(tabs)/home/index']] as const) {
+    it(`opens just the checklist for a to-do with one, on the ${where}`, async () => {
+      const { default: Screen } = await import(path);
+      const r = await renderScreen(Screen, { modules: ['household', 'checklists'], tables: withChecklist });
+      expect(r.queryAllByText(ITEM)).toHaveLength(0);
+      const hits = r.getAllByText(TITLE);
+      await tap(hits[hits.length - 1]);
+      expect(sheetOpen()).toBe(false);
+      expect(r.queryAllByText(ITEM).length).toBeGreaterThan(0);
+      r.unmount();
+    });
+  }
 });

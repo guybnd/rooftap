@@ -377,11 +377,13 @@ function TaskRowView({
     <ListItem
       holdProgress={holdFill.progress}
       // HOUP-925 (Guy's pick A): a tap opens the one to-do sheet, which shows
-      // the whole title, the details and the comments. Only Done, the swipes
-      // and the lift's moves change the to-do, so a stray tap changes nothing.
-      onPress={openSheet}
+      // the whole title, the details and the comments. A to-do with a linked
+      // checklist opens just its checklist in place instead (as before, Guy
+      // Dec 14). Only Done, the swipes and the lift's moves change the to-do,
+      // so a stray tap changes nothing.
+      onPress={checklist ? () => setShowChecklist((v) => !v) : openSheet}
       accessibilityRole="button"
-      accessibilityHint="Opens the to-do"
+      accessibilityHint={checklist ? 'Opens the checklist' : 'Opens the to-do'}
       className={cn(focused && 'bg-primary/10')}
     >
       <ListItemLeading>
@@ -695,10 +697,15 @@ function HeroTaskRowView({
   // HOUP-925 (Guy's pick A): a tap opens the one to-do sheet (or the item
   // where it lives). It never ticks or un-ticks: a done row undoes on purpose,
   // by swiping it back, from the sheet's "Mark not done", or the Done toast's
-  // Undo. A linked checklist opens in place from its meter.
+  // Undo. A to-do with a linked checklist opens just its checklist in place,
+  // as it did before the sheet (Guy, Dec 14); its meter does the same.
   const handlePress = () => {
     if (opensElsewhere) {
       onEdit(task);
+      return;
+    }
+    if (checklist) {
+      setShowChecklist((v) => !v);
       return;
     }
     openSheet();

@@ -654,13 +654,23 @@ export function TaskRow({
     });
   }
 
-  // HOUP-925 (Guy's pick A): a click on the row opens the to-do sheet. Its
-  // own controls (the tick, the date, the chips, the person) keep their click.
+  // HOUP-925 (Guy's pick A): a click on the row opens the to-do sheet. A
+  // to-do with a linked checklist opens just its checklist in place instead,
+  // as it did before the sheet (Guy, Dec 14). Its own controls (the tick, the
+  // date, the chips, the person) keep their click.
+  const openRow = () => {
+    if (checklist) {
+      setAutoFocusChecklistAdd(false);
+      setShowChecklist((v) => !v);
+      return;
+    }
+    onEdit(task);
+  };
   const openOnClick = (e: React.MouseEvent) => {
     if (e.defaultPrevented || (e.target as HTMLElement).closest(ROW_OWN_CONTROLS)) return;
     // A click inside a portal (the person menu) bubbles here through React, not through the row.
     if (!e.currentTarget.contains(e.target as Node)) return;
-    onEdit(task);
+    openRow();
   };
 
   const row = (
@@ -707,7 +717,7 @@ export function TaskRow({
       <ListItemContent>
         <ListItemTitle>
           {/* The title is the row's keyboard way in: Tab reaches it and Enter opens the sheet. */}
-          <button type="button" onClick={() => onEdit(task)} aria-label={`Open ${task.title}`} className="min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+          <button type="button" onClick={openRow} aria-label={checklist ? `Open the checklist for ${task.title}` : `Open ${task.title}`} className="min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
             <span className={cn('scratch-off min-w-0', isDoneVisual && 'is-done', exit.pendingDone && 'is-fresh')}>
               <ListItemTitleText>{task.title}</ListItemTitleText>
             </span>
@@ -1062,7 +1072,13 @@ export function HeroTaskRow({
     // HOUP-925 (Guy's pick A): a click opens the to-do sheet (or the item
     // where it lives). It never ticks or un-ticks: a done row undoes on
     // purpose, by swiping it back, from the sheet's "Mark not done", or the
-    // Done toast's Undo. A linked checklist opens in place from its meter.
+    // Done toast's Undo. A to-do with a linked checklist opens just its
+    // checklist in place, as it did before the sheet (Guy, Dec 14).
+    if (checklist && !opensElsewhere) {
+      setAutoFocusChecklistAdd(false);
+      setShowChecklist((v) => !v);
+      return;
+    }
     onEdit(item);
   };
 
