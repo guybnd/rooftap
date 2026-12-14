@@ -6,12 +6,12 @@
 // Phone twin: apps/mobile/src/components/documents/files-row.tsx.
 import { useCallback } from 'react';
 import { toast } from '@/lib/toast';
-import { Paperclip } from 'lucide-react';
+import { FileText, Paperclip } from 'lucide-react';
 import { useEntityFiles, useModules, type EntityFiles, type Document, type DocumentEntityType, type ModuleFeatureId } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { fileUploadInput, signedUrlForDocument, validateDocumentFile } from '@/lib/documents';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { PropertyGroup, PropertyRow } from '@/components/ui/item-sheet';
+import { PropertyDetailChips, PropertyGroup, PropertyRow } from '@/components/ui/item-sheet';
 import { LinkedFileList } from './linked-file-list';
 
 const FEATURE: Partial<Record<DocumentEntityType, ModuleFeatureId>> = {
@@ -87,6 +87,8 @@ export function FilesRow({
       label={label}
       value={value ?? (f.files.length ? String(f.files.length) : 'None')}
       valueSet={f.files.length > 0}
+      pending={f.loading}
+      detail={<PropertyDetailChips items={f.files.map((doc) => ({ key: doc.id, label: doc.title || doc.filename, Icon: FileText }))} />}
     >
       <LinkedFileList
         files={f.files}

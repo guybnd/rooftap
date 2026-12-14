@@ -8,7 +8,7 @@ import * as React from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './text';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
-import { POP_LIFT, POP_MOVE_CORNERS, VAPOR } from '@homeup/core';
+import { ITEM_MOVES, POP_INK, POP_LIFT, POP_MOVE_CORNERS, VAPOR } from '@homeup/core';
 
 const corners = ([tl, tr, br, bl]: readonly number[]) => ({
   borderTopLeftRadius: tl,
@@ -24,7 +24,11 @@ export type PopMoveKind = keyof typeof POP_LIFT.actFill;
 const SIZES = {
   act: { height: POP_LIFT.actHeightPx, padLeft: 9, padRight: 11, shape: corners(POP_MOVE_CORNERS.act) },
   cmd: { height: 40, padLeft: 8, padRight: 10, shape: corners(POP_MOVE_CORNERS.cmd) },
+  /** A sheet's moves under its title (HOUP-926 S3 mock `.mv .act`): a round pill, 38px high, 13px words. */
+  sheet: { height: ITEM_MOVES.heightPx, padLeft: ITEM_MOVES.padPx, padRight: ITEM_MOVES.padPx, shape: { borderRadius: 999 } },
 } as const;
+const FONT_PX: Partial<Record<keyof typeof SIZES, number>> = { sheet: ITEM_MOVES.fontPx };
+const MARK_GAP: Partial<Record<keyof typeof SIZES, number>> = { sheet: ITEM_MOVES.markGapPx };
 
 export interface PopMoveStickerProps {
   kind: PopMoveKind;
@@ -43,10 +47,12 @@ export interface PopMoveStickerProps {
 export function PopMoveSticker({ kind, label, icon, ink, night, size, onPress, dropStyle, faceStyle }: PopMoveStickerProps) {
   const fill = POP_LIFT.actFill[kind];
   const s = SIZES[size];
-  const colour = night ? VAPOR.ink : ink;
+  // A sheet's moves keep dark words and an ink drop by night too (S3 mock: dark `color`, small ink `box-shadow`).
+  const flat = size === 'sheet';
+  const colour = night && !flat ? VAPOR.ink : flat ? POP_INK : ink;
   return (
     <View>
-      <Animated.View pointerEvents="none" style={[FILL, s.shape, { backgroundColor: night ? fill.nightDrop : ink }, dropStyle]} />
+      <Animated.View pointerEvents="none" style={[FILL, s.shape, { backgroundColor: night && !flat ? fill.nightDrop : ink }, dropStyle]} />
       <Animated.View style={faceStyle}>
         <Pressable
           onPress={onPress}
@@ -61,7 +67,7 @@ export function PopMoveSticker({ kind, label, icon, ink, night, size, onPress, d
               paddingRight: s.padRight,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
+              gap: MARK_GAP[size] ?? 5,
               backgroundColor: night ? fill.night : fill.day,
               borderColor: ink,
               borderWidth: 2.5,
@@ -69,7 +75,7 @@ export function PopMoveSticker({ kind, label, icon, ink, night, size, onPress, d
           ]}
         >
           {icon?.(colour)}
-          <Text style={[POP_FACE, { fontSize: 12, color: colour }]}>{label}</Text>
+          <Text style={[POP_FACE, { fontSize: FONT_PX[size] ?? 12, color: colour }]}>{label}</Text>
         </Pressable>
       </Animated.View>
     </View>

@@ -10,7 +10,7 @@ import * as React from 'react';
 import { TextInput } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { StickyNote, CalendarDays, Clock, Flag, Repeat, AlarmClock, ListTodo, RotateCcw } from 'lucide-react-native';
+import { StickyNote, CalendarDays, Clock, Flag, Repeat, AlarmClock, ListTodo, RotateCcw, Check, CornerUpRight, MessageSquare } from 'lucide-react-native';
 import {
   Avatar,
   AvatarStack,
@@ -23,6 +23,9 @@ import {
   ListItemLeading,
   TaskChecklistPanel,
   ItemSheet,
+  ItemMoves,
+  PropertyDetailText,
+  type ItemMove,
   memberLabel,
   AnyoneFace,
   JustMeFace,
@@ -197,7 +200,9 @@ function HouseholdTaskSheet({
   // The to-do as it is now: a tick in the checklist here can mark it done or
   // reopen it, so the save on close starts from this, not the opening copy.
   const live = useRows<HouseholdTask>(householdTasks$(groupId), (r) => r.id === task?.id)[0];
-  const { patchRow } = useStoreHelpers(householdTasks$(groupId), currentUserId);
+  const { patchRow, writeRow } = useStoreHelpers(householdTasks$(groupId), currentUserId);
+  // The open row, so a move under the title can open one (Later opens Snooze, Comment opens Updates).
+  const [openRow, setOpenRow] = React.useState<string | null>(null);
   // A snooze moves Due without detaching a moving template, as every snooze does.
   const snoozedDue = React.useRef<string | null>(null);
   const [attempted, setAttempted] = React.useState(false);
@@ -329,6 +334,37 @@ function HouseholdTaskSheet({
     onSave({ ...build(f), ...applyTaskCompletion(task, false, { nextId: '' }).update });
   };
 
+  // S3 moves under the title (HOUP-926). Done and Tomorrow keep any edits made here and close the sheet.
+  const edited = () => (view.title.trim() || !task ? view : { ...view, title: task.title });
+  const markDone = () => {
+    if (!task) return;
+    const row = build(edited());
+    const { update, createNextOccurrence } = applyTaskCompletion(row, true, { nextId: randomUUID() });
+    if (createNextOccurrence) writeRow(createNextOccurrence);
+    onSave({ ...row, ...update });
+  };
+  const moveToTomorrow = () => {
+    if (!task) return;
+    const f = edited();
+    const patch = taskSnoozePatch({ due_date: f.dueDate || null, due_time: f.dueTime || null }, '1d', today);
+    const dueDate = patch.due_date ?? (f.dueDate || today);
+    snoozedDue.current = dueDate;
+    onSave(build({ ...f, dueDate, dueTime: patch.due_time ?? f.dueTime }));
+  };
+  const moves: ItemMove[] = !task
+    ? []
+    : [
+        // The to-do as it is now: a checklist tick in this sheet can finish it.
+        ...((live ?? task).done
+          ? []
+          : [
+              { id: 'done', label: 'Done', Icon: Check, kind: 'done' as const, onPress: markDone },
+              { id: 'tomorrow', label: 'Tomorrow', Icon: CornerUpRight, kind: 'tomorrow' as const, onPress: moveToTomorrow },
+              { id: 'later', label: 'Later', Icon: AlarmClock, kind: 'more' as const, onPress: () => setOpenRow('snooze') },
+            ]),
+        { id: 'comment', label: 'Comment', Icon: MessageSquare, kind: 'comment' as const, onPress: () => setOpenRow('updates') },
+      ];
+
   const closeAdd = () => {
     // Typing is never lost to a stray swipe: the draft waits for the next add.
     const touched = JSON.stringify(form) !== JSON.stringify(initial.current);
@@ -403,8 +439,10 @@ function HouseholdTaskSheet({
       deleteLabel="Delete to-do"
       deleteConfirmTitle={task ? `Delete "${task.title}"?` : undefined}
       deleteConfirmMessage="This removes it from the list."
+      bandExtra={moves.length > 0 ? <ItemMoves moves={moves} /> : undefined}
+      closeLabel={moves.length > 0 ? 'Close' : undefined}
     >
-      <PropertyRows>
+      <PropertyRows openId={openRow} onOpenIdChange={setOpenRow}>
         <PropertyGroup>
           <PropertyRow id="due" leading={<PropertyIcon Icon={CalendarDays} />} label="Due" value={dueValueLabel(view.dueDate, today, isWaiting(live ?? task))} valueSet={!!view.dueDate}>
             <DueEditor value={view.dueDate} onChange={setDue} />
@@ -433,16 +471,18 @@ function HouseholdTaskSheet({
             id="priority"
             leading={<PropertyIcon Icon={Flag} />}
             label="Priority"
+            valueSet={form.priority !== 'medium'}
             control={
               <SegmentedControl options={PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" accessibilityLabel="Priority" />
             }
           />
-          {task && !task.done && (
-            <PropertyRow id="snooze" leading={<PropertyIcon Icon={AlarmClock} />} label="Snooze" value="Push it later" valueSet={false}>
+          {/* Snooze has no row of its own any more: the Later move opens it (S3). */}
+          {task && !task.done && openRow === 'snooze' && (
+            <PropertyRow id="snooze" leading={<PropertyIcon Icon={AlarmClock} />} label="Later" value="Push it later" valueSet={false}>
               <SnoozeEditor onPick={snooze} />
             </PropertyRow>
           )}
-          <PropertyRow id="notes" leading={<PropertyIcon Icon={StickyNote} />} label="Notes" value={firstNoteLine || 'None'} valueSet={!!firstNoteLine}>
+          <PropertyRow id="notes" leading={<PropertyIcon Icon={StickyNote} />} label="Notes" value={firstNoteLine || 'None'} valueSet={!!firstNoteLine} detail={<PropertyDetailText>{form.notes.trim()}</PropertyDetailText>}>
             <TextInput
               value={form.notes}
               onChangeText={(notes) => set({ notes })}

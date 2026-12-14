@@ -3358,3 +3358,49 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-theme="pop-day"] .choice-sticker { gap: 10px; }
 [data-theme="pop-day"] .choice-sticker > button { height: 34px; border: 2.5px solid #161616; background: #fff; color: #161616; font-size: 13px; font-weight: 600; box-shadow: 2px 2px 0 0 #161616; padding-inline: 12px; }
 [data-theme="pop-day"] .choice-sticker > button[aria-checked="true"] { background: var(--chip-on); }
+
+/* ── Item sheet, Guy's pick S3 (HOUP-926) ──────────────────────────────────
+   The moves under the title wear the held row's sticker colours with an ink
+   drop (S3 mock `.mv .act`: 2.5px ink edge, 2px by 3px drop, dark words by
+   day and night), and the "Not set" list takes the ink on its dashed edge.
+   Important: Pop's general sticker-button rules must not repaint them. */
+[data-theme^="pop-"] button[data-slot="item-move"] {
+  --move-ink: #161616;
+  background: var(--move-day) !important;
+  border: 2.5px solid var(--move-ink) !important;
+  box-shadow: var(--pop-drop-s, 2px 3px) 0 0 var(--move-ink) !important;
+  color: #161616 !important;
+  font-weight: 700;
+}
+[data-theme="pop-night"] button[data-slot="item-move"] {
+  --move-ink: #c09aff;
+  background: var(--move-night) !important;
+}
+[data-theme^="pop-"] [data-slot="property-not-set"],
+[data-theme^="pop-"] [data-slot="property-not-set-row"],
+[data-theme^="pop-"] [data-slot="property-detail-chip"] {
+  border-color: #161616;
+}
+[data-theme="pop-night"] [data-slot="property-not-set"],
+[data-theme="pop-night"] [data-slot="property-not-set-row"],
+[data-theme="pop-night"] [data-slot="property-detail-chip"] {
+  border-color: #c09aff;
+}
+/* The "Not set" label in the heading face (mock: Archivo Black 11px, .08em, 70%). */
+[data-theme^="pop-"] [data-slot="property-not-set-label"] {
+  font-family: var(--pop-font);
+  font-weight: 400;
+  color: inherit;
+  opacity: 0.7;
+}
+/* A row's own tile goes quiet under "Not set" (mock: a bare 26px mark, no fill). */
+[data-slot="property-not-set-row"] .hue-tile::before,
+[data-slot="property-not-set-row"] .hue-tile::after {
+  display: none !important;
+}
+[data-slot="property-not-set-row"] .hue-tile {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted-foreground) !important;
+}

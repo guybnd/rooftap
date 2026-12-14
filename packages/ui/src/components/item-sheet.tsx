@@ -24,7 +24,7 @@ import {
   type KeyboardEvent,
   type LayoutChangeEvent,
 } from 'react-native';
-import { ChevronRight, CircleAlert, Ellipsis, ArrowUp, Lock, UserRound, X, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, CircleAlert, Ellipsis, ArrowUp, Lock, Plus, UserRound, X, type LucideIcon } from 'lucide-react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -45,6 +45,9 @@ import {
   weekStrip,
   weekStripMonth,
   weekStripOffsetFor,
+  ITEM_SHEET_NOT_SET,
+  POP_INK,
+  VAPOR,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { stickerStyle } from '../lib/sticker-style';
@@ -129,6 +132,8 @@ export interface ItemSheetProps {
   nudge?: number;
   /** Extra band content under the title (a Hero amount, a count). */
   bandExtra?: React.ReactNode;
+  /** The word on the edit sheet's close button. "Close" where the band has a Done move (S3), so the two never read the same. */
+  closeLabel?: string;
   /** Fields the title's words set (core matchTitleWords). */
   /** Words in the title that set a field, drawn lit on the words themselves. */
   titleMarks?: readonly ItemSheetTitleMark[];
@@ -161,6 +166,7 @@ export function ItemSheet({
   titleError,
   nudge = 0,
   bandExtra,
+  closeLabel = 'Done',
   titleMarks,
   quickFields,
   children,
@@ -343,7 +349,7 @@ export function ItemSheet({
             </View>
             {editing ? (
               <Button variant="ghost" size="sm" onPress={requestClose}>
-                Done
+                {closeLabel}
               </Button>
             ) : (
               <Pressable
@@ -596,8 +602,27 @@ interface PropertyGroupContextValue {
 const PropertyGroupContext = React.createContext<PropertyGroupContextValue | null>(null);
 
 /**
+ * Inside PropertyRows (an item's sheet): set details come first and the empty
+ * ones wait under "Not set" (Guy's pick S3, HOUP-926). A group inside a row's
+ * editor turns it off for its own rows.
+ */
+const SetFirstContext = React.createContext(false);
+
+/** Where a row sits in a set-first group, and how it says whether it holds a value. */
+interface RowSlot {
+  place: 'set' | 'unset';
+  report: (set: boolean) => void;
+}
+const RowSlotContext = React.createContext<RowSlot | null>(null);
+/** S3 mock, a row under "Not set": 44px high, 6px padding, label 14px at 75%. */
+const NOT_SET_ROW = { minHeight: 44, paddingVertical: 6 } as const;
+const NOT_SET_LABEL = { fontSize: 14, lineHeight: 19, opacity: 0.75 } as const;
+
+/**
  * A ListGroup of PropertyRows where one row is open at a time. Groups in one
  * sheet can share the open row by sharing `openId`/`onOpenIdChange`.
+ * In a sheet's PropertyRows the rows with a value (or open) come first and
+ * the empty ones follow in a thin "Not set" list (S3).
  */
 export function PropertyGroup({
   label,
@@ -608,28 +633,83 @@ export function PropertyGroup({
   children: React.ReactNode;
 }) {
   const shared = React.useContext(PropertyGroupContext);
+  const setFirst = React.useContext(SetFirstContext);
   const [ownOpen, setOwnOpen] = React.useState<string | null>(null);
   const value = React.useMemo(
     () => shared ?? { openId: ownOpen, setOpenId: setOwnOpen },
     [shared, ownOpen]
   );
+  // Which rows hold nothing, by their place among the children. Not heard from yet counts as set.
+  const [empty, setEmpty] = React.useState<Record<string, boolean>>({});
+  const reports = React.useRef(new Map<string, (set: boolean) => void>());
+  const reportFor = (key: string) => {
+    let r = reports.current.get(key);
+    if (!r) {
+      r = (set: boolean) => setEmpty((now) => (!!now[key] === !set ? now : { ...now, [key]: !set }));
+      reports.current.set(key, r);
+    }
+    return r;
+  };
+  const items = React.Children.toArray(children).filter(React.isValidElement);
+  const inSlot = (place: RowSlot['place'], el: React.ReactElement) => {
+    const key = String(el.key);
+    return (
+      <RowSlotContext.Provider key={key} value={{ place, report: reportFor(key) }}>
+        {el}
+      </RowSlotContext.Provider>
+    );
+  };
+  const setItems = setFirst ? items.filter((el) => !empty[String(el.key)]) : items;
+  const unsetItems = setFirst ? items.filter((el) => empty[String(el.key)]) : [];
   return (
     <View className="gap-1.5">
       {!!label && <Text className="px-1 text-micro-label uppercase text-muted-foreground">{label}</Text>}
       <PropertyGroupContext.Provider value={value}>
-        <ListGroup>{children}</ListGroup>
+        <SetFirstContext.Provider value={false}>
+          {setItems.length > 0 && <ListGroup>{setFirst ? setItems.map((el) => inSlot('set', el)) : children}</ListGroup>}
+          {unsetItems.length > 0 && <NotSetList>{unsetItems.map((el) => inSlot('unset', el))}</NotSetList>}
+        </SetFirstContext.Provider>
       </PropertyGroupContext.Provider>
     </View>
   );
 }
 
-/** Lets every PropertyGroup inside share one open row. ItemSheet callers wrap the list in it. */
-export function PropertyRows({ children }: { children: React.ReactNode }) {
-  const [openId, setOpenId] = React.useState<string | null>(null);
-  const value = React.useMemo(() => ({ openId, setOpenId }), [openId]);
+/** The empty details under the set ones: a quiet dashed list under a "Not set" label (S3 mock: 1.5px dashed, no shadow). */
+function NotSetList({ children }: { children: React.ReactNode }) {
+  const material = useThemeMaterial();
+  return (
+    <View className="mt-2 gap-1.5">
+      <Text className="px-1 text-micro-label uppercase text-muted-foreground">Not set</Text>
+      <View
+        className="overflow-hidden rounded-2xl border-dashed border-border"
+        style={[{ borderWidth: ITEM_SHEET_NOT_SET.borderPx }, material.pop ? { borderColor: material.scheme === 'dark' ? VAPOR.lavender : POP_INK } : null]}
+      >
+        <ListGroup bordered={false}>{children}</ListGroup>
+      </View>
+    </View>
+  );
+}
+
+/** Lets every PropertyGroup inside share one open row, and puts set details first (S3). ItemSheet callers wrap the list in it. */
+export function PropertyRows({
+  children,
+  openId: openIdProp,
+  onOpenIdChange,
+}: {
+  children: React.ReactNode;
+  /** Which row is open, when the sheet opens rows itself (the Later move opens Snooze). */
+  openId?: string | null;
+  onOpenIdChange?: (id: string | null) => void;
+}) {
+  const [ownOpenId, setOwnOpenId] = React.useState<string | null>(null);
+  const openId = openIdProp !== undefined ? openIdProp : ownOpenId;
+  const setOpenId = onOpenIdChange ?? setOwnOpenId;
+  const value = React.useMemo(() => ({ openId, setOpenId }), [openId, setOpenId]);
   return (
     <PropertyGroupContext.Provider value={value}>
-      <View className="gap-3">{children}</View>
+      <SetFirstContext.Provider value>
+        <View className="gap-3">{children}</View>
+      </SetFirstContext.Provider>
     </PropertyGroupContext.Provider>
   );
 }
@@ -664,13 +744,31 @@ export interface PropertyRowProps {
   control?: React.ReactNode;
   /** The editor that opens under the row. */
   children?: React.ReactNode;
+  /**
+   * The value said in full under the label while the row is closed and set
+   * (the whole note, the files, the latest comment), in place of the short value (S3).
+   */
+  detail?: React.ReactNode;
+  /** While the value is still loading, the row stays in the list it is in, so it never moves (and reloads) on its first empty frame. */
+  pending?: boolean;
 }
 
 /** A line item that states one property and opens its editor in place (E2, E3). */
-export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children }: PropertyRowProps) {
+export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children, detail, pending }: PropertyRowProps) {
   const ctx = React.useContext(PropertyGroupContext);
   const isOpen = ctx?.openId === id;
   const opens = !control && children != null;
+  // S3: tell a set-first group whether this row holds a value. An open row counts as set, so a
+  // row opened from "Not set" moves up with the set ones while you fill it in.
+  const slot = React.useContext(RowSlotContext);
+  const report = slot?.report;
+  const holds = valueSet || isOpen;
+  React.useLayoutEffect(() => {
+    if (!pending) report?.(holds);
+  }, [report, holds, pending]);
+  const quiet = slot?.place === 'unset';
+  // Only in a sheet's set-first list (S3); a row on its own keeps its short value.
+  const showDetail = !!detail && !!slot && valueSet && !isOpen && !quiet;
   const toggle = () => {
     if (!opens || !ctx) return;
     select();
@@ -684,18 +782,24 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
         disabled={!opens}
         accessibilityRole={opens ? 'button' : undefined}
         accessibilityState={opens ? { expanded: isOpen } : undefined}
-        accessibilityLabel={value ? `${label}: ${value}` : label}
-        className="items-center"
+        accessibilityLabel={quiet ? `${label}: not set` : value ? `${label}: ${value}` : label}
+        className={cn(showDetail ? 'items-start' : 'items-center')}
+        style={quiet ? NOT_SET_ROW : undefined}
       >
         <ListItemLeading className="mt-0">{leading}</ListItemLeading>
         <ListItemContent>
-          <Text className="text-body font-medium text-foreground">{label}</Text>
+          <Text className={quiet ? 'font-medium text-foreground' : 'text-body font-medium text-foreground'} style={quiet ? NOT_SET_LABEL : undefined}>
+            {label}
+          </Text>
           {!!error && <Text className="text-caption text-destructive">{error}</Text>}
+          {showDetail ? <View className="mt-1">{detail}</View> : null}
         </ListItemContent>
         <ListItemTrailing className="mt-0 max-w-[60%]">
-          {control ?? (
+          {quiet && !control ? (
+            <Plus size={16} className="text-muted-foreground" />
+          ) : control ?? (
             <>
-              {value != null && (
+              {value != null && !showDetail && (
                 <Text
                   numberOfLines={2}
                   style={{ fontVariant: ['tabular-nums'] }}
@@ -716,7 +820,8 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
       </ListItem>
       {opens && (
         <ListItemBody expanded={isOpen} className="gap-3 bg-muted/40 px-3 pb-3 pl-[52px] pt-1">
-          {children}
+          {/* An editor's own rows are not this row: they never report into its list. */}
+          <RowSlotContext.Provider value={null}>{children}</RowSlotContext.Provider>
         </ListItemBody>
       )}
     </View>
@@ -724,9 +829,54 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
 }
 
 /** The neutral tile a property row leads with. Section hues stay for identity (H2). */
-export function PropertyIcon({ Icon }: { Icon: LucideIcon }) {
+/** A set row's text said in full under its label, such as the whole note (S3 mock: 14px, 1.4 line height, weight 500). */
+export function PropertyDetailText({ children }: { children: React.ReactNode }) {
   return (
-    <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-muted">
+    <Text className="font-medium text-foreground" style={{ fontSize: 14, lineHeight: 19.6 }}>
+      {children}
+    </Text>
+  );
+}
+
+/** The newest update under a set row: who said it and what, in a tinted bubble, with how many more (S3 mock `.cmt`: 13.5px, 12px corners). */
+export function PropertyDetailQuote({ name, text, more }: { name: string; text: string; more: number }) {
+  return (
+    <View className="self-start rounded-xl bg-muted" style={{ paddingHorizontal: 10, paddingVertical: 7, maxWidth: '100%' }}>
+      <Text numberOfLines={3} className="text-foreground" style={{ fontSize: 13.5, lineHeight: 18 }}>
+        <Text className="font-bold text-foreground" style={{ fontSize: 13.5 }}>{name}:</Text> {text}
+        {more > 0 ? <Text className="text-muted-foreground" style={{ fontSize: 13.5 }}>{`  +${more}`}</Text> : null}
+      </Text>
+    </View>
+  );
+}
+
+/** The names under a set row, such as its files, as small outlined chips (S3 mock: 2px border, 13px semibold). */
+export function PropertyDetailChips({ items }: { items: { key: string; label: string; Icon?: LucideIcon }[] }) {
+  const material = useThemeMaterial();
+  const edge = material.pop ? (material.scheme === 'dark' ? VAPOR.lavender : POP_INK) : undefined;
+  return (
+    <View className="flex-row flex-wrap" style={{ gap: 6 }}>
+      {items.map(({ key, label, Icon }) => (
+        <View
+          key={key}
+          className="max-w-full flex-row items-center rounded-full border-border bg-muted"
+          style={{ gap: 6, borderWidth: 2, paddingTop: 3, paddingBottom: 3, paddingLeft: 5, paddingRight: 10, ...(edge ? { borderColor: edge } : null) }}
+        >
+          {Icon && <Icon size={14} className="text-foreground" strokeWidth={2.1} />}
+          <Text numberOfLines={1} className="shrink font-semibold text-foreground" style={{ fontSize: 13 }}>
+            {label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function PropertyIcon({ Icon }: { Icon: LucideIcon }) {
+  // Under "Not set" the tile drops its fill (S3 mock: 26px, transparent).
+  const quiet = React.useContext(RowSlotContext)?.place === 'unset';
+  return (
+    <View className={cn('items-center justify-center rounded-[9px]', quiet ? 'h-[26px] w-[26px]' : 'h-7 w-7 bg-muted')}>
       <Icon size={15} className="text-muted-foreground" strokeWidth={2.1} />
     </View>
   );

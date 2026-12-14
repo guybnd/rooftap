@@ -165,7 +165,7 @@ function ListGroup({ className, style, children, bordered = true, pressable = fa
           rows of an unframed one (a checklist inside an open task) stay in it, never reaching a card further out. */}
       <RowHost>
         {items.map((child, index) => (
-          <React.Fragment key={index}>
+          <React.Fragment key={React.isValidElement(child) && child.key != null ? child.key : index}>
             {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
             {child}
           </React.Fragment>

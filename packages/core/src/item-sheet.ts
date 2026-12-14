@@ -7,6 +7,32 @@ import { addDaysISO, daysBetweenISO, dueDayLabel, formatTime12h } from './date-u
 import { wasDueLabel } from './waiting-on';
 import { displayLocale } from './locale';
 
+/**
+ * Guy's pick S3 (HOUP-926, Dec 14): an item's sheet lists the details that
+ * are set first and the empty ones after them in a quiet "Not set" list with a
+ * dashed edge. Mock values: 1.5px dashed border, no shadow.
+ */
+export const ITEM_SHEET_NOT_SET = {
+  borderPx: 1.5,
+} as const;
+
+/**
+ * The moves under an item sheet's title (S3 mock `.mv`, phone width): Done,
+ * Tomorrow, Later and Comment stickers, 38px high, 6px apart, 10px side
+ * padding, 13px words 4px from a 15px mark, 14px above the details, each with
+ * a 2px by 3px ink drop.
+ */
+export const ITEM_MOVES = {
+  heightPx: 38,
+  gapPx: 6,
+  padPx: 10,
+  fontPx: 13,
+  markGapPx: 4,
+  bottomPx: 14,
+  iconPx: 15,
+  dropPx: [2, 3] as const,
+} as const;
+
 /** A quick date choice in the Due editor. `value` is YYYY-MM-DD, or '' for no date. */
 export interface DueChoice {
   id: 'today' | 'tomorrow' | 'weekend' | 'next-week' | 'none';

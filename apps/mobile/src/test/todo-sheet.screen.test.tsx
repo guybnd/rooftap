@@ -1,6 +1,6 @@
 // HOUP-741: a hold on a to-do (and the Pop lift's More) opens the one to-do
-// sheet, so the sheet keeps what only the old hold menu had: Snooze,
-// Checklist, Comments and Mark not done. Runs the real sheet on
+// sheet, so the sheet keeps what only the old hold menu had: Snooze
+// (the Later move since HOUP-926), Checklist, Comments and Mark not done. Runs the real sheet on
 // react-native-web with the real stores.
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -84,24 +84,25 @@ async function openSheet(patch: Partial<HouseholdTask> = {}) {
 describe('the to-do sheet a hold opens', () => {
   it('offers what the old hold menu had', async () => {
     const r = await openSheet();
-    for (const label of ['Due', 'Who', 'Repeat', 'Priority', 'Snooze', 'Notes', 'Checklist', 'Updates', 'Waiting on']) {
+    for (const label of ['Due', 'Who', 'Repeat', 'Priority', 'Later', 'Notes', 'Checklist', 'Updates', 'Waiting on']) {
       expect(r.text()).toContain(label);
     }
     expect(r.text()).not.toContain('Mark not done');
   });
 
-  it('snoozes: a pick moves Due, and the sheet saves it on Done', async () => {
+  it('snoozes from the Later move: a pick moves Due, and the sheet saves it on Close', async () => {
     const r = await openSheet();
-    await r.press('Snooze');
+    await r.press('Later');
     await r.press('1 day');
-    await r.press('Done');
+    await r.press('Close');
     expect(r.onSave).toHaveBeenCalledTimes(1);
     expect(r.onSave.mock.calls[0][0].due_date).toBe(addDaysISO(today, 1));
   });
 
   it('brings a done to-do back with Mark not done', async () => {
     const r = await openSheet({ done: true, completed_at: '2026-11-09T10:00:00Z' });
-    expect(r.text()).not.toContain('Snooze');
+    expect(r.text()).not.toContain('Later');
+    expect(r.text()).not.toContain('Tomorrow');
     await r.press('Mark not done');
     expect(r.onSave.mock.calls[0][0]).toMatchObject({ id: 'task-1', done: false, completed_at: null });
   });
@@ -111,7 +112,7 @@ describe('the to-do sheet a hold opens', () => {
     await r.press('Checklist');
     await r.press('Add checklist');
     await r.press('High');
-    await r.press('Done');
+    await r.press('Close');
     const saved = r.onSave.mock.calls[0][0] as HouseholdTask;
     expect(saved.priority).toBe('high');
     expect(saved.linked_checklist_id).toEqual(expect.any(String));
@@ -119,9 +120,9 @@ describe('the to-do sheet a hold opens', () => {
 
   it('snoozes without changing the repeat rule', async () => {
     const r = await openSheet({ recurrence_days: 7 });
-    await r.press('Snooze');
+    await r.press('Later');
     await r.press('1 day');
-    await r.press('Done');
+    await r.press('Close');
     expect(r.onSave.mock.calls[0][0]).toMatchObject({ due_date: addDaysISO(today, 1), recurrence_days: 7 });
   });
 
@@ -135,7 +136,31 @@ describe('the to-do sheet a hold opens', () => {
       (householdTasks$(screenState.groupId) as never as Record<string, { assign: (p: object) => void }>)['task-1'].assign(finished);
     });
     await r.press('High');
-    await r.press('Done');
+    await r.press('Close');
     expect(r.onSave.mock.calls[0][0]).toMatchObject({ priority: 'high', done: true, completed_at: '2026-11-10T09:00:00Z' });
+  });
+
+  // HOUP-926 (S3): moves under the title, set details before the empty ones.
+  it('marks it done from the Done move, keeping edits made in the sheet', async () => {
+    const r = await openSheet();
+    await r.press('High');
+    await r.press('Done');
+    expect(r.onSave.mock.calls[0][0]).toMatchObject({ id: 'task-1', priority: 'high', done: true });
+  });
+
+  it('moves it to tomorrow from the Tomorrow move', async () => {
+    const r = await openSheet();
+    await r.press('Tomorrow');
+    expect(r.onSave.mock.calls[0][0].due_date).toBe(addDaysISO(today, 1));
+  });
+
+  it('lists set details first and the empty ones under Not set', async () => {
+    const r = await openSheet({ notes: 'Ask about the home office part.' });
+    const text = r.text();
+    expect(text).toContain('Not set');
+    expect(text).toContain('Ask about the home office part.');
+    expect(text.indexOf('Notes')).toBeLessThan(text.indexOf('Not set'));
+    expect(text.indexOf('Repeat')).toBeGreaterThan(text.indexOf('Not set'));
+    expect(text.indexOf('Priority')).toBeGreaterThan(text.indexOf('Not set'));
   });
 });

@@ -58,6 +58,7 @@ export * from './components/bottom-sheet-scroll-view';
 export * from './components/sheet';
 export * from './components/peel-line';
 export * from './components/pop-move-sticker';
+export * from './components/item-moves';
 export * from './components/swipe-actions';
 export * from './components/row-host';
 export * from './components/pop-row-face';

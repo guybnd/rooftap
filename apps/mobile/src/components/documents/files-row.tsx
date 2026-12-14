@@ -3,7 +3,7 @@
 // item isn't saved, the server predates file links, or the feature is off.
 // Web twin: apps/web/src/components/documents/files-row.tsx.
 import * as React from "react";
-import { Paperclip } from "lucide-react-native";
+import { FileText, Paperclip } from "lucide-react-native";
 import {
   documentBucket,
   useEntityFiles,
@@ -15,6 +15,7 @@ import {
 } from "@homeup/core";
 import {
   LeadingTile,
+  PropertyDetailChips,
   PropertyGroup,
   PropertyRow,
   haptics,
@@ -119,6 +120,12 @@ export function FilesRow({
       label={label}
       value={value ?? (f.files.length ? String(f.files.length) : "None")}
       valueSet={f.files.length > 0}
+      pending={f.loading}
+      detail={
+        <PropertyDetailChips
+          items={f.files.map((doc) => ({ key: doc.id, label: doc.title || doc.filename, Icon: FileText }))}
+        />
+      }
     >
       <LinkedFileList
         files={f.files}

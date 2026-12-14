@@ -5,8 +5,8 @@
 import * as React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ListChecks } from 'lucide-react-native';
-import { useEntityCommentCount, type CommentItemPrivacy } from '@homeup/core';
-import { EntityComments, PropertyIcon, PropertyRow } from '@homeup/ui';
+import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy } from '@homeup/core';
+import { EntityComments, PropertyDetailQuote, PropertyIcon, PropertyRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 
@@ -38,6 +38,8 @@ export function UpdatesRow({
   const { table, fkColumn } = UPDATES_TABLE[kind];
   const target = React.useMemo(() => ({ table, fkColumn, entityId }), [table, fkColumn, entityId]);
   const count = useEntityCommentCount(client, target);
+  // S3: closed and set, the row shows the newest update in full, the way a row's comment line does.
+  const line = commentLineParts(count, currentUserId, memberProfiles);
   return (
     <PropertyRow
       id="updates"
@@ -45,6 +47,8 @@ export function UpdatesRow({
       label="Updates"
       value={count.count > 0 ? String(count.count) : 'None yet'}
       valueSet={count.count > 0}
+      pending={count.loading}
+      detail={line ? <PropertyDetailQuote name={line.name} text={line.text} more={line.more} /> : undefined}
     >
       <EntityComments
         table={table}
