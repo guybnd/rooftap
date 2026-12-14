@@ -144,6 +144,8 @@ export function TodayBar({
               borderLeft: `${M.pointer.w / 2}px solid transparent`,
               borderRight: `${M.pointer.w / 2}px solid transparent`,
               borderTop: `${M.pointer.h}px solid ${markLine}`,
+              // The pointer goes as the header folds: the card it points at scrolls away under the bar (HOUP-931).
+              opacity: "var(--pop-fade-out, 1)",
             }}
           />
         </div>

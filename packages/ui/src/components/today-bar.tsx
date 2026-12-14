@@ -8,13 +8,14 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, springPhysics, todayBarMarkBox, todayBarNextLabel, todayBarPlace, todayBarWords, type TodayBarSegment } from '@homeup/core';
+import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarNextLabel, todayBarPlace, todayBarWords, type TodayBarSegment } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
 import { stickerStyle } from '../lib/sticker-style';
 import { usePopPage } from '../theme/sketch';
 import { Text } from './text';
+import { usePopShrinkProgress } from './pop-shrink-header';
 
 export interface TodayBarProps {
   segments: readonly TodayBarSegment[];
@@ -122,6 +123,9 @@ function TodayBarMark({ at, count, width, night }: { at: number; count: number; 
     const b = todayBarMarkBox(width, count, place.value);
     return { left: b.left, width: b.width };
   });
+  // The pointer goes as the header folds: the card it points at scrolls away under the bar (HOUP-931).
+  const fold = usePopShrinkProgress();
+  const pointer = useAnimatedStyle(() => ({ opacity: fold ? popHeaderFadeOut(fold.value) : 1 }));
   if (at < 0 || width <= 0) return null;
   const line = night ? M.nightLine : POP_INK;
   const fill = night ? B.fill.night.current : B.fill.day.current;
@@ -131,19 +135,22 @@ function TodayBarMark({ at, count, width, night }: { at: number; count: number; 
       accessible={false}
       style={[{ position: 'absolute', top: -M.rise, height: B.height + 2 * M.rise, borderWidth: M.line, borderColor: line, borderRadius: M.radius, backgroundColor: fill, alignItems: 'center' }, box]}
     >
-      <View
-        style={{
-          position: 'absolute',
-          top: B.height + 2 * M.rise - M.line - M.pointer.overlap,
-          width: 0,
-          height: 0,
-          borderLeftWidth: M.pointer.w / 2,
-          borderRightWidth: M.pointer.w / 2,
-          borderTopWidth: M.pointer.h,
-          borderLeftColor: 'transparent',
-          borderRightColor: 'transparent',
-          borderTopColor: line,
-        }}
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            top: B.height + 2 * M.rise - M.line - M.pointer.overlap,
+            width: 0,
+            height: 0,
+            borderLeftWidth: M.pointer.w / 2,
+            borderRightWidth: M.pointer.w / 2,
+            borderTopWidth: M.pointer.h,
+            borderLeftColor: 'transparent',
+            borderRightColor: 'transparent',
+            borderTopColor: line,
+          },
+          pointer,
+        ]}
       />
     </Animated.View>
   );

@@ -2,7 +2,7 @@ import { POP_SKY_BAND } from './pop-theme';
 import { POP_SKY_CHART } from './pop-sky-chart';
 import { describe, expect, it } from 'vitest';
 import { GRAPHITE_HEADER, POP_HEADER, POP_HEADER_BAND, POP_HEADER_ROW_MID, popBandChrome, popHeaderBandMove,
-  popBandSkySwap, graphiteHeaderBarBottom, graphiteHeaderLabelWiden, graphiteHeaderMove, popHeaderCorrection, popHeaderLabelBeside, popHeaderLabelWiden, popHeaderNumRest, POP_STRIP_NUM_PX, popHeaderLineOpacity, popHeaderGroundFill, popHeaderMockMove, popHeaderMove, popHeaderProgress } from './pop-header';
+  popBandSkySwap, graphiteHeaderBarBottom, graphiteHeaderLabelWiden, graphiteHeaderMove, popHeaderCorrection, popHeaderLabelBeside, popHeaderLabelWiden, popHeaderNumRest, POP_STRIP_NUM_PX, popHeaderLineOpacity, popHeaderGroundFill, popHeaderMockMove, popHeaderMove, popHeaderProgress, popHeaderFadeOut } from './pop-header';
 
 
 describe('pop header shrink', () => {
@@ -210,5 +210,18 @@ describe('popHeaderGroundFill', () => {
     expect(popHeaderGroundFill(0.25)).toBe(1);
     expect(popHeaderGroundFill(1)).toBe(1);
     expect(popHeaderGroundFill(-1)).toBe(0);
+  });
+});
+
+describe('popHeaderFadeOut (HOUP-931)', () => {
+  it('shows a leaving part whole at rest and none from the end of the fade', () => {
+    expect(popHeaderFadeOut(0)).toBe(1);
+    expect(popHeaderFadeOut(POP_HEADER.fade.to)).toBe(0);
+    expect(popHeaderFadeOut(1)).toBe(0);
+    expect(popHeaderFadeOut(POP_HEADER.fade.to / 2)).toBeCloseTo(0.5);
+  });
+
+  it('is the fade parts own opacity', () => {
+    for (const p of [0, 0.1, 0.2, 0.3, 0.6]) expect(popHeaderMockMove('fade', p).opacity).toBe(popHeaderFadeOut(p));
   });
 });

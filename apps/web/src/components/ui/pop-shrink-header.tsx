@@ -36,6 +36,7 @@ import {
   popHeaderBandMove,
   popHeaderMove,
   popHeaderProgress,
+  popHeaderFadeOut,
   popSkyBare,
   popSkyGrow,
   popBandSkySwap,
@@ -183,6 +184,8 @@ export function PopShrinkHeader({
       h.style.setProperty("--pop-sky-bare", String(popSkyBare(p)));
       h.style.setProperty("--pop-sky-grow", String(popSkyGrow(p)));
       h.style.setProperty("--pop-band-swap", String(popBandSkySwap(p)));
+      // What a part that leaves as the header folds still shows: the today bar's pointer reads it (HOUP-931).
+      h.style.setProperty("--pop-fade-out", String(popHeaderFadeOut(p)));
     }
     // Past half folded, a press anywhere on the bar takes the page back to its top.
     if (top.current) top.current.style.display = p > POP_HEADER_BAR_PRESS_AT ? "" : "none";

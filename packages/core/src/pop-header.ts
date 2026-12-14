@@ -152,10 +152,20 @@ export function popHeaderProgress(scrollY: number, rangePx: number): number {
   return Math.min(Math.max(scrollY / rangePx, 0), 1);
 }
 
+/**
+ * How much of a part that leaves as the header folds is still shown at fold `p` (1 at rest, 0 from 30% folded):
+ * the fade parts' own curve. The today bar's pointer to the card uses it too (HOUP-931): once the page scrolls,
+ * the card it points at goes away under the bar.
+ */
+export function popHeaderFadeOut(p: number): number {
+  'worklet';
+  return 1 - popSstep(POP_HEADER.fade.from, POP_HEADER.fade.to, p);
+}
+
 /** The mock's own move of a part at fold `p` (its 20-skins.js `collapse`). */
 export function popHeaderMockMove(part: PopHeaderPart, p: number): PopHeaderMove {
   'worklet';
-  const fadeOut = 1 - popSstep(POP_HEADER.fade.from, POP_HEADER.fade.to, p);
+  const fadeOut = popHeaderFadeOut(p);
   if (part === 'num') {
     const m = POP_HEADER.num;
     return { x: lerp(0, m.dx, p), y: lerp(0, m.dy, p), scale: lerp(1, m.scale, p), opacity: 1 };
