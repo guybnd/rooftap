@@ -6,7 +6,7 @@
 // card on top. There is no key on screen: a hold on the bar shows it for a
 // moment. Numbers: core POP_TODAY_BAR. Phone twin: packages/ui today-bar.tsx.
 import { useEffect, useRef, useState } from "react";
-import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarPlace, todayBarWords, type TodayBarSegment } from "@homeup/core";
+import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarNextLabel, todayBarPlace, todayBarWords, type TodayBarSegment } from "@homeup/core";
 import { stickerAttrs } from "./sticker";
 
 export function TodayBar({
@@ -208,7 +208,7 @@ export function NowCardNav({ index, count, doneToday, onBack, onNext, night }: {
       <span className="font-semibold tabular-nums" aria-live="polite" style={{ fontSize: N.px, color: night ? VAPOR.sub : N.ink }}>
         {todayBarPlace(index, count, doneToday)}
       </span>
-      {button("Next card", onNext)}
+      {button(todayBarNextLabel(index, count), onNext)}
     </div>
   );
 }

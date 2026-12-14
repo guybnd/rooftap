@@ -16,6 +16,7 @@ import '@/lib/legend/environment';
 // Where documents-store files live (R2 or Supabase), .docs/r2-storage.md.
 import '@/lib/document-storage-env';
 import '@/lib/haptics-pref';
+import '@/lib/device/sound-player';
 import {
   BricolageGrotesque_600SemiBold,
   BricolageGrotesque_700Bold,

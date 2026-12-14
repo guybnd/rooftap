@@ -8,9 +8,9 @@ import type { RowAction } from './row-actions';
 
 /** The kinds of item that hold comments today, with their tables. */
 export const COMMENT_KINDS = {
-  task: { table: 'household_task_comments', fkColumn: 'household_task_id', noun: 'to-do', caption: 'To-do', module: 'household' },
-  cost: { table: 'cost_item_comments', fkColumn: 'cost_item_id', noun: 'cost', caption: 'Cost', module: 'costs' },
-  setup: { table: 'setup_item_comments', fkColumn: 'setup_item_id', noun: 'item', caption: 'Setup', module: 'setup' },
+  task: { table: 'household_task_comments', fkColumn: 'household_task_id', noun: 'to-do', caption: 'To-do', module: 'household', path: '/tasks' },
+  cost: { table: 'cost_item_comments', fkColumn: 'cost_item_id', noun: 'cost', caption: 'Cost', module: 'costs', path: '/costs' },
+  setup: { table: 'setup_item_comments', fkColumn: 'setup_item_id', noun: 'item', caption: 'Setup', module: 'setup', path: '/setup' },
 } as const;
 export type CommentKind = keyof typeof COMMENT_KINDS;
 
@@ -68,6 +68,19 @@ export function closeCommentsSheet(): void {
   if (!current) return;
   current = null;
   emit();
+}
+
+/**
+ * Moving to another page closes a sheet left open there (HOUP-918), except a
+ * push's sheet arriving on its item's own page: the phone draws a warmed tab
+ * before it shows it, so the push's page opens the sheet before the move to
+ * that page lands, and the move then closed the sheet the push came to show.
+ * Leaving that page later closes it as usual.
+ */
+export function closeCommentsSheetOnLeave(shown: CommentsSheetTarget | null, pathname: string): void {
+  if (!shown || current !== shown) return;
+  if (shown.highlightId && pathname.split(/[?#]/)[0] === COMMENT_KINDS[shown.kind].path) return;
+  closeCommentsSheet();
 }
 
 export function getCommentsSheet(): CommentsSheetTarget | null {

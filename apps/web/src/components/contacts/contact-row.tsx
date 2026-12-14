@@ -26,7 +26,7 @@ import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
-const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place' };
+const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place', car: 'car' };
 
 export function ContactRow({
   groupId,

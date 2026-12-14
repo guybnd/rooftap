@@ -85,6 +85,8 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "cl4", contact_id: "c1", entity_type: "insurance_policy", entity_id: "ip2" },
       // Someone else's Just me contact on a place (HOUP-836).
       { ...base, id: "cl5", contact_id: "c2", entity_type: "place", entity_id: "pl1" },
+      // And on a car (HOUP-873).
+      { ...base, id: "cl6", contact_id: "c2", entity_type: "car", entity_id: "car1" },
     ],
     // HOUP-851: someone else's "Just me" file, also linked to a shared to-do.
     documents: [
@@ -94,6 +96,7 @@ function fixture(): Record<string, Row[]> {
     document_links: [
       { ...base, id: "dl1", document_id: "d2", entity_type: "household_task", entity_id: "t1" },
       { ...base, id: "dl2", document_id: "d2", entity_type: "place", entity_id: "pl1" },
+      { ...base, id: "dl3", document_id: "d2", entity_type: "car", entity_id: "car1" },
     ],
     // Updates on someone else's Just me to-do and policy (HOUP-837).
     household_task_comments: [
@@ -111,7 +114,10 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "al1", asset_type: "place", asset_id: "pl1", entity_type: "household_task", entity_id: "t2", link_role: null },
       { ...base, id: "al2", asset_type: "place", asset_id: "pl1", entity_type: "insurance_policy", entity_id: "ip2", link_role: null },
       { ...base, id: "al3", asset_type: "place", asset_id: "pl1", entity_type: "household_task", entity_id: "t1", link_role: null },
+      // HOUP-873: a car with someone else's Just me policy assigned.
+      { ...base, id: "al4", asset_type: "car", asset_id: "car1", entity_type: "insurance_policy", entity_id: "ip2", link_role: null },
     ],
+    cars: [{ ...base, id: "car1", name: "Open car", plate: "ABC 123", sort_order: 0, created_by: ME }],
     place_rent_months: [{ ...base, id: "rm1", place_id: "pl1", month: `${today.slice(0, 7)}-01`, status: "in", came_in_on: today }],
     shopper_wants: [
       { ...base, id: "sw1", name: "Open want", query: "Open want", hidden_from: [], created_by: ME, status: "watching" },
@@ -214,5 +220,15 @@ describe("a Just me file (HOUP-851)", () => {
     const tools = householdTools({ admin: fakeAdmin(fixture()), userId: OTHER, groupId: G, enabled, shared: true });
     const res = await tools.find((t) => t.name === "get_tasks")!.handler({});
     expect(res.content.map((c) => ("text" in c ? c.text : "")).join("\n")).not.toMatch(/SECRET/);
+  });
+});
+
+describe("a car (HOUP-873)", () => {
+  it("lists the car but none of someone else's Just me policy, file or contact on it", async () => {
+    const tools = householdTools({ admin: fakeAdmin(fixture()), userId: ME, groupId: G, enabled, shared: false });
+    const res = await tools.find((t) => t.name === "get_cars")!.handler({});
+    const text = res.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+    expect(text).toMatch(/Open car/);
+    expect(text).not.toMatch(/SECRET/);
   });
 });

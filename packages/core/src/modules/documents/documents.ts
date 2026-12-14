@@ -944,6 +944,7 @@ export function serviceLabel(type: DocumentEntityType, id: string, costNames: Re
     case 'household_task': return 'To-do';
     case 'insurance_policy': return 'Policy';
     case 'place': return 'Place';
+    case 'car': return 'Car';
     default: return type;
   }
 }
@@ -980,6 +981,7 @@ export function documentLinkHref(link: Pick<DocumentLink, 'entity_type' | 'entit
     case 'household_task': return '/tasks';
     case 'insurance_policy': return '/insurance';
     case 'place': return `/places?open=${link.entity_id}`;
+    case 'car': return `/cars?open=${link.entity_id}`;
   }
 }
 
@@ -997,6 +999,7 @@ const DOCUMENT_LINK_FEATURE: Record<DocumentEntityType, ModuleFeatureId> = {
   household_task: 'documents.tasks',
   insurance_policy: 'documents.insurance',
   place: 'places.documents',
+  car: 'cars.documents',
 };
 
 /** The links to show on a document: a link into a switched-off module is
@@ -1005,7 +1008,11 @@ export function visibleDocumentLinks<T extends Pick<DocumentLink, 'entity_type'>
   links: T[],
   feature: (id: ModuleFeatureId) => boolean
 ): T[] {
-  return links.filter((l) => feature(DOCUMENT_LINK_FEATURE[l.entity_type]));
+  // A kind this app doesn't know yet (a newer app linked it) is dropped.
+  return links.filter((l) => {
+    const id = DOCUMENT_LINK_FEATURE[l.entity_type] as ModuleFeatureId | undefined;
+    return !!id && feature(id);
+  });
 }
 
 /** The categories a capture or share can file a file under (web capture

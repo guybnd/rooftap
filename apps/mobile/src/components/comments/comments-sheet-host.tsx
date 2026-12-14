@@ -2,7 +2,7 @@
 // with this app's client and who is signed in.
 import * as React from 'react';
 import { usePathname } from 'expo-router';
-import { closeCommentsSheet, getCommentsSheet, getSectionByPath, useCommentsSheet } from '@homeup/core';
+import { closeCommentsSheetOnLeave, getSectionByPath, useCommentsSheet } from '@homeup/core';
 import { CommentsSheetHost as Sheet, SectionProvider } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -19,7 +19,7 @@ export function CommentsSheetHost() {
   React.useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
-    if (shown && getCommentsSheet() === shown) closeCommentsSheet();
+    closeCommentsSheetOnLeave(shown, pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
   // The sheet takes the ground of the page it opens over, as the page's own sheets do.

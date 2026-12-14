@@ -3,7 +3,7 @@
 // stateful/persisted wrapper this ticket adds around @homeup/ui's
 // ThemeProvider — see src/lib/theme-context.tsx) instead of rebuilding theming.
 import { View } from 'react-native';
-import { Gauge, Palette, Vibrate } from 'lucide-react-native';
+import { Gauge, Palette, Vibrate, Volume2 } from 'lucide-react-native';
 import { SegmentedControl, Text, resolveOklchToRgba } from '@homeup/ui';
 import {
   THEME_TOKENS,
@@ -18,6 +18,7 @@ import {
   useNavSpeed,
   usePopGraffiti,
   usePopKeywords,
+  useSoundsSwitch,
   type NavSpeed,
   type ThemeFamilyId,
   type ThemeId,
@@ -112,6 +113,23 @@ export function HapticsSettings() {
         <SettingsSwitchRow
           title="Vibrate on taps and gestures"
           description="Clicks for toggles and swipes, a buzz as hold to edit fills, a roll when you finish a list."
+          checked={on}
+          onChange={setOn}
+        />
+      </SettingsInset>
+    </SettingsPanel>
+  );
+}
+
+/** HOUP-921: one device switch for every sound in the app (core sound.ts). */
+export function SoundsSettings() {
+  const [on, setOn] = useSoundsSwitch();
+  return (
+    <SettingsPanel icon={Volume2} title="Sounds">
+      <SettingsInset>
+        <SettingsSwitchRow
+          title="Play sounds"
+          description="A short, quiet sound when you send a comment and when a reply comes in."
           checked={on}
           onChange={setOn}
         />

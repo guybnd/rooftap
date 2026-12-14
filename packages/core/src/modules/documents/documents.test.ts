@@ -482,3 +482,12 @@ describe('documentTypeHue and documentExpiryBand', () => {
     expect(documentExpiryBand(null)).toBeNull();
   });
 });
+
+describe('a link kind this app does not know (a newer app made it)', () => {
+  it('is dropped, not a crash', () => {
+    const on = new Set(ALL_MODULE_IDS);
+    const links = [{ entity_type: 'boat' }, { entity_type: 'household_task' }] as never as { entity_type: 'household_task' }[];
+    expect(visibleDocumentLinks(links, (id) => isFeatureEnabled(id, on))).toEqual([{ entity_type: 'household_task' }]);
+    expect(isFeatureEnabled('no.such-feature' as never, on)).toBe(false);
+  });
+});

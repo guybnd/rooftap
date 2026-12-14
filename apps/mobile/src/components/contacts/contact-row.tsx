@@ -22,7 +22,7 @@ import {
 import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyRow, Text, haptics } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 
-const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place' };
+const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place', car: 'car' };
 
 export function ContactRow({
   groupId,

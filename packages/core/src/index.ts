@@ -68,6 +68,8 @@ export * from './modules/insurance/insurance';
 export * from './modules/insurance/dashboard';
 export * from './modules/contacts/contacts';
 export * from './modules/places/places';
+export * from './asset-links/asset-links';
+export * from './modules/cars/cars';
 // new-module:module-exports (scripts/new-module.mjs adds above this line)
 export * from './modules/shopper/shopper-sources';
 export * from './modules/shopper/shopper-relevance';
@@ -225,6 +227,8 @@ export * from './sort';
 export * from './auth/identifier';
 export * from './auth/gateway';
 export * from './local-prefs';
+export * from './sound';
+export * from './data/use-sounds';
 export * from './api-client';
 export * from './data/group-data';
 export * from './data/group-admin';
@@ -292,7 +296,10 @@ export * from './modules/insurance/use-policy-form';
 export * from './modules/contacts/use-contacts';
 export * from './modules/contacts/use-contact-form';
 export * from './modules/places/use-places';
+export * from './asset-links/use-asset-links';
 export * from './modules/places/use-place-form';
+export * from './modules/cars/use-car-form';
+export * from './modules/cars/use-cars';
 // new-module:module-hooks (scripts/new-module.mjs adds above this line)
 export * from './modules/recipes/use-recipe-match';
 export * from './modules/recipes/use-new-recipe';

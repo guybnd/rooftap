@@ -26,7 +26,8 @@ export const placesModule = defineModule({
   slots: ['search'],
   tables: {
     places: { reach: { tools: ['get_places', 'add_place', 'update_place', 'delete_place'] }, sync: ['places'] },
-    asset_links: { reach: { tools: ['get_places', 'assign_to_place', 'unassign_from_place'] }, sync: ['places'] },
+    // Shared with Cars (HOUP-873): a car's links sync when Cars is on, even with Places off.
+    asset_links: { reach: { tools: ['get_places', 'assign_to_place', 'unassign_from_place', 'get_cars', 'assign_to_car', 'unassign_from_car'] }, sync: ['places', 'cars'] },
     place_rent_months: { reach: { tools: ['get_places', 'log_rent'] }, sync: ['places'] },
   },
   tools: [

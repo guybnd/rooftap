@@ -129,19 +129,29 @@ function ArrivingView({ slot, style, ...props }: ViewProps & { slot: number }) {
   const progress = useSharedValue(0);
   // Pop: the sticker lands from above on a spring, and fades in on its own, shorter clock.
   const fade = useSharedValue(0);
+  // At rest after its arrival, the block's look is also given to React, as SweepingView does. Reanimated hands React
+  // the style's first answer (clear) on every render; when the UI thread's update is lost (a phone that asks for
+  // reduced motion ends the move at once, before the native view is on the screen), the block stayed clear for
+  // good: the count, the today bar and the Now card missing from Home.
+  const [rested, setRested] = React.useState(false);
   React.useEffect(() => {
+    // Every branch ends by its own clock plus the net: a lost end still brings the block to rest.
+    let endMs: number;
     if (swap) {
       // Replacing a loading shape: the mock's own move (core SKELETON_SWAP), at once, opacity on the spring too.
-      progress.value = withDelay(slot * SKELETON_SWAP.stepMs, withSpring(1, SWAP_SPRING));
-      return;
-    }
-    if (pop) {
+      endMs = slot * SKELETON_SWAP.stepMs;
+      progress.value = withDelay(endMs, withSpring(1, SWAP_SPRING));
+    } else if (pop) {
       const wait = POP_ARRIVE.firstMs + slot * POP_ARRIVE.stepMs;
+      endMs = wait + POP_ARRIVE.fadeMs;
       fade.value = withDelay(wait, withTiming(1, { duration: POP_ARRIVE.fadeMs, easing: Easing.linear }));
       progress.value = withDelay(wait, withSpring(1, POP_ARRIVE_SPRING));
-      return;
+    } else {
+      endMs = arriveDelayMs(slot) + ARRIVE.durationMs;
+      progress.value = withDelay(arriveDelayMs(slot), withTiming(1, { duration: ARRIVE.durationMs, easing: SWIFT_OUT }));
     }
-    progress.value = withDelay(arriveDelayMs(slot), withTiming(1, { duration: ARRIVE.durationMs, easing: SWIFT_OUT }));
+    const net = setTimeout(() => setRested(true), endMs + REST_NET_MS);
+    return () => clearTimeout(net);
   }, [progress, fade, slot, pop, swap]);
   const arrive = useAnimatedStyle(() =>
     swap
@@ -159,7 +169,7 @@ function ArrivingView({ slot, style, ...props }: ViewProps & { slot: number }) {
           transform: [{ translateY: (1 - progress.value) * ARRIVE.risePx }, { scale: 1 }],
         }
   );
-  return <Animated.View style={[style, arrive]} {...props} />;
+  return <Animated.View style={[style, arrive, rested ? RESTED : null]} {...props} />;
 }
 const POP_ARRIVE_SPRING = springPhysics(POP_ARRIVE.spring);
 const SWAP_SPRING = springPhysics(SKELETON_SWAP.spring);
@@ -611,7 +621,11 @@ export function ArriveView({ children, only, group, ...props }: ArriveViewProps)
   const sweep = React.useContext(PopSweepContext);
   // Off also under Graphite when the rise is not running (Plain animation speed, still motion): no cascade instead.
   const off = only === 'rise' && (page !== 'rise' || !sweep);
-  const slot = useArriveSlot(group, off);
+  // Still motion (the phone asks for reduced motion, or a still theme): nothing moves, so no block waits clear for
+  // a cascade. Under Pop the sweep is already off then (pop-page-sweep), and the cascade must be too. Plain animation
+  // speed keeps the cascade, with the rest net in ArrivingView.
+  const still = useStillMotion();
+  const slot = useArriveSlot(group, off || still);
   if (off) return <View {...props}>{children}</View>;
   // Blocks inside this one arrive with it.
   const inner = (

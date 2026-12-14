@@ -1,10 +1,11 @@
 // HOUP-120: native task row parity with apps/web/src/app/tasks/task-row.tsx.
-// Long-press opens the to-do sheet (the screen's HouseholdTaskModal), swipe
+// A tap opens the to-do sheet (HOUP-925; the screen's HouseholdTaskModal), a
+// hold lifts the row with its moves, swipe
 // right=complete/left=snooze (Hearth M3), completing settles for a beat
 // before collapsing out (`@homeup/ui`'s `useRowExit` — a state-machine port
 // of web's hook; the DOM grid-row collapse has no RN equivalent so this
-// fades+slides instead of measuring height), title/notes edit inline via
-// `EditableText`, assignee shows as a trailing avatar via `AssigneePicker`,
+// fades+slides instead of measuring height), the title and notes are edited
+// in the sheet, assignee shows as a trailing avatar via `AssigneePicker`,
 // and reminder-origin tasks show a backlink chip.
 //
 // HOUP-198: long-press used to be a plain RN `Pressable.onLongPress` wrapped
@@ -34,7 +35,6 @@ import {
   Avatar,
   AvatarStack,
   ChecklistMeter,
-  EditableText,
   LeadingTile,
   PopKeywordMark,
   ListItem,
@@ -300,7 +300,6 @@ function TaskRowView({
   const checklistsOn = modules.feature('tasks.checklists');
   const checklist = checklistsOn && task.linked_checklist_id ? checklistsById?.[task.linked_checklist_id] : undefined;
   const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
-  const [editingNotes, setEditingNotes] = React.useState(false);
 
   const exit = useRowExit<SnoozeDuration>(
     () => onToggleComplete(task),
@@ -373,10 +372,16 @@ function TaskRowView({
   // A plain JSX value (NOT a nested function component) — declaring a
   // component function inside another component's render body would give
   // React a brand-new component type every render, remounting the whole row
-  // (and losing EditableText/animation state) on every re-render of TaskRow.
+  // (and losing its animation state) on every re-render of TaskRow.
   const rowContent = (
     <ListItem
       holdProgress={holdFill.progress}
+      // HOUP-925 (Guy's pick A): a tap opens the one to-do sheet, which shows
+      // the whole title, the details and the comments. Only Done, the swipes
+      // and the lift's moves change the to-do, so a stray tap changes nothing.
+      onPress={openSheet}
+      accessibilityRole="button"
+      accessibilityHint="Opens the to-do"
       className={cn(focused && 'bg-primary/10')}
     >
       <ListItemLeading>
@@ -411,15 +416,9 @@ function TaskRowView({
 
       <ListItemContent>
         <ListItemTitle>
-          <EditableText
-            value={task.title}
-            onCommit={(v) => v.trim() && onFieldChange(task, 'title', v.trim())}
-            triggerClassName="min-w-0"
-          >
-            <ScratchOff done={task.done || exit.pendingDone} animate={exit.pendingDone}>
-              <ListItemTitleText>{task.title}</ListItemTitleText>
-            </ScratchOff>
-          </EditableText>
+          <ScratchOff done={task.done || exit.pendingDone} animate={exit.pendingDone}>
+            <ListItemTitleText>{task.title}</ListItemTitleText>
+          </ScratchOff>
           {!task.done && <PopKeywordMark text={task.title} />}
           {task.private && popLock ? <Lock size={13} strokeWidth={2.5} className={blockInk ? 'ml-1' : 'ml-1 text-foreground'} {...(blockInk ? { color: blockInk } : null)} accessibilityLabel="Just me" /> : null}
         </ListItemTitle>
@@ -482,20 +481,10 @@ function TaskRowView({
             place rather than navigating away (Hearth PC5). */}
         <PortalChipRow chips={portalChips} />
 
-        {(task.notes || editingNotes) && (
-          <EditableText
-            value={task.notes ?? ''}
-            editing={editingNotes}
-            onEditingChange={setEditingNotes}
-            onCommit={(v) => onFieldChange(task, 'notes', v)}
-            multiline
-            rows={2}
-            placeholder="Add a description…"
-          >
-            <Text numberOfLines={2} className="text-caption text-muted-foreground">
-              {task.notes || 'Add a description…'}
-            </Text>
-          </EditableText>
+        {!!task.notes && (
+          <Text numberOfLines={2} className="text-caption text-muted-foreground">
+            {task.notes}
+          </Text>
         )}
 
         {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
@@ -703,21 +692,16 @@ function HeroTaskRowView({
   // time or how late it is (core feedRowWhen); mirrors web's HeroTaskRow.
   const when = feedRowWhen(item, todayISO());
 
-  // Home never un-ticks on a tap, done or mid-beat: a stray tap shouldn't undo
-  // a finish. A done row undoes on purpose, by swiping it back, from the hold
-  // menu's "Mark not done", or the Done toast's Undo; a tap on it acts as on
-  // an open row.
+  // HOUP-925 (Guy's pick A): a tap opens the one to-do sheet (or the item
+  // where it lives). It never ticks or un-ticks: a done row undoes on purpose,
+  // by swiping it back, from the sheet's "Mark not done", or the Done toast's
+  // Undo. A linked checklist opens in place from its meter.
   const handlePress = () => {
     if (opensElsewhere) {
       onEdit(task);
       return;
     }
-    // Mirrors TaskRow/web's HeroTaskRow: a linked checklist expands inline;
-    // otherwise a tap on an open row is a no-op (swipe-right is the only way
-    // to complete it).
-    if (checklist) {
-      setShowChecklist((v) => !v);
-    }
+    openSheet();
   };
 
   const rowContent = (
@@ -746,14 +730,21 @@ function HeroTaskRowView({
               )}
               {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
               {checklistsOn && item.completionLabel && (
-                <View className="flex-row items-center gap-1.5">
+                <Pressable
+                  onPress={checklist ? () => setShowChecklist((v) => !v) : undefined}
+                  disabled={!checklist}
+                  accessibilityRole={checklist ? 'button' : undefined}
+                  accessibilityLabel={checklist ? 'Open the checklist' : undefined}
+                  hitSlop={8}
+                  className="flex-row items-center gap-1.5"
+                >
                   <Text className="text-data-fragment text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
                     {item.completionLabel}
                   </Text>
                   {item.completionRatio && item.completionRatio.total > 0 && (
                     <ChecklistMeter done={item.completionRatio.done} total={item.completionRatio.total} />
                   )}
-                </View>
+                </Pressable>
               )}
               {priority !== 'medium' ? (
                 <Text className={cn('text-caption font-medium', PRIORITY_META[priority])}>{PRIORITY_LABEL[priority]}</Text>

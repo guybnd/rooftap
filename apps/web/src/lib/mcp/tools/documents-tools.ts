@@ -244,11 +244,12 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     todo: { entityType: "household_task", table: "household_tasks", module: "household", word: "To-do" },
     policy: { entityType: "insurance_policy", table: "insurance_policies", module: "insurance", word: "Policy" },
     place: { entityType: "place", table: "places", module: "places", word: "Place" },
+    car: { entityType: "car", table: "cars", module: "cars", word: "Car" },
   } as const;
   const linkInput = {
     document_id: z.string().describe("The document's id, from find_documents or upload_document."),
-    to: z.enum(["todo", "policy", "place"]).describe("What to link it to: a to-do, an insurance policy or a place (its lease, contracts)."),
-    item_id: z.string().describe("The to-do's id (get_tasks), the policy's id (get_insurance_policies) or the place's id (get_places)."),
+    to: z.enum(["todo", "policy", "place", "car"]).describe("What to link it to: a to-do, an insurance policy, a place (its lease, contracts) or a car (its rego and warranty papers: their expiry date is the car's rego or warranty date)."),
+    item_id: z.string().describe("The to-do's id (get_tasks), the policy's id (get_insurance_policies), the place's id (get_places) or the car's id (get_cars)."),
   };
   /** The document and the item, or why they can't be linked. */
   const linkParts = async (document_id: string, to: keyof typeof LINK_TARGETS, item_id: string) => {
@@ -267,7 +268,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "link_document",
     {
       description:
-        "Documents: link a filed document to a to-do, an insurance policy or a place, so it shows in that item's Files in the app (a policy's schedule, the form a to-do needs, a flat's lease: a lease with an expiry date shows as the place's lease). The file stays in its folder in Documents. Linking twice does nothing.",
+        "Documents: link a filed document to a to-do, an insurance policy, a place or a car, so it shows in that item's Files in the app (a policy's schedule, the form a to-do needs, a flat's lease: a lease with an expiry date shows as the place's lease). The file stays in its folder in Documents. Linking twice does nothing.",
       inputSchema: linkInput,
     },
     async ({ document_id, to, item_id }) => {
@@ -291,7 +292,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   tool(
     "unlink_document",
     {
-      description: "Documents: take a document off a to-do, an insurance policy or a place. Only the link goes: the file stays in Documents.",
+      description: "Documents: take a document off a to-do, an insurance policy, a place or a car. Only the link goes: the file stays in Documents.",
       inputSchema: linkInput,
     },
     async ({ document_id, to, item_id }) => {

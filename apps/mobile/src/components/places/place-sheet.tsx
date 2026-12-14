@@ -21,8 +21,8 @@ import {
   UserRound,
 } from "lucide-react-native";
 import {
+  ASSET_COST_ROLES,
   PLACE_ROLE_LABEL,
-  assignablePickerChoices,
   placeChipFill,
   rentLastDay,
   rentDefaultDay,
@@ -35,13 +35,8 @@ import {
   type RentStatus,
 } from "@homeup/core";
 import {
-  BottomSheet,
-  BottomSheetScrollView,
-  Button,
   ChoiceChips,
   DatePicker,
-  Input,
-  LeadingTile,
   PropertyGroup,
   PropertyIcon,
   PropertyRow,
@@ -51,6 +46,7 @@ import { getCurrentSupabaseClient } from "@/lib/supabase-client";
 import { FilesRow } from "@/components/documents/files-row";
 import { ContactRow } from "@/components/contacts/contact-row";
 import { AssignedRow } from "@/components/assets/assigned-row";
+import { AssetSheet, AssignedSection } from "@/components/assets/asset-sheet";
 import { MonthGrid } from "./month-grid";
 
 // The mock's glyphs: a bank, a key, a person.
@@ -94,8 +90,6 @@ export function PlaceSheet({
     placeId: place?.id,
     getClient,
   });
-  const [assigning, setAssigning] = React.useState(false);
-  const [query, setQuery] = React.useState("");
   const [monthKey, setMonth] = React.useState<string | null>(null);
   if (!place || !api.view) return null;
   const v = api.view;
@@ -117,63 +111,24 @@ export function PlaceSheet({
   const month: RentCell | null =
     v.cells.find((c) => c.month === monthKey) ?? null;
   const rentRow = month ? api.rentRow(month.month) : null;
-  const assignChoices = assignablePickerChoices(
-    api.assignOptions.map((o) => ({
-      id: o.value,
-      title: o.primary,
-      value: o.group.label,
-      href: "",
-    })),
-    query,
-  );
+
 
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} className="pb-4">
-      {/* The band: which place, and Edit. */}
-      <View className="flex-row items-center gap-3 border-b border-border bg-muted/50 px-4 pb-2 pt-1">
-        <LeadingTile sectionId="places" Icon={House} size="md" />
-        <View className="min-w-0 flex-1">
-          <Text
-            numberOfLines={1}
-            className="text-sm font-semibold text-foreground"
-          >
-            {place.name}
-          </Text>
-          <Text numberOfLines={1} className="text-xs text-muted-foreground">
-            Places
-          </Text>
-        </View>
-        <Button
-          variant="ghost"
-          size="sm"
-          onPress={() => onEdit(place)}
-          accessibilityLabel={`Edit ${place.name}`}
-        >
-          <Text className="text-sm font-medium text-foreground">Edit</Text>
-        </Button>
-      </View>
-      <BottomSheetScrollView
-        contentContainerClassName="gap-4 px-4 pb-6 pt-3"
-        keyboardShouldPersistTaps="handled"
-      >
-        <View className="px-1">
-          <Text
-            className="font-heading text-foreground"
-            style={{
-              fontSize: 40,
-              lineHeight: 44,
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {v.hero.value ?? "No rent line"}
-          </Text>
-          <Text className="mt-1 text-muted-foreground" style={{ fontSize: 13 }}>
-            {v.hero.value
-              ? `${v.hero.label} · ${v.heroLine}`
-              : `Assign a Costs line as Rent · ${v.heroLine}`}
-          </Text>
-        </View>
-
+    <AssetSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      sectionId="places"
+      Icon={House}
+      name={place.name}
+      section="Places"
+      onEdit={() => onEdit(place)}
+      hero={v.hero.value ?? "No rent line"}
+      heroLine={
+        v.hero.value
+          ? `${v.hero.label} · ${v.heroLine}`
+          : `Assign a Costs line as Rent · ${v.heroLine}`
+      }
+    >
         <ChoiceChips<PlaceRole>
           sticker={placeChipFill("role")}
           options={ROLES}
@@ -202,111 +157,67 @@ export function PlaceSheet({
           ))}
         </PropertyGroup>
 
-        <View className="gap-1.5">
-          <View className="flex-row items-center justify-between px-1 pt-1">
-            <Text
-              className="font-heading text-foreground"
-              style={{ fontSize: 13 }}
-            >
-              Assigned to this place
-            </Text>
-            {api.assignOptions.length > 0 && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setAssigning((a) => !a)}
-                hitSlop={8}
-              >
-                <Text
-                  className="font-semibold text-foreground underline"
-                  style={{ fontSize: 12.5 }}
-                >
-                  + Assign
-                </Text>
-              </Pressable>
-            )}
-          </View>
-          {assigning && (
-            <View className="gap-2 rounded-xl border border-dashed border-border p-2">
-              <ChoiceChips
-                options={assignChoices.map((c) => ({
-                  value: c.id,
-                  label: `${c.title} · ${c.value}`,
-                }))}
-                value={null}
-                onChange={(key) => {
-                  api.assignKey(key);
-                  setAssigning(false);
-                  setQuery("");
-                }}
-                accessibilityLabel="Assign to this place"
-              />
-              {api.assignOptions.length > 6 && (
-                <Input
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Search"
-                  accessibilityLabel="Search what to assign"
-                />
-              )}
-            </View>
+        <AssignedSection
+          noun="place"
+          options={api.assignOptions}
+          onPick={api.assignKey}
+        >
+          {api.enabled.policies && (
+            <AssignedRow
+              id="policies"
+              sectionId="insurance"
+              Icon={Shield}
+              label="Policies"
+              value={value("policies")}
+              pickLabel="From Insurance"
+              {...row("insurance_policy")}
+            />
           )}
-          <PropertyGroup>
-            {api.enabled.policies && (
-              <AssignedRow
-                id="policies"
-                sectionId="insurance"
-                Icon={Shield}
-                label="Policies"
-                value={value("policies")}
-                pickLabel="From Insurance"
-                {...row("insurance_policy")}
-              />
-            )}
-            {api.enabled.files && (
-              <FilesRow
-                groupId={groupId}
-                entityType="place"
-                entityId={place.id}
-                label="Files and contracts"
-                files={api.files}
-              />
-            )}
-            {api.enabled.contacts && (
-              <ContactRow
-                groupId={groupId}
-                entityType="place"
-                entityId={place.id}
-                label="Contacts"
-                value={value("contacts")}
-                onNavigate={() => onOpenChange(false)}
-              />
-            )}
-            {api.enabled.tasks && (
-              <AssignedRow
-                id="todos"
-                sectionId="household"
-                Icon={ListChecks}
-                label="To-dos"
-                value={value("todos")}
-                pickLabel="From To-dos"
-                {...row("household_task")}
-              />
-            )}
-            {api.enabled.costs && (
-              <AssignedRow
-                id="costs"
-                sectionId="costs"
-                hue="lime"
-                Icon={CalendarDays}
-                label="Cost lines"
-                value={value("costs")}
-                pickLabel="From Costs"
-                {...row("cost_item")}
-                onRole={(item, role) => api.assign("cost_item", item.id, role)}
-              />
-            )}
-          </PropertyGroup>
-        </View>
+          {api.enabled.files && (
+            <FilesRow
+              groupId={groupId}
+              entityType="place"
+              entityId={place.id}
+              label="Files and contracts"
+              files={api.files}
+            />
+          )}
+          {api.enabled.contacts && (
+            <ContactRow
+              groupId={groupId}
+              entityType="place"
+              entityId={place.id}
+              label="Contacts"
+              value={value("contacts")}
+              onNavigate={() => onOpenChange(false)}
+            />
+          )}
+          {api.enabled.tasks && (
+            <AssignedRow
+              id="todos"
+              sectionId="household"
+              Icon={ListChecks}
+              label="To-dos"
+              value={value("todos")}
+              pickLabel="From To-dos"
+              {...row("household_task")}
+            />
+          )}
+          {api.enabled.costs && (
+            <AssignedRow
+              id="costs"
+              sectionId="costs"
+              hue="lime"
+              Icon={CalendarDays}
+              label="Cost lines"
+              value={value("costs")}
+              pickLabel="From Costs"
+              {...row("cost_item")}
+              onRole={(item, role) => api.assign("cost_item", item.id, role)}
+              roles={ASSET_COST_ROLES.place}
+            />
+          )}
+        </AssignedSection>
 
         <View className="gap-1.5">
           <View className="flex-row items-center justify-between px-1 pt-1">
@@ -377,7 +288,6 @@ export function PlaceSheet({
             )}
           </View>
         </View>
-      </BottomSheetScrollView>
-    </BottomSheet>
+    </AssetSheet>
   );
 }

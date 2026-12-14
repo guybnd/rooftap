@@ -6,6 +6,7 @@ import "./globals.css";
 // run on every route, including ~offline and share-target — import for its
 // side effect only, here, not per-route.
 import "@/lib/legend/environment";
+import "@/lib/sound-player";
 import { Geist, Geist_Mono, Bricolage_Grotesque, Fraunces, Fredoka, Shantell_Sans, Archivo_Black } from "next/font/google";
 import { cn } from "@/lib/utils";
 import {

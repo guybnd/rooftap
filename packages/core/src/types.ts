@@ -471,7 +471,8 @@ export type DocumentEntityType =
   | "event"
   | "household_task"
   | "insurance_policy"
-  | "place";
+  | "place"
+  | "car";
 
 export interface Document {
   id: string;

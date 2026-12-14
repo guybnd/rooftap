@@ -6,7 +6,7 @@
 // policies, then to-dos with how long until they are due. Phone and Email
 // call and write. Every value comes from core (contacts.ts).
 // Phone twin: apps/mobile/src/components/contacts/contact-sheet.tsx.
-import { Clock, Contact as ContactIcon, House, Mail, MapPin, Phone, Shield } from 'lucide-react';
+import { Car, Clock, Contact as ContactIcon, House, Mail, MapPin, Phone, Shield } from 'lucide-react';
 import { contactDetailRows, contactSub, type Contact, type ContactLinkedItem } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
@@ -109,6 +109,8 @@ function LinkedRow({ item, onOpen }: { item: ContactLinkedItem; onOpen: () => vo
         <ListItemLeading className="mt-0">
           {item.glyph === 'house' ? (
             <LeadingTile sectionId="places" Icon={House} size="sm" />
+          ) : item.glyph === 'car' ? (
+            <LeadingTile sectionId="cars" Icon={Car} size="sm" />
           ) : item.glyph === 'shield' ? (
             <LeadingTile sectionId="insurance" Icon={Shield} size="sm" />
           ) : (

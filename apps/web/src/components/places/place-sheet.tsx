@@ -13,18 +13,14 @@
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound } from 'lucide-react';
-import { PLACE_ROLE_LABEL, placeChipFill, rentLastDay, rentDefaultDay, todayISO, usePlace, type AssignableItem, type Place, type PlaceRole, type RentCell, type RentStatus } from '@homeup/core';
+import { ASSET_COST_ROLES, PLACE_ROLE_LABEL, placeChipFill, rentLastDay, rentDefaultDay, todayISO, usePlace, type AssignableItem, type Place, type PlaceRole, type RentCell, type RentStatus } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
-import { BottomSheet } from '@/components/ui/bottom-sheet';
-import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/date-picker';
-import { LeadingTile } from '@/components/ui/leading-tile';
 import { ChoiceChips, PropertyGroup, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';
-import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { FilesRow } from '@/components/documents/files-row';
 import { ContactRow } from '@/components/contacts/contact-row';
 import { AssignedRow } from '@/components/assets/assigned-row';
-import { cn } from '@/lib/utils';
+import { AssetSheet, AssignedSection } from '@/components/assets/asset-sheet';
 import { MonthGrid } from './month-grid';
 
 // The mock's glyphs: a bank, a key, a person.
@@ -56,7 +52,6 @@ export function PlaceSheet({
   const router = useRouter();
   const getClient = useCallback(() => createClient(), []);
   const api = usePlace({ groupId, currentUserId, placeId: place?.id, getClient });
-  const [assigning, setAssigning] = useState(false);
   const [monthKey, setMonth] = useState<string | null>(null);
   if (!place || !api.view) return null;
   const v = api.view;
@@ -77,37 +72,17 @@ export function PlaceSheet({
   const rentRow = month ? api.rentRow(month.month) : null;
 
   return (
-    <BottomSheet
+    <AssetSheet
       open={open}
       onOpenChange={onOpenChange}
-      overlayClassName="bg-black/40"
-      className={cn(
-        'max-h-[88vh] overflow-y-auto rounded-t-3xl border-t border-border bg-popover text-popover-foreground shadow-xl',
-        'pb-[max(1rem,env(safe-area-inset-bottom))]',
-        'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border',
-      )}
-      handleClassName="px-0 pt-2.5 pb-1 mb-0 bg-muted/50 sm:hidden"
+      sectionId="places"
+      Icon={House}
+      name={place.name}
+      section="Places"
+      onEdit={() => onEdit(place)}
+      hero={v.hero.value ?? 'No rent line'}
+      heroLine={v.hero.value ? `${v.hero.label} · ${v.heroLine}` : `Assign a Costs line as Rent · ${v.heroLine}`}
     >
-      {/* The band: which place, and Edit. */}
-      <div className="flex items-center gap-3 border-b border-border bg-muted/50 px-4 pb-2 pt-1 sm:pt-3">
-        <LeadingTile sectionId="places" Icon={House} size="md" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{place.name}</p>
-          <p className="truncate text-xs text-muted-foreground">Places</p>
-        </div>
-        <Button type="button" variant="ghost" size="lg" onClick={() => onEdit(place)}>
-          Edit
-        </Button>
-      </div>
-
-      <div className="space-y-4 px-4 pt-3">
-        <div className="px-1">
-          <p className="font-heading text-[40px] leading-none tabular-nums text-foreground">{v.hero.value ?? 'No rent line'}</p>
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
-            {v.hero.value ? `${v.hero.label} · ${v.heroLine}` : `Assign a Costs line as Rent · ${v.heroLine}`}
-          </p>
-        </div>
-
         <ChoiceChips<PlaceRole>
           sticker={placeChipFill('role')} options={ROLES} value={place.role} onChange={(r) => onRole(place, r)} ariaLabel="Money" />
 
@@ -124,49 +99,26 @@ export function PlaceSheet({
           ))}
         </PropertyGroup>
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between px-1 pt-1">
-            <h3 className="font-heading text-[13px] text-foreground">Assigned to this place</h3>
-            {api.assignOptions.length > 0 && (
-              <button type="button" onClick={() => setAssigning((a) => !a)} className="text-[12.5px] font-semibold text-foreground underline underline-offset-2 hover:text-primary">
-                + Assign
-              </button>
-            )}
-          </div>
-          {assigning && (
-            <SearchablePicker
-              options={api.assignOptions}
-              value={null}
-              onChange={(key) => {
-                api.assignKey(key);
-                setAssigning(false);
-              }}
-              placeholder="Pick a policy, to-do or cost line"
-              searchPlaceholder="Search"
-              emptyText="Nothing to assign"
-              ariaLabel="Assign to this place"
+        <AssignedSection noun="place" options={api.assignOptions} onPick={api.assignKey}>
+          {api.enabled.policies && <AssignedRow id="policies" sectionId="insurance" Icon={Shield} label="Policies" value={value('policies')} pickLabel="From Insurance" {...row('insurance_policy')} />}
+          {api.enabled.files && <FilesRow groupId={groupId} entityType="place" entityId={place.id} label="Files and contracts" files={api.files} />}
+          {api.enabled.contacts && <ContactRow groupId={groupId} entityType="place" entityId={place.id} label="Contacts" value={value('contacts')} onNavigate={() => onOpenChange(false)} />}
+          {api.enabled.tasks && <AssignedRow id="todos" sectionId="household" Icon={ListChecks} label="To-dos" value={value('todos')} pickLabel="From To-dos" {...row('household_task')} />}
+          {api.enabled.costs && (
+            <AssignedRow
+              id="costs"
+              sectionId="costs"
+              hue="lime"
+              Icon={CalendarDays}
+              label="Cost lines"
+              value={value('costs')}
+              pickLabel="From Costs"
+              {...row('cost_item')}
+              onRole={(item, role) => api.assign('cost_item', item.id, role)}
+              roles={ASSET_COST_ROLES.place}
             />
           )}
-          <PropertyGroup>
-            {api.enabled.policies && <AssignedRow id="policies" sectionId="insurance" Icon={Shield} label="Policies" value={value('policies')} pickLabel="From Insurance" {...row('insurance_policy')} />}
-            {api.enabled.files && <FilesRow groupId={groupId} entityType="place" entityId={place.id} label="Files and contracts" files={api.files} />}
-            {api.enabled.contacts && <ContactRow groupId={groupId} entityType="place" entityId={place.id} label="Contacts" value={value('contacts')} onNavigate={() => onOpenChange(false)} />}
-            {api.enabled.tasks && <AssignedRow id="todos" sectionId="household" Icon={ListChecks} label="To-dos" value={value('todos')} pickLabel="From To-dos" {...row('household_task')} />}
-            {api.enabled.costs && (
-              <AssignedRow
-                id="costs"
-                sectionId="costs"
-                hue="lime"
-                Icon={CalendarDays}
-                label="Cost lines"
-                value={value('costs')}
-                pickLabel="From Costs"
-                {...row('cost_item')}
-                onRole={(item, role) => api.assign('cost_item', item.id, role)}
-              />
-            )}
-          </PropertyGroup>
-        </div>
+        </AssignedSection>
 
         <div className="space-y-1.5 pb-2">
           <div className="flex items-center justify-between px-1 pt-1">
@@ -208,7 +160,6 @@ export function PlaceSheet({
             )}
           </div>
         </div>
-      </div>
-    </BottomSheet>
+    </AssetSheet>
   );
 }

@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, springPhysics, todayBarMarkBox, todayBarPlace, todayBarWords, type TodayBarSegment } from '@homeup/core';
+import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, springPhysics, todayBarMarkBox, todayBarNextLabel, todayBarPlace, todayBarWords, type TodayBarSegment } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
@@ -216,7 +216,7 @@ export function NowCardNav({ index, count, doneToday, onBack, onNext }: { index:
       <Text className="font-semibold" style={{ fontSize: N.px, color: soft, fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">
         {todayBarPlace(index, count, doneToday)}
       </Text>
-      {button('Next card', onNext, 'Shows the next card')}
+      {button(todayBarNextLabel(index, count), onNext, index === count - 1 ? 'Shows the first card again' : 'Shows the next card')}
     </View>
   );
 }

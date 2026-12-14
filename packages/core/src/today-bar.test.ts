@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickNowQueue, todayProgress } from "./feed";
 import type { HeroItem } from "./hero";
-import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
+import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarNextLabel, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
 
 const TODAY = "2026-10-18";
 
@@ -94,5 +94,13 @@ describe("todayBarMarkBox (HOUP-916)", () => {
   it("puts the pointer tip on the card: the bar's gap under it", () => {
     const M = POP_TODAY_BAR.mark;
     expect(M.rise - M.pointer.overlap + M.pointer.h).toBe(POP_TODAY_BAR.cardGap);
+  });
+});
+
+describe("todayBarNextLabel (HOUP-917)", () => {
+  it("says Back to first on the last card, as the pick page's E1", () => {
+    expect(todayBarNextLabel(7, 8)).toBe("Back to first");
+    expect(todayBarNextLabel(6, 8)).toBe("Next card");
+    expect(todayBarNextLabel(0, 1)).toBe("Next card");
   });
 });

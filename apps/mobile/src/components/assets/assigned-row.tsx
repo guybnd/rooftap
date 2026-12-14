@@ -7,10 +7,10 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { X } from 'lucide-react-native';
-import { ASSET_LINK_ROLE_LABEL, ASSET_LINK_ROLES, assignablePickerChoices, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
+import { ASSET_LINK_ROLE_LABEL, assignablePickerChoices, placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
 import { ChoiceChips, Input, LeadingTile, PropertyRow, Text, haptics, type LeadingTileIcon } from '@homeup/ui';
 
-const ROLE_CHOICES = [{ value: '' as const, label: 'Other' }, ...ASSET_LINK_ROLES.map((r) => ({ value: r, label: ASSET_LINK_ROLE_LABEL[r] }))];
+const roleChoices = (roles: readonly AssetLinkRole[]) => [{ value: '' as const, label: 'Other' }, ...roles.map((r) => ({ value: r, label: ASSET_LINK_ROLE_LABEL[r] }))];
 
 export function AssignedRow({
   id,
@@ -26,6 +26,7 @@ export function AssignedRow({
   onAssign,
   onRemove,
   onRole,
+  roles = [],
 }: {
   id: string;
   sectionId: string;
@@ -43,6 +44,8 @@ export function AssignedRow({
   onRemove: (item: AssignableItem) => void;
   /** Cost lines only: change what a line is for the place. */
   onRole?: (item: AssignableItem, role: AssetLinkRole | null) => void;
+  /** The roles a cost line can take on this kind of thing (core ASSET_COST_ROLES). */
+  roles?: readonly AssetLinkRole[];
 }) {
   const [query, setQuery] = React.useState('');
   const choices = assignablePickerChoices(candidates, query);
@@ -75,7 +78,7 @@ export function AssignedRow({
                 <X size={16} className="text-muted-foreground" />
               </Pressable>
             </View>
-            {onRole && <ChoiceChips options={ROLE_CHOICES} value={item.role ?? ''} onChange={(r) => onRole(item, r || null)} accessibilityLabel={`What ${item.title} is for`} />}
+            {onRole && <ChoiceChips sticker={placeChipFill('role')} options={roleChoices(roles)} value={item.role ?? ''} onChange={(r) => onRole(item, r || null)} accessibilityLabel={`What ${item.title} is for`} />}
           </View>
         ))}
         {candidates.length > 0 ? (
@@ -89,5 +92,54 @@ export function AssignedRow({
         )}
       </View>
     </PropertyRow>
+  );
+}
+
+/**
+ * One assigned item as its own row (Cars: each care job, as the mock): its
+ * name and value, tap to open it, and Take it off.
+ */
+export function AssignedItemRow({
+  sectionId,
+  hue,
+  Icon,
+  item,
+  onOpen,
+  onRemove,
+}: {
+  sectionId: string;
+  hue?: SectionHue;
+  Icon: LeadingTileIcon;
+  item: AssignableItem;
+  onOpen: (item: AssignableItem) => void;
+  onRemove: (item: AssignableItem) => void;
+}) {
+  return (
+    <PropertyRow id={`item-${item.id}`} leading={<LeadingTile sectionId={sectionId} hue={hue} Icon={Icon} size="sm" />} label={item.title} value={item.value ?? 'No date'} valueSet={item.value != null}>
+      <ItemActions onOpen={() => onOpen(item)} onRemove={() => onRemove(item)} />
+    </PropertyRow>
+  );
+}
+
+/** Open and Take it off, under an assigned item's row (each care job, the car's Service fact). */
+export function ItemActions({ onOpen, onRemove }: { onOpen: () => void; onRemove: () => void }) {
+  return (
+    <View className="min-h-9 flex-row items-center gap-3">
+      <Pressable accessibilityRole="button" accessibilityLabel="Open" onPress={onOpen} hitSlop={8}>
+        <Text className="text-sm font-medium text-foreground">Open</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Take it off"
+        onPress={() => {
+          haptics.remove();
+          onRemove();
+        }}
+        hitSlop={8}
+        className="ml-auto"
+      >
+        <Text className="text-sm text-muted-foreground">Take it off</Text>
+      </Pressable>
+    </View>
   );
 }

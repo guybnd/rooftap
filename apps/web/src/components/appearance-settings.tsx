@@ -1,7 +1,7 @@
 "use client";
 
 import { PanelLeft, PanelTop, Palette } from "lucide-react";
-import { preferenceFamily, setNavSpeed, setPopGraffiti, setPopKeywords, useNavSpeed, usePopGraffiti, usePopKeywords, type NavSpeed } from "@homeup/core";
+import { preferenceFamily, setNavSpeed, setPopGraffiti, setPopKeywords, useNavSpeed, usePopGraffiti, usePopKeywords, useSoundsSwitch, type NavSpeed } from "@homeup/core";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { setDesktopLayout, useDesktopLayout } from "@/lib/desktop-layout";
@@ -20,6 +20,7 @@ export function AppearanceSettings() {
   const { preference } = useTheme();
   const keywords = usePopKeywords();
   const graffiti = usePopGraffiti();
+  const [soundsOn, setSoundsOn] = useSoundsSwitch();
   return (
     <SettingsPanel icon={Palette} title="Appearance" summary={themePreferenceLabel(preference)}>
       <ThemeSwitcher />
@@ -72,6 +73,18 @@ export function AppearanceSettings() {
               description={choice.description}
             />
           ))}
+        </SettingsInset>
+      </div>
+      {/* HOUP-921: one switch for every sound in the app, on this device. */}
+      <div className="space-y-2">
+        <SettingsLabel>Sounds</SettingsLabel>
+        <SettingsInset>
+          <SettingsSwitchRow
+            title="Play sounds"
+            description="A short, quiet sound when you send a comment and when a reply comes in."
+            checked={soundsOn}
+            onChange={setSoundsOn}
+          />
         </SettingsInset>
       </div>
     </SettingsPanel>

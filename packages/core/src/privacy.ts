@@ -72,6 +72,7 @@ export const TABLE_PRIVACY = {
   shopper_searches: KEPT,
   shopper_wants: KEPT,
   wishlist_items: HOUSEHOLD,
+  cars: HOUSEHOLD,
   // new-module:privacy-table (scripts/new-module.mjs adds above this line)
 } as const satisfies Record<string, PrivacyRule>;
 

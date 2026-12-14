@@ -23,11 +23,18 @@ function newest(pattern: RegExp): string {
 
 describe("asset_links row-level security", () => {
   const sql = newest(/create policy "Group members can manage asset links"/);
-  const table = sql.slice(sql.indexOf("create table if not exists asset_links"));
-  const entityList = table.slice(table.indexOf("entity_type text not null check (entity_type in"));
-  const kinds = [...entityList.slice(0, entityList.indexOf(")")).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
-  const assetList = table.slice(table.indexOf("asset_type text not null check (asset_type in"));
-  const assets = [...assetList.slice(0, assetList.indexOf(")")).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
+  // The kinds and assets come from the newest file that sets them: the table
+  // itself (Places) or a later constraint (Cars added 'car' and 'care_job').
+  const listIn = (column: string) => {
+    const named = `add constraint asset_links_${column}_check`;
+    const src = newest(new RegExp(`${named}|create table if not exists asset_links`));
+    const from = src.includes(named) ? src.lastIndexOf(named) : src.indexOf("create table if not exists asset_links");
+    const at = src.indexOf(`check (${column} in`, from);
+    const list = src.slice(at, src.indexOf(")", at + `check (${column} in (`.length) + 1);
+    return [...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
+  };
+  const kinds = listIn("entity_type");
+  const assets = listIn("asset_type");
   const policy = sql.slice(sql.indexOf('create policy "Group members can manage asset links"'));
   const using = policy.slice(policy.indexOf("using"), policy.indexOf("with check"));
   const check = policy.slice(policy.indexOf("with check"), policy.indexOf(");\n"));
@@ -35,7 +42,8 @@ describe("asset_links row-level security", () => {
   const fn = fnSql.slice(fnSql.indexOf("create or replace function public.asset_link_place"));
 
   it("reads the item's own table for every kind, and hides any kind it doesn't name", () => {
-    expect(kinds).toEqual(expect.arrayContaining(["cost_item", "insurance_policy", "household_task"]));
+    expect(kinds).toEqual(expect.arrayContaining(["cost_item", "insurance_policy", "household_task", "care_job"]));
+    expect(assets).toEqual(expect.arrayContaining(["place", "car"]));
     for (const kind of kinds) {
       expect([kind, using.includes(`when '${kind}' then exists`)]).toEqual([kind, true]);
       expect([kind, check.includes(`when '${kind}' then exists`)]).toEqual([kind, true]);
@@ -53,7 +61,8 @@ describe("asset_links row-level security", () => {
   });
 
   it("keeps a rent month on a place of its own household", () => {
-    const rent = sql.slice(sql.indexOf('create policy "Group members can manage place rent months"'));
+    const rentSql = newest(/create policy "Group members can manage place rent months"/);
+    const rent = rentSql.slice(rentSql.indexOf('create policy "Group members can manage place rent months"'));
     expect(rent.slice(rent.indexOf("with check"))).toMatch(/coalesce\(asset_link_place\('place', place_id, group_id\), 'other'\) in \('same', 'missing'\)/);
   });
 });

@@ -92,6 +92,7 @@ import {
   useStoreHelpers,
   useStoreLoaded,
   useEntityCommentCounts,
+  useCommentsSheetForPush,
   isTaskOwnerEnabled,
   useModules,
   type Checklist,
@@ -654,6 +655,23 @@ export default function TasksSectionScreen() {
     'household_task_comments',
     'household_task_id',
     visibleTaskIds
+  );
+
+  // HOUP-918: a comment push opens this to-do's comments at the comment as
+  // soon as the to-do is loaded, even if its row never mounts (FlashList only
+  // draws what is near the screen; a Who filter can hide the row).
+  const pushTask = focusComment && focusId ? tasks.find((t) => t.id === focusId) : undefined;
+  useCommentsSheetForPush(
+    pushTask
+      ? {
+          kind: 'task',
+          entityId: pushTask.id,
+          title: pushTask.title,
+          privacy: { private: pushTask.private, owner: pushTask.assigned_to },
+          onChanged: taskCommentCounts.refresh,
+        }
+      : null,
+    focusComment
   );
 
   const newSet = new Set(newTaskIds);

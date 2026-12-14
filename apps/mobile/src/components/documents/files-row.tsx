@@ -29,12 +29,14 @@ const FEATURE: Partial<Record<DocumentEntityType, ModuleFeatureId>> = {
   household_task: "documents.tasks",
   insurance_policy: "documents.insurance",
   place: "places.documents",
+  car: "cars.documents",
 };
 
 const ITEM_WORD: Partial<Record<DocumentEntityType, string>> = {
   household_task: "to-do",
   insurance_policy: "policy",
   place: "place",
+  car: "car",
 };
 
 export function FilesRow({
@@ -43,6 +45,7 @@ export function FilesRow({
   entityId,
   standalone,
   label = "Files",
+  value,
   files,
   privateItem,
 }: {
@@ -53,6 +56,8 @@ export function FilesRow({
   standalone?: boolean;
   /** The row's label (a place says "Files and contracts"). */
   label?: string;
+  /** The row's value instead of the count (a car names its files, as its mock). */
+  value?: string;
   /** The item's files from its own hook (a place reads them for its Lease fact), so both stay in step. */
   files?: EntityFiles;
   /** A "Just me" item: its files still sit in the household's Documents, so say so. */
@@ -112,7 +117,7 @@ export function FilesRow({
       id="files"
       leading={<LeadingTile sectionId="documents" Icon={Paperclip} size="sm" />}
       label={label}
-      value={f.files.length ? String(f.files.length) : "None"}
+      value={value ?? (f.files.length ? String(f.files.length) : "None")}
       valueSet={f.files.length > 0}
     >
       <LinkedFileList

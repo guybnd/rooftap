@@ -8,6 +8,7 @@ import {
   COMMENT_SEND,
   commentFlyAt,
   commentKey,
+  playSound,
   springAt,
   springSettleSeconds,
   type EntityComment,
@@ -67,6 +68,7 @@ export function useCommentSendMotion(comments: readonly EntityComment[]) {
 
   const pressSend = (box: HTMLElement | null, button: HTMLElement | null) => {
     tick();
+    playSound("comment.send");
     if (button && !reducedMotion()) {
       const s = COMMENT_SEND.pressScale;
       const { frames, ms } = springFrames(COMMENT_SEND.press, (v) => ({ transform: `scale(${s + (1 - s) * v})` }));
@@ -83,6 +85,8 @@ export function useCommentSendMotion(comments: readonly EntityComment[]) {
     const list = listRef.current;
     if (!list) return;
     const reduce = reducedMotion();
+    // Several replies at once (a reconnect) get one pop, not a loud stack.
+    let arrived = false;
     for (const comment of comments) {
       const key = commentKey(comment);
       if (!comment.fresh || played.current.has(key)) continue;
@@ -95,16 +99,18 @@ export function useCommentSendMotion(comments: readonly EntityComment[]) {
         el.scrollIntoView({ block: "nearest" });
         if (reduce || !start) {
           el.animate([{ opacity: 0 }, { opacity: 1 }], FADE);
-          later(commit, COMMENT_SEND.landHapticMs);
+          later(land, COMMENT_SEND.landHapticMs);
           continue;
         }
         shuffle(list, el, start.before);
         fly(el, start.box, live.current.copies);
-        later(commit, COMMENT_SEND.landHapticMs);
+        later(land, COMMENT_SEND.landHapticMs);
       } else {
         arrive(el, reduce, later);
+        arrived = true;
       }
     }
+    if (arrived) playSound("comment.arrive");
   }, [comments]);
 
   return { listRef, pressSend };
@@ -155,6 +161,12 @@ function fly(el: HTMLElement, box: SendRect, copies: Set<HTMLElement>) {
   const a = copy.animate(frames, { duration: ms, fill: "forwards" });
   a.onfinish = done;
   a.oncancel = done;
+}
+
+/** The pop as the copy lands: a firm tap and the land sound. */
+function land() {
+  commit();
+  playSound("comment.land");
 }
 
 /** Someone else's reply slides in from the left, then wiggles, with a light tap. */

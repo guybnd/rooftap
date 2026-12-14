@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   closeCommentsSheet,
+  closeCommentsSheetOnLeave,
   commentLineParts,
   commentRowAction,
   openCommentsSheetForPush,
@@ -95,5 +96,32 @@ describe('commentRowAction (HOUP-895, add B)', () => {
     expect(groups[0].map((a) => a.label)).toEqual(['Mark done', 'Add a comment']);
     expect(groups[0][1].accent).toBe('rgba(255, 122, 184, 0.28)');
     expect(commentRowAction(3, run)).toMatchObject({ label: 'Comments', value: '3' });
+  });
+});
+
+describe('closeCommentsSheetOnLeave (HOUP-918)', () => {
+  it('closes a sheet left open when you move page', () => {
+    const t = { kind: 'task' as const, entityId: 'leave-1', title: 'Paint' };
+    openCommentsSheet(t);
+    closeCommentsSheetOnLeave(getCommentsSheet(), '/home');
+    expect(getCommentsSheet()).toBeNull();
+  });
+
+  it('keeps a sheet a push opened while the move to its page lands', () => {
+    openCommentsSheetForPush({ kind: 'task', entityId: 'leave-2', title: 'Paint', highlightId: 'c-leave' });
+    closeCommentsSheetOnLeave(getCommentsSheet(), '/tasks');
+    expect(getCommentsSheet()?.highlightId).toBe('c-leave');
+    // Leaving To-dos afterwards closes it as usual.
+    closeCommentsSheetOnLeave(getCommentsSheet(), '/home');
+    expect(getCommentsSheet()).toBeNull();
+  });
+
+  it('leaves a newer sheet alone', () => {
+    const old = { kind: 'task' as const, entityId: 'leave-3', title: 'Old' };
+    openCommentsSheet(old);
+    openCommentsSheet({ kind: 'task', entityId: 'leave-4', title: 'New' });
+    closeCommentsSheetOnLeave(old, '/home');
+    expect(getCommentsSheet()?.entityId).toBe('leave-4');
+    closeCommentsSheet();
   });
 });

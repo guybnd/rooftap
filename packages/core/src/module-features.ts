@@ -259,6 +259,29 @@ export const MODULE_FEATURES = {
     what: 'Contacts (tenants, agent, broker) on a place, and places on a contact\'s Linked list.',
   },
 
+  'contacts.cars': {
+    modules: ['contacts', 'cars'],
+    what: 'Contacts (the mechanic, the dealer) on a car, and cars on a contact\'s Linked list.',
+  },
+
+  // ── Cars ─────────────────────────────────────────────────────────────────
+  'cars.costs': {
+    modules: ['cars', 'costs'],
+    what: 'Cost lines (fuel, rego, service) assigned to a car.',
+  },
+  'cars.insurance': {
+    modules: ['cars', 'insurance'],
+    what: 'Policies assigned to a car.',
+  },
+  'cars.care': {
+    modules: ['cars', 'home-care'],
+    what: 'Care jobs (check the oil, the service) assigned to a car, and its Service fact.',
+  },
+  'cars.documents': {
+    modules: ['cars', 'documents'],
+    what: 'Files on a car, and its rego and warranty dates (files with an expiry).',
+  },
+
   // ── Places ───────────────────────────────────────────────────────────────
   'places.costs': {
     modules: ['places', 'costs'],
@@ -316,7 +339,8 @@ export type ModuleFeatureId = keyof typeof MODULE_FEATURES;
 
 export const ALL_MODULE_FEATURE_IDS = Object.keys(MODULE_FEATURES) as ModuleFeatureId[];
 
-/** Whether every module a feature needs is on. */
+/** Whether every module a feature needs is on. An unknown id (a newer
+ *  server's link kind reaching an older app) is off, never a crash. */
 export function isFeatureEnabled(id: ModuleFeatureId, enabled: ReadonlySet<string>): boolean {
-  return MODULE_FEATURES[id].modules.every((m) => enabled.has(m));
+  return MODULE_FEATURES[id]?.modules.every((m) => enabled.has(m)) ?? false;
 }

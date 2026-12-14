@@ -8,12 +8,12 @@
 // Phone twin: apps/mobile/src/components/assets/assigned-row.tsx.
 import { X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { ASSET_LINK_ROLE_LABEL, ASSET_LINK_ROLES, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
+import { ASSET_LINK_ROLE_LABEL, placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ChoiceChips, PropertyRow } from '@/components/ui/item-sheet';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 
-const ROLE_CHOICES = [{ value: '' as const, label: 'Other' }, ...ASSET_LINK_ROLES.map((r) => ({ value: r, label: ASSET_LINK_ROLE_LABEL[r] }))];
+const roleChoices = (roles: readonly AssetLinkRole[]) => [{ value: '' as const, label: 'Other' }, ...roles.map((r) => ({ value: r, label: ASSET_LINK_ROLE_LABEL[r] }))];
 
 export function AssignedRow({
   id,
@@ -29,6 +29,7 @@ export function AssignedRow({
   onAssign,
   onRemove,
   onRole,
+  roles = [],
 }: {
   id: string;
   sectionId: string;
@@ -46,6 +47,8 @@ export function AssignedRow({
   onRemove: (item: AssignableItem) => void;
   /** Cost lines only: change what a line is for the place. */
   onRole?: (item: AssignableItem, role: AssetLinkRole | null) => void;
+  /** The roles a cost line can take on this kind of thing (core ASSET_COST_ROLES). */
+  roles?: readonly AssetLinkRole[];
 }) {
   return (
     <PropertyRow id={id} leading={<LeadingTile sectionId={sectionId} hue={hue} Icon={Icon} size="sm" />} label={label} value={value} valueSet={linked.length > 0}>
@@ -69,7 +72,9 @@ export function AssignedRow({
             </div>
             {onRole && (
               <ChoiceChips
-                options={ROLE_CHOICES}
+                // The picked role wears the same lime sticker as the place's own chips.
+                sticker={placeChipFill('role')}
+                options={roleChoices(roles)}
                 value={item.role ?? ''}
                 onChange={(r) => onRole(item, r || null)}
                 ariaLabel={`What ${item.title} is for`}
@@ -92,5 +97,45 @@ export function AssignedRow({
         )}
       </div>
     </PropertyRow>
+  );
+}
+
+/**
+ * One assigned item as its own row (Cars: each care job, as the mock): its
+ * name and value, tap to open it, and Take it off.
+ */
+export function AssignedItemRow({
+  sectionId,
+  hue,
+  Icon,
+  item,
+  onOpen,
+  onRemove,
+}: {
+  sectionId: string;
+  hue?: SectionHue;
+  Icon: LucideIcon;
+  item: AssignableItem;
+  onOpen: (item: AssignableItem) => void;
+  onRemove: (item: AssignableItem) => void;
+}) {
+  return (
+    <PropertyRow id={`item-${item.id}`} leading={<LeadingTile sectionId={sectionId} hue={hue} Icon={Icon} size="sm" />} label={item.title} value={item.value ?? 'No date'} valueSet={item.value != null}>
+      <ItemActions onOpen={() => onOpen(item)} onRemove={() => onRemove(item)} />
+    </PropertyRow>
+  );
+}
+
+/** Open and Take it off, under an assigned item's row (each care job, the car's Service fact). */
+export function ItemActions({ onOpen, onRemove }: { onOpen: () => void; onRemove: () => void }) {
+  return (
+    <div className="flex min-h-9 items-center gap-3">
+      <button type="button" onClick={onOpen} className="text-sm font-medium hover:text-primary">
+        Open
+      </button>
+      <button type="button" onClick={onRemove} className="ml-auto text-sm text-muted-foreground hover:text-destructive">
+        Take it off
+      </button>
+    </div>
   );
 }

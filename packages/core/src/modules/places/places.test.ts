@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CostItem } from '../../types';
 import {
-  assignedRows,
   isTenantRole,
   leaseEndLabel,
-  linkedCostName,
-  linkedCosts,
-  linksForAsset,
   placeFacts,
   placeHero,
   placeLease,
@@ -19,10 +15,10 @@ import {
   shiftMonthISO,
   clampRentDay,
   sortPlaces,
-  type AssetLink,
   type Place,
   type PlaceRentMonth,
 } from './places';
+import { assignedRows, linkedCostName, linkedCosts, linksForAsset, type AssetLink } from '../../asset-links/asset-links';
 
 const place = (over: Partial<Place> = {}): Place => ({
   id: 'p1',

@@ -14,6 +14,7 @@ const repoRoot = path.resolve(__dirname, '../../../..');
 
 const GATED = [
   'expo-application',
+  'expo-audio',
   'expo-auth-session',
   'expo-constants',
   'expo-crypto',

@@ -10,11 +10,11 @@
 // The pure part of the module: the row types and the view helpers both apps'
 // screens and the Assistant's tools use. Hooks are in use-places.ts.
 import type { RowMenu } from '../../row-actions';
-import type { CostItem, Document } from '../../types';
+import type { Document } from '../../types';
 import { compareStrings } from '../../sort';
-import { monthlyAmount } from '../costs/costs';
 import { countryName } from '../insurance/insurance';
 import { POP_INK, VAPOR } from '../../pop-theme';
+import type { LinkedCost } from '../../asset-links/asset-links';
 
 export type PlaceRole = 'we_pay' | 'we_are_paid';
 
@@ -26,36 +26,6 @@ export interface Place {
   country: string | null;
   role: PlaceRole;
   sort_order: number;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
-  deleted: boolean;
-}
-
-/** What an asset (a place, later a car) can have assigned to it. */
-export type AssetEntityType = 'cost_item' | 'insurance_policy' | 'household_task';
-export const ASSET_ENTITY_TYPES: readonly AssetEntityType[] = ['cost_item', 'insurance_policy', 'household_task'];
-
-/** What a cost line is for the place. Null for any other line. */
-export type AssetLinkRole = 'rent' | 'mortgage' | 'building_fees';
-export const ASSET_LINK_ROLES: readonly AssetLinkRole[] = ['rent', 'mortgage', 'building_fees'];
-
-export const ASSET_LINK_ROLE_LABEL: Record<AssetLinkRole, string> = {
-  rent: 'Rent',
-  mortgage: 'Mortgage',
-  building_fees: 'Building fees',
-};
-
-export type AssetType = 'place';
-
-export interface AssetLink {
-  id: string;
-  group_id: string;
-  asset_type: AssetType;
-  asset_id: string;
-  entity_type: AssetEntityType;
-  entity_id: string;
-  link_role: AssetLinkRole | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -245,41 +215,6 @@ export function rentThisMonthLine(rows: readonly PlaceRentMonth[], placeId: stri
   return row.status === 'late' ? `${name} ${verb} late${when}` : `${name} ${verb}${when}`;
 }
 
-/** One place's links, live and one per item. */
-export function linksForAsset(links: readonly AssetLink[], assetType: AssetType, assetId: string): AssetLink[] {
-  const seen = new Set<string>();
-  const out: AssetLink[] = [];
-  for (const l of links) {
-    if (l.deleted || l.asset_type !== assetType || l.asset_id !== assetId) continue;
-    const key = `${l.entity_type}|${l.entity_id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(l);
-  }
-  return out;
-}
-
-export interface LinkedCost {
-  item: CostItem;
-  /** Past its end date: still listed, left out of the Hero and the facts. */
-  ended: boolean;
-  role: AssetLinkRole | null;
-  /** Minor units a month, in the household currency. */
-  monthly: number;
-}
-
-/** The place's cost lines that this person can see, with their role. */
-export function linkedCosts(links: readonly AssetLink[], costs: readonly CostItem[], today = '0000-00-00'): LinkedCost[] {
-  const byId = new Map(costs.filter((c) => !c.deleted).map((c) => [c.id, c]));
-  const out: LinkedCost[] = [];
-  for (const l of links) {
-    if (l.entity_type !== 'cost_item') continue;
-    const item = byId.get(l.entity_id);
-    if (item) out.push({ item, ended: item.archived || (!!item.end_date && item.end_date < today), role: l.link_role, monthly: Math.round(monthlyAmount(item)) });
-  }
-  return out;
-}
-
 export interface PlaceHero {
   /** Minor units a month, in the household currency, or null with no line linked. */
   amount: number | null;
@@ -364,40 +299,6 @@ export function placeFacts(input: {
     { id: 'lease', label: 'Lease', value: input.lease ? leaseEndLabel(input.lease.expiry, input.today) : null },
     { id: 'tenants', label: 'Tenants', value: input.tenantCount ? String(input.tenantCount) : null },
   ];
-}
-
-export type AssignedRowId = 'policies' | 'files' | 'contacts' | 'todos' | 'costs';
-
-export interface AssignedRow {
-  id: AssignedRowId;
-  label: string;
-  value: string;
-}
-
-/**
- * "Assigned to this place", in the mock's order: Policies, Files and
- * contracts, Contacts, To-dos, Cost lines. Rows for modules that are off are
- * left out by the caller (null counts).
- */
-export function assignedRows(input: {
-  policies: number | null;
-  files: number | null;
-  contacts: readonly string[] | null;
-  openTodos: number | null;
-  costNames: readonly string[] | null;
-}): AssignedRow[] {
-  const rows: AssignedRow[] = [];
-  if (input.policies != null) rows.push({ id: 'policies', label: 'Policies', value: input.policies ? String(input.policies) : 'None' });
-  if (input.files != null) rows.push({ id: 'files', label: 'Files and contracts', value: input.files ? String(input.files) : 'None' });
-  if (input.contacts != null) rows.push({ id: 'contacts', label: 'Contacts', value: input.contacts.length ? input.contacts.join('; ') : 'None' });
-  if (input.openTodos != null) rows.push({ id: 'todos', label: 'To-dos', value: input.openTodos ? `${input.openTodos} open` : 'None open' });
-  if (input.costNames != null) rows.push({ id: 'costs', label: 'Cost lines', value: input.costNames.length ? input.costNames.join(', ') : 'None' });
-  return rows;
-}
-
-/** A cost line's name on the place: its role when it has one ("Rent"), else its own name. */
-export function linkedCostName(c: LinkedCost): string {
-  return c.role ? ASSET_LINK_ROLE_LABEL[c.role] : c.item.name;
 }
 
 /** The Places list's Hero (Hearth H1): how many places. */

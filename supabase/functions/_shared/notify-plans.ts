@@ -148,13 +148,17 @@ export function commentSnippet(text: string | null | undefined, max = 80): strin
  */
 export function taskCommentPush(
   task: PushTask,
-  comment: { user_id: string; content: string },
+  comment: { id?: string; user_id: string; content: string },
   priorCommenters: readonly (string | null)[],
   enabled: ReadonlySet<string>,
   // HOUP-876: people this comment tags get the tag push instead, never both.
   skip: readonly string[] = [],
 ): PushPlan | null {
-  const url = taskOpenHref(task, enabled);
+  // A tap opens the to-do with its comments open at this comment, like the
+  // tag push (before, it opened the list with nothing open).
+  const url = comment.id
+    ? commentHref({ kind: "task", id: task.id, title: task.title, template_key: task.template_key }, comment.id, enabled)
+    : taskOpenHref(task, enabled);
   if (!url) return null;
   const to = new Set<string>(assigneesOf(task));
   for (const id of priorCommenters) if (id) to.add(id);

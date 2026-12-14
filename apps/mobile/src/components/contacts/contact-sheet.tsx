@@ -9,6 +9,7 @@ import { Linking, Pressable, View } from "react-native";
 import {
   Clock,
   Contact as ContactIcon,
+  Car,
   House,
   Mail,
   MapPin,
@@ -142,6 +143,8 @@ export function ContactSheet({
                 <ListItemLeading className="mt-0">
                   {item.glyph === "house" ? (
                     <LeadingTile sectionId="places" Icon={House} size="sm" />
+                  ) : item.glyph === "car" ? (
+                    <LeadingTile sectionId="cars" Icon={Car} size="sm" />
                   ) : item.glyph === "shield" ? (
                     <LeadingTile
                       sectionId="insurance"

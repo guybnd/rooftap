@@ -149,6 +149,12 @@ describe('new comment', () => {
     expect(taskCommentPush(t, { user_id: 'cat', content: 'hi' }, [], NO_TASKS)).toBeNull();
   });
 
+  it('opens the to-do with its comments at this comment', () => {
+    expect(taskCommentPush(t, { id: 'c9', user_id: 'ben', content: 'hi' }, [], ALL)?.payload.url).toBe('/tasks?focus=t1&comment=c9');
+    // A bill reminder still opens where it lives, with nothing to jump to.
+    expect(taskCommentPush({ ...t, template_key: 'cost-reminder:k1:due' }, { id: 'c9', user_id: 'ben', content: 'hi' }, [], NO_TASKS)?.payload.url).toBe('/costs');
+  });
+
   it('cuts a long comment to 80 characters', () => {
     const long = 'x'.repeat(120);
     expect(commentSnippet(long)).toHaveLength(80);

@@ -22,7 +22,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { COMMENT_SEND, commentFlyAt, springPhysics, type EntityComment, type SendRect } from '@homeup/core';
+import { COMMENT_SEND, commentFlyAt, playSound, springPhysics, type EntityComment, type SendRect } from '@homeup/core';
 import * as haptics from '../lib/haptics';
 
 const FLY = springPhysics(COMMENT_SEND.fly);
@@ -91,12 +91,16 @@ export function useCommentSend({
   }, [press]);
   const pressSend = React.useCallback(() => {
     haptics.tick();
+    playSound('comment.send');
     press.value = withSequence(withTiming(COMMENT_SEND.pressScale, { duration: 40 }), withSpring(1, PRESS));
   }, [press]);
 
   const sentLaidOut = React.useCallback(
     (height: number) => {
-      later(haptics.commit, COMMENT_SEND.landHapticMs);
+      later(() => {
+        haptics.commit();
+        playSound('comment.land');
+      }, COMMENT_SEND.landHapticMs);
       if (!pinBox) return;
       // The rows above jump up as the list grows or scrolls: start them
       // where they were and let them rise on the spring.
@@ -146,6 +150,7 @@ export function CommentMotionRow({
   // Someone else's reply: in from the left, then a small wiggle and a tap.
   React.useEffect(() => {
     if (kind !== 'arrived') return;
+    playSound('comment.arrive');
     if (state.reduce) {
       v.value = withTiming(1, { duration: 150 });
       return;

@@ -10,7 +10,6 @@ import {
   rentYearCells,
   sortPlaces,
   todayISO,
-  type AssetEntityType,
   type AssetLink,
   type CostItem,
   type Place,
@@ -19,6 +18,7 @@ import {
 import { compact, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
+import { ASSET_TARGETS, assetAssignParts, namedAssetItems, nonEmpty, visibleAssetItems, type AssetTarget } from "./asset-link-tools";
 
 // Places (HOUP-836): the Assistant's household tools (.docs/modules.md
 // section 14). Each name is in the module's manifest, which gates it on the
@@ -28,13 +28,8 @@ import { linkedContacts, type LinkedContact } from "./linked-contacts";
 // assigned item is named only when this person can see it (a "Just me" to-do
 // or policy stays hidden), and both ends must be in this household.
 
-const TARGETS = {
-  cost_line: { entityType: "cost_item", table: "cost_items", module: "costs", word: "Cost line" },
-  policy: { entityType: "insurance_policy", table: "insurance_policies", module: "insurance", word: "Policy" },
-  todo: { entityType: "household_task", table: "household_tasks", module: "household", word: "To-do" },
-} as const;
-type Target = keyof typeof TARGETS;
-const TARGET_BY_TYPE: Record<AssetEntityType, Target> = { cost_item: "cost_line", insurance_policy: "policy", household_task: "todo" };
+type Target = Exclude<AssetTarget, "care_job">;
+const PLACE = { type: "place", table: "places", word: "Place" } as const;
 
 const ROLE = z.enum(["rent", "mortgage", "building_fees"]);
 const COUNTRY = z.string().regex(/^[A-Za-z]{2}$/, "a two-letter country code").nullable().optional().describe("Two-letter country code (AU, IL).");
@@ -45,22 +40,6 @@ const PLACE_ROLE = z
 export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { userId } = ctx;
   const { tools, tool, db } = toolRegistrar(ctx);
-
-  /** The items of each kind this person can see, among the ids given. */
-  async function visible(links: readonly AssetLink[]) {
-    const out: Record<Target, Map<string, Record<string, unknown>>> = { cost_line: new Map(), policy: new Map(), todo: new Map() };
-    await Promise.all(
-      (Object.keys(TARGETS) as Target[]).map(async (to) => {
-        const t = TARGETS[to];
-        if (!ctx.enabled.has(t.module)) return;
-        const ids = [...new Set(links.filter((l) => l.entity_type === t.entityType).map((l) => l.entity_id))];
-        if (!ids.length) return;
-        const rows = await db.rows<Record<string, unknown> & { id: string }>(t.table, (q) => q.in("id", ids));
-        for (const r of rows) out[to].set(r.id, r);
-      }),
-    );
-    return out;
-  }
 
   tool(
     "get_places",
@@ -80,7 +59,7 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ctx.enabled.has("documents") ? linkedFiles(db, "place", ids) : new Map<string, LinkedFile[]>(),
         ctx.enabled.has("contacts") ? linkedContacts(db, "place", ids) : new Map<string, LinkedContact[]>(),
       ]);
-      const items = await visible(links);
+      const items = await visibleAssetItems(db, ctx.enabled, links);
       const today = todayISO();
       const costRows = [...items.cost_line.values()] as unknown as CostItem[];
       return ok({
@@ -88,13 +67,7 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
           const mine = links.filter((l) => l.asset_id === p.id);
           const costs = linkedCosts(mine, costRows, today);
           const hero = placeHero(p, costs);
-          const named = (to: Target) =>
-            mine
-              .filter((l) => TARGET_BY_TYPE[l.entity_type] === to)
-              .flatMap((l) => {
-                const r = items[to].get(l.entity_id);
-                return r ? [compact({ id: r.id as string, title: (r.title ?? r.name) as string, done: to === "todo" ? (r.done as boolean) || undefined : undefined })] : [];
-              });
+          const named = (to: Target) => namedAssetItems(mine, items, to);
           const months = rentYearCells(rent, p.id, today)
             .filter((c) => c.state !== "upcoming")
             .map((c) => {
@@ -181,18 +154,7 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     item_id: z.string().describe("The cost line's id (get_costs cost_lines), the policy's id (get_insurance_policies) or the to-do's id (get_tasks)."),
   };
   /** The place and the item, or why they can't be linked. */
-  const parts = async (place_id: string, kind: Target, item_id: string) => {
-    const t = TARGETS[kind];
-    if (!ctx.enabled.has(t.module)) return { problem: `${t.word}s are switched off in this household` } as const;
-    const [place, item] = await Promise.all([db.row<Place>("places", place_id), db.row<{ id: string; title?: string; name?: string }>(t.table, item_id)]);
-    if (!place) return { problem: "Place not found" } as const;
-    if (!item) return { problem: `${t.word} not found` } as const;
-    const links = await db.rows<AssetLink>(
-      "asset_links",
-      (q) => q.eq("asset_type", "place").eq("asset_id", place.id).eq("entity_type", t.entityType).eq("entity_id", item.id),
-    );
-    return { t, place, item, title: item.title ?? item.name ?? "", links } as const;
-  };
+  const parts = (place_id: string, kind: Target, item_id: string) => assetAssignParts(db, ctx.enabled, PLACE, place_id, kind, item_id);
 
   tool(
     "assign_to_place",
@@ -207,19 +169,19 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const linkRole = kind === "cost_line" ? (role ?? null) : null;
       if (p.links.length) {
         if (kind === "cost_line" && role !== undefined) await db.update("asset_links", p.links.map((l) => l.id), { link_role: linkRole });
-        return ok({ ok: true, place: p.place.name, assigned: p.title, already_assigned: true });
+        return ok({ ok: true, place: p.owner.name, assigned: p.title, already_assigned: true });
       }
       await db.insert("asset_links", {
         id: crypto.randomUUID(),
         asset_type: "place",
-        asset_id: p.place.id,
+        asset_id: p.owner.id,
         entity_type: p.t.entityType,
         entity_id: p.item.id,
         link_role: linkRole,
         created_by: userId,
         deleted: false,
       });
-      return ok({ ok: true, place: p.place.name, assigned: p.title });
+      return ok({ ok: true, place: p.owner.name, assigned: p.title });
     },
     null,
   );
@@ -235,7 +197,7 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       if ("problem" in p) return fail(p.problem!);
       if (!p.links.length) return fail("That isn't assigned to the place");
       await db.remove("asset_links", p.links.map((l) => l.id));
-      return ok({ ok: true, place: p.place.name, unassigned: p.title });
+      return ok({ ok: true, place: p.owner.name, unassigned: p.title });
     },
     null,
   );
@@ -291,8 +253,4 @@ function realDay(iso: string): boolean {
   const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
   const last = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
   return !!last && d >= 1 && d <= last;
-}
-
-function nonEmpty<T>(list: T[]): T[] | undefined {
-  return list.length ? list : undefined;
 }

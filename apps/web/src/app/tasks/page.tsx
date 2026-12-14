@@ -49,7 +49,7 @@ import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { DropIn } from '@/components/ui/drop-in';
-import { useRows, useWaitingStickers, wasJustAdded } from '@homeup/core';
+import { useCommentsSheetForPush, useRows, useWaitingStickers, wasJustAdded } from '@homeup/core';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
@@ -160,6 +160,17 @@ export default function TasksPage() {
     setFocusId(params.get('focus'));
     setFocusComment(params.get('comment'));
   }, []);
+
+  // HOUP-918: a comment push opens this to-do's comments at the comment as
+  // soon as the to-do is loaded, even if its row is not drawn (a Who filter,
+  // a shut group). The row opens it first when it is drawn, with its count.
+  const pushTask = focusComment && focusId ? tasks.find((t) => t.id === focusId) : undefined;
+  useCommentsSheetForPush(
+    pushTask
+      ? { kind: 'task', entityId: pushTask.id, title: pushTask.title, privacy: { private: pushTask.private, owner: pushTask.assigned_to } }
+      : null,
+    focusComment
+  );
 
   const moveInDate = group?.home_move_in_date ?? null;
 

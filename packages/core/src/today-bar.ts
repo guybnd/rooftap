@@ -104,6 +104,14 @@ export function todayBarPickHoldMs(from: number, to: number): number {
 /** The longest one card step takes: a pull back lands in 300 ms on phone and web. */
 const TODAY_BAR_STEP_MS = 320;
 
+/**
+ * The Next button's words under the card (Guy's pick E1, HOUP-917): the deck still wraps,
+ * so on the last card it says where Next goes, and the bar's mark slides back to the start.
+ */
+export function todayBarNextLabel(index: number, count: number): string {
+  return count > 1 && index === count - 1 ? 'Back to first' : 'Next card';
+}
+
 /** The id of the empty day's one full segment. */
 export const TODAY_BAR_ALL_CLEAR = 'all-clear';
 

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
   closeCommentsSheet,
-  getCommentsSheet,
+  closeCommentsSheetOnLeave,
   commentsSheetCaption,
   commentsSheetSource,
   useCommentsRead,
@@ -44,7 +44,8 @@ export function CommentsSheetHost() {
     lastPath.current = pathname;
     // Only a sheet that was already showing: a push link may have opened
     // a new one in this same render.
-    if (shown.current && getCommentsSheet() === shown.current) closeCommentsSheet();
+    // A push's sheet stays (core closeCommentsSheetOnLeave).
+    closeCommentsSheetOnLeave(shown.current, pathname);
   }, [pathname]);
   return (
     <BottomSheet

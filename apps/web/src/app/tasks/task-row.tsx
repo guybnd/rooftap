@@ -202,6 +202,8 @@ function SnoozePicker({ onPick, onClose }: { onPick: (dur: SnoozeDuration) => vo
 // FLUX-198: elements that own their own pointer interaction never start a hold
 // (mirrors groceries' NO_HOLD — buttons/inputs/links/the inline editors).
 const NO_HOLD = 'button, input, textarea, select, a, label, [data-no-swipe]';
+// HOUP-925: a click on these stays theirs and does not open the row's sheet.
+const ROW_OWN_CONTROLS = `${NO_HOLD}, [role="button"], [role="dialog"], [role="menu"]`;
 
 // FLUX-198: thin wrapper over the shared useLongPress that opens the full row's
 // overflow menu as a bottom sheet on hold — same pattern as grocery-item-card.tsx.
@@ -477,7 +479,6 @@ export function TaskRow({
     if (focused && focusComment) openCommentsSheetForPush({ ...commentsTarget(), highlightId: focusComment });
   }, [focused, focusComment]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editingDueDate, setEditingDueDate] = useState(false);
-  const [editingNotes, setEditingNotes] = useState(false);
   const [showSnooze, setShowSnooze] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const modules = useModules();
@@ -623,7 +624,7 @@ export function TaskRow({
         setShowChecklist(true);
       },
       onOpenComments: () => openComments(),
-      onAddDescription: task.notes ? undefined : () => setEditingNotes(true),
+      onAddDescription: task.notes ? undefined : () => onEdit(task),
       onEdit: () => onEdit(task),
       onDelete: () => onRequestDelete(task),
     })
@@ -653,11 +654,21 @@ export function TaskRow({
     });
   }
 
+  // HOUP-925 (Guy's pick A): a click on the row opens the to-do sheet. Its
+  // own controls (the tick, the date, the chips, the person) keep their click.
+  const openOnClick = (e: React.MouseEvent) => {
+    if (e.defaultPrevented || (e.target as HTMLElement).closest(ROW_OWN_CONTROLS)) return;
+    // A click inside a portal (the person menu) bubbles here through React, not through the row.
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    onEdit(task);
+  };
+
   const row = (
     <ListItem
       expanded={showChecklist}
       holdProgress={longPress.progress}
       {...withRowMenu(longPress.handlers, rowMenu)}
+      onClick={openOnClick}
       className={cn(
         'items-start gap-3 py-2.5 pr-3 pl-4 transition-colors select-none [-webkit-touch-callout:none]',
         // Inset (not outset) so the focus ring stays inside SwipeActions'
@@ -695,18 +706,12 @@ export function TaskRow({
       {/* Title + meta */}
       <ListItemContent>
         <ListItemTitle>
-          <EditableText
-            value={task.title}
-            onCommit={(v) => handleFieldChange('title', v)}
-            hasChanged={(next, prev) => next.trim() !== prev}
-            triggerClassName="min-w-0 font-medium text-foreground hover:text-primary transition-colors"
-            inputClassName="w-full bg-muted border border-input rounded px-2 py-0.5 text-sm text-foreground"
-            triggerTitle="Click to edit"
-          >
-            <span className={cn('scratch-off', isDoneVisual && 'is-done', exit.pendingDone && 'is-fresh')}>
+          {/* The title is the row's keyboard way in: Tab reaches it and Enter opens the sheet. */}
+          <button type="button" onClick={() => onEdit(task)} aria-label={`Open ${task.title}`} className="min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+            <span className={cn('scratch-off min-w-0', isDoneVisual && 'is-done', exit.pendingDone && 'is-fresh')}>
               <ListItemTitleText>{task.title}</ListItemTitleText>
             </span>
-          </EditableText>
+          </button>
           {!isDoneVisual && <KeywordMark text={task.title} />}
         </ListItemTitle>
 
@@ -771,23 +776,8 @@ export function TaskRow({
             place rather than navigating away (Hearth PC5). */}
         <PortalChipRow chips={portalChips} />
 
-        {/* Notes / description — inline editable; absent notes are added via the ⋯ menu */}
-        {(task.notes || editingNotes) && (
-          <EditableText
-            value={task.notes ?? ''}
-            editing={editingNotes}
-            onEditingChange={setEditingNotes}
-            onCommit={(v) => handleFieldChange('notes', v)}
-            multiline
-            rows={2}
-            placeholder="Add a description…"
-            triggerClassName="mt-1 block whitespace-pre-wrap text-xs text-muted-foreground hover:text-foreground transition-colors"
-            inputClassName="mt-1 w-full bg-muted border border-input rounded px-2 py-1 text-xs text-foreground placeholder-muted-foreground resize-none"
-            triggerTitle="Click to edit description"
-          >
-            {task.notes}
-          </EditableText>
-        )}
+        {/* Notes: the first two lines; a click opens the sheet, which edits them (HOUP-925). */}
+        {!!task.notes && <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs text-muted-foreground">{task.notes}</p>}
 
         {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
         {commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
@@ -1067,23 +1057,13 @@ export function HeroTaskRow({
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation(); // never navigate the enclosing tile
     if (consumeClick()) return; // long-press already opened the quick-edit menu
-    // FLUX-246: tap-to-dismiss removed — swipe-right is the only way to mark an
-    // open row done (Hold still opens the quick-edit sheet). Home never
-    // un-ticks on a tap either: a stray tap shouldn't undo a finish. A done
-    // row undoes on purpose, by swiping it back, from the hold menu's "Mark
-    // not done", or the Done toast's Undo; a tap on it acts as on an open row.
-    if (opensElsewhere) {
-      onEdit(item);
-      return;
-    }
-    // Hearth §6 tenant matrix: the checklist meter is not a portal chip — it
-    // opens with the row (retires the separate resting "Open" pill). FLUX-1565:
-    // expands the checklist inline instead of navigating away. A tap on an open
-    // row with no linked checklist stays a no-op.
-    if (checklist) {
-      setAutoFocusChecklistAdd(false);
-      setShowChecklist((v) => !v);
-    }
+    if ((e.target as HTMLElement).closest(ROW_OWN_CONTROLS)) return;
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    // HOUP-925 (Guy's pick A): a click opens the to-do sheet (or the item
+    // where it lives). It never ticks or un-ticks: a done row undoes on
+    // purpose, by swiping it back, from the sheet's "Mark not done", or the
+    // Done toast's Undo. A linked checklist opens in place from its meter.
+    onEdit(item);
   };
 
   const tileSection = heroItemSectionId(item);
@@ -1138,9 +1118,30 @@ export function HeroTaskRow({
               {showCompletion && (
                 <>
                   {source && <span>·</span>}
-                  <span className="font-mono tabular-nums">{item.completionLabel}</span>
-                  {item.completionRatio && item.completionRatio.total > 0 && (
-                    <ChecklistMeter done={item.completionRatio.done} total={item.completionRatio.total} />
+                  {/* With no checklist found yet the meter is plain words, so a tap on it opens the sheet as on the phone. */}
+                  {checklist ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAutoFocusChecklistAdd(false);
+                      setShowChecklist((v) => !v);
+                    }}
+                    aria-label="Open the checklist"
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <span className="font-mono tabular-nums">{item.completionLabel}</span>
+                    {item.completionRatio && item.completionRatio.total > 0 && (
+                      <ChecklistMeter done={item.completionRatio.done} total={item.completionRatio.total} />
+                    )}
+                  </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="font-mono tabular-nums">{item.completionLabel}</span>
+                      {item.completionRatio && item.completionRatio.total > 0 && (
+                        <ChecklistMeter done={item.completionRatio.done} total={item.completionRatio.total} />
+                      )}
+                    </span>
                   )}
                 </>
               )}

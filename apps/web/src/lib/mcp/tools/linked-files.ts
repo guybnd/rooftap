@@ -8,6 +8,8 @@ import type { ToolData } from "../tool-data";
 export interface LinkedFile {
   id: string;
   title: string;
+  /** The file's own expiry date (YYYY-MM-DD), only when it has one. */
+  expiry_date?: string;
 }
 
 /** Each item's linked files, newest link first. Items with none are left out. */
@@ -24,7 +26,7 @@ export async function linkedFiles(db: ToolData, entityType: DocumentEntityType, 
     const d = byId.get(l.document_id);
     if (!d) continue;
     const list = out.get(l.entity_id) ?? [];
-    list.push({ id: d.id, title: d.title || d.filename });
+    list.push(d.expiry_date ? { id: d.id, title: d.title || d.filename, expiry_date: d.expiry_date } : { id: d.id, title: d.title || d.filename });
     out.set(l.entity_id, list);
   }
   return out;
