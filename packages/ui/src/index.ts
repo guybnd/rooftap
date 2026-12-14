@@ -49,6 +49,7 @@ export * from './components/checklist-panel';
 export * from './components/checklist-item-list';
 export * from './components/entity-comments';
 export * from './components/comments-sheet';
+export * from './components/comment-line';
 export * from './components/new-comments-card';
 export * from './components/action-menu';
 export * from './components/row-menu-sheet';

@@ -6,6 +6,7 @@ import {
   commentDateLabel,
   writtenWhileWaiting,
   countEntityCommentsBulk,
+  summarizeEntityCommentsBulk,
   type EntityCommentsTarget,
 } from './comments';
 
@@ -145,6 +146,48 @@ describe('deleteEntityComment', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       deleteEntityComment(supabase as any, 'household_task_comments', 'c1')
     ).rejects.toThrow('delete failed');
+  });
+});
+
+describe('summarizeEntityCommentsBulk (HOUP-894)', () => {
+  // A chain that resolves by what was asked: id-only rows, the capped newest
+  // rows, or one item's newest with its exact count.
+  function fake(all: { household_task_id: string; user_id: string; content: string; created_at: string }[], cap: number) {
+    const newestFirst = [...all].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return {
+      from: () => {
+        let cols = '';
+        let one: string | null = null;
+        let limit = Infinity;
+        const chain: Record<string, unknown> = {
+          select: (c: string) => ((cols = c), chain),
+          in: () => chain,
+          eq: (_c: string, v: string) => ((one = v), chain),
+          order: () => chain,
+          limit: (n: number) => ((limit = n), chain),
+          then: (resolve: (v: unknown) => unknown) => {
+            if (one) {
+              const rows = newestFirst.filter((r) => r.household_task_id === one);
+              return Promise.resolve({ data: rows.slice(0, limit), count: rows.length }).then(resolve);
+            }
+            if (cols === 'household_task_id') return Promise.resolve({ data: all.map((r) => ({ household_task_id: r.household_task_id })) }).then(resolve);
+            return Promise.resolve({ data: newestFirst.slice(0, Math.min(limit, cap)) }).then(resolve);
+          },
+        };
+        return chain;
+      },
+    };
+  }
+
+  it('counts every comment and still names the newest of an item past the cap', async () => {
+    const rows = [
+      { household_task_id: 'busy', user_id: 'a', content: 'new 1', created_at: '2026-12-10T10:00:00Z' },
+      { household_task_id: 'busy', user_id: 'a', content: 'new 2', created_at: '2026-12-10T09:00:00Z' },
+      { household_task_id: 'quiet', user_id: 'b', content: 'old', created_at: '2026-11-01T09:00:00Z' },
+    ];
+    const out = await summarizeEntityCommentsBulk(fake(rows, 2) as never, 'household_task_comments', 'household_task_id', ['busy', 'quiet']);
+    expect(out.busy).toEqual({ count: 2, latest: { user_id: 'a', content: 'new 1', created_at: '2026-12-10T10:00:00Z' } });
+    expect(out.quiet).toMatchObject({ count: 1, latest: { user_id: 'b', content: 'old', created_at: '2026-11-01T09:00:00Z' } });
   });
 });
 

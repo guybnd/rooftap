@@ -70,6 +70,95 @@ export async function countEntityCommentsBulk(
   return counts;
 }
 
+/** HOUP-894: a row's comment line: how many comments, and the newest. */
+export interface LatestComment {
+  user_id: string;
+  content: string;
+  created_at: string;
+}
+export interface EntityCommentSummary {
+  count: number;
+  latest: LatestComment | null;
+}
+
+/** Count and newest comment per item, from rows sorted newest first. */
+export function summarizeCommentRows(rows: readonly (LatestComment & Record<string, unknown>)[], fkColumn: string): Record<string, EntityCommentSummary> {
+  const out: Record<string, EntityCommentSummary> = {};
+  for (const r of rows) {
+    const id = r[fkColumn] as string;
+    const s = out[id];
+    if (s) s.count += 1;
+    else out[id] = { count: 1, latest: { user_id: r.user_id, content: r.content, created_at: r.created_at } };
+  }
+  return out;
+}
+
+/** One item's count and newest comment, in one query. */
+export async function summarizeEntityComments(supabase: SupabaseClient, target: EntityCommentsTarget): Promise<EntityCommentSummary> {
+  const { data, count } = await supabase
+    .from(target.table)
+    .select('user_id, content, created_at', { count: 'exact' })
+    .eq(target.fkColumn, target.entityId)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  const latest = ((data ?? []) as LatestComment[])[0] ?? null;
+  return { count: count ?? (latest ? 1 : 0), latest };
+}
+
+/** How many newest comments the list query reads for the lines (the rest come one by one). */
+export const BULK_LATEST_ROWS = 200;
+/** At most this many items past that cap get their own query; the rest show their count only. */
+export const BULK_LATEST_FALLBACK = 20;
+
+/**
+ * Every listed item's count and newest comment (the list-level sibling). Counts
+ * come from a light id-only query; the newest comments from one capped query,
+ * and an item whose newest comment falls past that cap gets its own small query,
+ * so a busy household never loses a line.
+ */
+export async function summarizeEntityCommentsBulk(
+  supabase: SupabaseClient,
+  table: string,
+  fkColumn: string,
+  entityIds: string[]
+): Promise<Record<string, EntityCommentSummary>> {
+  if (entityIds.length === 0) return {};
+  const [ids, newest] = await Promise.all([
+    supabase.from(table).select(fkColumn).in(fkColumn, entityIds).order('created_at', { ascending: false }),
+    supabase
+      .from(table)
+      .select(`${fkColumn}, user_id, content, created_at`)
+      .in(fkColumn, entityIds)
+      .order('created_at', { ascending: false })
+      .limit(BULK_LATEST_ROWS),
+  ]);
+  if (ids.error) throw ids.error;
+  const latest = summarizeCommentRows((newest.data ?? []) as unknown as (LatestComment & Record<string, unknown>)[], fkColumn);
+  const out: Record<string, EntityCommentSummary> = {};
+  for (const r of (ids.data ?? []) as unknown as Record<string, unknown>[]) {
+    const id = r[fkColumn] as string;
+    const s = out[id];
+    if (s) s.count += 1;
+    else out[id] = { count: 1, latest: latest[id]?.latest ?? null };
+  }
+  // The id query is capped by the server too: an item it cut off still shows
+  // what the newest query saw.
+  for (const [id, s] of Object.entries(latest)) {
+    const o = out[id];
+    if (!o) out[id] = s;
+    else if (o.count < s.count) o.count = s.count;
+  }
+  const missing = Object.keys(out)
+    .filter((id) => !out[id].latest)
+    .slice(0, BULK_LATEST_FALLBACK);
+  await Promise.all(
+    missing.map(async (id) => {
+      out[id] = await summarizeEntityComments(supabase, { table, fkColumn, entityId: id });
+    })
+  );
+  return out;
+}
+
 export async function postEntityComment(
   supabase: SupabaseClient,
   target: EntityCommentsTarget,

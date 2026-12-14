@@ -5,6 +5,7 @@
 
 import type { DocumentSource, SetupItem, SetupStore } from '../../types';
 import { STATUS_ORDER, SETUP_STATUS_LABEL, summarize, type SetupSummary } from './setup';
+import { summarizeCommentRows, type LatestComment } from '../../comments';
 
 /** Items without a room group under this name. */
 export const SETUP_NO_ROOM = 'Other';
@@ -166,13 +167,7 @@ export interface SetupCommentRow {
 
 /** Comment count and newest comment per item, from rows sorted newest first. */
 export function setupCommentSummaries(rows: readonly SetupCommentRow[]): Record<string, SetupCommentSummary> {
-  const summaries: Record<string, SetupCommentSummary> = {};
-  for (const c of rows) {
-    const existing = summaries[c.setup_item_id];
-    if (existing) existing.count += 1;
-    else summaries[c.setup_item_id] = { count: 1, latest: { content: c.content, user_id: c.user_id, created_at: c.created_at } };
-  }
-  return summaries;
+  return summarizeCommentRows(rows as unknown as (LatestComment & Record<string, unknown>)[], 'setup_item_id');
 }
 
 /** A document linked to a setup item (the row's Doc chip). */

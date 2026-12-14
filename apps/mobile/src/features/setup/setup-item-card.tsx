@@ -22,6 +22,7 @@ import {
   ListItemMeta,
   ListItemTrailing,
   PortalChipRow,
+  CommentLine,
   SwipeActions,
   cn,
   haptics,
@@ -57,14 +58,17 @@ import {
   currencySymbol,
   scoutPrefillFromSetupItem,
   scoutPrefillHref,
-  setupCommentChipLabel,
   setupPriceDelta,
   setupPriceEdit,
   useModules,
   openCommentsSheet,
+  commentLineParts,
+  useCommentsUnread,
+  type LatestComment,
 } from '@homeup/core';
 import { openDocumentExternally } from '@/components/documents/document-preview';
 import { useOpenRoute } from '@/lib/tab-routes';
+import { useDataCache } from '@/lib/data-cache';
 import { STATUS_FILL } from './setup-status';
 
 
@@ -101,6 +105,8 @@ interface SetupItemCardProps {
   dragging?: boolean;
   /** HOUP-174: comment count for the Comments portal chip label (fetched by the screen). */
   commentCount?: number;
+  /** HOUP-894: the newest comment, for the row's comment line. */
+  latestComment?: LatestComment | null;
   /** HOUP-174: linked document for the Doc portal chip, if any (fetched by the screen). */
   docLink?: SetupDocLink;
   /** HOUP-174: refetch comment counts after a comment is added/removed in the expanded panel. */
@@ -126,6 +132,7 @@ export function SetupItemCard({
   reorderMode,
   dragging,
   commentCount = 0,
+  latestComment,
   docLink,
   onCommentsChanged,
   supabase,
@@ -146,6 +153,9 @@ export function SetupItemCard({
       privacy: { private: item.private, owner: item.assigned_to },
       onChanged: onCommentsChanged,
     });
+  const { currentUserId, memberProfiles } = useDataCache();
+  const commentsUnread = useCommentsUnread(supabase, item.group_id, 'setup', item.id, latestComment?.created_at);
+  const commentLine = commentLineParts({ count: commentCount, latest: latestComment ?? null }, currentUserId, memberProfiles, commentsUnread);
   // HOUP-198: hold-to-edit arming fill — wired through SwipeActions' onLongPress
   // (see swipe-actions.tsx header comment for why a bare ListItem.onLongPress
   // never reliably fires here, nested inside SwipeActions' Pan GestureDetector).
@@ -180,16 +190,6 @@ export function SetupItemCard({
   // PC7: an empty thread prints nothing (it would cost every row a line);
   // the hold menu's Comments row is how the first one gets added. Mirrors web.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount > 0) {
-    portalChips.push({
-      key: 'comments',
-      icon: <MessageSquare size={13} className="text-muted-foreground" />,
-      // PC: the chip names the noun it opens ("2 comments").
-      label: setupCommentChipLabel(commentCount),
-      tone: 'neutral',
-      onOpen: openComments,
-    });
-  }
   if (item.url) {
     portalChips.push({ key: 'link', icon: <ExternalLink size={13} className="text-primary" />, label: 'Link', tone: 'accent', onOpen: openLink });
   }
@@ -287,6 +287,8 @@ export function SetupItemCard({
             <PortalChipRow chips={portalChips} className="mt-1.5" />
           </View>
         )}
+        {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
+        {commentLine && !reorderMode && <CommentLine {...commentLine} onOpen={openComments} />}
       </ListItemContent>
 
       <ListItemTrailing className="gap-2">

@@ -1,5 +1,7 @@
 'use client';
 
+import { CommentLine } from '@/components/comment-line';
+import { useDataCache } from '@/lib/data-cache';
 import { useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -16,7 +18,7 @@ import {
   scoutPrefillHref,
   useModules,
 } from '@homeup/core';
-import { dialog, openCommentsSheet, setupCommentChipLabel, setupPriceDelta, setupPriceEdit } from '@homeup/core';
+import { commentLineParts, dialog, openCommentsSheet, useCommentsUnread, setupPriceDelta, setupPriceEdit } from '@homeup/core';
 import { useRouter } from 'next/navigation';
 import {
   ExternalLink,
@@ -229,6 +231,9 @@ export function SetupItemCard({
   );
 
   const commentCount = commentSummary?.count ?? 0;
+  const { currentUserId, memberProfiles } = useDataCache();
+  const commentsUnread = useCommentsUnread(createClient(), item.group_id, 'setup', item.id, commentSummary?.latest?.created_at);
+  const commentLine = commentLineParts(commentSummary ?? { count: 0, latest: null }, currentUserId, memberProfiles, commentsUnread);
 
   // Over/under-budget delta, only when both prices are known.
   const delta = setupPriceDelta(item);
@@ -294,16 +299,6 @@ export function SetupItemCard({
   // PC7: an empty thread prints nothing (it would cost every row a line);
   // the overflow menu's Comments row is how the first one gets added.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount > 0) {
-    portalChips.push({
-      key: 'comments',
-      icon: <MessageSquare className="h-3.5 w-3.5" />,
-      // PC: the chip names the noun it opens ("2 comments").
-      label: setupCommentChipLabel(commentCount),
-      tone: 'neutral',
-      onOpen: openComments,
-    });
-  }
   if (item.url) {
     portalChips.push({
       key: 'link',
@@ -461,6 +456,9 @@ export function SetupItemCard({
           </ListItemMeta>
 
           <PortalChipRow chips={portalChips} className="mt-0.5" />
+
+          {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
+          {commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
         </ListItemContent>
 
         <ListItemTrailing className="gap-2">

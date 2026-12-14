@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costMonth, costPriceOn, type LedgerRow } from './cost-month';
+import { costLineItemIds, costMonth, costPriceOn, type LedgerRow } from './cost-month';
 import type { CostItem } from '../../types';
 
 function cost(overrides: Partial<CostItem>): CostItem {
@@ -161,5 +161,16 @@ describe('costMonth', () => {
     const ins = m.categories.find((c) => c.category === 'insurance')!;
     expect(ins.lines[0]).toMatchObject({ kind: 'shop', name: 'Aussie Broadband', paidCents: 2_000 });
     expect(m.categories.find((c) => c.category === 'internet')!.lines[0]).toMatchObject({ kind: 'recurring', paidCents: 0 });
+  });
+});
+
+describe('costLineItemIds (HOUP-894)', () => {
+  it('lists each cost line once, income included, shops left out', () => {
+    const line = (kind: string, id?: string) => ({ kind, item: id ? { id } : undefined, lines: [] }) as never;
+    const month = {
+      categories: [{ lines: [line('cost', 'b'), line('shop', 's'), line('recurring', 'a'), line('usual')] }, { lines: [line('cost', 'a')] }],
+      income: { lines: [line('cost', 'pay')] },
+    } as never;
+    expect(costLineItemIds(month)).toEqual(['a', 'b', 'pay']);
   });
 });

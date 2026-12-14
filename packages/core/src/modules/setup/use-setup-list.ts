@@ -17,15 +17,14 @@ import { useStoreLoaded } from '../../data/use-store-loaded';
 import { deviceKeyValue } from '../../data/store-environment';
 import { listSetupStores } from '../../data/setup-stores';
 import { seedTemplateItems } from './setup-templates';
+import { summarizeEntityCommentsBulk } from '../../comments';
 import {
   liveSetupItems,
-  setupCommentSummaries,
   setupDocLinks,
   setupSeedNotice,
   setupStatusFiltersFor,
   setupStatusSegment,
   SETUP_SEED_FAILED_NOTICE,
-  type SetupCommentRow,
   type SetupCommentSummary,
   type SetupDocLink,
   type SetupDocLinkRow,
@@ -100,12 +99,11 @@ export function useSetupRowPortals(opts: {
         setCommentSummaries({});
         return;
       }
-      const { data } = await getClient()
-        .from('setup_item_comments')
-        .select('setup_item_id, content, user_id, created_at')
-        .in('setup_item_id', itemIds)
-        .order('created_at', { ascending: false });
-      setCommentSummaries(setupCommentSummaries((data ?? []) as SetupCommentRow[]));
+      try {
+        setCommentSummaries(await summarizeEntityCommentsBulk(getClient(), 'setup_item_comments', 'setup_item_id', itemIds));
+      } catch {
+        // A failed load keeps the last summaries.
+      }
     },
     [getClient],
   );

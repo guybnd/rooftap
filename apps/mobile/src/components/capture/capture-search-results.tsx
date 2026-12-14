@@ -276,6 +276,7 @@ export function useLiveRowRenderer(
             checklistsById={checklistsById}
             checklistItemsByChecklistId={checklistItemsByChecklistId}
             commentCount={taskCommentCounts.counts[task.id] ?? 0}
+            latestComment={taskCommentCounts.latest[task.id]}
             onCommentsChanged={taskCommentCounts.refresh}
           />
         );
@@ -325,6 +326,7 @@ export function useLiveRowRenderer(
             onDelete={() => deleteSetup(item)}
             onEdit={onEditSetup}
             commentCount={setupCommentCounts.counts[item.id] ?? 0}
+            latestComment={setupCommentCounts.latest[item.id]}
             onCommentsChanged={setupCommentCounts.refresh}
             supabase={supabase}
           />

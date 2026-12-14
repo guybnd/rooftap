@@ -20,6 +20,7 @@
 // `PortalChipRow`, each expanding inline via `ListItemBody` (mirrors web's
 // showComments/showChecklist toggle state) — Hearth PC1-6 (neutral tone,
 // opens in place) and H3 (local meter).
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import * as React from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -44,6 +45,7 @@ import {
   ListItemTitle,
   ListItemTrailing,
   PortalChipRow,
+  CommentLine,
   SnoozeUndercard,
   SwipeActions,
   TaskChecklistPanel,
@@ -90,6 +92,9 @@ import {
   wasDueLabel,
   openCommentsSheet,
   openCommentsSheetForPush,
+  commentLineParts,
+  useCommentsUnread,
+  type LatestComment,
 } from '@homeup/core';
 import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -220,6 +225,8 @@ interface TaskRowProps {
    * head-count query on mount.
    */
   commentCount: number;
+  /** HOUP-894: the newest comment, from the same batched query, for the row's comment line. */
+  latestComment?: LatestComment;
   /** Re-fetch the list's batched counts (e.g. after this row's expanded Comments panel adds/removes a comment). */
   onCommentsChanged: () => void;
 }
@@ -244,6 +251,7 @@ function TaskRowView({
   checklistsById,
   checklistItemsByChecklistId,
   commentCount,
+  latestComment,
   onCommentsChanged,
 }: TaskRowProps) {
   const router = useRouter();
@@ -259,6 +267,8 @@ function TaskRowView({
     onChanged: onCommentsChanged,
   });
   const openComments = () => openCommentsSheet(commentsTarget());
+  const commentsUnread = useCommentsUnread(getCurrentSupabaseClient(), task.group_id, 'task', task.id, latestComment?.created_at);
+  const commentLine = commentLineParts({ count: commentCount, latest: latestComment ?? null }, currentUserId, memberProfiles, commentsUnread);
   // HOUP-876: a push for a tag opens the sheet on that comment, which glows.
   React.useEffect(() => {
     if (focused && focusComment) openCommentsSheetForPush({ ...commentsTarget(), highlightId: focusComment });
@@ -332,20 +342,6 @@ function TaskRowView({
   // line); the hold menu's Comments row is how the first one gets added
   // (HOUP-283's "a first comment must be reachable"). Mirrors web.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount > 0) {
-    portalChips.push({
-      key: 'comments',
-      icon: <MessageSquare size={11} className="text-muted-foreground" />,
-      label: (
-        <Text className="text-caption font-medium text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-          {commentCount > 0 ? `${commentCount} comment${commentCount === 1 ? '' : 's'}` : 'Comments'}
-        </Text>
-      ),
-      accessibilityLabel: 'Comments',
-      tone: 'neutral',
-      onOpen: () => openComments(),
-    });
-  }
   if (checklist) {
     const { done: checklistDone, total: checklistTotal } = completion(checklistItems);
     portalChips.push({
@@ -503,6 +499,9 @@ function TaskRowView({
             </Text>
           </EditableText>
         )}
+
+        {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
+        {commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
       </ListItemContent>
 
       <ListItemTrailing>

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   closeCommentsSheet,
+  commentLineParts,
   openCommentsSheetForPush,
   commentsSheetCaption,
   commentsSheetSource,
@@ -59,5 +60,23 @@ describe('comments sheet (HOUP-892, peek A)', () => {
     closeCommentsSheet();
     openCommentsSheetForPush(t);
     expect(getCommentsSheet()).toBeNull();
+  });
+
+  it('builds the row line from the newest comment (badge B)', () => {
+    const profiles = { noa: { name: 'Noa', email: 'noa@x.io' }, mia: { name: null, email: 'mia@x.io' } };
+    expect(commentLineParts({ count: 0, latest: null }, 'me', profiles)).toBeNull();
+    expect(commentLineParts({ count: 2, latest: { user_id: 'noa', content: 'Monday works' } }, 'me', profiles)).toEqual({ name: 'Noa', text: 'Monday works', more: 1, unread: false });
+    expect(commentLineParts({ count: 1, latest: { user_id: 'me', content: 'Hi' } }, 'me', profiles)?.name).toBe('You');
+    expect(commentLineParts({ count: 1, latest: { user_id: 'mia', content: 'Hi' } }, 'me', profiles)?.name).toBe('mia');
+  });
+
+  it('names the newest unread comment by others, so my own reply never shows pink', () => {
+    const line = commentLineParts(
+      { count: 3, latest: { user_id: 'me', content: 'On it' } },
+      'me',
+      { noa: { name: 'Noa', email: 'noa@x.io' } },
+      { lastUserId: 'noa', lastContent: 'Can you call them?' }
+    );
+    expect(line).toEqual({ name: 'Noa', text: 'Can you call them?', more: 2, unread: true });
   });
 });

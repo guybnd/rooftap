@@ -1,11 +1,13 @@
 'use client';
 
+import { CommentLine } from '@/components/comment-line';
+import { useDataCache } from '@/lib/data-cache';
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import type { CostItem, CostCadence, CostCategory, GroupMember } from '@homeup/core';
-import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, type StepBackResult, currencySymbol } from '@homeup/core';
+import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, commentLineParts, useCommentsUnread, type StepBackResult, currencySymbol } from '@homeup/core';
 import { monthLabel, timeAgo, useCostActual, useCostBankLink, useCostCategoryChoices } from '@homeup/core';
 import { CATEGORY_ICON, CategoryGlyph } from './category-glyph';
 import { EditableText } from '@/components/ui/editable-text';
@@ -144,6 +146,9 @@ export function CostCard({
   // HOUP-892 (peek A): comments open in the one sheet over the list.
   const openComments = () =>
     openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: commentCount.refresh });
+  const { currentUserId } = useDataCache();
+  const commentsUnread = useCommentsUnread(createClient(), item.group_id, 'cost', item.id, commentCount.latest?.created_at);
+  const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
   const modules = useModules();
   // Modules: the "Open reminder" link needs household and costs; the reminder
   // itself is still created and synced (module-features.ts).
@@ -345,15 +350,6 @@ export function CostCard({
       onOpen: () => setExpanded((cur) => (cur === 'docs' ? null : 'docs')),
     });
   }
-  if (commentCount.count > 0) {
-    portalChips.push({
-      key: 'comments',
-      icon: <MessageSquare className="h-3 w-3" />,
-      label: commentCount.count > 0 ? `${commentCount.count} comment${commentCount.count === 1 ? '' : 's'}` : 'Comments',
-      tone: 'neutral',
-      onOpen: openComments,
-    });
-  }
   if (reminderLinked && reminderTaskId) {
     portalChips.push({
       key: 'reminder',
@@ -466,6 +462,9 @@ export function CostCard({
           )}
 
           {portalChips.length > 0 && <PortalChipRow chips={portalChips} overflowTitle="More" className="mt-1" />}
+
+          {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
+          {commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
         </ListItemContent>
 
         {/* Trailing: max two elements (H2) — amount+cadence reads as the one

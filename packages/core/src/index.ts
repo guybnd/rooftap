@@ -263,6 +263,7 @@ export * from './modules/checklists/use-linked-checklist';
 export * from './data/use-entity-comments';
 export * from './data/use-comments-sheet';
 export * from './data/use-comment-reads';
+export * from './data/use-row-comments';
 export * from './data/use-mention-draft';
 export * from './data/use-waiting-on';
 export * from './modules/calendar/use-event-save';

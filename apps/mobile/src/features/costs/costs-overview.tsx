@@ -13,13 +13,17 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List } from 'lucide-react-native';
-import { AddButton, ArriveView, BottomSheet, CardBox, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
+import { AddButton, ArriveView, BottomSheet, CardBox, CommentLine, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
 
 // Pop: the month bar is the thick one (the mock's Costs bar).
 const POP_COST_BAR = { height: 20 } as const;
 // Pop: a cost line wears its own picture, so it steps in less far.
 const POP_LINE = { paddingLeft: 30 } as const;
 import {
+  RowCommentsContext,
+  costLineItemIds,
+  useEntityCommentCounts,
+  useRowCommentLine,
   CADENCE_LABEL,
   bankDayLabel,
   costCategoryLabel,
@@ -79,6 +83,8 @@ import { ToSortCard } from './to-sort-card';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { useHelperEntry } from '@/components/helper-button';
 import { FocusTarget } from '@/components/focus-flash';
+import { useDataCache } from '@/lib/data-cache';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const LABEL = 'text-micro-label uppercase text-muted-foreground';
@@ -151,6 +157,9 @@ export function CostsOverview(props: CostsOverviewProps) {
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
+  // HOUP-894: every cost line's newest comment, in one load for the month.
+  const lineItemIds = React.useMemo(() => costLineItemIds(month), [month]);
+  const lineComments = useEntityCommentCounts(getCurrentSupabaseClient(), 'cost_item_comments', 'cost_item_id', lineItemIds);
   const kpis = React.useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
   const trends = React.useMemo(() => categoryTrends(months, month), [months, month]);
   // Pop (audit pick charts B): the two categories the chart names; the budget bar uses the same three colours.
@@ -244,6 +253,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   };
 
   return (
+    <RowCommentsContext.Provider value={lineComments}>
     <FocusLineContext.Provider value={props.focusId ?? null}>
     <View className="gap-4">
       <ArriveView className="flex-row items-center gap-1">
@@ -439,6 +449,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       </BottomSheet>
     </View>
     </FocusLineContext.Provider>
+    </RowCommentsContext.Provider>
   );
 }
 
@@ -821,6 +832,7 @@ function LineRow({
       </View>
       {l.kind === 'shop' ? <ChevronRight size={14} className="text-muted-foreground" /> : null}
       </View>
+      <LineComment l={l} />
     </Pressable>
   );
   if (!pressable) return row;
@@ -843,6 +855,18 @@ function LineRow({
     </SwipeActions>
     </FocusTarget>
   );
+}
+
+/** HOUP-894 (badge B): the line's newest comment under it; a tap opens its comments. */
+function LineComment({ l }: { l: CostMonthLine }) {
+  const { currentUserId, memberProfiles } = useDataCache();
+  const item = l.item && l.kind !== 'shop' ? { id: l.item.id, groupId: l.item.group_id, title: l.name } : null;
+  const line = useRowCommentLine(getCurrentSupabaseClient(), 'cost', item, currentUserId, memberProfiles);
+  return line ? (
+    <View className="pb-2">
+      <CommentLine {...line} />
+    </View>
+  ) : null;
 }
 
 /** A shop's payments in the month, newest first; a tap opens the payment's sheet. */

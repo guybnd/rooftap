@@ -90,6 +90,9 @@ export const COMMENT_LOOK = {
   /** A new comment's fill: the pink at 18% over the card. */
   newFillPct: 18,
   newFill: 'rgba(255, 122, 184, 0.18)',
+  /** The row's comment line while unread (badge B): the pink at 22% over the card. */
+  lineFillPct: 22,
+  lineFill: 'rgba(255, 122, 184, 0.22)',
   send: '#FFE566',
   sendInk: '#161616',
   cardRadius: 14,
@@ -106,4 +109,30 @@ export function isNewComment(
   if (newSince === undefined || comment.user_id === me) return false;
   if (newSince === null) return true;
   return Date.parse(comment.created_at) > Date.parse(newSince);
+}
+
+type Profiles = Record<string, { name: string | null; email: string } | undefined>;
+
+/** Who wrote a comment, as a comment line or card names them: "You" for me. */
+export function commentAuthor(userId: string, me: string | null | undefined, profiles: Profiles): string {
+  if (userId === me) return 'You';
+  const p = profiles[userId];
+  return p?.name || p?.email?.split('@')[0] || 'Someone';
+}
+
+/**
+ * The row's comment line (badge B): the newest comment, and how many more
+ * there are. With unread comments by others, it names the newest of those
+ * (so my own reply never shows pink) and is unread.
+ */
+export function commentLineParts(
+  summary: { count: number; latest: { user_id: string; content: string } | null },
+  me: string | null | undefined,
+  profiles: Profiles,
+  unread?: { lastUserId: string; lastContent: string } | null
+): { name: string; text: string; more: number; unread: boolean } | null {
+  if (summary.count <= 0 || !summary.latest) return null;
+  const more = summary.count - 1;
+  if (unread) return { name: commentAuthor(unread.lastUserId, me, profiles), text: unread.lastContent, more, unread: true };
+  return { name: commentAuthor(summary.latest.user_id, me, profiles), text: summary.latest.content, more, unread: false };
 }

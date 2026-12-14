@@ -1,4 +1,5 @@
 'use client';
+import { CommentLine } from '@/components/comment-line';
 import { DoneStamp } from '@/components/done-stamp';
 import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
@@ -15,7 +16,7 @@ import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
+import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, commentLineParts, useCommentsUnread, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { LeadingTile, leadingTileShape } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -32,7 +33,7 @@ import {
   ListItemBody,
 } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
-import { Repeat, CalendarClock, Sparkles, MessageSquare, Check, ListTodo, AlarmClock, RotateCcw, User, CornerUpRight, Clock } from 'lucide-react';
+import { Repeat, CalendarClock, Sparkles, Check, ListTodo, AlarmClock, RotateCcw, User, CornerUpRight, Clock } from 'lucide-react';
 import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu } from '@homeup/core';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';
@@ -474,6 +475,8 @@ export function TaskRow({
     onChanged: commentCount.refresh,
   });
   const openComments = () => openCommentsSheet(commentsTarget());
+  const commentsUnread = useCommentsUnread(supabase, task.group_id, 'task', task.id, commentCount.latest?.created_at);
+  const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
   // HOUP-876: a push for a tag opens the sheet on that comment, which glows.
   useEffect(() => {
     if (focused && focusComment) openCommentsSheetForPush({ ...commentsTarget(), highlightId: focusComment });
@@ -636,18 +639,6 @@ export function TaskRow({
   // PC7: an empty thread prints nothing (it would cost every row a line);
   // the hold menu's Comments row is how the first one gets added.
   const portalChips: PortalChipDef[] = [];
-  if (commentCount.count > 0) {
-    portalChips.push({
-      key: 'comments',
-      icon: <MessageSquare className="h-3 w-3" />,
-      label:
-        commentCount.count > 0
-          ? `${commentCount.count} comment${commentCount.count === 1 ? '' : 's'}`
-          : 'Comments',
-      tone: 'neutral',
-      onOpen: () => openComments(),
-    });
-  }
   if (checklist) {
     const { done: checklistDone, total: checklistTotal } = completion(checklistItems);
     portalChips.push({
@@ -802,6 +793,9 @@ export function TaskRow({
             {task.notes}
           </EditableText>
         )}
+
+        {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
+        {commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
       </ListItemContent>
 
       {/* Trailing — assignee avatar only (Hearth §6 tenant matrix: Task/reminder

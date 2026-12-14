@@ -349,6 +349,7 @@ export default function SetupSectionScreen() {
                 canMoveUp={row.localIndex > 0}
                 canMoveDown={row.localIndex < row.roomLength - 1}
                 commentCount={commentSummaries[row.item.id]?.count ?? 0}
+                latestComment={commentSummaries[row.item.id]?.latest}
                 docLink={docsOn ? docLinksByItem[row.item.id] : undefined}
                 onCommentsChanged={refreshComments}
                 supabase={supabase}
@@ -532,6 +533,7 @@ export default function SetupSectionScreen() {
                               setSheetOpen(true);
                             }}
                             commentCount={commentSummaries[item.id]?.count ?? 0}
+                            latestComment={commentSummaries[item.id]?.latest}
                             docLink={docsOn ? docLinksByItem[item.id] : undefined}
                             supabase={supabase}
                           />

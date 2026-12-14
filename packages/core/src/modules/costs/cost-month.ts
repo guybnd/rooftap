@@ -405,3 +405,12 @@ function dayKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+
+/** HOUP-894: the cost lines behind a month's rows (not shops), once each, for their comment lines. */
+export function costLineItemIds(month: Pick<CostMonth, 'categories' | 'income'>): string[] {
+  const ids = new Set<string>();
+  for (const c of [...month.categories, ...(month.income ? [month.income] : [])]) {
+    for (const l of c.lines) if (l.item && l.kind !== 'shop') ids.add(l.item.id);
+  }
+  return [...ids].sort();
+}

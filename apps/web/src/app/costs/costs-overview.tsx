@@ -17,8 +17,15 @@ import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from 're
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { useHelperEntry } from '@/components/helper-button';
+import { CommentLine } from '@/components/comment-line';
+import { useDataCache } from '@/lib/data-cache';
+import { createClient } from '@/lib/supabase/client';
 import { ChevronDown, ChevronRight, FileText, Landmark, LayoutDashboard, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import {
+  RowCommentsContext,
+  costLineItemIds,
+  useEntityCommentCounts,
+  useRowCommentLine,
   CADENCE_LABEL,
   CATEGORY_COLOR,
   bankDayLabel,
@@ -173,6 +180,9 @@ export function CostsOverview(props: CostsOverviewProps) {
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
+  // HOUP-894: every cost line's newest comment, in one load for the month.
+  const lineItemIds = useMemo(() => costLineItemIds(month), [month]);
+  const lineComments = useEntityCommentCounts(createClient(), 'cost_item_comments', 'cost_item_id', lineItemIds);
   const kpis = useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
   const trends = useMemo(() => categoryTrends(months, month), [months, month]);
   // Pop (audit pick charts B): the two categories the chart names; the budget bar uses the same three colours.
@@ -371,6 +381,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   );
 
   return (
+    <RowCommentsContext.Provider value={lineComments}>
     <div className="space-y-5">
       <div className="flex items-center gap-1">
         {scope ? (
@@ -486,6 +497,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         </div>
       </BottomSheet>
     </div>
+    </RowCommentsContext.Provider>
   );
 }
 
@@ -797,6 +809,7 @@ function CategoryRow({
                 onAway={away?.run}
               >
                 <LineBody l={l} divided={i > 0} monthName={name} />
+                <LineComment l={l} />
               </CostRowShell>
             );
           })}
@@ -810,6 +823,18 @@ function CategoryRow({
       ) : null}
     </div>
   );
+}
+
+/** HOUP-894 (badge B): the line's newest comment under it; a click opens its comments. */
+function LineComment({ l }: { l: CostMonthLine }) {
+  const { currentUserId, memberProfiles } = useDataCache();
+  const item = l.item && l.kind !== 'shop' ? { id: l.item.id, groupId: l.item.group_id, title: l.name } : null;
+  const line = useRowCommentLine(createClient(), 'cost', item, currentUserId, memberProfiles);
+  return line ? (
+    <div className="pb-2">
+      <CommentLine {...line} />
+    </div>
+  ) : null;
 }
 
 function LineBody({ l, divided, monthName: name }: { l: CostMonthLine; divided: boolean; monthName: string }) {

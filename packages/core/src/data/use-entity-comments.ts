@@ -12,10 +12,10 @@ import {
   listEntityComments,
   postEntityComment,
   deleteEntityComment,
-  countEntityComments,
-  countEntityCommentsBulk,
+  summarizeEntityComments,
+  summarizeEntityCommentsBulk,
 } from '../comments';
-import type { EntityComment, EntityCommentsTarget } from '../comments';
+import type { EntityComment, EntityCommentSummary, EntityCommentsTarget, LatestComment } from '../comments';
 import { envRandomUUID } from './store-environment';
 
 export interface UseEntityCommentsResult {
@@ -104,6 +104,8 @@ export function useEntityComments(
 
 export interface UseEntityCommentCountResult {
   count: number;
+  /** HOUP-894: the newest comment, for the row's comment line. */
+  latest: LatestComment | null;
   loading: boolean;
   /** Re-fetch (e.g. after the full comment list changes underneath). */
   refresh: () => void;
@@ -119,16 +121,16 @@ export function useEntityCommentCount(
   supabase: SupabaseClient,
   target: EntityCommentsTarget
 ): UseEntityCommentCountResult {
-  const [count, setCount] = useState(0);
+  const [summary, setSummary] = useState<EntityCommentSummary>({ count: 0, latest: null });
   const [loading, setLoading] = useState(true);
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    countEntityComments(supabase, target).then((n) => {
+    summarizeEntityComments(supabase, target).then((s) => {
       if (cancelled) return;
-      setCount(n);
+      setSummary(s);
       setLoading(false);
     });
     return () => {
@@ -137,12 +139,14 @@ export function useEntityCommentCount(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, target.table, target.fkColumn, target.entityId, refreshToken]);
 
-  return { count, loading, refresh: () => setRefreshToken((t) => t + 1) };
+  return { count: summary.count, latest: summary.latest, loading, refresh: () => setRefreshToken((t) => t + 1) };
 }
 
 export interface UseEntityCommentCountsResult {
   /** entityId -> comment count (absent id means 0, not "not loaded yet"). */
   counts: Record<string, number>;
+  /** HOUP-894: entityId -> its newest comment, for the row's comment line. */
+  latest: Record<string, LatestComment>;
   loading: boolean;
   /** Re-fetch (e.g. after a row's expanded panel adds/removes a comment). */
   refresh: () => void;
@@ -162,7 +166,7 @@ export function useEntityCommentCounts(
   fkColumn: string,
   entityIds: string[]
 ): UseEntityCommentCountsResult {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [summaries, setSummaries] = useState<Record<string, EntityCommentSummary>>({});
   const [loading, setLoading] = useState(true);
   const [refreshToken, setRefreshToken] = useState(0);
   const idsKey = entityIds.join(',');
@@ -170,16 +174,27 @@ export function useEntityCommentCounts(
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    countEntityCommentsBulk(supabase, table, fkColumn, entityIds).then((c) => {
-      if (cancelled) return;
-      setCounts(c);
-      setLoading(false);
-    });
+    summarizeEntityCommentsBulk(supabase, table, fkColumn, entityIds)
+      .then((c) => {
+        if (cancelled) return;
+        setSummaries(c);
+        setLoading(false);
+      })
+      // A failed load keeps the last summaries.
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, table, fkColumn, idsKey, refreshToken]);
 
-  return { counts, loading, refresh: () => setRefreshToken((t) => t + 1) };
+  const counts: Record<string, number> = {};
+  const latest: Record<string, LatestComment> = {};
+  for (const [id, sum] of Object.entries(summaries)) {
+    counts[id] = sum.count;
+    if (sum.latest) latest[id] = sum.latest;
+  }
+  return { counts, latest, loading, refresh: () => setRefreshToken((t) => t + 1) };
 }

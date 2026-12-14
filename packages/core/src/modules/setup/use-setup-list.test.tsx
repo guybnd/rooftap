@@ -35,7 +35,7 @@ function fakeClient(byTable: Record<string, unknown[]>, calls: string[] = []): (
       calls.push(table);
       const result = Promise.resolve({ data: byTable[table] ?? [] });
       const chain: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'in', 'order']) chain[m] = () => chain;
+      for (const m of ['select', 'eq', 'in', 'order', 'limit']) chain[m] = () => chain;
       chain.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => result.then(resolve, reject);
       return chain;
     },
@@ -158,7 +158,8 @@ describe('useSetupRowPortals', () => {
     rerender({ loaded: true, items });
     await waitFor(() => expect(result.current.commentSummaries.a?.count).toBe(1));
     rerender({ loaded: true, items: [...items, { id: 'c' } as SetupItem] });
-    expect(calls).toEqual(['setup_item_comments']);
+    // One fetch: an id-only count query and one newest-comments query.
+    expect(calls).toEqual(['setup_item_comments', 'setup_item_comments']);
     expect(result.current.docLinks).toEqual({});
   });
 

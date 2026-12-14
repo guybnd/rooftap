@@ -61,6 +61,7 @@ import {
   ListItemMeta,
   ListItemTrailing,
   PortalChipRow,
+  CommentLine,
   SearchablePicker,
   SegmentedControl,
   SwipeActions,
@@ -80,6 +81,8 @@ import {
   type StepBackResult,
   useEntityCommentCount,
   openCommentsSheet,
+  commentLineParts,
+  useCommentsUnread,
   useModules,
   useCostBankLink,
   costRowDateLabel,
@@ -331,6 +334,8 @@ export function CostRow({
   // HOUP-892 (peek A): comments open in the one sheet over the list.
   const openComments = () =>
     openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: commentCount.refresh });
+  const commentsUnread = useCommentsUnread(getCurrentSupabaseClient(), item.group_id, 'cost', item.id, commentCount.latest?.created_at);
+  const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
 
   // Mirrors apps/web/src/app/costs/cost-card.tsx's dateLabel: a one-off shows
   // its own start_date; a recurring cost shows this month's cadence-derived
@@ -356,15 +361,6 @@ export function CostRow({
       label: docCount != null && docCount > 0 ? `${docCount} file${docCount === 1 ? '' : 's'}` : 'Files',
       tone: 'neutral',
       onOpen: () => setExpanded((cur) => (cur === 'docs' ? null : 'docs')),
-    });
-  }
-  if (commentCount.count > 0) {
-    portalChips.push({
-      key: 'comments',
-      icon: <MessageSquare size={12} className="text-muted-foreground" />,
-      label: commentCount.count > 0 ? `${commentCount.count} comment${commentCount.count === 1 ? '' : 's'}` : 'Comments',
-      tone: 'neutral',
-      onOpen: openComments,
     });
   }
 
@@ -455,6 +451,8 @@ export function CostRow({
         {!selectMode && portalChips.length > 0 && (
           <PortalChipRow chips={portalChips} className="mt-1.5" overflowTitle="More" />
         )}
+        {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
+        {!selectMode && commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
       </ListItemContent>
 
       {/* Trailing: amount + cadence read as one value, the payer avatar as the

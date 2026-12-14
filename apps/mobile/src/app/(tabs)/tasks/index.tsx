@@ -821,6 +821,7 @@ export default function TasksSectionScreen() {
             checklistsById={checklistsMap}
             checklistItemsByChecklistId={checklistItemsMap}
             commentCount={taskCommentCounts.counts[task.id] ?? 0}
+            latestComment={taskCommentCounts.latest[task.id]}
             onCommentsChanged={taskCommentCounts.refresh}
           />
         </TaskRowFrame>
