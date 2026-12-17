@@ -16,6 +16,8 @@ import '@/lib/legend/environment';
 // Where documents-store files live (R2 or Supabase), .docs/r2-storage.md.
 import '@/lib/document-storage-env';
 import '@/lib/haptics-pref';
+// HOUP-915: before any animated view mounts, in the app only (not in widget or notification tasks).
+import '@/lib/reanimated-settled';
 import '@/lib/device/sound-player';
 import {
   BricolageGrotesque_600SemiBold,
