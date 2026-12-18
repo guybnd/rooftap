@@ -14,7 +14,7 @@ import {
   type MealPlanEntry,
 } from "@homeup/core";
 import { loadMealWeek, personTimeZone, todayIn } from "@/lib/meal-plan-server";
-import { fail, notAllMembers, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { fail, notAllMembers, ok, PERSON, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { loadRecipeMatch } from "./recipes-tools";
 
 // Meal plan (Recipes > This week): "what's for dinner" and "put the curry on
@@ -92,7 +92,7 @@ export function mealsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "set_meal",
     {
       description:
-        "Plan one night's dinner. A night holds several dishes (a main plus sides and a dessert) or one label. recipe_id (from get_recipes) sets the main dish and keeps the sides; with add true it adds the recipe as another dish instead (role side by default, or main when the night has none). role (main, side, dessert) sets that recipe's role on the night. remove_recipe_id takes one dish off. label (Out, Leftovers, or a few words) replaces the whole night. cook_user_id says who cooks the night (a member's user id; null clears it). clear true empties the night. Fields left out keep their value.",
+        "Plan one night's dinner. A night holds several dishes (a main plus sides and a dessert) or one label. recipe_id (from get_recipes) sets the main dish and keeps the sides; with add true it adds the recipe as another dish instead (role side by default, or main when the night has none). role (main, side, dessert) sets that recipe's role on the night. remove_recipe_id takes one dish off. label (Out, Leftovers, or a few words) replaces the whole night. cook_user_id says who cooks the night (a member's name or user id; null clears it). clear true empties the night. Fields left out keep their value.",
       inputSchema: {
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         recipe_id: z.string().optional(),
@@ -100,7 +100,7 @@ export function mealsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         role: z.enum(["main", "side", "dessert"]).optional().describe("The role of recipe_id on the night."),
         remove_recipe_id: z.string().optional().describe("Take this recipe's dish off the night."),
         label: z.string().max(60).optional(),
-        cook_user_id: z.string().nullable().optional(),
+        cook_user_id: PERSON.nullable().optional(),
         note: z.string().max(200).nullable().optional(),
         clear: z.boolean().optional(),
       },

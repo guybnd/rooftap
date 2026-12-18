@@ -25,6 +25,7 @@ import {
   names,
   ok,
   personToday,
+  PERSON,
   toolRegistrar,
   who,
   type HouseholdTool,
@@ -99,7 +100,7 @@ export function homeCareTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "update_care_job",
     {
       description:
-        "Home care: act on one job (id from get_care_jobs). action done records it done (done_on, today when left out) and works out the next due date; skip moves to the next due date without logging it; snooze pushes it back snooze_days (7 when left out); pause, resume and hide switch it off and on. Without action, changes its settings: how often (every_n with every_unit), who looks after it (assigned_to_user_id, null for nobody), reminder days before, notes.",
+        "Home care: act on one job (id from get_care_jobs). action done records it done (done_on, today when left out) and works out the next due date; skip moves to the next due date without logging it; snooze pushes it back snooze_days (7 when left out); pause, resume and hide switch it off and on. Without action, changes its settings: how often (every_n with every_unit), who looks after it (assigned_to_user_id, a member's name or user id, null for nobody), reminder days before, notes.",
       inputSchema: {
         job_id: z.string(),
         action: z.enum(["done", "skip", "snooze", "pause", "resume", "hide"]).optional(),
@@ -107,7 +108,7 @@ export function homeCareTools(ctx: HouseholdToolContext): HouseholdTool[] {
         snooze_days: z.number().int().min(1).max(365).optional(),
         every_n: z.number().int().min(1).max(999).optional(),
         every_unit: z.enum(["day", "week", "month", "year"]).optional(),
-        assigned_to_user_id: z.string().nullable().optional(),
+        assigned_to_user_id: PERSON.nullable().optional(),
         remind_days_before: z.number().int().min(0).max(90).optional(),
         notes: z.string().max(1000).nullable().optional(),
       },

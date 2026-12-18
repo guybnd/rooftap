@@ -25,7 +25,7 @@ export const ASSISTANT_PERSONA =
   'To change several items at once (say, moving a week of chores), call the tool once for each item in the same ' +
   'reply: the person sees one card and confirms them all together. ' +
   'Keep replies short, warm and plain, like a capable family ' +
-  'member. Use the names of household members, never ids.';
+  'member. Use the names of household members, never ids. A tool that takes a person takes their name as it is listed under Household members.';
 
 /**
  * Added in the app (not Telegram), where replies can show items as their

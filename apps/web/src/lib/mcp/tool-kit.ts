@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import type { ModuleId } from "@homeup/core";
+import { findMember, type ModuleId } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
 import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
 import { toolData, type ToolData } from "./tool-data";
@@ -114,14 +114,92 @@ export function listFromText(value: unknown): unknown {
   return text ? text.split(",").map((x) => x.trim()).filter(Boolean) : [];
 }
 
-/** Household member user ids, as a list or as text that holds one. */
-export const USER_IDS = z.preprocess(listFromText, z.array(z.string()).max(20));
+// Who a tool is about. A field built from PERSON, USER_IDS or PEOPLE takes
+// each member by name (any case) or user id: the registrar turns names into
+// ids with core's findMember before the handler runs, so every tool that
+// takes a person reads names the same way (the Assistant is told to use
+// names, never ids). people-fields.test.ts fails a person field built some
+// other way.
+const PERSON_FIELDS = new WeakSet<z.ZodType>();
+function personField<T extends z.ZodType>(schema: T): T {
+  PERSON_FIELDS.add(schema);
+  return schema;
+}
+
+/** True when a tool input field takes household members (through optional, nullable and default). */
+export function isPersonField(schema: z.ZodType): boolean {
+  let at: z.ZodType | undefined = schema;
+  while (at) {
+    if (PERSON_FIELDS.has(at)) return true;
+    const inner: z.ZodType | undefined = (at as unknown as { _zod: { def: { innerType?: z.ZodType } } })._zod.def.innerType;
+    at = inner;
+  }
+  return false;
+}
+
+/** One household member, by name (any case) or user id. */
+export const PERSON = personField(z.string().min(1).max(120).describe("A household member: their name (any case) or user id."));
+
+/** Household members by name or user id, as a list or as text that holds one. */
+export const USER_IDS = personField(
+  z.preprocess(listFromText, z.array(z.string()).max(20)).describe("Household members, by name or user id, as a list."),
+);
 
 /** Everyone a to-do or event is for. */
-export const PEOPLE = z
-  .preprocess(listFromText, z.array(z.string()).max(20).nullable())
-  .optional()
-  .describe("Everyone it is for, as household member user ids, first = the main person. [] or null = anyone.");
+export const PEOPLE = personField(
+  z
+    .preprocess(listFromText, z.array(z.string()).max(20).nullable())
+    .optional()
+    .describe("Everyone it is for, as household members' names or user ids, first = the main person. [] or null = anyone."),
+);
+
+/** Members' first names by user id, with every member id in it even when a name can't be read. */
+async function memberDirectory(admin: Admin, db: ToolData, groupId: string): Promise<Map<string, string>> {
+  const [named, ids] = await Promise.all([names(admin, groupId), db.memberIds().catch(() => [] as string[])]);
+  const all = new Map(named);
+  for (const id of ids) if (!all.has(id)) all.set(id, "");
+  return all;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Turns the names in a tool's person fields into member ids. A user id passes
+ * as it is (the handler still checks it is a member); a name no member has is
+ * an error that lists the members.
+ */
+export async function resolvePeopleArgs(
+  args: Record<string, unknown>,
+  keys: readonly string[],
+  members: () => Promise<ReadonlyMap<string, string>>,
+  me: string,
+): Promise<{ args: Record<string, unknown> } | { error: string }> {
+  let names: ReadonlyMap<string, string> | null = null;
+  const one = async (value: string): Promise<{ id: string } | { error: string }> => {
+    if (UUID.test(value.trim())) return { id: value.trim() };
+    names ??= await members();
+    return findMember(names, value, me);
+  };
+  const out = { ...args };
+  for (const key of keys) {
+    const value = out[key];
+    if (typeof value === "string") {
+      const found = await one(value);
+      if ("error" in found) return found;
+      out[key] = found.id;
+    } else if (Array.isArray(value)) {
+      const ids: string[] = [];
+      for (const v of value) {
+        if (typeof v !== "string") return { error: `${key} lists household members by name or user id` };
+        const found = await one(v);
+        if ("error" in found) return found;
+        if (!ids.includes(found.id)) ids.push(found.id);
+      }
+      out[key] = ids;
+    }
+  }
+  return { args: out };
+}
 
 /** True when a list names someone outside the household. */
 export async function notAllMembers(db: ToolData, ids: readonly string[] | null | undefined): Promise<boolean> {
@@ -163,6 +241,9 @@ export function toolRegistrar(ctx: HouseholdToolContext) {
     handler: (args: z.infer<z.ZodObject<S>>) => Promise<ToolResult>,
     empty: unknown = [],
   ) {
+    const people = Object.entries(config.inputSchema ?? {})
+      .filter(([, schema]) => isPersonField(schema as z.ZodType))
+      .map(([key]) => key);
     tools.push({
       name,
       description: config.description,
@@ -170,6 +251,11 @@ export function toolRegistrar(ctx: HouseholdToolContext) {
       handler: (async (args: z.infer<z.ZodObject<S>>) => {
         if (!ctx.groupId) return empty === null ? fail(NO_GROUP) : ok(empty);
         try {
+          if (people.length) {
+            const found = await resolvePeopleArgs(args ?? {}, people, () => memberDirectory(ctx.admin, db, groupId), ctx.userId);
+            if ("error" in found) return fail(found.error);
+            args = found.args as typeof args;
+          }
           return await handler(args);
         } catch (err) {
           return fail(err instanceof Error ? err.message : "Something went wrong");

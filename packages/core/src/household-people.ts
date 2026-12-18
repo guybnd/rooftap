@@ -22,3 +22,36 @@ export function householdPeopleLine(names: string[], max = 3): string {
   const rest = all.length - shown.length;
   return `${shown.join(', ')} and ${rest} others`;
 }
+
+/** One household member found from a word, or why none was. */
+export type MemberMatch = { id: string } | { error: string };
+
+const SELF_WORDS = new Set(['me', 'myself', 'i']);
+
+/**
+ * The household member a person or the Assistant names: their user id, or
+ * their name in any case ("Guy", "guy", "@Guy", "Guy Banda"). "me" is `me`
+ * when given. `names` maps each member's user id to their first name.
+ * An unknown or shared name is an error that lists who can be named, so the
+ * caller can ask instead of guessing.
+ */
+export function findMember(names: ReadonlyMap<string, string>, text: string, me?: string): MemberMatch {
+  const raw = text.trim().replace(/^@/, '').trim();
+  if (!raw) return { error: 'Say which household member, by name.' };
+  if (names.has(raw)) return { id: raw };
+  const want = raw.toLowerCase();
+  if (me && SELF_WORDS.has(want)) return { id: me };
+  const named = (word: string) => [...names.entries()].filter(([, n]) => n.trim() !== '' && n.trim().toLowerCase() === word).map(([id]) => id);
+  let hits = named(want);
+  if (hits.length === 0) {
+    const first = want.split(/\s+/)[0];
+    if (first && first !== want) hits = named(first);
+  }
+  if (hits.length === 1) return { id: hits[0] };
+  const everyone = [...names.values()].filter((n) => n.trim()).join(', ') || 'nobody listed';
+  if (hits.length > 1)
+    return {
+      error: `More than one household member is called "${raw}". Ask the person which one they mean, then pass that member's user id (never show ids): ${hits.join(', ')}.`,
+    };
+  return { error: `No household member is called "${raw}". The household members are ${everyone}.` };
+}

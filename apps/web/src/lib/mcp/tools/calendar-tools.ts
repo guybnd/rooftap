@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_EVENT_REMINDER_DAYS, assigneePatch, eventLink, assigneesOf, compareStrings, type GroupEvent, type EventCategory } from "@homeup/core";
 import { personTimeZone } from "@/lib/meal-plan-server";
-import { basic, DETAIL, fail, notAllMembers, ok, PEOPLE, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { basic, DETAIL, fail, notAllMembers, ok, PEOPLE, PERSON, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { eventInstant, localEventTimes } from "../event-times";
 
 // Native calendar events. A private event is its creator's (tool-data.ts).
@@ -40,11 +40,9 @@ export function calendarTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
 
   const peopleSchema = PEOPLE;
-  const eventAssigneeSchema = z
-    .string()
-    .nullable()
+  const eventAssigneeSchema = PERSON.nullable()
     .optional()
-    .describe("One household member (user id) the event is for; null for everyone. For several people use assignee_user_ids.");
+    .describe("One household member (name or user id) the event is for; null for everyone. For several people use assignee_user_ids.");
   const reminderDaysSchema = z
     .array(z.number().int().min(0).max(MAX_EVENT_REMINDER_DAYS))
     .max(10)

@@ -1,4 +1,4 @@
-import { itemReaders, waitingDays, waitingRowValue, type CommentItemPrivacy, type Contact, type WaitingFields } from "@homeup/core";
+import { findMember, itemReaders, waitingDays, waitingRowValue, type CommentItemPrivacy, type Contact, type WaitingFields } from "@homeup/core";
 import { z } from "zod";
 import type { ToolData } from "../tool-data";
 
@@ -115,7 +115,7 @@ export const TAG = z
   .array(z.string().min(1).max(60))
   .max(10)
   .optional()
-  .describe("First names of household members to tag. Each gets a push, as an @ tag in the app does. Only people who can see the item can be tagged.");
+  .describe("Names of household members to tag (any case). Each gets a push, as an @ tag in the app does. Only people who can see the item can be tagged.");
 
 /**
  * The people an update tags, by first name, as the app's @ list offers them:
@@ -135,9 +135,10 @@ export function updateTags(
   const readers = new Set(itemReaders(item, [...names.keys()]));
   const ids: string[] = [];
   let text = content;
+  const others = new Map([...names].filter(([uid]) => uid !== writer));
   for (const raw of tag) {
-    const want = raw.trim().replace(/^@/, "").toLowerCase();
-    const id = [...names.entries()].find(([uid, n]) => uid !== writer && n.toLowerCase() === want)?.[0];
+    const found = findMember(others, raw);
+    const id = "id" in found ? found.id : null;
     if (!id || !readers.has(id)) return { error: `Cannot tag "${raw}": not someone else in the household who can see this item` };
     if (ids.includes(id)) continue;
     ids.push(id);

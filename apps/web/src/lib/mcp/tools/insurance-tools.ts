@@ -162,7 +162,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     premium_cents: CENTS.nullable().optional(),
     premium_period: PERIOD.optional(),
     costs_cents: CENTS.nullable().optional().describe("For a policy in another currency: what leaves the household's account each period, in the household's currency. Only this reaches Costs."),
-    covered_user_ids: USER_IDS.optional().describe("Household member user ids the policy covers, as a list."),
+    covered_user_ids: USER_IDS.optional().describe("Household members the policy covers (names or user ids), as a list."),
     covered_other: z.string().max(120).nullable().optional().describe("Anyone else it covers."),
     starts_on: ISO_DATE.nullable().optional(),
     required_by: z.string().max(120).nullable().optional().describe("Who requires the cover, for example the bank."),

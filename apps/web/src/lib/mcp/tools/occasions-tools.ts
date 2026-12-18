@@ -18,7 +18,7 @@ import {
 } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
 import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
-import { basic, fail, ok, toolRegistrar, USER_IDS, type Admin, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { basic, fail, ok, PERSON, toolRegistrar, USER_IDS, type Admin, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { type ToolData } from "../tool-data";
 
 // Occasions (gifts): "add these to Tegan's birthday list". Occasions and
@@ -121,12 +121,12 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "add_occasion",
     {
       description:
-        "Occasions: add a birthday, anniversary or other day. person_user_id for a household member, or person_name for someone outside it (Mum). date is YYYY-MM-DD; for a birthday or anniversary with an unknown year use any year, it repeats every year. budget in whole currency units. keep_from_user_ids keeps it from those members, for a surprise party; not in the household's shared chat. Ask for the date rather than guessing it.",
+        "Occasions: add a birthday, anniversary or other day. person_user_id for a household member (their name or user id), or person_name for someone outside it (Mum). date is YYYY-MM-DD; for a birthday or anniversary with an unknown year use any year, it repeats every year. budget in whole currency units. keep_from_user_ids keeps it from those members, for a surprise party; not in the household's shared chat. Ask for the date rather than guessing it.",
       inputSchema: {
         kind: z.enum(["birthday", "anniversary", "holiday", "other"]),
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         title: z.string().max(120).optional().describe('Defaults to "Tegan\'s birthday" style.'),
-        person_user_id: z.string().optional(),
+        person_user_id: PERSON.optional(),
         person_name: z.string().max(80).optional(),
         repeats: z.boolean().optional().describe("Every year; true by default."),
         budget: z.number().nonnegative().optional(),
@@ -178,11 +178,11 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "add_gift_ideas",
     {
       description:
-        "Occasions: add one or more gift ideas for someone, say a list the person gives you for a member's birthday. Pass occasion_id (from get_occasions), or for_user_id for a member and the ideas go under their next birthday, or for_name for someone outside the household. An idea for another member is kept from them by default (they never see it, its watch or its budget line); keep_from_user_ids replaces who it is kept from ([] for nobody). Prices in whole currency units. To add to the person's own wishlist use add_wishlist_items instead; nobody can change another member's wishlist. Not available in the household's shared chat.",
+        "Occasions: add one or more gift ideas for someone, say a list the person gives you for a member's birthday. Pass occasion_id (from get_occasions), or for_user_id for a member (name or user id) and the ideas go under their next birthday, or for_name for someone outside the household. An idea for another member is kept from them by default (they never see it, its watch or its budget line); keep_from_user_ids replaces who it is kept from ([] for nobody). Prices in whole currency units. To add to the person's own wishlist use add_wishlist_items instead; nobody can change another member's wishlist. Not available in the household's shared chat.",
       inputSchema: {
         ideas: z.array(giftItem).min(1).max(30),
         occasion_id: z.string().optional(),
-        for_user_id: z.string().optional(),
+        for_user_id: PERSON.optional(),
         for_name: z.string().max(80).optional(),
         keep_from_user_ids: USER_IDS.optional(),
       },
