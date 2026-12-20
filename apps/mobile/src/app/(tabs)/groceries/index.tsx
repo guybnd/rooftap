@@ -44,8 +44,8 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
-import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Plus, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
-import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, Input, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
+import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
+import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
 import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -70,7 +70,7 @@ import { useModuleSettingsSheet } from '@/features/settings/module-settings-shee
 import { BulkActionsSheet } from '@/features/groceries/bulk-actions-sheet';
 import { BulkAssignSheet } from '@/features/groceries/bulk-assign-sheet';
 import { GroceriesSearchAdd } from '@/features/groceries/search-add';
-import { QuickAddMatches } from '@/features/groceries/quick-add-matches';
+import { AisleQuickAdd } from '@/features/groceries/aisle-quick-add';
 import {
   getCachedSession,
   invalidateSessionFetch,
@@ -310,7 +310,8 @@ export default function GroceriesSectionScreen() {
   const [addAisleOpen, setAddAisleOpen] = React.useState(false);
   const [newAisleName, setNewAisleName] = React.useState('');
   const [newAisleColor, setNewAisleColor] = React.useState<string>(CUSTOM_AISLE_COLOR_KEYS[0]);
-  const [quickAddDrafts, setQuickAddDrafts] = React.useState<Record<string, string>>({});
+  // Each aisle's quick-add draft, kept across FlashList cell reuse; AisleQuickAdd owns the typing.
+  const [quickAddDrafts] = React.useState(() => new Map<string, string>());
   const [receiptBusy, setReceiptBusy] = React.useState(false);
   const [receiptError, setReceiptError] = React.useState<string | null>(null);
   // The finish sheet (Done on the shop pill).
@@ -717,7 +718,6 @@ export default function GroceriesSectionScreen() {
         re_add_dismissed_at: null,
       });
       haptics.commit();
-      setQuickAddDrafts((d) => ({ ...d, [aisle]: '' }));
     },
     [group, libMap, userSettings, currentUserId, writeRow]
   );
@@ -730,7 +730,6 @@ export default function GroceriesSectionScreen() {
       if (!exact) return quickAdd(draft, aisle);
       if (exact.status !== 'needed') needAgainWithPop(exact);
       else haptics.tick();
-      setQuickAddDrafts((d) => ({ ...d, [aisle]: '' }));
     },
     [items, library, quickAdd, needAgainWithPop]
   );
@@ -1180,6 +1179,8 @@ export default function GroceriesSectionScreen() {
         );
       }
       if (row.kind === 'item') {
+        // One lookup per row: priceFor is the same resolve's price.
+        const defaults = resolveItemDefaults(row.item.name, libMap);
         const body = (
           <PopIn active={arrivals.ids.has(row.item.id)} style={row.card ? undefined : popFrame(row.pos)} className={row.card ? spacing : cn(groupFrameClass(row.pos), spacing)}>
             <CardSliceOr card={row.card}>
@@ -1189,8 +1190,8 @@ export default function GroceriesSectionScreen() {
               <GroceryItemCard
                 item={row.item}
                 customAisles={customAisles}
-                resolvedShelfLifeDays={resolveItemDefaults(row.item.name, libMap).days}
-                libraryPriceCents={priceFor(row.item.name)}
+                resolvedShelfLifeDays={defaults.days}
+                libraryPriceCents={defaults.priceCents}
                 onPatch={patchGroceryItem}
                 onEdit={openEdit}
                 onArchive={handleArchive}
@@ -1219,90 +1220,31 @@ export default function GroceriesSectionScreen() {
           </ListSlice>
         );
       }
-      // quick-add
-      const draft = quickAddDrafts[row.aisleKey] ?? '';
-      const matches = groceryQuickAddMatches(items, library, draft);
-      const clearDraft = () => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: '' }));
+      // quick-add: the row keeps its own draft (AisleQuickAdd), so typing redraws only it.
+      const quickAddRow = (
+        <AisleQuickAdd
+          aisleKey={row.aisleKey}
+          label={row.label}
+          inCard={!!row.card}
+          drafts={quickAddDrafts}
+          items={items}
+          library={library}
+          onSubmit={submitAisleAdd}
+          onNeedAgain={needAgainWithPop}
+          onAddLibrary={quickAdd}
+          onDetails={openAdd}
+        />
+      );
       if (row.card) {
-        // Aisle cards (mock .gplus): the card's last row, a plus in the accent
-        // and the field "Add to <aisle>"; Details and the matches stay.
         return (
           <GroupCardSlice group={row.card.group} index={row.card.index} pos={row.card.pos} divider={row.card.divider} sectionId="groceries" className={spacing}>
-            <View className="flex-row items-center" style={{ paddingLeft: GRAPHITE_GROUP.row.x, paddingRight: 8, gap: GRAPHITE_GROUP.row.gap, minHeight: GRAPHITE_GROUP.row.minHeight }}>
-              <Pressable
-                onPress={() => submitAisleAdd(draft, row.aisleKey)}
-                accessibilityRole="button"
-                accessibilityLabel={`Add to ${row.label.toLowerCase()}`}
-                className="items-center justify-center"
-                style={{ width: GRAPHITE_GROUP.tick, height: GRAPHITE_GROUP.tick }}
-              >
-                <Plus size={16} className="text-primary" />
-              </Pressable>
-              <Input
-                value={quickAddDrafts[row.aisleKey] ?? ''}
-                onChangeText={(v) => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: v }))}
-                onSubmitEditing={() => submitAisleAdd(draft, row.aisleKey)}
-                placeholder={`Add to ${row.label.toLowerCase()}`}
-                returnKeyType="done"
-                className="h-11 flex-1 border-0 bg-transparent px-0 text-body text-foreground"
-                style={{ lineHeight: 18 }}
-              />
-              <Pressable onPress={() => openAdd(row.aisleKey)} className="h-11 items-center justify-center px-2">
-                <Text className="text-xs text-muted-foreground">Details</Text>
-              </Pressable>
-            </View>
-            <QuickAddMatches
-              matches={matches}
-              onNeedAgain={(item) => {
-                needAgainWithPop(item);
-                clearDraft();
-              }}
-              onAddLibrary={(entry) => {
-                quickAdd(entry.item_name, entry.aisle ?? row.aisleKey);
-                clearDraft();
-              }}
-            />
+            {quickAddRow}
           </GroupCardSlice>
         );
       }
       return (
         <ListSlice card={rowCards.get(row.id) ?? row.id} className={spacing}>
-          <View className="flex-row items-center gap-2 px-1">
-            {/* h-11 + explicit lineHeight: the default h-8 Input clipped
-                descenders on native (Android in particular) — mirrors the M2
-                44px touch floor too. */}
-            <Input
-              value={quickAddDrafts[row.aisleKey] ?? ''}
-              onChangeText={(v) => setQuickAddDrafts((d) => ({ ...d, [row.aisleKey]: v }))}
-              onSubmitEditing={() => submitAisleAdd(draft, row.aisleKey)}
-              placeholder={`Add to ${row.label.toLowerCase()}…`}
-              returnKeyType="done"
-              className="h-11 flex-1 px-2.5 text-body text-foreground"
-              style={{ lineHeight: 18 }}
-            />
-            <Pressable
-              onPress={() => submitAisleAdd(draft, row.aisleKey)}
-              className="h-11 w-11 items-center justify-center rounded-lg border border-input"
-            >
-              <Plus size={14} className="text-muted-foreground" />
-            </Pressable>
-            {/* "Details" (web page.tsx:1418-1420): opens the full add-item
-                sheet, prefilled to this aisle, for anything beyond a bare name. */}
-            <Pressable onPress={() => openAdd(row.aisleKey)} className="h-11 items-center justify-center px-1">
-              <Text className="text-xs text-muted-foreground">Details</Text>
-            </Pressable>
-          </View>
-          <QuickAddMatches
-            matches={matches}
-            onNeedAgain={(item) => {
-              needAgainWithPop(item);
-              clearDraft();
-            }}
-            onAddLibrary={(entry) => {
-              quickAdd(entry.item_name, entry.aisle ?? row.aisleKey);
-              clearDraft();
-            }}
-          />
+          {quickAddRow}
         </ListSlice>
       );
     },
@@ -1323,8 +1265,8 @@ export default function GroceriesSectionScreen() {
       toggleSelect,
       searching,
       sortMode,
-      quickAddDrafts,
       quickAdd,
+      quickAddDrafts,
       submitAisleAdd,
       needAgainWithPop,
       items,

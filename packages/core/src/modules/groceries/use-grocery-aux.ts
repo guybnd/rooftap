@@ -25,10 +25,22 @@ export interface GroceryAux {
   refresh: () => void;
 }
 
+// The last aisles and library fetched per household, so a screen that mounts
+// after another reader (Groceries after Home's card) starts with them instead
+// of empty lists, and its rows draw once rather than again when the fetch
+// lands (HOUP-966).
+const lastAux = new Map<string, { aisles: GroceryCustomAisle[]; library: LibraryOverride[] }>();
+
+/** The new list, or the old one when nothing in it changed, so readers keep a stable reference. */
+function keepIfSame<T>(prev: T[], next: T[]): T[] {
+  if (prev.length !== next.length) return next;
+  return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+}
+
 /** `getClient` must be stable (a module function), or the fetch reruns each render. */
 export function useGroceryAux(groupId: string | null | undefined, getClient: () => SupabaseClient): GroceryAux {
-  const [customAisles, setCustomAisles] = useState<GroceryCustomAisle[]>([]);
-  const [library, setLibrary] = useState<LibraryOverride[]>([]);
+  const [customAisles, setCustomAisles] = useState<GroceryCustomAisle[]>(() => (groupId && lastAux.get(groupId)?.aisles) || []);
+  const [library, setLibrary] = useState<LibraryOverride[]>(() => (groupId && lastAux.get(groupId)?.library) || []);
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
@@ -42,8 +54,14 @@ export function useGroceryAux(groupId: string | null | undefined, getClient: () 
           fetchItemLibrary(supabase, groupId),
         ]);
         if (cancelled) return;
-        setCustomAisles(aisles);
-        setLibrary(libraryRows);
+        const prev = lastAux.get(groupId);
+        const kept = {
+          aisles: prev ? keepIfSame(prev.aisles, aisles) : aisles,
+          library: prev ? keepIfSame(prev.library, libraryRows) : libraryRows,
+        };
+        lastAux.set(groupId, kept);
+        setCustomAisles((cur) => keepIfSame(cur, kept.aisles));
+        setLibrary((cur) => keepIfSame(cur, kept.library));
       } catch {
         // Offline, or the client isn't bound yet: the caller still renders
         // with code-default aisles and prices.

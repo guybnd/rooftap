@@ -16,8 +16,8 @@
  *
  * With the hand-back off, Reanimated keeps each view's latest animated props until the view unmounts
  * and applies them on every React commit, as Reanimated 3 did. The flag itself is native (it needs a
- * new APK, where it can be set false in the app's Reanimated static flags), so this OTA-safe patch
- * switches off the JS side only. The app's layout imports it after its screens (which load Reanimated) and before anything mounts.
+ * new APK; package.json now sets it false in the app's Reanimated static flags), so this OTA-safe patch
+ * switches off the JS side for phones still on an older APK. The app's layout imports it after its screens (which load Reanimated) and before anything mounts.
  */
 type Collector = { syncPropsBackToReact: () => void; registerInterval: () => void; unregisterInterval: () => void; intervalId: unknown };
 

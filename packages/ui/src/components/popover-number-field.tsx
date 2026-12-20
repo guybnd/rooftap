@@ -80,17 +80,102 @@ export function PopoverNumberField({
   className,
   textClassName,
 }: PopoverNumberFieldProps) {
+  const triggerRef = React.useRef<View>(null);
+  // The trigger is all a row at rest mounts: the editor (its Modal, keyboard
+  // watch, gesture and animated style) mounts only while it is open (HOUP-966:
+  // a grocery list's first mount paid for one editor per priced row).
+  const [anchor, setAnchor] = React.useState<ActionMenuAnchor | null>(null);
+
+  const open = () => {
+    triggerRef.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }));
+  };
+
+  const display = value != null ? `${prefix ?? ''}${format(value, precision)}${suffix ? ` ${suffix}` : ''}` : placeholder;
+
+  return (
+    <>
+      <Pressable
+        ref={triggerRef}
+        onPress={() => {
+          tick();
+          open();
+        }}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityValue={{ text: display }}
+        className={cn('flex-row items-center rounded', anchor && 'bg-muted', className)}
+      >
+        <Text className={cn('text-body text-foreground', textClassName)} style={{ fontVariant: ['tabular-nums'] }}>
+          {display}
+        </Text>
+      </Pressable>
+      {anchor && (
+        <NumberPopover
+          anchor={anchor}
+          onClosed={() => setAnchor(null)}
+          value={value}
+          onChange={onChange}
+          step={step}
+          min={min}
+          max={max}
+          precision={precision}
+          inputPrefix={inputPrefix}
+          suffix={suffix}
+          label={label}
+          allowEmpty={allowEmpty}
+          accessibilityLabel={accessibilityLabel}
+        />
+      )}
+    </>
+  );
+}
+
+interface NumberPopoverProps {
+  anchor: ActionMenuAnchor;
+  onClosed: () => void;
+  value: number | null;
+  onChange: (value: number | null) => void;
+  step: number;
+  min: number;
+  max: number;
+  precision: number;
+  inputPrefix?: string;
+  suffix?: string;
+  label?: string;
+  allowEmpty: boolean;
+  accessibilityLabel?: string;
+}
+
+/** The open editor. Mounts when the trigger is tapped and unmounts on close. */
+function NumberPopover({
+  anchor,
+  onClosed,
+  value,
+  onChange,
+  step,
+  min,
+  max,
+  precision,
+  inputPrefix,
+  suffix,
+  label,
+  allowEmpty,
+  accessibilityLabel,
+}: NumberPopoverProps) {
   const material = useThemeMaterial();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const triggerRef = React.useRef<View>(null);
-  const [anchor, setAnchor] = React.useState<ActionMenuAnchor | null>(null);
   // The editor's text is the one source of truth while it's open: typing
   // writes it, the drag strip and -/+ rewrite it, closing parses it.
-  const [draft, setDraft] = React.useState('');
+  const [draft, setDraft] = React.useState(() => (value != null ? format(value, precision) : ''));
   const dragStartRef = React.useRef(0);
   const lastStepRef = React.useRef(0);
   const progress = useSharedValue(0);
   const keyboard = useAnimatedKeyboard();
+
+  React.useEffect(() => {
+    progress.value = withTiming(1, { duration: MOTION_FAST_MS, easing: SWIFT_OUT });
+  }, [progress]);
 
   const parsedDraft = React.useCallback((): number | null => {
     const trimmed = draft.trim();
@@ -99,19 +184,10 @@ export function PopoverNumberField({
     return Number.isFinite(parsed) ? clampRound(parsed, min, max, precision) : value;
   }, [draft, allowEmpty, min, max, precision, value]);
 
-  const open = () => {
-    triggerRef.current?.measureInWindow((x, y, width, height) => {
-      setDraft(value != null ? format(value, precision) : '');
-      setAnchor({ x, y, width, height });
-      progress.value = withTiming(1, { duration: MOTION_FAST_MS, easing: SWIFT_OUT });
-    });
-  };
-
   const close = () => {
     Keyboard.dismiss();
     const next = parsedDraft();
-    setAnchor(null);
-    progress.value = 0;
+    onClosed();
     if (next !== value) {
       select();
       onChange(next);
@@ -151,12 +227,10 @@ export function PopoverNumberField({
       runOnJS(onDragSteps)(Math.round(event.translationX / DRAG_PX));
     });
 
-  const below = anchor ? anchor.y + anchor.height + GAP : 0;
-  const flip = anchor ? below + POPOVER_HEIGHT > windowHeight - EDGE : false;
-  const top = anchor ? (flip ? Math.max(EDGE, anchor.y - GAP - POPOVER_HEIGHT) : below) : 0;
-  const left = anchor
-    ? Math.min(Math.max(EDGE, anchor.x + anchor.width - POPOVER_WIDTH), windowWidth - POPOVER_WIDTH - EDGE)
-    : 0;
+  const below = anchor.y + anchor.height + GAP;
+  const flip = below + POPOVER_HEIGHT > windowHeight - EDGE;
+  const top = flip ? Math.max(EDGE, anchor.y - GAP - POPOVER_HEIGHT) : below;
+  const left = Math.min(Math.max(EDGE, anchor.x + anchor.width - POPOVER_WIDTH), windowWidth - POPOVER_WIDTH - EDGE);
   const bottomEdge = top + POPOVER_HEIGHT;
 
   const popoverStyle = useAnimatedStyle(() => {
@@ -171,86 +245,66 @@ export function PopoverNumberField({
     };
   });
 
-  const display = value != null ? `${prefix ?? ''}${format(value, precision)}${suffix ? ` ${suffix}` : ''}` : placeholder;
-
   return (
-    <>
-      <Pressable
-        ref={triggerRef}
-        onPress={() => {
-          tick();
-          open();
-        }}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityValue={{ text: display }}
-        className={cn('flex-row items-center rounded', anchor && 'bg-muted', className)}
-      >
-        <Text className={cn('text-body text-foreground', textClassName)} style={{ fontVariant: ['tabular-nums'] }}>
-          {display}
-        </Text>
-      </Pressable>
-      <Modal transparent visible={anchor != null} animationType="none" onRequestClose={close} statusBarTranslucent>
-        <GestureHandlerRootView style={{ flex: 1 }}>
-          <Pressable accessibilityLabel="Done" onPress={close} className="absolute inset-0" />
-          <Animated.View
-            style={[
-              popoverStyle,
-              { top, left, width: POPOVER_WIDTH, backgroundColor: material.glassBg, borderColor: material.glassBorder, boxShadow: material.cardShadow },
-            ]}
-            className="absolute gap-2.5 rounded-xl border p-3"
-          >
-            {!!label && <Text className="text-caption text-muted-foreground">{label}</Text>}
-            <View className="h-11 flex-row items-center gap-1 rounded-lg border border-input bg-background px-3">
-              {!!inputPrefix && <Text className="text-body text-muted-foreground">{inputPrefix}</Text>}
-              <TextInput
-                value={draft}
-                onChangeText={setDraft}
-                onSubmitEditing={close}
-                keyboardType="decimal-pad"
-                returnKeyType="done"
-                selectTextOnFocus
-                placeholder={format(0, precision)}
-                accessibilityLabel={accessibilityLabel}
-                className="flex-1 text-body text-foreground"
-                style={{ fontVariant: ['tabular-nums'] }}
-              />
-              {!!suffix && <Text className="text-body text-muted-foreground">{suffix}</Text>}
-            </View>
-            <View className="h-10 flex-row items-center gap-2">
-              <Pressable
-                onPress={() => nudge(-1)}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel="Less"
-                className="h-10 w-10 items-center justify-center rounded-lg border border-input active:bg-muted"
+    <Modal transparent visible animationType="none" onRequestClose={close} statusBarTranslucent>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Pressable accessibilityLabel="Done" onPress={close} className="absolute inset-0" />
+        <Animated.View
+          style={[
+            popoverStyle,
+            { top, left, width: POPOVER_WIDTH, backgroundColor: material.glassBg, borderColor: material.glassBorder, boxShadow: material.cardShadow },
+          ]}
+          className="absolute gap-2.5 rounded-xl border p-3"
+        >
+          {!!label && <Text className="text-caption text-muted-foreground">{label}</Text>}
+          <View className="h-11 flex-row items-center gap-1 rounded-lg border border-input bg-background px-3">
+            {!!inputPrefix && <Text className="text-body text-muted-foreground">{inputPrefix}</Text>}
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              onSubmitEditing={close}
+              keyboardType="decimal-pad"
+              returnKeyType="done"
+              selectTextOnFocus
+              placeholder={format(0, precision)}
+              accessibilityLabel={accessibilityLabel}
+              className="flex-1 text-body text-foreground"
+              style={{ fontVariant: ['tabular-nums'] }}
+            />
+            {!!suffix && <Text className="text-body text-muted-foreground">{suffix}</Text>}
+          </View>
+          <View className="h-10 flex-row items-center gap-2">
+            <Pressable
+              onPress={() => nudge(-1)}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel="Less"
+              className="h-10 w-10 items-center justify-center rounded-lg border border-input active:bg-muted"
+            >
+              <Minus size={16} className="text-foreground" />
+            </Pressable>
+            <GestureDetector gesture={pan}>
+              <View
+                accessibilityRole="adjustable"
+                accessibilityLabel="Drag left or right to adjust"
+                className="h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg bg-muted/60"
               >
-                <Minus size={16} className="text-foreground" />
-              </Pressable>
-              <GestureDetector gesture={pan}>
-                <View
-                  accessibilityRole="adjustable"
-                  accessibilityLabel="Drag left or right to adjust"
-                  className="h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg bg-muted/60"
-                >
-                  <MoveHorizontal size={14} className="text-muted-foreground" />
-                  <Text className="text-caption text-muted-foreground">Drag</Text>
-                </View>
-              </GestureDetector>
-              <Pressable
-                onPress={() => nudge(1)}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel="More"
-                className="h-10 w-10 items-center justify-center rounded-lg border border-input active:bg-muted"
-              >
-                <Plus size={16} className="text-foreground" />
-              </Pressable>
-            </View>
-          </Animated.View>
-        </GestureHandlerRootView>
-      </Modal>
-    </>
+                <MoveHorizontal size={14} className="text-muted-foreground" />
+                <Text className="text-caption text-muted-foreground">Drag</Text>
+              </View>
+            </GestureDetector>
+            <Pressable
+              onPress={() => nudge(1)}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel="More"
+              className="h-10 w-10 items-center justify-center rounded-lg border border-input active:bg-muted"
+            >
+              <Plus size={16} className="text-foreground" />
+            </Pressable>
+          </View>
+        </Animated.View>
+      </GestureHandlerRootView>
+    </Modal>
   );
 }

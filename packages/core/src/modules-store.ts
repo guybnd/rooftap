@@ -207,6 +207,19 @@ export interface UseModules {
   schema: ServerSchema;
 }
 
+/**
+ * One cross-module feature's switch, for a component drawn many times (a list
+ * row): it reads a boolean, so it builds none of useModules()'s helpers per
+ * row and redraws only when that feature turns on or off (HOUP-966).
+ */
+export function useModuleFeature(id: ModuleFeatureId): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => isFeatureEnabled(id, state.enabled),
+    () => isFeatureEnabled(id, UNKNOWN_STATE.enabled)
+  );
+}
+
 export function useModules(): UseModules {
   const s = useSyncExternalStore(subscribe, () => state, () => UNKNOWN_STATE);
   return useMemo(

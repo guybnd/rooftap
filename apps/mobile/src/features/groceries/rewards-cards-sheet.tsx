@@ -21,6 +21,7 @@ import {
   SegmentedControl,
   Text,
   haptics,
+  withSheetPresence,
 } from '@homeup/ui';
 import {
   LOYALTY_CARD_FORMATS,
@@ -49,8 +50,11 @@ interface RewardsCardsSheetProps {
   onDelete: (card: LoyaltyCard) => void;
 }
 
-export function RewardsCardsSheet({ open, onOpenChange, cards, groupId, initialCardId, onSave, onDelete }: RewardsCardsSheetProps) {
-  const [view, setView] = React.useState<SheetView>({ kind: 'list' });
+function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCardId, onSave, onDelete }: RewardsCardsSheetProps) {
+  // The sheet mounts as it opens (withSheetPresence below), so its first view is already the right one.
+  const [view, setView] = React.useState<SheetView>(() =>
+    initialCardId ? { kind: 'show', id: initialCardId } : cards.length === 0 ? { kind: 'edit', id: null } : { kind: 'list' }
+  );
 
   // Each opening starts where the caller points: a card, the add form when
   // there are none yet, otherwise the list.
@@ -259,3 +263,6 @@ function CardForm({
     </View>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so a screen that keeps it mounted pays nothing for it (HOUP-966). */
+export const RewardsCardsSheet = withSheetPresence(RewardsCardsSheetBody);

@@ -12,7 +12,23 @@ import { Pencil } from 'lucide-react-native';
 // Mirrors @homeup/core's MOTION_DURATIONS_MS.fast — the retreat-from-an-early-lift ease.
 const MOTION_FAST_MS = 150;
 
+/**
+ * Draws nothing until a hold starts, and again once its early-lift retreat has
+ * eased out: a list of rows at rest mounts no bars, shared values or animated
+ * styles (HOUP-966, a row's first mount on a first page visit).
+ */
 export function HoldFillOverlay({ progress }: { progress: number }) {
+  const [live, setLive] = React.useState(progress > 0);
+  if (progress > 0 && !live) setLive(true);
+  React.useEffect(() => {
+    if (progress > 0 || !live) return;
+    const t = setTimeout(() => setLive(false), MOTION_FAST_MS + 50);
+    return () => clearTimeout(t);
+  }, [progress, live]);
+  return live ? <HoldFillBars progress={progress} /> : null;
+}
+
+function HoldFillBars({ progress }: { progress: number }) {
   const animatedProgress = useSharedValue(progress);
   const prevProgress = React.useRef(progress);
 

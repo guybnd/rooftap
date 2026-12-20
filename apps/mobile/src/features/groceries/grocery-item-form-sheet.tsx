@@ -25,6 +25,7 @@ import {
   cn,
   type PickerOption,
   GroceryGlyph,
+  withSheetPresence,
 } from '@homeup/ui';
 import {
   AISLE_ORDER,
@@ -65,7 +66,7 @@ interface GroceryItemFormSheetProps {
   onDelete?: (item: GroceryItem) => void;
 }
 
-export function GroceryItemFormSheet({
+function GroceryItemFormSheetBody({
   open,
   onOpenChange,
   item,
@@ -330,3 +331,6 @@ export function GroceryItemFormSheet({
     </ItemFormSheet>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so a screen that keeps it mounted pays nothing for it (HOUP-966). */
+export const GroceryItemFormSheet = withSheetPresence(GroceryItemFormSheetBody);

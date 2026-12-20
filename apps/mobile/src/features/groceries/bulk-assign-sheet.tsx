@@ -1,6 +1,6 @@
 // HOUP-225: select-mode bulk "Assign to" sheet — mirrors bulk-actions-sheet.tsx's
 // (aisle) pattern, ported from web page.tsx:1293-1311's PopMenu.
-import { BottomSheet, ListGroup, ListItem, ListItemTitle } from '@homeup/ui';
+import { BottomSheet, ListGroup, ListItem, ListItemTitle, withSheetPresence } from '@homeup/ui';
 
 interface BulkAssignSheetProps {
   open: boolean;
@@ -9,7 +9,7 @@ interface BulkAssignSheetProps {
   onAssign: (userId: string | null) => void;
 }
 
-export function BulkAssignSheet({ open, onOpenChange, memberProfiles, onAssign }: BulkAssignSheetProps) {
+function BulkAssignSheetBody({ open, onOpenChange, memberProfiles, onAssign }: BulkAssignSheetProps) {
   const members = Object.entries(memberProfiles ?? {});
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} className="max-h-[70%] pb-2">
@@ -26,3 +26,6 @@ export function BulkAssignSheet({ open, onOpenChange, memberProfiles, onAssign }
     </BottomSheet>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so a screen that keeps it mounted pays nothing for it (HOUP-966). */
+export const BulkAssignSheet = withSheetPresence(BulkAssignSheetBody);

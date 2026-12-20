@@ -50,7 +50,7 @@ import {
   applyGroceryDisposition,
   timeAgo,
   daysUntilISO,
-  useModules,
+  useModuleFeature,
   currencySymbol,
   unitQtyMax,
   unitQtyStep,
@@ -143,9 +143,8 @@ function GroceryItemCardView({
   // recipe_source_id) — mirrors web grocery-item-card.tsx:951-966. Today's
   // tap was dead (onOpen was a no-op in this case).
   const [noteSheetOpen, setNoteSheetOpen] = React.useState(false);
-  const modules = useModules();
   // Modules: the recipe chip (and its note sheet) needs recipes and groceries (module-features.ts).
-  const recipeLinked = modules.feature('recipes.groceries');
+  const recipeLinked = useModuleFeature('recipes.groceries');
 
   // Effective price = the item's own price, else the library's typical price
   // for its name (matches web grocery-item-card.tsx's effectivePriceCents).

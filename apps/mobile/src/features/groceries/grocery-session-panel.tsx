@@ -12,7 +12,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { Camera, Check, Loader2, Receipt } from 'lucide-react-native';
-import { BottomSheet, Text, Button, Input, cn, haptics } from '@homeup/ui';
+import { BottomSheet, Text, Button, Input, cn, haptics, withSheetPresence } from '@homeup/ui';
 import { effectiveSessionTotal, formatMoney, MOTION_DURATIONS_MS, useModules, sessionTotalSource, type GrocerySession } from '@homeup/core';
 
 /** The trip's total; tapping it swaps in an input to override it (empty clears
@@ -164,7 +164,7 @@ interface FinishShopSheetProps {
 /** Done's sheet: the trip's total (tap to override), then one move to scan the
  *  receipt and finish, with a photo or no receipt as the quieter choices. The
  *  sheet is its own layer, so its primary takes the accent (H5). */
-export function FinishShopSheet({
+function FinishShopSheetBody({
   open,
   onOpenChange,
   session,
@@ -292,3 +292,6 @@ export function TrackShopPrompt({ boughtCount, summedCents, bottom, onStartTrack
     </Animated.View>
   );
 }
+
+/** Renders nothing while closed (ui SheetPresence), so a screen that keeps it mounted pays nothing for it (HOUP-966). */
+export const FinishShopSheet = withSheetPresence(FinishShopSheetBody);

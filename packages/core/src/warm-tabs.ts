@@ -29,8 +29,12 @@ export const WARM_TABS = {
   maxTries: 30,
   /** Busy steps in a row (timer late) before warming gives up: the app is never idle enough. */
   maxBusy: 60,
-  /** The bar's own pages plus the most recent ones from More. Every warmed page stays live, with its data syncing. */
-  max: 6,
+  /**
+   * The bar's own pages first, then the most recent from More while there is room. Every warmed page
+   * stays live with its data syncing and redraws on every store change, and each one opened holds the
+   * JS thread: six kept a phone busy for 10 s after launch (Guy's Startup panel, Dec 20: Settle 10.3 s).
+   */
+  max: 3,
 } as const;
 
 /**

@@ -73,16 +73,25 @@ export function FocusTarget({
   className?: string;
   children: React.ReactNode;
 }) {
+  // A row that isn't the linked one mounts nothing of its own: the flash's
+  // shared value and animated style live in FocusedTarget (HOUP-966, one per
+  // row on a list's first mount).
+  if (!focused) return <>{children}</>;
+  return (
+    <FocusedTarget afterMs={afterMs} className={className}>
+      {children}
+    </FocusedTarget>
+  );
+}
+
+function FocusedTarget({ afterMs, className, children }: { afterMs: number; className?: string; children: React.ReactNode }) {
   const scrollRef = React.useContext(ScrollContext);
   const ref = React.useRef<View>(null);
   const still = useStillMotion();
   const done = React.useRef(false);
-  React.useEffect(() => {
-    if (!focused) done.current = false;
-  }, [focused]);
-  const style = useFlash(focused, afterMs);
+  const style = useFlash(true, afterMs);
   const onLayout = () => {
-    if (!focused || done.current || !scrollRef?.current || !ref.current) return;
+    if (done.current || !scrollRef?.current || !ref.current) return;
     done.current = true;
     const inner = (scrollRef.current as unknown as { getInnerViewRef?: () => unknown }).getInnerViewRef?.();
     if (!inner) return;
@@ -92,7 +101,6 @@ export function FocusTarget({
       () => {}
     );
   };
-  if (!focused) return <>{children}</>;
   return (
     <View ref={ref} onLayout={onLayout} collapsable={false}>
       {children}
