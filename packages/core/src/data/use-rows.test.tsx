@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { observable } from '@legendapp/state';
+import { synced } from '@legendapp/state/sync';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { readableRows, stableRows, useRows } from './use-rows';
+import { copiedRows, readableRows, stableRows, useRows } from './use-rows';
 
 interface Row {
   id: string;
@@ -92,5 +93,104 @@ describe('useRows', () => {
     const store$ = observable<Record<string, Row>>({ a: row('a'), b: row('b') });
     const { result } = renderHook(() => useRows(store$, (r) => r.id === 'b'));
     expect(result.current.map((r) => r.id)).toEqual(['b']);
+  });
+});
+
+describe('shared row copies', () => {
+  it('copies a row once for every reader, and again only after it changes', () => {
+    const store$ = observable<Record<string, Row>>({ a: row('a', { tags: ['x'] }), b: row('b') });
+    const one = renderHook(() => useRows(store$));
+    const two = renderHook(() => useRows(store$, (r) => r.id === 'a'));
+    // Two readers get the same copy of row a.
+    expect(two.result.current[0]).toBe(one.result.current[0]);
+
+    const before = copiedRows(store$, [], false);
+    expect(copiedRows(store$, [], false)[1]).toBe(before[1]);
+
+    act(() => {
+      store$.a.tags[0].set('y');
+    });
+    const after = copiedRows(store$, [], false);
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[0].tags).toEqual(['y']);
+    expect(after[1]).toBe(before[1]);
+    expect(one.result.current[0]).toBe(after[0]);
+    expect(two.result.current[0]).toBe(after[0]);
+  });
+
+  it('starts over when the whole record is replaced', () => {
+    const store$ = observable<Record<string, Row>>({ a: row('a') });
+    const before = copiedRows(store$, [], false);
+    act(() => {
+      store$.set({ a: row('a', { name: 'new' }) });
+    });
+    const after = copiedRows(store$, [], false);
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[0].name).toBe('new');
+  });
+
+  it('does not redraw a reader when a change misses its rows', () => {
+    const store$ = observable<Record<string, Row>>({ a: row('a'), b: row('b') });
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders++;
+      return useRows(store$, (r) => r.id === 'a');
+    });
+    const first = result.current;
+    const rendersBefore = renders;
+
+    act(() => {
+      store$.b.name.set('other');
+    });
+    expect(renders).toBe(rendersBefore);
+    expect(result.current).toBe(first);
+
+    act(() => {
+      store$.a.name.set('mine');
+    });
+    expect(renders).toBe(rendersBefore + 1);
+    expect(result.current[0].name).toBe('mine');
+  });
+
+  it('sees a row that is added and one that is removed', () => {
+    const store$ = observable<Record<string, Row>>({ a: row('a') });
+    const { result } = renderHook(() => useRows(store$));
+    act(() => {
+      store$.b.set(row('b'));
+    });
+    expect(result.current.map((r) => r.id)).toEqual(['a', 'b']);
+    act(() => {
+      store$.a.delete();
+    });
+    expect(result.current.map((r) => r.id)).toEqual(['b']);
+  });
+});
+
+describe('the copy listener', () => {
+  it('lets a synced store close its subscription once the last reader unmounts', async () => {
+    let unsubscribed = 0;
+    const store$ = observable<Record<string, Row>>(
+      synced({
+        get: () => ({ a: row('a') }),
+        subscribe: () => () => {
+          unsubscribed++;
+        },
+      }),
+    );
+    const one = renderHook(() => useRows(store$));
+    const two = renderHook(() => useRows(store$));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    one.unmount();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(unsubscribed).toBe(0);
+    two.unmount();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(unsubscribed).toBe(1);
   });
 });
