@@ -8,7 +8,7 @@ import { Updates } from '@/lib/platform/updates';
 import { Application } from '@/lib/platform/application';
 import { useRouter } from 'expo-router';
 import { Download, Info, RefreshCw, Sparkles, Timer, TriangleAlert } from 'lucide-react-native';
-import { Text, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Button } from '@homeup/ui';
+import { Text, Button } from '@homeup/ui';
 import {
   appStanding,
   appStandingLabel,
@@ -29,27 +29,11 @@ import { readBootHistory } from '@/lib/boot-timeline';
 import { useDataCache } from '@/lib/data-cache';
 import { refreshServerRelease } from '@/lib/server-release-refresh';
 import { ServerUpdatePanel } from './server-update';
-import { SettingsInset, SettingsPanel } from './settings-panel';
+import { SettingsInset, SettingsPanel, SettingsReadingRow } from './settings-panel';
 
 /** A label/value line with an optional status under the label (T3: versions in tabular type). */
 function InfoRow({ label, value, status }: { label: string; value: string; status?: string | null }) {
-  return (
-    <ListItem className="min-h-12 items-center px-3.5 py-2.5">
-      <ListItemContent>
-        <ListItemTitle>{label}</ListItemTitle>
-        {status && (
-          <ListItemMeta>
-            <Text className="text-caption text-muted-foreground">{status}</Text>
-          </ListItemMeta>
-        )}
-      </ListItemContent>
-      <ListItemTrailing className="mt-0">
-        <Text numberOfLines={1} className="text-caption tabular-nums text-muted-foreground">
-          {value}
-        </Text>
-      </ListItemTrailing>
-    </ListItem>
-  );
+  return <SettingsReadingRow title={label} meta={status ?? undefined} value={value} />;
 }
 
 type CheckState = 'idle' | 'checking' | 'no-update' | 'error';

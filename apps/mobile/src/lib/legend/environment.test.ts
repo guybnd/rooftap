@@ -42,6 +42,18 @@ vi.mock('expo-sqlite/kv-store', () => ({
   },
 }));
 
+// The Memory panel's size query (localStoredSizes): SQLite counts each value's UTF-8 bytes.
+const sizeQueries: string[] = [];
+vi.mock('expo-sqlite', () => ({
+  openDatabaseSync: vi.fn(() => ({
+    getAllSync: (sql: string) => {
+      sizeQueries.push(sql);
+      return [...sqliteData].map(([key, value]) => ({ key, bytes: Buffer.byteLength(value, 'utf8') }));
+    },
+  })),
+}));
+
+
 vi.mock('expo-crypto', () => ({
   randomUUID: vi.fn(() => 'mock-uuid'),
 }));
@@ -244,5 +256,13 @@ describe('nativeStoreEnvironment', () => {
       expect(onForeground).not.toHaveBeenCalled();
       expect(onBackground).not.toHaveBeenCalled();
     });
+  });
+
+  it('localStoredSizes counts stored bytes in SQLite, without loading the values', async () => {
+    const { localStoredSizes } = await import('./environment');
+    sqliteData.clear();
+    sqliteData.set('household_tasks__g1', '{"a":"é"}');
+    expect(localStoredSizes()).toEqual([{ key: 'household_tasks__g1', bytes: 10 }]);
+    expect(sizeQueries.at(-1)).toMatch(/length\(CAST\(value AS BLOB\)\)/);
   });
 });

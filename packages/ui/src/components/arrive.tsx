@@ -33,8 +33,8 @@ export interface ArriveCounter {
  * Marks a subtree as arriving: blocks that mount inside it in the next
  * `ARRIVE.windowMs` cascade in. Pass `counter` to learn how many did.
  * `fromFirst` starts that window at the first block's mount, not the
- * scope's: the page the app opens on has nothing to show until its data is
- * in, which can be seconds after the page itself.
+ * scope's: a page on its first visit may have nothing to show until its
+ * data is in, which can be after the page itself.
  */
 export function ArriveScope({ counter, fromFirst, closed, children }: { counter?: ArriveCounter; fromFirst?: boolean; closed?: boolean; children: React.ReactNode }) {
   const [state] = React.useState<ArriveState>(() => ({
@@ -207,18 +207,12 @@ export interface PopSweepClock {
 
 export interface PopSweep {
   /**
-   * How the page's blocks come on. 'sweep' (Pop, the default): they land from the tap's side and,
-   * on the app's opening, from above. 'rise' (Graphite, GRAPHITE_PAGE): they rise into place one by one.
+   * How the page's blocks come on. 'sweep' (Pop, the default): they land from the tap's side. 'rise' (Graphite, GRAPHITE_PAGE): they rise into place one by one.
    */
   kind?: 'sweep' | 'rise';
   add: (block: SweepBlock) => () => void;
   /** For a block that mounts while its page is landing: which way, and how long until the landing starts. Null otherwise. */
   landing: () => { dir: 1 | -1; waitMs: number } | null;
-  /**
-   * For a block that mounts on the page the app opens on, as that page's content first shows:
-   * its turn in the landing from above. -1 for every other block.
-   */
-  opening?: () => number;
   /** When this page's first sticker from above was really on the screen (0 before that): the others time their turn from it. */
   shownAt?: { at: number };
   clock: PopSweepClock;
@@ -329,10 +323,8 @@ function SweepingView({ sweep, slot, group, style, onLayout, ...props }: ViewPro
   // How it comes on, decided as it is first drawn, so its very first frame is already off its
   // place and clear: a block that waited for an effect showed at rest for one frame.
   const [born] = React.useState(() => {
-    if (slot >= 0) return { land: sweep.landing(), order: slot };
-    // Not on a page that cascades in: the page the app opens on still lands its first stickers.
-    const order = sweep.opening?.() ?? -1;
-    return order >= 0 ? { land: null, order } : null;
+    // Not on a page that cascades in: drawn at rest. The page the app opens on draws whole (HOUP-956).
+    return slot >= 0 ? { land: sweep.landing(), order: slot } : null;
   });
   const x = useSharedValue(born?.land && !rise ? born.land.dir * POP_TABS.inPx : 0);
   const tilt = useSharedValue(born?.land && !rise ? born.land.dir * POP_TABS.inTiltDeg : 0);

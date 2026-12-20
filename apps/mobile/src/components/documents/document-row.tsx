@@ -54,6 +54,7 @@ import {
   useHoldFill,
   useThemeMaterial,
   type PortalChipDef,
+  memoRow,
 } from '@homeup/ui';
 import {
   documentExpiryLabel,
@@ -146,7 +147,7 @@ interface DocumentRowProps {
   onToggleSelect?: (doc: UnifiedDocument) => void;
 }
 
-export function DocumentRow({
+function DocumentRowView({
   doc,
   costLinks,
   costNames,
@@ -393,3 +394,6 @@ export function DocumentRow({
     </ListItem>
   );
 }
+
+/** Draws again only when its own document changes (ui memoRow), not on every render of the list around it. */
+export const DocumentRow = memoRow(DocumentRowView);

@@ -48,7 +48,7 @@ import {
   Switch,
   cn,
   haptics,
-  useHoldFill, GroupLabel } from '@homeup/ui';
+  useHoldFill, GroupLabel, memoRow } from '@homeup/ui';
 import {
   documentCountLabel,
   folderBreadcrumb,
@@ -205,7 +205,7 @@ export function MyFilesRow({
   );
 }
 
-export function FolderRow({
+function FolderRowView({
   folder,
   folders,
   documents,
@@ -707,3 +707,6 @@ export function FolderDeleteSheet({
     </BottomSheet>
   );
 }
+
+/** Draws again only when its own folder changes (ui memoRow), not on every render of the list around it. */
+export const FolderRow = memoRow(FolderRowView);

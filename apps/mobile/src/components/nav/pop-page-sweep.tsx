@@ -18,7 +18,7 @@
 import * as React from 'react';
 import { Dimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { ARRIVE, GRAPHITE_GLOW, GRAPHITE_PAGE, POP_CLEAR_HIT, POP_TABS, springPhysics, useNavSpeed } from '@homeup/core';
+import { GRAPHITE_GLOW, GRAPHITE_PAGE, POP_CLEAR_HIT, POP_TABS, springPhysics, useNavSpeed } from '@homeup/core';
 import { POP_SWEEP_SETTLE_MS, PageLightContext, PopSweepContext, useStillMotion, useThemeMaterial, type PopSweep, type SweepBlock } from '@homeup/ui';
 
 /**
@@ -64,27 +64,8 @@ export function pageLeaving(): Promise<number> | null {
   return sweep.outAt;
 }
 
-// The app's opening: the first page to show any sticker at all lands them from above, for
-// ARRIVE.windowMs from its first one. It can be seconds after launch (the page waits for its
-// data), and the page may have mounted more than once by then, so it is counted here, once
-// for the app, and not by the scene.
-let opening: { until: number; n: number; done: boolean } | null = null;
-/** A burst of this many stickers is the page itself: the opening is over once it has landed. */
-const OPENING_PAGE = 6;
-function openingTurn(): number {
-  if (sweep) return -1; // a tab was tapped already: the app is past its opening
-  const now = Date.now();
-  if (opening && now >= opening.until) {
-    if (opening.done || opening.n >= OPENING_PAGE) {
-      opening.done = true;
-      return -1;
-    }
-    // Only a sticker or two showed before (a placeholder, a sheet that was drawn out of sight): the page itself is still to come.
-    opening = null;
-  }
-  if (!opening) opening = { until: now + ARRIVE.windowMs, n: 0, done: false };
-  return opening.n++;
-}
+// The app's opening draws at once (Guy, Dec 20 2026, HOUP-956: "Skip it on a cold start"): after a
+// fresh start Home shows whole, with no stickers landing from above. Tab changes keep their moves.
 
 /**
  * Every mounted page: its stickers, its jolt, and whether it is the one on screen. Asked at the
@@ -188,12 +169,10 @@ export function PopPageSweep({ navigation, routeKey, children }: { navigation: S
         // A page whose content is drawn late (a slow first visit) still lands; a block that mounts long after that just appears.
         return waitMs > -LATE_LANDING_MS ? { dir: now.dir, waitMs: Math.max(0, waitMs) } : null;
       },
-      // A page opened in the background (tab-warmup.ts) takes no turn in the app's opening: Home does.
-      opening: () => (navigation.isFocused?.() === false ? -1 : openingTurn()),
       shownAt: { at: 0 },
       clock: { mode, dir: dirNow, t, orders },
     }),
-    [blocks, mode, dirNow, t, orders, rise, navigation]
+    [blocks, mode, dirNow, t, orders, rise]
   );
 
   React.useEffect(() => {

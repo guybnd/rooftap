@@ -112,7 +112,15 @@ vi.mock('@/lib/data-cache', async () => {
     [ME]: { email: 'me@example.test', name: 'Sam', avatar: null },
     [OTHER]: { email: 'alex@example.test', name: 'Alex', avatar: null },
   };
-  const useDataCache = () => ({
+  // One value per household and loading state, as the real provider memoises it: a fresh object on every
+  // call made every screen render again on each store update and hid what a real phone does.
+  let cached: { key: string; value: unknown } | null = null;
+  const useDataCache = () => {
+    const key = `${screenState.groupId}|${screenState.loading}`;
+    if (cached?.key !== key) cached = { key, value: freshDataCache() };
+    return cached.value as ReturnType<typeof freshDataCache>;
+  };
+  const freshDataCache = () => ({
     group: { id: screenState.groupId, name: 'Test home', owner_id: ME, created_at: '2026-01-01T00:00:00Z' },
     currentUserId: ME,
     userSettings: null,

@@ -428,6 +428,15 @@ function RowSticker({ fill, bands, night, children }: { fill?: string | null; ba
   );
 }
 
+// Home stays mounted behind other tabs, so Tomorrow is only offered as a place while Home is on screen.
+// The focus read lives in this leaf: read in the body, it re-rendered all of Home on every tab
+// switch to or away from it (Guy's Page switches numbers, Dec 20: 280 to 634 ms stalls).
+function TomorrowCall({ on, call, takes }: { on: boolean; call: () => void; takes: (id: string) => boolean }) {
+  const focused = useIsFocused();
+  usePopLiftPlaceCall(on && focused ? 'tomorrow' : null, call, 'plain', takes);
+  return null;
+}
+
 // The bank overview wraps Home so the Budget figures follow real payments and
 // the Budget space can show the latest ones. Opening Home reads Up once.
 export default function HomeSectionScreen() {
@@ -840,18 +849,13 @@ function HomeSectionBody() {
   const tomorrowTakesRef = React.useRef<(id: string) => boolean>(() => true);
   const callTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(() => () => { if (callTimer.current) clearTimeout(callTimer.current); }, []);
-  const focused = useIsFocused();
-  usePopLiftPlaceCall(
-    material.pop && !isHeroToday && focused ? 'tomorrow' : null,
-    () => {
-      setTomorrowCalled(true);
-      if (callTimer.current) clearTimeout(callTimer.current);
-      // Its row shows up under it by then; if the move did not take, the empty line goes again.
-      callTimer.current = setTimeout(() => setTomorrowCalled(false), 8000);
-    },
-    'plain',
-    (id) => tomorrowTakesRef.current(id)
-  );
+  const callTomorrow = React.useCallback(() => {
+    setTomorrowCalled(true);
+    if (callTimer.current) clearTimeout(callTimer.current);
+    // Its row shows up under it by then; if the move did not take, the empty line goes again.
+    callTimer.current = setTimeout(() => setTomorrowCalled(false), 8000);
+  }, []);
+  const tomorrowTakes = React.useCallback((id: string) => tomorrowTakesRef.current(id), []);
 
   // HOUP-172: people line (item 3) — today-scoped (independent of the range
   // picker), mirrors web's peopleLine in summary-hero.tsx.
@@ -1382,6 +1386,7 @@ function HomeSectionBody() {
   return (
     // Hearth v2: an open lens borrows its section's glow.
     <ScreenBackground sectionId={shownLens ? HOME_LENS_META[shownLens].sectionId : undefined}>
+      <TomorrowCall on={material.pop && !isHeroToday} call={callTomorrow} takes={tomorrowTakes} />
       <HomeBootMarks tasks$={tasks$} />
       {/* The top of the page's viewport, still while the page scrolls: the folding header reads the real offset against it. */}
       <Animated.View ref={pageTop} pointerEvents="none" collapsable={false} style={PAGE_TOP_MARK} />

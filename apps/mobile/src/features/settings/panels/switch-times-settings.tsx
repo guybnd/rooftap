@@ -2,28 +2,9 @@
 // took on this phone, so they can be measured with no computer attached
 // (core switch-times.ts, phone lib/switch-times.ts). This run of the app only.
 import { Timer } from 'lucide-react-native';
-import { ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Text } from '@homeup/ui';
 import { formatSwitchMs, getSectionByPath, switchSummary, type SwitchTime } from '@homeup/core';
 import { useSwitchTimes } from '@/lib/switch-times';
-import { SettingsInset, SettingsPanel } from './settings-panel';
-
-function Row({ title, meta, value }: { title: string; meta: string; value: string }) {
-  return (
-    <ListItem className="min-h-12 items-center px-3.5 py-2.5">
-      <ListItemContent>
-        <ListItemTitle>{title}</ListItemTitle>
-        <ListItemMeta>
-          <Text className="text-caption tabular-nums text-muted-foreground">{meta}</Text>
-        </ListItemMeta>
-      </ListItemContent>
-      <ListItemTrailing className="mt-0">
-        <Text numberOfLines={1} className="text-caption tabular-nums text-muted-foreground">
-          {value}
-        </Text>
-      </ListItemTrailing>
-    </ListItem>
-  );
-}
+import { SettingsInset, SettingsPanel, SettingsReadingRow as Row } from './settings-panel';
 
 function switchMeta(s: SwitchTime): string {
   return `${s.first ? 'First visit' : 'Open already'}. Moved ${formatSwitchMs(s.movedMs)}, settled ${formatSwitchMs(s.settledMs)}, longest stall ${formatSwitchMs(s.longestStallMs)}`;

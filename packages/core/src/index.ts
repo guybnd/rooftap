@@ -89,6 +89,7 @@ export * from './connectors';
 export * from './recent-sections';
 export * from './warm-tabs';
 export * from './switch-times';
+export * from './memory-reading';
 export * from './skeleton';
 export * from './modules';
 export * from './first-run';

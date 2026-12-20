@@ -41,7 +41,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  GroceryGlyph, MeterTrack, useInGroupCard, usePopStatusFill } from '@homeup/ui';
+  GroceryGlyph, MeterTrack, memoRow, useInGroupCard, usePopStatusFill } from '@homeup/ui';
 import {
   getAisleColor,
   getGroceryEmoji,
@@ -108,7 +108,7 @@ function isDecimalUnit(unit: string | null | undefined): boolean {
 // meta/trailing fragment.
 const CHIP_CLASS = 'h-auto min-h-0 gap-0.5 rounded border-0 bg-transparent px-0 py-0';
 
-export function GroceryItemCard({
+function GroceryItemCardView({
   item,
   customAisles,
   resolvedShelfLifeDays,
@@ -501,3 +501,6 @@ export function GroceryItemCard({
     </>
   );
 }
+
+/** Draws again only when its own item changes (ui memoRow), not on every render of the list around it: Groceries, Home's groceries card and capture search. */
+export const GroceryItemCard = memoRow(GroceryItemCardView);

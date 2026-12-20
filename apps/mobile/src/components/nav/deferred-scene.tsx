@@ -46,10 +46,9 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   // A page move of the theme's own (theme kit `page`: Pop's sweep, Graphite's rise).
   const page = useThemeMaterial().kit.page;
   const navSpeed = useNavSpeed();
-  // Graphite's rise follows the Plain animation choice, as its tab change does (Pop's opening keeps its old rule).
+  // Graphite's rise follows the Plain animation choice, as its tab change does.
   const moves = page === 'sweep' || (page === 'rise' && navSpeed !== 'plain');
-  // The page the app opens on: under Pop it arrives too (its stickers land; Graphite's parts rise), though it has no slide to wait behind.
-  const [opens] = React.useState(() => !launched && moves && !reduceMotion);
+  // The page the app opens on draws whole, with no arrive (Guy, Dec 20 2026, HOUP-956: "Skip it on a cold start").
   // A visit the person tapped to (not the app's opening, not a page opened in the background), for the page switch timings.
   const [tapped] = React.useState(() => launched && navigation.isFocused?.() !== false);
   const [ready, setReady] = React.useState(() => {
@@ -101,7 +100,7 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   // fixed when the screen mounts.
   // Not on Graphite with the Plain animation choice: most of its parts take turns only in the rise, so the
   // few older blocks (the Hero number) cascaded in alone after the rest. The page fades in whole instead.
-  const [arrives] = React.useState(() => (page === 'rise' && !moves ? false : !ready || opens));
+  const [arrives] = React.useState(() => (page === 'rise' && !moves ? false : !ready));
 
   React.useEffect(() => {
     if (!ready) return;

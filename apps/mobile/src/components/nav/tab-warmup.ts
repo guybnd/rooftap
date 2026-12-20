@@ -38,6 +38,11 @@ export function noteTouch(down: boolean): void {
   touching = down;
 }
 
+/** Settings > About > Memory: the tab pages opened in this run (warmed or visited); each one stays mounted with its data. */
+export function openPages(): string[] {
+  return [...opened];
+}
+
 /** Tests only: forget what was opened. */
 export function resetTabWarmup(): void {
   opened.clear();

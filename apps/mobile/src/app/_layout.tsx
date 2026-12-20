@@ -19,6 +19,8 @@ import '@/lib/haptics-pref';
 // HOUP-915: before any animated view mounts, in the app only (not in widget or notification tasks).
 import '@/lib/reanimated-settled';
 import '@/lib/device/sound-player';
+// Keeps the memory reading from the last time the app went to the background (Settings > About > Memory).
+import '@/lib/memory-reading';
 import {
   BricolageGrotesque_600SemiBold,
   BricolageGrotesque_700Bold,
