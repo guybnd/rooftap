@@ -97,6 +97,8 @@ const config: ExpoConfig = {
     './plugins/release-minify',
     // No orientation lock in the manifest, so tablets and foldables can turn.
     './plugins/large-screens',
+    // Profileable by adb (HOUP-960), so simpleperf can sample the release app on a phone. Native: next APK.
+    './plugins/profileable',
     [
       'expo-splash-screen',
       {
