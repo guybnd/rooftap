@@ -13,10 +13,19 @@
 // app opens in the background while it idles (tab-warmup.ts, HOUP-716)
 // mounts at once too: it is off screen, so there is no tap to keep quick.
 // Later visits find the screen already mounted.
+//
+// Under Pop's sweep and Graphite's rise the navigator's slide is never seen
+// (both pages hold still while the theme moves them), so a first visit does
+// not wait for it either: the page mounts as soon as the page you left has
+// set its stickers moving off (pop-page-sweep.tsx pageLeaving). They move on
+// the UI thread, so the mount's JS no longer delays anything on screen, and
+// the new stickers land once the old ones are gone. The slide's end stays
+// the backstop.
 import * as React from 'react';
 import { Animated } from 'react-native';
 import { MOTION_DURATIONS_MS, useNavShiftMs, useNavSpeed } from '@homeup/core';
 import { ArriveScope, useStillMotion, useThemeMaterial } from '@homeup/ui';
+import { pageLeaving } from './pop-page-sweep';
 
 // Set once the app's first section root has mounted.
 let launched = false;
@@ -48,17 +57,36 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
     return true;
   });
   const [fade] = React.useState(() => new Animated.Value(ready || reduceMotion ? 1 : 0));
+  // Mounted while the old page is still leaving: its fade waits until that page is gone, so the two never show together.
+  const [fadeAfterMs, setFadeAfterMs] = React.useState(0);
 
   React.useEffect(() => {
     if (ready) return;
-    const land = () => setReady(true);
+    let live = true;
+    const land = () => {
+      if (live) setReady(true);
+    };
     const unsubscribe = navigation.addListener('transitionEnd', land);
     const timer = setTimeout(land, shiftMs + FALLBACK_SLACK_MS);
+    // The old page hears its blur after this commit: look for its move on the next turn.
+    const look = moves
+      ? setTimeout(
+          () =>
+            void pageLeaving()?.then((goneAt) => {
+              if (!live) return;
+              setFadeAfterMs(Math.max(0, goneAt - Date.now()));
+              setReady(true);
+            }),
+          0
+        )
+      : undefined;
     return () => {
+      live = false;
       unsubscribe();
       clearTimeout(timer);
+      if (look) clearTimeout(look);
     };
-  }, [ready, navigation, shiftMs]);
+  }, [ready, navigation, shiftMs, moves]);
 
   // Whether this mount arrives (a first visit that waited for its slide),
   // fixed when the screen mounts.
@@ -71,7 +99,9 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
     // The page fades in as a whole while its blocks cascade over it, so
     // the parts that aren't blocks (stat rows, search, chips) and rows a
     // list mounts a beat later come in softly too instead of popping.
-    Animated.timing(fade, { toValue: 1, duration: MOTION_DURATIONS_MS.fast, useNativeDriver: true }).start();
+    Animated.timing(fade, { toValue: 1, duration: MOTION_DURATIONS_MS.fast, delay: fadeAfterMs, useNativeDriver: true }).start();
+    // Started once, when the page mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, fade]);
 
   if (!ready) return null;

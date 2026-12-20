@@ -33,19 +33,36 @@ import { POP_SWEEP_SETTLE_MS, PageLightContext, PopSweepContext, useStillMotion,
 let went: 1 | -1 = 1;
 // `outAt`: the moment the old page's stickers have left, as that page says it (a clock time, so a late start on a slow phone moves the landing with it).
 // `left`: a page has left on this clock already, so the next page change needs a clock of its own.
-let sweep: { at: number; outAt: Promise<number>; say: (at: number) => void; left: boolean } | null = null;
+// `goneAt`: the same moment, once it is known.
+let sweep: { at: number; outAt: Promise<number>; say: (at: number) => void; left: boolean; goneAt: number | null } | null = null;
 export function setSweepDirection(dir: 1 | -1): void {
   went = dir;
-  let say: (at: number) => void = () => {};
-  const outAt = new Promise<number>((resolve) => {
-    say = resolve;
+  let resolve: (at: number) => void = () => {};
+  const outAt = new Promise<number>((r) => {
+    resolve = r;
   });
-  sweep = { at: Date.now(), outAt, say, left: false };
+  const now = { at: Date.now(), outAt, say: (() => {}) as (at: number) => void, left: false, goneAt: null as number | null };
+  now.say = (at: number) => {
+    if (now.goneAt === null) now.goneAt = at;
+    resolve(at);
+  };
+  sweep = now;
 }
 /** How long after a move should have ended the net checks that the page on screen is shown. */
 const NET_MS = 600;
 /** A clock the bar started this long ago and no page left on is not this page change's. */
 const STALE_SWEEP_MS = 1000;
+
+/**
+ * The page change under way, if any: it resolves once the page you left has
+ * set its stickers moving off (they run on the UI thread from there), with
+ * the time they are gone. A first visit mounts its page then (DeferredScene),
+ * not at the end of the navigator's slide, which Pop and Graphite never show.
+ */
+export function pageLeaving(): Promise<number> | null {
+  if (!sweep || Date.now() - sweep.at > STALE_SWEEP_MS) return null;
+  return sweep.outAt;
+}
 
 // The app's opening: the first page to show any sticker at all lands them from above, for
 // ARRIVE.windowMs from its first one. It can be seconds after launch (the page waits for its
@@ -145,7 +162,10 @@ export function PopPageSweep({ navigation, routeKey, children }: { navigation: S
   const shown = useSharedValue(1);
   const blocks = React.useRef(new Set<SweepBlock>()).current;
   // A page that is drawn for the first time after a tab tap missed the tap: it lands from the tap's side all the same.
-  const landing = React.useRef<{ dir: 1 | -1; at: number } | null>(sweep && Date.now() - sweep.at < 1500 ? { dir: went, at: Date.now() } : null);
+  // Not before the old page's stickers are gone: a first visit can mount while they are still leaving (DeferredScene).
+  const landing = React.useRef<{ dir: 1 | -1; at: number } | null>(
+    sweep && Date.now() - sweep.at < 1500 ? { dir: went, at: Math.max(Date.now(), sweep.goneAt ?? 0) } : null
+  );
   const jolt = useSharedValue(0);
   // The page's sweep clock: every sticker reads its own move from these four values.
   const mode = useSharedValue(0);
