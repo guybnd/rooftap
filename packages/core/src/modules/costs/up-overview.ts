@@ -116,6 +116,17 @@ function openingChanged() {
   for (const listener of openingListeners) listener();
 }
 
+/** Two reads say the same: the same object, or the same JSON. */
+export function sameRead(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 /** Forget the last bank reads (on sign-out, so the next person never sees them). */
 export function clearUpOverviewCache(): void {
   lastStatus = null;
@@ -167,10 +178,18 @@ export function UpOverviewProvider({
   sharing?: boolean;
   children: ReactNode;
 }) {
-  const [status, setStatus] = useState<UpBankStatus | null>(() => (enabled ? lastStatus : null));
-  const [data, setData] = useState<UpOverviewState['data']>(() =>
+  const [status, setStatusRaw] = useState<UpBankStatus | null>(() => (enabled ? lastStatus : null));
+  const [data, setDataRaw] = useState<UpOverviewState['data']>(() =>
     enabled ? lastReads.get(readKey(monthStartOf(new Date()), openingScope(lastStatus, sharing))) ?? null : null,
   );
+  // A read that says what is already shown keeps the shown object: every
+  // reader (the whole Costs page, Home's money tile) would otherwise draw
+  // and work out its months again for nothing. Costs opens on the read Home
+  // made, then its own read and Up's sync land, mostly with the same payments.
+  // Only these opening reads are compared; a reload, month or scope change
+  // below always hands readers the new read.
+  const setStatus = (next: UpBankStatus) => setStatusRaw((cur) => (sameRead(cur, next) ? cur : next));
+  const setData = (next: UpOverviewState['data']) => setDataRaw((cur) => (sameRead(cur, next) ? cur : next));
   const [error, setError] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const [month, setMonth] = useState(() => monthStartOf(new Date()));
@@ -260,15 +279,17 @@ export function UpOverviewProvider({
     }
     if (shown === key) return;
     // Seen this month and scope before: show it while the read runs.
+    // This path sets the data as read, same or not: a reload after a move is
+    // a signal readers follow (useRecentSpend reads its list again on it).
     const seen = lastReads.get(readKey(month, scope));
-    if (seen) setData(seen);
+    if (seen) setDataRaw(seen);
     let live = true;
     read(month, scope)
       .then((next) => {
         // A reload of the opening month and scope (after a payment moved) is the new opening figure.
         if (month === monthStartOf(new Date()) && scope === openingScope(lastStatus, sharing)) keepOpening(month, next);
         if (live) {
-          setData(next);
+          setDataRaw(next);
           setShown(key);
         }
       })

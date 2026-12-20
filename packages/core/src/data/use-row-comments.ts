@@ -2,11 +2,14 @@
 // HOUP-894 (badge B): the comment line for rows that a list draws itself (the
 // Costs overview lines). The list loads every row's summary once and shares it
 // through RowCommentsContext; each row asks useRowCommentLine for its line.
-import { createContext, useContext } from 'react';
+// RowCommentsProvider owns the load, so when it lands only the rows that
+// read it redraw, not the whole list or page around them.
+import { createContext, createElement, useContext, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { commentLineParts, openCommentsSheet, type CommentKind } from '../comments-sheet';
 import type { LatestComment } from '../comments';
 import { useCommentsUnread } from './use-comment-reads';
+import { useEntityCommentCounts } from './use-entity-comments';
 
 export interface RowComments {
   counts: Record<string, number>;
@@ -15,6 +18,33 @@ export interface RowComments {
 }
 
 export const RowCommentsContext = createContext<RowComments | null>(null);
+
+/**
+ * Loads every row's comment summary once (one query for `entityIds`) and
+ * shares it with the rows under it. The load is owned here, not by the
+ * list's screen, so its answer redraws only the rows that show a comment
+ * line. `handle` gives the screen the latest counts and refresh for a menu
+ * it builds on a press (a row's hold menu shows the count).
+ */
+export function RowCommentsProvider({
+  supabase,
+  table,
+  fkColumn,
+  entityIds,
+  handle,
+  children,
+}: {
+  supabase: SupabaseClient;
+  table: string;
+  fkColumn: string;
+  entityIds: string[];
+  handle?: Ref<RowComments>;
+  children: ReactNode;
+}) {
+  const value = useEntityCommentCounts(supabase, table, fkColumn, entityIds);
+  useImperativeHandle(handle, () => value, [value]);
+  return createElement(RowCommentsContext.Provider, { value }, children);
+}
 
 type Profiles = Parameters<typeof commentLineParts>[2];
 

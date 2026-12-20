@@ -98,3 +98,32 @@ describe('this month before and after the bank payments land', () => {
     expect(JSON.parse(kv.get('homeup:costs-kept-month')!)).toBeNull();
   });
 });
+
+describe('a bank read that brings nothing new (HOUP-967)', () => {
+  it('keeps the shown data, so Costs and Home do not draw again for it', async () => {
+    // Every read answers a new object with the same payments, as the server does.
+    const read = () => ({ month: monthStartOf(now), spentCents: 300_000, ledger: [{ ...shop }], links: [], actualsSince: null });
+    const api = {
+      status: vi.fn(async () => ({ allowed: true, connection: { shareMode: 'household' } })),
+      overview: vi.fn(async () => read()),
+      spending: vi.fn(),
+      sync: vi.fn(async () => ({ status: { allowed: true, connection: { shareMode: 'household' } }, saved: 0 })),
+    } as unknown as UpBankApi;
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(UpOverviewProvider, { api, enabled: true, linking: true, sharing: true, children });
+    // Home reads the bank first.
+    const home = renderHook(() => useUpOverview(), { wrapper });
+    await waitFor(() => expect(home.result.current.data).not.toBeNull());
+    home.unmount();
+    // Costs opens on that read, then reads again and gets the same payments.
+    const costs = renderHook(() => useUpOverview(), { wrapper });
+    const opened = costs.result.current.data;
+    const status = costs.result.current.status;
+    expect(opened).not.toBeNull();
+    await waitFor(() => expect(api.overview).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(costs.result.current.data).toBe(opened);
+    expect(costs.result.current.status).toBe(status);
+  });
+});

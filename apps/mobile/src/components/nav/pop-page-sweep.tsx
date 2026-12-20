@@ -148,6 +148,8 @@ export function PopPageSweep({ navigation, routeKey, children }: { navigation: S
     sweep && Date.now() - sweep.at < 1500 ? { dir: went, at: Math.max(Date.now(), sweep.goneAt ?? 0) } : null
   );
   const jolt = useSharedValue(0);
+  // Left because a screen came over the tabs, and when (see `leave` below).
+  const coverRef = React.useRef({ on: false, at: 0 });
   // The page's sweep clock: every sticker reads its own move from these four values.
   const mode = useSharedValue(0);
   const dirNow = useSharedValue(1);
@@ -207,8 +209,9 @@ export function PopPageSweep({ navigation, routeKey, children }: { navigation: S
     // Left because a screen came over the tabs (Settings, a sheet route), not for another page: it comes back as it was.
     // When it was covered: a page change started after that (a bar tap while a screen covered the tabs, which
     // sends this page no blur of its own) still brings it in with a move.
-    let covered = false;
-    let coveredAt = 0;
+    // Kept on the component, not in this effect: a theme change made on that screen (Settings > Appearance) runs
+    // this effect again, and a fresh `covered` brought the page back hidden, waiting on a landing that never came.
+    const cover = coverRef.current;
     // The net under every move: a page that is the tab on screen is never left hidden. A hide or a landing
     // that loses its way (a leave heard while the page is still the focused tab, a landing whose clock never
     // comes back) left the whole page blank under the bar on the emulator, once in a dozen opens.
@@ -233,14 +236,14 @@ export function PopPageSweep({ navigation, routeKey, children }: { navigation: S
       const me = tabs && routeKey ? tabs.routes.findIndex((r) => r.key === routeKey) : -1;
       if (tabs && me >= 0) {
         if (tabs.index === me) {
-          covered = true;
-          coveredAt = Date.now();
+          cover.on = true;
+          cover.at = Date.now();
           return;
         }
         // Not from a tap on the bar: this page change starts its own clock, the way the tab order goes.
         if (!sweep || sweep.left || Date.now() - sweep.at > STALE_SWEEP_MS) setSweepDirection(tabs.index > me ? 1 : -1);
       }
-      covered = false;
+      cover.on = false;
       const now = sweep;
       if (!now) return;
       now.left = true;
@@ -287,8 +290,8 @@ export function PopPageSweep({ navigation, routeKey, children }: { navigation: S
     const land = () => {
       const now = sweep;
       const mine = ++turn;
-      const stillCovered = covered && !(now && now.at > coveredAt);
-      covered = false;
+      const stillCovered = cover.on && !(now && now.at > cover.at);
+      cover.on = false;
       if (!now || stillCovered) {
         // In focus with no page change behind it (the app opening, or back from under a screen over the tabs): just there.
         mode.value = 0;

@@ -5,7 +5,10 @@
 // colour picked on the spend bar (the chart then shows only that category).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Observable } from '@legendapp/state';
 import type { CostCategory, CostItem } from '../../types';
+import { useRows } from '../../data/use-rows';
+import type { GroupRecord } from '../../data/create-group-store';
 import { monthKeys } from './cost-month';
 import { monthLongName } from './cost-month-view';
 import { useCostMonths } from './up-overview';
@@ -13,6 +16,19 @@ import { useCostMonths } from './up-overview';
 /** The chart's months: this one plus the nine before it and the two after. */
 export const COST_CHART_BACK = 9;
 export const COST_CHART_MONTHS = 12;
+
+/** A $0 grocery "actual" line: left over from a shopping session started then undone. */
+const isLiveCostLine = (i: CostItem) => !(i.category === 'grocery_estimate' && !i.is_estimate && (i.amount ?? 0) === 0);
+
+/**
+ * The household's cost lines in their order, for both apps' Costs screens.
+ * The array stays the same while the lines do, so the twelve months of the
+ * chart (useCostMonths) are not worked out again on every render of the screen.
+ */
+export function useCostItems(items$: Observable<GroupRecord<CostItem>>): CostItem[] {
+  const rows = useRows(items$, isLiveCostLine);
+  return useMemo(() => [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)), [rows]);
+}
 
 /**
  * `focusItemId`: a link opened Costs at one line (`?focus=<id>`, the

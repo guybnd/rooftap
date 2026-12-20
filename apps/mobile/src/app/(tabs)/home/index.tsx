@@ -197,7 +197,7 @@ import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
 import { HeroCustomizeSheet } from '@/features/home/hero-customize-sheet';
 import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading';
-import { NewCommentsCard } from '@homeup/ui';
+import { DrawInSteps, DrawLater, NewCommentsCard } from '@homeup/ui';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
@@ -1806,7 +1806,9 @@ function HomeSectionBody() {
                 </Text>
               </Card>
             ) : (
-              feedGroups.map((feedGroup) => (
+              // HOUP-965: the top rows draw first, the rest a few per frame (ui DrawInSteps).
+              <DrawInSteps groups={feedGroups} items={(g) => g.items}>
+              {(feedGroup, drawn) => (
                 <View key={feedGroup.key} className="gap-1.5">
                   <FeedHeader
                     groupKey={feedGroup.key}
@@ -1836,7 +1838,7 @@ function HomeSectionBody() {
                   {material.pop ? (
                     // Pop: each row is its own sticker (Guy, Dec 5: "C only for home dashboard").
                     <View style={ROW_STICKER_GAP}>
-                      {feedGroup.items.map((item) => {
+                      {drawn.map((item) => {
                         const tone = feedRowTone(item, feedGroup.key, todayISOStr);
                         const night = material.scheme === 'dark';
                         return (
@@ -1858,12 +1860,13 @@ function HomeSectionBody() {
                   ) : (
                     <Card className="gap-0 rounded-3xl py-0">
                       <View className="px-4">
-                        <DividedRows>{feedGroup.items.map(renderHeroRow)}</DividedRows>
+                        <DividedRows>{drawn.map(renderHeroRow)}</DividedRows>
                       </View>
                     </Card>
                   )}
                 </View>
-              ))
+              )}
+              </DrawInSteps>
             )}
             {/* The way into the full Tasks page, as a quiet link under the
                 feed (same as web's today-hero). */}
@@ -1885,6 +1888,8 @@ function HomeSectionBody() {
             is one dashboard: Budget and Bills are always here, and a
             shortcut filters Home down to its own Space, expanded (same
             order as web: Groceries, Budget, Bills, Setup, Home Search). */}
+        {/* HOUP-965: the tiles sit below the fold, so they draw a frame after the top of Home (ui DrawLater). */}
+        <DrawLater>
         <Text className="-mb-1 px-1 pt-2 text-micro-label uppercase text-muted-foreground" style={showIf(!shownLens)}>
           Tiles
         </Text>
@@ -1911,6 +1916,7 @@ function HomeSectionBody() {
               <HomeSpace key={space.key} spaceKey={space.key} {...spaceProps} expanded={false} />
             ))}
         </View>
+        </DrawLater>
 
         <HeroCustomizeSheet
           open={customizeOpen}

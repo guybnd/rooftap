@@ -360,4 +360,38 @@ describe('DataCacheProvider', () => {
     expect(getValue().currentUserId).toBe('user-1');
     expect(getValue().group).toEqual(postSignInGroup);
   });
+
+  it('cold start (HOUP-965): the same user\'s session coming back does not fetch the household again', async () => {
+    readDataCacheSnapshot.mockReturnValue({ group: fixtureGroup('group-same-user'), userSettings: null, currentUserId: 'user-1' });
+    getStoredServer.mockResolvedValue({
+      origin: 'https://example.test',
+      isOfficial: false,
+      config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' },
+    });
+    let authStateCallback: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
+    const onAuthStateChange = vi.fn((callback: (event: string, session: { user: { id: string } } | null) => void) => {
+      authStateCallback = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    getSupabaseClient.mockReturnValue(fakeSupabaseClient(onAuthStateChange));
+    fetchGroupData.mockResolvedValue({ ...FETCH_RESULT_DEFAULTS, currentUserId: 'user-1', hasMembership: true, group: fixtureGroup('group-same-user') });
+
+    const { renderer } = await renderProvider();
+    renderers.push(renderer);
+    await waitUntil(() => authStateCallback !== undefined);
+    expect(fetchGroupData).toHaveBeenCalledTimes(1);
+
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-1' } }));
+    expect(fetchGroupData).toHaveBeenCalledTimes(1);
+
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-2' } }));
+    await waitUntil(() => fetchGroupData.mock.calls.length >= 2);
+    expect(fetchGroupData).toHaveBeenCalledTimes(2);
+
+    // After a sign-out, the same user signing in again fetches.
+    await act(async () => authStateCallback?.('SIGNED_OUT', null));
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-2' } }));
+    await waitUntil(() => fetchGroupData.mock.calls.length >= 3);
+    expect(fetchGroupData).toHaveBeenCalledTimes(3);
+  });
 });

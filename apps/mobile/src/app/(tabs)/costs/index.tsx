@@ -10,7 +10,6 @@ import * as React from 'react';
 import { Pressable, View, type ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { use$ } from '@legendapp/state/react';
 import { ChevronLeft, X } from 'lucide-react-native';
 import { Text, Button, Card, LeadingTile, ScreenBackground, haptics, toast, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
@@ -41,12 +40,12 @@ import {
   type SubscriptionLine,
   type CostCategory,
   type CostItem,
-  type SetupItem,
   newCostLine,
   rentCostLine,
   setupCostLine,
   type NewCostLine,
   useInsightMarks,
+  useCostItems,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -95,13 +94,9 @@ function CostsScreenBody() {
   useReconnectSync(items$);
   const { writeRow, patchRow } = useStoreHelpers(items$, currentUserId);
 
-  const items = use$(() =>
-    Object.values(items$.get() ?? {})
-      .filter((i): i is CostItem => !!i && !i.deleted)
-      // Drop $0 grocery "actual" lines — leftovers from sessions started then undone.
-      .filter((i) => !(i.category === 'grocery_estimate' && !i.is_estimate && (i.amount ?? 0) === 0))
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-  );
+  // The same array while the lines stay, so the chart's twelve months are
+  // not worked out again when a sheet opens or the data cache moves (HOUP-967).
+  const items = useCostItems(items$);
   const storeLoaded = useStoreLoaded(items$);
 
   // "From your other sections" data sources (HOUP-174).
@@ -111,11 +106,8 @@ function CostsScreenBody() {
   const apts$ = apartments$(suggestRent ? group?.id : undefined);
   const apartments = useRows(apts$);
   const setup$ = setupItems$(suggestSetup ? group?.id : undefined);
-  const setupTotalCents = use$(() =>
-    Object.values(setup$.get() ?? {})
-      .filter((i): i is SetupItem => !!i && !i.deleted)
-      .reduce((sum, i) => sum + (i.est_price ?? 0), 0) * 100
-  );
+  const setupRows = useRows(setup$);
+  const setupTotalCents = React.useMemo(() => setupRows.reduce((sum, i) => sum + (i.est_price ?? 0), 0) * 100, [setupRows]);
 
   // The monthly goal in cents, set in Costs settings (module-settings.ts).
   const goal = userSettings?.costs_budget_monthly ?? null;

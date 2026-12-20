@@ -20,11 +20,11 @@ const POP_COST_BAR = { height: 20 } as const;
 // Pop: a cost line wears its own picture, so it steps in less far.
 const POP_LINE = { paddingLeft: 30 } as const;
 import {
-  RowCommentsContext,
+  RowCommentsProvider,
+  type RowComments,
   MOTION_DURATIONS_MS,
   openCommentsSheet,
   costLineItemIds,
-  useEntityCommentCounts,
   useRowCommentLine,
   CADENCE_LABEL,
   bankDayLabel,
@@ -83,7 +83,7 @@ import { ChangeChip, CostKpiGrid } from './cost-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { ToSortCard } from './to-sort-card';
 import { useOpenRoute } from '@/lib/tab-routes';
-import { useHelperEntry } from '@/components/helper-button';
+import { HelperMenuRow, useHelperOn } from '@/components/helper-button';
 import { FocusTarget } from '@/components/focus-flash';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -153,20 +153,26 @@ export function CostsOverview(props: CostsOverviewProps) {
   const [rowSheet, setRowSheet] = React.useState<CostRowSheetState | null>(null);
   const [pick, setPick] = React.useState<CategoryPick | null>(null);
   const [moreOpen, setMoreOpen] = React.useState(false);
-  // The Money helper lives in More, with its count (no badge in the head).
-  const helper = useHelperEntry('costs');
+  // The Money helper's row in More (its brief loads only while More is open).
+  const helperOn = useHelperOn('costs');
   const [panelsOpen, setPanelsOpen] = React.useState(false);
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
   // HOUP-894: every cost line's newest comment, in one load for the month.
+  // RowCommentsProvider owns the load, so its answer redraws only the lines
+  // that show a comment, not the whole page (HOUP-967).
   const lineItemIds = React.useMemo(() => costLineItemIds(month), [month]);
-  const lineComments = useEntityCommentCounts(getCurrentSupabaseClient(), 'cost_item_comments', 'cost_item_id', lineItemIds);
+  const lineComments = React.useRef<RowComments>(null);
   const kpis = React.useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
   const trends = React.useMemo(() => categoryTrends(months, month), [months, month]);
   // Pop (audit pick charts B): the two categories the chart names; the budget bar uses the same three colours.
   const keptCats = React.useMemo(() => foldBarCategories(months.map((m) => monthBar(m, null, new Map()))).kept, [months]);
 
+
+  // Stable, so the chart (memo) redraws only when its months or pick change.
+  const pickMonth = React.useCallback((k: string) => { haptics.select(); setPicked(k); }, [setPicked]);
+  const clearFocus = React.useCallback(() => setFocus(null), [setFocus]);
 
   // An insight's "Show the category": this month, with that category open.
   const openCategory = (category: CostCategory | null) => {
@@ -247,8 +253,8 @@ export function CostsOverview(props: CostsOverviewProps) {
         onArchive: canArchive ? onArchive : null,
         onHide: canHide(l) ? () => hide(l) : null,
         // Once the menu sheet has gone, so two sheets never overlap.
-        onComments: (item) => setTimeout(() => openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: lineComments.refresh }), MOTION_DURATIONS_MS.exit),
-        commentCount: l.item ? (lineComments.counts[l.item.id] ?? 0) : 0,
+        onComments: (item) => setTimeout(() => openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: () => lineComments.current?.refresh() }), MOTION_DURATIONS_MS.exit),
+        commentCount: l.item ? (lineComments.current?.counts[l.item.id] ?? 0) : 0,
       }),
     });
   };
@@ -258,7 +264,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   };
 
   return (
-    <RowCommentsContext.Provider value={lineComments}>
+    <RowCommentsProvider supabase={getCurrentSupabaseClient()} table="cost_item_comments" fkColumn="cost_item_id" entityIds={lineItemIds} handle={lineComments}>
     <FocusLineContext.Provider value={props.focusId ?? null}>
     <View className="gap-4">
       <ArriveView className="flex-row items-center gap-1">
@@ -306,7 +312,7 @@ export function CostsOverview(props: CostsOverviewProps) {
             {p.id === 'kpis' ? (
               month.categories.length > 0 && <CostKpiGrid kpis={kpis} current={month.when === 'current'} />
             ) : p.id === 'chart' ? (
-              <MonthChart months={months} picked={month.month} goalCents={goalCents} onPick={(k) => { haptics.select(); setPicked(k); }} focus={focus} onClearFocus={() => setFocus(null)} />
+              <MonthChart months={months} picked={month.month} goalCents={goalCents} onPick={pickMonth} focus={focus} onClearFocus={clearFocus} />
             ) : p.id === 'glance' ? (
             <CostsGlanceCard
               items={items}
@@ -439,9 +445,8 @@ export function CostsOverview(props: CostsOverviewProps) {
             {props.canSummarise ? (
               <SheetLinkRow Icon={Sparkles} label={`Summarise ${name}`} onPress={() => { setMoreOpen(false); ask(costsSummaryAsk(name)); }} />
             ) : null}
-            {helper ? (
-              <SheetLinkRow Icon={MessageSquare} label={helper.label} value={helper.detail ?? undefined} onPress={() => { setMoreOpen(false); helper.open(); }} />
-            ) : null}
+            {/* The Money helper lives in More, with its count; its brief loads only while More is open. */}
+            {helperOn ? <HelperMenuRow module="costs" onOpen={() => setMoreOpen(false)} /> : null}
             <SheetLinkRow Icon={MessageSquare} label="Ask the assistant" onPress={() => { setMoreOpen(false); ask(`Help me make sense of my costs in ${name}.`); }} />
             <SheetLinkRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." onPress={() => { setMoreOpen(false); setPanelsOpen(true); }} />
           </ListGroup>
@@ -454,7 +459,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       </BottomSheet>
     </View>
     </FocusLineContext.Provider>
-    </RowCommentsContext.Provider>
+    </RowCommentsProvider>
   );
 }
 
@@ -554,7 +559,8 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
   );
 }
 
-function MonthChart({
+// Memo: a sheet opening on the page (a row's menu, a shop, More) leaves the chart as it is.
+const MonthChart = React.memo(function MonthChart({
   months,
   picked,
   goalCents,
@@ -654,7 +660,7 @@ function MonthChart({
       ) : null}
     </ArriveView>
   );
-}
+});
 
 /** Shades for a category's lines, so neighbours in a bar stand apart. */
 const SHADES = ['opacity-100', 'opacity-70', 'opacity-50', 'opacity-85', 'opacity-60', 'opacity-40'];

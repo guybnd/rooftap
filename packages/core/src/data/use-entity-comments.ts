@@ -6,7 +6,7 @@
 // and the new native @homeup/ui EntityComments call this hook so the two
 // platforms never fork the comment-state logic, only the markup.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   listEntityComments,
@@ -236,11 +236,16 @@ export function useEntityCommentCounts(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, table, fkColumn, idsKey, refreshToken]);
 
-  const counts: Record<string, number> = {};
-  const latest: Record<string, LatestComment> = {};
-  for (const [id, sum] of Object.entries(summaries)) {
-    counts[id] = sum.count;
-    if (sum.latest) latest[id] = sum.latest;
-  }
-  return { counts, latest, loading, refresh: () => setRefreshToken((t) => t + 1) };
+  // The same object until a load lands, so a list that shares it through
+  // context (RowCommentsProvider) redraws its rows only when comments change.
+  const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
+  return useMemo(() => {
+    const counts: Record<string, number> = {};
+    const latest: Record<string, LatestComment> = {};
+    for (const [id, sum] of Object.entries(summaries)) {
+      counts[id] = sum.count;
+      if (sum.latest) latest[id] = sum.latest;
+    }
+    return { counts, latest, loading, refresh };
+  }, [summaries, loading, refresh]);
 }

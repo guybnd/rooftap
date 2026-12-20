@@ -19,7 +19,6 @@ const ALLOWED = new Set(['packages/core/src/data/use-rows.ts', 'packages/core/sr
 
 const BASELINE: Record<string, number> = {
   'apps/mobile/src/app/(tabs)/checklists/index.tsx': 1,
-  'apps/mobile/src/app/(tabs)/costs/index.tsx': 2,
   'apps/mobile/src/app/(tabs)/groceries/index.tsx': 1,
   'apps/mobile/src/app/(tabs)/shopper/index.tsx': 1,
   'apps/mobile/src/app/checklists/[id].tsx': 1,
@@ -35,7 +34,6 @@ const BASELINE: Record<string, number> = {
   'apps/web/src/app/checklists/new/page.tsx': 2,
   'apps/web/src/app/checklists/page.tsx': 1,
   'apps/web/src/app/checklists/templates/page.tsx': 2,
-  'apps/web/src/app/costs/page.tsx': 1,
   'apps/web/src/app/groceries/page.tsx': 1,
   'apps/web/src/app/shopper/page.tsx': 1,
   'apps/web/src/app/shopper/scout/archived/page.tsx': 1,

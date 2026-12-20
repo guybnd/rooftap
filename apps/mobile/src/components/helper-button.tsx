@@ -7,6 +7,8 @@
 import { briefCount, helperAvailable, moduleHelper, openAssistantPopup, useHelperBrief, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
+import { SheetLinkRow } from '@homeup/ui';
+import { MessageSquare } from 'lucide-react-native';
 
 export interface HelperEntry {
   label: string;
@@ -17,11 +19,16 @@ export interface HelperEntry {
   open: () => void;
 }
 
-export function useHelperEntry(module: string): HelperEntry | null {
+/** Whether the screen has a helper row at all: cheap, no brief is read. */
+export function useHelperOn(module: string): boolean {
   const modules = useModules();
+  return helperAvailable(module, (id) => modules.isEnabled(id)) && modules.server('assistant.helpers') && !!moduleHelper(module);
+}
+
+export function useHelperEntry(module: string): HelperEntry | null {
   const openRoute = useOpenRoute();
   const { group, currentUserId } = useDataCache();
-  const on = helperAvailable(module, (id) => modules.isEnabled(id)) && modules.server('assistant.helpers');
+  const on = useHelperOn(module);
   const state = useHelperBrief({ helper: on ? module : null, groupId: group?.id, currentUserId });
   const helper = moduleHelper(module);
   if (!on || !helper) return null;
@@ -35,4 +42,27 @@ export function useHelperEntry(module: string): HelperEntry | null {
       if (!openAssistantPopup({ helper: module })) openRoute('/assistant');
     },
   };
+}
+
+/**
+ * The helper's row in a More sheet drawn with SheetLinkRow. It reads the
+ * helper's brief itself, so the brief (stores and sums for the count) loads
+ * only while the sheet is open, not on the screen's first draw, and its
+ * answer redraws this row, not the whole screen (HOUP-967). Render it only
+ * when useHelperOn is true, so a list's dividers don't count an empty row.
+ */
+export function HelperMenuRow({ module, onOpen }: { module: string; onOpen?: () => void }) {
+  const helper = useHelperEntry(module);
+  if (!helper) return null;
+  return (
+    <SheetLinkRow
+      Icon={MessageSquare}
+      label={helper.label}
+      value={helper.detail ?? undefined}
+      onPress={() => {
+        onOpen?.();
+        helper.open();
+      }}
+    />
+  );
 }

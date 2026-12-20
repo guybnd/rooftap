@@ -138,6 +138,10 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   // hooks-order/useCallback-size errors. Withhold `group` until the client exists.
   const [clientReady, setClientReady] = React.useState(false);
   const fetched = React.useRef(false);
+  // The user the household was last fetched for (the snapshot's until the first fetch); none after a sign-out.
+  // Session recovery on a cold start fires SIGNED_IN for the same user while the first fetch runs:
+  // a second full fetch for the same user only redrew every screen again (HOUP-965).
+  const fetchedFor = React.useRef<string | null>(snapshot?.currentUserId ?? null);
   // A failed household fetch is usually a dropped request (the phone woke up,
   // switched networks, or the radio was still waking). Try again quietly a few
   // times before showing the banner, so one blip does not leave it up for good.
@@ -196,10 +200,13 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     if (result.authUnavailable) {
       // Offline, or the auth server is unreachable — keep whatever the
       // snapshot/prior state already painted rather than clearing it.
+      // Nothing was fetched for anyone: a later sign-in event fetches, whoever it is for.
+      fetchedFor.current = null;
       setLoading(false);
       return;
     }
 
+    fetchedFor.current = result.currentUserId;
     if (result.currentUserId === null) {
       // Unauthenticated — nothing to render for this user. useAuthGuard's
       // onAuthStateChange subscription normally catches a sign-out, but the
@@ -358,14 +365,18 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       const supabase = getSupabaseClient(server.config);
       const {
         data: { subscription },
-      } = authGateway.onAuthStateChange(supabase, (event) => {
-        if (event === 'SIGNED_IN') fetchAll();
+      } = authGateway.onAuthStateChange(supabase, (event, session) => {
+        if (event === 'SIGNED_OUT') fetchedFor.current = null;
+        // A sign-in as someone new (or after a sign-out) fetches; the same user's session coming back does not.
+        if (event === 'SIGNED_IN' && session?.user.id !== fetchedFor.current) fetchAll();
       });
       unsubscribeAuth = () => subscription.unsubscribe();
     }
 
     subscribe();
     const unsubscribeClientChange = onSupabaseClientChange(() => {
+      // A new client is a new server or a fresh sign-in: its first sign-in always fetches.
+      fetchedFor.current = null;
       subscribe();
     });
 

@@ -19,6 +19,7 @@ export * from './primitives/hold-fill-overlay';
 export * from './primitives/use-hold-fill';
 export * from './primitives/use-row-exit';
 export * from './hooks/use-keyboard-offset';
+export * from './hooks/use-draw-in-steps';
 
 export * from './components/background-texture';
 export * from './components/screen-background';
@@ -65,6 +66,7 @@ export * from './components/pop-row-face';
 export * from './components/pop-lift';
 export * from './components/graphite-hold-tray';
 export * from './components/pop-row-leave';
+export * from './components/draw-in-steps';
 export * from './components/pop-enter';
 export * from './components/sticker';
 export * from './components/snooze-undercard';

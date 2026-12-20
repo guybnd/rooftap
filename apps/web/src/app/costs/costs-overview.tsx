@@ -13,7 +13,7 @@
 // categories first. Swipe left hides a shop's payments for the month, or
 // archives a cost. Phone twin: apps/mobile/src/features/costs/costs-overview.tsx.
 
-import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { useHelperEntry } from '@/components/helper-button';
@@ -22,11 +22,11 @@ import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { ChevronDown, ChevronRight, FileText, Landmark, LayoutDashboard, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import {
-  RowCommentsContext,
+  RowCommentsProvider,
+  type RowComments,
   MOTION_DURATIONS_MS,
   openCommentsSheet,
   costLineItemIds,
-  useEntityCommentCounts,
   useRowCommentLine,
   CADENCE_LABEL,
   CATEGORY_COLOR,
@@ -184,7 +184,8 @@ export function CostsOverview(props: CostsOverviewProps) {
   const choices = useCostCategoryChoices();
   // HOUP-894: every cost line's newest comment, in one load for the month.
   const lineItemIds = useMemo(() => costLineItemIds(month), [month]);
-  const lineComments = useEntityCommentCounts(createClient(), 'cost_item_comments', 'cost_item_id', lineItemIds);
+  // The provider owns the load, so its answer redraws only the lines that show a comment (HOUP-967).
+  const lineComments = useRef<RowComments>(null);
   const kpis = useMemo(() => costKpis({ months, month, items, goalCents }), [months, month, items, goalCents]);
   const trends = useMemo(() => categoryTrends(months, month), [months, month]);
   // Pop (audit pick charts B): the two categories the chart names; the budget bar uses the same three colours.
@@ -260,8 +261,8 @@ export function CostsOverview(props: CostsOverviewProps) {
       onArchive: canArchive ? onArchive : null,
       onHide: canHide(l) ? () => hide(l) : null,
       // Once the menu sheet has gone, so two sheets never overlap.
-      onComments: (item) => setTimeout(() => openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: lineComments.refresh }), MOTION_DURATIONS_MS.exit),
-      commentCount: l.item ? (lineComments.counts[l.item.id] ?? 0) : 0,
+      onComments: (item) => setTimeout(() => openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: () => lineComments.current?.refresh() }), MOTION_DURATIONS_MS.exit),
+      commentCount: l.item ? (lineComments.current?.counts[l.item.id] ?? 0) : 0,
     });
   const lineSheet = (l: CostMonthLine, c: CostMonthCategory) => {
     commit();
@@ -386,7 +387,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   );
 
   return (
-    <RowCommentsContext.Provider value={lineComments}>
+    <RowCommentsProvider supabase={createClient()} table="cost_item_comments" fkColumn="cost_item_id" entityIds={lineItemIds} handle={lineComments}>
     <div className="space-y-5">
       <div className="flex items-center gap-1">
         {scope ? (
@@ -502,7 +503,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         </div>
       </BottomSheet>
     </div>
-    </RowCommentsContext.Provider>
+    </RowCommentsProvider>
   );
 }
 

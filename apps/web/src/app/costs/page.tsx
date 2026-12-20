@@ -1,9 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { use$ } from '@legendapp/state/react';
 import type { CostItem, CostCategory, Apartment, CostInsightMarks, SubscriptionLine, UserSettings } from '@homeup/core';
 import { toast } from '@/lib/toast';
 import { ArrowLeft, X } from 'lucide-react';
@@ -33,7 +32,7 @@ import { MoneyView } from './money-view';
 import { upBankApi } from '@/lib/up-bank-client';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
-import { useRows } from '@homeup/core';
+import { useRows, useCostItems } from '@homeup/core';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
@@ -63,22 +62,14 @@ export default function CostsPage() {
   useReconnectSync(items$);
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(items$, currentUserId);
 
-  const items = use$(() =>
-    Object.values(items$.get() ?? {})
-      .filter((i): i is CostItem => !!i && !i.deleted)
-      // Drop $0 grocery "actual" lines — leftovers from sessions started then undone.
-      .filter((i) => !(i.category === 'grocery_estimate' && !i.is_estimate && (i.amount ?? 0) === 0))
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-  );
+  // The same array while the lines stay, so the chart's months are not worked out on every render (HOUP-967).
+  const items = useCostItems(items$);
 
   const storeLoaded = useStoreLoaded(items$);
 
   // Derive setup total from the setup items store (replaces the fetchSetupTotal Supabase call).
-  const setupTotalCents = use$(() =>
-    Object.values(setupItems$(suggestSetup ? group?.id : undefined).get() ?? {})
-      .filter((i) => !!i && !i.deleted)
-      .reduce((sum, i) => sum + (i.est_price ?? 0), 0) * 100
-  );
+  const setupRows = useRows(setupItems$(suggestSetup ? group?.id : undefined));
+  const setupTotalCents = useMemo(() => setupRows.reduce((sum, i) => sum + (i.est_price ?? 0), 0) * 100, [setupRows]);
 
   const wide = useWideLayout();
   const [payments, setPayments] = useState(false);
