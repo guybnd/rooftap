@@ -1,7 +1,7 @@
 // HOUP-96: unit coverage for the pure, device-independent seam members of
 // `nativeStoreEnvironment` (environment.ts). Native modules it touches at
 // import time (NetInfo, AppState, expo-sqlite/kv-store's SQLiteStorage,
-// expo-crypto, the Legend SQLite persist plugin, and the native Supabase
+// expo-crypto and the native Supabase
 // client binding) are mocked below — no device/simulator needed.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,10 +40,6 @@ vi.mock('expo-sqlite/kv-store', () => ({
       sqliteData.set(key, value);
     }
   },
-}));
-
-vi.mock('@legendapp/state/persist-plugins/expo-sqlite', () => ({
-  observablePersistSqlite: vi.fn(() => ({ __plugin: 'sqlite' })),
 }));
 
 vi.mock('expo-crypto', () => ({

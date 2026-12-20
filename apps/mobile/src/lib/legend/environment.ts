@@ -10,7 +10,6 @@
 // via getSupabaseClient() elsewhere — see supabase-client.ts) instead of a
 // build-time-configured browser client.
 
-import { observablePersistSqlite } from '@legendapp/state/persist-plugins/expo-sqlite';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -18,14 +17,20 @@ import { Crypto } from '@/lib/device/crypto';
 import { configureStoreEnvironment, type StoreEnvironment } from '@homeup/core';
 import { getCurrentSupabaseClient } from '../supabase-client';
 import { perfMark } from '../perf-log';
+import { DeferredPersistSqlite } from './deferred-persist';
 
 // Pre-rename file name, kept: changing it would strand every install's local cache.
 const sqliteStorage = new SQLiteStorage('HomeUp.db');
 
-let persistPlugin: ReturnType<typeof observablePersistSqlite> | undefined;
+// The lists' local copy writes off the JS thread, a table at a time (deferred-persist.ts).
+let persistPlugin: DeferredPersistSqlite | undefined;
 function getSqlitePersist() {
   if (!persistPlugin) {
-    persistPlugin = observablePersistSqlite(sqliteStorage);
+    persistPlugin = new DeferredPersistSqlite(sqliteStorage);
+    // Going to the background writes what is left at once: Android may end the app from there.
+    AppState.addEventListener('change', (next) => {
+      if (next !== 'active') void persistPlugin?.flush();
+    });
   }
   return persistPlugin;
 }
