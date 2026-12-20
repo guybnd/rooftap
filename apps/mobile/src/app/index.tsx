@@ -16,8 +16,9 @@
 import * as React from 'react';
 import { Redirect } from 'expo-router';
 import { ScreenBackground } from '@homeup/ui';
-import { OFFICIAL_SERVER_URL, getStoredServer } from '@/lib/server-config';
-import { getSupabaseClient, hasStoredSession } from '@/lib/supabase-client';
+import { OFFICIAL_SERVER_URL } from '@/lib/server-config';
+import { takeBootGate } from '@/lib/boot-gate';
+import { BootMark, discardBoot } from '@/lib/boot-timeline';
 
 type Destination = '/server-picker' | '/login' | '/home';
 
@@ -27,14 +28,16 @@ export default function Index() {
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
-      const server = await getStoredServer();
+      // Started early by the root layout (lib/boot-gate.ts): usually done by now.
+      const { server, signedIn } = await takeBootGate();
       if (!server) {
         if (!cancelled) setDestination(OFFICIAL_SERVER_URL ? '/login' : '/server-picker');
+        discardBoot();
         return;
       }
-      getSupabaseClient(server.config);
-      const signedIn = await hasStoredSession(server.config);
       if (!cancelled) setDestination(signedIn ? '/home' : '/login');
+      // Startup timeline: only a start that opens on Home is kept.
+      if (!signedIn) discardBoot();
     })();
     return () => {
       cancelled = true;
@@ -45,5 +48,10 @@ export default function Index() {
   // Stack's default (near-white) card showing, a white flash on every cold
   // start once the splash overlay faded.
   if (!destination) return <ScreenBackground />;
-  return <Redirect href={destination} />;
+  return (
+    <>
+      <BootMark name="routeDecided" />
+      <Redirect href={destination} />
+    </>
+  );
 }

@@ -30,7 +30,8 @@ export interface StoreEnvironment {
    * triggers. Replaces `useReconnectSync`'s `window 'online'` +
    * `document 'visibilitychange' -> visible` listeners.
    */
-  subscribeReconnect(sync: () => void): () => void;
+  /** `collection` names the store's table, so a return to the app can catch up the page on screen first. */
+  subscribeReconnect(sync: () => void, collection?: string): () => void;
   /**
    * Subscribes to foreground/background transitions for the fallback-sync
    * timer's start/stop. Replaces `acquireSyncCoordinator`'s visibilitychange

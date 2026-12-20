@@ -27,6 +27,7 @@ import {
   spaceGridSlotAt,
   splitTabBar,
   useRecentSectionIds,
+  useResumeContext,
   type Section,
 } from "@homeup/core";
 import { sectionIcons } from "@/lib/section-icons";
@@ -525,6 +526,8 @@ export function SectionTabBar({
   // so all 4 render inline instead (2 left + 2 right) and overflow stays empty.
   const { primary, overflow } = splitTabBar(enabledSections);
   const barSectionIds = new Set(primary.map((s) => s.id));
+  // Back on the tab, this page's lists catch up first, then Home's, then the bar's (core resume-stagger.ts).
+  useResumeContext(currentSectionId, primary.map((s) => s.id));
 
   // The More sheet's Recent strip (core recent-sections.ts): this device's
   // last-opened spaces, never the bar's own or the one you're on.

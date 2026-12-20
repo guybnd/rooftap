@@ -652,7 +652,7 @@ function acquireSyncCoordinator(
 
     const unsubscribeForeground = env.subscribeForeground(startTimer, stopTimer);
     // Back online or back in the app: catch up on what realtime missed.
-    const unsubscribeReconnect = env.subscribeReconnect(sync);
+    const unsubscribeReconnect = env.subscribeReconnect(sync, collection);
     if (env.isForeground()) startTimer();
 
     coord = {

@@ -66,8 +66,14 @@ import { CookHeadsHost } from '@/features/cook/cook-heads-host';
 import { useUpdateToasts } from '@/lib/use-update-toasts';
 import { useWidgetSync } from '@/widgets/use-widget-sync';
 import { usePhonePortraitLock } from '@/lib/device/portrait-lock';
+import { BootMark, markBoot } from '@/lib/boot-timeline';
+import { prefetchBootGate } from '@/lib/boot-gate';
 
 SplashScreen.preventAutoHideAsync();
+// The sign-in gate's SecureStore reads run while the fonts load (lib/boot-gate.ts).
+prefetchBootGate();
+// Startup timeline: every module this layout imports has run by now.
+markBoot('codeLoaded');
 
 // Approximate visible height of PrimaryTabBar's own content (icon row + label,
 // excluding the safe-area inset it separately pads for) — ToastHost adds the
@@ -171,7 +177,12 @@ export default function RootLayout() {
     <>
       {/* First and always mounted, so the guards run while fonts load too. */}
       <RootEffects />
-      {fontsLoaded || fontError ? <AppShell /> : null}
+      {fontsLoaded || fontError ? (
+        <>
+          <BootMark name="fontsReady" />
+          <AppShell />
+        </>
+      ) : null}
     </>
   );
 }

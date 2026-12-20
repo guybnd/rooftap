@@ -17,7 +17,15 @@ import type { PersistMetadata } from '@legendapp/state/sync';
 import { observablePersistIndexedDB } from '@legendapp/state/persist-plugins/indexeddb';
 import { createClient } from '@/lib/supabase/client';
 import { browserStore } from '@/lib/local-prefs-web';
-import { STORE_MODULES, configureStoreEnvironment, stripSymbolKeys, type StoreEnvironment } from '@homeup/core';
+import { STORE_MODULES, configureStoreEnvironment, createResumeStagger, resumeRank, stripSymbolKeys, type StoreEnvironment } from '@homeup/core';
+
+// Back on the tab, the stores catch up one by one after the page has drawn (core resume-stagger.ts).
+const resumeStagger = createResumeStagger();
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') resumeStagger.clear();
+  });
+}
 
 // Every IndexedDB-backed store's persist `name` must be declared up front: the
 // plugin opens the database once and can't add object stores without a version
@@ -97,13 +105,14 @@ const browserStoreEnvironment: StoreEnvironment = {
   isForeground() {
     return typeof document === 'undefined' ? true : document.visibilityState === 'visible';
   },
-  subscribeReconnect(sync) {
-    const onVisible = () => { if (document.visibilityState === 'visible') sync(); };
+  subscribeReconnect(sync, collection) {
+    const onVisible = () => { if (document.visibilityState === 'visible') resumeStagger.add(sync, collection ? resumeRank(collection) : 3); };
     window.addEventListener('online', sync);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.removeEventListener('online', sync);
       document.removeEventListener('visibilitychange', onVisible);
+      resumeStagger.remove(sync);
     };
   },
   subscribeForeground(onForeground, onBackground) {

@@ -23,6 +23,7 @@ import type {
   SetupItem,
 } from '../types';
 import { useReconnectSync } from '../data/create-group-store';
+import { setHomeCollections } from '../data/resume-stagger';
 import {
   apartmentChecklistItems$,
   apartmentChecklistResponses$,
@@ -109,6 +110,25 @@ export function homeSetupProgress(items: SetupItem[]): { done: number; total: nu
 }
 
 const isWatching = (w: ShopperWant) => w.status === 'watching';
+
+// After a return to the app, Home's tables catch up right after the page on screen (core resume-stagger.ts).
+setHomeCollections(
+  [
+    householdTasks$,
+    groupEvents$,
+    appointments$,
+    apartments$,
+    apartmentChecklistItems$,
+    apartmentChecklistResponses$,
+    costItems$,
+    setupItems$,
+    groceryItems$,
+    shopperWants$,
+    shopperPriceSnapshots$,
+    checklists$,
+    checklistItems$,
+  ].map((s) => s.collection),
+);
 
 /**
  * Each list keeps its identity until one of its rows changes (useRows), so

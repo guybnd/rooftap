@@ -61,6 +61,7 @@ import {
   useModules,
   useNavShiftMs,
   useRecentSectionIds,
+  useResumeContext,
   type Section,
   type SectionHueSwatch,
 } from '@homeup/core';
@@ -239,6 +240,8 @@ export function PrimaryTabBar() {
   // rest overflow into the "More" sheet.
   const { primary, overflow } = splitTabBar(enabledSections);
   const barSectionIds = new Set(primary.map((s) => s.id));
+  // Back in the app, this page's lists catch up first, then Home's, then the bar's (core resume-stagger.ts).
+  useResumeContext(currentSectionId, primary.map((s) => s.id));
   // The bar's own are a tap away already, and so is the one you're on.
   const recentSections = pickRecentSections(recentIds, enabledSections, new Set([...barSectionIds, currentSectionId]));
   // While the app idles after launch, the bar's pages and the recent ones open in the background (HOUP-716).

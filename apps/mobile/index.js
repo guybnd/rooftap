@@ -5,6 +5,8 @@
 // widget provider ever fires WIDGET_ADDED/WIDGET_UPDATE/WIDGET_CLICK — which
 // can happen with the app process cold, before expo-router has mounted any
 // route (so _layout.tsx's own side-effect imports may not have run yet).
+// Startup timeline: notes when the code began to run, before anything else loads.
+import './src/lib/boot-start';
 import 'expo-router/entry';
 import { registerWidgetTaskHandler } from 'react-native-android-widget';
 import { widgetTaskHandler } from './src/widgets/widgetTaskHandler';

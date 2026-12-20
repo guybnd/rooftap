@@ -160,16 +160,30 @@ describe('nativeStoreEnvironment', () => {
       expect(sync).toHaveBeenCalledTimes(1);
     });
 
-    it('calls sync() on an AppState transition to active', async () => {
-      const { nativeStoreEnvironment } = await import('./environment');
-      const sync = vi.fn();
-      nativeStoreEnvironment.subscribeReconnect(sync);
+    it('calls sync() on an AppState transition to active, staggered after the page draws', async () => {
+      vi.useFakeTimers();
+      try {
+        const { nativeStoreEnvironment } = await import('./environment');
+        const { RESUME_FIRST_MS, RESUME_STEP_MS } = await import('@homeup/core');
+        const sync = vi.fn();
+        const other = vi.fn();
+        nativeStoreEnvironment.subscribeReconnect(sync);
+        nativeStoreEnvironment.subscribeReconnect(other);
 
-      fireAppState('background');
-      expect(sync).not.toHaveBeenCalled();
+        fireAppState('background');
+        vi.advanceTimersByTime(RESUME_FIRST_MS * 2);
+        expect(sync).not.toHaveBeenCalled();
 
-      fireAppState('active');
-      expect(sync).toHaveBeenCalledTimes(1);
+        fireAppState('active');
+        expect(sync).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(RESUME_FIRST_MS);
+        expect(sync).toHaveBeenCalledTimes(1);
+        expect(other).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(RESUME_STEP_MS);
+        expect(other).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('disposer tears down both the NetInfo and AppState listeners', async () => {
@@ -179,9 +193,15 @@ describe('nativeStoreEnvironment', () => {
 
       dispose();
 
-      fireNetInfo(true);
-      fireAppState('active');
-      expect(sync).not.toHaveBeenCalled();
+      vi.useFakeTimers();
+      try {
+        fireNetInfo(true);
+        fireAppState('active');
+        vi.advanceTimersByTime(5000);
+        expect(sync).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

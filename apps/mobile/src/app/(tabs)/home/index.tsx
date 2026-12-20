@@ -135,6 +135,7 @@ import {
   hiddenWithDisabledModules,
   useModules,
   useHomeAgenda,
+  useStoreLoaded,
   homeSpaces,
   UpOverviewProvider,
   useEventSave,
@@ -213,6 +214,7 @@ import { randomUUID } from '@/lib/uuid';
 import { sectionIconFor } from '@/lib/section-icons';
 import { nativeStoreEnvironment } from '@/lib/legend/environment';
 import { perfMark } from '@/lib/perf-log';
+import { BootMark } from '@/lib/boot-timeline';
 import { displayLocale } from '@homeup/core';
 
 // The people line's helpers (whosOnHookBuckets, unassignedCount) and the
@@ -436,6 +438,17 @@ export default function HomeSectionScreen() {
     >
       <HomeSectionBody />
     </UpOverviewProvider>
+  );
+}
+
+/** Startup timeline (lib/boot-timeline.ts): Home drawn with the household, then its to-dos loaded. */
+function HomeBootMarks({ tasks$ }: { tasks$: Parameters<typeof useStoreLoaded>[0] }) {
+  const filled = useStoreLoaded(tasks$);
+  return (
+    <>
+      <BootMark name="homeDrawn" />
+      <BootMark name="homeFilled" when={filled} />
+    </>
   );
 }
 
@@ -1369,6 +1382,7 @@ function HomeSectionBody() {
   return (
     // Hearth v2: an open lens borrows its section's glow.
     <ScreenBackground sectionId={shownLens ? HOME_LENS_META[shownLens].sectionId : undefined}>
+      <HomeBootMarks tasks$={tasks$} />
       {/* The top of the page's viewport, still while the page scrolls: the folding header reads the real offset against it. */}
       <Animated.View ref={pageTop} pointerEvents="none" collapsable={false} style={PAGE_TOP_MARK} />
       <KeyboardAwareScrollView

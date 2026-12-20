@@ -7,11 +7,15 @@ import { Linking, View } from 'react-native';
 import { Updates } from '@/lib/platform/updates';
 import { Application } from '@/lib/platform/application';
 import { useRouter } from 'expo-router';
-import { Download, Info, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react-native';
+import { Download, Info, RefreshCw, Sparkles, Timer, TriangleAlert } from 'lucide-react-native';
 import { Text, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Button } from '@homeup/ui';
 import {
   appStanding,
   appStandingLabel,
+  bootSteps,
+  bootTotalMs,
+  formatBootMs,
+  medianBootTotalMs,
   appUpdateNotice,
   serverVersionLabel,
   timeAgo,
@@ -21,6 +25,7 @@ import {
 } from '@homeup/core';
 import { WhatsNewGroups } from '@/components/whats-new/whats-new-list';
 import { buildCommit } from '@/lib/build-info';
+import { readBootHistory } from '@/lib/boot-timeline';
 import { useDataCache } from '@/lib/data-cache';
 import { refreshServerRelease } from '@/lib/server-release-refresh';
 import { ServerUpdatePanel } from './server-update';
@@ -77,6 +82,30 @@ function NewAppVersion() {
           {standing.latest ? `Get Rooftap ${standing.latest.version}` : 'Get the app'}
         </Button>
       )}
+    </SettingsPanel>
+  );
+}
+
+/** How long the last cold start took, step by step (core boot-timeline.ts), and the usual wait. */
+function StartupTimes() {
+  const [history] = React.useState(readBootHistory);
+  const last = history[0];
+  if (!last) return null;
+  const total = bootTotalMs(last.marks);
+  const usual = history.length > 1 ? medianBootTotalMs(history) : null;
+  const when = timeAgo(last.at);
+  return (
+    <SettingsPanel icon={Timer} title="Startup">
+      <SettingsInset>
+        <InfoRow
+          label="Last start to Home"
+          value={formatBootMs(total)}
+          status={[when, usual !== null ? `usually ${formatBootMs(usual)}` : null].filter(Boolean).join(' · ') || null}
+        />
+        {bootSteps(last.marks).map((step) => (
+          <InfoRow key={step.id} label={step.label} value={formatBootMs(step.ms)} />
+        ))}
+      </SettingsInset>
     </SettingsPanel>
   );
 }
@@ -159,6 +188,8 @@ export function AppUpdates() {
           {details}
         </Text>
       </SettingsPanel>
+
+      <StartupTimes />
 
       <SettingsPanel icon={RefreshCw} title="Updates">
         {!Updates.isEnabled ? (

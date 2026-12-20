@@ -14,7 +14,7 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState, type AppStateStatus } from 'react-native';
 import { Crypto } from '@/lib/device/crypto';
-import { configureStoreEnvironment, type StoreEnvironment } from '@homeup/core';
+import { configureStoreEnvironment, createResumeStagger, resumeRank, type StoreEnvironment } from '@homeup/core';
 import { getCurrentSupabaseClient } from '../supabase-client';
 import { perfMark } from '../perf-log';
 import { DeferredPersistSqlite } from './deferred-persist';
@@ -42,6 +42,13 @@ NetInfo.addEventListener((state) => {
   cachedIsConnected = state.isConnected ?? false;
 });
 
+// Back in the app, the stores catch up one by one, after the page has drawn
+// (core resume-stagger.ts), not all in the first frames.
+const resumeStagger = createResumeStagger();
+AppState.addEventListener('change', (state) => {
+  if (state !== 'active') resumeStagger.clear();
+});
+
 const nativeStoreEnvironment: StoreEnvironment = {
   get supabase() {
     return getCurrentSupabaseClient();
@@ -59,7 +66,7 @@ const nativeStoreEnvironment: StoreEnvironment = {
   isForeground() {
     return AppState.currentState === 'active';
   },
-  subscribeReconnect(sync) {
+  subscribeReconnect(sync, collection) {
     // Only a real offline-to-online change. NetInfo calls a new listener at
     // once with the current state, and again on every reachability probe or
     // network type change while still online; a pull on each of those ran on
@@ -71,12 +78,13 @@ const nativeStoreEnvironment: StoreEnvironment = {
       wasConnected = connected;
     });
     const onAppStateChange = (nextState: AppStateStatus) => {
-      if (nextState === 'active') sync();
+      if (nextState === 'active') resumeStagger.add(sync, collection ? resumeRank(collection) : 3);
     };
     const appStateSub = AppState.addEventListener('change', onAppStateChange);
     return () => {
       netSub();
       appStateSub.remove();
+      resumeStagger.remove(sync);
     };
   },
   subscribeForeground(onForeground, onBackground) {

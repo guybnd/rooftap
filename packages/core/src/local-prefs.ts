@@ -57,6 +57,7 @@ export const LOCAL_PREFS = {
   'assistant.bubbleSpot': { key: 'rooftap:bubble-spot', purpose: 'Where the Assistant bubble was dragged to' },
   'cook.headsDock': { key: 'rooftap.cook-heads', purpose: 'Where the running-cook heads sit' },
   'server.seenUpdate': { key: SEEN_SERVER_UPDATE_KEY, purpose: 'Server update already announced' },
+  'boot.recent': { key: 'rooftap.boot-recent', purpose: 'The last few cold starts, step by step, for Settings > About' },
   'sounds.on': { key: 'rooftap-sounds', purpose: 'The Sounds switch: the app plays its sounds', fallback: 'on' },
 } as const satisfies Record<string, LocalPrefSpec>;
 
