@@ -20,7 +20,6 @@
 // a found to-do swipes, ticks and holds exactly as on the Tasks screen.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { usePathname } from 'expo-router';
 import { use$ } from '@legendapp/state/react';
 import {
   Building2,
@@ -92,6 +91,7 @@ import {
 } from '@homeup/core';
 import { useGlobalSearchIndex, resolveGlobalHitAction, type GlobalHit } from '@homeup/core/src/hooks/use-global-search-index';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { useRouteChange } from '@/lib/route-now';
 import { useDataCache } from '@/lib/data-cache';
 import { getBoundSupabaseClient, getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { useCapture } from '@/components/capture/capture-context';
@@ -235,14 +235,10 @@ export function CaptureSheet() {
   // Anything inside the sheet that navigates (a task's "from Costs" link, a
   // checklist panel's "Open", a grocery's recipe chip) leaves the sheet
   // behind; close it so the destination isn't hidden under it.
-  const pathname = usePathname();
-  const openPathname = React.useRef(pathname);
-  React.useEffect(() => {
-    if (open) openPathname.current = pathname;
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => {
-    if (open && pathname !== openPathname.current) closeCapture();
-  }, [open, pathname, closeCapture]);
+  // Heard without a render (lib/route-now.ts): this sheet stays mounted over every page.
+  useRouteChange(() => {
+    if (open) closeCapture();
+  });
 
   // Identity hues for the launcher tiles' and chips' glyphs (Hearth v2).
   const { scheme } = useThemeMaterial();

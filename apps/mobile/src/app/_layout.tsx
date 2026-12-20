@@ -33,7 +33,8 @@ import { ShantellSans_800ExtraBold } from '@expo-google-fonts/shantell-sans/800E
 import { Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
 import { GeistMono_600SemiBold } from '@expo-google-fonts/geist-mono';
 import { Stack, usePathname } from 'expo-router';
-import { CrashPathTracker, useSendKeptCrashes } from '@/lib/crash-reports';
+import { useSendKeptCrashes } from '@/lib/crash-reports';
+import { RouteNow } from '@/lib/route-now';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -203,6 +204,8 @@ function AppShell() {
           <AppThemeProvider>
             <DataCacheProvider>
               <CaptureProvider>
+                {/* The one path reader for the hosts below and crash reports (lib/route-now.ts): first, so it is set before they read it. */}
+                <RouteNow />
                 <WidgetSync />
                 <UpdateToasts />
                 <AssistantAnswers />
@@ -219,8 +222,6 @@ function AppShell() {
                   <Stack screenOptions={{ headerShown: false }} />
                   <RouteTabBar />
                 </PopStage>
-                {/* The path a crash report names, as a pattern (lib/crash-reports.ts). */}
-                <CrashPathTracker />
                 <PopGrowNoteReset />
                 <RouteCookHeads />
                 <CaptureSheet />

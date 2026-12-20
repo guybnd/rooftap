@@ -15,7 +15,8 @@ import { authGateway, saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import { usePathname, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { currentPath } from '@/lib/route-now';
 import {
   fetchGroupData,
   getModulesSnapshot,
@@ -144,11 +145,6 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   const retryTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchAllRef = React.useRef<(() => Promise<void>) | null>(null);
   const router = useRouter();
-  const pathname = usePathname();
-  const pathnameRef = React.useRef(pathname);
-  React.useEffect(() => {
-    pathnameRef.current = pathname;
-  }, [pathname]);
 
   const fetchAll = React.useCallback(async () => {
     const server = await getStoredServer();
@@ -223,7 +219,8 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       setError(null);
       setLoading(false);
       writeDataCacheSnapshot({ group: null, userSettings: null, currentUserId: null });
-      redirectToLogin(router, pathnameRef.current);
+      // Read at the call (lib/route-now.ts): this provider wraps every screen and no longer renders on each page change.
+      redirectToLogin(router, currentPath() ?? '/');
       return;
     }
 
@@ -402,12 +399,11 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   });
 
   // HOUP-240: this provider wraps <Stack/> (every mounted screen, current and
-  // frozen) and its own render is driven by pathname changes (usePathname()
-  // above) on top of its own state — a fresh object literal here forces every
-  // useDataCache() consumer in the tree (every screen, not just the active
-  // one) to re-render on every single nav press, regardless of whether any
-  // field the screen actually reads changed. Memoized so the value's identity
-  // is stable across a pathname-only re-render.
+  // frozen). A fresh object literal here would make every useDataCache()
+  // consumer in the tree (every screen, not just the active one) render again
+  // whenever this provider renders, whether or not a field it reads changed.
+  // Memoized so the value's identity holds. (It no longer reads the path, so a
+  // page change does not render it at all: lib/route-now.ts.)
   const value = React.useMemo<DataCache>(
     () => ({
       group: clientReady ? group : null,

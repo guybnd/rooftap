@@ -5,7 +5,6 @@
 // and registers this phone. Not now asks once more a few days later.
 import * as React from 'react';
 import { View } from 'react-native';
-import { usePathname } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import {
   BottomSheet,
@@ -27,6 +26,7 @@ import {
   useNotificationAsk,
   type PushState,
 } from '@homeup/core';
+import { isHomePath, useRouteSelect } from '@/lib/route-now';
 import { useDataCache } from '@/lib/data-cache';
 import { sectionIcons } from '@/lib/section-icons';
 import { enablePush, readPushState } from '@/lib/push-registration';
@@ -50,10 +50,10 @@ function ReasonRow({ module, title }: { module: string; title: string }) {
 }
 
 export function NotificationAsk() {
-  const pathname = usePathname();
   const { group, isOnline, isGroupOwner, pendingInvitations } = useDataCache();
   const picker = useModulePicker({ isOwner: isGroupOwner, pendingInvitations: pendingInvitations.length });
-  const onHome = pathname === '/home' || pathname === '/';
+  // Renders again only when Home comes or goes, not on every page change (lib/route-now.ts).
+  const onHome = useRouteSelect(isHomePath);
   const [settled, setSettled] = React.useState(false);
   const [push, setPush] = React.useState<PushState>('unknown');
 

@@ -18,7 +18,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePathname } from 'expo-router';
+import { currentPath, useRouteChange, useRouteSelect } from '@/lib/route-now';
 import { ChevronDown, Maximize2, MessagesSquare, SquarePen, Trash2, X } from 'lucide-react-native';
 import {
   MOTION_DURATIONS_MS,
@@ -166,19 +166,21 @@ function PopupThread({
   const { isOnline } = useDataCache();
   React.useEffect(() => perfMark('helper:thread-mounted', `${slotKey} ${target.helper ?? 'rooftap'}`), []); // eslint-disable-line react-hooks/exhaustive-deps
   const openRoute = useOpenRoute();
-  // The screen behind the chat, so "this" in a question can mean what is open.
-  const pathname = usePathname();
-  const pathRef = React.useRef(pathname);
+  // The screen behind the chat, so "this" in a question can mean what is open. Read only while the
+  // chat is open: a closed chat does not render again on every page change (lib/route-now.ts).
+  // Closed, it keeps the page it closed on, so the "looking at" chip stays while the card shrinks.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read again each time the chat opens or closes
+  const closedOn = React.useMemo(() => currentPath(), [open]);
+  const pathname = useRouteSelect((p) => (open ? p : closedOn)) ?? undefined;
   const openRef = React.useRef(open);
   React.useEffect(() => {
     openRef.current = open;
   }, [open]);
-  React.useEffect(() => {
-    // A tap in the chat (a row, a link) opened another screen behind it: the
-    // item shows as usual, and a "Back to chat" pill brings the chat back.
-    if (pathRef.current !== pathname && openRef.current) onNavigateAway();
-    pathRef.current = pathname;
-  }, [pathname, onNavigateAway]);
+  // A tap in the chat (a row, a link) opened another screen behind it: the
+  // item shows as usual, and a "Back to chat" pill brings the chat back.
+  useRouteChange(() => {
+    if (openRef.current) onNavigateAway();
+  });
 
   // A reply that lands while the chat waits as a pill or bubble lights a dot
   // on it, instead of a banner over the screen. It goes out when the chat opens.
@@ -200,7 +202,7 @@ function PopupThread({
       void assistantApi.markRead(answer.conversation.id, { seen: true }).catch(() => {});
     },
     toast: popupToast,
-    screen: () => pathRef.current,
+    screen: currentPath,
     here: devicePosition,
   });
   const { conversation, loadError, send, reload } = thread;

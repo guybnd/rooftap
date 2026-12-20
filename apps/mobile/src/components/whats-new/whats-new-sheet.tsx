@@ -5,7 +5,7 @@
 // rest. Closing either marks the whole batch seen.
 import * as React from 'react';
 import { Modal, Pressable, View } from 'react-native';
-import { usePathname, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, Sparkles } from 'lucide-react-native';
 import {
@@ -32,6 +32,7 @@ import {
   whatsNewHeadline,
   type WhatsNewEntry,
 } from '@homeup/core';
+import { isHomePath, useRouteSelect } from '@/lib/route-now';
 import { useDataCache } from '@/lib/data-cache';
 import { sectionIcons } from '@/lib/section-icons';
 import { WhatsNewGroups } from './whats-new-list';
@@ -124,10 +125,10 @@ function Spotlight({
 
 export function WhatsNewSheet() {
   const router = useRouter();
-  const pathname = usePathname();
   const { group, userSettings, isGroupOwner, pendingInvitations } = useDataCache();
   const picker = useModulePicker({ isOwner: isGroupOwner, pendingInvitations: pendingInvitations.length });
-  const onHome = pathname === '/home' || pathname === '/';
+  // Renders again only when Home comes or goes, not on every page change (lib/route-now.ts).
+  const onHome = useRouteSelect(isHomePath);
   const [settled, setSettled] = React.useState(false);
   React.useEffect(() => {
     if (!onHome || !group || picker.open) return;

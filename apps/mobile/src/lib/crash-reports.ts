@@ -5,31 +5,22 @@
 // Rooftap team.
 import * as React from 'react';
 import { Platform } from 'react-native';
-import { usePathname } from 'expo-router';
 import { Updates } from '@/lib/platform/updates';
 import { sendKeptCrashes, type CrashContext, type CrashReceipt, type CrashSender } from '@homeup/core';
 import { api, serverSession } from '@/lib/api-client';
 import { buildCommit } from '@/lib/build-info';
+import { currentPath } from '@/lib/route-now';
 
 // The error screen sits above the router's providers, so it can't ask for
-// the path itself. A leaf in the root layout keeps the last one here.
-let lastPath: string | null = null;
-
-/** Keeps the current path for a crash report; only its pattern is ever sent. */
-export function CrashPathTracker() {
-  const path = usePathname();
-  React.useEffect(() => {
-    lastPath = path;
-  }, [path]);
-  return null;
-}
+// the path itself: the root layout's RouteNow leaf keeps it (route-now.ts).
+// Only its pattern is ever sent.
 
 /** What a report says about this phone and app. */
 export function crashContext(): CrashContext {
   const ios = Platform.OS === 'ios';
   return {
     platform: ios ? 'ios' : 'android',
-    path: lastPath,
+    path: currentPath(),
     os: ios ? `iOS ${Platform.Version}` : `Android API ${Platform.Version}`,
     app: Updates.runtimeVersion ?? null,
     build: buildCommit() ?? Updates.updateId?.slice(0, 8) ?? null,

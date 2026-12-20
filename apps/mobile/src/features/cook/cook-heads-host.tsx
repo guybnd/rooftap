@@ -6,7 +6,6 @@
 import * as React from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CookHeadFace, CookHeads, cn, toast, type CookHead } from '@homeup/ui';
 import {
@@ -23,6 +22,7 @@ import {
   type HeadDock,
   type RunningCook,
 } from '@homeup/core';
+import { useRouteSelect } from '@/lib/route-now';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { CookCard } from './cook-card';
@@ -56,7 +56,8 @@ export function CookHeadsHost({ bottomInset }: { bottomInset: number }) {
   const { group, currentUserId } = useDataCache();
   const cooks = useCooks(group?.id, currentUserId);
   const insets = useSafeAreaInsets();
-  const pathname = usePathname();
+  // Renders again only when cook mode comes or goes (lib/route-now.ts).
+  const inCookMode = useRouteSelect((p) => p !== null && isCookModePath(p));
   const openRoute = useOpenRoute();
   const list = cooks.cooks;
   const now = useCookClock(list.length > 0);
@@ -87,7 +88,7 @@ export function CookHeadsHost({ bottomInset }: { bottomInset: number }) {
   );
 
   // Cook mode (R4) is the cook in full; the heads step aside there.
-  if (!cooks.enabled || list.length === 0 || isCookModePath(pathname)) return null;
+  if (!cooks.enabled || list.length === 0 || inCookMode) return null;
 
   const heads = list.map((c) => toHead(c, now));
   const open = openId ? list.find((c) => c.session.id === openId) ?? null : null;
