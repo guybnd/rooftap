@@ -19,6 +19,8 @@ const full: BootMarks = {
   codeLoaded: 1100,
   fontsReady: 1250,
   routeDecided: 1400,
+  homeCode: 1500,
+  homeBuild: 1700,
   homeDrawn: 2000,
   homeFilled: 2100,
   settled: 3500,
@@ -31,7 +33,9 @@ describe('bootSteps', () => {
       ['codeLoaded', 800],
       ['fontsReady', 150],
       ['routeDecided', 150],
-      ['homeDrawn', 600],
+      ['homeCode', 100],
+      ['homeBuild', 200],
+      ['homeDrawn', 300],
       ['homeFilled', 100],
       ['settled', 1500],
     ]);
@@ -49,6 +53,12 @@ describe('bootSteps', () => {
     expect(steps[2].ms).toBe(150);
     const noFonts = { ...full, fontsReady: undefined };
     expect(bootSteps(noFonts).find((s) => s.id === 'routeDecided')?.ms).toBe(300);
+  });
+
+  it("shows 0 for Home's code loaded early, and starts the next step at the latest mark", () => {
+    const steps = bootSteps({ ...full, homeCode: 1200 });
+    expect(steps.find((s) => s.id === 'homeCode')?.ms).toBe(0);
+    expect(steps.find((s) => s.id === 'homeBuild')?.ms).toBe(300);
   });
 
   it('gives no length to a step that runs backwards', () => {

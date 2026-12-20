@@ -37,6 +37,11 @@ export function prefetchBootGate(): void {
   p.then(() => setTimeout(drop, BOOT_GATE_KEEP_MS), drop);
 }
 
+/** The early reads, if started and not taken yet, without taking them (lib/boot-warm.ts). */
+export function peekBootGate(): Promise<BootGate> | undefined {
+  return early;
+}
+
 /** The early reads, once; any later call reads afresh (after a sign-out the answer differs). */
 export function takeBootGate(): Promise<BootGate> {
   const p = early ?? readBootGate();

@@ -27,7 +27,7 @@ import {
   BricolageGrotesque_800ExtraBold,
 } from '@expo-google-fonts/bricolage-grotesque';
 import { Fraunces_700Bold } from '@expo-google-fonts/fraunces';
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Fredoka_700Bold } from '@expo-google-fonts/fredoka';
 import { ArchivoBlack_400Regular } from '@expo-google-fonts/archivo-black/400Regular';
 import { ShantellSans_700Bold } from '@expo-google-fonts/shantell-sans/700Bold';
@@ -70,6 +70,7 @@ import { useWidgetSync } from '@/widgets/use-widget-sync';
 import { usePhonePortraitLock } from '@/lib/device/portrait-lock';
 import { BootMark, markBoot } from '@/lib/boot-timeline';
 import { prefetchBootGate } from '@/lib/boot-gate';
+import { warmHomeWhenSignedIn } from '@/lib/boot-warm';
 
 SplashScreen.preventAutoHideAsync();
 // The sign-in gate's SecureStore reads run while the fonts load (lib/boot-gate.ts).
@@ -174,6 +175,8 @@ export default function RootLayout() {
     // Pop's big number, headings and labels (theme-vars.ts), the default by day.
     ArchivoBlack_400Regular,
   });
+  // Home's code runs while the fonts load, on a start that goes to Home (lib/boot-warm.ts). After useFonts, so the fonts start loading first.
+  useEffect(() => warmHomeWhenSignedIn(), []);
 
   return (
     <>

@@ -26,14 +26,22 @@ vi.mock('react-native-reanimated', async () => {
 });
 
 vi.mock('@/components/splash-icon', () => ({ SPLASH_ICON: 1 }));
+const route = vi.hoisted(() => ({ path: '/home' }));
+vi.mock('@/lib/route-now', () => ({
+  isHomePath: (p: string | null) => p === '/home' || p === '/',
+  useRouteSelect: <T,>(select: (p: string | null) => T) => select(route.path),
+}));
 
 const { AnimatedSplashOverlay } = await import('@/components/animated-icon');
+const { markLaunchReady, resetLaunchReady } = await import('@/lib/launch-ready');
 
 beforeEach(() => {
   vi.useFakeTimers();
   hideAsync.mockClear();
   shown.onDisplay = undefined;
   shown.mounts = 0;
+  route.path = '/home';
+  resetLaunchReady();
 });
 afterEach(() => {
   cleanup();
@@ -56,6 +64,35 @@ describe('AnimatedSplashOverlay (HOUP-763)', () => {
     const view = render(<AnimatedSplashOverlay />);
     await act(async () => void vi.advanceTimersByTime(4000));
     expect(hideAsync).toHaveBeenCalledTimes(1);
+    // Home never said it drew either: the overlay still goes after its wait for the page.
+    await act(async () => void vi.advanceTimersByTime(5000));
+    expect(view.container.innerHTML).toBe('');
+  });
+
+  it('keeps the logo up until Home has drawn, then lets go', async () => {
+    const view = render(<AnimatedSplashOverlay />);
+    await act(async () => shown.onDisplay?.());
+    expect(hideAsync).toHaveBeenCalledTimes(1);
+    await act(async () => void vi.advanceTimersByTime(2000));
+    expect(view.container.innerHTML).not.toBe('');
+    await act(async () => markLaunchReady());
+    await act(async () => void vi.advanceTimersByTime(2000));
+    expect(view.container.innerHTML).toBe('');
+  });
+
+  it('does not wait on a first page other than Home', async () => {
+    route.path = '/login';
+    const view = render(<AnimatedSplashOverlay />);
+    await act(async () => shown.onDisplay?.());
+    await act(async () => void vi.advanceTimersByTime(1000));
+    expect(view.container.innerHTML).toBe('');
+  });
+
+  it('lets go anyway when Home never draws', async () => {
+    const view = render(<AnimatedSplashOverlay />);
+    await act(async () => shown.onDisplay?.());
+    await act(async () => void vi.advanceTimersByTime(2500));
+    expect(view.container.innerHTML).not.toBe('');
     await act(async () => void vi.advanceTimersByTime(2000));
     expect(view.container.innerHTML).toBe('');
   });

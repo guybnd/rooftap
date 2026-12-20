@@ -214,8 +214,11 @@ import { randomUUID } from '@/lib/uuid';
 import { sectionIconFor } from '@/lib/section-icons';
 import { nativeStoreEnvironment } from '@/lib/legend/environment';
 import { perfMark } from '@/lib/perf-log';
-import { BootMark } from '@/lib/boot-timeline';
+import { BootMark, markBoot } from '@/lib/boot-timeline';
 import { displayLocale } from '@homeup/core';
+
+// Startup timeline: Home's code and every module it imports has run (often early, lib/boot-warm.ts).
+markBoot('homeCode');
 
 // The people line's helpers (whosOnHookBuckets, unassignedCount) and the
 // lede's countdown come from core's home/hero-modules.ts, shared with web.
@@ -440,6 +443,8 @@ function TomorrowCall({ on, call, takes }: { on: boolean; call: () => void; take
 // The bank overview wraps Home so the Budget figures follow real payments and
 // the Budget space can show the latest ones. Opening Home reads Up once.
 export default function HomeSectionScreen() {
+  // Startup timeline: the move to Home is done and its screen starts to build (the first call only counts).
+  markBoot('homeBuild');
   const modules = useModules();
   return (
     <UpOverviewProvider api={upBankApi} enabled={modules.server('connectors.up-bank')} linking={modules.server('connectors.up-bank-links')}

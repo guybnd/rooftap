@@ -22,6 +22,7 @@ import {
 import * as React from 'react';
 import { AppState } from 'react-native';
 import './local-prefs';
+import { markLaunchReady } from './launch-ready';
 
 const now = () => performance.now();
 
@@ -96,8 +97,11 @@ export function markHomeDrawn(): void {
 export function BootMark({ name, when = true }: { name: BootMarkName; when?: boolean }) {
   React.useEffect(() => {
     if (!when) return;
-    if (name === 'homeDrawn') markHomeDrawn();
-    else markBoot(name);
+    if (name === 'homeDrawn') {
+      markHomeDrawn();
+      // The launch logo lets go now (lib/launch-ready.ts), whether or not this start is timed.
+      markLaunchReady();
+    } else markBoot(name);
   }, [name, when]);
   return null;
 }

@@ -25,6 +25,13 @@ export const BOOT_MARKS = [
   'fontsReady',
   /** The app knows where to open (Home, sign-in or the server picker). */
   'routeDecided',
+  /**
+   * Home's code is loaded (Home's route file and every module it imports has run).
+   * The phone loads it early, while the fonts load, so this mark often comes before the ones above it.
+   */
+  'homeCode',
+  /** Home's screen starts to build: the move to Home and the tab pages around it are done. */
+  'homeBuild',
   /** Home has drawn with the household. */
   'homeDrawn',
   /** Home's lists have their rows. */
@@ -37,11 +44,14 @@ export type BootMark = (typeof BOOT_MARKS)[number];
 export type BootMarks = Partial<Record<BootMark, number>>;
 
 /** One step of a start: from the mark before it to its own mark. */
-export const BOOT_STEPS: readonly { id: BootMark; label: string }[] = [
+export const BOOT_STEPS: readonly { id: BootMark; label: string; early?: boolean }[] = [
   { id: 'codeStart', label: 'Start the code' },
   { id: 'codeLoaded', label: 'Load the code' },
   { id: 'fontsReady', label: 'Load the fonts' },
   { id: 'routeDecided', label: 'Check sign-in' },
+  // Loaded while the fonts load: 0 when it was done before sign-in was checked.
+  { id: 'homeCode', label: "Load Home's code", early: true },
+  { id: 'homeBuild', label: 'Go to Home' },
   { id: 'homeDrawn', label: 'Draw Home' },
   { id: 'homeFilled', label: 'Fill the lists' },
   { id: 'settled', label: 'Settle' },
@@ -74,19 +84,25 @@ export interface BootStep {
 
 const valid = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
-/** Each step's length. A step with a missing end, or one that runs backwards, has no length. */
+/**
+ * Each step's length. A step starts at the latest earlier mark that was recorded.
+ * A step with a missing end has no length, and so has one that runs backwards,
+ * unless it may run early (its work was done during an earlier step): that one is 0.
+ */
 export function bootSteps(marks: BootMarks): BootStep[] {
   return BOOT_STEPS.map((step) => {
     const i = BOOT_MARKS.indexOf(step.id);
     const end = marks[step.id];
     // Settle runs from Home drawn: the lists may fill before or after it.
-    // Any other step starts at the closest earlier mark that was recorded.
     let start: number | undefined = step.id === 'settled' && valid(marks.homeDrawn) ? marks.homeDrawn : undefined;
-    for (let j = i - 1; j >= 0 && start === undefined; j--) {
-      const m = marks[BOOT_MARKS[j]];
-      if (valid(m)) start = m;
+    if (start === undefined) {
+      for (let j = 0; j < i; j++) {
+        const m = marks[BOOT_MARKS[j]];
+        if (valid(m) && (start === undefined || m > start)) start = m;
+      }
     }
-    const ms = valid(end) && valid(start) && end >= start ? Math.round(end - start) : null;
+    let ms: number | null = null;
+    if (valid(end) && valid(start)) ms = end >= start ? Math.round(end - start) : step.early ? 0 : null;
     return { id: step.id, label: step.label, ms };
   });
 }

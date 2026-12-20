@@ -6,6 +6,7 @@
 // needed) and to the existing accept/decline flow (AcceptInvitationDialog,
 // HOUP-84). Every one of the 20 `if (!group)` dead ends renders this.
 import * as React from 'react';
+import { markLaunchReady } from '@/lib/launch-ready';
 import { NoGroupState, ScreenBackground } from '@homeup/ui';
 import type { GroupInvitation } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -14,6 +15,8 @@ import { AcceptInvitationDialog } from '@/features/settings/panels/accept-invita
 
 export function NoGroupScreen() {
   const { pendingInvitations, refresh } = useDataCache();
+  // Home with no household yet has drawn too: the launch logo lets go (lib/launch-ready.ts).
+  React.useEffect(() => markLaunchReady(), []);
   const [creating, setCreating] = React.useState(false);
   const [reviewingInvite, setReviewingInvite] = React.useState<GroupInvitation | null>(null);
 
