@@ -26,6 +26,7 @@ import { Animated } from 'react-native';
 import { MOTION_DURATIONS_MS, useNavShiftMs, useNavSpeed } from '@homeup/core';
 import { ArriveScope, useStillMotion, useThemeMaterial } from '@homeup/ui';
 import { pageLeaving } from './pop-page-sweep';
+import { switchDrawn, switchMounting } from '@/lib/switch-times';
 
 // Set once the app's first section root has mounted.
 let launched = false;
@@ -49,6 +50,8 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   const moves = page === 'sweep' || (page === 'rise' && navSpeed !== 'plain');
   // The page the app opens on: under Pop it arrives too (its stickers land; Graphite's parts rise), though it has no slide to wait behind.
   const [opens] = React.useState(() => !launched && moves && !reduceMotion);
+  // A visit the person tapped to (not the app's opening, not a page opened in the background), for the page switch timings.
+  const [tapped] = React.useState(() => launched && navigation.isFocused?.() !== false);
   const [ready, setReady] = React.useState(() => {
     // Opened in the background (a warmed tab): nothing is on screen to wait for.
     if (navigation.isFocused?.() === false) return true;
@@ -59,6 +62,12 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
   const [fade] = React.useState(() => new Animated.Value(ready || reduceMotion ? 1 : 0));
   // Mounted while the old page is still leaving: its fade waits until that page is gone, so the two never show together.
   const [fadeAfterMs, setFadeAfterMs] = React.useState(0);
+
+  // A tapped first visit: the page switch timings count it as one (lib/switch-times.ts). In the tap's commit, before any frame.
+  const switchId = React.useRef(0);
+  React.useLayoutEffect(() => {
+    if (tapped) switchId.current = switchMounting();
+  }, [tapped]);
 
   React.useEffect(() => {
     if (ready) return;
@@ -96,6 +105,7 @@ export function DeferredScene({ navigation, children }: { navigation: Transition
 
   React.useEffect(() => {
     if (!ready) return;
+    if (tapped) switchDrawn(switchId.current);
     // The page fades in as a whole while its blocks cascade over it, so
     // the parts that aren't blocks (stat rows, search, chips) and rows a
     // list mounts a beat later come in softly too instead of popping.

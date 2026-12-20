@@ -37,6 +37,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import { PopTabSweep, type SweepBox } from './pop-tab-sweep';
 import { setSweepDirection } from './pop-page-sweep';
+import { switchTapped } from '@/lib/switch-times';
 import {
   MOTION_DURATIONS_MS,
   POP_HOP,
@@ -267,6 +268,8 @@ export function PrimaryTabBar() {
     // the pages hear of the change (focus, blur) before the bar draws again.
     sweepToward.current(primary.some((p) => p.id === section.id) ? section.id : 'more');
     perfMark('nav:press', section.basePath);
+    // Settings > About > Page switches (lib/switch-times.ts).
+    switchTapped(section.basePath);
     perfWatchJs(section.basePath, 2500);
     // HOUP-240 stacked a new screen instance per tab tap; `navigate` didn't
     // fix that (it only reuses the route already on top). Section roots are
