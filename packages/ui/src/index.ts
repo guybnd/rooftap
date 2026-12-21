@@ -23,6 +23,7 @@ export * from './primitives/use-first-move';
 export * from './primitives/glow-svg';
 export * from './hooks/use-keyboard-offset';
 export * from './hooks/use-draw-in-steps';
+export * from './hooks/use-screen-reader';
 
 export * from './components/background-texture';
 export * from './components/screen-background';

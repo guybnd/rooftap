@@ -197,7 +197,7 @@ import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
 import { HeroCustomizeSheet } from '@/features/home/hero-customize-sheet';
 import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading';
-import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard } from '@homeup/ui';
+import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowContext } from '@homeup/ui';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
@@ -1409,6 +1409,8 @@ function HomeSectionBody() {
         onLayout={(e) => { pageAt.current.view = e.nativeEvent.layout.height; }}
         onContentSizeChange={(_w, h) => { pageAt.current.content = h; }}
       >
+        {/* HOUP-1023: the feed draws only the rows near the screen, and more as the page scrolls (ui useDrawInSteps). */}
+        <ScrollWindowContext.Provider value={pageScrollY}>
         {/* H1: one lede. Hearth v2 (Pulse): the Hero count sits on the ground
             under the coral glow; no card around it. */}
         {/* Pop (round 2 "header", picked A): the big header folds into a slim bar as the page scrolls (ui pop-shrink-header). */}
@@ -1807,7 +1809,8 @@ function HomeSectionBody() {
               </Card>
             ) : (
               // HOUP-965: the top rows draw first, the rest a few per frame (ui DrawInSteps).
-              <DrawInSteps groups={feedGroups} items={(g) => g.items}>
+              // HOUP-1023: Tomorrow is always drawn, as a carried row lands in it; the end marker takes no room in the gap-3 column.
+              <DrawInSteps groups={feedGroups} items={(g) => g.items} drawThrough={(g) => g.key === tomorrowISO} gap={12}>
               {(feedGroup, drawn) => (
                 <View key={feedGroup.key} className="gap-1.5">
                   <FeedHeader
@@ -2025,6 +2028,7 @@ function HomeSectionBody() {
             }}
           />
         )}
+        </ScrollWindowContext.Provider>
       </KeyboardAwareScrollView>
       {/* Pop stamps All clear across Home; the other themes take the
           screen of their own (Guy's pick "clear", 2026-12-07). It is drawn over the
