@@ -482,8 +482,7 @@ export default function TasksSectionScreen() {
     router.setParams({ add: undefined });
   }, [addRequested, router]);
   const [actionSheetOpen, setActionSheetOpen] = React.useState(false);
-  // The Tasks helper lives in More, with its count (no badge in the head).
-  // Its brief loads in the open sheet, so its answer never redraws the list.
+  // The Tasks helper lives in More, with its count (no badge in the head); the sheet reads its brief only while open.
   const helperOn = useHelperOn('household');
   const settings = useModuleSettingsSheet('household');
   const [isGenerating, setIsGenerating] = React.useState(false);

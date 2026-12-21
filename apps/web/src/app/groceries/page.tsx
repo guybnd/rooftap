@@ -71,7 +71,7 @@ import {
   Settings as SettingsIcon,
 } from "@/components/ui/icons";
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
-import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
+import { HelperMenuItem } from '@/components/helper-button';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { GroceryItemCard, GroceryItemCardStandalone } from './grocery-item-card';
@@ -257,8 +257,6 @@ export default function GroceriesPage() {
   const aisleCards = useGroupCards();
   const [collapsedAisles, setCollapsedAisles] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
-  // The Groceries helper lives in More, with its count (no badge in the head).
-  const helper = useHelperEntry('groceries');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkSaving, setIsBulkSaving] = useState(false);
 
@@ -1260,7 +1258,7 @@ export default function GroceriesPage() {
                 >
                   {(close) => (
                     <>
-                      <HelperMenuItem entry={helper} close={close} />
+                      <HelperMenuItem module="groceries" close={close} />
                       {items.length > 0 && (
                         <MenuItem icon={<CheckSquare className="h-4 w-4" />} onClick={() => { enterSelectMode(); close(); }}>
                           Select

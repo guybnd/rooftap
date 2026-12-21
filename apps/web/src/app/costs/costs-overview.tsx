@@ -16,7 +16,7 @@
 import { Fragment, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
-import { useHelperEntry } from '@/components/helper-button';
+import { WithHelperEntry, useHelperOn } from '@/components/helper-button';
 import { CommentLine } from '@/components/comment-line';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
@@ -192,8 +192,8 @@ export function CostsOverview(props: CostsOverviewProps) {
   const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
   const [pick, setPick] = useState<CategoryPick | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  // The Money helper lives in More, with its count (no badge in the head).
-  const helper = useHelperEntry('costs');
+  // The Money helper lives in More, with its count (no badge in the head); the sheet reads its brief only while open.
+  const helperOn = useHelperOn('costs');
   const [panelsOpen, setPanelsOpen] = useState(false);
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
@@ -507,8 +507,12 @@ export function CostsOverview(props: CostsOverviewProps) {
           <div className="overflow-hidden rounded-2xl bg-muted/40">
             {onOpenPayments ? <MenuRow Icon={List} label="All payments" hint="Every payment as a list, to search and move." onClick={() => { setMoreOpen(false); onOpenPayments(); }} /> : null}
             {props.canSummarise ? <MenuRow Icon={Sparkles} label={`Summarise ${name}`} divided={!!onOpenPayments} onClick={() => ask(costsSummaryAsk(name))} /> : null}
-            {helper ? <MenuRow Icon={MessageSquare} label={helper.label} value={helper.detail ?? undefined} divided={!!onOpenPayments || !!props.canSummarise} onClick={() => { setMoreOpen(false); helper.open(); }} /> : null}
-            <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise || !!helper} onClick={() => ask(`Help me make sense of my costs in ${name}.`)} />
+            {helperOn ? (
+              <WithHelperEntry module="costs">
+                {(helper) => <MenuRow Icon={MessageSquare} label={helper.label} value={helper.detail ?? undefined} divided={!!onOpenPayments || !!props.canSummarise} onClick={() => { setMoreOpen(false); helper.open(); }} />}
+              </WithHelperEntry>
+            ) : null}
+            <MenuRow Icon={MessageSquare} label="Ask the assistant" divided={!!onOpenPayments || !!props.canSummarise || helperOn} onClick={() => ask(`Help me make sense of my costs in ${name}.`)} />
             <MenuRow Icon={LayoutDashboard} label="Panels" hint="Pick what shows above the categories." divided onClick={() => { setMoreOpen(false); setPanelsOpen(true); }} />
           </div>
           {onOpenSettings ? (

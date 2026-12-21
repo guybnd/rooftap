@@ -2,7 +2,7 @@
 
 import { reportError, pageReady } from '@homeup/core';
 import { HeroLede } from '@/components/ui/hero-lede';
-import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
+import { HelperMenuItem } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { syncState } from '@legendapp/state';
@@ -111,8 +111,6 @@ export default function TasksPage() {
   const [whoFilter, setWhoFilter] = useState<TaskWhoFilter>('all');
   const [search, setSearch] = useState('');
   const [groupBy, setGroupBy] = useState<GroupBy>('date');
-  // The helper lives in More, with its count (no badge in the head).
-  const helper = useHelperEntry('household');
   // Tasks added via quick-add this session — surfaced at the top so a freshly
   // added task is immediately visible/editable instead of sinking into a bucket
   // further down the list. Each pin self-expires after PIN_MS so the task then
@@ -443,7 +441,7 @@ export default function TasksPage() {
           >
             {(close) => (
               <>
-                <HelperMenuItem entry={helper} close={close} />
+                <HelperMenuItem module="household" close={close} />
                 <MenuItem
                   icon={<RotateCw className="h-3.5 w-3.5" />}
                   onClick={() => {

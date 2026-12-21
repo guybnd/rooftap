@@ -47,7 +47,6 @@ import { decode } from 'base64-arraybuffer';
 import {
   ArrowUpDown,
   BookOpen,
-  MessageSquare,
   ChevronDown,
   ChevronRight,
   Receipt,
@@ -93,7 +92,7 @@ import {
 import { GroupCardSlice, ListSlice, RowHost, groupFrameClass, listCards, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { GroceriesListHeader, GroceriesTripSummary, GroceriesCollapsedBar, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
-import { useHelperEntry } from '@/components/helper-button';
+import { HelperActionMenu } from '@/components/helper-button';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 // HOUP-225: aisle-collapse state persists across sessions as a local pref
@@ -290,8 +289,6 @@ export default function GroceriesSectionScreen() {
   const settings = useModuleSettingsSheet('groceries');
   // Compact header menus (More, List view options), anchored to their buttons.
   const [moreAnchor, setMoreAnchor] = React.useState<ActionMenuAnchor | null>(null);
-  // The Groceries helper lives in More, with its count (no badge in the head).
-  const helper = useHelperEntry('groceries');
   const [viewAnchor, setViewAnchor] = React.useState<ActionMenuAnchor | null>(null);
   // Collapse on scroll: once the lede + search block has scrolled off, the
   // slim GroceriesCollapsedBar takes over. `headBottomRef` is that block's
@@ -1498,7 +1495,6 @@ export default function GroceriesSectionScreen() {
     setViewAnchor(null);
   };
   const moreItems: ActionMenuItem[] = [
-    ...(helper ? [{ key: 'helper', label: helper.menuLabel, Icon: MessageSquare, onPress: () => (closeMenus(), helper.open()) }] : []),
     { key: 'select', label: 'Select', Icon: SquareCheck, onPress: () => (closeMenus(), setSelectMode(true)) },
     // HOUP-317: Reorder is aisle-only — One list has no drag/sort_order.
     ...(sortMode === 'aisle'
@@ -1741,7 +1737,8 @@ export default function GroceriesSectionScreen() {
         />
       )}
 
-      <ActionMenu anchor={moreAnchor} onClose={() => setMoreAnchor(null)} items={moreItems} />
+      {/* The Groceries helper is More's first item, with its count; its brief loads only while More is open. */}
+      <HelperActionMenu module="groceries" anchor={moreAnchor} onClose={() => setMoreAnchor(null)} items={moreItems} />
       <ActionMenu anchor={viewAnchor} onClose={() => setViewAnchor(null)} items={viewItems} />
 
       {showShopPill && pillSession && (

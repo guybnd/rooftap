@@ -7,8 +7,9 @@
 import { briefCount, helperAvailable, moduleHelper, openAssistantPopup, useHelperBrief, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
-import { SheetLinkRow } from '@homeup/ui';
+import { ActionMenu, SheetLinkRow, type ActionMenuProps } from '@homeup/ui';
 import { MessageSquare } from '@homeup/ui/src/icons';
+import type * as React from 'react';
 
 export interface HelperEntry {
   label: string;
@@ -25,7 +26,14 @@ export function useHelperOn(module: string): boolean {
   return helperAvailable(module, (id) => modules.isEnabled(id)) && modules.server('assistant.helpers') && !!moduleHelper(module);
 }
 
-export function useHelperEntry(module: string): HelperEntry | null {
+/**
+ * Reads the helper's brief, so it stays private to this file: a screen that
+ * called it would load the brief on its first draw and redraw whole when it
+ * lands. Screens use useHelperOn plus WithHelperEntry, HelperMenuRow or
+ * HelperActionMenu, which read it only while their menu is open (HOUP-966,
+ * HOUP-979; guard: apps/web/src/lib/helper-brief-reads.test.ts).
+ */
+function useHelperEntry(module: string): HelperEntry | null {
   const openRoute = useOpenRoute();
   const { group, currentUserId } = useDataCache();
   const on = useHelperOn(module);
@@ -52,17 +60,60 @@ export function useHelperEntry(module: string): HelperEntry | null {
  * when useHelperOn is true, so a list's dividers don't count an empty row.
  */
 export function HelperMenuRow({ module, onOpen }: { module: string; onOpen?: () => void }) {
-  const helper = useHelperEntry(module);
-  if (!helper) return null;
   return (
-    <SheetLinkRow
-      Icon={MessageSquare}
-      label={helper.label}
-      value={helper.detail ?? undefined}
-      onPress={() => {
-        onOpen?.();
-        helper.open();
-      }}
-    />
+    <WithHelperEntry module={module}>
+      {(helper) => (
+        <SheetLinkRow
+          Icon={MessageSquare}
+          label={helper.label}
+          value={helper.detail ?? undefined}
+          onPress={() => {
+            onOpen?.();
+            helper.open();
+          }}
+        />
+      )}
+    </WithHelperEntry>
   );
+}
+
+/**
+ * Draws `children` with the helper's entry (label, count, open), reading the
+ * brief only while it is mounted. Put it inside a menu or sheet body that
+ * mounts on open, for a row shape HelperMenuRow doesn't draw.
+ */
+export function WithHelperEntry({ module, children }: { module: string; children: (helper: HelperEntry) => React.ReactNode }) {
+  const helper = useHelperEntry(module);
+  return helper ? <>{children(helper)}</> : null;
+}
+
+/**
+ * A screen's More menu drawn with ActionMenu, with the helper as its first
+ * item. The brief loads only while the menu is open, so it costs the screen's
+ * first draw nothing and its answer redraws this menu, not the screen
+ * (HOUP-966, the ActionMenu twin of HelperMenuRow).
+ */
+export function HelperActionMenu({ module, anchor, onClose, items }: ActionMenuProps & { module: string }) {
+  const on = useHelperOn(module);
+  if (!on || !anchor) return <ActionMenu anchor={anchor} onClose={onClose} items={items} />;
+  return <OpenHelperActionMenu module={module} anchor={anchor} onClose={onClose} items={items} />;
+}
+
+function OpenHelperActionMenu({ module, anchor, onClose, items }: ActionMenuProps & { module: string }) {
+  const helper = useHelperEntry(module);
+  const all = helper
+    ? [
+        {
+          key: 'helper',
+          label: helper.menuLabel,
+          Icon: MessageSquare,
+          onPress: () => {
+            onClose();
+            helper.open();
+          },
+        },
+        ...items,
+      ]
+    : items;
+  return <ActionMenu anchor={anchor} onClose={onClose} items={all} />;
 }

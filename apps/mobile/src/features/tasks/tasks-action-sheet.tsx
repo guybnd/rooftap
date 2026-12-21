@@ -8,7 +8,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { MessageSquare, RotateCw, Settings, Sparkles } from '@homeup/ui/src/icons';
 import { Text, BottomSheet } from '@homeup/ui';
-import { useHelperEntry } from '@/components/helper-button';
+import { WithHelperEntry } from '@/components/helper-button';
 
 function ActionRow({
   icon,
@@ -45,28 +45,8 @@ export interface TasksActionSheetProps {
   movingActive: boolean;
   /** "Tasks & Reminders settings" (module-settings.ts), or null when there is nothing to set. */
   settings: { label: string; open: () => void } | null;
-  /** The module whose helper leads the sheet (its brief loads only while the sheet is open), or null. */
+  /** This screen's helper module, when its helper is on (useHelperOn). Its brief loads only while the sheet is open. */
   helperModule?: string | null;
-}
-
-/**
- * The helper's row. Its brief loads here, inside the open sheet, not on the
- * Tasks screen: an answer that landed after the screen drew redrew the whole
- * list (HOUP-968, the same fix as Costs' HelperMenuRow in HOUP-967).
- */
-function HelperActionRow({ module, onOpen }: { module: string; onOpen: () => void }) {
-  const helper = useHelperEntry(module);
-  if (!helper) return null;
-  return (
-    <ActionRow
-      icon={<MessageSquare size={16} className="text-muted-foreground" />}
-      label={helper.menuLabel}
-      onPress={() => {
-        onOpen();
-        helper.open();
-      }}
-    />
-  );
 }
 
 export function TasksActionSheet({ open, onOpenChange, onRefresh, onGenerate, isGenerating, movingActive, settings, helperModule }: TasksActionSheetProps) {
@@ -75,7 +55,20 @@ export function TasksActionSheet({ open, onOpenChange, onRefresh, onGenerate, is
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange}>
       <View className="gap-1 px-3 pb-2">
-        {helperModule ? <HelperActionRow module={helperModule} onOpen={close} /> : null}
+        {helperModule && (
+          <WithHelperEntry module={helperModule}>
+            {(helper) => (
+              <ActionRow
+                icon={<MessageSquare size={16} className="text-muted-foreground" />}
+                label={helper.menuLabel}
+                onPress={() => {
+                  close();
+                  helper.open();
+                }}
+              />
+            )}
+          </WithHelperEntry>
+        )}
         <ActionRow
           icon={<RotateCw size={16} className="text-muted-foreground" />}
           label="Refresh"
