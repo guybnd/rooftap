@@ -8,6 +8,134 @@ Each change people would notice gets a `whats-new/` entry (see `whats-new/README
 
 ## Unreleased
 
+## 1.6.0 (2026-12-21)
+
+This release ships a new APK for the speed work: smoother page moves, faster switches back to Home, and a fix for the app closing on start on some phones. It installs over 1.5.0.
+
+- The app no longer closes on start. On some Android phones the app could close right after it opened, while it drew a soft glow behind a page. It now starts as it should.
+- A quick tap on a tab stays a tap. On the phone, a quick tap on the bottom bar sometimes opened the tab picker when a page was slow to load. Now the picker opens only when you hold the tab.
+- Shorter list of recent changes in About. Each release in Settings > About now shows its five newest changes. Tap Show more to see the rest.
+- Settings opens its About tab at once. On the phone, About in Settings now shows straight away. The long list of recent changes fills in below while you read.
+- Costs settles faster when you open it. Costs now draws once when you open it. Comment counts, the Money helper's count and a fresh bank read no longer make the whole page draw again.
+- Record a speed profile in About. Settings, About now has a CPU profile row. It records what the app does for 10 seconds. It saves a file to Downloads, so we can find and fix slow spots on your phone. It works from the next app update.
+- Documents opens with your files at once. Documents now shows the files on your device the moment it opens. It no longer shows "No documents yet" first while it checks the server.
+- The app answers sooner when you open it. When you come back to the app, your lists now refresh one at a time after the page shows, so taps work at once. A fresh start also checks your sign-in while the app loads.
+- A calmer first minute after opening the app. On the phone, the app now gets three pages ready in the background after it opens, not six. Taps in the first seconds after opening wait less.
+- A new install opens to sign in again. On a new install, the app stopped on "This screen tripped" at its first launch. It now opens to the sign-in screen.
+- Pages open sooner the first time. On the phone, a page you open for the first time draws as soon as the old page moves away. The pause before it is gone.
+- Groceries opens faster the first time. On the phone, each grocery row now draws less when the list first opens. The price editor and the hold fill appear only when you use them.
+- Home shows at once when the app starts. After a fresh start, Home now shows everything at once. The blocks no longer come in one by one, so you see your day sooner.
+- Faster switches back to Home on Android. Android no longer reads every item on the screen after each change, and icons no longer report their place to the animation engine for nothing. Switching to Home does far less work. This comes with the next app update.
+- Home opens faster. When you open the app, Home now shows the top of your day first. The rest of the list and the tiles follow right after, so you see Home sooner.
+- Lists and Home do less work when data changes. When something syncs, only the parts of a page whose own items changed draw again. Pages also read their lists faster, so Home and long lists keep up better.
+- The logo stays until Home is ready. When you open the app from closed, the logo now stays up until Home is ready, so you never see a half-built page. Home's code also loads while the app starts, so it shows sooner.
+- See how much memory the app uses. Settings, About and updates now shows how much memory the app holds on this phone, and how much of it is your saved lists.
+- See how fast pages open. Settings, About and updates now lists your last page switches on this phone, with how long each one took to show.
+- Smoother page moves. On Android, the stickers that move when you switch pages now draw with less work per frame, so the move runs smoother. This comes with the next app install, not an automatic update.
+- Smoother switches to and from Home. On the phone, a tap on the bar no longer waits while Home draws itself again. Grocery and document rows also stop drawing again when nothing in them changed.
+- Home shows right away after a theme change. After you changed the theme in Settings and went back, Home could stay blank for a few seconds. It now shows at once.
+- The Assistant knows everyone by name. Ask the Assistant to give Sam a to-do, and it now finds Sam from the name, in any case. The same goes for who an event is for and who cooks tonight.
+- Home shows everything after a slow start. After a slow start, Home sometimes left blank space in place of the count, the today bar, the big card and the list. They now show every time.
+- See how long the app takes to start. Settings, About and updates now shows how long the last start took to reach Home, step by step. It helps us make the app open faster.
+- Sounds, and a switch to turn them off. Sending a comment now makes a short, quiet sound, and so does a reply that comes in. Turn the app's sounds off in Settings, under Sounds.
+- Back to the first card. On the last big card on Home, the button under it now says Back to first. Press it and the cards start again from the first one.
+- A page for each car. See when the rego runs out, from the rego paper in Documents. Fuel and service come from Costs, the mechanic from Contacts and the oil check from Care. Switch it on in Settings > Tiles.
+- Comment notifications open the comment. Tap a notification about a new comment on a to-do and the to-do opens with its comments, at the new one. Before, it opened To-dos with nothing open.
+- Sending a comment feels like a chat. Press Send and your words fly up into the list, with a small tap as they land. Comments now read oldest first, with the newest by the box, and a reply from someone else slides in while you look.
+- Home shows everything with animations off. On a phone with animations turned off, Home now shows the to-do count, the today bar and the card for the next thing. Before, these parts stayed blank.
+- Tap a to-do to open it. A tap on a to-do now opens it, with the whole title, the details and the comments. A to-do with a checklist still opens just its checklist. Hold a to-do to see its quick moves, as before.
+- Drag along the today bar to pick a card. On Home, you can now drag your finger along the today bar. The mark follows your finger, with a small tick on each to-do. Let go, and the big card goes to that to-do.
+- The bar's mark moves with the card. On Home, the mark on the today bar now moves at the same time and speed as the big card. It also follows your finger when you drag the card. On the web, a run of Next presses no longer leaves the cards a step behind.
+- The bar above the big card points at it. On Home, the bar above the big card now marks the card you see. The mark has a thick outline and a small pointer down to the card. The mark slides along the bar as you move between cards.
+- The bar's pointer fades as you scroll. On Home, the small pointer from the today bar to the card now fades as you scroll down. It no longer points at a card you can not see.
+- The bar above the big card moves in a straight line. A tap on the bar above the big card on Home now moves through the cards in the direction you tapped. Before, it could run backwards and jump from the last card to the first on the way.
+- The to-do sheet shows what is filled in first. When you open a to-do, the details you filled in come first, with the whole note, the files and the newest update in view. Empty details wait below under "Not set". Done, Tomorrow, Later and Comment sit under the title.
+- To-do sheet opens without a colour flash. When you open a to-do, its list of details is now white from the start. It no longer shows blue for a moment while files load.
+- Long titles show two lines. A long to-do or item title now shows two lines in a list before it is cut off. You can read most titles without opening them.
+- Add a comment from the hold menu. Hold a to-do, cost or setup item and "Add a comment" sits right under Mark done, so a comment is two taps away. On the main Costs list too.
+- All clear steps aside by itself. When you finish the last thing of the day, the All clear sticker now peels off after a few seconds, so you can read what is next up under it.
+- The Assistant can read and file your documents. Ask the Assistant what a filed PDF says, such as the excess on a policy, and it reads the file for you. It can also file a PDF or a picture into a folder you name, and the row then says the Assistant added it.
+- The newest comment shows on the row. A to-do, cost or setup item with comments now shows its newest comment under the row. It is pink with a dot until you read it. Tap it to open the comments.
+- Comments open over the list. Tap a to-do, cost or setup item's comments and they open in a sheet over the list, with the box at the bottom. Close it and you are back where you were.
+- Contacts for brokers and agents. Keep the broker, agent or provider you call in one place, with their phone, email and office. Link them from a to-do or a policy, and the Assistant can find and add them too. Switch it on in Settings > Tiles.
+- Dates in your home's style. Dates and times now follow the country you chose for your home. A home in Australia sees "11 Dec" and "3:30 pm", and a home in the US sees "Dec 11" and "3:30 PM".
+- Files on to-dos and policies. A to-do and an insurance policy now have a Files row. Attach a new file or pick one from Documents, and tap a file to open it. The Assistant can link files too.
+- Budget, Bills and Groceries open faster. Tapping one of the three chips under the card on Home now shows its list sooner.
+- Budget, Bills and Groceries under the card. Budget, Bills and Groceries now sit under the Now card with two lines each, such as the next bill and what is left to buy. Tap one to switch the list below it. The card and the day bar stay in place.
+- Screenshots of a new home are saved. When you add a home with screenshots of the listing, the screenshots now show up in its photos. Before, they were lost.
+- A tidier top of Home. In the Pop look, the weather and today's tips now share one band under the date. The count and who has what sit under it on one line. When you scroll, the band folds into the bar at the top.
+- A calmer top of Home. The weather now sits in one quiet row with the settings button beside it, and today's date shows under your to-do count, so the count is the first thing you see.
+- Joining with an email now confirms it first. When you join a home from an invite link with your email, Rooftap sends you a link to confirm the email first. Then you sign in and join. A username still joins at once.
+- Keep a file to yourself. Turn on Just me on a document and only you can see or open it. My files, at the top of Documents, lists all your Just me files.
+- Dates use your own day. Early in the morning in Australia, a new invoice on the phone could start on yesterday's date. A reminder for something that expires soon could also show as due yesterday. Both now use today where you are.
+- See new comments at a glance. Comments someone else left since you last looked are marked New, and Home lists them in a New comments card. Tap one to read it and reply.
+- The card on Home no longer goes blank. After you finished or undid a to-do, the card at the top of Home could turn empty a few seconds later. It now keeps showing what is next.
+- Doodles behind your pages. By day, each page now has a few marker doodles behind it in that page's colours, like the ones on our website. You can turn them off in Settings, under Appearance.
+- Places for flats you let or rent. Each flat or house gets a page. Rent and mortgage come from Costs, the lease from Documents, tenants from Contacts, and a grid shows which months the rent came in. Switch it on in Settings > Tiles.
+- A new date picker. Dates now open on a calendar with the picked day as a bright sticker. Quick chips pick Today, Tomorrow, Next week or Next month in one tap.
+- Tag someone in a comment. Type @ in a comment on a to-do, a cost or a setup item and pick a name. They get a notification that opens the to-do at your comment, and on Android they can reply from the notification.
+- See your day in one bar. The bar under your to-do count now shows each thing for today in its own colour: done, late or due today. Tap a part of the bar to bring that card up, or hold the bar to see what the colours mean.
+- To-do dates update right after a snooze. After you snoozed a to-do or changed its date, the row could keep showing the old date until you left the list. It now shows the new date at once.
+- Updates and Waiting on. To-dos and insurance policies now keep dated updates, and can say who they wait on and for how many days. A to-do that waits on someone moves to Waiting on others at the top of To-dos, and it stops counting as overdue.
+- Smoother app start. The launch logo now stays until the app is ready and no longer flashes back after it fades. Under Graphite, the soft light at the top of Home also runs on behind the header, with no hard line.
+- Every page moves in the same way. In the Pop and Graphite looks, a page now moves in however you open it. Long lists like To-dos and Recipes move in with the page and no longer pop in at once.
+- Hold a to-do for quick moves in Graphite. In the Graphite look, hold a to-do to lift it. Round buttons for Done, Tomorrow, Edit and Assign rise under it.
+- The Now card is a deck in Graphite. In the Graphite theme, the next things to do peek under the Now card. Swipe the card sideways to see the next one, and finished cards fly up and away.
+- Swipes light up in Graphite. In the Graphite theme, a swiped to-do slides over a dark well. Its icon lights up in green or blue once the swipe will count, and the row flies off when you let go.
+- The Graphite weather pill keeps its place. In the Graphite look, Home now shows the weather pill from the start while the forecast loads. The pill no longer pops in a few seconds after the rest of the page.
+- Page headers fit a narrow window. On a narrow browser window, the Bins and Shopper headers no longer cut their words short or push a button off screen. The buttons move to their own row when they do not fit.
+- The top of Home is tighter. In the Pop look, today's count now sits beside "to do today", and the weather sits at its own size on the right. The top of Home no longer leaves a big empty space around them.
+- The folded corner of a swiped row shows whole. In the Pop look, when you swipe a row on Home, the white strip that folds back is no longer cut off above the bottom of the row. On a white row the strip is light grey, so you can see it.
+- Settings tabs, Costs boxes and switches press like buttons. In the Pop look, the Settings tabs, the recent spending boxes in Costs and the picked option in a switch now sink when you press them, the same as every other button. Before, they snapped flat or did not move.
+- Menus in sheets look and press the same everywhere. The Costs hold menu and More menu, the checklist menu and the grocery item menu now use the same rows as the other menus. Costs rows get their icon chips, and the More menu rows press like any other row.
+- A swiped row's colour fits the row. When you swipe a row in any list, the colour behind it now fills the row's whole place, with the same corners as its card. The row no longer slides past its card, and its text no longer shows the colour through it.
+- Pages rise into place in the Graphite look. In the Graphite look, the page you leave now fades out when you switch tabs. The new page builds itself up one card at a time, and its edge light comes on after it lands. The app's first page opens the same way.
+- All clear shows after a day with events. You finish your last to-do and Home now shows All clear, even when an event from earlier today is already over. Before, that event held the moment back.
+- All clear for any last item. All clear now shows when the last thing you finish today comes from another part of the app, such as bin night.
+- Theme list stays on screen. On Android, the theme list in Appearance went blank after you left Pop for another theme. It now shows every theme.
+- The Add sheet floats as a card. In the Pop look, the Add sheet now floats a little above the bottom of the screen as a card with an ink border and a drop.
+- Action bars sit at the foot of the screen. On the home care starter list, the Add buttons now sit just above the tab bar. They no longer cover the middle of the list. The Select bars in Groceries, Setup and Documents sit in the same place.
+- The folded Home header no longer lets the page peek above it. After a quick scroll, a thin strip above the folded header could show the page under it. The header now sits flush under the status bar.
+- The weather on the folded Home header. In the Pop look, the weather on the slim Home header now shows a small chart of the next hours next to the temperature. A tap anywhere on the slim header takes you back to the top.
+- The Graphite Home header folds as you scroll. In the Graphite look, the big Home header now folds into a slim bar as you scroll. The bar keeps your count, a small chart of the next hours and the temperature. A tap anywhere on the bar takes you back to the top.
+- Graphite theme preview. A new night theme called Graphite is in Appearance as a preview. It has matte black cards and a coral accent. Its own motion comes in later updates.
+- Hold a to-do to open its full sheet. Holding a to-do, or pressing More after you lift it, now opens the same to-do sheet as a tap. The sheet also has Snooze, Checklist, Comments and Mark not done.
+- Pages show their shape while they load. A page with nothing saved on your device now shows the outline of its cards and rows while it loads. The old spinner is gone. When the content comes, it lands in place.
+- Long titles show from the first word. A long title in a to-do or other item sheet now wraps onto more lines. Before, the sheet showed only the end of it.
+- Pages land sticker by sticker. In the Pop look on the phone, a page that opens for the first time lands sticker by sticker. Each sticker drops in from just above its place.
+- Home's header folds into a bar. In the Pop look, Home's big count folds into a slim bar at the top as you scroll. The count and the weather stay in view.
+- Hold a to-do and it lifts off the page. In the Pop look on the phone, hold a to-do on Home and it comes up off the page with its moves around it as stickers: Done, Tomorrow, Mine and More. Slide onto one and let go, or let go and tap one.
+- The peel folds like paper. In the Pop look, a pulled row now stays in its place and folds back along a slanted line. The commands spring up as the fold reaches them, and Done lands as a stamp in the middle of the row.
+- Moved to-dos land where they belong. A to-do you send to Tomorrow now lands in its place by time. When nothing is due tomorrow, the Tomorrow line appears for it. A finished to-do peels off and then comes back faded at the end of its day.
+- Sheets grow out of what you tap. In the Pop look on a phone, a sheet now grows out of the row or card you tap. The roof button flies up into the Add sheet and sits at its top.
+- The count rolls as the Done stamp hits. In the Pop look on the phone, finishing something on Home rolls the count at the moment the Done stamp hits. Its row leaves the list at the same moment.
+- Switches in the Pop look. On and off switches now match the Pop look. Each one has a big round knob with a tick or a dash, and it springs across when you flip it.
+- A new time picker. Times now spin on big number drums with a bright band on the picked time. The morning summary also has quick times to tap, such as 7:00 and 7:30.
+- Card text reads clearly at night. At night, the words on the bright Home cards are dark again. The big card's title and count and the Budget and Groceries tiles are easy to read. Grocery rows stay dark in Graphite.
+- Renaming a long title shows all of it. When you tap a title to rename it, a long title now wraps onto more lines. Before, the field showed only the end of it.
+- Tonight's meal reads clearly at night. At night, row titles on bright Home cards are dark ink. The Tonight card now shows its meal name clearly on the pink card.
+- Pages open at once after the app starts. On the phone, the pages in your tab bar and the ones you opened last now get ready in the background after the app starts. The first time you open one, it shows at once instead of an empty page.
+- Try the Assistant free during the beta. Every household can now use the Assistant and photo reads during the beta. Each household gets a small monthly allowance, about five messages a day. It starts again each month, and your own AI key removes the limit.
+- More colour on Documents, Tasks, Occasions and Calendar. Documents is now cobalt, with a colour per file type and a band on expired files. Late and today's tasks fill like Home, events are coloured stickers, and Occasions numbers sit on soft colours.
+- Add again what you bought before. When you type in an aisle's add field, items you bought before show up under it. Tap one to put it back on your list. An item already on your list is not added twice.
+- Faster Home on your phone. Ticking or adding a to-do on Home now redraws only that row and the count. The tiles, menus and the Add sheet stay as they are, so taps feel quicker.
+- A morning summary of your day. Each morning you get one notification with what is on today: weather, events, to-dos due and overdue, bins and dinner. Change the time or turn it off in Settings under Notifications.
+- Clearer details on coloured task rows at night. On a late or today task at night, the small dot between a row's details is now dark, so it no longer fades into the colour.
+- Rooftap asks to send you notifications. After you sign in, Rooftap now asks once to send you notifications. Then you hear when a task is yours or an event is close. You can change them any time in Settings.
+- Person colours that stand apart. Each person in your home now gets a clear colour in the order they joined: mint, purple, pink, then yellow and cyan. Avatars and the colour tab on each to-do match.
+- All clear is stamped on Home. In the Pop look, finishing the last thing on today no longer takes over the screen. Home stays where it is and a big All clear sticker is stamped across it, with your streak under it. Tap it to take it off.
+- Flick through the big card on Home. In the Pop look, Home's big card is now a stack. Flick the top card away for the next one, or pull the other way to bring one back. A finished card gets a Done stamp, then peels off.
+- The big card is a stack on the web too. In the Pop look on the web, Home's big card is now a stack, as on the phone. Drag the top card away for the next one, or use the arrows. A finished card gets a Done stamp, then peels off.
+- Holding a row has some weight to it. In the Pop look, holding a row no longer fills it with colour. The sticker shakes where it is, the buzz builds under your finger, and it pops free and lifts off the page.
+- Pages sweep the way you tapped. Changing tabs sweeps the page's stickers off to one side, one after another. The new page's stickers land from the side you tapped. The Plain animation speed in Settings turns this off.
+- Pulling a row peels it back. In the Pop look, pulling a row lifts that side of the sticker and its commands are stamped on the tray under it. Let go with one showing and it runs, the way it always has. Pull further and the line stays open for a tap.
+- Two commands under a pulled to-do. On the phone, pull a to-do further and the line stays open with a second command: Mine on the right, Later on the left. A tap picks one.
+- Buttons and cards sink when you press them. In the Pop look, a button, a Home row or the big card now sinks onto its shadow when you press it. It springs back up when you let go. A scroll or a swipe does not press it.
+- A new to-do is slapped onto the list. A to-do you add from the Add sheet lifts off the field as a sticker and flies to Home's list. It slaps into its place, the rows under it get a nudge, and the count rolls.
+- The tab bar moves with you. Tapping a tab drags the marker across the bar to it, and the tab's icon hops. The bar takes the new page's colour from under that tab.
+- Easier to see who shares a to-do. A to-do for more than one person now shows one block for each person in the colour tab on its left. A dark line sits between the blocks. Close colours no longer blur together.
+- Menus slide in again. The hold menu on a to-do and the to-do editor appeared at once. They now slide up from the bottom. All sheets now start their slide once they are on screen, so you see the whole slide.
+
 ## 1.5.0 (2026-12-06)
 
 This release ships a new APK for the Pop home screen widget, the new Rooftap mark on the home screen and a fix for a storage library on some phones. It installs over 1.4.0.

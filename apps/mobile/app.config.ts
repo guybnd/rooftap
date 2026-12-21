@@ -22,7 +22,7 @@ const HAS_GOOGLE_SERVICES = existsSync(join(__dirname, 'google-services.json'));
 const config: ExpoConfig = {
   name: IS_DEV ? 'Rooftap Dev' : IS_PERF ? 'Rooftap Perf' : 'Rooftap',
   slug: 'mobile',
-  version: '1.5.0',
+  version: '1.6.0',
   // iOS only. On Android, plugins/large-screens removes the manifest lock
   // (Android 16 ignores it on tablets and foldables, and Play flags it), and
   // phones stay portrait through a run-time lock (src/lib/device/portrait-lock.ts).
@@ -86,7 +86,7 @@ const config: ExpoConfig = {
     : IS_PERF
     ? { updates: { enabled: false } }
     : {
-        runtimeVersion: '57.10',
+        runtimeVersion: '57.11',
         updates: {
           url: 'https://u.expo.dev/4a9e9340-0bd0-451a-bfbf-593a88495d82',
           checkAutomatically: 'ON_LOAD',
