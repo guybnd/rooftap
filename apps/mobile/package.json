@@ -50,7 +50,7 @@
     "expo-updates": "~57.0.28",
     "expo-web-browser": "~57.0.3",
     "fuse.js": "^7.4.2",
-    "lucide-react-native": "^0.545.0",
+    "lucide-react-native": "0.545.0",
     "nativewind": "^4.2.6",
     "phosphor-react-native": "^3.0.6",
     "react": "19.2.3",

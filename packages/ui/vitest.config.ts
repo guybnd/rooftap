@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // HOUP-1020: lucide runs through vite, so a test's react-native-svg mock reaches it.
+    server: { deps: { inline: ['lucide-react-native'] } },
   },
 });

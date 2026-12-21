@@ -1,0 +1,135 @@
+diff --git a/node_modules/lucide-react-native/dist/esm/createLucideIcon.js b/node_modules/lucide-react-native/dist/esm/createLucideIcon.js
+index 9511d18..c2f23af 100644
+--- a/node_modules/lucide-react-native/dist/esm/createLucideIcon.js
++++ b/node_modules/lucide-react-native/dist/esm/createLucideIcon.js
+@@ -8,8 +8,11 @@
+ import { forwardRef, createElement } from 'react';
+ import * as NativeSvg from 'react-native-svg';
+ import defaultAttributes, { childDefaultAttributes } from './defaultAttributes.js';
++import { onePath } from './one-path.js';
+ 
+ const createLucideIcon = (iconName, iconNode) => {
++  // HOUP-1020: one <Path> per paint instead of one native view per shape (one-path.js).
++  const paths = onePath(iconNode);
+   const Component = forwardRef(
+     ({
+       color = "currentColor",
+@@ -36,13 +39,17 @@ const createLucideIcon = (iconName, iconNode) => {
+           ...customAttrs
+         },
+         [
+-          ...iconNode.map(([tag, attrs]) => {
+-            const upperCasedTag = tag.charAt(0).toUpperCase() + tag.slice(1);
+-            return createElement(
+-              NativeSvg[upperCasedTag],
+-              { ...childDefaultAttributes, ...customAttrs, ...attrs }
+-            );
+-          }),
++          // Merged subpaths fill by one winding rule, so a fill on the whole icon could punch holes:
++          // such an icon draws its nodes one by one, as lucide does.
++          ...(paths && (rest.fill == null || rest.fill === 'none')
++            ? paths.map(({ d, attrs }, i) => createElement(NativeSvg.Path, { key: i, ...childDefaultAttributes, ...customAttrs, ...attrs, d }))
++            : iconNode.map(([tag, attrs]) => {
++                const upperCasedTag = tag.charAt(0).toUpperCase() + tag.slice(1);
++                return createElement(
++                  NativeSvg[upperCasedTag],
++                  { ...childDefaultAttributes, ...customAttrs, ...attrs }
++                );
++              })),
+           ...(Array.isArray(children) ? children : [children]) || []
+         ]
+       );
+diff --git a/node_modules/lucide-react-native/dist/esm/one-path.js b/node_modules/lucide-react-native/dist/esm/one-path.js
+new file mode 100644
+index 0000000..dbf010c
+--- /dev/null
++++ b/node_modules/lucide-react-native/dist/esm/one-path.js
+@@ -0,0 +1,88 @@
++// HOUP-1020 (patches/lucide-react-native): an icon draws as one <Path> per paint, not one native view per
++// shape. On Android every react-native-svg shape is its own view (VirtualView extends ReactViewGroup), so a
++// three-shape icon was four views; every view costs layout, content capture and accessibility work.
++// Turns lucide's icon nodes into path data, merged while the shapes share their paint (fill and the rest).
++// Only the ES build's createLucideIcon draws through this (the phone bundles it); dist/cjs and the dynamic
++// <Icon iconNode> are not patched. A fill on the whole icon draws the nodes as they are (see createLucideIcon).
++
++const GEOMETRY = new Set(['key', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'points']);
++const n = (v) => Number(v ?? 0);
++
++/** A path's own data, safe to append after another path: a leading relative move becomes absolute. */
++function ownPath(d) {
++  const m = /^\s*m\s*([-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?)[\s,]*([-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?)/i.exec(d);
++  if (!m || d.trimStart()[0] === 'M') return d;
++  // The first pair of a path's leading "m" is absolute; any pairs after it stay relative line-tos.
++  const rest = d.slice(m[0].length).replace(/^[\s,]+/, '');
++  const more = rest.length > 0 && !/^[a-df-z]/i.test(rest);
++  return `M${m[1]} ${m[2]}${more ? 'l' : ''}${rest}`;
++}
++
++const NUMBER = /[-+]?(?:\d*\.\d+|\d+\.?)(?:e[-+]?\d+)?/gi;
++
++function pointsPath(points, close) {
++  const nums = (String(points).match(NUMBER) ?? []).map(Number);
++  let d = '';
++  for (let i = 0; i + 1 < nums.length; i += 2) d += `${i === 0 ? 'M' : 'L'}${nums[i]} ${nums[i + 1]}`;
++  return close ? `${d}Z` : d;
++}
++
++/** Path data for one lucide node: [tag, attrs]. */
++function shapePath(tag, a) {
++  switch (tag) {
++    case 'path':
++      return ownPath(String(a.d));
++    case 'circle': {
++      const cx = n(a.cx), cy = n(a.cy), r = n(a.r);
++      if (!(r > 0)) return '';
++      return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
++    }
++    case 'ellipse': {
++      const cx = n(a.cx), cy = n(a.cy), rx = n(a.rx), ry = n(a.ry);
++      if (!(rx > 0 && ry > 0)) return '';
++      return `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
++    }
++    case 'rect': {
++      const x = n(a.x), y = n(a.y), w = n(a.width), h = n(a.height);
++      if (!(w > 0 && h > 0)) return '';
++      // SVG: a missing or negative radius takes the other one; each is then clamped to half its side.
++      const ok = (v) => v != null && n(v) >= 0;
++      let rx = ok(a.rx) ? n(a.rx) : ok(a.ry) ? n(a.ry) : 0;
++      let ry = ok(a.ry) ? n(a.ry) : rx;
++      rx = Math.min(rx, w / 2);
++      ry = Math.min(ry, h / 2);
++      if (!rx || !ry) return `M${x} ${y}h${w}v${h}h${-w}Z`;
++      return `M${x + rx} ${y}h${w - 2 * rx}a${rx} ${ry} 0 0 1 ${rx} ${ry}v${h - 2 * ry}a${rx} ${ry} 0 0 1 ${-rx} ${ry}h${-(w - 2 * rx)}a${rx} ${ry} 0 0 1 ${-rx} ${-ry}v${-(h - 2 * ry)}a${rx} ${ry} 0 0 1 ${rx} ${-ry}Z`;
++    }
++    case 'line':
++      return `M${n(a.x1)} ${n(a.y1)}L${n(a.x2)} ${n(a.y2)}`;
++    case 'polyline':
++      return pointsPath(a.points, false);
++    case 'polygon':
++      return pointsPath(a.points, true);
++    default:
++      return null;
++  }
++}
++
++/**
++ * Lucide icon nodes as the fewest paths: [{ d, attrs }], one per run of shapes with the same paint.
++ * Returns null when a node is a shape this does not know, so the caller draws the nodes as they are.
++ */
++function onePath(iconNode) {
++  const groups = [];
++  for (const [tag, attrs] of iconNode) {
++    const d = shapePath(tag, attrs);
++    if (d == null) return null;
++    const paint = {};
++    for (const k of Object.keys(attrs)) if (!GEOMETRY.has(k)) paint[k] = attrs[k];
++    const sig = JSON.stringify(paint);
++    const last = groups[groups.length - 1];
++    if (d === '') continue;
++    if (last && last.sig === sig) last.d += d;
++    else groups.push({ sig, d, attrs: paint });
++  }
++  return groups.map(({ d, attrs }) => ({ d, attrs }));
++}
++
++export { onePath, shapePath, ownPath };
