@@ -9,7 +9,7 @@
 // larger: the sky part is scaled down that much at the end of the fold.
 
 import type { CSSProperties, ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/components/ui/icons";
 import { POP_HEADER, POP_SKY_CHART, popSkyChart, type PopSkyChartHours, type PopSkyChartLook } from "@homeup/core";
 import { usePopSkyChartWidth, usePopSkyFoldLook } from "./pop-shrink-header";
 
@@ -76,7 +76,7 @@ export function PopSkyFold({
   endScale,
 }: {
   children: ReactNode;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   tempC: number;
   hours: PopSkyChartHours | undefined;
   ink: string;

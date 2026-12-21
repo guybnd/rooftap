@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import { Bell, Brain, Cpu, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { Bell, Brain, Cpu, ShieldCheck, Sparkles, Trash2 } from "@/components/ui/icons";
 import {
   DEFAULT_TRUST,
   HELPER_INSTRUCTIONS_MAX,

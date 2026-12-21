@@ -5,7 +5,7 @@
 // wears a coral dot while any is on.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, Lock, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react-native';
+import { ChevronDown, Lock, SlidersHorizontal, UserRound, type IconComponent } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   ListGroup,
@@ -42,7 +42,7 @@ export function FeedHeadingTitle({ children }: { children: React.ReactNode }) {
 export interface FeedTypeOption {
   value: HeroTypeFilter;
   label: string;
-  Icon: LucideIcon;
+  Icon: IconComponent;
 }
 
 const tabular = { fontVariant: ['tabular-nums' as const] };

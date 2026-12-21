@@ -7,7 +7,7 @@
 // apps/web/src/app/recipes/meal-night-sheet.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, ChefHat, X } from 'lucide-react-native';
+import { Check, ChefHat, X } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

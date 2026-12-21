@@ -5,7 +5,17 @@
 // /api/weather relative to its own origin.
 
 import { api } from "@/lib/api-client";
-import { Sun, Cloud, CloudSun, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, type LucideIcon } from 'lucide-react';
+import {
+  Sun,
+  Cloud,
+  CloudSun,
+  CloudFog,
+  CloudDrizzle,
+  CloudRain,
+  CloudSnow,
+  CloudLightning,
+  type IconComponent,
+} from "@/components/ui/icons";
 import {
   conditionForWeatherCode,
   useWeather as useCoreWeather,
@@ -26,7 +36,7 @@ export function useWeather(lat: number | null, lng: number | null): { data: Weat
   return useCoreWeather(lat, lng, fetchWeather);
 }
 
-const ICONS: Record<WeatherCondition, LucideIcon> = {
+const ICONS: Record<WeatherCondition, IconComponent> = {
   clear: Sun,
   'partly-cloudy': CloudSun,
   foggy: CloudFog,
@@ -40,7 +50,7 @@ const ICONS: Record<WeatherCondition, LucideIcon> = {
 };
 
 /** WMO weather code to a lucide icon and label (core conditionForWeatherCode). */
-export function iconAndLabelForCode(code: number): { Icon: LucideIcon; label: string } {
+export function iconAndLabelForCode(code: number): { Icon: IconComponent; label: string } {
   const { condition, label } = conditionForWeatherCode(code);
   return { Icon: ICONS[condition], label };
 }

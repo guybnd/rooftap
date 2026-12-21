@@ -5,7 +5,7 @@
 // also moves it back. Native twin: apps/mobile/src/app/assistant/archived.tsx.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from "@/components/ui/icons";
 import { useArchivedConversations } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { assistantApi } from '@/lib/assistant-client';

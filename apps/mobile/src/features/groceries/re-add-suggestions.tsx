@@ -9,7 +9,7 @@
 // apps/web/src/app/groceries/re-add-suggestions.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Plus, Star } from 'lucide-react-native';
+import { Plus, Star } from '@homeup/ui/src/icons';
 import Animated from 'react-native-reanimated';
 import { ArriveView, BottomSheet, Button, HoldFillOverlay, ListGroup, ListItem, ListItemTitle, Text, haptics, useHoldFill, usePopOut, usePopKeywordGlyph, usePopPage, usePopInk, useThemeMaterial, usePopGhostSticker, cn } from '@homeup/ui';
 import {

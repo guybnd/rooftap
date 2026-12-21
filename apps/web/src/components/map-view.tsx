@@ -4,7 +4,7 @@ import { mapToken } from "@/lib/gateways/maps";
 import { useCallback, useMemo, useState } from "react";
 import MapGL, { Marker, Popup, NavigationControl } from "react-map-gl/mapbox";
 import { useRouter } from "next/navigation";
-import { MapPinOffIcon } from "lucide-react";
+import { MapPinOffIcon } from "@/components/ui/icons";
 import type { ApartmentWithScore, NearbyPOI, POICategory } from '@homeup/core';
 import { useNearbyPois } from "@/hooks/use-nearby-pois";
 import { useDataCache } from "@/lib/data-cache";

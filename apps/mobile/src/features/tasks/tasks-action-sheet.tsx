@@ -6,7 +6,7 @@
 // same substitution task-quick-menu.tsx already makes for the per-row menu.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { MessageSquare, RotateCw, Settings, Sparkles } from 'lucide-react-native';
+import { MessageSquare, RotateCw, Settings, Sparkles } from '@homeup/ui/src/icons';
 import { Text, BottomSheet } from '@homeup/ui';
 import { useHelperEntry } from '@/components/helper-button';
 

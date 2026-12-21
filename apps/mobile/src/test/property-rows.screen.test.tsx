@@ -4,9 +4,8 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
-import { Paperclip } from 'lucide-react-native';
+import { Paperclip, CalendarDays } from '@homeup/ui/src/icons';
 import { LeadingTile, PropertyGroup, PropertyIcon, PropertyRow, PropertyRows, ThemeProvider } from '@homeup/ui';
-import { CalendarDays } from 'lucide-react-native';
 
 afterEach(cleanup);
 

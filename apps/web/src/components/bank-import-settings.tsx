@@ -11,7 +11,7 @@
 
 import { useRef } from "react";
 import { toast } from "@/lib/toast";
-import { FileText } from "lucide-react";
+import { FileText } from "@/components/ui/icons";
 import {
   BANK_IMPORT_HELP,
   BANK_IMPORT_SHARE_CHOICES,

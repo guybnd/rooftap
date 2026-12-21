@@ -9,7 +9,7 @@
 import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/toast";
-import { Cpu, Loader2, Plus, Trash2 } from "lucide-react";
+import { Cpu, Loader2, Plus, Trash2 } from "@/components/ui/icons";
 import {
   AI_FEATURES,
   aiModelPickerOptions,

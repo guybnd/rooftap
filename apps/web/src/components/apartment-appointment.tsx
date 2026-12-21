@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, CheckCircle2, ChevronRight } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronRight } from "@/components/ui/icons";
 import { use$ } from "@legendapp/state/react";
 import { Button } from "@/components/ui/button";
 import { useDataCache } from "@/lib/data-cache";

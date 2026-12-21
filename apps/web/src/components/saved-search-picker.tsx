@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Search, ChevronDown, ExternalLink, Settings } from "lucide-react";
+import { Search, ChevronDown, ExternalLink, Settings } from "@/components/ui/icons";
 import Link from "next/link";
 import { useDataCache } from "@/lib/data-cache";
 import { savedSearches$, useReconnectSync } from "@homeup/core";

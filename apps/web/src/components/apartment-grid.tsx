@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef } from "react";
-import { Plus, ArrowUpDown, Search, Check } from "lucide-react";
+import { Plus, ArrowUpDown, Search, Check } from "@/components/ui/icons";
 import Link from "next/link";
 import { ApartmentCard } from "@/components/apartment-card";
 import { cn } from "@/lib/utils";

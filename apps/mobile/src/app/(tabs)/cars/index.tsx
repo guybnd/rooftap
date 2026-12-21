@@ -8,7 +8,7 @@ import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Car as CarIcon, Plus, WifiOff } from 'lucide-react-native';
+import { Car as CarIcon, Plus, WifiOff } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,

@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import { Send } from "lucide-react";
+import { Send } from "@/components/ui/icons";
 import type { AssistantTelegramCode, AssistantTelegramStatus } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { Button } from "@/components/ui/button";

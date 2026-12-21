@@ -10,7 +10,7 @@
 import { api } from "@/lib/api-client";
 import { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import { MessageSquareText } from "lucide-react";
+import { MessageSquareText } from "@/components/ui/icons";
 import {
   CRASH_SHARE_QUESTION,
   crashUpstreamIssueUrl,

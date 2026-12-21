@@ -10,7 +10,7 @@ import * as React from 'react';
 import { Pressable, View, type ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { ChevronLeft, X } from 'lucide-react-native';
+import { ChevronLeft, X } from '@homeup/ui/src/icons';
 import { Text, Button, Card, LeadingTile, ScreenBackground, haptics, toast, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   apartments$,

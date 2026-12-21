@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/components/places/place-form-sheet.tsx.
 import * as React from "react";
 import { View } from "react-native";
-import { House } from "lucide-react-native";
+import { House } from '@homeup/ui/src/icons';
 import {
   ChoiceChips,
   FieldRow,

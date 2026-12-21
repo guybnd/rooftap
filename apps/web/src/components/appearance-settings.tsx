@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeft, PanelTop, Palette } from "lucide-react";
+import { PanelLeft, PanelTop, Palette } from "@/components/ui/icons";
 import { preferenceFamily, setNavSpeed, setPopGraffiti, setPopKeywords, useNavSpeed, usePopGraffiti, usePopKeywords, useSoundsSwitch, type NavSpeed } from "@homeup/core";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";

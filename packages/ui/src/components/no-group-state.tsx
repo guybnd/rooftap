@@ -10,7 +10,7 @@
 // one description, one primary CTA.
 import * as React from 'react';
 import { Text, View } from 'react-native';
-import { ChevronRight, Plus } from 'lucide-react-native';
+import { ChevronRight, Plus } from '../icons';
 import type { GroupInvitation } from '@homeup/core';
 import { cn } from '../lib/cn';
 import * as haptics from '../lib/haptics';

@@ -10,7 +10,7 @@ import type { CostDocument, DocType } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { deleteCostDocument, gateFileUrl, gateRemoveFile, gateUpload, getEnabledModules, insertCostDocument, isFeatureEnabled, listCostDocuments } from '@homeup/core';
 import { registerDocument, linkDocument, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
-import { FileText, Upload, Trash2, Loader2, ExternalLink } from 'lucide-react';
+import { FileText, Upload, Trash2, Loader2, ExternalLink } from "@/components/ui/icons";
 
 // FLUX-106: map a legacy cost doc_type to a store DocType for the dual-write.
 const COST_DOC_TYPE_TO_DOC_TYPE: Record<CostDocument['doc_type'], DocType> = {

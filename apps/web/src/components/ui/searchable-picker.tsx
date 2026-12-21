@@ -12,7 +12,7 @@
 // ↑/↓ move, Enter selects, Esc closes; click-outside closes; touch taps a row.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronsUpDown, Search } from "lucide-react";
+import { Check, ChevronsUpDown, Search } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import type { PickerOption } from "@homeup/core";
 

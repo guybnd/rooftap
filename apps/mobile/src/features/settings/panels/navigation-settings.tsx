@@ -14,7 +14,7 @@ import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { usePathname } from 'expo-router';
-import { ChevronDown, ChevronUp, GripVertical, Navigation } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, GripVertical, Navigation } from '@homeup/ui/src/icons';
 import {
   Text,
   ListItem,

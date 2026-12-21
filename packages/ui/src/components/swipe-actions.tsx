@@ -6,18 +6,9 @@
 import * as React from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-  runOnJS,
-  useAnimatedProps,
-  useAnimatedReaction,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { runOnJS, runOnUI, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
-import { GRAPHITE_HOLD, GRAPHITE_SWIPE, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popHoldShake, popPeelEdge, popPeelFoldAt, popPeelLip, springPhysics } from '@homeup/core';
-import { useRedrawOnScreen } from '../lib/redraw-on-screen';
+import { GRAPHITE_HOLD, GRAPHITE_SWIPE, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popPeelFoldAt, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, select, tick } from '../lib/haptics';
 import { popPressLetGo, popPressThud, usePopPress } from '../primitives/pop-press';
@@ -33,6 +24,7 @@ import { useBottomSheetContext } from './bottom-sheet';
 import { useSectionId } from './section-glow';
 import { SwipeWell, wellIcon, type SwipeWellSide } from './swipe-well';
 import { cornerStyle, useRowPlace } from './row-host';
+import { CLIP_PAD_X, CLIP_PAD_Y, SwipeLaneProvider, TOUCH_HOLD, TOUCH_PAN, dropSlot, freeSlot, redrawSlot, resetSlot, slotOf, takeSlot, useSwipeLane, type SwipeLane, type SwipeSlotValues } from './swipe-lane';
 import { kitFaceStyle } from '../lib/kit-face';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -112,9 +104,6 @@ const TAP_AGAIN_MS = 500;
 const FOLD_BACK = springPhysics(PF.back);
 const FOLD_PARK = springPhysics(PF.park);
 const FOLD_OFF = springPhysics(PF.off);
-/** Room around the sticker for the fold's clip, which turns: wide enough that only the fold line ever cuts. */
-const CLIP_PAD_X = 120;
-const CLIP_PAD_Y = 220;
 /** Before the commands are laid out: where their far edges roughly are. */
 const EDGES_GUESS = [72, 150];
 /** A chosen Done that never left (the store said no): the sticker comes back after this long. */
@@ -123,7 +112,6 @@ const MAX = 200; // px clamp
 // Graphite's lit well (GRAPHITE_SWIPE): the row flies out on `fly`, or springs back on `back`.
 const WELL_FLY = springPhysics(GRAPHITE_SWIPE.fly);
 const WELL_BACK = springPhysics(GRAPHITE_SWIPE.back);
-const WELL_HOP = springPhysics(GRAPHITE_SWIPE.icon.hop);
 /** The fly's end, if its spring never says so (a lost UI-thread callback): the move runs anyway. */
 const WELL_FLY_NET_MS = 600;
 /** A move that keeps the row runs by now, if the back spring has not settled yet. */
@@ -147,7 +135,26 @@ const FRAME_ROOM = {
 } as const;
 const FRAME_UNDERLAY = { left: 1, top: 1, right: 3, bottom: 4 } as const;
 
-export function SwipeActions({
+/**
+ * A row's swipe. Its moving values come from the app's swipe lane (swipe-lane.tsx), borrowed only
+ * while the row is touched or still moving: a row at rest builds none (HOUP-964). Outside any lane
+ * (a test, a lone row) it makes a lane of one for itself.
+ */
+export function SwipeActions(props: SwipeActionsProps) {
+  const lane = useSwipeLane();
+  if (!lane) {
+    return (
+      <SwipeLaneProvider slots={1}>
+        <SwipeActions {...props} />
+      </SwipeLaneProvider>
+    );
+  }
+  return <SwipeRow {...props} lane={lane} />;
+}
+
+let rowIds = 0;
+
+function SwipeRow({
   children,
   onSwipeRight,
   onSwipeLeft,
@@ -163,9 +170,31 @@ export function SwipeActions({
   liftActs,
   liftId,
   className,
+  lane,
   ...props
-}: SwipeActionsProps) {
-  const offset = useSharedValue(0);
+}: SwipeActionsProps & { lane: SwipeLane }) {
+  const values = lane.values;
+  // Who this row is to the lane's slots (never 0, which is a free slot).
+  const [me] = React.useState(() => ++rowIds);
+  // The slot this row holds, -1 at rest. `vRef` is the same, at once: JS work that runs right after
+  // the gesture took the slot (in the same batch as the attach) must see it before the redraw.
+  // `tick` makes every let-go a new state, so a take and a let-go in one batch still run the free.
+  const [view, setView] = React.useState({ slot: -1, tick: 0 });
+  const slot = view.slot;
+  const vRef = React.useRef<SwipeSlotValues | null>(null);
+  const slotIdx = React.useRef(-1);
+  /** The touch the row's views are on the slot for. */
+  const attachedGen = React.useRef(-1);
+  /** A let-go whose views come off in the next commit: then the slot is freed. */
+  const pendingFree = React.useRef<{ i: number; gen: number } | null>(null);
+  const mounted = React.useRef(true);
+  const st = slot >= 0 ? lane.styles[slot] : undefined;
+  const peel = slot >= 0 ? lane.peel[slot] : undefined;
+  // The row's own sizes, handed to its slot on the UI thread as it takes one (the gesture's worklets
+  // read them right away: a quick flick can end before the JS side has answered). Only a well row's
+  // width is state: the well's fly and clamp are the only readers, and every other row skips a redraw.
+  const [rowW, setRowW] = React.useState(0);
+
   const [displayOffset, setDisplayOffset] = React.useState(0);
   const crossedTrigger = React.useRef(false);
 
@@ -192,35 +221,12 @@ export function SwipeActions({
   const material = useThemeMaterial();
   const well = !popRow && material.kit.swipe === 'well';
   const trigger = well ? GRAPHITE_SWIPE.threshold : TRIGGER;
-  const rowW = useSharedValue(0);
-  const wellArmed = useSharedValue(0);
-  const wellHop = useSharedValue(1);
-  const wellLabel = useSharedValue(0);
-  // 1 once a flown row's move ran: its place stays empty until the list lets go of it.
-  const wellGone = useSharedValue(0);
-  const wellDrawn = useRedrawOnScreen();
-  /** The side a finish is flying the row out to (1 or -1), 0 when none is. */
-  const wellFlying = useSharedValue(0);
-  /** 1 from a finish's let-go until the row is back (give-up) or handed to another item: no new pull. */
-  const wellBusy = useSharedValue(0);
   /** The row is out of its place (pulled, flying or springing home): the root lets it show past its edge. */
   const [wellOut, setWellOut] = React.useState(false);
-  const wellOutUI = useSharedValue(0);
   const flyRight = well && WELL_LEAVES.includes(rightLine?.[0]?.kind ?? '');
   const flyLeft = well && WELL_LEAVES.includes(leftLine?.[0]?.kind ?? '');
-  useAnimatedReaction(
-    () => (well && Math.abs(offset.value) >= GRAPHITE_SWIPE.threshold ? 1 : 0),
-    (now, was) => {
-      if (was === null || now === was) return;
-      wellArmed.value = now;
-      // The mock's arm: the glyph hops from small to full, and the label fades in.
-      if (now) {
-        wellHop.value = GRAPHITE_SWIPE.icon.from;
-        wellHop.value = withSpring(1, WELL_HOP);
-      }
-      wellLabel.value = withTiming(now, { duration: GRAPHITE_SWIPE.label.fadeMs });
-    }
-  );
+  const hasRight = !!onSwipeRight;
+  const hasLeft = !!onSwipeLeft;
   // The commands each side shows under the peel. The first is what the row
   // already does on a swipe; a second one keeps the line open for a tap.
   const lineRight = React.useMemo<PeelCommand[]>(
@@ -243,30 +249,9 @@ export function SwipeActions({
   const countRight = lineRight.length;
   const countLeft = lineLeft.length;
 
-  // The peel (the mock's peelSet): the sticker stays where it is and a fold
-  // comes in from the pulled side. `side` is 1 for a pull to the right.
-  const fold = useSharedValue(0);
-  const side = useSharedValue(0);
-  const shown = useSharedValue(0);
-  const edges = useSharedValue<number[]>([]);
-  // 1 while the line rests open. Its place came from the commands' measured ends, or from a guess when
-  // they were not measured yet (a busy phone): when they come in, the line moves to clear them all.
-  const parked = useSharedValue(0);
-  // Declared before any worklet that reads it: a worklet takes its values when it is made.
-  const chosen = useSharedValue(-1);
-  useAnimatedReaction(
-    () => (parked.value && edges.value.length > 0 ? Math.max(...edges.value) + PF.linePx : -1),
-    (line, was) => {
-      if (line < 0 || line === was || chosen.value >= 0) return;
-      if (Math.abs(fold.value - line) > 0.5) fold.value = withSpring(line, FOLD_PARK);
-    }
-  );
-  const trayWidth = useSharedValue(0);
-  const face = useSharedValue({ w: 0, h: 0 });
-  // The same size on the JS side: the lip's drawing box is sized in numbers. A "100%" box took the row's
+  // The same size as the face on the JS side: the lip's drawing box is sized in numbers. A "100%" box took the row's
   // own height from its top 6 dp up, so the strip was cut off flat above the row's foot (Guy, Dec 10).
   const [faceBox, setFaceBox] = React.useState({ w: 0, h: 0 });
-  const peel = React.useMemo<PeelState>(() => ({ fold, shown, edges, chosen, width: trayWidth, side, parked }), [fold, shown, edges, chosen, trayWidth, side, parked]);
   /** Which side's tray is drawn, on the JS side: only while a row is pulled. */
   const [peelSide, setPeelSide] = React.useState<'right' | 'left' | null>(null);
   /** The finger is down on a peeling row: its tray and lip are drawn ahead, so
@@ -284,23 +269,23 @@ export function SwipeActions({
   }, []);
   const closeLineRef = React.useRef<() => void>(() => {});
   const closeLine = React.useCallback(() => {
-    parked.value = 0;
     if (openLineNow === closeLineRef.current) openLineNow = null;
     setPopPeelCatch(null, closeLineRef.current);
     setOpenSide(null);
-    if (fold.value > 0 && chosen.value < 0) {
-      fold.value = withSpring(0, FOLD_BACK, (done) => {
+    setDisplayOffset(0);
+    const s = vRef.current;
+    if (!s) return;
+    s.parked.value = 0;
+    if (s.fold.value > 0 && s.chosen.value < 0) {
+      s.fold.value = withSpring(0, FOLD_BACK, (done) => {
         if (done) {
-          side.value = 0;
+          s.side.value = 0;
           runOnJS(showSide)(0);
         }
       });
     }
-    offset.value = withSpring(0, FOLD_BACK);
-    setDisplayOffset(0);
-    // The shared values never change identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    s.offset.value = withSpring(0, FOLD_BACK);
+  }, [showSide]);
   closeLineRef.current = closeLine;
   const openLine = React.useCallback((d: number) => {
     // Only one line is open anywhere, so opening this one puts the last away.
@@ -384,14 +369,16 @@ export function SwipeActions({
       // Still here long after: the finish did not take, so the sticker comes back down.
       giveUp.current = setTimeout(() => {
         hitOnce.current = false;
-        chosen.value = -1;
-        fold.value = withSpring(0, FOLD_BACK);
-        side.value = 0;
+        const s = vRef.current;
+        if (s) {
+          s.chosen.value = -1;
+          s.fold.value = withSpring(0, FOLD_BACK);
+          s.side.value = 0;
+        }
         setPeelSide(null);
         setOpenSide(null);
       }, DONE_GIVE_UP_MS);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [fireAt, liftId]
   );
   stampHitRef.current = stampHit;
@@ -400,29 +387,31 @@ export function SwipeActions({
   const lastTapAt = React.useRef(0);
   const chooseTapped = React.useCallback(
     (at: number) => {
-      const d = side.value;
-      if (!d || chosen.value >= 0) return;
+      const s = vRef.current;
+      if (!s) return;
+      const d = s.side.value;
+      if (!d || s.chosen.value >= 0) return;
       // A fast second tap lands before the line is drawn shut: one tap, one command (review).
       const now = Date.now();
       if (now - lastTapAt.current < TAP_AGAIN_MS) return;
       lastTapAt.current = now;
       hitOnce.current = false;
-      parked.value = 0;
+      s.parked.value = 0;
       if (openLineNow === closeLineRef.current) openLineNow = null;
       setPopPeelCatch(null, closeLineRef.current);
       setOpenSide(null);
       const stamps = d > 0 ? stampRight[at] : stampLeft[at];
       if (stamps) {
-        chosen.value = at;
-        fold.value = withSpring(face.value.w + PF.offPastPx, FOLD_OFF);
+        s.chosen.value = at;
+        s.fold.value = withSpring(s.face.value.w + PF.offPastPx, FOLD_OFF);
         return;
       }
       // Every other command needs the whole sticker, so it goes back down first.
       callCarryPlace(d, at);
-      fold.value = withSpring(0, FOLD_BACK, (done) => {
+      s.fold.value = withSpring(0, FOLD_BACK, (done) => {
         // A new touch can cut the spring short: the command still runs (it was chosen).
         if (done) {
-          side.value = 0;
+          s.side.value = 0;
           runOnJS(showSide)(0);
         }
         runOnJS(fireAt)(d, at);
@@ -440,17 +429,18 @@ export function SwipeActions({
     if (flyNet.current) clearTimeout(flyNet.current);
     if (flyBack.current) clearTimeout(flyBack.current);
     flyNet.current = flyBack.current = null;
-    wellFlying.value = 0;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const s = vRef.current;
+    if (s) s.wellFlying.value = 0;
   }, []);
   const flyDone = React.useCallback(
     (d: number) => {
       if (flyNet.current) clearTimeout(flyNet.current);
       flyNet.current = null;
-      wellFlying.value = 0;
+      const s = vRef.current;
+      if (s) s.wellFlying.value = 0;
       if (flyOnce.current) return;
       flyOnce.current = true;
-      wellGone.value = 1;
+      if (s) s.wellGone.value = 1;
       commit();
       const command = (d > 0 ? rightLine : leftLine)?.[0];
       (command?.onPeel ?? command?.onPress)?.();
@@ -458,21 +448,23 @@ export function SwipeActions({
       flyBack.current = setTimeout(() => {
         flyBack.current = null;
         flyOnce.current = false;
-        wellGone.value = 0;
-        wellBusy.value = 0;
-        offset.value = withSpring(0, WELL_BACK, (done) => {
+        setDisplayOffset(0);
+        const b = vRef.current;
+        if (!b) return;
+        b.wellGone.value = 0;
+        b.wellBusy.value = 0;
+        b.offset.value = withSpring(0, WELL_BACK, (done) => {
           if (done) {
-            wellOutUI.value = 0;
+            b.wellOutUI.value = 0;
             runOnJS(setWellOut)(false);
           }
         });
-        setDisplayOffset(0);
       }, DONE_GIVE_UP_MS);
     },
-    // The shared values never change identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [rightLine, leftLine]
   );
+  const flyDoneRef = React.useRef(flyDone);
+  flyDoneRef.current = flyDone;
   const flyStart = React.useCallback(
     (d: number) => {
       if (flyNet.current) clearTimeout(flyNet.current);
@@ -507,72 +499,147 @@ export function SwipeActions({
     [keepDone, fireRight, fireLeft]
   );
   React.useEffect(() => () => { if (keepNet.current) clearTimeout(keepNet.current); }, []);
-  // A list that hands this row to another item (a recycled cell) gets it back in its place.
+
+  // Taking and letting go of a slot (swipe-lane.tsx).
+  const attachRef = React.useRef<(i: number, gen: number) => void>(() => {});
+  const attach = React.useCallback((i: number, gen: number) => attachRef.current(i, gen), []);
+  const letGo = (i: number, gen: number) => {
+    if (slotIdx.current !== i || attachedGen.current !== gen) {
+      // Its views are not on the slot for this touch (none, or a newer touch's attach is on its way): free
+      // it now if it is still this touch's; a newer touch frees it on its own rest.
+      if (slotIdx.current < 0) freeSlot(lane, i, me, gen);
+      return;
+    }
+    // At rest with the finger off: the row's views let the slot's styles go, then it is freed.
+    vRef.current = null;
+    slotIdx.current = -1;
+    lane.owners[i] = null;
+    pendingFree.current = { i, gen };
+    setView((v) => ({ slot: -1, tick: v.tick + 1 }));
+  };
+  attachRef.current = (i: number, gen: number) => {
+    // A row that went away before its attach came: the slot goes back.
+    if (!mounted.current) return dropSlot(lane, i, me);
+    const s = values[i];
+    pendingFree.current = null;
+    vRef.current = s;
+    slotIdx.current = i;
+    attachedGen.current = gen;
+    lane.owners[i] = { me, flown: (d) => flyDoneRef.current(d), rested: (g) => letGo(i, g) };
+    setView((v) => (v.slot === i ? v : { slot: i, tick: v.tick + 1 }));
+  };
   React.useEffect(() => {
-    if (!well) return;
+    if (view.slot >= 0) {
+      // Put on its views: work its styles out again once they are on the screen.
+      redrawSlot(values[view.slot], 'all');
+      return;
+    }
+    const p = pendingFree.current;
+    if (!p) return;
+    pendingFree.current = null;
+    freeSlot(lane, p.i, me, p.gen);
+  }, [view, lane, values, me]);
+  // A row that goes away while it holds a slot puts it back, and nothing it left running (a lift's
+  // close, a timer) can move the slot once another row has it.
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const i = slotIdx.current >= 0 ? slotIdx.current : pendingFree.current?.i ?? -1;
+      vRef.current = null;
+      slotIdx.current = -1;
+      pendingFree.current = null;
+      if (i >= 0) dropSlot(lane, i, me);
+    };
+  }, [lane, me]);
+
+  // A list that hands this row to another item (a recycled cell) gets it back in its place.
+  // A stamped Pop row too: a recycled cell is never unmounted, and its slot would stay out (HOUP-964).
+  React.useEffect(() => {
     clearFly();
     flyOnce.current = false;
-    wellGone.value = 0;
-    wellFlying.value = 0;
-    wellBusy.value = 0;
-    wellOutUI.value = 0;
+    hitOnce.current = false;
+    if (hitGuard.current) clearTimeout(hitGuard.current);
+    if (giveUp.current) clearTimeout(giveUp.current);
+    hitGuard.current = giveUp.current = null;
     setWellOut(false);
-    offset.value = 0;
     setDisplayOffset(0);
+    setPeelSide(null);
+    setOpenSide(null);
+    setPrimed(false);
+    const s = vRef.current;
+    if (!s) return;
+    runOnUI(() => {
+      'worklet';
+      resetSlot(s);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liftId, well]);
   React.useEffect(() => clearFly, [clearFly]);
-  // The mock's fly is done once the row is off its place (about 0.2 s): its move runs then, not
-  // when the spring's long tail settles (film houp731: the well stayed half a second after the row).
-  useAnimatedReaction(
-    () => (wellFlying.value !== 0 && Math.abs(offset.value) >= Math.max(1, rowW.value) ? wellFlying.value : 0),
-    (d, was) => {
-      if (!d || d === was) return;
-      wellFlying.value = 0;
-      runOnJS(flyDone)(d);
-    }
-  );
 
-  const hold = usePopHold();
-  const { clock: holdClock, shake: holdShake, lift: holdLift, still: holdStill } = hold;
+  const hold = usePopHold(() => vRef.current);
+  const holdStill = hold.still;
   const holdBegin = React.useCallback(() => hold.begin(), [hold]);
   const holdPopNow = React.useCallback(() => hold.pop(), [hold]);
   const holdEnd = React.useCallback(() => hold.end(), [hold]);
-
+  // The row's kind, told to the slot as the row takes it.
+  const peelsN = peels ? 1 : 0;
+  const wellN = well ? 1 : 0;
+  /** The finger landed (`bit` says which gesture): the row takes a slot on the UI thread, and its views its styles. */
+  const taker = { me, peels: peelsN, well: wellN, rowW, faceW: faceBox.w, faceH: faceBox.h };
+  const take = (bit: number): number => {
+    'worklet';
+    const i = takeSlot(values, taker, bit);
+    if (i >= 0) runOnJS(attach)(i, values[i].gen.value);
+    return i;
+  };
   const pan = Gesture.Pan()
     .enabled(!disabled)
     .activeOffsetX([-8, 8])
     .failOffsetY([-16, 16])
     .onBegin(() => {
       'worklet';
+      // The finger landed: the row takes a slot on this thread at once, and its views take the slot's styles.
+      const i = take(TOUCH_PAN);
+      if (i < 0) return;
+      const s = values[i];
       if (!peels) return;
       // A close that was cut short (two closes racing after a tap on Mine) can leave the side set
       // and the fold a pixel or two out: invisible until a press sinks the row and shows the tray's
       // edge above it (films 848e and 848f, a plain tap). Nothing open and nothing chosen: it is shut.
-      if (!parked.value && chosen.value < 0 && fold.value < 3 && side.value !== 0) {
-        fold.value = 0;
-        side.value = 0;
+      if (!s.parked.value && s.chosen.value < 0 && s.fold.value < 3 && s.side.value !== 0) {
+        s.fold.value = 0;
+        s.side.value = 0;
         runOnJS(showSide)(0);
       }
       runOnJS(setPrimed)(true);
     })
     .onFinalize(() => {
       'worklet';
+      const i = slotOf(values, me);
+      if (i < 0) return;
+      const s = values[i];
+      s.touch.value = s.touch.value & ~TOUCH_PAN;
       if (!peels) return;
       // No pull and no open line: a side left over from a close that was cut short goes too.
-      if (side.value !== 0 && chosen.value < 0 && !parked.value && fold.value < 0.5) {
-        side.value = 0;
+      if (s.side.value !== 0 && s.chosen.value < 0 && !s.parked.value && s.fold.value < 0.5) {
+        s.side.value = 0;
         runOnJS(showSide)(0);
       }
-      if (side.value === 0) runOnJS(setPrimed)(false);
+      if (s.side.value === 0) runOnJS(setPrimed)(false);
     })
     .onStart(() => {
       'worklet';
       popPressLetGo(sink, pulled);
       runOnJS(holdEnd)();
+      // Taken at the finger's landing; taken here if that never came.
+      const had = slotOf(values, me);
+      const i = had >= 0 ? had : take(TOUCH_PAN);
+      if (i < 0) return;
+      const s = values[i];
       // A row that flew out and whose move ran takes no new pull while the list lets go of it.
-      if (well && (wellGone.value || wellBusy.value)) return;
-      if (peels && chosen.value < 0) {
+      if (well && (s.wellGone.value || s.wellBusy.value)) return;
+      if (peels && s.chosen.value < 0) {
         // A pull on a row whose line is open goes on from where its fold is.
         if (openLineNow) runOnJS(closeOpenPeelLine)();
         return;
@@ -581,9 +648,13 @@ export function SwipeActions({
     })
     .onUpdate((event) => {
       'worklet';
+      const i = slotOf(values, me);
+      if (i < 0) return;
+      const s = values[i];
+      const { fold, side, shown, edges, offset, rowW, wellOutUI } = s;
       if (peels) {
-        if (chosen.value >= 0) return;
-        parked.value = 0;
+        if (s.chosen.value >= 0) return;
+        s.parked.value = 0;
         const x = event.translationX;
         const d = x > 0 ? (countRight > 0 ? 1 : 0) : x < 0 ? (countLeft > 0 ? -1 : 0) : 0;
         if (d !== side.value) {
@@ -610,8 +681,8 @@ export function SwipeActions({
         }
         return;
       }
-      if (well && (wellGone.value || wellBusy.value)) return;
-      const next = event.translationX > 0 ? (onSwipeRight ? event.translationX : 0) : onSwipeLeft ? event.translationX : 0;
+      if (well && (s.wellGone.value || s.wellBusy.value)) return;
+      const next = event.translationX > 0 ? (hasRight ? event.translationX : 0) : hasLeft ? event.translationX : 0;
       // The well's row follows the finger the whole way (the mock has no stop).
       const lim = well ? Math.max(MAX, rowW.value) : MAX;
       const clamped = Math.max(-lim, Math.min(lim, next));
@@ -624,6 +695,10 @@ export function SwipeActions({
     })
     .onEnd((event) => {
       'worklet';
+      const i = slotOf(values, me);
+      if (i < 0) return;
+      const s = values[i];
+      const { fold, side, shown, edges, chosen, parked, face, offset, rowW, wellGone, wellBusy, wellFlying, wellOutUI } = s;
       if (peels) {
         const d = side.value;
         if (!d || chosen.value >= 0) return;
@@ -729,21 +804,28 @@ export function SwipeActions({
     .onBegin(() => {
       'worklet';
       if (popRow) {
-        if (!holdStill) popHoldShakeOn(holdClock, holdShake);
+        const i = take(TOUCH_HOLD);
+        if (i >= 0 && !holdStill) popHoldShakeOn(values[i].clock, values[i].shake);
         runOnJS(holdBegin)();
       } else runOnJS(fireHoldStart)();
     })
     .onStart(() => {
       'worklet';
       if (popRow) {
-        if (holdStill) holdLift.value = 1;
-        else popHoldPopUp(holdClock, holdShake, holdLift);
+        const i = slotOf(values, me);
+        if (i >= 0) {
+          const s = values[i];
+          if (holdStill) s.lift.value = 1;
+          else popHoldPopUp(s.clock, s.shake, s.lift);
+        }
         runOnJS(holdPopNow)();
       }
       runOnJS(fireLongPress)();
     })
     .onFinalize(() => {
       'worklet';
+      const i = slotOf(values, me);
+      if (i >= 0) values[i].touch.value = values[i].touch.value & ~TOUCH_HOLD;
       if (popRow) runOnJS(holdEnd)();
       else runOnJS(fireHoldEnd)();
     });
@@ -761,12 +843,10 @@ export function SwipeActions({
   const liftHandle = React.useRef<LiftHandle | null>(null);
   // Where the row is, measured as the finger lands: the pop must not wait for a measure.
   const heldAt = React.useRef<{ x: number; y: number; width: number; height: number } | null>(null);
-  // Turns 1 on the UI thread's frame of the pop: a lift drawn ahead shows then.
-  const liftGo = useSharedValue(0);
   // The lift drawn ahead while the hold still shakes, so the pop does not wait for its first draw.
   const ahead = React.useRef<{ handle: LiftHandle | null; timer: ReturnType<typeof setTimeout> | null }>({ handle: null, timer: null });
   const openLift = React.useCallback(
-    (x: number, y: number, width: number, height: number, waitFor?: typeof liftGo, pickNow?: LiftAct) => {
+    (x: number, y: number, width: number, height: number, waitFor?: SwipeSlotValues['liftGo'], pickNow?: LiftAct) => {
       const sits = frame && !frame.flat;
       // The root keeps room for the sticker's drop (FRAME_ROOM): the sticker itself is inside it.
       const rect = sits ? { x: x + 1, y: y + 1, width: width - 4, height: height - 5 } : { x, y, width, height };
@@ -822,9 +902,10 @@ export function SwipeActions({
       ahead.current.timer = null;
       const at = heldAt.current;
       if (!at || liftHandle.current) return;
-      ahead.current.handle = openLift(at.x, at.y, at.width, at.height, liftGo);
+      // Turns 1 on the UI thread's frame of the pop: a lift drawn ahead shows then.
+      ahead.current.handle = openLift(at.x, at.y, at.width, at.height, vRef.current?.liftGo);
     }, POP_LIFT.aheadMs);
-  }, [dropAhead, hold, liftGo, openLift]);
+  }, [dropAhead, hold, openLift]);
   const liftNow = React.useCallback(() => {
     hold.pop();
     const a = ahead.current;
@@ -866,15 +947,23 @@ export function SwipeActions({
     .activateAfterLongPress(POP_HOLD.ms)
     .onBegin(() => {
       'worklet';
-      liftGo.value = 0;
-      if (!holdStill) popHoldShakeOn(holdClock, holdShake);
+      const i = take(TOUCH_HOLD);
+      if (i >= 0) {
+        const s = values[i];
+        s.liftGo.value = 0;
+        if (!holdStill) popHoldShakeOn(s.clock, s.shake);
+      }
       runOnJS(liftBegin)();
     })
     .onStart(() => {
       'worklet';
-      liftGo.value = 1;
-      if (holdStill) holdLift.value = 1;
-      else popHoldPopUp(holdClock, holdShake, holdLift);
+      const i = slotOf(values, me);
+      if (i >= 0) {
+        const s = values[i];
+        s.liftGo.value = 1;
+        if (holdStill) s.lift.value = 1;
+        else popHoldPopUp(s.clock, s.shake, s.lift);
+      }
       runOnJS(liftNow)();
     })
     .onUpdate((event) => {
@@ -883,9 +972,11 @@ export function SwipeActions({
     })
     .onFinalize((_event, success) => {
       'worklet';
+      const i = slotOf(values, me);
+      if (i >= 0) values[i].touch.value = values[i].touch.value & ~TOUCH_HOLD;
       if (success) runOnJS(liftRelease)();
       else {
-        popHoldUnwind(holdClock, holdShake, holdLift);
+        if (i >= 0) popHoldUnwind(values[i].clock, values[i].shake, values[i].lift);
         runOnJS(liftCancel)();
       }
     });
@@ -921,76 +1012,28 @@ export function SwipeActions({
 
   const composedGesture = lifts ? Gesture.Race(pan, liftPan) : trays ? Gesture.Race(pan, trayPress) : onLongPress ? Gesture.Race(pan, longPress) : pan;
 
-  // The strip of the sticker's back that lies folded over in front of it.
-  // The lip mounts as the pull starts: worked out again once it is on the screen (redraw-on-screen.ts).
-  const lipDrawn = useRedrawOnScreen();
-  // A tray drawn ahead at touch-down stays hidden until the row is pulled:
-  // a plain press sinks the face onto its drop and would show the hatch.
-  // Every peel style reads it: a redraw of the row from the store (Mine's avatar coming in) put
-  // the fold's clip and face back to an old answer, the line's place, with the fold at 0
-  // (848u-848w logs: a plain tap showed an empty strip of the line's width, for good).
-  const trayDrawn = useRedrawOnScreen();
-  const cardStyle = useAnimatedStyle(() => {
-    const k = (trayDrawn.drawn.value, hold.shake.value);
-    const j = popHoldShake(hold.clock.value);
-    const up = hold.lift.value;
-    // A peeling row never moves: only its fold does (below).
-    const o = peels ? 0 : offset.value;
-    return {
-      transform: [
-        { translateX: o + k * j.x },
-        { translateY: k * j.y - up * POP_HOLD.liftPx },
-        { rotate: `${k * j.deg}deg` },
-        { scale: 1 + up * (POP_HOLD.liftScale - 1) },
-      ],
-    };
-  });
-  // The fold's clip: a box, far bigger than the sticker, whose near edge is
-  // the fold line. It is moved to the line and turned to its lean, and the
-  // sticker inside is moved back the other way, so it stays where it is and
-  // only what lies behind the fold is cut off (the mock's clip-path).
-  const clipStyle = useAnimatedStyle(() => {
-    const f = (trayDrawn.drawn.value, fold.value);
-    const d = side.value;
-    if (!peels || f < 0.5 || !d) return { transform: [{ translateX: 0 }, { rotate: '0rad' }] };
-    const edge = popPeelEdge(f, face.value.h);
-    const t = d * (edge.x + CLIP_PAD_X);
-    return { transformOrigin: d > 0 ? 'left center' : 'right center', transform: [{ translateX: t }, { rotate: `${d * edge.lean}rad` }] };
-  });
-  const faceStyle = useAnimatedStyle(() => {
-    const f = (trayDrawn.drawn.value, fold.value);
-    const d = side.value;
-    const { w, h } = face.value;
-    if (!peels || f < 0.5 || !d) return { transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0rad' }] };
-    const edge = popPeelEdge(f, h);
-    const t = d * (edge.x + CLIP_PAD_X);
-    const phi = d * edge.lean;
-    return {
-      transformOrigin: [d > 0 ? -CLIP_PAD_X : w + CLIP_PAD_X, h / 2, 0],
-      transform: [{ translateX: -t * Math.cos(phi) }, { translateY: t * Math.sin(phi) }, { rotate: `${-phi}rad` }],
-    };
-  });
-  // Only while the sticker is folded back: a press sinks the row and would show the tray's edge
-  // above it (film 848e, a plain tap after Mine). The mock has no tray until a pull starts.
-  const trayStyle = useAnimatedStyle(() => ({ opacity: trayDrawn.drawn.value >= 0 && side.value !== 0 && fold.value > 0.5 ? 1 : 0 }));
-  // A redraw of the row (the line mounting or closing) can put an animated box back to its first
-  // look on a phone (the tray hidden, the lip empty) with nothing on the UI side changing after it:
-  // work both out again once each redraw is on the screen.
-  // Every redraw, not only the peel's own: the row's data can redraw it too.
-  // Not only peels: the sliding row's place (cardStyle) reads it too, so a redraw mid-slide or after a
-  // spring home never leaves a plain row standing out of its place (a Graphite Home row stuck open, HOUP-774).
+  // The slot's styles (swipe-lane.tsx) are put on the row's views only while it holds one. They read
+  // the slot's drawn ticks, worked out again once each view is on the screen (redraw-on-screen.ts):
+  // the lip as the pull starts, the tray as it mounts, and every redraw of the row while it peels (a
+  // redraw from the store, Mine's avatar coming in, put the fold's clip and face back to an old answer,
+  // 848u-848w logs). A plain row: once it is back at rest, and when its place changes (a Graphite Home
+  // row stuck open, HOUP-774).
+  const redraw = React.useCallback((which: 'tray' | 'lip' | 'well' | 'all') => {
+    const s = vRef.current;
+    if (s) redrawSlot(s, which);
+  }, []);
+  const trayOnScreen = React.useCallback(() => redraw('tray'), [redraw]);
+  const lipOnScreen = React.useCallback(() => redraw('lip'), [redraw]);
   React.useEffect(() => {
-    if (!peels) return;
-    trayDrawn.onScreen();
-    lipDrawn.onScreen();
+    if (!peels || !vRef.current) return;
+    redraw('tray');
+    redraw('lip');
   });
   // A plain row: once it is back at rest (not on every drag frame's redraw), and when its place changes.
   const atRest = displayOffset === 0;
   React.useEffect(() => {
-    if (!peels && atRest) trayDrawn.onScreen();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [peels, atRest, place.reach, place.corners]);
-  const lipProps = useAnimatedProps(() => ({ d: lipDrawn.drawn.value >= 0 && peels && side.value !== 0 ? popPeelLip(fold.value, face.value.w, face.value.h, side.value) || 'M0 0' : 'M0 0' }));
+    if (!peels && atRest) redraw('tray');
+  }, [peels, atRest, place.reach, place.corners, redraw]);
 
   React.useEffect(() => {
     const past = Math.abs(displayOffset) >= trigger;
@@ -1012,11 +1055,7 @@ export function SwipeActions({
   if (cfg) lastEntryRef.current = { cfg, positive: displayOffset > 0 };
   const entry = lastEntryRef.current;
 
-  const underlayStyle = useAnimatedStyle(() => ({ opacity: (trayDrawn.drawn.value, offset.value !== 0 ? 1 : 0) }));
-  // The well's row wears the kit's face while it slides: at rest it is the card's.
-  const slideFaceStyle = useAnimatedStyle(() => ({ opacity: (wellDrawn.drawn.value, offset.value !== 0 && !wellGone.value ? 1 : 0) }));
-  const wellShownStyle = useAnimatedStyle(() => ({ opacity: (wellDrawn.drawn.value, wellGone.value ? 0 : 1) }));
-  const wellShown = well && !!entry;
+  const wellShown = well && !!entry && !!st;
   const wellSideNow = entry?.positive;
   // In a box that holds rows (RowHost), the row's place is the box's whole width: every fill and the
   // sliding face reach out to the box's sides and wear its corners (a clipping card's own corners cut them).
@@ -1048,7 +1087,7 @@ export function SwipeActions({
     [place.reach, placeStyle, peels]
   );
   React.useEffect(() => {
-    if (wellShown) wellDrawn.onScreen();
+    if (wellShown) redraw('well');
     // The well's styles are worked out again when it mounts or turns to the other side, not on every drag frame.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wellShown, wellSideNow]);
@@ -1077,15 +1116,17 @@ export function SwipeActions({
       // A lifted row is drawn above the app by the lift host: its place stays, empty.
       style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, frame && !frame.flat && (peelSide !== null || primed) ? PEELING_ROOT : null, placeRoot, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
       onLayout={(e) => {
-        rowW.value = e.nativeEvent.layout.width - (place.reach && !peels ? place.reach.left + place.reach.right : 0);
+        const w = e.nativeEvent.layout.width - (place.reach && !peels ? place.reach.left + place.reach.right : 0);
+        if (well) setRowW(w);
+        if (vRef.current) vRef.current.rowW.value = w;
         place.measure();
         props.onLayout?.(e);
       }}
     >
       {/* Always under a peeling row (one view and one drawn pattern), so a pull shows it from its
           first frame; hidden until the row is pulled. */}
-      {peels && (
-        <Animated.View pointerEvents="none" style={[FILL_ABS, frame && !frame.flat ? FRAME_UNDERLAY : null, placeStyle, trayStyle]} onLayout={trayDrawn.onScreen}>
+      {peels && st && peel && (
+        <Animated.View pointerEvents="none" style={[FILL_ABS, frame && !frame.flat ? FRAME_UNDERLAY : null, placeStyle, st.tray]} onLayout={trayOnScreen}>
           <PeelTray
             state={peel}
             ink={popInk}
@@ -1094,25 +1135,25 @@ export function SwipeActions({
           />
         </Animated.View>
       )}
-      {well && entry && (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, placeStyle, wellShownStyle]}>
+      {well && entry && st && slot >= 0 && (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, placeStyle, st.wellShown]}>
           <SwipeWell
             square={inPlace}
-            offset={offset}
-            armed={wellArmed}
-            hop={wellHop}
-            labelOn={wellLabel}
-            drawn={wellDrawn.drawn}
+            offset={values[slot].offset}
+            armed={values[slot].wellArmed}
+            hop={values[slot].wellHop}
+            labelOn={values[slot].wellLabel}
+            drawn={values[slot].wellDrawn}
             side={entry.positive ? 1 : -1}
             active={active}
             what={wellSide(entry.positive, entry.cfg)}
           />
         </Animated.View>
       )}
-      {!peels && !well && entry && (
+      {!peels && !well && entry && st && (
         <Animated.View
           style={[
-            underlayStyle,
+            st.underlay,
             frame && !frame.flat ? FRAME_UNDERLAY : null,
             boxFill
               ? {
@@ -1163,15 +1204,15 @@ export function SwipeActions({
           // A Home row sticker: the sliding layer carries the sticker itself
           // (outline, fill, corners, drop, pill), so the whole sticker slides
           // off a mint block of the same size.
-          <Animated.View style={[CARD_OVER_TRAY, cardStyle]}>
+          <Animated.View style={[CARD_OVER_TRAY, st?.card]}>
             {peels ? (
               <>
-                <Animated.View pointerEvents="box-none" style={[CLIP_BOX, clipStyle]}>
+                <Animated.View pointerEvents="box-none" style={[CLIP_BOX, st?.clip]}>
                   <Animated.View
-                    style={faceStyle}
+                    style={st?.face}
                     onLayout={(e) => {
                       const { width: w, height: h } = e.nativeEvent.layout;
-                      face.value = { w, h };
+                      if (vRef.current) vRef.current.face.value = { w, h };
                       setFaceBox((was) => (was.w === w && was.h === h ? was : { w, h }));
                     }}
                   >
@@ -1186,11 +1227,11 @@ export function SwipeActions({
                     </PopRowFace>
                   </Animated.View>
                 </Animated.View>
-                {(peelSide !== null || primed) && (
-                  <Svg pointerEvents="none" style={LIP_BOX} width={faceBox.w + 2 * LIP_ROOM} height={faceBox.h + 2 * LIP_ROOM} onLayout={lipDrawn.onScreen}>
+                {(peelSide !== null || primed) && st && (
+                  <Svg pointerEvents="none" style={LIP_BOX} width={faceBox.w + 2 * LIP_ROOM} height={faceBox.h + 2 * LIP_ROOM} onLayout={lipOnScreen}>
                     <G x={LIP_ROOM} y={LIP_ROOM}>
-                      <AnimatedPath animatedProps={lipProps} fill={night ? 'rgba(6,0,14,0.45)' : 'rgba(22,22,22,0.24)'} translateX={PF.lipShadow[0]} translateY={PF.lipShadow[1]} />
-                      <AnimatedPath animatedProps={lipProps} fill={night ? PF.flap.night : isWhite(frame.sticker?.backgroundColor) ? PF.flap.dayOnWhite : PF.flap.day} stroke={popInk} strokeWidth={2.5} strokeLinejoin="round" />
+                      <AnimatedPath animatedProps={st.lip} fill={night ? 'rgba(6,0,14,0.45)' : 'rgba(22,22,22,0.24)'} translateX={PF.lipShadow[0]} translateY={PF.lipShadow[1]} />
+                      <AnimatedPath animatedProps={st.lip} fill={night ? PF.flap.night : isWhite(frame.sticker?.backgroundColor) ? PF.flap.dayOnWhite : PF.flap.day} stroke={popInk} strokeWidth={2.5} strokeLinejoin="round" />
                     </G>
                   </Svg>
                 )}
@@ -1203,15 +1244,15 @@ export function SwipeActions({
             )}
           </Animated.View>
         ) : (
-          <Animated.View style={[cardStyle, boxFill && !inPlace ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>
-            {well && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, faceReach ?? WELL_ROOT, kitFaceStyle(material.kit.face), slideFaceStyle]} />}
+          <Animated.View style={[st?.card, boxFill && !inPlace ? { backgroundColor: boxFill, borderRadius: 16, overflow: 'hidden' } : null]}>
+            {well && st && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, faceReach ?? WELL_ROOT, kitFaceStyle(material.kit.face), st.slideFace]} />}
             {/* In its place the sliding row is solid and as wide as its place, in its box's own ground: the fill
                 shows only beside it, never through it or past its far edge. Only while it slides. */}
-            {!well && faceReach && (
+            {!well && faceReach && st && (
               <Animated.View
                 pointerEvents="none"
                 className="bg-card"
-                style={[StyleSheet.absoluteFill, faceReach, place.ground, boxFill ? { backgroundColor: boxFill } : null, underlayStyle]}
+                style={[StyleSheet.absoluteFill, faceReach, place.ground, boxFill ? { backgroundColor: boxFill } : null, st.underlay]}
               />
             )}
             {children}
@@ -1221,7 +1262,7 @@ export function SwipeActions({
       </GestureDetector>
       {/* The lines are drawn at touch-down, both sides, so the commands land with the pull and do not
           wait for the JS side to hear which way it went. Each shows only while its side is pulled. */}
-      {peels && (peelSide !== null || primed) && (
+      {peels && peel && (peelSide !== null || primed) && (
         <View pointerEvents="box-none" style={[FILL_ABS, frame && !frame.flat ? FRAME_UNDERLAY : null]}>
           {(['right', 'left'] as const).map((s) =>
             (s === 'right' ? lineRight : lineLeft).length > 0 ? (

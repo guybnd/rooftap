@@ -6,7 +6,7 @@
 // sides render their own lightweight edge-anchored Modal panel.
 import * as React from 'react';
 import { Modal, Pressable, Text, View, type TextProps, type ViewProps } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '../icons';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { Button } from './button';

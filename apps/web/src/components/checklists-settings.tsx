@@ -12,7 +12,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { CHECKLIST_SORT_MODES, CHECKLIST_SORT_LABELS, type ChecklistSortMode } from "@homeup/core";
-import { ListChecks } from "lucide-react";
+import { ListChecks } from "@/components/ui/icons";
 
 // F: four segments share a phone-width row, so the long "Recently checked"
 // label is shortened here (the list's own sort menu keeps the full label).

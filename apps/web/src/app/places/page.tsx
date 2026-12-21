@@ -8,7 +8,7 @@
 // Native twin: apps/mobile/src/app/(tabs)/places/index.tsx.
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Plus, House } from 'lucide-react';
+import { Plus, House } from "@/components/ui/icons";
 import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';

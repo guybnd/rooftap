@@ -15,7 +15,7 @@
 //    rather than porting the web's click-again-to-confirm affordance.
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { Plus, ShieldAlert, Sparkles, Trash2 } from 'lucide-react-native';
+import { Plus, ShieldAlert, Sparkles, Trash2 } from '@homeup/ui/src/icons';
 import {
   Text,
   DragNumberField,

@@ -11,15 +11,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  CalendarDays,
-  House,
-  KeyRound,
-  Landmark,
-  ListChecks,
-  Shield,
-  UserRound,
-} from "lucide-react-native";
+import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound } from '@homeup/ui/src/icons';
 import {
   ASSET_COST_ROLES,
   PLACE_ROLE_LABEL,

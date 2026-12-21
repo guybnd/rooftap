@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Card, Text } from '@homeup/ui';
-import { ArrowRightLeft, X } from 'lucide-react-native';
+import { ArrowRightLeft, X } from '@homeup/ui/src/icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 

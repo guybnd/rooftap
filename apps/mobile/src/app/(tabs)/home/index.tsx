@@ -52,8 +52,8 @@ import {
   ListChecks,
   ListTodo,
   Wallet,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type IconComponent,
+} from '@homeup/ui/src/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Text,
@@ -256,7 +256,7 @@ function PersonAvatar({ userId, profiles, size = 18 }: { userId: string | null; 
 
 // Core heroTips picks the lines (first two that qualify); this maps each
 // tip's glyph to its lucide-react-native icon.
-const TIP_ICON: Record<HeroTipGlyph, LucideIcon> = {
+const TIP_ICON: Record<HeroTipGlyph, IconComponent> = {
   rain: CloudRain,
   snow: CloudSnow,
   hot: Sun,

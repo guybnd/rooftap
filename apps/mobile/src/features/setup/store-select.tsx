@@ -8,7 +8,7 @@
 import { reportError } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Plus } from 'lucide-react-native';
+import { Plus } from '@homeup/ui/src/icons';
 import { Text, Input, SearchablePicker, type PickerOption } from '@homeup/ui';
 import { createSetupStore, type SetupStore } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';

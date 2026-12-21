@@ -4,7 +4,7 @@
 // with a switch, and arrows to move it. A kept panel (a list of lines that
 // count toward a total) moves but never turns off.
 // Native twin: apps/mobile/src/components/panels-sheet.tsx.
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp } from "@/components/ui/icons";
 import type { ScreenPanelsApi } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';

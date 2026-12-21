@@ -7,12 +7,12 @@
 // screens pick the tab in the left column (app-sidebar.tsx), which shows the
 // same tiles. Native twin: apps/mobile/src/features/settings/settings-tab-bar.tsx.
 import Link from "next/link";
-import { Blocks, CircleUser, House, Info, Plug, type LucideIcon } from "lucide-react";
+import { Blocks, CircleUser, House, Info, Plug, type IconComponent } from "@/components/ui/icons";
 import { SETTINGS_TABS, settingsMenuHue, settingsTabHref, type SettingsTabId } from "@homeup/core";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { cn } from "@/lib/utils";
 
-export const SETTINGS_TAB_ICONS: Record<SettingsTabId, LucideIcon> = {
+export const SETTINGS_TAB_ICONS: Record<SettingsTabId, IconComponent> = {
   you: CircleUser,
   house: House,
   tiles: Blocks,

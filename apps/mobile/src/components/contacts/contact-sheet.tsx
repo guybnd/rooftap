@@ -6,16 +6,7 @@
 // Web twin: apps/web/src/components/contacts/contact-sheet.tsx.
 import * as React from "react";
 import { Linking, Pressable, View } from "react-native";
-import {
-  Clock,
-  Contact as ContactIcon,
-  Car,
-  House,
-  Mail,
-  MapPin,
-  Phone,
-  Shield,
-} from "lucide-react-native";
+import { Clock, Contact as ContactIcon, Car, House, Mail, MapPin, Phone, Shield } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

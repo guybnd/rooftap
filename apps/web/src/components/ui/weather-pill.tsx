@@ -5,7 +5,7 @@
 // hue, the temperature and a short headline. Tapping it opens the hourly
 // ribbon, as the weather does on every theme.
 import { useLayoutEffect, useRef, useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/components/ui/icons";
 import { GRAPHITE_HEAD, GRAPHITE_WEATHER_FILL, sectionHue, springCss } from "@homeup/core";
 
 /**
@@ -52,7 +52,7 @@ export function WeatherPill({
   open,
   grow,
 }: {
-  Icon: LucideIcon;
+  Icon: IconComponent;
   temp: number;
   headline: string;
   label: string;

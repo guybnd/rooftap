@@ -4,7 +4,7 @@ import { addListingPhotos, insertAgent, insertApartment, setApartmentCoords } fr
 import { api } from "@/lib/api-client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, CheckCircle, AlertCircle, Calendar } from "lucide-react";
+import { Loader2, CheckCircle, AlertCircle, Calendar } from "@/components/ui/icons";
 import imageCompression from "browser-image-compression";
 import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/gateways/maps";

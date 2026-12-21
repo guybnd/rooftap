@@ -5,7 +5,7 @@
 // else is linked on its page. Form state and rules come from core usePlaceForm.
 // Phone twin: apps/mobile/src/components/places/place-form-sheet.tsx.
 import { useMemo } from 'react';
-import { House } from 'lucide-react';
+import { House } from "@/components/ui/icons";
 import { PLACE_ROLE_LABEL, regionsToOptions, usePlaceForm, type Place, type PlaceInput, type PlaceRole } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { ChoiceChips } from '@/components/ui/item-sheet';

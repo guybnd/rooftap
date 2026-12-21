@@ -14,7 +14,7 @@
 
 import * as React from "react";
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { ArrowUp, ChevronRight, CircleAlert, Ellipsis, Lock, Plus, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, ChevronRight, CircleAlert, Ellipsis, Lock, Plus, UserRound, X, type IconComponent } from "@/components/ui/icons";
 import {
   dialog,
   dueQuickChoices,
@@ -726,7 +726,7 @@ export function PropertyDetailQuote({ name, text, more }: { name: string; text: 
 }
 
 /** The names under a set row, such as its files, as small outlined chips (S3 mock: 2px border, 13px semibold). */
-export function PropertyDetailChips({ items }: { items: { key: string; label: string; Icon?: LucideIcon }[] }) {
+export function PropertyDetailChips({ items }: { items: { key: string; label: string; Icon?: IconComponent }[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map(({ key, label, Icon }) => (
@@ -743,7 +743,7 @@ export function PropertyDetailChips({ items }: { items: { key: string; label: st
   );
 }
 
-export function PropertyIcon({ Icon }: { Icon: LucideIcon }) {
+export function PropertyIcon({ Icon }: { Icon: IconComponent }) {
   // Under "Not set" the tile drops its fill (S3 mock: 26px, transparent).
   const quiet = React.useContext(RowSlotContext)?.place === "unset";
   return (

@@ -19,7 +19,7 @@ import * as React from 'react';
 import { Pressable, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
 import { Text as RNText } from './text';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from '../icons';
 import {
   DATE_CHIPS,
   PICKER_CALENDAR,

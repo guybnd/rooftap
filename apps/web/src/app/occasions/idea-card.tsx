@@ -9,7 +9,7 @@
 // it's for and the occasion. Native twin: apps/mobile/src/features/occasions/idea-card.tsx.
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
-import { ArrowUpRight, Gift, XIcon } from 'lucide-react';
+import { ArrowUpRight, Gift, XIcon } from "@/components/ui/icons";
 import {
   GIFT_IDEA_STATUSES,
   JOINT_ACCOUNT_GIFT_WARNING,

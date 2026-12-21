@@ -8,7 +8,7 @@
 // in tiles and the glow); status hues only on small numbers.
 // Native twin: apps/mobile/src/features/insurance/dashboard.tsx.
 import { useState, type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus } from "@/components/ui/icons";
 import {
   coverSummary,
   formatMoneyIn,

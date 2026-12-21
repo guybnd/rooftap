@@ -7,7 +7,7 @@
 // remove them. Native twin: apps/mobile/src/features/settings/panels/household-ai-keys.tsx.
 import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import {
   AI_KEY_PROVIDER_META,

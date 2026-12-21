@@ -11,7 +11,7 @@ import { Keyboard, Modal, Pressable, Text, TextInput, useWindowDimensions, View 
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAnimatedKeyboard } from 'react-native-keyboard-controller';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Minus, MoveHorizontal, Plus } from 'lucide-react-native';
+import { Minus, MoveHorizontal, Plus } from '../icons';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
 import { useThemeMaterial } from '../theme/theme-provider';

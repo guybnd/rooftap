@@ -8,7 +8,7 @@
 // Web twin: apps/web/src/app/assistant/helper-brief.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles } from '@homeup/ui/src/icons';
 import { ArriveScope, ArriveView, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Text, cn, haptics, toast } from '@homeup/ui';
 import { useOpenRoute } from '@/lib/tab-routes';
 import {

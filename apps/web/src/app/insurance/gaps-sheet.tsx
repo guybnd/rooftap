@@ -4,7 +4,7 @@
 // one is a suggestion: Add opens the form for it, "Not for us" stores that
 // and it never comes back. Covers skipped before can be brought back here.
 // Native twin: apps/mobile/src/features/insurance/gaps-sheet.tsx.
-import { Info } from 'lucide-react';
+import { Info } from "@/components/ui/icons";
 import { INSURANCE_ADVICE_NOTE, type InsuranceApi, type InsuranceKind } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';

@@ -11,7 +11,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type PointerEve
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
-import { ChevronDown, Maximize2, MessagesSquare, SquarePen, Trash2, X } from "lucide-react";
+import { ChevronDown, Maximize2, MessagesSquare, SquarePen, Trash2, X } from "@/components/ui/icons";
 import {
   announceAnswer,
   bubbleMenuChoices,

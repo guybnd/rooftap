@@ -23,7 +23,7 @@ import {
   ChevronRight,
   Settings as SettingsIcon,
   ListChecks,
-} from 'lucide-react';
+} from "@/components/ui/icons";
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
 import { HouseholdTaskModal } from './household-task-modal';
 import { TaskRow } from './task-row';

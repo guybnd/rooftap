@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { MODULES, hueSwatch, sectionHue } from "@homeup/core";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "@/components/ui/icons";
 import { sectionIcons } from "@/lib/section-icons";
 import styles from "./landing.module.css";
 import { LookScreen } from "./look-parts";

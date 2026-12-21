@@ -2,7 +2,7 @@
 
 import { api } from "@/lib/api-client";
 import { useState, useEffect, useCallback } from "react";
-import { ExternalLink, Home, ListTodo, X } from "lucide-react";
+import { ExternalLink, Home, ListTodo, X } from "@/components/ui/icons";
 import { formatRelativeDay } from '@homeup/core';
 import type { GoogleCalendarEvent, ApartmentWithScore } from '@homeup/core';
 import { displayLocale } from "@homeup/core";

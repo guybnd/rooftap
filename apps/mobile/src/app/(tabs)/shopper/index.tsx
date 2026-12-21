@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Archive, Plus, ShoppingBag, Sparkles, WifiOff } from 'lucide-react-native';
+import { Archive, Plus, ShoppingBag, Sparkles, WifiOff } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

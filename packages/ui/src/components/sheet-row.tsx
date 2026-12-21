@@ -10,7 +10,7 @@
 // `[data-theme^="pop-"]` in globals.css plus apps/web/src/components/ui/sheet-row.tsx.
 import * as React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight } from '../icons';
 import { POP_INK, VAPOR } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';

@@ -7,7 +7,7 @@ import * as React from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, Sparkles } from 'lucide-react-native';
+import { ChevronRight, Sparkles } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

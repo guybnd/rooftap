@@ -3,7 +3,7 @@
 // ink border, full round, 600 12px, sun fill, a clock. Web twin:
 // apps/web/src/components/waiting/waiting-sticker.tsx.
 import { View } from 'react-native';
-import { Clock } from 'lucide-react-native';
+import { Clock } from '@homeup/ui/src/icons';
 import { Text, useHueFill } from '@homeup/ui';
 
 export function WaitingSticker({ label }: { label: string }) {

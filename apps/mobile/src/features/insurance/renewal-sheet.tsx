@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/app/insurance/renewal-sheet.tsx.
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { Check, ExternalLink, Info, Phone, X } from 'lucide-react-native';
+import { Check, ExternalLink, Info, Phone, X } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

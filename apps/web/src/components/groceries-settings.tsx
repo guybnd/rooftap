@@ -33,7 +33,7 @@ import {
   type GroceryDismissSetting,
 } from '@homeup/core';
 import type { GroceryCustomAisle } from '@homeup/core';
-import { ShoppingCart, RotateCcw, GripVertical } from "lucide-react";
+import { ShoppingCart, RotateCcw, GripVertical } from "@/components/ui/icons";
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { removeLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 

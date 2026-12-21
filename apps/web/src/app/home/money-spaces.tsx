@@ -15,7 +15,7 @@
 
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Receipt, Wallet } from 'lucide-react';
+import { Plus, Receipt, Wallet } from "@/components/ui/icons";
 import type { CostInsightMarks, CostItem, Group } from '@homeup/core';
 import {
   CATEGORY_COLOR,

@@ -28,7 +28,7 @@ import {
   ListOrderedIcon,
   XIcon,
   InfoIcon,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { useRows } from '@homeup/core';
 import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';

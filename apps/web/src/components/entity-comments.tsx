@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Send, Trash2, Loader2 } from "lucide-react";
+import { Send, Trash2, Loader2 } from "@/components/ui/icons";
 import {
   COMMENT_LOOK,
   commentKey,

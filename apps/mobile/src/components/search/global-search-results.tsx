@@ -12,7 +12,7 @@
 // tile, the title, one meta line and a chevron.
 import * as React from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheetScrollView,

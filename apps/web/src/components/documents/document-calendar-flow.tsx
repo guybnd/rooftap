@@ -10,7 +10,7 @@
 import { useMemo, useState } from 'react';
 import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
-import { CalendarPlus, Loader2, Sparkles } from 'lucide-react';
+import { CalendarPlus, Loader2, Sparkles } from "@/components/ui/icons";
 import { groupEvents$, linkableEvents, linkEventTicket, useEventSave, useModules, eventWhenText, type GroupEvent, type ParsedEventDetails } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';

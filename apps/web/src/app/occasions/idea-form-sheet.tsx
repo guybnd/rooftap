@@ -5,7 +5,7 @@
 // member, on by default for the member it is for. The database hides a kept
 // idea from them, and its price watch and Budget line follow (core
 // occasions.ts). Native twin: apps/mobile/src/features/occasions/idea-form-sheet.tsx.
-import { Gift } from 'lucide-react';
+import { Gift } from "@/components/ui/icons";
 import {
   GIFT_IDEA_STATUSES,
   JOINT_ACCOUNT_GIFT_WARNING,

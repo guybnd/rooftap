@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles } from '@homeup/ui/src/icons';
 import { ItemFormSheet, FormSection, FieldRow, Input, SegmentedControl, Text, cn } from '@homeup/ui';
 import {
   SCOUT_BRIEF_MAX,

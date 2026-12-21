@@ -7,7 +7,7 @@
 // from the cache, the honest copy is "couldn't refresh", not "couldn't load".
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertTriangle } from 'lucide-react-native';
+import { AlertTriangle } from '@homeup/ui/src/icons';
 import { Text, Button } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 

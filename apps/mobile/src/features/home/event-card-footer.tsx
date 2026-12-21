@@ -3,7 +3,7 @@
 // and Directions. Web twin: EventCardFooter in apps/web/src/app/home/summary-hero.tsx.
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { ArrowUpRight, MapPin, Navigation } from 'lucide-react-native';
+import { ArrowUpRight, MapPin, Navigation } from '@homeup/ui/src/icons';
 import { Text, haptics } from '@homeup/ui';
 import { formatTime12h, heroItemEventDetails, mapsDirectionsUrl, type HeroItem } from '@homeup/core';
 

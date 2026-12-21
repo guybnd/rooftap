@@ -5,7 +5,7 @@
 // is ever added without a tap here.
 
 import { useEffect, useRef } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from "@/components/ui/icons";
 import {
   careEveryLabel,
   suggestionSchedule,

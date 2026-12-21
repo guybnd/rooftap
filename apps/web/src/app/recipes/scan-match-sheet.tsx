@@ -9,7 +9,7 @@
 // Native twin: apps/mobile/src/features/recipes/scan-match-sheet.tsx.
 
 import { useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { X } from "@/components/ui/icons";
 import {
   ingredientMatchKey,
   itemMatchLibrary,

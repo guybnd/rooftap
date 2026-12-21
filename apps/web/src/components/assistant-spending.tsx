@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import { ChevronLeft, ChevronRight, PiggyBank, ReceiptText } from "lucide-react";
+import { ChevronLeft, ChevronRight, PiggyBank, ReceiptText } from "@/components/ui/icons";
 import {
   budgetPercent,
   checkBudget,

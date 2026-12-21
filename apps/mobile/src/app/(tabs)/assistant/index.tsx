@@ -7,7 +7,7 @@ import * as React from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { Archive, ChevronRight, Plus, WifiOff } from 'lucide-react-native';
+import { Archive, ChevronRight, Plus, WifiOff } from '@homeup/ui/src/icons';
 import { Text, Button, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, ScreenBackground } from '@homeup/ui';
 import {
   useAssistantSpace,

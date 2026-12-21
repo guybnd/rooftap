@@ -7,7 +7,7 @@
 // order comes from core policiesByRelevance, so what needs a look comes first.
 // Native twin: apps/mobile/src/features/insurance/policy-card-sheet.tsx.
 import { useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Phone, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Phone, X } from "@/components/ui/icons";
 import { formatMoneyIn, insurancePolicies$, policyCard, countryName, useModules, useStoreHelpers, type InsurancePolicy } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { UpdatesRow } from '@/components/waiting/updates-row';

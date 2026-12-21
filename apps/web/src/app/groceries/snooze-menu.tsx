@@ -5,7 +5,7 @@
 // snoozing should be available from both surfaces).
 
 import { useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock } from "@/components/ui/icons";
 import { PopMenu, MenuItem, MenuLabel } from '../setup/pop-menu';
 import { snoozeUntilISO } from '@homeup/core';
 

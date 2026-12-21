@@ -5,7 +5,7 @@
 // occasions.ts). Web twin: apps/web/src/app/occasions/idea-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Gift } from 'lucide-react-native';
+import { Gift } from '@homeup/ui/src/icons';
 import { FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Switch, Text } from '@homeup/ui';
 import {
   GIFT_IDEA_STATUSES,

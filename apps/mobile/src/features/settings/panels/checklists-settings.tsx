@@ -8,7 +8,7 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { ListChecks } from 'lucide-react-native';
+import { ListChecks } from '@homeup/ui/src/icons';
 import { SegmentedControl } from '@homeup/ui';
 import { CHECKLIST_SORT_MODES, CHECKLIST_SORT_LABELS, type ChecklistSortMode } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

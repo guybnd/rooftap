@@ -3,7 +3,7 @@
 // Costs More menu render these same panels.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { CalendarClock, MessageSquare, Repeat, Target } from 'lucide-react-native';
+import { CalendarClock, MessageSquare, Repeat, Target } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input, cn, haptics } from '@homeup/ui';
 import {
   ASK_AGAIN_CHOICES,

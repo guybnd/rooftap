@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import { HousePlug } from "lucide-react";
+import { HousePlug } from "@/components/ui/icons";
 import {
   TRUST_OPTIONS,
   homeAssistantToolAllowed,

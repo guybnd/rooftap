@@ -2,7 +2,7 @@
 // inline "add item to <room>" row shown beneath each room's ListGroup.
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { Plus } from 'lucide-react-native';
+import { Plus } from '@homeup/ui/src/icons';
 import { quickAddSetupItem, type SetupItem } from '@homeup/core';
 import { haptics } from '@homeup/ui';
 

@@ -30,7 +30,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
-import { CalendarPlus, CheckCircle2, ChevronRight } from 'lucide-react-native';
+import { CalendarPlus, CheckCircle2, ChevronRight } from '@homeup/ui/src/icons';
 import { Text, Button } from '@homeup/ui';
 import {
   agents$,

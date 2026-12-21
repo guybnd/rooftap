@@ -8,7 +8,7 @@
 // none is stored yet (use-suggest-dismiss.ts).
 
 import { useEffect, useState } from 'react';
-import { ChevronDown, Plus, Star, X } from 'lucide-react';
+import { ChevronDown, Plus, Star, X } from "@/components/ui/icons";
 import type { GroceryDismissAction, SuggestReAddItem } from '@homeup/core';
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { GROCERY_DISMISS_ACTIONS, GROCERY_DISMISS_LABELS, GROCERY_SUGGEST_CAP, getGroceryEmoji } from '@homeup/core';

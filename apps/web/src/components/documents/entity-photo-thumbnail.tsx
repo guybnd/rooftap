@@ -7,7 +7,7 @@
 // Renders nothing when the entity has no linked document.
 
 import { useEffect, useState } from 'react';
-import { FileImage } from 'lucide-react';
+import { FileImage } from "@/components/ui/icons";
 import { createClient } from '@/lib/supabase/client';
 import { listDocumentsForEntity, signedUrlForDocument } from '@/lib/documents';
 import type { Document, DocumentEntityType } from '@homeup/core';

@@ -11,18 +11,7 @@
 // header comment documents).
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
-import {
-  Archive,
-  Check,
-  Circle,
-  EyeOff,
-  PackageCheck,
-  Pencil,
-  StickyNote,
-  Star,
-  Trash2,
-  UserPlus,
-} from 'lucide-react-native';
+import { Archive, Check, Circle, EyeOff, PackageCheck, Pencil, StickyNote, Star, Trash2, UserPlus } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, GroceryGlyph, SheetMenuDivider, SheetMenuItem, cn, haptics, withSheetPresence } from '@homeup/ui';
 import {
   AISLE_ORDER,

@@ -10,7 +10,7 @@ import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Archive, Plus, ShoppingBag, Sparkles } from 'lucide-react';
+import { Archive, Plus, ShoppingBag, Sparkles } from "@/components/ui/icons";
 import {
   dialog,
   shopperWants$,

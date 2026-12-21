@@ -8,7 +8,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Sparkles } from "@/components/ui/icons";
 import {
   changesLabel,
   fixesLabel,

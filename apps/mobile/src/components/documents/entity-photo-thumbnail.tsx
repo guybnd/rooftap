@@ -7,7 +7,7 @@
 // than a bare pressable, matching the row-portal contract.
 import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
-import { ImageIcon } from 'lucide-react-native';
+import { ImageIcon } from '@homeup/ui/src/icons';
 import { PortalChip } from '@homeup/ui';
 import { listDocumentsForEntity, signedUrlForDocument, type Document, type DocumentEntityType } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';

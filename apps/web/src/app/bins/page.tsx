@@ -8,7 +8,7 @@
 // the council calendar, or from Home Assistant.
 // Native twin: apps/mobile/src/app/(tabs)/bins/index.tsx.
 import { useMemo, useState } from 'react';
-import { Check, Pencil, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Pencil, Trash2, Undo2, X } from "@/components/ui/icons";
 import {
   BIN_DAY_LETTERS,
   binCadenceLabel,

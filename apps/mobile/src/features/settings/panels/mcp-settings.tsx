@@ -11,7 +11,7 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { Server } from 'lucide-react-native';
+import { Server } from '@homeup/ui/src/icons';
 import {
   Button,
   ListItem,

@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpen, Plus } from "@/components/ui/icons";
 import { formatEntryQuantity, formatMoney, getAisleColor, getAisleMeta, type GroceryCustomAisle, type LibraryOverride } from '@homeup/core';
 import { cn } from '@/lib/utils';
 

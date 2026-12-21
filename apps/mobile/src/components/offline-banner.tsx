@@ -7,7 +7,7 @@
 import { View } from 'react-native';
 import { Text } from '@homeup/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WifiOff } from 'lucide-react-native';
+import { WifiOff } from '@homeup/ui/src/icons';
 import { useDataCache } from '@/lib/data-cache';
 
 export function OfflineBanner() {

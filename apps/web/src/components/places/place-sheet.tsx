@@ -12,7 +12,7 @@
 // Phone twin: apps/mobile/src/components/places/place-sheet.tsx.
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound } from 'lucide-react';
+import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound } from "@/components/ui/icons";
 import { ASSET_COST_ROLES, PLACE_ROLE_LABEL, placeChipFill, rentLastDay, rentDefaultDay, todayISO, usePlace, type AssignableItem, type Place, type PlaceRole, type RentCell, type RentStatus } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { DatePicker } from '@/components/date-picker';

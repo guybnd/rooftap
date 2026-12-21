@@ -13,7 +13,19 @@
 // onSave/onDelete; the parent routes writes through the Legend store.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlarmClock, CalendarDays, Check, Clock, CornerUpRight, Flag, ListTodo, MessageSquare, Repeat, RotateCcw, StickyNote } from 'lucide-react';
+import {
+  AlarmClock,
+  CalendarDays,
+  Check,
+  Clock,
+  CornerUpRight,
+  Flag,
+  ListTodo,
+  MessageSquare,
+  Repeat,
+  RotateCcw,
+  StickyNote,
+} from "@/components/ui/icons";
 import {
   applyTaskCompletion,
   completion,

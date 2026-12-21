@@ -8,7 +8,7 @@
 // Web twin: apps/web/src/app/bins/setup-sheet.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Camera, FileText, Plus, Trash2, X } from 'lucide-react-native';
+import { Camera, FileText, Plus, Trash2, X } from '@homeup/ui/src/icons';
 import {
   Button,
   DatePicker,

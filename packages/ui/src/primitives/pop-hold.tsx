@@ -15,7 +15,7 @@
 // happens, and the pop still fires, because the pop is the answer to the
 // hold and not decoration.
 import * as React from 'react';
-import { Easing, cancelAnimation, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Easing, cancelAnimation, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { POP_HOLD, askHoldZipperMs, springPhysics } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { holdPop, zipper } from '../lib/haptics';
@@ -24,13 +24,17 @@ const LIFT = springPhysics(POP_HOLD.lift);
 // The mock's EASE.out.
 const UNWIND = Easing.bezier(0.16, 1, 0.3, 1);
 
-export interface PopHold {
+/** The hold's moving values: a row borrows them from its swipe lane (swipe-lane.tsx) while it is touched. */
+export interface PopHoldValues {
   /** How long the hold has run, in ms: core `popHoldShake` turns it into the tremble. */
   clock: SharedValue<number>;
   /** 1 while the tremble shows; it runs to 0 as the sticker unwinds. */
   shake: SharedValue<number>;
   /** 0 at rest, 1 once the sticker has popped free and lifted. */
   lift: SharedValue<number>;
+}
+
+export interface PopHold {
   /** True under still motion: nothing shakes, the lift just happens. */
   still: boolean;
   /** The finger landed: start the buzz (the gesture starts the shake with `popHoldShakeOn`). */
@@ -68,12 +72,15 @@ export function popHoldUnwind(clock: SharedValue<number>, shake: SharedValue<num
   lift.value = withSpring(0, LIFT);
 }
 
-export function usePopHold(): PopHold {
-  const clock = useSharedValue(0);
-  const shake = useSharedValue(0);
-  const lift = useSharedValue(0);
+/**
+ * The JS side of a hold (the buzz, and letting the row down from the JS side). The values it moves are
+ * the ones the row holds right now, from `values()`: none while the row is not touched, and then it does nothing.
+ */
+export function usePopHold(values: () => PopHoldValues | null): PopHold {
   const still = useStillMotion();
   const timers = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  const get = React.useRef(values);
+  get.current = values;
 
   const clear = React.useCallback(() => {
     timers.current.forEach(clearTimeout);
@@ -97,24 +104,25 @@ export function usePopHold(): PopHold {
 
   const end = React.useCallback(() => {
     clear();
+    const v = get.current();
+    if (!v) return;
     // A lift that closes from the JS side (a move was picked) lets the row down here.
-    cancelAnimation(clock);
-    shake.value = withTiming(0, { duration: POP_HOLD.unwindMs, easing: UNWIND });
-    lift.value = still ? 0 : withSpring(0, LIFT);
-  }, [clear, clock, lift, shake, still]);
+    cancelAnimation(v.clock);
+    v.shake.value = withTiming(0, { duration: POP_HOLD.unwindMs, easing: UNWIND });
+    v.lift.value = still ? 0 : withSpring(0, LIFT);
+  }, [clear, still]);
 
   const rest = React.useCallback(() => {
     clear();
-    cancelAnimation(clock);
-    cancelAnimation(shake);
-    cancelAnimation(lift);
-    clock.value = 0;
-    shake.value = 0;
-    lift.value = 0;
-  }, [clear, clock, lift, shake]);
+    const v = get.current();
+    if (!v) return;
+    cancelAnimation(v.clock);
+    cancelAnimation(v.shake);
+    cancelAnimation(v.lift);
+    v.clock.value = 0;
+    v.shake.value = 0;
+    v.lift.value = 0;
+  }, [clear]);
 
-  return React.useMemo(
-    () => ({ clock, shake, lift, still, begin, pop, end, rest }),
-    [clock, shake, lift, still, begin, pop, end, rest]
-  );
+  return React.useMemo(() => ({ still, begin, pop, end, rest }), [still, begin, pop, end, rest]);
 }

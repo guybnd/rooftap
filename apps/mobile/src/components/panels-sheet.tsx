@@ -4,7 +4,7 @@
 // Web twin: apps/web/src/components/panels-sheet.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ArrowDown, ArrowUp } from 'lucide-react-native';
+import { ArrowDown, ArrowUp } from '@homeup/ui/src/icons';
 import { BottomSheet, BottomSheetScrollView, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Switch, Text } from '@homeup/ui';
 import type { ScreenPanelsApi } from '@homeup/core';
 

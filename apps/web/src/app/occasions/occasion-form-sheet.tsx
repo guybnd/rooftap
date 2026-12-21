@@ -4,7 +4,7 @@
 // for (a member or a name), the day, whether it comes round every year, and
 // a gift budget. "Keep it from" sits behind the details for a surprise party.
 // Native twin: apps/mobile/src/features/occasions/occasion-form-sheet.tsx.
-import { Gift } from 'lucide-react';
+import { Gift } from "@/components/ui/icons";
 import {
   OCCASION_KINDS,
   memberFirstName,

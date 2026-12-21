@@ -13,7 +13,7 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from "@/components/ui/icons";
 import { popPersonColour } from '@homeup/core';
 import {
   pad2,

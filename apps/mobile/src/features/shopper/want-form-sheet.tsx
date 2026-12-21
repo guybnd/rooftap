@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/app/shopper/want-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { ShoppingBag } from 'lucide-react-native';
+import { ShoppingBag } from '@homeup/ui/src/icons';
 import {
   Button,
   ItemFormSheet,

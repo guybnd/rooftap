@@ -8,7 +8,7 @@
 // Native twin: apps/mobile/src/app/(tabs)/cars/index.tsx.
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Plus, Car as CarIcon } from 'lucide-react';
+import { Plus, Car as CarIcon } from "@/components/ui/icons";
 import { carMeta, carRowMenu, carsLede, useCars, type Car, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';

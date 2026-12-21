@@ -3,7 +3,7 @@
 // deletes it with Undo. A search is the household's, so this changes it for
 // everyone. Web twin: apps/web/src/app/shopper/scout-run-row.tsx.
 import * as React from 'react';
-import { Archive, ArchiveRestore, Sparkles, Trash2 } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Sparkles, Trash2 } from '@homeup/ui/src/icons';
 import { LeadingTile, ListItem, ListItemContent, ListItemMeta, ListItemTitle, SwipeActions, Text, haptics } from '@homeup/ui';
 import {
   archiveScoutRun,

@@ -10,7 +10,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Plus, ShoppingCart, Star } from 'lucide-react-native';
+import { ChevronRight, Plus, ShoppingCart, Star } from '@homeup/ui/src/icons';
 import { Text, Card, IngredientNameInput, LeadingTile, PopFillScope, haptics, stickerStyle, useSearchPill, useThemeMaterial, usePopInk } from '@homeup/ui';
 import {
   countNeeded,

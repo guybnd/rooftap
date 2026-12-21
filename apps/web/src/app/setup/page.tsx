@@ -43,17 +43,7 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PopMenu, MenuItem, MenuLabel } from './pop-menu';
 import { STATUS_FILL } from './setup-status';
-import {
-  Plus,
-  RotateCw,
-  Sparkles,
-  Store,
-  ChevronDown,
-  CheckSquare,
-  ArrowUpDown,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Plus, RotateCw, Sparkles, Store, ChevronDown, CheckSquare, ArrowUpDown, Trash2, X } from "@/components/ui/icons";
 import {
   DndContext,
   closestCenter,

@@ -10,7 +10,19 @@ import * as React from 'react';
 import { TextInput } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { StickyNote, CalendarDays, Clock, Flag, Repeat, AlarmClock, ListTodo, RotateCcw, Check, CornerUpRight, MessageSquare } from 'lucide-react-native';
+import {
+  StickyNote,
+  CalendarDays,
+  Clock,
+  Flag,
+  Repeat,
+  AlarmClock,
+  ListTodo,
+  RotateCcw,
+  Check,
+  CornerUpRight,
+  MessageSquare,
+} from '@homeup/ui/src/icons';
 import {
   Avatar,
   AvatarStack,

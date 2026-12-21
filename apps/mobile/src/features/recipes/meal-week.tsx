@@ -7,7 +7,7 @@
 // core's useMealWeek and meal-plan.ts.
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Sparkles } from '@homeup/ui/src/icons';
 import {
   Avatar,
   Button,

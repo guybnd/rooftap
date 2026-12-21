@@ -8,7 +8,7 @@
 // settings.
 import Link from "next/link";
 import { toast } from "@/lib/toast";
-import { Blocks, ChevronRight } from "lucide-react";
+import { Blocks, ChevronRight } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { sectionIcons } from "@/lib/section-icons";

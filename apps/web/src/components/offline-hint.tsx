@@ -1,6 +1,6 @@
 "use client";
 
-import { WifiOffIcon } from "lucide-react";
+import { WifiOffIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 // Shared copy for every online-only surface disabled while offline (maps,

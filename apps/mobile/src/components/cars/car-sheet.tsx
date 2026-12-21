@@ -9,13 +9,7 @@
 import * as React from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  CalendarDays,
-  Car as CarIcon,
-  Clock,
-  KeyRound,
-  Shield,
-} from "lucide-react-native";
+import { CalendarDays, Car as CarIcon, Clock, KeyRound, Shield } from '@homeup/ui/src/icons';
 import {
   ASSET_COST_ROLES,
   useCar,

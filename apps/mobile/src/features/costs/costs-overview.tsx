@@ -12,7 +12,25 @@
 // Web twin: apps/web/src/app/costs/costs-overview.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Archive, ArrowRight, ChevronDown, ChevronRight, EyeOff, FileText, Landmark, LayoutDashboard, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, List } from 'lucide-react-native';
+import {
+  Archive,
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  EyeOff,
+  FileText,
+  Landmark,
+  LayoutDashboard,
+  MessageSquare,
+  MoreHorizontal,
+  PenLine,
+  Plus,
+  Repeat,
+  Settings,
+  Sparkles,
+  Wallet,
+  List,
+} from '@homeup/ui/src/icons';
 import { AddButton, ArriveView, BottomSheet, CardBox, CommentLine, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
 
 // Pop: the month bar is the thick one (the mock's Costs bar).

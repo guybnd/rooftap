@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
 import { useRouter } from 'next/navigation';
-import { Plus, ChefHat, Camera, ImagePlus, Loader2 } from 'lucide-react';
+import { Plus, ChefHat, Camera, ImagePlus, Loader2 } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { dialog, recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, useRecipeMatch, pageReady } from '@homeup/core';

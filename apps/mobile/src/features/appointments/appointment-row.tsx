@@ -12,7 +12,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { appointmentClockTime, dialog } from '@homeup/core';
-import { Trash2 } from 'lucide-react-native';
+import { Trash2 } from '@homeup/ui/src/icons';
 import { Text, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, SwipeActions, cn, memoRow } from '@homeup/ui';
 import type { Agent, Apartment, Appointment } from '@homeup/core';
 

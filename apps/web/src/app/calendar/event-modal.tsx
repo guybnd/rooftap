@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
-import { FileText, Link2, Loader2, Plus, Ticket, X } from 'lucide-react';
+import { FileText, Link2, Loader2, Plus, Ticket, X } from "@/components/ui/icons";
 import { createClient } from '@/lib/supabase/client';
 import {
   listDocuments,

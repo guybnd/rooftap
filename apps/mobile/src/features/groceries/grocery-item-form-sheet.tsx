@@ -9,7 +9,7 @@
 // since this sheet is itself a BottomSheet and can't nest another one.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Star } from 'lucide-react-native';
+import { Star } from '@homeup/ui/src/icons';
 import {
   Text,
   ItemFormSheet,

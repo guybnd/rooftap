@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
-import { ListChecks } from 'lucide-react-native';
+import { ListChecks } from '@homeup/ui/src/icons';
 import { GRAPHITE_DECK, graphiteDeckPlace } from '@homeup/core';
 import { stubModule } from './stub-module';
 

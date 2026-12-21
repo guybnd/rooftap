@@ -24,7 +24,7 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
-} from 'lucide-react';
+} from "@/components/ui/icons";
 import {
   COST_INSIGHT_GROUPS,
   formatMoney,

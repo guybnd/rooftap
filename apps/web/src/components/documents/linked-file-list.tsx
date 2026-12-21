@@ -6,7 +6,7 @@
 // a bill's and an event's linked documents. Phone twin:
 // apps/mobile/src/components/documents/linked-file-list.tsx.
 import { useRef } from 'react';
-import { FileText, Loader2, Plus, X } from 'lucide-react';
+import { FileText, Loader2, Plus, X } from "@/components/ui/icons";
 import type { Document } from '@homeup/core';
 import { docTypeLabel, DOCUMENT_ACCEPT_ATTR } from '@/lib/documents';
 import { LeadingTile } from '@/components/ui/leading-tile';

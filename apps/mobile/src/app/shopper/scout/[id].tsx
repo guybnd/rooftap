@@ -16,7 +16,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-n
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, MessageCircle, Trash2, X } from 'lucide-react-native';
+import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, MessageCircle, Trash2, X } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   Button,

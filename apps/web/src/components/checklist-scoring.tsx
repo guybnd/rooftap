@@ -2,7 +2,17 @@
 
 import { useState, useCallback, useMemo, useRef } from "react";
 import { use$ } from "@legendapp/state/react";
-import { AlertTriangle, Check, CheckCircle2, Circle, ClipboardCheck, X, XCircle, ShieldAlertIcon, SparklesIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Circle,
+  ClipboardCheck,
+  X,
+  XCircle,
+  ShieldAlertIcon,
+  SparklesIcon,
+} from "@/components/ui/icons";
 import { calculateScore, apartmentChecklistResponses$, useReconnectSync, useStoreHelpers } from '@homeup/core';
 import { ScoreBadge } from "@/components/score-badge";
 import { cn } from "@/lib/utils";

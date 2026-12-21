@@ -6,7 +6,7 @@
 // Native twin: apps/mobile/src/features/checklists/checklist-row.tsx.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, RotateCcw, Check } from 'lucide-react';
+import { CalendarDays, RotateCcw, Check } from "@/components/ui/icons";
 import { typeMeta, completion, type Checklist, type ChecklistTaskItem } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { ListItem, ListItemContent, ListItemTitle, ListItemTitleText, ListItemMeta, ListItemTrailing } from '@/components/ui/list-item';

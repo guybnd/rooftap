@@ -12,7 +12,7 @@
 // may be empty, and a click on the month name to jump months and years.
 // The value is "YYYY-MM-DD", or '' for no date.
 import * as React from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import {
   DATE_CHIPS,
   PICKER_CALENDAR,

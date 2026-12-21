@@ -5,7 +5,7 @@
 // remove them. Web twin: apps/web/src/components/household-ai-keys.tsx.
 import * as React from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles } from '@homeup/ui/src/icons';
 import { Button, FieldRow, FormSection, Input, Text, toast } from '@homeup/ui';
 import {
   AI_KEY_PROVIDER_META,

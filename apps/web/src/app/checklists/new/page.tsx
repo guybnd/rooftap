@@ -10,7 +10,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
-import { ArrowLeft, CalendarDays, ChevronRight, Plus } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronRight, Plus } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
 import { checklists$, checklistItems$, checklistTemplates$, checklistTemplateItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, compareStrings, useModules, pageReady } from '@homeup/core';
 import type {

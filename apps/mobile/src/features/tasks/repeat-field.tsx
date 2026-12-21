@@ -5,7 +5,7 @@
 // apps/web/src/app/tasks/repeat-field.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight } from '@homeup/ui/src/icons';
 import { Text, ChoiceChips, DatePicker, DragNumberField, SegmentedControl, cn, haptics } from '@homeup/ui';
 import {
   REPEAT_END_OPTIONS,

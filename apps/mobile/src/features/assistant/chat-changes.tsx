@@ -9,7 +9,7 @@
 // Web twin: apps/web/src/app/assistant/chat-changes.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, ChevronRight, EyeOff, PackageCheck, Plus, Undo2 } from 'lucide-react-native';
+import { Check, ChevronRight, EyeOff, PackageCheck, Plus, Undo2 } from '@homeup/ui/src/icons';
 import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, SpectrumOnce, SwipeActions, Text, cn, haptics, toast } from '@homeup/ui';
 import {
   CHANGES_SHOWN,

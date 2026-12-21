@@ -4,7 +4,7 @@
 // Web twin: apps/web/src/app/insurance/gaps-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Info } from 'lucide-react-native';
+import { Info } from '@homeup/ui/src/icons';
 import { BottomSheet, BottomSheetScrollView, Button, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, Text, toast } from '@homeup/ui';
 import { INSURANCE_ADVICE_NOTE, type InsuranceApi, type InsuranceKind } from '@homeup/core';
 

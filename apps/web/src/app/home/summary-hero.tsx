@@ -23,7 +23,7 @@
 // A dated checklist's card opens its list in place, with its own meter.
 
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Bell, CalendarClock, MapPin, Navigation, Settings } from 'lucide-react';
+import { ArrowUpRight, Bell, CalendarClock, MapPin, Navigation, Settings } from "@/components/ui/icons";
 import type { Checklist, ChecklistTaskItem, CostItem, HomeLensKey, HouseholdTask } from '@homeup/core';
 import {
   buildDayRibbon,

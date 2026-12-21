@@ -7,7 +7,7 @@
 // file's header comment) for a future apartment-listing filter bar.
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from '@homeup/ui/src/icons';
 import { Text, cn } from '@homeup/ui';
 import type { Agent, ApartmentAgent } from '@homeup/core';
 

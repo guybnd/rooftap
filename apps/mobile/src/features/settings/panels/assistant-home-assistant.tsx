@@ -7,7 +7,7 @@
 // Web twin: apps/web/src/components/assistant-home-assistant.tsx.
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { HousePlug } from 'lucide-react-native';
+import { HousePlug } from '@homeup/ui/src/icons';
 import { Button, Input, SegmentedControl, Text, toast } from '@homeup/ui';
 import {
   TRUST_OPTIONS,

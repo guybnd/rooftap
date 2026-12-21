@@ -42,16 +42,16 @@ import {
   Trash2,
   UserRound,
   Wallet,
-  type LucideIcon,
+  type IconComponent,
   Camera,
   ImagePlus,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { arrangeRowActions, getSectionByPath, type RowAction, type RowActionIcon, type RowMenu } from "@homeup/core";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { sectionIconFor } from "@/lib/section-icons";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<RowActionIcon, LucideIcon> = {
+const ICONS: Record<RowActionIcon, IconComponent> = {
   camera: Camera,
   image: ImagePlus,
   open: ArrowUpRight,

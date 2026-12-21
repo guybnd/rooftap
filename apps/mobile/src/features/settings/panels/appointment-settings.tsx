@@ -7,7 +7,7 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { Clock } from 'lucide-react-native';
+import { Clock } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';

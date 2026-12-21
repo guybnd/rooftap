@@ -367,3 +367,4 @@ export * from './home-chips';
 export * from './pop-grow';
 export * from './pop-sky-chart';
 export * from './draw-steps';
+export * from './icon-props';

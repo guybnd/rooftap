@@ -21,7 +21,7 @@
 // pager already uses for a card arriving.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
 import { POP_CARD_STAMP, POP_STACK, VAPOR, nowQueueIndex, nowStackRankIds, nowStackSteps, popTile, sectionHue, type NowCardLink } from '@homeup/core';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from './slide-to-complete';
 import { DoneStamp } from '@/components/done-stamp';

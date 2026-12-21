@@ -7,7 +7,7 @@
 // backdrop press/hardware-back already covers "dismiss without picking".
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Check, ChevronsUpDown, Search } from 'lucide-react-native';
+import { Check, ChevronsUpDown, Search } from '../icons';
 import type { PickerOption } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';

@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
-import { ListChecks } from 'lucide-react';
+import { ListChecks } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
 import { dialog, checklists$, checklistItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem } from '@homeup/core';

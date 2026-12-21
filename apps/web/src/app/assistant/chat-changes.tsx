@@ -11,7 +11,7 @@
 // Phone twin: apps/mobile/src/features/assistant/chat-changes.tsx.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronRight, EyeOff, PackageCheck, Plus, Undo2 } from 'lucide-react';
+import { Check, ChevronRight, EyeOff, PackageCheck, Plus, Undo2 } from "@/components/ui/icons";
 import {
   CHANGES_SHOWN,
   SHOWN_ITEMS_FOLD,

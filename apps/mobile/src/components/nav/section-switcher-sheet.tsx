@@ -22,7 +22,7 @@
 import * as React from 'react';
 import { Pressable, View, type AccessibilityActionEvent } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
-import { PanelBottom, Settings } from 'lucide-react-native';
+import { PanelBottom, Settings } from '@homeup/ui/src/icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,

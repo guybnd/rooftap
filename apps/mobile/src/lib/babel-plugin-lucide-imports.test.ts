@@ -1,8 +1,7 @@
 // Guards babel-plugin-lucide-imports.js (cold start: per-icon lucide imports
 // instead of the ~1,640-icon barrel). Runs the plugin through @babel/core on
 // samples and on the real source of apps/mobile and packages/ui: any lucide
-// import that survives as a barrel import would load every icon again, and
-// any icon that misses registration would render black (HOUP-307).
+// import that survives as a barrel import would load every icon again.
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -22,7 +21,7 @@ function transform(code: string, filename = '/virtual/file.tsx'): string {
     babelrc: false,
     configFile: false,
     parserOpts: { plugins: ['typescript', 'jsx'] },
-    plugins: [[plugin, { registry: '/registry.ts' }]],
+    plugins: [plugin],
   });
   return result?.code ?? '';
 }
@@ -36,7 +35,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('babel-plugin-lucide-imports', () => {
-  it('rewrites named icon imports to per-icon modules, resolving aliases, and registers them', () => {
+  it('rewrites named icon imports to per-icon modules, resolving aliases', () => {
     const out = transform(
       "import { Trash2, AlarmCheck, ChevronDown as Down } from 'lucide-react-native';\nexport const icons = [Trash2, AlarmCheck, Down];",
     );
@@ -44,7 +43,7 @@ describe('babel-plugin-lucide-imports', () => {
     expect(out).toContain('import Trash2 from "lucide-react-native/dist/esm/icons/trash-2.js"');
     expect(out).toContain('import AlarmCheck from "lucide-react-native/dist/esm/icons/alarm-clock-check.js"');
     expect(out).toContain('import Down from "lucide-react-native/dist/esm/icons/chevron-down.js"');
-    expect(out).toMatch(/_registerLucideIcons\(\[Trash2, AlarmCheck, Down\]\)/);
+    expect(out).not.toContain('registerLucideIcons');
   });
 
   it('drops type-only names so nothing pulls the barrel back in', () => {

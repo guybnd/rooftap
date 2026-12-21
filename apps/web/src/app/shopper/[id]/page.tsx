@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
-import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from "@/components/ui/icons";
 import {
   shopperWants$,
   shopperOffers$,

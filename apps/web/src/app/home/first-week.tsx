@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, X } from 'lucide-react';
+import { Check, X } from "@/components/ui/icons";
 import {
   dialog,
   firstWeekWidgetHelp,

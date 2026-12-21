@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { Check, X } from 'lucide-react-native';
+import { Check, X } from '@homeup/ui/src/icons';
 import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Text } from '@homeup/ui';
 import { dialog, firstWeekWidgetHelp, todayISO, useFirstWeek, useModules, useTonightMeal } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';

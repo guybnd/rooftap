@@ -18,7 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
-import { ArrowUp, AtSign, Camera, Check, ChevronRight, ImageOff, ImagePlus, Images, Mic, X } from 'lucide-react-native';
+import { ArrowUp, AtSign, Camera, Check, ChevronRight, ImageOff, ImagePlus, Images, Mic, X } from '@homeup/ui/src/icons';
 import { RooftapGlyph } from '@/components/brand/rooftap-mark';
 import {
   BottomSheet,

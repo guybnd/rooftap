@@ -4,7 +4,7 @@
 // native section search should reuse this instead of a screen-local input.
 import * as React from 'react';
 import { Pressable, View, type TextStyle } from 'react-native';
-import { Search, X } from 'lucide-react-native';
+import { Search, X } from '../icons';
 import { Input } from './input';
 import { ArriveView } from './arrive';
 import { cn } from '../lib/cn';

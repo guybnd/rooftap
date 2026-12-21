@@ -7,7 +7,7 @@
 // Native twin: apps/mobile/src/components/first-steps.tsx.
 import { useMemo, type ComponentType, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from "@/components/ui/icons";
 import { emptyFirstSteps, openAssistantPopup, useModules } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';

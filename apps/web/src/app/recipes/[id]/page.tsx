@@ -14,7 +14,20 @@ import { toast } from '@/lib/toast';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
-import { ArrowLeft, Pencil, Trash2, Plus, Check, RotateCcw, ShoppingCart, Users, Timer, Flame, ChefHat, Play } from 'lucide-react';
+import {
+  ArrowLeft,
+  Pencil,
+  Trash2,
+  Plus,
+  Check,
+  RotateCcw,
+  ShoppingCart,
+  Users,
+  Timer,
+  Flame,
+  ChefHat,
+  Play,
+} from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
 import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady } from '@homeup/core';
 import { dialog } from '@homeup/core';

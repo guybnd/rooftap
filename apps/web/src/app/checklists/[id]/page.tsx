@@ -12,15 +12,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  MoreHorizontal,
-  CalendarDays,
-  RotateCcw,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, MoreHorizontal, CalendarDays, RotateCcw, X } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
 import { checklists$, checklistItems$, todayISO, householdTasks$, costItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useChecklistItemActions, useChecklistViewPrefs, createUndoBatchTracker, useModules, currencySymbol, pageReady } from '@homeup/core';
 import { dialog } from '@homeup/core';

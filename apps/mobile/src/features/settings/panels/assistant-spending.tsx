@@ -7,7 +7,7 @@
 // Web twin: apps/web/src/components/assistant-spending.tsx.
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronLeft, ChevronRight, PiggyBank, ReceiptText } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, PiggyBank, ReceiptText } from '@homeup/ui/src/icons';
 import { Input, ProgressBar, SegmentedControl, Switch, Text, cn, toast } from '@homeup/ui';
 import {
   budgetPercent,

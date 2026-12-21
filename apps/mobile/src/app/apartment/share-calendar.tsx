@@ -12,7 +12,7 @@ import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 // inline field low on the page scrolls above the on-screen keyboard.
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Calendar } from 'lucide-react-native';
+import { ArrowLeft, Calendar } from '@homeup/ui/src/icons';
 import { Text, Button, FieldRow, FormSection, ScreenBackground } from '@homeup/ui';
 import { appointments$, apartments$, useReconnectSync, useStoreHelpers, type Apartment } from '@homeup/core';
 import { parseIcs, type ParsedEvent } from '@homeup/core';

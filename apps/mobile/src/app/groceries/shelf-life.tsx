@@ -15,7 +15,7 @@ import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Clock, Eye, EyeOff, Plus, RotateCcw, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, Clock, Eye, EyeOff, Plus, RotateCcw, Trash2 } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Card, GroceryGlyph, Input, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, ScreenBackground, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
 import { AISLE_ORDER, getAisleMeta, getGroceryEmoji, canonicalizeItemName, formatMoney, formatRebuyInterval, SHELF_LIFE_DEFAULTS } from '@homeup/core';
 import { deleteItemLibraryEntry, fetchGroceryListAisles, fetchItemLibrary, upsertLibrary } from '@homeup/core';

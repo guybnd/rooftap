@@ -8,7 +8,7 @@ import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Contact as ContactIcon, Lock, Plus, WifiOff } from 'lucide-react-native';
+import { Contact as ContactIcon, Lock, Plus, WifiOff } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,

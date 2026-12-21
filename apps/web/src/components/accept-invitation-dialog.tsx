@@ -6,7 +6,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { apartments$, agents$, apartmentChecklistItems$, savedSearches$, useReconnectSync } from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { ArrowRightLeftIcon, Trash2Icon } from "lucide-react";
+import { ArrowRightLeftIcon, Trash2Icon } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import type { Agent, Apartment, ChecklistItem, GroupInvitation, SavedSearch } from '@homeup/core';
 import { useRows } from '@homeup/core';

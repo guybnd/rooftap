@@ -7,7 +7,7 @@
 // Web twin: apps/web/src/app/insurance/dashboard.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Plus } from 'lucide-react-native';
+import { Plus } from '@homeup/ui/src/icons';
 import { Text, cn, StatTile, MeterTrack, CardBox, usePopChart, useMeterFill } from '@homeup/ui';
 import {
   coverSummary,

@@ -4,18 +4,18 @@
 // Lucide icons for each type, the same relative-date grammar.
 import * as React from 'react';
 import { View } from 'react-native';
-import { ListTodo, Repeat, ShoppingCart, type LucideIcon } from 'lucide-react-native';
+import { ListTodo, Repeat, ShoppingCart, type IconComponent } from '@homeup/ui/src/icons';
 import { daysBetweenISO, dueDayLabel, todayISO, type ChecklistType } from '@homeup/core';
 import { cn, MeterTrack, useMeterFill } from '@homeup/ui';
 import { displayLocale } from '@homeup/core';
 
-const TYPE_ICON: Record<ChecklistType, LucideIcon> = {
+const TYPE_ICON: Record<ChecklistType, IconComponent> = {
   plain: ListTodo,
   repeating: Repeat,
   shopping: ShoppingCart,
 };
 
-export function checklistTypeIcon(type: ChecklistType | null | undefined): LucideIcon {
+export function checklistTypeIcon(type: ChecklistType | null | undefined): IconComponent {
   return (type && TYPE_ICON[type]) || ListTodo;
 }
 

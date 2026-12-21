@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useKeepAwake } from '@/lib/device/keep-awake';
 import { use$ } from '@legendapp/state/react';
-import { ArrowLeft, ChefHat, ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react-native';
+import { ArrowLeft, ChefHat, ChevronLeft, ChevronRight, Pause, Play, X } from '@homeup/ui/src/icons';
 import { Button, ScreenBackground, Text, cn, haptics, toast } from '@homeup/ui';
 import {
   recipes$,

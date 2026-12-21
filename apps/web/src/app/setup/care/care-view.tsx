@@ -6,7 +6,7 @@
 // off. Mobile twin: apps/mobile/src/features/setup/care-view.tsx.
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wrench } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wrench } from "@/components/ui/icons";
 import {
   CARE_PANELS,
   careKpis,

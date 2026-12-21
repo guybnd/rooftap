@@ -16,7 +16,7 @@ import {
   ListItemTitle,
   ListItemTrailing,
 } from "@/components/ui/list-item";
-import { GripVertical, Navigation } from "lucide-react";
+import { GripVertical, Navigation } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import {
   DndContext,

@@ -5,7 +5,7 @@
 // groceryQuickAddMatches. Mirrors apps/web/src/app/groceries/quick-add-matches.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, Plus } from 'lucide-react-native';
+import { Check, Plus } from '@homeup/ui/src/icons';
 import { Text, haptics, usePopInk, usePopKeywordGlyph, usePopPage, useThemeMaterial, cn } from '@homeup/ui';
 import { VAPOR, type GroceryItem, type GroceryQuickAddMatches, type LibraryOverride } from '@homeup/core';
 

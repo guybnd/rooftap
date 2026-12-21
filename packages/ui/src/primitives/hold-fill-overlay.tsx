@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Pencil } from 'lucide-react-native';
+import { Pencil } from '../icons';
 
 // Mirrors @homeup/core's MOTION_DURATIONS_MS.fast — the retreat-from-an-early-lift ease.
 const MOTION_FAST_MS = 150;

@@ -28,7 +28,20 @@ import Animated from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
-import { AlarmClock, Check, ChevronRight, Clock, CornerUpRight, Ellipsis, ListTodo, Lock, MessageSquare, Repeat, RotateCcw, Sparkles } from 'lucide-react-native';
+import {
+  AlarmClock,
+  Check,
+  ChevronRight,
+  Clock,
+  CornerUpRight,
+  Ellipsis,
+  ListTodo,
+  Lock,
+  MessageSquare,
+  Repeat,
+  RotateCcw,
+  Sparkles,
+} from '@homeup/ui/src/icons';
 import {
   Text,
   AssigneePicker,

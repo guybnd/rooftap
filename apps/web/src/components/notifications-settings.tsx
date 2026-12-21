@@ -5,7 +5,7 @@ import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect, useCallback } from "react";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { ReplyNotificationRows } from "@/components/assistant-settings";
-import { Bell, BellRing, Smartphone } from "lucide-react";
+import { Bell, BellRing, Smartphone } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
 import { OfflineHint } from "@/components/offline-hint";
 import { SegmentedControl } from "@/components/ui/segmented-control";

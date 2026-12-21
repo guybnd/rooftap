@@ -9,7 +9,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Archive, ChevronRight, Plus } from 'lucide-react';
+import { Archive, ChevronRight, Plus } from "@/components/ui/icons";
 import {
   openAssistantPopup,
   setAssistantPending,

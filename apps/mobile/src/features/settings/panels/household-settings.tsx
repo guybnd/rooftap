@@ -7,7 +7,7 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { BellRing } from 'lucide-react-native';
+import { BellRing } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';

@@ -8,7 +8,7 @@ import { SheetIconChip } from './sheet-row';
 import * as React from 'react';
 import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Check } from 'lucide-react-native';
+import { Check } from '../icons';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { useThemeMaterial } from '../theme/theme-provider';

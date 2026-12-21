@@ -5,7 +5,7 @@
 // open, the dated timeline and "Add an update". Phone twin:
 // apps/mobile/src/components/waiting/updates-row.tsx.
 import { useMemo } from 'react';
-import { ListChecks } from 'lucide-react';
+import { ListChecks } from "@/components/ui/icons";
 import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { PropertyDetailQuote, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';

@@ -4,7 +4,7 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { Sun } from 'lucide-react-native';
+import { Sun } from '@homeup/ui/src/icons';
 import { Text, TimePicker } from '@homeup/ui';
 import { MORNING_SUMMARY_TIMES, morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';

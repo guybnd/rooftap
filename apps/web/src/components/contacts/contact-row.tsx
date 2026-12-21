@@ -9,7 +9,7 @@
 // Phone twin: apps/mobile/src/components/contacts/contact-row.tsx.
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Contact as ContactIcon, Phone, Plus, X } from 'lucide-react';
+import { Contact as ContactIcon, Phone, Plus, X } from "@/components/ui/icons";
 import {
   CONTACT_LINK_FEATURE,
   contactRowValue,

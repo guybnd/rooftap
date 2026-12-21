@@ -14,7 +14,7 @@ import { DragNumberField } from '@/components/ui/drag-number-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
-import { Star } from 'lucide-react';
+import { Star } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 
 interface GroceryItemModalProps {

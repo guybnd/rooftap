@@ -18,7 +18,7 @@
 // (Save already exists on the sheet and flips draft -> false, i.e. publishes).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Plus, ChevronUp, ChevronDown, Check, Timer } from 'lucide-react';
+import { X, Plus, ChevronUp, ChevronDown, Check, Timer } from "@/components/ui/icons";
 import type { GroceryItem, Recipe, RecipeIngredient, RecipeMethod } from '@homeup/core';
 import {
   RECIPE_METHODS,

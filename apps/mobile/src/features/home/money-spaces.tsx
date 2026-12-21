@@ -15,7 +15,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Plus, Receipt, Wallet } from 'lucide-react-native';
+import { Plus, Receipt, Wallet } from '@homeup/ui/src/icons';
 import { Card, PopPressable, ProgressBar, Text, popSticker, usePopPage, useThemeMaterial } from '@homeup/ui';
 import { VAPOR } from '@homeup/core';
 import {

@@ -6,7 +6,7 @@ import { agents$, useReconnectSync, useStoreHelpers } from "@homeup/core";
 import type { Agent } from '@homeup/core';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, PlusIcon, XIcon } from "lucide-react";
+import { ChevronDown, PlusIcon, XIcon } from "@/components/ui/icons";
 import { useRows } from '@homeup/core';
 
 const AGENT_COLORS = [

@@ -3,7 +3,7 @@
 // stateful/persisted wrapper this ticket adds around @homeup/ui's
 // ThemeProvider — see src/lib/theme-context.tsx) instead of rebuilding theming.
 import { View } from 'react-native';
-import { Gauge, Palette, Vibrate, Volume2 } from 'lucide-react-native';
+import { Gauge, Palette, Vibrate, Volume2 } from '@homeup/ui/src/icons';
 import { SegmentedControl, Text, resolveOklchToRgba } from '@homeup/ui';
 import {
   THEME_TOKENS,

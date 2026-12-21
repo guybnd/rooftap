@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { quickAddSetupItem, type SetupItem } from '@homeup/core';
-import { Plus } from 'lucide-react';
+import { Plus } from "@/components/ui/icons";
 
 interface QuickAddCardProps {
   groupId: string;

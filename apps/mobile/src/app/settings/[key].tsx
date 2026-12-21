@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft } from '@homeup/ui/src/icons';
 import { Text, ScreenBackground } from '@homeup/ui';
 import { getSection, getEnabledSections, settingsTabForKey, useModules } from '@homeup/core';
 import { SettingsContent } from '@/features/settings/settings-content';

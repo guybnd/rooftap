@@ -70,7 +70,7 @@ import {
   ShoppingCart,
   Trash2,
   TrainFront,
-} from 'lucide-react-native';
+} from '@homeup/ui/src/icons';
 import { Text, Button, Card, Input, cn, haptics } from '@homeup/ui';
 import {
   apartmentComments$,

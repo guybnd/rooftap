@@ -7,7 +7,7 @@
 // settingsPanelHue); in a module's settings sheet it stays neutral.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, ChevronDown, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronDown, type IconComponent } from '@homeup/ui/src/icons';
 import { Card, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Switch, Text, cn, haptics, usePopInk, useThemeMaterial } from '@homeup/ui';
 import { settingsPanelHue, type SectionHue } from '@homeup/core';
 
@@ -40,7 +40,7 @@ export function SettingsTint({ children }: { children: React.ReactNode }) {
   return <TintContext.Provider value>{children}</TintContext.Provider>;
 }
 
-function PanelTile({ Icon, hue }: { Icon: LucideIcon; hue?: SectionHue }) {
+function PanelTile({ Icon, hue }: { Icon: IconComponent; hue?: SectionHue }) {
   if (hue) return <LeadingTile hue={hue} Icon={Icon} size="md" />;
   return (
     <View className="size-9 items-center justify-center rounded-[11px] bg-muted">
@@ -58,7 +58,7 @@ export function SettingsPanel({
   className,
   children,
 }: {
-  icon?: LucideIcon;
+  icon?: IconComponent;
   /** A string renders at the Title step; pass a node for an editable title. */
   title: React.ReactNode;
   description?: React.ReactNode;

@@ -7,7 +7,7 @@
 // fields below; nothing is saved until the person checks it and saves.
 // Native twin: apps/mobile/src/features/bins/setup-sheet.tsx.
 import { useRef, useState } from 'react';
-import { Camera, Plus, Trash2, X } from 'lucide-react';
+import { Camera, Plus, Trash2, X } from "@/components/ui/icons";
 import {
   BIN_LIDS,
   binChangeDraftDetail,

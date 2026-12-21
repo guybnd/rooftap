@@ -4,7 +4,7 @@
 //
 // `@homeup/ui`'s barrel can't be imported through vitest's pipeline here (it
 // drags in react-native, whose untranspiled Flow source can't parse — same
-// issue documented in icon-interop.test.ts), so the module is mocked outright
+// issue), so the module is mocked outright
 // rather than exercised for real.
 import { describe, expect, it, vi } from 'vitest';
 

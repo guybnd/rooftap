@@ -14,7 +14,7 @@ import * as React from 'react';
 import { BackHandler, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { WebBrowser } from '@/lib/platform/web-browser';
 import { router, type Href } from 'expo-router';
-import { Check, ChevronLeft, LocateFixed, Lock, Share2 } from 'lucide-react-native';
+import { Check, ChevronLeft, LocateFixed, Lock, Share2 } from '@homeup/ui/src/icons';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {

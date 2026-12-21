@@ -8,7 +8,7 @@
 // apps/mobile/src/features/cook/cook-ask.tsx.
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from "@/components/ui/icons";
 import { cookDeviceId, useAssistantThread, useModules } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { useDataCache } from '@/lib/data-cache';

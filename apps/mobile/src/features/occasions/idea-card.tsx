@@ -10,7 +10,7 @@ import * as React from 'react';
 import { Linking, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowUpRight, Gift } from 'lucide-react-native';
+import { ArrowUpRight, Gift } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

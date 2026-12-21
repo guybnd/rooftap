@@ -15,7 +15,7 @@ import * as React from 'react';
 import { Animated, Easing, PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { cssInterop } from 'nativewind';
-import { X } from 'lucide-react-native';
+import { X } from '../icons';
 import {
   HEAD_GAP,
   HEAD_SIZE,

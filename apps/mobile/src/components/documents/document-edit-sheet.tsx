@@ -15,7 +15,7 @@
 // CostModal) so these initializers alone re-seed the form; no resync effect.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

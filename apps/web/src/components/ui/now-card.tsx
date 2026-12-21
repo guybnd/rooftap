@@ -22,7 +22,7 @@
 // segmented meter under the meta line (H3: the meter sits with its list).
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { MOTION_DURATIONS_MS, MOTION_EASE, POP_INK, VAPOR, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";

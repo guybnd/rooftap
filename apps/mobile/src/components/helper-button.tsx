@@ -8,7 +8,7 @@ import { briefCount, helperAvailable, moduleHelper, openAssistantPopup, useHelpe
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { SheetLinkRow } from '@homeup/ui';
-import { MessageSquare } from 'lucide-react-native';
+import { MessageSquare } from '@homeup/ui/src/icons';
 
 export interface HelperEntry {
   label: string;

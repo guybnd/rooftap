@@ -58,7 +58,22 @@ import { HeroLede } from '@/components/ui/hero-lede';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
 import type { DocumentLink, CostItem } from '@homeup/core';
-import { ArrowDown, ChevronDown, ChevronRight, FileText, FolderInput, FolderOpen, Loader2, Lock, MousePointerClick, Plus, SearchX, Trash2, Upload, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  FolderInput,
+  FolderOpen,
+  Loader2,
+  Lock,
+  MousePointerClick,
+  Plus,
+  SearchX,
+  Trash2,
+  Upload,
+  X,
+} from "@/components/ui/icons";
 import { DocumentCard, DOC_TABLE_COLUMNS } from './document-card';
 import { DOC_DRAG_TYPE, FolderTableRow, FolderTree, MyFilesRow, type ExplorerView } from '@/components/documents/folder-tree';
 import { DocumentInspector } from '@/components/documents/document-inspector';

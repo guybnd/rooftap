@@ -50,7 +50,7 @@ import {
   ListChecks,
   ListTodo,
   Wallet,
-} from 'lucide-react';
+} from "@/components/ui/icons";
 import { PopMenu, MenuItem, MenuLabel, MenuDivider } from '@/app/setup/pop-menu';
 import { SwipeActions, type SwipeConfig } from '@/components/ui/swipe-actions';
 import {

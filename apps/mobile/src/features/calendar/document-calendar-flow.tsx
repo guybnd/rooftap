@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
-import { CalendarPlus, Sparkles } from 'lucide-react-native';
+import { CalendarPlus, Sparkles } from '@homeup/ui/src/icons';
 import {
   groupEvents$,
   MOTION_DURATIONS_MS,

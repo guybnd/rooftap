@@ -6,7 +6,7 @@
 import { Pressable, View } from 'react-native';
 import { Text } from '@homeup/ui';
 import { useRouter, type Href } from 'expo-router';
-import { Mail } from 'lucide-react-native';
+import { Mail } from '@homeup/ui/src/icons';
 import { useDataCache } from '@/lib/data-cache';
 
 export function InvitationBanner() {

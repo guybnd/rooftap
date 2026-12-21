@@ -22,7 +22,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { Check, ChefHat, EyeOff, GripVertical, PackageCheck, RefreshCw } from 'lucide-react-native';
+import { Check, ChefHat, EyeOff, GripVertical, PackageCheck, RefreshCw } from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,

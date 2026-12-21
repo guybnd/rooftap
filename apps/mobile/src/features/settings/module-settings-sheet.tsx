@@ -4,7 +4,7 @@
 // Web twin: apps/web/src/components/module-settings-sheet.tsx.
 import * as React from 'react';
 import { Pressable } from 'react-native';
-import { Settings } from 'lucide-react-native';
+import { Settings } from '@homeup/ui/src/icons';
 import { BottomSheet, BottomSheetScrollView, Text, cn } from '@homeup/ui';
 import { getSection, moduleSettingsTitle, useModules } from '@homeup/core';
 import { moduleSettingsTabComponents } from './settings-registry';

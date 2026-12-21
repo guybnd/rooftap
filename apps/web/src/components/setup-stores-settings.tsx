@@ -8,7 +8,7 @@ import { createSetupStore, deleteSetupStore, listSetupStores, updateSetupStore, 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
-import { Store, Plus, ExternalLink } from "lucide-react";
+import { Store, Plus, ExternalLink } from "@/components/ui/icons";
 
 /** "https://www.bunnings.com.au/x" -> "bunnings.com.au": the row's meta, not the raw URL. */
 function linkLabel(url: string): string {

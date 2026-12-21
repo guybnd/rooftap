@@ -6,7 +6,7 @@
 // next check replaces them. Saves on toggle, no Save (M4).
 // Native twin: apps/mobile/src/features/settings/panels/shopper-settings.tsx.
 import { useEffect, useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import { sourceCapabilityLabel, useModules } from "@homeup/core";
 import { setSourceEnabled, shopperSources, type ShopperSourceInfo } from "@/lib/shopper-api";

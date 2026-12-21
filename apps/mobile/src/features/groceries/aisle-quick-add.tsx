@@ -6,7 +6,7 @@
 // the screen owns) and read again when the cell shows another aisle.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Plus } from 'lucide-react-native';
+import { Plus } from '@homeup/ui/src/icons';
 import { Input, Text } from '@homeup/ui';
 import { GRAPHITE_GROUP, groceryQuickAddMatches, type GroceryItem, type LibraryOverride } from '@homeup/core';
 import { QuickAddMatches } from './quick-add-matches';

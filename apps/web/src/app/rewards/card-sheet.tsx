@@ -5,7 +5,7 @@
 // the scheme's perks sit underneath so the question "what do I get?" is
 // answered on the same sheet. Native twin:
 // apps/mobile/src/features/rewards/card-sheet.tsx.
-import { Store } from 'lucide-react';
+import { Store } from "@/components/ui/icons";
 import {
   cardFaceColor,
   cardTitle,

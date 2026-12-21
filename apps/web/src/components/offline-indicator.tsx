@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDataCache } from "@/lib/data-cache";
 import { useLegendPendingCount } from "@/lib/legend/sync-status";
 import { dismissWriteFailures, useWriteFailures, type WriteFailure } from "@homeup/core";
-import { WifiOffIcon, Loader2Icon, CheckIcon, AlertCircleIcon } from "lucide-react";
+import { WifiOffIcon, Loader2Icon, CheckIcon, AlertCircleIcon } from "@/components/ui/icons";
 
 // How long the brief "synced" confirmation stays up once pending drains to 0.
 const SYNCED_CONFIRMATION_MS = 2500;

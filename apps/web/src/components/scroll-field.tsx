@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef } from "react";
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronUp, ChevronDown } from "@/components/ui/icons";
 import { tick } from "@/lib/haptics";
 
 interface ScrollFieldProps {

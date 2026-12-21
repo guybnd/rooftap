@@ -9,7 +9,7 @@
 // file in this ticket) DOES render it, exactly like web's GroupManager does.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ArrowRightLeft, Trash2 } from 'lucide-react-native';
+import { ArrowRightLeft, Trash2 } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button } from '@homeup/ui';
 import {
   apartments$,

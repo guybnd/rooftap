@@ -4,7 +4,7 @@
 // same sheet. Web twin: apps/web/src/app/rewards/card-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Store } from 'lucide-react-native';
+import { Store } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

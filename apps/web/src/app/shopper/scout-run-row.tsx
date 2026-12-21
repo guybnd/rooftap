@@ -6,7 +6,7 @@
 // changes it for everyone. Native twin: apps/mobile/src/features/shopper/scout-run-row.tsx.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from "@/components/ui/icons";
 import {
   archiveScoutRun,
   deleteScoutRun,

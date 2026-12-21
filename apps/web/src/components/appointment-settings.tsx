@@ -7,7 +7,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsPanel } from "@/components/settings-panel";
-import { Clock } from "lucide-react";
+import { Clock } from "@/components/ui/icons";
 
 export function AppointmentSettings() {
   const { userSettings, refresh } = useDataCache();

@@ -4,7 +4,7 @@
 // by the Assistant space and the pop-up chat's list of chats.
 // Native twin: apps/mobile/src/features/assistant/conversation-row.tsx.
 import Link from 'next/link';
-import { MessageCircle, Users, Zap } from 'lucide-react';
+import { MessageCircle, Users, Zap } from "@/components/ui/icons";
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import {

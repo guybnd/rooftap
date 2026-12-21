@@ -11,7 +11,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Check } from "lucide-react";
+import { Check } from "@/components/ui/icons";
 import { MOTION_DURATIONS_MS } from "@homeup/core";
 import { RoofDots } from "@/components/ui/roof-dots";
 

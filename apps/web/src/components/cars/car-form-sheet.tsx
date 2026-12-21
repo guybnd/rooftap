@@ -4,7 +4,7 @@
 // and a plate; rego, warranty, the mechanic, costs and care jobs are linked on
 // its page (Guy's reuse rule). Form state and rules come from core useCarForm.
 // Phone twin: apps/mobile/src/components/cars/car-form-sheet.tsx.
-import { Car as CarIcon } from 'lucide-react';
+import { Car as CarIcon } from "@/components/ui/icons";
 import { useCarForm, type Car, type CarInput } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/ui/icons";
 import { getSection, getEnabledSections, settingsTabForKey, useModules } from "@homeup/core";
 import { SettingsContent } from "../settings-content";
 import { SettingsHome } from "../settings-home";

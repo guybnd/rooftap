@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
-import { BellRing, ExternalLink, FileText, FolderInput, Pencil, Share2, type LucideIcon } from 'lucide-react-native';
+import { BellRing, ExternalLink, FileText, FolderInput, Pencil, Share2, type IconComponent } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, JustMeRow, ListGroup, cn } from '@homeup/ui';
 import {
   documentDetailRows,
@@ -27,7 +27,7 @@ import { isImageFilename } from './document-preview';
 const NOTE_TONE = { expired: 'text-destructive', soon: 'text-warning', later: 'text-foreground' };
 
 /** One of the sheet's four verbs: an icon over its word, all four the same width. */
-function Verb({ icon: Icon, label, primary, disabled, onPress }: { icon: LucideIcon; label: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
+function Verb({ icon: Icon, label, primary, disabled, onPress }: { icon: IconComponent; label: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}

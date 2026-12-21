@@ -5,7 +5,7 @@
 // checklist"). Hearth H5: it is the screen's one accent fill; M2: 44px tall.
 // Phone twin: packages/ui/src/components/add-button.tsx.
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Plus } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 
 const CLASS =

@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/app/occasions/occasion-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Gift } from 'lucide-react-native';
+import { Gift } from '@homeup/ui/src/icons';
 import { DatePicker, DetailsDisclosure, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Switch, Text } from '@homeup/ui';
 import {
   OCCASION_KINDS,

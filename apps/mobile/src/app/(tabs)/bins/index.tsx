@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Pencil, Trash2, Undo2, WifiOff, X } from 'lucide-react-native';
+import { Check, Pencil, Trash2, Undo2, WifiOff, X } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,

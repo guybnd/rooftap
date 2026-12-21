@@ -19,7 +19,7 @@
 import * as React from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
-import { MessageSquare, Send, Trash2 } from 'lucide-react-native';
+import { MessageSquare, Send, Trash2 } from '@homeup/ui/src/icons';
 import { Text, Button, Card, Input } from '@homeup/ui';
 import {
   apartmentComments$,

@@ -17,7 +17,7 @@ import * as React from 'react';
 import { ScrollView, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Updates } from '@/lib/platform/updates';
-import { ChevronDown, ChevronUp, Download, RotateCcw } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Download, RotateCcw } from '@homeup/ui/src/icons';
 import {
   DEFAULT_THEME_PREFERENCE,
   buildCrashReport,

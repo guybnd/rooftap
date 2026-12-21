@@ -2,7 +2,7 @@
 
 import { setPreliminaryScore } from '@homeup/core';
 import { useState } from "react";
-import { Star } from "lucide-react";
+import { Star } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { cn } from "@/lib/utils";

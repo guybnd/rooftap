@@ -6,7 +6,7 @@
 // Native twin: apps/mobile/src/features/shopper/want-row.tsx.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag } from "@/components/ui/icons";
 import { DEAL_META, formatMoney, hitTarget, type ShopperRowSummary } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { LeadingTile } from '@/components/ui/leading-tile';

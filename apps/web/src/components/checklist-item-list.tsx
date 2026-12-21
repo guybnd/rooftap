@@ -22,7 +22,7 @@ import { DoneStamp } from '@/components/done-stamp';
 
 import { useMemo, useRef, useState, type ClipboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Check, ChevronDown, ChevronRight, GripVertical, Plus } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, GripVertical, Plus } from "@/components/ui/icons";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';

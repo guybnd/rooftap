@@ -15,7 +15,7 @@
 // the sheet keeps only the ingredient's own fields and its name match.
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Unlink } from 'lucide-react-native';
+import { Unlink } from '@homeup/ui/src/icons';
 import {
   Text,
   ItemFormSheet,

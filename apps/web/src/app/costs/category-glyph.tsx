@@ -19,12 +19,12 @@ import {
   Truck,
   Wifi,
   Zap,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconComponent,
+} from "@/components/ui/icons";
 import { CATEGORY_COLOR, type CostCategory } from '@homeup/core';
 import { cn } from '@/lib/utils';
 
-export const CATEGORY_ICON: Record<CostCategory, LucideIcon> = {
+export const CATEGORY_ICON: Record<CostCategory, IconComponent> = {
   rent: Banknote,
   utilities: Zap,
   internet: Wifi,

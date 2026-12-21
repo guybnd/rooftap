@@ -7,7 +7,7 @@
 // The phone twin is apps/mobile/src/features/tasks/repeat-field.tsx.
 
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight } from "@/components/ui/icons";
 import {
   REPEAT_END_OPTIONS,
   REPEAT_UNIT_OPTIONS,

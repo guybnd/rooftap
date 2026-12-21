@@ -7,7 +7,7 @@
 // Web twin: apps/web/src/app/rewards/card-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { WalletCards } from 'lucide-react-native';
+import { WalletCards } from '@homeup/ui/src/icons';
 import { Button, DatePicker, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl } from '@homeup/ui';
 import {
   LOYALTY_CARD_FORMATS,

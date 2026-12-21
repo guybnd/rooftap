@@ -6,7 +6,7 @@
 // on-list matches it opens with a one-line "nothing matches" note.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { BookOpen, Plus } from 'lucide-react-native';
+import { BookOpen, Plus } from '@homeup/ui/src/icons';
 import { Text, cn } from '@homeup/ui';
 import { formatEntryQuantity, formatMoney, getAisleColor, getAisleMeta, type GroceryCustomAisle, type LibraryOverride } from '@homeup/core';
 

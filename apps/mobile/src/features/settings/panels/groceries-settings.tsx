@@ -17,7 +17,7 @@
 import { fetchCustomAisles, saveUserSettings } from "@homeup/core";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, ChevronUp, GripVertical, RotateCcw, ShoppingCart } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, GripVertical, RotateCcw, ShoppingCart } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

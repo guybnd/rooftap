@@ -7,7 +7,7 @@
 // Web twin: apps/web/src/app/insurance/policy-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Shield } from 'lucide-react-native';
+import { Shield } from '@homeup/ui/src/icons';
 import {
   Avatar,
   DatePicker,

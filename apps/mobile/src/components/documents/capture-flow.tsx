@@ -29,7 +29,7 @@ import { DocumentPicker } from '@/lib/device/document-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { useRouter } from 'expo-router';
-import { Building2, Camera, File as FileIcon, Image as ImageIcon, Receipt, ShoppingCart, FileText } from 'lucide-react-native';
+import { Building2, Camera, File as FileIcon, Image as ImageIcon, Receipt, ShoppingCart, FileText } from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,

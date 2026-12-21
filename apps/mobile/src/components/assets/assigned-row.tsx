@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/components/assets/assigned-row.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '@homeup/ui/src/icons';
 import { ASSET_LINK_ROLE_LABEL, assignablePickerChoices, placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
 import { ChoiceChips, Input, LeadingTile, PropertyRow, Text, haptics, type LeadingTileIcon } from '@homeup/ui';
 

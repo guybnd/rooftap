@@ -5,7 +5,7 @@
 // the + (components/assistant-chat-popup.tsx). State comes from core's
 // useAssistantThread. Native twin: apps/mobile/src/features/assistant/thread-body.tsx.
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from "@/components/ui/icons";
 import {
   arriveDelayMs,
   askGreeting,

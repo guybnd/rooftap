@@ -5,7 +5,7 @@ import { api } from "@/lib/api-client";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Check, Sparkles, Loader2, Camera, FileText, X } from "lucide-react";
+import { ArrowLeft, Check, Sparkles, Loader2, Camera, FileText, X } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";

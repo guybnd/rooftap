@@ -2,18 +2,18 @@
 // labels every Checklists screen shares (list, detail, new, templates). The
 // type glyph is chrome, so it is a Lucide icon, never core's typeMeta emoji;
 // apps/mobile/src/features/checklists/checklist-ui.tsx maps the same icons.
-import { ListTodo, Repeat, ShoppingCart, type LucideIcon } from 'lucide-react';
+import { ListTodo, Repeat, ShoppingCart, type IconComponent } from "@/components/ui/icons";
 import { daysBetweenISO, dueDayLabel, todayISO, type ChecklistType } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { displayLocale } from '@homeup/core';
 
-const TYPE_ICON: Record<ChecklistType, LucideIcon> = {
+const TYPE_ICON: Record<ChecklistType, IconComponent> = {
   plain: ListTodo,
   repeating: Repeat,
   shopping: ShoppingCart,
 };
 
-export function checklistTypeIcon(type: ChecklistType | null | undefined): LucideIcon {
+export function checklistTypeIcon(type: ChecklistType | null | undefined): IconComponent {
   return (type && TYPE_ICON[type]) || ListTodo;
 }
 

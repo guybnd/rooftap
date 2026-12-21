@@ -5,7 +5,7 @@
 // core useWaitingOn. Web twin: apps/web/src/components/waiting/waiting-on-row.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Clock } from 'lucide-react-native';
+import { Clock } from '@homeup/ui/src/icons';
 import { contactPickerChoices, useWaitingOn, type WaitingFields, type WaitingItem, type WaitingItemKind } from '@homeup/core';
 import { Button, ChoiceChips, Input, LeadingTile, PropertyRow, Text, haptics } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';

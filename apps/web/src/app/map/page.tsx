@@ -9,7 +9,7 @@ import { MapViewLazy } from "@/components/map-view-lazy";
 import { ItineraryMapLazy } from "@/components/itinerary-map-lazy";
 import MapLoading from "./loading";
 import { Button } from "@/components/ui/button";
-import { MapPin, Loader2 } from "lucide-react";
+import { MapPin, Loader2 } from "@/components/ui/icons";
 import type { Apartment, ApartmentWithScore, Appointment, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { useRows } from '@homeup/core';
 

@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import { Landmark } from "lucide-react";
+import { Landmark } from "@/components/ui/icons";
 import { timeAgo, useModules, type BankShareMode, type UpBankStatus } from "@homeup/core";
 import { upBankApi } from "@/lib/up-bank-client";
 import { Button } from "@/components/ui/button";

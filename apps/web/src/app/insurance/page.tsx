@@ -10,7 +10,7 @@
 // Native twin: apps/mobile/src/app/(tabs)/insurance/index.tsx.
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield } from 'lucide-react';
+import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield } from "@/components/ui/icons";
 import {
   INSURANCE_PANELS,
   coverMap,

@@ -12,7 +12,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Hammer, LayoutDashboard, CalendarClock, Star, ChevronRight, ShoppingBag } from 'lucide-react-native';
+import { Hammer, LayoutDashboard, CalendarClock, Star, ChevronRight, ShoppingBag } from '@homeup/ui/src/icons';
 import { RooftapTile } from '@/components/brand/rooftap-mark';
 import { Text, Card, LeadingTile, ListGroup } from '@homeup/ui';
 import { assistantApi } from '@/features/assistant/assistant-api';

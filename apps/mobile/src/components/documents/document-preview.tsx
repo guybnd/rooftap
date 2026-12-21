@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { WebBrowser } from '@/lib/platform/web-browser';
-import { ExternalLink, FileText } from 'lucide-react-native';
+import { ExternalLink, FileText } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button } from '@homeup/ui';
 import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS } from '@homeup/core';
 import type { SupabaseClient } from '@supabase/supabase-js';

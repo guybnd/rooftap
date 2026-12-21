@@ -2,7 +2,25 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bed, Bath, Car, Wallet, MapPin, ExternalLink, StickyNote, User, ShoppingCart, TrainFront, ClipboardCheck, LayoutList, CalendarDays, Navigation, Home, CheckCircle2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Bed,
+  Bath,
+  Car,
+  Wallet,
+  MapPin,
+  ExternalLink,
+  StickyNote,
+  User,
+  ShoppingCart,
+  TrainFront,
+  ClipboardCheck,
+  LayoutList,
+  CalendarDays,
+  Navigation,
+  Home,
+  CheckCircle2,
+} from "@/components/ui/icons";
 import { useParams, useRouter } from "next/navigation";
 import { use$ } from "@legendapp/state/react";
 import { createClient } from "@/lib/supabase/client";

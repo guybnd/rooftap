@@ -5,11 +5,11 @@
 // Web twin: apps/web/src/components/settings-tab-bar.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Blocks, CircleUser, House, Info, Plug, type LucideIcon } from 'lucide-react-native';
+import { Blocks, CircleUser, House, Info, Plug, type IconComponent } from '@homeup/ui/src/icons';
 import { LeadingTile, PopPressable, Text, cn, haptics, stickerStyle, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import { SETTINGS_TABS, VAPOR, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
 
-const SETTINGS_TAB_ICONS: Record<SettingsTabId, LucideIcon> = {
+const SETTINGS_TAB_ICONS: Record<SettingsTabId, IconComponent> = {
   you: CircleUser,
   house: House,
   tiles: Blocks,

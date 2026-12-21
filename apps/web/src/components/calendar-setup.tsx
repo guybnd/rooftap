@@ -4,7 +4,7 @@ import { authGateway, saveUserSettings, type UserSettings } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { CalendarClock, Unlink } from "lucide-react";
+import { CalendarClock, Unlink } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";

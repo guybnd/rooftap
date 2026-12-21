@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useDataCache } from "@/lib/data-cache";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon } from "@/components/ui/icons";
 
 // Only surfaces once a background revalidation (after an already-painted
 // cache-first render) has been in flight for a beat — a fetch that resolves

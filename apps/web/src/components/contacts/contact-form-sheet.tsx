@@ -5,7 +5,7 @@
 // details. Form state and rules come from core useContactForm.
 // Phone twin: apps/mobile/src/components/contacts/contact-form-sheet.tsx.
 import { useMemo } from 'react';
-import { Contact as ContactIcon } from 'lucide-react';
+import { Contact as ContactIcon } from "@/components/ui/icons";
 import { regionsToOptions, useContactForm, type Contact, type ContactInput } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';

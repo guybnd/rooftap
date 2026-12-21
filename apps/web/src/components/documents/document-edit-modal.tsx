@@ -27,7 +27,7 @@ import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/compo
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { TagInput } from '@/components/ui/tag-input';
 import { MetadataSubForm } from '@/components/documents/metadata-subform';
-import { X } from 'lucide-react';
+import { X } from "@/components/ui/icons";
 import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet header wears the section's identity tile.

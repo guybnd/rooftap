@@ -7,7 +7,7 @@
 // database drops it), so on their own day a member sees only their wishlist.
 // Native twin: apps/mobile/src/app/(tabs)/occasions/index.tsx.
 import { useCallback, useMemo, useState } from 'react';
-import { ChevronDown, Gift, LayoutDashboard, Plus } from 'lucide-react';
+import { ChevronDown, Gift, LayoutDashboard, Plus } from "@/components/ui/icons";
 import {
   OCCASIONS_PANELS,
   OCCASIONS_PREVIEW,

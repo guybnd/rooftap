@@ -37,7 +37,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowUpDown, Check, Plus, Search } from 'lucide-react-native';
+import { ArrowUpDown, Check, Plus, Search } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, EmptyState, ListItem, ListItemContent, ListItemTitle } from '@homeup/ui';
 import { createdAtSortValue, type Agent, type ApartmentAgent, type ApartmentComment, type ApartmentWithScore } from '@homeup/core';
 import { ApartmentCard } from './apartment-card';

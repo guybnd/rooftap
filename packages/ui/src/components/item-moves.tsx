@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/components/ui/item-moves.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import type { LucideIcon } from 'lucide-react-native';
+import type { IconComponent } from '../icons';
 import { ITEM_MOVES, POP_INK, VAPOR } from '@homeup/core';
 import { Text } from './text';
 import { PopMoveSticker, type PopMoveKind } from './pop-move-sticker';
@@ -15,7 +15,7 @@ import * as haptics from '../lib/haptics';
 export interface ItemMove {
   id: string;
   label: string;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   /** The sticker colour, from the held row's moves (POP_LIFT.actFill). */
   kind: PopMoveKind;
   onPress: () => void;

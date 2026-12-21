@@ -160,8 +160,9 @@ function atMarker(path, slot, lines) {
 function sectionIcon(path, n, quote) {
   edit(path, (s) => {
     if (new RegExp(`^\\s+${quote}?${n.icon}${quote}?: `, 'm').test(s)) return s;
-    const importEnd = s.match(/\n\} from ['"]lucide-react(-native)?['"];/);
-    if (!importEnd) throw new Error(`${path}: lucide import not found`);
+    // HOUP-988: icons come from the shared icon module, never from lucide.
+    const importEnd = s.match(/\n\} from ['"](?:@\/components\/ui\/icons|@homeup\/ui\/src\/icons)['"];/);
+    if (!importEnd) throw new Error(`${path}: icon module import not found`);
     if (!new RegExp(`^\\s+${n.Icon},$`, 'm').test(s.slice(0, importEnd.index))) {
       s = s.slice(0, importEnd.index) + `\n  ${n.Icon},` + s.slice(importEnd.index);
     }
@@ -171,6 +172,18 @@ function sectionIcon(path, n, quote) {
     if (!map) throw new Error(`${path}: lucide icon map not found`);
     const at = map.index + map[0].length;
     return s.slice(0, at) + `  ${key(n.icon, quote)}: ${n.Icon},\n` + s.slice(at);
+  });
+}
+
+/** HOUP-988: adds the lucide icon to a platform's shared icon module when it isn't there yet. */
+function iconModuleEntry(path, n, quote, pure) {
+  edit(path, (s) => {
+    if (new RegExp(`^export const ${n.Icon} = `, 'm').test(s)) return s;
+    const importEnd = s.match(new RegExp(`\\n\\} from ${quote}lucide-react(?:-native)?${quote};`));
+    if (!importEnd) throw new Error(`${path}: lucide import not found`);
+    s = s.slice(0, importEnd.index) + `\n  ${n.Icon} as ${n.Icon}Glyph,` + s.slice(importEnd.index);
+    const end = s.endsWith('\n') ? s : s + '\n';
+    return end + `export const ${n.Icon} = ${pure ? '/* @__PURE__ */ ' : ''}defineIcon(${n.Icon}Glyph);\n`;
   });
 }
 
@@ -227,6 +240,7 @@ function plan(n) {
   atMarker(core + 'privacy.ts', 'privacy-table', `${n.table}: HOUSEHOLD,`);
   atMarker('apps/web/src/lib/mcp/tool-data.ts', 'tool-table', `${n.table}: { rule: TABLE_PRIVACY.${n.table} },`);
   sectionIcon('apps/web/src/lib/section-icons.ts', n, '"');
+  iconModuleEntry('apps/web/src/components/ui/icons/lucide.ts', n, '"', true);
   // The landing page's module map leaves a module out until it has a spot and demo screens.
   edit('apps/web/src/components/landing/module-map-data.ts', (s) => {
     const re = /(export type MapModule = Exclude<ModuleId, [^>]*)>;/;
@@ -236,6 +250,7 @@ function plan(n) {
 
   // Phone.
   sectionIcon('apps/mobile/src/lib/section-icons.ts', n, "'");
+  iconModuleEntry('packages/ui/src/icons/lucide.ts', n, "'", false);
 
   return { migrationName };
 }

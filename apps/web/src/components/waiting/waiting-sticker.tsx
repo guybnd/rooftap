@@ -2,7 +2,7 @@
 // row, "Waiting on Mira · 9 days". Mock: 24px high, 0 9px padding, 2px ink
 // border, full round, 600 12px, sun fill, a clock. Phone twin:
 // apps/mobile/src/components/waiting/waiting-sticker.tsx.
-import { Clock } from 'lucide-react';
+import { Clock } from "@/components/ui/icons";
 
 export function WaitingSticker({ label }: { label: string }) {
   return (

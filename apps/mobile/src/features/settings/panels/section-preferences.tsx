@@ -10,7 +10,7 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { History, SlidersHorizontal } from 'lucide-react-native';
+import { History, SlidersHorizontal } from '@homeup/ui/src/icons';
 import { Button, Text } from '@homeup/ui';
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 import { getEnabledSections, useModules } from '@homeup/core';

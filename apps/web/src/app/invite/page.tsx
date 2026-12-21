@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CopyIcon, Share2Icon } from "lucide-react";
+import { CopyIcon, Share2Icon } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { CardCode } from "@/components/card-code";

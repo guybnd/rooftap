@@ -10,7 +10,7 @@ import { api } from "@/lib/api-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
-import { Server } from "lucide-react";
+import { Server } from "@/components/ui/icons";
 import {
   SERVER_UPDATER_INSTALL_COMMAND,
   SERVER_UPGRADE_COMMANDS,

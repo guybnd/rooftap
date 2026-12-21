@@ -9,7 +9,7 @@ import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
-import { Camera } from 'lucide-react-native';
+import { Camera } from '@homeup/ui/src/icons';
 import { Text, haptics, toast, useRowMenuSheet } from '@homeup/ui';
 import { removeRecipePhoto, useRecipePhotoUrl, type Recipe } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';

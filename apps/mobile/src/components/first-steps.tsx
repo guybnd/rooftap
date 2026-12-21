@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/components/first-steps.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { ChevronRight, Plus, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, Plus, type IconComponent } from '@homeup/ui/src/icons';
 import { emptyFirstSteps, openAssistantPopup, useModules } from '@homeup/core';
 import {
   LeadingTile,
@@ -27,7 +27,7 @@ export interface FirstStepAdd {
   meta?: string;
   onPress: () => void;
   /** Defaults to a plus in the module's tile. */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   disabled?: boolean;
 }
 

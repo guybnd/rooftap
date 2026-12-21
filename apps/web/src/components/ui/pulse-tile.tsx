@@ -7,7 +7,7 @@
 // fraction of a whole) render meter-less.
 
 import { type CSSProperties, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from "@/components/ui/icons";
 import { POP_HOME_CHIP, popCalm, type HomeChipKey } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { ProgressBar } from './progress-bar';
@@ -67,7 +67,7 @@ export function PulseTile({ label, value, meter, tone = 'neutral', className }: 
 export interface PopHomeChipProps {
   chip: HomeChipKey;
   label: string;
-  Icon?: LucideIcon;
+  Icon?: IconComponent;
   value: ReactNode;
   /** Kept whole after a value that truncates ("today" after a long bill name). */
   valueEnd?: string;

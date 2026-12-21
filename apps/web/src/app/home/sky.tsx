@@ -15,7 +15,7 @@
 
 import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ChevronDown, CloudOff, MapPin, Settings, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from "@/components/ui/icons";
 import type { RibbonHour } from '@homeup/core';
 import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, VAPOR, describeDayRibbon, isSkyDark, popSkyName, popSkyWash, smoothPath, displayLocale } from '@homeup/core';
 import { cn } from '@/lib/utils';
@@ -168,7 +168,7 @@ export function PopSkyBand({
   /** Left out when the Weather tile is off but a tip is on: the band then holds the tips alone and fades as the header folds. */
   weather?: WeatherData;
   headline?: string;
-  tips: { key: string; Icon: LucideIcon; tag: string }[];
+  tips: { key: string; Icon: IconComponent; tag: string }[];
   open: boolean;
   onToggle: () => void;
   canExpand: boolean;

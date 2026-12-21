@@ -6,7 +6,7 @@
 // lib/use-update-toasts.ts.
 import * as React from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
-import { Server } from 'lucide-react-native';
+import { Server } from '@homeup/ui/src/icons';
 import { Button, Text, cn, toast } from '@homeup/ui';
 import {
   SERVER_UPDATER_INSTALL_COMMAND,

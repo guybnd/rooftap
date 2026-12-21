@@ -5,7 +5,7 @@
 // recipe screen while it cooks, and in a cooking head's card (R3).
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChefHat, Pause, Play, X } from 'lucide-react-native';
+import { ChefHat, Pause, Play, X } from '@homeup/ui/src/icons';
 import { Button, Text, cn, haptics, toast } from '@homeup/ui';
 import {
   cookTimers,

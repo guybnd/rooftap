@@ -5,7 +5,7 @@
 // apps/web/src/components/first-run.tsx.
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { Server } from 'lucide-react-native';
+import { Server } from '@homeup/ui/src/icons';
 import { SIGN_IN_LEGAL_COPY, type LegalLinks } from '@homeup/core';
 import { Text, cn, haptics } from '@homeup/ui';
 import { RooftapHero } from '@/components/brand/rooftap-mark';

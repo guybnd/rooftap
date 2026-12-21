@@ -27,7 +27,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { ArrowRight, Check } from 'lucide-react-native';
+import { ArrowRight, Check } from '../icons';
 import { MOTION_DURATIONS_MS, POP_CARD_STAMP, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { pop as popHaptic, zipper } from '../lib/haptics';

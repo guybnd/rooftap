@@ -9,7 +9,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { ArrowLeft, CalendarDays, ChevronRight, Plus } from 'lucide-react-native';
+import { ArrowLeft, CalendarDays, ChevronRight, Plus } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

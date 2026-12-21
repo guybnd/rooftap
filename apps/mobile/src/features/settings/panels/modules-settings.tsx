@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Blocks, ChevronRight } from 'lucide-react-native';
+import { Blocks, ChevronRight } from '@homeup/ui/src/icons';
 import {
   Text,
   ListItem,

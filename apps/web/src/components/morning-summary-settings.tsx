@@ -5,7 +5,7 @@ import { saveUserSettings } from "@homeup/core";
 // (supabase/functions/notify-morning-summary). Saved to user_settings; the
 // rules and defaults are core's morning-summary.ts.
 import { useEffect, useRef, useState } from "react";
-import { Sun } from "lucide-react";
+import { Sun } from "@/components/ui/icons";
 import { MORNING_SUMMARY_TIMES, morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from "@homeup/core";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { TimePicker } from "@/components/time-picker";

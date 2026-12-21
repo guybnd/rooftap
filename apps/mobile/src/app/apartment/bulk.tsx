@@ -27,7 +27,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
-import { ArrowLeft, CheckCircle2, ExternalLink, Play, Square, XCircle } from 'lucide-react-native';
+import { ArrowLeft, CheckCircle2, ExternalLink, Play, Square, XCircle } from '@homeup/ui/src/icons';
 import { Text, Button, Card, Input, ScreenBackground } from '@homeup/ui';
 import { agents$, apartmentAgents$, apartments$, useReconnectSync, useStoreHelpers, type Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

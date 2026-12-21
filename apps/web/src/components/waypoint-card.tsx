@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Bath, Bed, Car, MessageSquare, Phone, RotateCcw, Send, X } from "lucide-react";
+import { Bath, Bed, Car, MessageSquare, Phone, RotateCcw, Send, X } from "@/components/ui/icons";
 import { AgentSelector } from "@/components/agent-selector";
 import { UserScoreChip } from "@/components/apartment-card";
 import { PreliminaryScorePill } from "@/components/preliminary-score";

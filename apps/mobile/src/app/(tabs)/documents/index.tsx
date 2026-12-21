@@ -21,7 +21,7 @@ import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { FileSystem } from '@/lib/device/files';
 import { Sharing } from '@/lib/device/sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
-import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from 'lucide-react-native';
+import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';

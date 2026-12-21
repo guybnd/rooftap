@@ -9,7 +9,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Bell } from "lucide-react";
+import { Bell } from "@/components/ui/icons";
 import { NOTIFY_ASK_COPY, getModule, getSection, useModulePicker, useNotificationAsk, type PushState } from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { LeadingTile } from "@/components/ui/leading-tile";

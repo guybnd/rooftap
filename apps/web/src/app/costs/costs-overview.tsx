@@ -20,7 +20,23 @@ import { useHelperEntry } from '@/components/helper-button';
 import { CommentLine } from '@/components/comment-line';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { ChevronDown, ChevronRight, FileText, Landmark, LayoutDashboard, List, MessageSquare, MoreHorizontal, PenLine, Plus, Repeat, Settings, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  Landmark,
+  LayoutDashboard,
+  List,
+  MessageSquare,
+  MoreHorizontal,
+  PenLine,
+  Plus,
+  Repeat,
+  Settings,
+  Sparkles,
+  Wallet,
+  type IconComponent,
+} from "@/components/ui/icons";
 import {
   RowCommentsProvider,
   type RowComments,
@@ -969,7 +985,7 @@ function ShopSheet({
 }
 
 /** What "Summarise <month>" asks the assistant. */
-function MenuRow({ Icon, label, hint, value, divided, onClick }: { Icon: LucideIcon; label: string; hint?: string; value?: string; divided?: boolean; onClick: () => void }) {
+function MenuRow({ Icon, label, hint, value, divided, onClick }: { Icon: IconComponent; label: string; hint?: string; value?: string; divided?: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={cn('flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted/60', divided && 'border-t border-border/60')}>
       <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />

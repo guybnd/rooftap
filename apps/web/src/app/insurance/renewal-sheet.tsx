@@ -7,7 +7,7 @@
 // never advice, and no affiliate links.
 // Native twin: apps/mobile/src/features/insurance/renewal-sheet.tsx.
 import { useState } from 'react';
-import { Check, ExternalLink, Info, Phone, X } from 'lucide-react';
+import { Check, ExternalLink, Info, Phone, X } from "@/components/ui/icons";
 import {
   compareSites,
   policyMoney,

@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Server } from 'lucide-react-native';
+import { Check, Server } from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,

@@ -9,7 +9,7 @@
 // trailing verb.
 import * as React from 'react';
 import { Linking, View } from 'react-native';
-import { Bookmark, ExternalLink, Plus, Trash2 } from 'lucide-react-native';
+import { Bookmark, ExternalLink, Plus, Trash2 } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

@@ -7,7 +7,7 @@
 // The look and timings are lib/kit-css.ts (`[data-slot="done-flare"]`,
 // `[data-done-pop]`, `[data-slot="done-face"]`), from core GRAPHITE_DONE. Under the other kits both draw
 // their child as it is. Phone twin: packages/ui done-flare.tsx.
-import { Check } from 'lucide-react';
+import { Check } from "@/components/ui/icons";
 import { GRAPHITE_DONE, themeKit } from '@homeup/core';
 import { useTheme } from '@/components/theme-provider';
 

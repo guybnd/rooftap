@@ -8,7 +8,7 @@ import type { Agent, ApartmentAgent } from '@homeup/core';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
-import { Contact, PlusIcon, TrashIcon, PencilIcon, CheckIcon, XIcon } from "lucide-react";
+import { Contact, PlusIcon, TrashIcon, PencilIcon, CheckIcon, XIcon } from "@/components/ui/icons";
 import { AgentDetailPopup } from "@/components/agent-detail-popup";
 import { useRows } from '@homeup/core';
 

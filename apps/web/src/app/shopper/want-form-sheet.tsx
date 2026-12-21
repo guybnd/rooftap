@@ -5,7 +5,7 @@
 // alert, the budget, and when it's needed by. Prices are found by the server
 // after save. Native twin: apps/mobile/src/features/shopper/want-form-sheet.tsx.
 import { useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag } from "@/components/ui/icons";
 import {
   SHOPPER_WANT_STATUSES,
   buildShopperWant,

@@ -6,7 +6,7 @@
 // "Just me" sit behind the details. Form state and rules come from core usePolicyForm.
 // Native twin: apps/mobile/src/features/insurance/policy-form-sheet.tsx.
 import { useMemo } from 'react';
-import { Shield } from 'lucide-react';
+import { Shield } from "@/components/ui/icons";
 import {
   adoptOptions,
   countryName,

@@ -38,7 +38,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
-import { AlertCircle, ArrowLeft, Check, ImagePlus, Sparkles } from 'lucide-react-native';
+import { AlertCircle, ArrowLeft, Check, ImagePlus, Sparkles } from '@homeup/ui/src/icons';
 import { Text, Button, FieldRow, FormSection, Input, ScreenBackground, cn } from '@homeup/ui';
 import { agents$, apartmentAgents$, apartments$, useReconnectSync, useStoreHelpers, type Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

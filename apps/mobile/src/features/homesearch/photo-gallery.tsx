@@ -41,7 +41,7 @@ import { Image } from 'expo-image';
 import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
-import { AlertCircle, Camera, ChevronLeft, ChevronRight, ImagePlus, Star, Trash2, X } from 'lucide-react-native';
+import { AlertCircle, Camera, ChevronLeft, ChevronRight, ImagePlus, Star, Trash2, X } from '@homeup/ui/src/icons';
 import { Button, cn, haptics } from '@homeup/ui';
 import {
   ROOM_OPTIONS,

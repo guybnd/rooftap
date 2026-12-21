@@ -5,7 +5,7 @@
 // talks to, so it is always that server's version; the phone twin is
 // apps/mobile's AppUpdates panel, which also compares the phone's own build.
 // Above it, the people who run the server see a newer server release.
-import { Info } from "lucide-react";
+import { Info } from "@/components/ui/icons";
 import { serverVersionLabel, useModules, useServerRelease } from "@homeup/core";
 import { ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
 import { SettingsPanel } from "@/components/settings-panel";

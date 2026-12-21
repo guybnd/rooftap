@@ -8,7 +8,7 @@
 // one card is one tap from the list to the till.
 
 import { useEffect, useState } from 'react';
-import { ChevronLeft, Plus, WalletCards } from 'lucide-react';
+import { ChevronLeft, Plus, WalletCards } from "@/components/ui/icons";
 import {
   LOYALTY_CARD_FORMATS,
   formatLoyaltyNumber,

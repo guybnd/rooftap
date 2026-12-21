@@ -7,7 +7,7 @@
 // pill). `overlay` (on a listing photo) adds a theme-ground glass chip so the
 // tint stays legible over any image. Mirrors web.
 import { View } from 'react-native';
-import { ClipboardCheck } from 'lucide-react-native';
+import { ClipboardCheck } from '@homeup/ui/src/icons';
 import { Text, cn } from '@homeup/ui';
 
 export interface ScoreBadgeProps {

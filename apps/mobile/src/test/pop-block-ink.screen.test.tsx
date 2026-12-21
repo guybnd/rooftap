@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { ListChecks, ShoppingCart } from 'lucide-react-native';
+import { ListChecks, ShoppingCart } from '@homeup/ui/src/icons';
 import { VAPOR, type ThemeId } from '@homeup/core';
 import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, NowCard, PopFillScope, PulseTile, Text, ThemeProvider, usePopBoxFill } from '@homeup/ui';
 

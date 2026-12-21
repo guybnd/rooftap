@@ -4,7 +4,7 @@
 // gating (isOwn, ev.state) mirrors page.tsx:1598-1722 verbatim.
 import * as React from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
-import { Building2, Clock, ExternalLink, EyeOff, ListPlus, MapPin, Search, Share2 } from 'lucide-react-native';
+import { Building2, Clock, ExternalLink, EyeOff, ListPlus, MapPin, Search, Share2 } from '@homeup/ui/src/icons';
 import type { Apartment, GoogleCalendarEventWithAttribution } from '@homeup/core';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
 import { displayLocale } from '@homeup/core';

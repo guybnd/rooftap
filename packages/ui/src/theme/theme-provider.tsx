@@ -19,6 +19,7 @@ import { vars } from 'nativewind';
 import { ReducedMotionConfig, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import type { ThemeId } from '@homeup/core';
 import { BackgroundTexture } from '../components/background-texture';
+import { SwipeLaneProvider } from '../components/swipe-lane';
 import { themeMaterial, themeVars, type ResolvedThemeMaterial } from './theme-vars';
 
 export const DEFAULT_THEME_ID: ThemeId = 'ember-day';
@@ -61,7 +62,8 @@ export function ThemeProvider({ themeId = DEFAULT_THEME_ID, style, children, ...
             same switch the device's reduced-motion setting flips. */}
         {material.still && <ReducedMotionConfig mode={ReduceMotion.Always} />}
         <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
-        {children}
+        {/* The app's swipe slots: every swiping row borrows its moving values here (HOUP-964). */}
+        <SwipeLaneProvider>{children}</SwipeLaneProvider>
       </ThemeMaterialContext.Provider>
     </View>
   );

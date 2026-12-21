@@ -3,7 +3,7 @@
 // Hearth H5: it is the screen's one accent fill. Web twin:
 // apps/web/src/components/ui/add-button.tsx.
 import * as React from 'react';
-import { Plus } from 'lucide-react-native';
+import { Plus } from '../icons';
 import { Button } from './button';
 import { Text } from './text';
 

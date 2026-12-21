@@ -10,7 +10,7 @@
 // timer fires or the input regains focus first.
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '../icons';
 import { Input } from './input';
 import { Pill, pillTextVariants, pillTextStyle } from './pill';
 

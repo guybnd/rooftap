@@ -25,7 +25,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, ClipboardPaste, Minus, Pencil, Plus, Thermometer, Timer, Trash2, X } from 'lucide-react';
+import { Check, ClipboardPaste, Minus, Pencil, Plus, Thermometer, Timer, Trash2, X } from "@/components/ui/icons";
 import {
   formatTimerDuration,
   hasOriginalWording,

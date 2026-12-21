@@ -9,7 +9,7 @@
 import * as React from 'react';
 import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, Easing, type SharedValue } from 'react-native-reanimated';
-import { Check, CornerUpRight, Pencil, User } from 'lucide-react-native';
+import { Check, CornerUpRight, Pencil, User } from '../icons';
 import { GRAPHITE_COLORS, GRAPHITE_HOLD, GRAPHITE_SHADOWS, springPhysics } from '@homeup/core';
 import { Text } from './text';
 import { EdgeLight } from './edge-light';

@@ -3,7 +3,7 @@ import { appEnv, envRecord, setProcessTimeZone } from "@/lib/env";
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ALL_MODULE_IDS, buildPlanToBuyCost, buildPlanToBuyTask, formatCents } from "@homeup/core";
-import { dateIn, daysBetween, demoUuid, toDbValue, type Retime } from "./seed-rows";
+import { copyShiftDays, dateIn, daysBetween, demoUuid, relabelRow, toDbValue, type Retime } from "./seed-rows";
 import { demoPdf } from "./demo-pdf";
 import { defaultStores } from "@/lib/files/store";
 
@@ -31,8 +31,42 @@ const GROUP_FIXTURE_ID = "demo-home";
 /** Needs a Google sign-in the demo does not have. */
 const MODULES_OFF = new Set(["google-calendar"]);
 
-export const DEMO_GROUP_ID = demoUuid(GROUP_FIXTURE_ID);
-export const DEMO_USER_IDS = PEOPLE.map((p) => demoUuid(p.fixtureId));
+/**
+ * A household the reset writes from the fixtures. The demo is the fixtures
+ * once. The stress household (phone speed runs, so they never need a real
+ * account) is the fixtures `copies` times under its own ids and people:
+ * every copy points only at rows of its own copy and moves its dates by
+ * whole weeks (copyShiftDays), so lists, Home and the calendar carry many
+ * times a real household's rows.
+ */
+export interface HouseholdSpec {
+  key: "demo" | "stress";
+  /** The fixture id as this household names it: the demo keeps it, the stress home prefixes it. */
+  label: (fixtureId: string) => string;
+  /** Plus tags of DEMO_ACCOUNT_EMAIL for Ava, Noa and Mia (null: the address itself). */
+  tags: readonly (string | null)[];
+  copies: number;
+  groupName: string | null;
+}
+
+export const DEMO_HOUSEHOLD: HouseholdSpec = { key: "demo", label: (id) => id, tags: [null, "noa", "mia"], copies: 1, groupName: null };
+
+/** Copies of the fixtures in the stress household when STRESS_COPIES is unset: about 20 times the demo, above the biggest real household in tasks, groceries and costs (Dec 2026). */
+export const STRESS_DEFAULT_COPIES = 20;
+
+export function stressHousehold(env: Record<string, string | undefined> = envRecord()): HouseholdSpec {
+  const n = Number.parseInt(env.STRESS_COPIES ?? "", 10);
+  const copies = Number.isFinite(n) && n >= 1 ? Math.min(n, 40) : STRESS_DEFAULT_COPIES;
+  return { key: "stress", label: (id) => `stress~${id}`, tags: ["stress", "stress-noa", "stress-mia"], copies, groupName: "Stress test home" };
+}
+
+export const householdGroupId = (spec: HouseholdSpec) => demoUuid(spec.label(GROUP_FIXTURE_ID));
+export const householdUserIds = (spec: HouseholdSpec) => PEOPLE.map((p) => demoUuid(spec.label(p.fixtureId)));
+
+export const DEMO_GROUP_ID = householdGroupId(DEMO_HOUSEHOLD);
+export const DEMO_USER_IDS = householdUserIds(DEMO_HOUSEHOLD);
+export const STRESS_GROUP_ID = householdGroupId(stressHousehold({}));
+export const STRESS_USER_IDS = householdUserIds(stressHousehold({}));
 
 export interface DemoConfig {
   email: string;
@@ -48,9 +82,9 @@ export function demoConfig(env: Record<string, string | undefined> = envRecord()
   return { email, password };
 }
 
-/** True for the demo household's people: account changes are off for them. */
+/** True for the demo and stress households' people: account changes are off for them. */
 export function isDemoUser(userId: string | null | undefined, env: Record<string, string | undefined> = envRecord()): boolean {
-  return !!userId && !!demoConfig(env) && DEMO_USER_IDS.includes(userId);
+  return !!userId && !!demoConfig(env) && (DEMO_USER_IDS.includes(userId) || STRESS_USER_IDS.includes(userId));
 }
 
 function plusAddress(email: string, tag: string): string {
@@ -78,7 +112,7 @@ async function loadFixtures(): Promise<{ F: Fixtures; madeOn: string }> {
 type Row = Record<string, unknown>;
 
 /** The tables the demo fills, in an order that mostly suits foreign keys (the writer retries the rest). */
-function seedTables(F: Fixtures): [table: string, rows: Row[]][] {
+export function seedTables(F: Fixtures): [table: string, rows: Row[]][] {
   const pdf = (d: Row): Row => ({ ...d, mime_type: "application/pdf", filename: `${d.title as string}.pdf`, size_bytes: null });
   const documents = [...F.documents, F.jazzTicket, F.lasagnePhoto, F.fridgeReceipt].map((d) => pdf(d as unknown as Row));
   const links = [...F.documentLinks, F.jazzTicketLink, ...F.mapDocumentLinks].filter((l) => l.entity_type !== "grocery_session");
@@ -179,6 +213,24 @@ async function upsertRows(admin: SupabaseClient, table: string, rows: Row[], onC
   return `${table}: too many unknown columns`;
 }
 
+/** Rows per request: the stress household writes thousands of rows to some tables. */
+const CHUNK = 500;
+
+/** upsertRows in chunks, so a big table is not one huge request. Columns one chunk dropped are left out of the rest. */
+async function upsertChunked(admin: SupabaseClient, table: string, rows: Row[], onConflict: string, dropped: string[]): Promise<string | null> {
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK).map((row) => {
+      if (!dropped.length) return row;
+      const copy = { ...row };
+      for (const col of dropped) delete copy[col];
+      return copy;
+    });
+    const err = await upsertRows(admin, table, chunk, onConflict, dropped);
+    if (err) return err;
+  }
+  return null;
+}
+
 /**
  * Tables with a unique key besides id. Soft-deleted rows still hold the key,
  * and the seeded rows move it too: a snapshot's id names "days ago" while its
@@ -189,16 +241,21 @@ async function upsertRows(admin: SupabaseClient, table: string, rows: Row[], onC
  */
 export const HARD_CLEAR_TABLES = new Set(["shopper_price_snapshots"]);
 
-/** Puts every row the demo household does not seed out of sight: soft delete where the table has it, else delete (HARD_CLEAR_TABLES: every row). */
-export async function clearOthers(admin: SupabaseClient, table: string, keep: string[]): Promise<string | null> {
+/** Puts every row the household does not seed out of sight: soft delete where the table has it, else delete (HARD_CLEAR_TABLES: every row). */
+export async function clearOthers(admin: SupabaseClient, table: string, keep: string[], groupId: string = DEMO_GROUP_ID): Promise<string | null> {
   if (HARD_CLEAR_TABLES.has(table)) {
-    const hard = await admin.from(table).delete().eq("group_id", DEMO_GROUP_ID);
+    const hard = await admin.from(table).delete().eq("group_id", groupId);
     return hard.error ? `${table}: ${hard.error.message}` : null;
   }
   const kept = new Set(keep);
-  const { data, error } = await admin.from(table).select("id").eq("group_id", DEMO_GROUP_ID).limit(5000);
-  if (error) return /group_id/.test(error.message) ? null : `${table}: ${error.message}`;
-  const others = (data as { id: string }[]).map((r) => r.id).filter((id) => !kept.has(id));
+  const others: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin.from(table).select("id").eq("group_id", groupId).order("id").range(from, from + 999);
+    if (error) return /group_id/.test(error.message) ? null : `${table}: ${error.message}`;
+    const page = data as { id: string }[];
+    for (const r of page) if (!kept.has(r.id)) others.push(r.id);
+    if (page.length < 1000) break;
+  }
   for (let i = 0; i < others.length; i += 100) {
     const chunk = others.slice(i, i + 100);
     const soft = await admin.from(table).update({ deleted: true }).in("id", chunk).eq("deleted", false);
@@ -208,6 +265,51 @@ export async function clearOthers(admin: SupabaseClient, table: string, keep: st
     if (hard.error) return `${table}: ${hard.error.message}`;
   }
   return null;
+}
+
+/**
+ * Tables and rows the stress household keeps once: the database allows one
+ * per household (the household chat, grocery spend lines by date, the
+ * lease reminder found by its key) or a
+ * second one makes no sense (the bin plan and its bins). Copies that point
+ * at them point at the one row.
+ */
+export const SINGLE_TABLES = new Set(["assistant_conversations", "bin_plans", "bin_streams"]);
+export function isSingleRow(table: string, row: Row): boolean {
+  if (SINGLE_TABLES.has(table)) return true;
+  if (table === "cost_items" && row.category === "grocery_estimate") return true;
+  // A reminder keyed by the household (the lease notice): reminders find it by its key, one row.
+  return typeof row.template_key === "string" && row.template_key.includes(GROUP_FIXTURE_ID);
+}
+
+/**
+ * The household's rows as fixture rows: the demo's are the fixtures as they
+ * are. Any other household relabels every id (spec.label) and adds
+ * spec.copies - 1 copies, each with its own ids, pointing only at its own
+ * copy and at the single rows, and moved by whole weeks (copyShiftDays).
+ * Copied documents keep the first copy's file path, so no extra files.
+ */
+export function householdTables(tables: [string, Row[]][], spec: HouseholdSpec, sharedIds: readonly string[]): [string, Row[]][] {
+  if (spec.copies <= 1 && spec.label("x") === "x") return tables;
+  const fixtureIds = new Set<string>(sharedIds);
+  const single = new Set<string>(sharedIds);
+  for (const [table, rows] of tables) {
+    for (const r of rows) {
+      if (typeof r.id !== "string") continue;
+      fixtureIds.add(r.id);
+      if (isSingleRow(table, r)) single.add(r.id);
+    }
+  }
+  const first = spec.label;
+  const shared = { keys: new Set(["storage_path"]), label: first };
+  return tables.map(([table, rows]) => {
+    const out: Row[] = rows.map((r) => relabelRow(r, fixtureIds, first, 0, shared) as Row);
+    for (let k = 1; k < spec.copies; k++) {
+      const label = (id: string) => (single.has(id) ? first(id) : first(`${id}~${k}`));
+      for (const r of rows) if (!isSingleRow(table, r)) out.push(relabelRow(r, fixtureIds, label, copyShiftDays(k), shared) as Row);
+    }
+    return [table, out];
+  });
 }
 
 /** The fingerprint of a password, kept in app_metadata so a reset can tell whether it changed. */
@@ -293,35 +395,58 @@ async function ensureFiles(admin: SupabaseClient, docs: Row[]): Promise<string[]
 }
 
 /** Wipes and seeds the demo household so it reads as today. Safe to run any number of times. */
-export async function resetDemoHousehold(admin: SupabaseClient, config: DemoConfig, now = new Date()): Promise<ResetReport> {
+export function resetDemoHousehold(admin: SupabaseClient, config: DemoConfig, now = new Date()): Promise<ResetReport> {
+  return resetHousehold(admin, config, DEMO_HOUSEHOLD, now);
+}
+
+/** One document per stored file: the stress copies share their first copy's file. */
+function uniqueByPath(docs: Row[]): Row[] {
+  const seen = new Set<string>();
+  return docs.filter((d) => {
+    const path = d.storage_path as string;
+    if (seen.has(path)) return false;
+    seen.add(path);
+    return true;
+  });
+}
+
+/** Wipes and seeds one household (the demo or the stress home) so it reads as today. Touches only its fixed group. */
+export async function resetHousehold(admin: SupabaseClient, config: DemoConfig, spec: HouseholdSpec, now = new Date()): Promise<ResetReport> {
   const { F, madeOn } = await loadFixtures();
   const retime: Retime = { days: daysBetween(madeOn, dateIn(DEMO_TIME_ZONE, now)) };
-  const tables = seedTables(F);
+  const sharedIds = [GROUP_FIXTURE_ID, ...PEOPLE.map((p) => p.fixtureId), F.userSettings.id];
+  const tables = householdTables(seedTables(F), spec, sharedIds);
+  const groupId = householdGroupId(spec);
+  const userIds = householdUserIds(spec);
+  const sharedSet = new Set(sharedIds);
+  const asHousehold = (row: unknown) => relabelRow(row, sharedSet, spec.label) as Row;
 
-  const ids = new Set<string>([GROUP_FIXTURE_ID, ...PEOPLE.map((p) => p.fixtureId), F.userSettings.id]);
+  const ids = new Set<string>(sharedIds.map(spec.label));
   for (const [, rows] of tables) for (const r of rows) if (typeof r.id === "string") ids.add(r.id);
   const toDb = (row: unknown) => toDbValue(row, ids, retime) as Row;
 
-  const report: ResetReport = { ok: false, groupId: DEMO_GROUP_ID, rows: {}, dropped: {}, errors: [] };
+  const report: ResetReport = { ok: false, groupId, rows: {}, dropped: {}, errors: [] };
 
-  // People. A new account gets a "My Group" from the sign-up trigger; the demo people only belong to the demo home.
-  for (const p of PEOPLE) {
-    const email = p.tag ? plusAddress(config.email, p.tag) : config.email;
-    const password = p.tag ? null : config.password;
-    const err = await ensurePerson(admin, demoUuid(p.fixtureId), email, password, p.name);
+  // People. A new account gets a "My Group" from the sign-up trigger; the household's people only belong to it.
+  for (const [i, p] of PEOPLE.entries()) {
+    const tag = spec.tags[i];
+    const email = tag ? plusAddress(config.email, tag) : config.email;
+    const password = i === 0 ? config.password : null;
+    const err = await ensurePerson(admin, userIds[i], email, password, p.name);
     if (err) report.errors.push(err);
   }
   if (report.errors.length) return report;
-  await admin.from("groups").delete().in("created_by", DEMO_USER_IDS).neq("id", DEMO_GROUP_ID);
+  await admin.from("groups").delete().in("created_by", userIds).neq("id", groupId);
 
   // The home, its people and its tiles.
-  const group = toDb({ ...F.group, chosen_apartment_id: null });
+  const groupRow = asHousehold({ ...F.group, chosen_apartment_id: null });
+  const group = toDb(spec.groupName ? { ...groupRow, name: spec.groupName } : groupRow);
   const steps: [string, Row[], string][] = [
     ["groups", [group], "id"],
-    ["group_members", F.groupMembers.map(toDb), "group_id,user_id"],
-    ["group_modules", ALL_MODULE_IDS.map((m) => ({ group_id: DEMO_GROUP_ID, module_id: m, enabled: !MODULES_OFF.has(m), updated_by: null })), "group_id,module_id"],
+    ["group_members", F.groupMembers.map((m) => toDb(asHousehold(m))), "group_id,user_id"],
+    ["group_modules", ALL_MODULE_IDS.map((m) => ({ group_id: groupId, module_id: m, enabled: !MODULES_OFF.has(m), updated_by: null })), "group_id,module_id"],
     // Unset settings keep the column's default (some columns are not null).
-    ["user_settings", [Object.fromEntries(Object.entries(toDb({ ...F.userSettings, timezone: DEMO_TIME_ZONE })).filter(([, v]) => v !== null))], "user_id"],
+    ["user_settings", [Object.fromEntries(Object.entries(toDb(asHousehold({ ...F.userSettings, timezone: DEMO_TIME_ZONE }))).filter(([, v]) => v !== null))], "user_id"],
   ];
   for (const [table, rows, onConflict] of steps) {
     const dropped: string[] = [];
@@ -329,13 +454,13 @@ export async function resetDemoHousehold(admin: SupabaseClient, config: DemoConf
     if (dropped.length) report.dropped[table] = dropped;
     if (err) report.errors.push(err);
   }
-  await admin.from("group_members").delete().eq("group_id", DEMO_GROUP_ID).not("user_id", "in", `(${DEMO_USER_IDS.join(",")})`);
+  await admin.from("group_members").delete().eq("group_id", groupId).not("user_id", "in", `(${userIds.join(",")})`);
 
   // First out of sight: yesterday's changes, and rows that database triggers
   // made from seeded rows (renewal and care reminders, insurance Costs
   // lines). Writing the seed makes those triggers run again from today's data.
   for (const [table, rows] of tables) {
-    const err = await clearOthers(admin, table, rows.map((r) => demoUuid(r.id as string)));
+    const err = await clearOthers(admin, table, rows.map((r) => demoUuid(r.id as string)), groupId);
     if (err) report.errors.push(err);
   }
 
@@ -347,7 +472,7 @@ export async function resetDemoHousehold(admin: SupabaseClient, config: DemoConf
     const passErrors: string[] = [];
     for (const [table, rows] of pending) {
       const dropped = report.dropped[table] ?? [];
-      const err = rows.length ? await upsertRows(admin, table, rows, "id", dropped) : null;
+      const err = rows.length ? await upsertChunked(admin, table, rows, "id", dropped) : null;
       if (dropped.length) report.dropped[table] = [...new Set(dropped)];
       if (err) {
         failed.push([table, rows]);
@@ -361,11 +486,11 @@ export async function resetDemoHousehold(admin: SupabaseClient, config: DemoConf
   // Soft-deleted rows stay a week, so a phone that was offline still syncs the delete.
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   for (const [table] of tables) {
-    await admin.from(table).delete().eq("group_id", DEMO_GROUP_ID).eq("deleted", true).lt("updated_at", weekAgo);
+    await admin.from(table).delete().eq("group_id", groupId).eq("deleted", true).lt("updated_at", weekAgo);
   }
 
   const docs = tables.find(([t]) => t === "documents")![1].map(toDb);
-  report.errors.push(...(await ensureFiles(admin, docs)));
+  report.errors.push(...(await ensureFiles(admin, uniqueByPath(docs))));
 
   report.ok = report.errors.length === 0;
   return report;

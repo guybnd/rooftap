@@ -21,6 +21,10 @@
     {
       "path": "/api/demo/reset",
       "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/demo/stress-reset",
+      "schedule": "30 16 * * *"
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, type ButtonHTMLAttributes, type ReactNode, type CSSProperties, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
-import { Check } from 'lucide-react';
+import { Check } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 import { useCloseOnBack } from '@/hooks/use-sheet-gestures';
 import { BottomSheet } from '@/components/ui/bottom-sheet';

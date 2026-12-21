@@ -11,7 +11,7 @@
 // DismissSheet when none is stored yet.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Plus, X } from '@homeup/ui/src/icons';
 import { Text, Button, Card, GroceryGlyph, CardBox } from '@homeup/ui';
 import { GROCERY_SUGGEST_CAP, getGroceryEmoji, type GroceryDismissAction, type SuggestReAddItem } from '@homeup/core';
 import { SnoozeSheet } from './snooze-sheet';

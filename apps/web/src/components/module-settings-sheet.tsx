@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { getSection, moduleSettingsTitle, useModules } from "@homeup/core";
-import { Settings } from "lucide-react";
+import { Settings } from "@/components/ui/icons";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { cn } from "@/lib/utils";
 import { moduleSettingsTabComponents } from "@/app/settings/settings-registry";

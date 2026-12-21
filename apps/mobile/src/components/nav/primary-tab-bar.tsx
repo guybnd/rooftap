@@ -32,7 +32,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { MoreHorizontal } from 'lucide-react-native';
+import { MoreHorizontal } from '@homeup/ui/src/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HoldGesture, PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import { PopTabSweep, type SweepBox } from './pop-tab-sweep';

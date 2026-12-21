@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from "@/components/ui/icons";
 import {
   SCOUT_BRIEF_MAX,
   SCOUT_NEED_BY_OPTIONS,

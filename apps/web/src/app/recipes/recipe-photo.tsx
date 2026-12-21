@@ -9,7 +9,7 @@
 
 import { useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
-import { Camera, ImagePlus, Trash2 } from 'lucide-react';
+import { Camera, ImagePlus, Trash2 } from "@/components/ui/icons";
 import { RECIPE_PHOTO_MAX_SIDE, removeRecipePhoto, uploadRecipePhoto, useRecipePhotoUrl, type Recipe } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { PopMenu, MenuItem } from '@/app/setup/pop-menu';

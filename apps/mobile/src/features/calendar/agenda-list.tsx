@@ -4,7 +4,7 @@
 // page.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Building2, Check, CalendarDays, Navigation } from 'lucide-react-native';
+import { Building2, Check, CalendarDays, Navigation } from '@homeup/ui/src/icons';
 import { Text, Button, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@homeup/ui';
 import {
   eventDetailLabel,

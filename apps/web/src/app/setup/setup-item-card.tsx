@@ -35,8 +35,8 @@ import {
   CheckCircle2,
   RotateCcw,
   Sparkles,
-  type LucideIcon,
-} from 'lucide-react';
+  type IconComponent,
+} from "@/components/ui/icons";
 import { EditableText } from '@/components/ui/editable-text';
 import {
   ListItem,
@@ -95,7 +95,7 @@ function useRowLongPress(onFire: () => void) {
 
 // Jira-style priority glyphs — direction + colour carry the meaning at a glance.
 // Colours mirror PrioritySlider's ACTIVE_COLOR (src/components/ui/priority-slider.tsx).
-const PRIORITY_META: Record<string, { Icon: LucideIcon; className: string }> = {
+const PRIORITY_META: Record<string, { Icon: IconComponent; className: string }> = {
   high: { Icon: ChevronsUp, className: 'text-destructive' },
   medium: { Icon: Equal, className: 'text-warning' },
   low: { Icon: ChevronsDown, className: 'text-muted-foreground' },

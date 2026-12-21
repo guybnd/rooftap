@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, Plus, ShoppingCart, Star } from 'lucide-react';
+import { ChevronRight, Plus, ShoppingCart, Star } from "@/components/ui/icons";
 import { HOME_RE_ADD_CHIP_CAP, type Group, type GroceryItem } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

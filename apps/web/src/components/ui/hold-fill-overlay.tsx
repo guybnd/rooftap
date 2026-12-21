@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Pencil } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 
 // FLUX-198: the ONE "loading into edit" hold-fill affordance (originally

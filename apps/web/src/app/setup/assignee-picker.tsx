@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { UserPlus, Check, Lock } from 'lucide-react';
+import { UserPlus, Check, Lock } from "@/components/ui/icons";
 import { popPersonColour, type GroupMember } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { memberLabel, memberAvatar, isFormerMember } from './member-label';

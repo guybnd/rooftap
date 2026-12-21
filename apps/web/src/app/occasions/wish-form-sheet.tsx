@@ -3,7 +3,7 @@
 // Occasions: add or edit something on your own wishlist. Everyone in the
 // household can read it, to drop hints. Native twin:
 // apps/mobile/src/features/occasions/wish-form-sheet.tsx.
-import { Gift } from 'lucide-react';
+import { Gift } from "@/components/ui/icons";
 import { useWishForm, type OccasionsApi, type WishlistItem } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';

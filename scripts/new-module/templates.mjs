@@ -316,7 +316,7 @@ export function webPage(n) {
 // changes comes from core (packages/core/src/modules/${n.id}/), so this file
 // only binds it.
 // Native twin: apps/mobile/src/app/(tabs)/${n.id}/index.tsx.
-import { Check, Plus, ${n.Icon} } from 'lucide-react';
+import { Check, Plus, ${n.Icon} } from '@/components/ui/icons';
 import { ${n.camel}ItemMeta, ${n.camel}Lede, ${n.camel}RowMenu, use${n.Pascal}, type ${n.Pascal}Api, type ${n.Pascal}Item } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -448,7 +448,7 @@ export function mobileScreen(n) {
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Plus, ${n.Icon}, WifiOff } from 'lucide-react-native';
+import { Check, Plus, ${n.Icon}, WifiOff } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,

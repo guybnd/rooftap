@@ -11,7 +11,7 @@
 // calls, and imports no map SDK of any kind.
 import * as React from 'react';
 import { View } from 'react-native';
-import { MapPin } from 'lucide-react-native';
+import { MapPin } from '@homeup/ui/src/icons';
 import { Text, cn } from '@homeup/ui';
 
 interface MapPlaceholderTileProps {

@@ -6,7 +6,7 @@
 // and ends the wait. Hidden on a server without it. Data and rules come from
 // core useWaitingOn. Phone twin: apps/mobile/src/components/waiting/waiting-on-row.tsx.
 import { useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock } from "@/components/ui/icons";
 import { contactSub, useWaitingOn, type WaitingFields, type WaitingItem, type WaitingItemKind } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { LeadingTile } from '@/components/ui/leading-tile';

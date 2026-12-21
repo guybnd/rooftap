@@ -5,7 +5,7 @@
 // and registers this phone. Not now asks once more a few days later.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Bell } from 'lucide-react-native';
+import { Bell } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   Button,

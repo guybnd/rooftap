@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { AccessibilityInfo, Modal, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
-import { Check } from 'lucide-react-native';
+import { Check } from '../icons';
 import { MOTION_DURATIONS_MS } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { RoofDots } from './roof-dots';

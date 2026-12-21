@@ -45,8 +45,8 @@ import {
   Sparkles,
   Store as StoreIcon,
   Trash2,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type IconComponent,
+} from '@homeup/ui/src/icons';
 import {
   STATUS_ORDER,
   PRIORITY_LABEL,
@@ -76,7 +76,7 @@ import { STATUS_FILL } from './setup-status';
 // HOUP-198: matches task-row.tsx's hold-to-edit timing (HOUP-144).
 const LONG_PRESS_MS = 500;
 
-const PRIORITY_META: Record<string, { Icon: LucideIcon; className: string }> = {
+const PRIORITY_META: Record<string, { Icon: IconComponent; className: string }> = {
   high: { Icon: ChevronsUp, className: 'text-destructive' },
   medium: { Icon: Equal, className: 'text-warning' },
   low: { Icon: ChevronsDown, className: 'text-muted-foreground' },

@@ -4,7 +4,7 @@
 // link trailing (the only coral, M3). Release headers are micro labels.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Sparkles } from '@homeup/ui/src/icons';
 import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
 import { VAPOR } from '@homeup/core';
 

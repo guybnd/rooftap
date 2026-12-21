@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutDashboard, Plus, WalletCards, WifiOff } from 'lucide-react-native';
+import { LayoutDashboard, Plus, WalletCards, WifiOff } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,

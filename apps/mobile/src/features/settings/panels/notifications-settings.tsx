@@ -11,7 +11,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Notifications } from '@/lib/platform/notifications';
 import { SecureStore } from '@/lib/device/secure-store';
-import { AlarmClock, Bell, BellOff, BellRing } from 'lucide-react-native';
+import { AlarmClock, Bell, BellOff, BellRing } from '@homeup/ui/src/icons';
 import { ListItem, ListItemContent, SegmentedControl, Text } from '@homeup/ui';
 import {
   LEAVE_ALERT_OPTIONS,

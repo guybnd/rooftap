@@ -6,8 +6,7 @@
 // place (Rent, Mortgage, Building fees). The data and the rules come from
 // core usePlace; this only draws them.
 // Phone twin: apps/mobile/src/components/assets/assigned-row.tsx.
-import { X } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { X, type IconComponent } from "@/components/ui/icons";
 import { ASSET_LINK_ROLE_LABEL, placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ChoiceChips, PropertyRow } from '@/components/ui/item-sheet';
@@ -35,7 +34,7 @@ export function AssignedRow({
   sectionId: string;
   /** A hue to wear instead of the section's (the mock's lime Cost lines tile). */
   hue?: SectionHue;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   label: string;
   value: string;
   linked: readonly AssignableItem[];
@@ -114,7 +113,7 @@ export function AssignedItemRow({
 }: {
   sectionId: string;
   hue?: SectionHue;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   item: AssignableItem;
   onOpen: (item: AssignableItem) => void;
   onRemove: (item: AssignableItem) => void;

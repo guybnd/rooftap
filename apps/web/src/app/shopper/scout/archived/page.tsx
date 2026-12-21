@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from "@/components/ui/icons";
 import { scoutRunLists, shopperSearches$, syncStoreNow, useReconnectSync, useScoutOverrides } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { navLinkClickHandler } from '@/lib/view-transitions';

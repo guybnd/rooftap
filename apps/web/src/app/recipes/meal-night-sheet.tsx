@@ -9,7 +9,7 @@
 // apps/mobile/src/features/recipes/meal-night-sheet.tsx.
 
 import { useMemo, useState } from 'react';
-import { Check, ChefHat, X } from 'lucide-react';
+import { Check, ChefHat, X } from "@/components/ui/icons";
 import {
   formatMealMinutes,
   MEAL_QUICK_LABELS,

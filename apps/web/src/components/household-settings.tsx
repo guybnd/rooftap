@@ -7,7 +7,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-import { BellRing } from "lucide-react";
+import { BellRing } from "@/components/ui/icons";
 import { DEFAULT_UPCOMING_WINDOW_DAYS, useModules, useUserSetting } from "@homeup/core";
 
 const DEFAULT_LEAD_DAYS = 14;

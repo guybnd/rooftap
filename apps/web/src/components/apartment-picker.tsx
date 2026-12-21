@@ -4,7 +4,7 @@ import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useDataCache } from "@/lib/data-cache";
 import { apartments$, useReconnectSync } from "@homeup/core";
 import { Input } from "@/components/ui/input";
-import { ChevronDown, MapPin, XIcon } from "lucide-react";
+import { ChevronDown, MapPin, XIcon } from "@/components/ui/icons";
 import type { Apartment } from '@homeup/core';
 import { useRows } from '@homeup/core';
 

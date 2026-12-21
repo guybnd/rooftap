@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut, Settings, User } from "lucide-react";
+import { LogOut, Settings, User } from "@/components/ui/icons";
 import { clearThreadCache, clearUpOverviewCache, openAssistantPopup, sectionHue, setAssistantCounts, useAssistantPending, type Section } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { PromptBadge } from "@/components/ui/prompt-badge";

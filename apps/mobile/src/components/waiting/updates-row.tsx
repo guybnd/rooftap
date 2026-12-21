@@ -4,7 +4,7 @@
 // apps/web/src/components/waiting/updates-row.tsx.
 import * as React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ListChecks } from 'lucide-react-native';
+import { ListChecks } from '@homeup/ui/src/icons';
 import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy } from '@homeup/core';
 import { EntityComments, PropertyDetailQuote, PropertyIcon, PropertyRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';

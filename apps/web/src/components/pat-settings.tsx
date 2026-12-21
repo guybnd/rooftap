@@ -13,7 +13,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Bot, KeyRound, Copy, Check } from "lucide-react";
+import { Bot, KeyRound, Copy, Check } from "@/components/ui/icons";
 import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { toast } from "@/lib/toast";

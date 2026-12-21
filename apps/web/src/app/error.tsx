@@ -13,7 +13,7 @@
 import { reportError } from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, RotateCcw, RotateCw, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronUp, RotateCcw, RotateCw, type IconComponent } from "@/components/ui/icons";
 import {
   buildCrashReport,
   crashReceiptNote,
@@ -151,7 +151,7 @@ export default function ErrorScreen({ error, reset }: { error: Error & { digest?
 }
 
 /** One action on the crash screen: a neutral tile, a title, an optional line. */
-function ActionRow({ Icon, title, meta, primary = false, onClick }: { Icon: LucideIcon; title: string; meta?: string; primary?: boolean; onClick: () => void }) {
+function ActionRow({ Icon, title, meta, primary = false, onClick }: { Icon: IconComponent; title: string; meta?: string; primary?: boolean; onClick: () => void }) {
   return (
     <ListItem asChild>
       <button type="button" onClick={onClick} className="w-full items-center text-left hover:bg-muted/60">

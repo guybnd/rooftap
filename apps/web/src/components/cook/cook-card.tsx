@@ -5,7 +5,7 @@
 // stop, the next timer to come, and Back / Next. Shown on the recipe page
 // while it cooks, and in a cooking head's card (R3).
 
-import { Pause, Play, X, ChefHat } from 'lucide-react';
+import { Pause, Play, X, ChefHat } from "@/components/ui/icons";
 import {
   cookTimers,
   formatCountdown,

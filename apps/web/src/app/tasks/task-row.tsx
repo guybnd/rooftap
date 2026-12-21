@@ -34,7 +34,17 @@ import {
   ListItemBody,
 } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
-import { Repeat, CalendarClock, Sparkles, Check, ListTodo, AlarmClock, RotateCcw, CornerUpRight, Clock } from 'lucide-react';
+import {
+  Repeat,
+  CalendarClock,
+  Sparkles,
+  Check,
+  ListTodo,
+  AlarmClock,
+  RotateCcw,
+  CornerUpRight,
+  Clock,
+} from "@/components/ui/icons";
 import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu } from '@homeup/core';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';

@@ -69,7 +69,7 @@ import {
   Receipt,
   RotateCcw,
   Settings as SettingsIcon,
-} from 'lucide-react';
+} from "@/components/ui/icons";
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
 import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
 import { useRouter } from 'next/navigation';

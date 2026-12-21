@@ -17,7 +17,7 @@
 // way apps/web's onClick + e.stopPropagation() does.
 import * as React from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
-import { Building2 } from 'lucide-react-native';
+import { Building2 } from '@homeup/ui/src/icons';
 import {
   computeDayOverlapLayout,
   isEventStartDay,

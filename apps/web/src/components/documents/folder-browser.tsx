@@ -6,7 +6,7 @@
 // documents follow in one card under "Files". Native twin:
 // apps/mobile/src/components/documents/folder-ui.tsx.
 
-import { ChevronLeft, ChevronRight, FolderPlus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderPlus } from "@/components/ui/icons";
 import { folderBreadcrumb, type DocumentFolder } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { cn } from '@/lib/utils';

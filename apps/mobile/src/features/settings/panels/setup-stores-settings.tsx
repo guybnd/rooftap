@@ -12,7 +12,7 @@
 import { reportError } from "@homeup/core";
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { ExternalLink, Plus, Store } from 'lucide-react-native';
+import { ExternalLink, Plus, Store } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Archive, MapPin, Plus } from "lucide-react";
+import { Archive, MapPin, Plus } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
 import { calculateScore, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent, ApartmentComment, Appointment, ApartmentWithScore, ChecklistItem, ChecklistResponse } from '@homeup/core';

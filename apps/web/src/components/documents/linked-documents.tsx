@@ -14,7 +14,7 @@ import {
   unlinkDocument,
 } from '@/lib/documents';
 import type { Document, DocumentEntityType } from '@homeup/core';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from "@/components/ui/icons";
 import { LinkedFileList } from './linked-file-list';
 
 interface LinkedDocumentsProps {

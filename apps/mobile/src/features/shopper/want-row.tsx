@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/app/shopper/want-row.tsx.
 import { Text, ListItem, ListItemContent, ListItemTitle, ListItemMeta, ListItemTrailing, LeadingTile } from '@homeup/ui';
 import { DEAL_META, formatMoney, hitTarget, type ShopperRowSummary } from '@homeup/core';
-import { ShoppingBag } from 'lucide-react-native';
+import { ShoppingBag } from '@homeup/ui/src/icons';
 import { Sparkline, dealToneClass } from './price-chart';
 
 export function WantRow({ row, currency, onPress }: { row: ShopperRowSummary; currency: string; onPress: () => void }) {

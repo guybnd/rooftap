@@ -21,7 +21,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Plus, ChefHat, Camera, ImagePlus, WifiOff } from 'lucide-react-native';
+import { Plus, ChefHat, Camera, ImagePlus, WifiOff } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

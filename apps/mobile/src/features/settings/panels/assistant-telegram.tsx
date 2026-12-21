@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/components/assistant-telegram.tsx.
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { Send } from 'lucide-react-native';
+import { Send } from '@homeup/ui/src/icons';
 import { Button, Text, toast } from '@homeup/ui';
 import type { AssistantTelegramCode, AssistantTelegramStatus } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';

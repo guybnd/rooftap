@@ -3,7 +3,7 @@
 // every section the household has on, in the bar's order, so a hidden one
 // can be brought back too; core assignTabSlot() decides the swap.
 import { View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check } from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,

@@ -8,7 +8,7 @@
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { Banknote } from 'lucide-react-native';
+import { Banknote } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { householdCurrency } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

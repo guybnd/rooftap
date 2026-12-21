@@ -3,7 +3,7 @@
 // lookalike). Moved verbatim from apps/mobile/src/app/(tabs)/checklists/index.tsx.
 // Web twin: apps/web/src/app/checklists/checklist-row.tsx.
 import { View } from 'react-native';
-import { CalendarDays, Check, RotateCcw } from 'lucide-react-native';
+import { CalendarDays, Check, RotateCcw } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

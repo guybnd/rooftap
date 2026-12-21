@@ -7,7 +7,7 @@
 // Web twin: apps/web/src/app/recipes/scan-match-sheet.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

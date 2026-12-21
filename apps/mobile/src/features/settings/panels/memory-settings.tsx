@@ -3,7 +3,7 @@
 // which tab pages are kept ready, so memory can be measured with no computer
 // attached (core memory-reading.ts, phone lib/memory-reading.ts).
 import * as React from 'react';
-import { MemoryStick } from 'lucide-react-native';
+import { MemoryStick } from '@homeup/ui/src/icons';
 import { formatBytes, formatNumber, getSectionByPath, type HeapReading } from '@homeup/core';
 import { readMemory, useLastBackgroundHeaps, type MemoryReading } from '@/lib/memory-reading';
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsReadingRow as Row } from './settings-panel';

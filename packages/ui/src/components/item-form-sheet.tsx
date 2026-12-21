@@ -28,7 +28,7 @@ import * as React from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { dialog } from '@homeup/core';
 import type { ScrollView } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '../icons';
 import { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '../lib/cn';

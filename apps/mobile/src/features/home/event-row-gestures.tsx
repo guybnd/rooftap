@@ -3,7 +3,7 @@
 // place. Tapping the row itself still opens its day in the calendar.
 import * as React from 'react';
 import { Linking } from 'react-native';
-import { EyeOff, Navigation } from 'lucide-react-native';
+import { EyeOff, Navigation } from '@homeup/ui/src/icons';
 import { mapsDirectionsUrl, type GroupEvent } from '@homeup/core';
 import { SwipeActions, useHoldFill, type SwipeConfig } from '@homeup/ui';
 

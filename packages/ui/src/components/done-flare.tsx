@@ -10,7 +10,7 @@
 import * as React from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { Check } from 'lucide-react-native';
+import { Check } from '../icons';
 import { GRAPHITE_COLORS, GRAPHITE_DONE, GRAPHITE_MOTION, springPhysics } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 

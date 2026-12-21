@@ -14,7 +14,7 @@
 import { setPreliminaryScore } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Star } from 'lucide-react-native';
+import { Star } from '@homeup/ui/src/icons';
 import { Card, Text, cn } from '@homeup/ui';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { useDataCache } from '@/lib/data-cache';

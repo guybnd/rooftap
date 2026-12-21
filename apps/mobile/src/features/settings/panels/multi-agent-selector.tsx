@@ -4,7 +4,7 @@
 // (no multi-select support there either), same BottomSheet-for-popover swap.
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Plus, X } from 'lucide-react-native';
+import { Plus, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
 import { agents$, useReconnectSync, useStoreHelpers } from '@homeup/core';
 import type { Agent } from '@homeup/core';

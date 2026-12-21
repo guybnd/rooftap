@@ -3,7 +3,7 @@
 // accessibility props; hover states are dropped (no pointer on touch).
 import * as React from 'react';
 import { Text, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check } from '../icons';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';

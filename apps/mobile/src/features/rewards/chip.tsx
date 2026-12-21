@@ -2,7 +2,7 @@
 // the 44px floor (M2) at about 36px visual height.
 import * as React from 'react';
 import { Pressable } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '@homeup/ui/src/icons';
 import { Text, cn } from '@homeup/ui';
 
 export function Chip({

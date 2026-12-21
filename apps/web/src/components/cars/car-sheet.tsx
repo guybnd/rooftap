@@ -10,7 +10,7 @@
 // Phone twin: apps/mobile/src/components/cars/car-sheet.tsx.
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Car as CarIcon, Clock, KeyRound, Shield } from 'lucide-react';
+import { CalendarDays, Car as CarIcon, Clock, KeyRound, Shield } from "@/components/ui/icons";
 import { ASSET_COST_ROLES, useCar, type AssignableItem, type Car } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { PropertyGroup, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';

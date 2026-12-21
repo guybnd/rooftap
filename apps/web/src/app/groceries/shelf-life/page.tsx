@@ -11,9 +11,19 @@ import { AISLE_META, AISLE_ORDER, getAisleColor } from '@homeup/core';
 import { formatMoney } from '@homeup/core';
 import { deleteItemLibraryEntry, fetchGroceryListAisles, fetchItemLibrary, upsertLibrary } from '@homeup/core';
 import {
-  ArrowLeft, Search, Check, X, Plus, Trash2, RotateCcw, Repeat, DollarSign,
-  MoreVertical, EyeOff, Eye,
-} from 'lucide-react';
+  ArrowLeft,
+  Search,
+  Check,
+  X,
+  Plus,
+  Trash2,
+  RotateCcw,
+  Repeat,
+  DollarSign,
+  MoreVertical,
+  EyeOff,
+  Eye,
+} from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 

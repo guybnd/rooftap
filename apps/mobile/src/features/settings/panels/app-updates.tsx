@@ -7,7 +7,7 @@ import { Linking, View } from 'react-native';
 import { Updates } from '@/lib/platform/updates';
 import { Application } from '@/lib/platform/application';
 import { useRouter } from 'expo-router';
-import { Download, Info, RefreshCw, Sparkles, Timer, TriangleAlert } from 'lucide-react-native';
+import { Download, Info, RefreshCw, Sparkles, Timer, TriangleAlert } from '@homeup/ui/src/icons';
 import { Text, Button } from '@homeup/ui';
 import {
   appStanding,

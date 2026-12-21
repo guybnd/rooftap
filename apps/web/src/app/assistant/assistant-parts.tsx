@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUp, AtSign, Check, ChevronRight, ImageOff, ImagePlus, Loader2, Mic, X } from 'lucide-react';
+import { ArrowUp, AtSign, Check, ChevronRight, ImageOff, ImagePlus, Loader2, Mic, X } from "@/components/ui/icons";
 import { RooftapGlyph } from '@/components/brand/rooftap-mark';
 import {
   GHOST_REPLY_GROW_MS,

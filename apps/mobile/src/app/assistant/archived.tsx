@@ -6,7 +6,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft } from '@homeup/ui/src/icons';
 import { ListGroup, ScreenBackground, Text } from '@homeup/ui';
 import { useArchivedConversations } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

@@ -4,7 +4,7 @@
 // done dismisses.
 import * as React from 'react';
 import { Pressable } from 'react-native';
-import { BellRing, Pause, Play, Timer } from 'lucide-react-native';
+import { BellRing, Pause, Play, Timer } from '@homeup/ui/src/icons';
 import { Text, cn, haptics, pillVariants } from '@homeup/ui';
 import { formatCountdown, formatTimerDuration, type NearestTimer } from '@homeup/core';
 

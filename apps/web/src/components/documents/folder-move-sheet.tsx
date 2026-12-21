@@ -8,7 +8,7 @@
 // doesn't have to be scrolled.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Files, Folder, FolderPlus } from 'lucide-react';
+import { Check, Files, Folder, FolderPlus } from "@/components/ui/icons";
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

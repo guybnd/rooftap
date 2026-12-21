@@ -3,7 +3,7 @@
 import { useSiteLook } from "./site-look-context";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Maximize2 } from "lucide-react";
+import { Maximize2 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import styles from "./landing.module.css";
 import { LookScreen } from "./look-parts";

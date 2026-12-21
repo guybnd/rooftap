@@ -7,7 +7,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft } from '@homeup/ui/src/icons';
 import { Button, CardCode, ScreenBackground, Text, haptics, toast } from '@homeup/ui';
 import { INVITE_COPY, dialog, fetchInviteLink, inviteLinkLifeLabel, inviteUrl, stopInviteLink, useModules, type InviteLink } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

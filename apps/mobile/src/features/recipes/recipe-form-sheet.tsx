@@ -15,7 +15,7 @@
 // mounts it here as well.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { X, Plus, ChevronUp, ChevronDown, Check, Timer } from 'lucide-react-native';
+import { X, Plus, ChevronUp, ChevronDown, Check, Timer } from '@homeup/ui/src/icons';
 import { IngredientQuickEditorSheet } from './ingredient-quick-editor-sheet';
 import {
   Text,

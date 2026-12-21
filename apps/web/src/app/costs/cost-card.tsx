@@ -21,15 +21,7 @@ import {
   ListItemBody,
 } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
-import {
-  MessageSquare,
-  Paperclip,
-  Pencil,
-  Trash2,
-  CalendarClock,
-  Landmark,
-  MoreHorizontal,
-} from 'lucide-react';
+import { MessageSquare, Paperclip, Pencil, Trash2, CalendarClock, Landmark, MoreHorizontal } from "@/components/ui/icons";
 import { AssigneePicker } from '../setup/assignee-picker';
 import { PopMenu, MenuItem, MenuLabel, MenuDivider } from '../setup/pop-menu';
 import { memberLabel } from '../setup/member-label';

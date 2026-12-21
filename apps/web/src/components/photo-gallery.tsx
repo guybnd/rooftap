@@ -2,7 +2,7 @@
 
 import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback, useRef, type TouchEvent as ReactTouchEvent } from "react";
-import { Camera, ImagePlus, Trash2, X, ChevronLeft, ChevronRight, Loader2, Star, AlertCircle } from "lucide-react";
+import { Camera, ImagePlus, Trash2, X, ChevronLeft, ChevronRight, Loader2, Star, AlertCircle } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";

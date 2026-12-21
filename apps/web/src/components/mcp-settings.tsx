@@ -13,7 +13,7 @@ import {
   SettingsPanel,
   SettingsSwitchRow,
 } from "@/components/settings-panel";
-import { Server } from "lucide-react";
+import { Server } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
 import { timeAgo } from "@homeup/core";

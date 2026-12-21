@@ -8,7 +8,7 @@
 // Web twin: apps/web/src/components/assistant-settings.tsx.
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Bell, Brain, Cpu, ShieldCheck, Sparkles, Trash2 } from 'lucide-react-native';
+import { Bell, Brain, Cpu, ShieldCheck, Sparkles, Trash2 } from '@homeup/ui/src/icons';
 import { Button, Input, SearchablePicker, SegmentedControl, Text, toast } from '@homeup/ui';
 import {
   DEFAULT_TRUST,

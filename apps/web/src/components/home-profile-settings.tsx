@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
-import { HomeIcon, LinkIcon, X } from "lucide-react";
+import { HomeIcon, LinkIcon, X } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import { describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, updateHomeProfile, useModules } from "@homeup/core";
 

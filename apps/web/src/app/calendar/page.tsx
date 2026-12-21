@@ -23,7 +23,7 @@ import {
   Navigation,
   EyeOff,
   Check,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import { useDataCache } from "@/lib/data-cache";
 import { commit } from "@/lib/haptics";

@@ -7,7 +7,7 @@
 // useBankImport. One primary action (PC).
 // Web twin: apps/web/src/components/bank-import-settings.tsx.
 import { View } from 'react-native';
-import { FileText } from 'lucide-react-native';
+import { FileText } from '@homeup/ui/src/icons';
 import { Button, Input, Text, toast } from '@homeup/ui';
 import { BANK_IMPORT_HELP, BANK_IMPORT_SHARE_CHOICES, csvSpanLabel, formatMoney, useBankImport, useModules } from '@homeup/core';
 import { bankImportApi, pickStatementFile } from '@/features/costs/up-bank-api';

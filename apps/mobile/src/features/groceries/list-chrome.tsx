@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { ArrowUpDown, MoreHorizontal, Plus, Receipt, RotateCcw, Search, WalletCards } from 'lucide-react-native';
+import { ArrowUpDown, MoreHorizontal, Plus, Receipt, RotateCcw, Search, WalletCards } from '@homeup/ui/src/icons';
 import { AddButton, ArriveView, Text, type ActionMenuAnchor, Button, Card, cn, HeroLede, Input, SectionSearchBar, SegmentedControl } from '@homeup/ui';
 import { CUSTOM_AISLE_COLOR_KEYS, getAisleColor, type GroceryShowFilter, formatMoney, MOTION_DURATIONS_MS, type GrocerySortMode, type SuggestReAddItem, type GroceryDismissAction } from '@homeup/core';
 import { ReAddSuggestions } from '@/features/groceries/re-add-suggestions';

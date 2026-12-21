@@ -28,7 +28,7 @@
 // validates (web push identification) has no native counterpart anyway.
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { KeyRound } from 'lucide-react-native';
+import { KeyRound } from '@homeup/ui/src/icons';
 import { Text, Button, FieldRow, FormSection, Input, cn } from '@homeup/ui';
 import { AI_CATALOG, KEY_VALIDATORS, testGoogleOAuthPair, type TestResult } from '@homeup/core';
 import { hasAiProvidersPanel } from '../ai-keys-api';

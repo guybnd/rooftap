@@ -15,7 +15,7 @@
 import { useRef, useState } from 'react';
 import type { GrocerySession } from '@homeup/core';
 import { formatMoney, useModules, currencySymbol, ensureSession, updateSession, sessionTotalSource } from '@homeup/core';
-import { Receipt, Camera, Check, Loader2 } from 'lucide-react';
+import { Receipt, Camera, Check, Loader2 } from "@/components/ui/icons";
 import { createClient } from '@/lib/supabase/client';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { cn } from '@/lib/utils';

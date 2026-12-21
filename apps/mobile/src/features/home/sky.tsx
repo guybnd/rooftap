@@ -10,11 +10,10 @@
 // colour, signed off with the day ribbon design.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, CloudOff, MapPin, Settings } from 'lucide-react-native';
+import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from '@homeup/ui/src/icons';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { POP_FACE, PopMarker, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
 import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, VAPOR, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, displayLocale, type RibbonHour, type WeatherData } from '@homeup/core';
-import type { LucideIcon } from 'lucide-react-native';
 import { iconAndLabelForCode } from './weather-icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
@@ -134,7 +133,7 @@ export function PopSkyBand({
   /** Left out when the Weather tile is off but a tip is on: the band then holds the tips alone and fades as the header folds. */
   weather?: WeatherData;
   headline?: string;
-  tips: { key: string; Icon: LucideIcon; tag: string }[];
+  tips: { key: string; Icon: IconComponent; tag: string }[];
   open: boolean;
   onToggle: () => void;
   canExpand: boolean;

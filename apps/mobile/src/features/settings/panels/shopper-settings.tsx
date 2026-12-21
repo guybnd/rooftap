@@ -4,7 +4,7 @@
 // next check replaces them. Saves on toggle, no Save (M4).
 // Web twin: apps/web/src/components/shopper-settings.tsx.
 import * as React from 'react';
-import { ShoppingBag } from 'lucide-react-native';
+import { ShoppingBag } from '@homeup/ui/src/icons';
 import { Text, toast } from '@homeup/ui';
 import { sourceCapabilityLabel, useModules } from '@homeup/core';
 import { setSourceEnabled, shopperSources, type ShopperSourceInfo } from '@/features/shopper/shopper-api';

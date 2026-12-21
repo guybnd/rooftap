@@ -5,7 +5,7 @@
 // apps/web/src/components/documents/linked-file-list.tsx.
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { FileText, Plus, X } from 'lucide-react-native';
+import { FileText, Plus, X } from '@homeup/ui/src/icons';
 import { docTypeLabel, type Document } from '@homeup/core';
 import { LeadingTile, SearchablePicker, Text } from '@homeup/ui';
 

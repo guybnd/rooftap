@@ -7,14 +7,14 @@
 // The look lives in globals.css under [data-slot="item-move"].
 // Phone twin: packages/ui/src/components/item-moves.tsx.
 import * as React from "react";
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/components/ui/icons";
 import { ITEM_MOVES, POP_LIFT } from "@homeup/core";
 import { tick } from "@/lib/haptics";
 
 export interface ItemMove {
   id: string;
   label: string;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   /** The sticker colour, from the held row's moves. */
   kind: keyof typeof POP_LIFT.actFill;
   onPress: () => void;

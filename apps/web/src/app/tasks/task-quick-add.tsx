@@ -9,7 +9,7 @@
 // apps/mobile/src/features/tasks/task-quick-add.tsx.
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { CalendarDays, Lock, Plus } from 'lucide-react';
+import { CalendarDays, Lock, Plus } from "@/components/ui/icons";
 import {
   newTaskStartsPrivate,
   personFirstName,

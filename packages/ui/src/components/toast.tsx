@@ -15,7 +15,7 @@ import * as React from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CheckCircle2, XCircle } from 'lucide-react-native';
+import { CheckCircle2, XCircle } from '../icons';
 import { error as errorHaptic, success as successHaptic, tick as tickHaptic } from '../lib/haptics';
 import { dismissToast, getToasts, subscribeToasts, type ToastEntry } from '../lib/toast-store';
 

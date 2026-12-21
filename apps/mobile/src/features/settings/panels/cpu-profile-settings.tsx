@@ -1,7 +1,7 @@
 // Settings > About & updates > CPU profile: records what the app's JavaScript does for 10 seconds and saves
 // it to Downloads, so a slow page switch can be measured on the phone itself (lib/cpu-profile.ts, HOUP-960).
 import * as React from 'react';
-import { Gauge } from 'lucide-react-native';
+import { Gauge } from '@homeup/ui/src/icons';
 import { CPU_PROFILE_MS, cpuProfileAvailable, cpuProfileFileName, cpuProfileRunning, recordCpuProfile } from '@/lib/cpu-profile';
 import { SettingsInset, SettingsPanel, SettingsReadingRow as Row } from './settings-panel';
 

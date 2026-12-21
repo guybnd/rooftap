@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useDataCache } from "@/lib/data-cache";
-import { MailIcon } from "lucide-react";
+import { MailIcon } from "@/components/ui/icons";
 
 export function InvitationBanner() {
   const { pendingInvitations } = useDataCache();

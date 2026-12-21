@@ -60,7 +60,7 @@ import {
   TrainFront,
   User,
   Wallet,
-} from 'lucide-react-native';
+} from '@homeup/ui/src/icons';
 import { Text, Button, Card, DatePicker, EditableText, ScreenBackground, SegmentedControl, toast } from '@homeup/ui';
 import {
   agents$,

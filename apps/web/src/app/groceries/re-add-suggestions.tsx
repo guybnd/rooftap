@@ -15,7 +15,7 @@
 // Mirrors apps/mobile/src/features/groceries/re-add-suggestions.tsx.
 
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Star } from 'lucide-react';
+import { Plus, Star } from "@/components/ui/icons";
 import {
   RE_ADD_CHIP_CAP,
   POP_OUT_MS,

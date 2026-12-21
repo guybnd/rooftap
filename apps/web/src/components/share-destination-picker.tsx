@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { getEnabledSections, useModules } from "@homeup/core";
 import { sectionIcons } from "@/lib/section-icons";
-import { CheckCircle, ChevronRight } from "lucide-react";
+import { CheckCircle, ChevronRight } from "@/components/ui/icons";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import {
   ListGroup,

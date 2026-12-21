@@ -8,7 +8,7 @@
 // Native twin: apps/mobile/src/app/(tabs)/contacts/index.tsx.
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Plus, Contact as ContactIcon, Lock } from 'lucide-react';
+import { Plus, Contact as ContactIcon, Lock } from "@/components/ui/icons";
 import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';

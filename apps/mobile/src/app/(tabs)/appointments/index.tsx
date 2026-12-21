@@ -37,7 +37,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { CalendarDays, ChevronDown, Plus } from 'lucide-react-native';
+import { CalendarDays, ChevronDown, Plus } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
   agents$,

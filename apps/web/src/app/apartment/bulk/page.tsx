@@ -4,7 +4,7 @@ import { addListingPhotos } from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useState, useRef, useCallback } from "react";
 import Link from "next/link";
-import { ArrowLeft, Play, Square, CheckCircle2, XCircle, Loader2, ExternalLink } from "lucide-react";
+import { ArrowLeft, Play, Square, CheckCircle2, XCircle, Loader2, ExternalLink } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";

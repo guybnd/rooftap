@@ -11,7 +11,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
-import { Camera, Check, Loader2, Receipt } from 'lucide-react-native';
+import { Camera, Check, Loader2, Receipt } from '@homeup/ui/src/icons';
 import { BottomSheet, Text, Button, Input, cn, haptics, withSheetPresence } from '@homeup/ui';
 import { effectiveSessionTotal, formatMoney, MOTION_DURATIONS_MS, useModules, sessionTotalSource, type GrocerySession } from '@homeup/core';
 

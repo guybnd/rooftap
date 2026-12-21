@@ -19,7 +19,32 @@ import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
 import { DocumentPreview } from '@/components/documents/document-preview';
 import { DocumentEditModal } from '@/components/documents/document-edit-modal';
 import type { DocumentLink, DocumentSource, CostItem } from '@homeup/core';
-import { BookOpen, CalendarClock, CalendarPlus, Car, Check, Eye, FileText, FolderInput, HeartPulse, IdCard, Image as ImageIcon, Key, Landmark, ListChecks, MoreHorizontal, Pencil, Receipt, Share2, Shield, ShieldCheck, Signature, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarClock,
+  CalendarPlus,
+  Car,
+  Check,
+  Eye,
+  FileText,
+  FolderInput,
+  HeartPulse,
+  IdCard,
+  Image as ImageIcon,
+  Key,
+  Landmark,
+  ListChecks,
+  MoreHorizontal,
+  Pencil,
+  Receipt,
+  Share2,
+  Shield,
+  ShieldCheck,
+  Signature,
+  Trash2,
+  Wrench,
+  type IconComponent,
+} from "@/components/ui/icons";
 
 /**
  * The explorer table's column widths, shared by its header row and each
@@ -43,7 +68,7 @@ export const SOURCE_LABEL: Record<DocumentSource, string> = {
 // Hearth §6 Document row: the leading chip is the doc type, a glyph on a
 // neutral inset tile. Type is identity, not state, so it takes no hue (H2).
 // Same glyphs as mobile's document-row.tsx.
-export const DOC_TYPE_GLYPH: Record<string, LucideIcon> = {
+export const DOC_TYPE_GLYPH: Record<string, IconComponent> = {
   invoice: FileText,
   receipt: Receipt,
   warranty: ShieldCheck,

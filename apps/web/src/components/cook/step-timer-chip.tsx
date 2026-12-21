@@ -4,7 +4,7 @@
 // (PC1): an idle chip starts the timer, a running one pauses, a paused one
 // resumes, and a finished one is dismissed. Accent tint, since a tap acts.
 
-import { Pause, Play, Timer, BellRing } from 'lucide-react';
+import { Pause, Play, Timer, BellRing } from "@/components/ui/icons";
 import { formatCountdown, formatTimerDuration, type NearestTimer } from '@homeup/core';
 import { pillVariants } from '@/components/ui/pill';
 import { cn } from '@/lib/utils';

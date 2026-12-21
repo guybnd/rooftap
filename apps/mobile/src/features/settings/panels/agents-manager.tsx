@@ -14,7 +14,7 @@
 // the ticket's plan — see each file's own header comment.
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Check, Contact, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { Check, Contact, Pencil, Plus, Trash2, X } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

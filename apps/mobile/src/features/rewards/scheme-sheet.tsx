@@ -5,7 +5,7 @@
 // for every store or one. Web twin: apps/web/src/app/rewards/scheme-sheet.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Plus, WalletCards, X } from 'lucide-react-native';
+import { Plus, WalletCards, X } from '@homeup/ui/src/icons';
 import { Button, DatePicker, FieldRow, FormSection, Input, ItemFormSheet, SegmentedControl, Text } from '@homeup/ui';
 import {
   REWARD_PERK_KINDS,

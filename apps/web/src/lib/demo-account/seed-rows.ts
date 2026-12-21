@@ -77,3 +77,56 @@ export function toDbValue(value: unknown, ids: ReadonlySet<string>, r: Retime): 
   }
   return value;
 }
+
+/**
+ * Row stamps a copy keeps as they are. A phone syncs rows changed after its
+ * last sync, by updated_at, so a stamp moved into the future would hide every
+ * later change from it until that day.
+ */
+const SYNC_STAMPS = new Set(["created_at", "updated_at"]);
+
+/**
+ * One fixture row relabelled for another household or one more copy of it
+ * (the stress household, reset.ts): every known fixture id becomes
+ * `label(id)`, also inside keys and paths, so a copy points only at rows of
+ * its own copy, and every date moves by `shiftDays`. Keys in `sharedKeys`
+ * take `sharedLabel` instead, so copied documents reuse one stored file.
+ * The result is still a fixture row: toDbValue turns it into a database row.
+ */
+export function relabelRow(
+  value: unknown,
+  ids: ReadonlySet<string>,
+  label: (id: string) => string,
+  shiftDays = 0,
+  shared: { keys: ReadonlySet<string>; label: (id: string) => string } | null = null,
+): unknown {
+  const r: Retime = { days: shiftDays };
+  const still: Retime = { days: 0 };
+  const walk = (v: unknown, lab: (id: string) => string, when: Retime = r): unknown => {
+    if (typeof v === "string") {
+      if (ids.has(v)) return lab(v);
+      if (!DATE_TIME.test(v) && /[:/]/.test(v)) {
+        const parts = v.split(/([:/])/);
+        if (parts.some((p) => ids.has(p))) return parts.map((p) => (ids.has(p) ? lab(p) : p)).join("");
+      }
+      return retimeString(v, when);
+    }
+    if (Array.isArray(v)) return v.map((x) => walk(x, lab, when));
+    if (v && typeof v === "object") {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, shared?.keys.has(k) ? shared.label : lab, SYNC_STAMPS.has(k) ? still : when)]));
+    }
+    return v;
+  };
+  return walk(value, label);
+}
+
+/**
+ * How far copy `k` of the stress household moves in time, in days: copies
+ * alternate a week before and after the original, then two weeks, and so on,
+ * so the extra rows spread over past and coming weeks instead of all landing
+ * today. Copy 0 is the original and does not move.
+ */
+export function copyShiftDays(k: number): number {
+  if (k <= 0) return 0;
+  return 7 * Math.ceil(k / 2) * (k % 2 ? -1 : 1);
+}

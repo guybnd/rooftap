@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck } from "@/components/ui/icons";
 
 interface ScoreBadgeProps {
   percentage: number;

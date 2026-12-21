@@ -5,7 +5,7 @@
 // so a household with one card is one tap from the list to the till.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronLeft, Plus, WalletCards } from 'lucide-react-native';
+import { ChevronLeft, Plus, WalletCards } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,

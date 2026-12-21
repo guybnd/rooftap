@@ -6,7 +6,7 @@
 // Each reads its section's existing store/data without leaving the hub.
 
 import { useEffect, useState } from 'react';
-import { Hammer, LayoutDashboard, CalendarClock, Star, ShoppingBag } from 'lucide-react';
+import { Hammer, LayoutDashboard, CalendarClock, Star, ShoppingBag } from "@/components/ui/icons";
 import { RooftapGlyph, RooftapTile } from '@/components/brand/rooftap-mark';
 import type { Group, ApartmentWithScore, Appointment } from '@homeup/core';
 import {

@@ -13,7 +13,7 @@
 // already shows that in its own header card above this list).
 import * as React from 'react';
 import { Pressable, View, type TextInput } from 'react-native';
-import { Check, ChevronDown, ChevronRight, Plus, RotateCcw, Trash2 } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Plus, RotateCcw, Trash2 } from '../icons';
 import {
   completion,
   findDuplicateLabel,

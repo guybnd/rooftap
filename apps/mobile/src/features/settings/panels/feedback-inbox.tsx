@@ -6,7 +6,7 @@
 // apps/web/src/components/feedback-inbox.tsx.
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { MessageSquareText } from 'lucide-react-native';
+import { MessageSquareText } from '@homeup/ui/src/icons';
 import { Button, Text, toast } from '@homeup/ui';
 import {
   CRASH_SHARE_QUESTION,

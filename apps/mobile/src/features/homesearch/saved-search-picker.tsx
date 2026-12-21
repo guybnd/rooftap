@@ -13,7 +13,7 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronDown, Search, Settings2 } from 'lucide-react-native';
+import { ChevronDown, Search, Settings2 } from '@homeup/ui/src/icons';
 import { Text, Button, BottomSheet, ListItem, ListItemContent, ListItemTitle, ListItemMeta } from '@homeup/ui';
 import { savedSearches$, useReconnectSync, type SavedSearch } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

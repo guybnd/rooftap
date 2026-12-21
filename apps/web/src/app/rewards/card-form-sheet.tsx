@@ -5,7 +5,7 @@
 // brings its stores), or a new name. Then the number and code type as in
 // Groceries' rewards sheet, who can see it, and when it expires. Native twin:
 // apps/mobile/src/features/rewards/card-form-sheet.tsx.
-import { WalletCards } from 'lucide-react';
+import { WalletCards } from "@/components/ui/icons";
 import {
   LOYALTY_CARD_FORMATS,
   useCardForm,

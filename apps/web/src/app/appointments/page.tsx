@@ -2,7 +2,17 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, CalendarDays, Download, ChevronDown, CheckCircle2, ExternalLink, Pencil, Map, Plus } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  Download,
+  ChevronDown,
+  CheckCircle2,
+  ExternalLink,
+  Pencil,
+  Map,
+  Plus,
+} from "@/components/ui/icons";
 import Link from "next/link";
 import { useDataCache } from "@/lib/data-cache";
 import { AppointmentModal } from "@/components/appointment-modal";

@@ -24,15 +24,7 @@ import {
   dollarsToCents,
   centsToDollars,
 } from '@homeup/core';
-import {
-  Plus,
-  Trash2,
-  X,
-  ListChecks,
-  ChevronUp,
-  ChevronDown,
-  ChevronRight,
-} from 'lucide-react';
+import { Plus, Trash2, X, ListChecks, ChevronUp, ChevronDown, ChevronRight } from "@/components/ui/icons";
 import { HeroLede } from '@/components/ui/hero-lede';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { SegmentedControl } from '@/components/ui/segmented-control';

@@ -11,7 +11,7 @@
 // push opened.
 import * as React from 'react';
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View, type ScrollView } from 'react-native';
-import { Send, Trash2 } from 'lucide-react-native';
+import { Send, Trash2 } from '../icons';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   COMMENT_LOOK,

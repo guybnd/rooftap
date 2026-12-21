@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/app/costs/category-picker.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check } from '@homeup/ui/src/icons';
 import { BottomSheet, Switch, Text, cn, haptics } from '@homeup/ui';
 import { CATEGORY_META, type CostCategory } from '@homeup/core';
 import { CategoryChip } from './cost-card';

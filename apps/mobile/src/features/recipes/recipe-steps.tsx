@@ -12,7 +12,7 @@
 // step: a small pencil does.
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { Check, ClipboardPaste, Minus, Pencil, Plus, Thermometer, Timer, Trash2, X } from 'lucide-react-native';
+import { Check, ClipboardPaste, Minus, Pencil, Plus, Thermometer, Timer, Trash2, X } from '@homeup/ui/src/icons';
 import {
   Button,
   CardBox,

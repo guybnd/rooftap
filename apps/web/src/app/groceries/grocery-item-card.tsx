@@ -32,7 +32,7 @@ import {
   Circle,
   StickyNote,
   EyeOff,
-} from 'lucide-react';
+} from "@/components/ui/icons";
 import { AssigneePicker } from '../setup/assignee-picker';
 import { memberLabel } from '../setup/member-label';
 import { PopMenu, MenuItem, MenuLabel, MenuDivider } from '../setup/pop-menu';

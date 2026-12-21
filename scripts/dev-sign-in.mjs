@@ -15,19 +15,24 @@
 //   node scripts/dev-sign-in.mjs --email a@b.c        any account on the server
 //   node scripts/dev-sign-in.mjs demo --avd rooftap_shots
 //   node scripts/dev-sign-in.mjs demo --reset         fresh demo data, then sign in
+//   node scripts/dev-sign-in.mjs stress               the stress household (heavy data for speed runs)
 //
 // Options:
-//   dev | demo      Account preset. dev is TEST_EMAIL or dev@homeup.test.
-//                   demo is DEMO_ACCOUNT_EMAIL from .env.local.
+//   dev | demo | stress
+//                   Account preset. dev is TEST_EMAIL or dev@homeup.test.
+//                   demo is DEMO_ACCOUNT_EMAIL from .env.local. stress is its
+//                   +stress address: the stress household, the demo data
+//                   copied about 20 times, for speed runs on a phone.
 //   --email <e>     Any existing account instead of a preset.
 //   --avd <name>    The running emulator with this AVD name.
 //   --serial <s>    The adb serial. With neither, the only connected device.
 //   --pkg <p>       App package. Default com.homeup.mobile.dev.
-//   --reset         With demo: put the demo household back to fresh data
+//   --reset         With demo or stress: put that household back to fresh data
 //                   first, the same reset the server runs every night. It
-//                   calls the server's /api/demo/reset with CRON_SECRET from
-//                   the env file. The server only ever resets its own demo
-//                   household (a fixed group id), never another one.
+//                   calls the server's /api/demo/reset (stress:
+//                   /api/demo/stress-reset) with CRON_SECRET from the env
+//                   file. The server only ever resets its own demo and stress
+//                   households (fixed group ids), never another one.
 //   --keep-cache    Keep the app's local data cache. By default the script
 //                   restarts the app with an empty cache after the sign-in,
 //                   so no rows from the last account linger.
@@ -78,9 +83,9 @@ for (let i = 0; i < argv.length; i++) {
   } else positional.push(a);
 }
 const preset = positional[0] ?? (opts.email ? null : 'dev');
-if (preset && !['dev', 'demo'].includes(preset)) fail(`unknown account "${preset}". Use dev, demo or --email.`);
+if (preset && !['dev', 'demo', 'stress'].includes(preset)) fail(`unknown account "${preset}". Use dev, demo, stress or --email.`);
 const pkg = opts.pkg ?? DEV_PKG;
-if (opts.reset && preset !== 'demo') fail('--reset only works with the demo account: dev-sign-in.mjs demo --reset');
+if (opts.reset && preset !== 'demo' && preset !== 'stress') fail('--reset only works with the demo or stress account: dev-sign-in.mjs demo --reset');
 
 // ── Env file ─────────────────────────────────────────────────────────────────
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,9 +117,19 @@ const supabaseUrl = (env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '');
 const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
 if (!supabaseUrl || !serviceKey) fail(`${envFile} has no NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.`);
 
+const demoEmail = env.DEMO_ACCOUNT_EMAIL || process.env.DEMO_ACCOUNT_EMAIL;
+// The stress household's main person: the demo address with +stress (lib/demo-account/reset.ts).
+const plusAddress = (address, tag) => {
+  const [local, domain] = address.split('@');
+  return `${local.split('+')[0]}+${tag}@${domain}`;
+};
 const email =
   opts.email ??
-  (preset === 'demo' ? env.DEMO_ACCOUNT_EMAIL || process.env.DEMO_ACCOUNT_EMAIL : process.env.TEST_EMAIL || 'dev@homeup.test');
+  (preset === 'demo'
+    ? demoEmail
+    : preset === 'stress'
+      ? demoEmail && plusAddress(demoEmail, 'stress')
+      : process.env.TEST_EMAIL || 'dev@homeup.test');
 if (!email) fail(`no DEMO_ACCOUNT_EMAIL in ${envFile}. Add it there, or pass --email.`);
 
 // ── Demo reset ───────────────────────────────────────────────────────────────
@@ -122,12 +137,13 @@ async function resetDemo() {
   const server = (opts.server ?? env.DEV_SIGN_IN_SERVER ?? 'https://homeup.vercel.app').replace(/\/+$/, '');
   const secret = env.CRON_SECRET;
   if (!secret) fail(`no CRON_SECRET in ${envFile}. --reset needs the server's cron secret.`);
-  console.log(`Resetting the demo household on ${server}...`);
+  const which = preset === 'stress' ? 'stress' : 'demo';
+  console.log(`Resetting the ${which} household on ${server}...`);
   let res;
   try {
-    res = await fetch(`${server}/api/demo/reset`, {
+    res = await fetch(`${server}/api/demo/${which === 'stress' ? 'stress-reset' : 'reset'}`, {
       headers: { Authorization: `Bearer ${secret}` },
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(310_000),
     });
   } catch (e) {
     fail(`could not reach ${server}: ${e instanceof Error ? e.message : e}`);
@@ -137,7 +153,7 @@ async function resetDemo() {
   if (res.status === 404) fail(`${server} has no demo account.`);
   if (!res.ok || !body.ok) fail(`the reset failed (${res.status}): ${(body.errors ?? [body.error ?? 'no detail']).slice(0, 3).join('; ')}`);
   const rows = Object.values(body.rows ?? {}).reduce((n, v) => n + (typeof v === 'number' ? v : 0), 0);
-  console.log(`Demo household reset (${rows} rows).`);
+  console.log(`${which === 'stress' ? 'Stress' : 'Demo'} household reset (${rows} rows).`);
 }
 
 // ── Device ───────────────────────────────────────────────────────────────────

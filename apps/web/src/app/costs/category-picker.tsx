@@ -8,7 +8,7 @@
 // payments follow. Phone twin: apps/mobile/src/features/costs/category-picker.tsx.
 
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from "@/components/ui/icons";
 import { CATEGORY_META, type CostCategory } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Switch } from '@/components/ui/switch';

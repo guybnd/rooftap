@@ -34,8 +34,8 @@ import {
   ScanLine,
   ShoppingCart,
   Wallet,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type IconComponent,
+} from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,
@@ -162,7 +162,7 @@ interface LauncherAction {
   label: string;
   /** Section id (from sections.ts) whose enablement gates this tile. */
   section: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   /** Disable + dim when offline (needs a network round-trip). */
   onlineOnly?: boolean;
   run: () => void;

@@ -44,8 +44,8 @@ import {
   Users,
   Wifi,
   Zap,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type IconComponent,
+} from '@homeup/ui/src/icons';
 import {
   Text,
   AssigneePicker,
@@ -222,7 +222,7 @@ export function categoryTint(scheme: HueScheme, category: string) {
   return CATEGORY_TILE[tone][category as CostCategory] ?? null;
 }
 
-const CATEGORY_ICON: Record<CostCategory, LucideIcon> = {
+const CATEGORY_ICON: Record<CostCategory, IconComponent> = {
   rent: Banknote,
   utilities: Zap,
   internet: Wifi,

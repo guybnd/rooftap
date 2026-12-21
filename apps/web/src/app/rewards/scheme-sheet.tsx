@@ -5,7 +5,7 @@
 // suggestions from other schemes and the starter list) or as a pasted list,
 // and every change applies straight away (M4). Perks are added underneath,
 // for every store or one. Native twin: apps/mobile/src/features/rewards/scheme-sheet.tsx.
-import { Plus, WalletCards, X } from 'lucide-react';
+import { Plus, WalletCards, X } from "@/components/ui/icons";
 import {
   REWARD_PERK_KINDS,
   currencySymbol,

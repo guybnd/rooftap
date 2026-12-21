@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import type { LucideIcon } from 'lucide-react-native';
+import type { IconComponent } from '../icons';
 import { POP_HEADER, popBandSkySwap, popSkyBare, popSkyGrow, popSkyStickerOut, type PopSkyChartHours } from '@homeup/core';
 import { usePopShrinkGraphite, usePopShrinkProgress, usePopSkyChartLook, usePopSkyChartWidth } from './pop-shrink-header';
 import { PopSkyChart } from './pop-sky-chart';
@@ -21,7 +21,7 @@ const ROW_EXTRA = 160;
 export interface PopSkyFoldProps {
   /** The weather sticker as it shows on the open header. */
   children: React.ReactNode;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   tempC: number;
   /** The next hours, for the chart; none leaves the chart out. */
   hours: PopSkyChartHours | undefined;

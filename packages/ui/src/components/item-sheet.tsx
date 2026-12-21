@@ -24,7 +24,7 @@ import {
   type KeyboardEvent,
   type LayoutChangeEvent,
 } from 'react-native';
-import { ChevronRight, CircleAlert, Ellipsis, ArrowUp, Lock, Plus, UserRound, X, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, CircleAlert, Ellipsis, ArrowUp, Lock, Plus, UserRound, X, type IconComponent } from '../icons';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -851,7 +851,7 @@ export function PropertyDetailQuote({ name, text, more }: { name: string; text: 
 }
 
 /** The names under a set row, such as its files, as small outlined chips (S3 mock: 2px border, 13px semibold). */
-export function PropertyDetailChips({ items }: { items: { key: string; label: string; Icon?: LucideIcon }[] }) {
+export function PropertyDetailChips({ items }: { items: { key: string; label: string; Icon?: IconComponent }[] }) {
   const material = useThemeMaterial();
   const edge = material.pop ? (material.scheme === 'dark' ? VAPOR.lavender : POP_INK) : undefined;
   return (
@@ -872,7 +872,7 @@ export function PropertyDetailChips({ items }: { items: { key: string; label: st
   );
 }
 
-export function PropertyIcon({ Icon }: { Icon: LucideIcon }) {
+export function PropertyIcon({ Icon }: { Icon: IconComponent }) {
   // Under "Not set" the tile drops its fill (S3 mock: 26px, transparent).
   const quiet = React.useContext(RowSlotContext)?.place === 'unset';
   return (

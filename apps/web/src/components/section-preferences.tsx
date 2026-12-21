@@ -15,7 +15,7 @@ import {
   SettingsPanel,
   SettingsSwitchRow,
 } from "@/components/settings-panel";
-import { History, Loader2, SlidersHorizontal } from "lucide-react";
+import { History, Loader2, SlidersHorizontal } from "@/components/ui/icons";
 
 export function SectionPreferences() {
   const { settings, loading, updateDefaultSection } = useSectionSettings();

@@ -6,7 +6,7 @@
 // list instead — same shape `SearchablePicker` already uses for this codebase.
 import * as React from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { Check, Lock, Search, UserPlus } from 'lucide-react-native';
+import { Check, Lock, Search, UserPlus } from '../icons';
 import { GRAPHITE_HEAD, POP_INK, VAPOR, popPersonColour, type GroupMember } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';

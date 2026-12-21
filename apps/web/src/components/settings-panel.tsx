@@ -11,7 +11,7 @@
 // Native twin: apps/mobile/src/features/settings/panels/settings-panel.tsx.
 
 import * as React from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@/components/ui/icons";
 import { settingsPanelHue, type SectionHue } from "@homeup/core";
 import { Switch } from "@/components/ui/switch";
 import { LeadingTile } from "@/components/ui/leading-tile";

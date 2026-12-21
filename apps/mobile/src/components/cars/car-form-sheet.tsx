@@ -3,7 +3,7 @@
 // its page (Guy's reuse rule). Form state and rules come from core useCarForm.
 // Web twin: apps/web/src/components/cars/car-form-sheet.tsx.
 import * as React from "react";
-import { Car as CarIcon } from "lucide-react-native";
+import { Car as CarIcon } from '@homeup/ui/src/icons';
 import { FieldRow, FormSection, Input, ItemFormSheet } from "@homeup/ui";
 import { useCarForm, type Car, type CarInput } from "@homeup/core";
 

@@ -9,7 +9,7 @@
 // panels.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Home as HomeIcon, Link as LinkIcon, X } from 'lucide-react-native';
+import { Home as HomeIcon, Link as LinkIcon, X } from '@homeup/ui/src/icons';
 import { Text, Button, DatePicker, FieldRow, FormSection, Input } from '@homeup/ui';
 import { SettingsPanel } from './settings-panel';
 import { addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, updateHomeProfile, useModules } from '@homeup/core';

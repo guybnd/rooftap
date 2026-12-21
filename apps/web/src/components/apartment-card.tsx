@@ -3,7 +3,23 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bed, Bath, Car, MapPin, ExternalLink, Trash2, Clock, MessageSquare, Archive, ArchiveRestore, CalendarDays, CalendarPlus, Send, ShoppingCart, TrainFront } from "lucide-react";
+import {
+  Bed,
+  Bath,
+  Car,
+  MapPin,
+  ExternalLink,
+  Trash2,
+  Clock,
+  MessageSquare,
+  Archive,
+  ArchiveRestore,
+  CalendarDays,
+  CalendarPlus,
+  Send,
+  ShoppingCart,
+  TrainFront,
+} from "@/components/ui/icons";
 import { ImageCarousel } from "@/components/image-carousel";
 import { Card } from "@/components/ui/card";
 import { ScoreBadge } from "@/components/score-badge";

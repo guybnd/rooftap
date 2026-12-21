@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/components/ai-providers-settings.tsx.
 import * as React from 'react';
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
-import { Cpu, Plus, Trash2 } from 'lucide-react-native';
+import { Cpu, Plus, Trash2 } from '@homeup/ui/src/icons';
 import { Button, Input, SearchablePicker, Switch, Text, toast } from '@homeup/ui';
 import {
   AI_FEATURES,

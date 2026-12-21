@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { Wallet } from 'lucide-react-native';
+import { Wallet } from '@homeup/ui/src/icons';
 import { RowMenuItem, SheetBackRow, SheetLinkRow, SheetMenuItem, SheetMenuValue, ThemeProvider } from '@homeup/ui';
 import type { ThemeId } from '@homeup/core';
 

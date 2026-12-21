@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Trash2, Download } from "lucide-react";
+import { CalendarDays, Trash2, Download } from "@/components/ui/icons";
 import { ScrollField } from "@/components/scroll-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

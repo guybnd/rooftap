@@ -15,7 +15,7 @@
 //     user clears it in edit mode.
 
 import * as React from "react";
-import { MoveHorizontal } from "lucide-react";
+import { MoveHorizontal } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 interface DragNumberFieldProps {

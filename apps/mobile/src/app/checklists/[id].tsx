@@ -19,14 +19,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import {
-  ArrowLeft,
-  CalendarDays,
-  RotateCcw,
-  ChevronRight,
-  GripVertical,
-  MoreHorizontal,
-} from 'lucide-react-native';
+import { ArrowLeft, CalendarDays, RotateCcw, ChevronRight, GripVertical, MoreHorizontal } from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,

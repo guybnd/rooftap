@@ -11,7 +11,7 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from '@/lib/toast';
-import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Sparkles } from "@/components/ui/icons";
 import {
   addDaysISO,
   cookName,

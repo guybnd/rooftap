@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, Gift, LayoutDashboard, Plus, WifiOff } from 'lucide-react-native';
+import { ChevronDown, Gift, LayoutDashboard, Plus, WifiOff } from '@homeup/ui/src/icons';
 import {
   AddButton,
   EmptyState,

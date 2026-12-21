@@ -2,7 +2,7 @@
 
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, GripVertical } from 'lucide-react';
+import { Check, GripVertical } from "@/components/ui/icons";
 import type { SetupItem, SetupStore } from '@homeup/core';
 import { SetupItemCard, type CommentSummary, type SetupDocLink } from './setup-item-card';
 

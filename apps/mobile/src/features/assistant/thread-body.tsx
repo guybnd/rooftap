@@ -4,7 +4,7 @@
 // Web twin: apps/web/src/app/assistant/thread-body.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from '@homeup/ui/src/icons';
 import {
   ArriveScope,
   ArriveView,

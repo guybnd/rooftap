@@ -5,7 +5,7 @@
 // swipe. Web twin: apps/web/src/app/assistant/conversation-row.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Archive, ArchiveRestore, MessageCircle, Trash2, Users, Zap } from 'lucide-react-native';
+import { Archive, ArchiveRestore, MessageCircle, Trash2, Users, Zap } from '@homeup/ui/src/icons';
 import { LeadingTile, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, SwipeActions, Text, haptics, useThemeMaterial } from '@homeup/ui';
 import {
   archiveConversation,

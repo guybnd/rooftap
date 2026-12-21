@@ -16,7 +16,7 @@
 // Web twin: apps/web/src/app/costs/money-view.tsx.
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ArrowRight, ChevronLeft, ChevronRight, EyeOff } from 'lucide-react-native';
+import { ArrowRight, ChevronLeft, ChevronRight, EyeOff } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   CardBox,

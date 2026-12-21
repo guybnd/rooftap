@@ -7,7 +7,17 @@
 // time (folder-ui.tsx).
 
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Clock, Files, Folder, FolderOpen, FolderPlus, Lock, MoreHorizontal, TriangleAlert } from 'lucide-react';
+import {
+  ChevronRight,
+  Clock,
+  Files,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Lock,
+  MoreHorizontal,
+  TriangleAlert,
+} from "@/components/ui/icons";
 import { documentCountLabel, folderAncestorIds, folderContentsLabel, folderTreeRows, MY_FILES_VIEW, type DocumentFolder } from '@homeup/core';
 import { ListItem, ListItemContent, ListItemLeading, ListItemTitle } from '@/components/ui/list-item';
 import { DOC_TABLE_COLUMNS } from '@/app/documents/document-card';

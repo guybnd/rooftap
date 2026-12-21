@@ -19,7 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { currentPath, useRouteChange, useRouteSelect } from '@/lib/route-now';
-import { ChevronDown, Maximize2, MessagesSquare, SquarePen, Trash2, X } from 'lucide-react-native';
+import { ChevronDown, Maximize2, MessagesSquare, SquarePen, Trash2, X } from '@homeup/ui/src/icons';
 import {
   MOTION_DURATIONS_MS,
   chatChoices,

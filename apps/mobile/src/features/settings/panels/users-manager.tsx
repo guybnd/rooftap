@@ -16,7 +16,7 @@
 // long-press to copy natively.
 import * as React from 'react';
 import { View } from 'react-native';
-import { UserPlus } from 'lucide-react-native';
+import { UserPlus } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { api } from '@/lib/api-client';

@@ -3,7 +3,7 @@
 // item isn't saved, the server predates file links, or the feature is off.
 // Web twin: apps/web/src/components/documents/files-row.tsx.
 import * as React from "react";
-import { FileText, Paperclip } from "lucide-react-native";
+import { FileText, Paperclip } from '@homeup/ui/src/icons';
 import {
   documentBucket,
   useEntityFiles,

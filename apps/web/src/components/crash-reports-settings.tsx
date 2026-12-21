@@ -5,7 +5,7 @@
 // switched off. Native twin:
 // apps/mobile/src/features/settings/panels/crash-reports-settings.tsx.
 
-import { Bug } from "lucide-react";
+import { Bug } from "@/components/ui/icons";
 import { CRASH_REPORTS_SETTING, useCrashReportsEnabled } from "@homeup/core";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 

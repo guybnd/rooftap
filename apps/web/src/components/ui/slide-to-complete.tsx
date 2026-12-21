@@ -14,7 +14,7 @@
 // where the check simply shows. The haptic is the same pop() either way.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check } from "@/components/ui/icons";
 import { MOTION_DURATIONS_MS, MOTION_EASE, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, isPopTheme } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";

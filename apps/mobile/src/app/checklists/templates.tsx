@@ -9,7 +9,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { use$ } from '@legendapp/state/react';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, ListChecks, Plus, Trash2, X } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, ListChecks, Plus, Trash2, X } from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,

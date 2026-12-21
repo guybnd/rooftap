@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/components/contacts/contact-form-sheet.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Contact as ContactIcon } from 'lucide-react-native';
+import { Contact as ContactIcon } from '@homeup/ui/src/icons';
 import { ChoiceChips, DetailsDisclosure, FieldRow, FormSection, Input, ItemFormSheet, Switch, Text } from '@homeup/ui';
 import { contactCountryChoices, regionsToOptions, useContactForm, type Contact, type ContactInput } from '@homeup/core';
 

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { dateIn, daysBetween, demoUuid, toDbValue } from "./seed-rows";
-import { clearOthers, demoConfig, demoPasswordWorks, isDemoUser, DEMO_GROUP_ID, DEMO_USER_IDS, passwordMark, personUpdate } from "./reset";
+import { copyShiftDays, dateIn, daysBetween, demoUuid, relabelRow, toDbValue } from "./seed-rows";
+import { clearOthers, demoConfig, demoPasswordWorks, householdTables, isDemoUser, isSingleRow, seedTables, stressHousehold, DEMO_GROUP_ID, DEMO_HOUSEHOLD, DEMO_USER_IDS, STRESS_DEFAULT_COPIES, STRESS_GROUP_ID, STRESS_USER_IDS, passwordMark, personUpdate } from "./reset";
 import { demoPdf } from "./demo-pdf";
 import { recipeSteps, recipeTimerCount } from "@homeup/core";
-import { recipes } from "../../../landing-static/demo/fixtures";
+import * as F from "../../../landing-static/demo/fixtures";
+const { recipes } = F;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -127,6 +128,8 @@ function fakeAdmin(ids: string[]) {
         eq: (c: string, v: unknown) => (filters.push(`${c}=${String(v)}`), q),
         in: (c: string, v: unknown[]) => (filters.push(`${c} in ${v.join("|")}`), q),
         limit: () => q,
+        order: () => q,
+        range: () => q,
         then: (resolve: (r: unknown) => void) => {
           calls.push(`${op} ${table} ${filters.join(" ")}`);
           resolve(op === "select" ? { data: ids.map((id) => ({ id })), error: null } : { error: null });
@@ -164,5 +167,96 @@ describe("demoPasswordWorks", () => {
     const down = (async () => { throw new Error("down"); }) as unknown as typeof fetch;
     expect(await demoPasswordWorks("demo@example.com", "pw", down)).toBe(true);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("stress household", () => {
+  const shared = ["demo-home", "user-ava", "user-noa", "user-mia", F.userSettings.id];
+  const demo = seedTables(F);
+  const spec = stressHousehold({ STRESS_COPIES: "4" });
+  const stress = householdTables(demo, spec, shared);
+  const byTable = Object.fromEntries(stress);
+
+  it("leaves the demo household's rows as they are", () => {
+    expect(householdTables(demo, DEMO_HOUSEHOLD, shared)).toBe(demo);
+  });
+
+  it("reads its copies from STRESS_COPIES, with a default and a cap", () => {
+    expect(stressHousehold({}).copies).toBe(STRESS_DEFAULT_COPIES);
+    expect(stressHousehold({ STRESS_COPIES: "nope" }).copies).toBe(STRESS_DEFAULT_COPIES);
+    expect(stressHousehold({ STRESS_COPIES: "500" }).copies).toBe(40);
+  });
+
+  it("has its own group and people, and they count as demo people", () => {
+    expect(STRESS_GROUP_ID).not.toBe(DEMO_GROUP_ID);
+    expect(STRESS_USER_IDS.some((id) => DEMO_USER_IDS.includes(id))).toBe(false);
+    expect(isDemoUser(STRESS_USER_IDS[0], { DEMO_ACCOUNT_EMAIL: "demo@example.com", DEMO_ACCOUNT_PASSWORD: "long-enough" })).toBe(true);
+  });
+
+  it("copies every row but the single ones, each copy with its own ids", () => {
+    for (const [table, rows] of demo) {
+      const singles = rows.filter((r) => isSingleRow(table, r)).length;
+      expect(byTable[table].length, table).toBe(singles + (rows.length - singles) * spec.copies);
+      const ids = byTable[table].map((r: Record<string, unknown>) => r.id);
+      expect(new Set(ids).size, table).toBe(ids.length);
+      for (const id of ids) expect(String(id).startsWith("stress~"), String(id)).toBe(true);
+    }
+  });
+
+  it("points a copy only at rows of its own copy, the single rows and the shared people and group", () => {
+    const singles = new Set<string>(shared.map(spec.label));
+    for (const [table, rows] of stress) for (const r of rows) if (isSingleRow(table, r)) singles.add(r.id as string);
+    const allIds = new Set<string>(stress.flatMap(([, rows]) => rows.map((r) => r.id as string)));
+    for (const r of byTable.household_tasks as Record<string, unknown>[]) {
+      const k = String(r.id).match(/~(\d+)$/)?.[1];
+      const refs = [r.assigned_to, r.created_by, r.group_id, r.linked_checklist_id].filter((v): v is string => typeof v === "string");
+      for (const ref of refs) {
+        if (singles.has(ref)) continue;
+        expect(allIds.has(ref), ref).toBe(true);
+        expect(ref.match(/~(\d+)$/)?.[1], `${r.id} -> ${ref}`).toBe(k);
+      }
+    }
+  });
+
+  it("keeps one household chat and points every copied message at it", () => {
+    expect(byTable.assistant_conversations).toHaveLength(1);
+    const chat = byTable.assistant_conversations[0].id;
+    expect(byTable.assistant_messages.length).toBeGreaterThan(spec.copies);
+    for (const m of byTable.assistant_messages) expect(m.conversation_id).toBe(chat);
+  });
+
+  it("shares the first copy's file and moves copies by whole weeks", () => {
+    const docs = byTable.documents as Record<string, unknown>[];
+    const lease = docs.filter((d) => /^stress~d-lease(~\d+)?$/.test(String(d.id)));
+    expect(lease).toHaveLength(spec.copies);
+    expect(new Set(lease.map((d) => d.storage_path)).size).toBe(1);
+    const tasks = byTable.household_tasks as Record<string, unknown>[];
+    const plumber = (k: number) => tasks.find((t) => t.id === (k ? `stress~t-plumber~${k}` : "stress~t-plumber"))!.due_date as string;
+    expect(daysBetween(plumber(0), plumber(1))).toBe(copyShiftDays(1));
+    expect(daysBetween(plumber(0), plumber(2))).toBe(copyShiftDays(2));
+    expect([copyShiftDays(0), copyShiftDays(1), copyShiftDays(2), copyShiftDays(3)]).toEqual([0, -7, 7, -14]);
+  });
+
+  it("keeps one lease reminder, which reminders find by its key", () => {
+    const lease = (byTable.household_tasks as Record<string, unknown>[]).filter((t) => String(t.template_key).startsWith("lease-reminder:"));
+    expect(lease).toHaveLength(1);
+  });
+
+  it("never stamps a copy in the future, so phones keep syncing", () => {
+    for (const [, rows] of stress) {
+      for (const r of rows as Record<string, unknown>[]) {
+        if (!/~\d+$/.test(String(r.id))) continue;
+        const original = String(r.id).replace(/~\d+$/, "");
+        const first = (byTable as Record<string, Record<string, unknown>[]>)[Object.keys(byTable).find((t) => byTable[t].some((x: Record<string, unknown>) => x.id === original))!]?.find((x) => x.id === original);
+        expect(r.updated_at, String(r.id)).toEqual(first?.updated_at);
+        expect(r.created_at, String(r.id)).toEqual(first?.created_at);
+      }
+    }
+  });
+
+  it("relabels ids inside keys and paths too", () => {
+    const ids = new Set(["c-gym", "demo-home"]);
+    const row = relabelRow({ key: "cost-reminder:c-gym:contract", path: "demo-home/x.pdf" }, ids, (id) => `stress~${id}~2`) as Record<string, unknown>;
+    expect(row).toEqual({ key: "cost-reminder:stress~c-gym~2:contract", path: "stress~demo-home~2/x.pdf" });
   });
 });

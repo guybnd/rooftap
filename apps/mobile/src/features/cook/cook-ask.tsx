@@ -5,7 +5,7 @@
 // this phone. Typed for now: voice comes with R9.
 import * as React from 'react';
 import { AppState, Pressable, View } from 'react-native';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles } from '@homeup/ui/src/icons';
 import { cookDeviceId, useAssistantThread, useModules } from '@homeup/core';
 import { BottomSheet, BottomSheetScrollView, Text, haptics, toast } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';

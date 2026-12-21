@@ -7,7 +7,7 @@
 // copy/spacing per screen.
 import * as React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
-import type { LucideIcon } from 'lucide-react-native';
+import type { IconComponent } from '../icons';
 import { Button } from './button';
 import { LeadingTile } from './leading-tile';
 import { cn } from '../lib/cn';
@@ -22,7 +22,7 @@ export interface EmptyStateAction {
 }
 
 export interface EmptyStateProps extends Omit<ViewProps, 'children'> {
-  icon: LucideIcon;
+  icon: IconComponent;
   title: string;
   description: string;
   /** Hearth §11: at most one CTA. Omit when the empty state has no action. */

@@ -16,7 +16,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipePhoto } from '@/features/recipes/recipe-photo';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Pencil, Trash2, Plus, Check, RotateCcw, ShoppingCart, Users, Timer, Flame, ChefHat, Play } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Pencil,
+  Trash2,
+  Plus,
+  Check,
+  RotateCcw,
+  ShoppingCart,
+  Users,
+  Timer,
+  Flame,
+  ChefHat,
+  Play,
+} from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

@@ -7,7 +7,7 @@ import { upBankApi } from "@/lib/up-bank-client";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-import { CalendarClock, MessageSquare, Repeat, Target } from "lucide-react";
+import { CalendarClock, MessageSquare, Repeat, Target } from "@/components/ui/icons";
 import {
   ASK_AGAIN_CHOICES,
   DEFAULT_RECENT_SPEND,

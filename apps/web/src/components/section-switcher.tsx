@@ -10,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import Link from "next/link";
-import { Check, Settings, MoreHorizontal } from "lucide-react";
+import { Check, Settings, MoreHorizontal } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import * as haptics from "@/lib/haptics";
 import {

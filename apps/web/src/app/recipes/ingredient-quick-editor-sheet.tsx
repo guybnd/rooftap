@@ -16,7 +16,7 @@
 // the sheet keeps only the ingredient's own fields and its name match.
 
 import { useEffect, useRef, useState } from 'react';
-import { Unlink } from 'lucide-react';
+import { Unlink } from "@/components/ui/icons";
 import type { GroceryItem, RecipeIngredient } from '@homeup/core';
 import {
   ingredientMatchKey,

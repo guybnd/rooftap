@@ -44,10 +44,10 @@ import {
   Trash2,
   UserRound,
   Wallet,
-  type LucideIcon,
+  type IconComponent,
   Camera,
   ImagePlus,
-} from 'lucide-react-native';
+} from '../icons';
 import { arrangeRowActions, type RowAction, type RowActionIcon, type RowMenu } from '@homeup/core';
 import { BottomSheet } from './bottom-sheet';
 import { LeadingTile } from './leading-tile';
@@ -58,7 +58,7 @@ import { Text } from './text';
 import { cn } from '../lib/cn';
 import * as haptics from '../lib/haptics';
 
-const ICONS: Record<RowActionIcon, LucideIcon> = {
+const ICONS: Record<RowActionIcon, IconComponent> = {
   camera: Camera,
   image: ImagePlus,
   open: ArrowUpRight,
@@ -90,8 +90,8 @@ const ICONS: Record<RowActionIcon, LucideIcon> = {
 };
 
 /** Resolves a section's glyph for the sheet's header tile. The app sets it once (its section icon map). */
-let sectionGlyph: ((sectionId: string) => LucideIcon | undefined) | null = null;
-export function setRowMenuSectionGlyph(resolve: (sectionId: string) => LucideIcon | undefined) {
+let sectionGlyph: ((sectionId: string) => IconComponent | undefined) | null = null;
+export function setRowMenuSectionGlyph(resolve: (sectionId: string) => IconComponent | undefined) {
   sectionGlyph = resolve;
 }
 

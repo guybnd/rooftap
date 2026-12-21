@@ -21,7 +21,18 @@ import { ListGroup } from '@/components/ui/list-item';
 import { DocumentPreview } from './document-preview';
 import { DocumentEditModal } from './document-edit-modal';
 import { useDocumentActions } from './use-document-actions';
-import { BellRing, CalendarClock, Download, ExternalLink, FileText, FolderInput, Loader2, Pencil, Share2, X } from 'lucide-react';
+import {
+  BellRing,
+  CalendarClock,
+  Download,
+  ExternalLink,
+  FileText,
+  FolderInput,
+  Loader2,
+  Pencil,
+  Share2,
+  X,
+} from "@/components/ui/icons";
 
 const NOTE_TONE = { expired: 'text-destructive', soon: 'text-warning', later: 'text-muted-foreground' };
 

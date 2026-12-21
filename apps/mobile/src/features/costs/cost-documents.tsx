@@ -11,7 +11,7 @@
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
-import { Paperclip } from 'lucide-react-native';
+import { Paperclip } from '@homeup/ui/src/icons';
 import { Text, Button } from '@homeup/ui';
 import {
   deleteDocument,

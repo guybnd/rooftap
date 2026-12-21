@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wrench } from 'lucide-react-native';
+import { Check, ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wrench } from '@homeup/ui/src/icons';
 import {
   Text,
   ActionMenu,

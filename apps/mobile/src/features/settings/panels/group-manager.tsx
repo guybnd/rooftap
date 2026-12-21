@@ -14,7 +14,7 @@
 // anatomy (Hearth) rather than web's raw `divide-y` rows.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Check, Mail, Pencil, Plus, QrCode, Trash2, Users, WifiOff, X } from 'lucide-react-native';
+import { Check, Mail, Pencil, Plus, QrCode, Trash2, Users, WifiOff, X } from '@homeup/ui/src/icons';
 import { useRouter } from 'expo-router';
 import {
   Text,

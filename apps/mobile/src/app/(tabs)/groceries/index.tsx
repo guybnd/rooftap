@@ -44,7 +44,19 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
-import { ArrowUpDown, BookOpen, MessageSquare, ChevronDown, ChevronRight, Receipt, RotateCcw, Settings, SquareCheck, Trash2, X } from 'lucide-react-native';
+import {
+  ArrowUpDown,
+  BookOpen,
+  MessageSquare,
+  ChevronDown,
+  ChevronRight,
+  Receipt,
+  RotateCcw,
+  Settings,
+  SquareCheck,
+  Trash2,
+  X,
+} from '@homeup/ui/src/icons';
 import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
 import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

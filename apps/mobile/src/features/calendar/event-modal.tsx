@@ -14,7 +14,7 @@
 // (module-features.ts), as apps/web's event-modal.tsx does.
 import * as React from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
-import { Link2, Ticket } from 'lucide-react-native';
+import { Link2, Ticket } from '@homeup/ui/src/icons';
 import {
   AnyoneFace,
   Avatar,

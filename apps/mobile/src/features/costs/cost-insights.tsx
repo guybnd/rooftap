@@ -21,8 +21,8 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type IconComponent,
+} from '@homeup/ui/src/icons';
 import { ArriveView, BottomSheet, LeadingTile, Text, cn, haptics, toast, MeterTrack, CardBox } from '@homeup/ui';
 import {
   COST_INSIGHT_GROUPS,
@@ -49,7 +49,7 @@ const CHIP = 'min-h-9 justify-center rounded-full border border-border px-3';
 /** Rows the card shows before "See all". */
 const SHOWN = 3;
 
-const ICON: Record<CostInsight['kind'], LucideIcon> = {
+const ICON: Record<CostInsight['kind'], IconComponent> = {
   short: Wallet,
   missing: Clock,
   differs: ArrowLeftRight,

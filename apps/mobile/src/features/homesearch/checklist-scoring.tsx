@@ -24,7 +24,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
-import { AlertTriangle, CheckCircle2, Circle, ClipboardCheck, ShieldAlert, Sparkles, XCircle } from 'lucide-react-native';
+import { AlertTriangle, CheckCircle2, Circle, ClipboardCheck, ShieldAlert, Sparkles, XCircle } from '@homeup/ui/src/icons';
 import {
   Text,
   ListGroup,

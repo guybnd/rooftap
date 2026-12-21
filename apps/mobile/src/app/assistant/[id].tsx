@@ -9,7 +9,7 @@ import { AppState, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Archive, ArchiveRestore, ArrowLeft, Pin, PinOff, Trash2 } from 'lucide-react-native';
+import { Archive, ArchiveRestore, ArrowLeft, Pin, PinOff, Trash2 } from '@homeup/ui/src/icons';
 import { Text, ScreenBackground, toast } from '@homeup/ui';
 import { archiveConversation, conversationTitle, deleteConversation, unarchiveConversation, useAssistantThread, useModules } from '@homeup/core';
 import { archiveToast } from '@/lib/archive-toast';

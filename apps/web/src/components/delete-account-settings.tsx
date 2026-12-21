@@ -3,7 +3,7 @@
 import { api } from "@/lib/api-client";
 import { authGateway } from "@homeup/core";
 import { useState } from "react";
-import { UserXIcon } from "lucide-react";
+import { UserXIcon } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { SettingsPanel } from "@/components/settings-panel";

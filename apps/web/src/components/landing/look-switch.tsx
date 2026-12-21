@@ -1,6 +1,6 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import styles from "./landing.module.css";
 import { Segmented } from "./segmented";

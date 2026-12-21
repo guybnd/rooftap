@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Check, X, Pencil } from "lucide-react";
+import { Check, X, Pencil } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 function useOnClickOutside(ref: React.RefObject<HTMLElement | null>, handler: () => void) {

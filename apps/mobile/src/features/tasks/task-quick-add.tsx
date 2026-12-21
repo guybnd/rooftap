@@ -7,7 +7,7 @@
 // apps/web/src/app/tasks/task-quick-add.tsx.
 import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { CalendarDays, Lock, Plus } from 'lucide-react-native';
+import { CalendarDays, Lock, Plus } from '@homeup/ui/src/icons';
 import { Text, cn, haptics, memberLabel } from '@homeup/ui';
 import {
   newTaskStartsPrivate,

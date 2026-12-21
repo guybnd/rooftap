@@ -7,7 +7,7 @@
 // cards get you, ending soon first. Tapping a card opens it ready to scan.
 // Native twin: apps/mobile/src/app/(tabs)/rewards/index.tsx.
 import { useMemo, useRef, useState } from 'react';
-import { LayoutDashboard, Plus, Search, WalletCards } from 'lucide-react';
+import { LayoutDashboard, Plus, Search, WalletCards } from "@/components/ui/icons";
 import {
   REWARDS_PANELS,
   REWARDS_TABS,

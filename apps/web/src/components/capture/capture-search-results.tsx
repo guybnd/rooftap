@@ -13,7 +13,7 @@
 // Native twin: apps/mobile/src/components/capture/capture-search-results.tsx.
 
 import { useMemo, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/ui/icons";
 import {
   applyTaskCompletion,
   checklistItems$,

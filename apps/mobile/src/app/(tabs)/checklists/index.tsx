@@ -18,7 +18,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useRouter, type Href } from 'expo-router';
-import { ListChecks } from 'lucide-react-native';
+import { ListChecks } from '@homeup/ui/src/icons';
 import {
   AddButton,
   Text,

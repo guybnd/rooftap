@@ -2,7 +2,7 @@
 // rows on the old Settings hub; they now sit in the tab they belong to.
 import * as React from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LogOut, Server, UserX } from 'lucide-react-native';
+import { LogOut, Server, UserX } from '@homeup/ui/src/icons';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemTitle, Text, haptics, toast } from '@homeup/ui';
 import { DELETE_ACCOUNT_COPY, deletionPlanLines, dialog, fetchAccountDeletionPlan, useModules } from '@homeup/core';
 import { OFFICIAL_SERVER_LABEL, getStoredServer, type ServerSelection } from '@/lib/server-config';

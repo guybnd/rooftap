@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { ChevronLeft, ChevronRight, Pencil, Phone } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Pencil, Phone } from '@homeup/ui/src/icons';
 import { BottomSheet, BottomSheetScrollView, Button, LeadingTile, PropertyGroup, Text, haptics, MeterTrack } from '@homeup/ui';
 import { countryName, formatMoneyIn, insurancePolicies$, policyCard, useModules, useStoreHelpers, type InsurancePolicy } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';

@@ -9,7 +9,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from 'lucide-react-native';
+import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

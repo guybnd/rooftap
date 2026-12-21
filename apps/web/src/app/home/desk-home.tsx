@@ -11,7 +11,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import ReactGridLayout, { bottom, calcGridItemPosition, verticalCompactor, type Layout, type ResizeHandleAxis } from 'react-grid-layout';
-import { GripVertical, MoveVertical } from 'lucide-react';
+import { GripVertical, MoveVertical } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 import {
   DEFAULT_DESK_ITEMS,

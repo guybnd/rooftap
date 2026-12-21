@@ -7,7 +7,7 @@
 // its rows. Each page passes only its own values and rows.
 // Phone twin: apps/mobile/src/components/assets/asset-sheet.tsx.
 import { useState, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from "@/components/ui/icons";
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -31,7 +31,7 @@ export function AssetSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sectionId: string;
-  Icon: LucideIcon;
+  Icon: IconComponent;
   name: string;
   /** The band's second line: "Places", "Cars". */
   section: string;

@@ -34,8 +34,8 @@ import {
   Signature,
   Trash2,
   Wrench,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type IconComponent,
+} from '@homeup/ui/src/icons';
 import {
   Text,
   BottomSheet,
@@ -85,7 +85,7 @@ export function memberLabel(
 // Hearth §6 Document row: the leading chip is the doc type, a glyph on a
 // neutral inset tile. Type is identity, not state, and v2 retired per-type
 // tint rings, so it takes no hue (H2). Same glyphs as web's page.tsx.
-export const DOC_TYPE_GLYPH: Record<string, LucideIcon> = {
+export const DOC_TYPE_GLYPH: Record<string, IconComponent> = {
   invoice: FileText,
   receipt: Receipt,
   warranty: ShieldCheck,

@@ -6,7 +6,7 @@
 // Phone twin: apps/mobile/src/components/documents/files-row.tsx.
 import { useCallback } from 'react';
 import { toast } from '@/lib/toast';
-import { FileText, Paperclip } from 'lucide-react';
+import { FileText, Paperclip } from "@/components/ui/icons";
 import { useEntityFiles, useModules, type EntityFiles, type Document, type DocumentEntityType, type ModuleFeatureId } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { fileUploadInput, signedUrlForDocument, validateDocumentFile } from '@/lib/documents';

@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { EmptyState } from '@homeup/ui';
-import { SlidersHorizontal } from 'lucide-react-native';
+import { SlidersHorizontal } from '@homeup/ui/src/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDataCache } from '@/lib/data-cache';
 import type { SettingsTabPanels } from './settings-registry';

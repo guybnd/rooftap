@@ -9,7 +9,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield, WifiOff } from 'lucide-react-native';
+import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield, WifiOff } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,

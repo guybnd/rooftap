@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
-import { Archive, ArchiveRestore, ArrowLeft, Pin, PinOff, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Pin, PinOff, Trash2 } from "@/components/ui/icons";
 import { archiveConversation, conversationTitle, deleteConversation, unarchiveConversation, useAssistantThread, useModules } from '@homeup/core';
 import { archiveToast } from '@/lib/archive-toast';
 import { useDataCache } from '@/lib/data-cache';

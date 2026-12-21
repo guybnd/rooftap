@@ -55,7 +55,7 @@ import {
   RotateCcw,
   SkipForward,
   Upload,
-} from 'lucide-react-native';
+} from '@homeup/ui/src/icons';
 import { Text, Button, HeroLede, Pill, ScreenBackground, SectionSearchBar, cn, SkeletonPage } from '@homeup/ui';
 import {
   agents$,

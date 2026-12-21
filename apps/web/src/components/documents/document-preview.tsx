@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
 import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
-import { X, ExternalLink, Loader2, FileText } from 'lucide-react';
+import { X, ExternalLink, Loader2, FileText } from "@/components/ui/icons";
 
 interface DocumentPreviewProps {
   filename: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { Search } from "@/components/ui/icons";
 
 // FLUX-110: reusable section search input. Layout lifted from the dashboard
 // search (icon left, type=text input, clear button right when non-empty) so

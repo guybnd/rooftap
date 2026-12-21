@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X, ChefHat } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X, ChefHat } from "@/components/ui/icons";
 import {
   recipes$,
   recipeIngredients$,

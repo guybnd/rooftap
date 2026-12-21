@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { XIcon, Phone, StickyNote, Home } from "lucide-react";
+import { XIcon, Phone, StickyNote, Home } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
 import { apartments$, apartmentAgents$, useReconnectSync, currencySymbol } from "@homeup/core";
 import type { Agent, Apartment, ApartmentAgent } from '@homeup/core';

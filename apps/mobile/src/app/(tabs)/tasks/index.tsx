@@ -49,7 +49,7 @@ import {
   Sparkles,
   Users,
   X,
-} from 'lucide-react-native';
+} from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

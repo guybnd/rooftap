@@ -14,7 +14,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { UserPlusIcon, Copy, Check } from "lucide-react";
+import { UserPlusIcon, Copy, Check } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 
 type CreatedAccount = { email: string; password: string; displayName: string };

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Eye, ClipboardCheck, SkipForward, RotateCcw, Bookmark } from "lucide-react";
+import { CalendarDays, Eye, ClipboardCheck, SkipForward, RotateCcw, Bookmark } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import type { ApartmentWithScore, Appointment } from '@homeup/core';
 

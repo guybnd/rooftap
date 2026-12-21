@@ -11,7 +11,7 @@
 import * as React from 'react';
 import { AccessibilityInfo, BackHandler, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, runOnJS, runOnUI, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { Flame } from 'lucide-react-native';
+import { Flame } from '../icons';
 import { POP_ALL_CLEAR, POP_DROPS, POP_INK, VAPOR, springAt } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_FACE } from '../theme/sketch';

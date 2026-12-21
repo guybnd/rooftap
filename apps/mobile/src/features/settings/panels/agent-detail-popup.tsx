@@ -10,7 +10,7 @@
 // this needs no extra chrome beyond a manual header + close button (mirrors
 // web's popup header exactly).
 import { Pressable, View } from 'react-native';
-import { Home, Phone, StickyNote, X } from 'lucide-react-native';
+import { Home, Phone, StickyNote, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, BottomSheetScrollView } from '@homeup/ui';
 import { apartments$, apartmentAgents$, useReconnectSync, currencySymbol } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent } from '@homeup/core';

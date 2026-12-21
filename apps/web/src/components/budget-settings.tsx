@@ -7,7 +7,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsPanel } from "@/components/settings-panel";
-import { Banknote } from "lucide-react";
+import { Banknote } from "@/components/ui/icons";
 import { householdCurrency } from "@homeup/core";
 
 export function BudgetSettings() {

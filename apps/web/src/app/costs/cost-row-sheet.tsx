@@ -9,7 +9,7 @@
 // Phone twin: apps/mobile/src/features/costs/cost-row-sheet.tsx.
 
 import { type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Archive, ArrowRight, ArrowUpRight, EyeOff, MessageSquare, Pencil, type LucideIcon } from 'lucide-react';
+import { Archive, ArrowRight, ArrowUpRight, EyeOff, MessageSquare, Pencil, type IconComponent } from "@/components/ui/icons";
 import { arrangeRowActions, type CostCategory, type RowAction, type RowActionIcon, type RowMenu } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { CategoryGlyph } from './category-glyph';
 import { CategoryGrid, SHEET } from './category-picker';
 
-const ICONS: Partial<Record<RowActionIcon, LucideIcon>> = {
+const ICONS: Partial<Record<RowActionIcon, IconComponent>> = {
   open: ArrowUpRight,
   comment: MessageSquare,
   edit: Pencil,

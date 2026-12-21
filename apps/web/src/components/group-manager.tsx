@@ -6,7 +6,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsInset, SettingsLabel, SettingsPanel } from "@/components/settings-panel";
-import { PlusIcon, TrashIcon, PencilIcon, CheckIcon, XIcon, UsersIcon, MailIcon, QrCodeIcon } from "lucide-react";
+import { PlusIcon, TrashIcon, PencilIcon, CheckIcon, XIcon, UsersIcon, MailIcon, QrCodeIcon } from "@/components/ui/icons";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";

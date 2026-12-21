@@ -10,7 +10,7 @@
 // Native twin: apps/mobile/src/features/assistant/helper-brief.tsx.
 import { useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from "@/components/ui/icons";
 import {
   SHOWN_ITEMS_FOLD,
   briefItemIds,

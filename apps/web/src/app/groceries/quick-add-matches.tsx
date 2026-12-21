@@ -4,7 +4,7 @@
 // puts it back on the list instead of adding a duplicate; a needed row's chip
 // only says it is already there. Matches come from core's
 // groceryQuickAddMatches. Mirrors apps/mobile/src/features/groceries/quick-add-matches.tsx.
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus } from "@/components/ui/icons";
 import { popKeywordIcon, type GroceryItem, type GroceryQuickAddMatches, type LibraryOverride } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { KeywordMark } from '@/components/pop/keyword-glyph';

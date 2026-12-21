@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/components/up-bank-settings.tsx.
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Landmark } from 'lucide-react-native';
+import { Landmark } from '@homeup/ui/src/icons';
 import { Button, Input, Text, toast } from '@homeup/ui';
 import { timeAgo, useModules, type BankShareMode, type UpBankStatus } from '@homeup/core';
 import { upBankApi } from '@/features/costs/up-bank-api';

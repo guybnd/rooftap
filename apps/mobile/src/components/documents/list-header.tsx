@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ArrowUpDown, ChevronDown, Plus, X } from 'lucide-react-native';
+import { ArrowUpDown, ChevronDown, Plus, X } from '@homeup/ui/src/icons';
 import { Text, Button, HeroLede, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
 import { FolderPath, NewFolderButton } from '@/components/documents/folder-ui';
 import { docTypeLabel, MY_FILES_VIEW, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';

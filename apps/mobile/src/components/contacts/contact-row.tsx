@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Contact as ContactIcon, Phone, Plus, X } from 'lucide-react-native';
+import { Contact as ContactIcon, Phone, Plus, X } from '@homeup/ui/src/icons';
 import {
   CONTACT_LINK_FEATURE,
   contactPickerChoices,

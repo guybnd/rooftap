@@ -1,7 +1,7 @@
 // Settings > About & updates > Page switches: how long the last tab switches
 // took on this phone, so they can be measured with no computer attached
 // (core switch-times.ts, phone lib/switch-times.ts). This run of the app only.
-import { Timer } from 'lucide-react-native';
+import { Timer } from '@homeup/ui/src/icons';
 import { formatSwitchMs, getSectionByPath, switchSummary, type SwitchTime } from '@homeup/core';
 import { useSwitchTimes } from '@/lib/switch-times';
 import { SettingsInset, SettingsPanel, SettingsReadingRow as Row } from './settings-panel';

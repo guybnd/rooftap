@@ -27,7 +27,7 @@
 // one honest deferred state instead; every branch above becomes portable
 // once HOUP-100's Bearer-token support lands.
 import { View } from 'react-native';
-import { CalendarClock } from 'lucide-react-native';
+import { CalendarClock } from '@homeup/ui/src/icons';
 import { Text } from '@homeup/ui';
 import { SettingsPanel } from './settings-panel';
 

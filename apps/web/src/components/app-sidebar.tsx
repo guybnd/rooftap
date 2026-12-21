@@ -8,14 +8,7 @@ import { CookHeads } from "@/components/cook/cook-heads";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
-import {
-  Settings,
-  Menu,
-  X,
-  LogOut,
-  User,
-  ArrowLeft,
-} from "lucide-react";
+import { Settings, Menu, X, LogOut, User, ArrowLeft } from "@/components/ui/icons";
 import { useState, useEffect, useLayoutEffect } from "react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";

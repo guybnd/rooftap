@@ -13,7 +13,19 @@
 
 import { type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { CloudRain, CloudSnow, Flame, Receipt, ShoppingBag, ShoppingCart, Sun, Sunset, Wallet, Wind, type LucideIcon } from 'lucide-react';
+import {
+  CloudRain,
+  CloudSnow,
+  Flame,
+  Receipt,
+  ShoppingBag,
+  ShoppingCart,
+  Sun,
+  Sunset,
+  Wallet,
+  Wind,
+  type IconComponent,
+} from "@/components/ui/icons";
 import { homeChipBills, homeChipBudget, homeChipGroceries } from '@homeup/core';
 import { PopHomeChip } from '@/components/ui/pulse-tile';
 import type { HeroTipGlyph, HeroModuleMeta, HomeLensKey, HouseholdTask, CostItem, ModuleFeatureId, WeatherData } from '@homeup/core';
@@ -91,7 +103,7 @@ export interface HeroModule extends HeroModuleMeta {
  * tip's glyph and one line of body text, so a tip reads as advice rather
  * than a caption.
  */
-function TipRow({ Icon, children }: { Icon: LucideIcon; children: ReactNode }) {
+function TipRow({ Icon, children }: { Icon: IconComponent; children: ReactNode }) {
   return (
     <p className="flex items-center gap-2.5 text-sm text-foreground">
       <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-muted">
@@ -117,7 +129,7 @@ interface PulseTileProps {
   selected?: boolean;
   ariaLabel: string;
   label: string;
-  Icon?: LucideIcon;
+  Icon?: IconComponent;
   value: ReactNode;
   valueClassName?: string;
   meter?: { value: number; total: number; fillClassName?: string };
@@ -180,7 +192,7 @@ function PulseTile({
   );
 }
 
-export const TIP_ICON: Record<HeroTipGlyph, LucideIcon> = {
+export const TIP_ICON: Record<HeroTipGlyph, IconComponent> = {
   rain: CloudRain,
   snow: CloudSnow,
   hot: Sun,

@@ -6,7 +6,7 @@
 // documents edit modal.
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/ui/icons";
 
 interface TagInputProps {
   tags: string[];

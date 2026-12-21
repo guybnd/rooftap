@@ -12,7 +12,7 @@
 // on both iOS and Android.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Bot, KeyRound } from 'lucide-react-native';
+import { Bot, KeyRound } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,

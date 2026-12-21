@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { ListChecks } from 'lucide-react-native';
+import { ListChecks } from '@homeup/ui/src/icons';
 import { POP_CARD_LEAVE_MS, createNowCardLink, type NowCardLink } from '@homeup/core';
 import { stubModule } from './stub-module';
 

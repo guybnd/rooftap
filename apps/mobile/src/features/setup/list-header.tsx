@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { ChevronDown, Plus, RotateCw, Sparkles, Store as StoreIcon } from 'lucide-react-native';
+import { ChevronDown, Plus, RotateCw, Sparkles, Store as StoreIcon } from '@homeup/ui/src/icons';
 import { Text, Button, Card, HeroLede, LeadingTile, PulseTile, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
 import { SETUP_STATUS_SEGMENTS, setupHeroCaption, type SetupItem, type SetupStore, type SetupSummary, type SetupStatusSegment, currencySymbol } from '@homeup/core';
 import { BudgetSummary } from '@/features/setup/budget-summary';

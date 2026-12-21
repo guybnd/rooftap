@@ -14,7 +14,7 @@ import * as React from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import { MoveHorizontal } from 'lucide-react-native';
+import { MoveHorizontal } from '../icons';
 import { cn } from '../lib/cn';
 import { useSheetDismissBlock } from './bottom-sheet';
 
