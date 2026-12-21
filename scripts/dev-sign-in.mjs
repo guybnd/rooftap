@@ -51,6 +51,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveAdbSerial } from './emulator-check/adb-serial.mjs';
 
 const DEV_PKG = 'com.homeup.mobile.dev';
 // Packages that take the link (apps/mobile/src/lib/dev-sign-in.ts isDevVariant).
@@ -186,7 +187,8 @@ function avdName(serial) {
     return null;
   }
 }
-let serial = opts.serial;
+// The phone by any adb name: USB serial or Wi-Fi (adb-serial.mjs, HOUP-1022).
+let serial = opts.serial ? resolveAdbSerial(opts.serial, ADB) : opts.serial;
 if (!serial) {
   let list;
   try {
