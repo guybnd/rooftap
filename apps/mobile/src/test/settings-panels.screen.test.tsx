@@ -6,10 +6,9 @@ import * as React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 
 const { Text } = await import('@homeup/ui');
-const { DRAW_STEPS } = await import('@homeup/core');
 const { SettingsPanels } = await import('../features/settings/settings-panels');
 const { WhatsNewGroups, WhatsNewRow } = await import('../components/whats-new/whats-new-list');
 
@@ -48,7 +47,7 @@ describe('settings pages draw their top first', () => {
     expect(byHand.test('list.map(P => (\n <P />))')).toBe(true);
   });
 
-  it("an open What's new release draws its first rows, then the rest frame by frame", () => {
+  it("an open What's new release in the history shows 5 rows and Show more, then the rest frame by frame", () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     const entries = Array.from({ length: 118 }, (_, i) => ({
       id: `e${i}`,
@@ -61,10 +60,13 @@ describe('settings pages draw their top first', () => {
     const view = { groups: [{ version: null, date: '2026-12-20', entries }], fixes: [], moreCount: 0, showVersions: true, total: 118 };
     const r = render(<WhatsNewGroups view={view as never} collapsible />);
     const rows = () => (r.container.textContent?.match(/Change \d+/g) ?? []).length;
-    expect(rows()).toBe(DRAW_STEPS.first);
+    expect(rows()).toBe(5);
+    const more = r.getByText('Show 113 more changes');
+    act(() => void fireEvent.click(more));
+    expect(rows()).toBeLessThan(118);
     for (let i = 0; i < 20; i++) act(() => void vi.advanceTimersToNextFrame());
     expect(rows()).toBe(118);
-    // The rows sit straight in ListGroup, which draws a divider between each pair.
+    expect(r.queryByText(/^Show \d+ more/)).toBeNull();
     // 118 rows and 117 dividers in one host; rows wrapped in a fragment child would get none.
     const widest = Math.max(...[...r.container.querySelectorAll('div')].map((d) => d.children.length));
     expect(widest).toBeGreaterThanOrEqual(118 + 117);

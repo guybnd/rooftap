@@ -223,6 +223,23 @@ export function initialOpenGroups(view: WhatsNewView): Set<string> {
   return new Set(first ? [whatsNewGroupKey(first)] : []);
 }
 
+/**
+ * Rows an open release shows in the history before "Show more" (Guy, Dec 21:
+ * "why do we keep open like 200 rows... truncate into like 5 with show more").
+ */
+export const WHATS_NEW_HISTORY_ROWS = 5;
+
+/** An open release's rows in the history: the newest few, or all once "Show more" is pressed; and how many wait behind it. */
+export function historyRows<T>(entries: readonly T[], showAll: boolean): { shown: readonly T[]; hidden: number } {
+  if (showAll || entries.length <= WHATS_NEW_HISTORY_ROWS) return { shown: entries, hidden: 0 };
+  return { shown: entries.slice(0, WHATS_NEW_HISTORY_ROWS), hidden: entries.length - WHATS_NEW_HISTORY_ROWS };
+}
+
+/** The row under a cut release: "Show 1 more change", "Show 113 more changes". */
+export function showMoreChangesLabel(hidden: number): string {
+  return hidden === 1 ? 'Show 1 more change' : `Show ${hidden} more changes`;
+}
+
 /** A group's stable key: its version, or "latest" for changes since the last release. */
 export function whatsNewGroupKey(group: WhatsNewGroup): string {
   return group.version ?? 'latest';

@@ -174,3 +174,16 @@ describe('copy helpers', () => {
     expect(changesLabel(24)).toBe('24 changes');
   });
 });
+
+describe('history rows', () => {
+  it('shows the newest few of a long release and counts the rest', async () => {
+    const { historyRows, showMoreChangesLabel, WHATS_NEW_HISTORY_ROWS } = await import('./whats-new');
+    const rows = Array.from({ length: 118 }, (_, i) => i);
+    expect(historyRows(rows, false)).toEqual({ shown: rows.slice(0, WHATS_NEW_HISTORY_ROWS), hidden: 113 });
+    expect(historyRows(rows, true)).toEqual({ shown: rows, hidden: 0 });
+    expect(historyRows(rows.slice(0, 6), false).hidden).toBe(1);
+    expect(historyRows(rows.slice(0, 5), false)).toEqual({ shown: rows.slice(0, 5), hidden: 0 });
+    expect(showMoreChangesLabel(1)).toBe('Show 1 more change');
+    expect(showMoreChangesLabel(113)).toBe('Show 113 more changes');
+  });
+});

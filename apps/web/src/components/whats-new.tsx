@@ -13,6 +13,8 @@ import {
   changesLabel,
   fixesLabel,
   initialOpenGroups,
+  historyRows,
+  showMoreChangesLabel,
   getModule,
   getSection,
   todayISO,
@@ -103,6 +105,31 @@ function FixesRow({ fixes }: { fixes: WhatsNewEntry[] }) {
   );
 }
 
+/** An open release's rows. In the history (`cut`) it shows the newest few and a "Show N more" row (core historyRows). */
+function OpenGroup({ entries, onOpen, cut }: { entries: readonly WhatsNewEntry[]; onOpen?: (link: string) => void; cut: boolean }) {
+  const [showAll, setShowAll] = React.useState(!cut);
+  const { shown, hidden } = historyRows(entries, showAll);
+  return (
+    <ListGroup className={INSET_GROUP}>
+      {shown.map((e) => (
+        <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
+      ))}
+      {hidden > 0 && (
+        <ListItem asChild>
+          <button type="button" onClick={() => setShowAll(true)} className="w-full cursor-pointer text-left">
+            <ListItemContent>
+              <span className="text-xs text-muted-foreground">{showMoreChangesLabel(hidden)}</span>
+            </ListItemContent>
+            <ListItemTrailing>
+              <ChevronDown className="size-4 text-muted-foreground" />
+            </ListItemTrailing>
+          </button>
+        </ListItem>
+      )}
+    </ListGroup>
+  );
+}
+
 function WhatsNewGroups({
   view,
   onOpen,
@@ -150,13 +177,7 @@ function WhatsNewGroups({
             ) : (
               headers && <div className={MICRO_LABEL}>{label}</div>
             )}
-            {open && (
-              <ListGroup className={INSET_GROUP}>
-                {g.entries.map((e) => (
-                  <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
-                ))}
-              </ListGroup>
-            )}
+            {open && <OpenGroup entries={g.entries} onOpen={onOpen} cut={!!collapsible} />}
           </div>
         );
       })}

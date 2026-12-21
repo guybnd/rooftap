@@ -23,6 +23,8 @@ import {
   changesLabel,
   fixesLabel,
   getModule,
+  historyRows,
+  showMoreChangesLabel,
   getSection,
   initialOpenGroups,
   todayISO,
@@ -98,28 +100,42 @@ function FixesRow({ fixes }: { fixes: WhatsNewEntry[] }) {
 }
 
 /**
- * An open release's rows, top first (shared useDrawInSteps, HOUP-965): the newest
- * release can hold over a hundred changes, and building them all in one frame held
- * Settings > About for about 2 s on a phone.
+ * An open release's rows. In the history (`cut`) it shows the newest few and a
+ * "Show N more" row (core historyRows); the rest draw top first when pressed
+ * (shared useDrawInSteps, HOUP-965), since a release can hold over a hundred changes.
  */
 function OpenGroup({
   entries,
   onOpen,
+  cut,
   className,
   style,
 }: {
   entries: readonly WhatsNewEntry[];
   onOpen?: (link: string) => void;
+  cut: boolean;
   className: string;
   style: object | undefined;
 }) {
-  const shown = useDrawInSteps(entries.length);
+  const [showAll, setShowAll] = React.useState(!cut);
+  const { shown: rows, hidden } = historyRows(entries, showAll);
+  const drawn = useDrawInSteps(rows.length);
   // The rows are ListGroup's direct children, so it draws its dividers between them.
   return (
     <ListGroup bordered={false} className={className} style={style}>
-      {entries.slice(0, shown).map((e) => (
+      {rows.slice(0, drawn).map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}
+      {hidden > 0 ? (
+        <ListItem onPress={() => setShowAll(true)} accessibilityRole="button">
+          <ListItemContent>
+            <Text className="text-caption text-muted-foreground">{showMoreChangesLabel(hidden)}</Text>
+          </ListItemContent>
+          <ListItemTrailing>
+            <ChevronDown size={16} className="text-muted-foreground" />
+          </ListItemTrailing>
+        </ListItem>
+      ) : null}
     </ListGroup>
   );
 }
@@ -176,7 +192,7 @@ export function WhatsNewGroups({ view, onOpen, onMore, alwaysHeaders, collapsibl
               headers && <Text className={MICRO_LABEL}>{label}</Text>
             )}
             {open && (
-              <OpenGroup entries={g.entries} onOpen={onOpen} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame} />
+              <OpenGroup entries={g.entries} onOpen={onOpen} cut={!!collapsible} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame} />
             )}
           </View>
         );
