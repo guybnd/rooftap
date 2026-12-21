@@ -11,6 +11,10 @@
 // can still build an APK. Such an APK cannot update one signed with the
 // official key.
 //
+// The perf build (APP_VARIANT=perf, its own package, never on Play) always
+// keeps the debug key, so it can be built on a CI runner that has no upload
+// key (HOUP-1013; Guy, Dec 21: "Debug key for perf").
+//
 // Lives in a plugin because prebuild regenerates android/ on every build.
 const { withAppBuildGradle } = require('expo/config-plugins');
 
@@ -50,7 +54,13 @@ function applyReleaseSigning(gradle) {
   return out;
 }
 
+/** Whether this variant is signed with the upload key (when one is set up). */
+function usesUploadKey(variant) {
+  return variant !== 'perf';
+}
+
 function withReleaseSigning(config) {
+  if (!usesUploadKey(process.env.APP_VARIANT)) return config;
   return withAppBuildGradle(config, (cfg) => {
     if (cfg.modResults.language !== 'groovy') {
       throw new Error('release-signing: expected a Groovy app/build.gradle');
@@ -62,3 +72,4 @@ function withReleaseSigning(config) {
 
 module.exports = withReleaseSigning;
 module.exports.applyReleaseSigning = applyReleaseSigning;
+module.exports.usesUploadKey = usesUploadKey;
