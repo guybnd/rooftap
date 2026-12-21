@@ -6,18 +6,16 @@ import * as React from 'react';
 import { ScrollView, View } from 'react-native';
 import { SegmentedControl } from '@homeup/ui';
 import type { SettingsTabPanels } from './settings-registry';
+import { SettingsPanels } from './settings-panels';
 
-export function SettingsTabs({ tabs, accessibilityLabel }: { tabs: SettingsTabPanels[]; accessibilityLabel?: string }) {
+/** `now`: panels drawn in the first frame (SettingsPanels). A sheet passes them all, since it sizes itself from its first layout. */
+export function SettingsTabs({ tabs, accessibilityLabel, now }: { tabs: SettingsTabPanels[]; accessibilityLabel?: string; now?: number }) {
   const [picked, setPicked] = React.useState(tabs[0]?.label ?? '');
   const current = tabs.find((t) => t.label === picked) ?? tabs[0];
   if (!current) return null;
   if (tabs.length < 2) {
     return (
-      <>
-        {current.panels.map((Panel, i) => (
-          <Panel key={i} />
-        ))}
-      </>
+      <SettingsPanels panels={current.panels} now={now} />
     );
   }
   return (
@@ -32,9 +30,7 @@ export function SettingsTabs({ tabs, accessibilityLabel }: { tabs: SettingsTabPa
         />
       </ScrollView>
       <View key={current.label} className="gap-6">
-        {current.panels.map((Panel, i) => (
-          <Panel key={i} />
-        ))}
+        <SettingsPanels panels={current.panels} now={now} />
       </View>
     </>
   );

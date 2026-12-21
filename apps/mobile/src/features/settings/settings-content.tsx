@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDataCache } from '@/lib/data-cache';
 import type { SettingsTabPanels } from './settings-registry';
 import { SettingsTabs } from './settings-tabs';
+import { SettingsPanels } from './settings-panels';
 
 export interface SettingsContentProps {
   panels: React.ComponentType[];
@@ -59,7 +60,7 @@ export function SettingsContent({ panels: listed, tabs, emptyLabel, gateOnDataCa
       {tabs ? (
         <SettingsTabs tabs={tabs} accessibilityLabel={emptyLabel ? `${emptyLabel} settings` : undefined} />
       ) : (
-        panels.map((Panel, i) => <Panel key={i} />)
+        <SettingsPanels panels={panels} />
       )}
     </ScrollView>
   );

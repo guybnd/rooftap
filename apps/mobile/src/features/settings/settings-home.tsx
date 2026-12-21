@@ -13,6 +13,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { settingsTabs, visiblePanels } from './settings-registry';
 import { SettingsFold, SettingsTint } from './panels/settings-panel';
 import { SettingsTabBar } from './settings-tab-bar';
+import { SettingsPanels } from './settings-panels';
 
 export function SettingsHome({ initialTab = 'you' }: { initialTab?: SettingsTabId }) {
   const [tabId, setTabId] = React.useState<SettingsTabId>(initialTab);
@@ -20,7 +21,8 @@ export function SettingsHome({ initialTab = 'you' }: { initialTab?: SettingsTabI
   const { loading } = useDataCache();
   const tab = settingsTabs.find((t) => t.id === tabId) ?? settingsTabs[0];
   const panels = visiblePanels(tab.panels, modules.enabled);
-  const body = panels.map((Panel, i) => <Panel key={`${tab.id}-${i}`} />);
+  // A folded tab is a short list of header rows: drawn together, so the card never shows one row first.
+  const body = <SettingsPanels panels={panels} now={tab.fold ? panels.length : 1} />;
 
   return (
     <SectionScreen

@@ -54,13 +54,13 @@ export function readHeaps(): HeapsReading {
   return { app: appHeap(), ui: uiHeap(), at: Date.now() };
 }
 
-/** Everything the panel shows. Stored sizes come from one SQLite query, no values are loaded. */
-export function readMemory(): MemoryReading {
+/** Everything the panel shows. Stored sizes come from one SQLite query off the JS thread; no values are loaded. */
+export async function readMemory(): Promise<MemoryReading> {
   // Heaps first, so nothing this reading makes is counted in them.
   const heaps = readHeaps();
   let stored: MemoryReading['stored'];
   try {
-    stored = tableSizes(localStoredSizes());
+    stored = tableSizes(await localStoredSizes());
   } catch {
     stored = { totalBytes: 0, tables: [], restBytes: 0 };
   }

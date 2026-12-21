@@ -34,7 +34,7 @@ export function useModuleSettingsSheet(moduleId: string): ModuleSettingsDoor {
       <BottomSheet open={open} onOpenChange={setOpen} className="max-h-[88%]" accessibilityLabel={label}>
         <BottomSheetScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-8">
           <Text className="px-1 pt-1 font-heading text-title font-semibold text-foreground">{label}</Text>
-          <SettingsTabs tabs={tabs} accessibilityLabel={label} />
+          <SettingsTabs tabs={tabs} accessibilityLabel={label} now={Infinity} />
         </BottomSheetScrollView>
       </BottomSheet>
     ) : null,

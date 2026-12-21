@@ -17,11 +17,21 @@ function heapMeta(reading: MemoryReading | null, h: HeapReading | null): string 
 export function MemorySettings() {
   const [reading, setReading] = React.useState<MemoryReading | null>(null);
   const background = useLastBackgroundHeaps();
-  const read = React.useCallback(() => setReading(readMemory()), []);
-  // After the panel has drawn, not in its first frame.
+  const live = React.useRef(true);
+  const latest = React.useRef(0);
+  const read = React.useCallback(() => {
+    // Only the newest reading lands, however fast the taps.
+    const id = ++latest.current;
+    readMemory().then((r) => live.current && id === latest.current && setReading(r), () => {});
+  }, []);
+  // After the panel has drawn (a frame later), not in its first frame; the size query runs off the JS thread.
   React.useEffect(() => {
-    const t = setTimeout(read, 0);
-    return () => clearTimeout(t);
+    live.current = true;
+    const frame = requestAnimationFrame(read);
+    return () => {
+      live.current = false;
+      cancelAnimationFrame(frame);
+    };
   }, [read]);
 
   return (

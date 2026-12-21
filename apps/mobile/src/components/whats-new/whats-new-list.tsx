@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronRight, Sparkles } from '@homeup/ui/src/icons';
-import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
+import { LeadingTile, ListGroup, useDrawInSteps, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
 import { VAPOR } from '@homeup/core';
 
 /**
@@ -44,7 +44,8 @@ function actionLabel(entry: WhatsNewEntry): string {
   return entry.kind === 'feature' ? 'Try it' : 'Show me';
 }
 
-export function WhatsNewRow({ entry, onOpen }: { entry: WhatsNewEntry; onOpen?: (link: string) => void }) {
+// Memo: a release draws its rows in steps, and each step must build only its new rows, not every row above them again.
+export const WhatsNewRow = React.memo(function WhatsNewRow({ entry, onOpen }: { entry: WhatsNewEntry; onOpen?: (link: string) => void }) {
   const { sectionId, Icon } = tileFor(entry);
   const link = onOpen && entry.link;
   return (
@@ -67,7 +68,7 @@ export function WhatsNewRow({ entry, onOpen }: { entry: WhatsNewEntry; onOpen?: 
       )}
     </ListItem>
   );
-}
+});
 
 function FixesRow({ fixes }: { fixes: WhatsNewEntry[] }) {
   const [open, setOpen] = React.useState(false);
@@ -93,6 +94,33 @@ function FixesRow({ fixes }: { fixes: WhatsNewEntry[] }) {
         </View>
       )}
     </View>
+  );
+}
+
+/**
+ * An open release's rows, top first (shared useDrawInSteps, HOUP-965): the newest
+ * release can hold over a hundred changes, and building them all in one frame held
+ * Settings > About for about 2 s on a phone.
+ */
+function OpenGroup({
+  entries,
+  onOpen,
+  className,
+  style,
+}: {
+  entries: readonly WhatsNewEntry[];
+  onOpen?: (link: string) => void;
+  className: string;
+  style: object | undefined;
+}) {
+  const shown = useDrawInSteps(entries.length);
+  // The rows are ListGroup's direct children, so it draws its dividers between them.
+  return (
+    <ListGroup bordered={false} className={className} style={style}>
+      {entries.slice(0, shown).map((e) => (
+        <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
+      ))}
+    </ListGroup>
   );
 }
 
@@ -148,11 +176,7 @@ export function WhatsNewGroups({ view, onOpen, onMore, alwaysHeaders, collapsibl
               headers && <Text className={MICRO_LABEL}>{label}</Text>
             )}
             {open && (
-              <ListGroup bordered={false} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame}>
-                {g.entries.map((e) => (
-                  <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
-                ))}
-              </ListGroup>
+              <OpenGroup entries={g.entries} onOpen={onOpen} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame} />
             )}
           </View>
         );

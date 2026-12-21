@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 
 vi.mock('../lib/legend/environment', () => ({
-  localStoredSizes: () => [
+  localStoredSizes: async () => [
     { key: 'household_tasks__g1', bytes: 2 * 1024 * 1024 },
     { key: 'household_tasks__g1__m', bytes: 1024 },
     { key: 'grocery_items__g1', bytes: 300 * 1024 },
@@ -31,7 +31,7 @@ afterEach(cleanup);
 describe('memory reading', () => {
   it('shows the app heap and the stored tables, biggest first', async () => {
     const view = render(<MemorySettings />);
-    await act(async () => void (await new Promise((r) => setTimeout(r, 10))));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
     expect(view.queryByText('48 MB')).not.toBeNull();
     expect(view.queryByText(/^30 MB in use, 2 MB outside the heap, 7 clean-ups/)).not.toBeNull();
     const names = view.getAllByText(/^(household_tasks|grocery_items)$/).map((n) => n.textContent);

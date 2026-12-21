@@ -120,8 +120,10 @@ export { nativeStoreEnvironment };
  * counted by SQLite (the kv-store table is `storage`), so no value is loaded
  * into the JS heap that the panel is about to read.
  */
-export function localStoredSizes(): { key: string; bytes: number }[] {
+export async function localStoredSizes(): Promise<{ key: string; bytes: number }[]> {
   sizesDb ??= openDatabaseSync('HomeUp.db');
-  return sizesDb.getAllSync<{ key: string; bytes: number | null }>('SELECT key, length(CAST(value AS BLOB)) AS bytes FROM storage;').map((r) => ({ key: r.key, bytes: r.bytes ?? 0 }));
+  // Async: the query reads every stored value, so it runs off the JS thread and never holds up a frame.
+  const rows = await sizesDb.getAllAsync<{ key: string; bytes: number | null }>('SELECT key, length(CAST(value AS BLOB)) AS bytes FROM storage;');
+  return rows.map((r) => ({ key: r.key, bytes: r.bytes ?? 0 }));
 }
 let sizesDb: ReturnType<typeof openDatabaseSync> | undefined;

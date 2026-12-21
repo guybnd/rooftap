@@ -46,7 +46,7 @@ vi.mock('expo-sqlite/kv-store', () => ({
 const sizeQueries: string[] = [];
 vi.mock('expo-sqlite', () => ({
   openDatabaseSync: vi.fn(() => ({
-    getAllSync: (sql: string) => {
+    getAllAsync: async (sql: string) => {
       sizeQueries.push(sql);
       return [...sqliteData].map(([key, value]) => ({ key, bytes: Buffer.byteLength(value, 'utf8') }));
     },
@@ -262,7 +262,7 @@ describe('nativeStoreEnvironment', () => {
     const { localStoredSizes } = await import('./environment');
     sqliteData.clear();
     sqliteData.set('household_tasks__g1', '{"a":"é"}');
-    expect(localStoredSizes()).toEqual([{ key: 'household_tasks__g1', bytes: 10 }]);
+    expect(await localStoredSizes()).toEqual([{ key: 'household_tasks__g1', bytes: 10 }]);
     expect(sizeQueries.at(-1)).toMatch(/length\(CAST\(value AS BLOB\)\)/);
   });
 });

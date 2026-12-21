@@ -38,8 +38,11 @@ function InfoRow({ label, value, status }: { label: string; value: string; statu
 
 type CheckState = 'idle' | 'checking' | 'no-update' | 'error';
 
-/** Every What's new entry this person has the feature for (whats-new/README.md), by release. */
-function WhatsNewHistory() {
+/**
+ * Every What's new entry this person has the feature for (whats-new/README.md), by release.
+ * Its own About panel, so the settings page draws it after the first frame (SettingsPanels).
+ */
+export function WhatsNewHistory() {
   const router = useRouter();
   const { userSettings } = useDataCache();
   const view = useWhatsNewHistory({ platform: 'mobile', hidden: userSettings?.hidden_sections });
@@ -216,8 +219,6 @@ export function AppUpdates() {
           </View>
         )}
       </SettingsPanel>
-
-      <WhatsNewHistory />
     </>
   );
 }

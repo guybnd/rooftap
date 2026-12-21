@@ -6,6 +6,7 @@ import { DRAW_STEPS, nextDrawCount } from '@homeup/core';
  * When more than a step of rows is new (the first draw of a long list, or the
  * household's rows landing after a short first draw), it draws the first step,
  * then one more step each frame. A few new rows (one you just added) show at once.
+ * Memo the rows: each step redraws the list, and rows that are not memo are all built again every frame.
  */
 export function useDrawInSteps(total: number): number {
   // The rows on screen after the last commit: set in the effect, so a render React drops changes nothing.

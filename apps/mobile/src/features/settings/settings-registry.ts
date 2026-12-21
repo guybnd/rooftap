@@ -37,7 +37,7 @@ import { BankImportSettings } from './panels/bank-import-settings';
 import { GroceriesSettings } from './panels/groceries-settings';
 import { ChecklistsSettings } from './panels/checklists-settings';
 import { CalendarSetup } from './panels/calendar-setup';
-import { AppUpdates } from './panels/app-updates';
+import { AppUpdates, WhatsNewHistory } from './panels/app-updates';
 import { SwitchTimesSettings } from './panels/switch-times-settings';
 import { MemorySettings } from './panels/memory-settings';
 import { CpuProfileSettings } from './panels/cpu-profile-settings';
@@ -77,7 +77,7 @@ const TAB_PANELS: Record<SettingsTabId, Pick<SettingsTab, 'fold' | 'panels'>> = 
     fold: true,
     panels: [...CONNECTORS.map((c) => CONNECTOR_PANELS[c.panel]), HouseholdAiKeys, AiProvidersSettings, ApiKeysSettings, PatSettings, McpSettings, FeedbackInbox, ServerSettings],
   },
-  about: { fold: false, panels: [AppUpdates, SwitchTimesSettings, MemorySettings, CpuProfileSettings, CrashReportsSettings, SignOutRow, DeleteAccountRow] },
+  about: { fold: false, panels: [AppUpdates, WhatsNewHistory, SwitchTimesSettings, MemorySettings, CpuProfileSettings, CrashReportsSettings, SignOutRow, DeleteAccountRow] },
 };
 
 export const settingsTabs: SettingsTab[] = SETTINGS_TABS.map((meta) => ({ ...meta, ...TAB_PANELS[meta.id] }));
