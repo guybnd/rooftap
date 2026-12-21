@@ -23,6 +23,7 @@ import {
   useBinsScreen,
   weekdayOfISO,
   type BinCollection,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -53,7 +54,7 @@ export default function BinsPage() {
   const screen = useBinsScreen(bins, currentUserId, (id) => memberLabel(id, memberProfiles));
   const { today, upcoming, stripDays, comingChanges, streamName, who, lede } = screen;
 
-  if (cacheLoading || (!bins.loaded && streams.length === 0)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(bins.loaded, streams)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
 

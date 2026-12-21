@@ -26,7 +26,7 @@ import {
   toast,
   useRowMenuSheet,
 } from '@homeup/ui';
-import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact } from '@homeup/core';
+import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { ContactSheet } from '@/components/contacts/contact-sheet';
@@ -53,7 +53,7 @@ export default function ContactsScreen() {
     if (openParam) router.setParams({ open: undefined });
   };
 
-  if (loading || (!api.loaded && api.items.length === 0)) {
+  if (loading || !pageReady(api.loaded, api.items)) {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />

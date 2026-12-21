@@ -25,7 +25,7 @@ import {
   toast,
   useRowMenuSheet,
 } from '@homeup/ui';
-import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place } from '@homeup/core';
+import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { PlaceSheet } from '@/components/places/place-sheet';
@@ -52,7 +52,7 @@ export default function PlacesScreen() {
     if (openParam) router.setParams({ open: undefined });
   };
 
-  if (loading || (!api.loaded && api.items.length === 0)) {
+  if (loading || !pageReady(api.loaded, api.items)) {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />

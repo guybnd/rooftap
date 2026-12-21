@@ -9,7 +9,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Contact as ContactIcon, Lock } from 'lucide-react';
-import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact } from '@homeup/core';
+import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
@@ -57,7 +57,7 @@ function ContactsScreen() {
     }
   };
 
-  if (loading || (!api.loaded && api.items.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (loading || !pageReady(api.loaded, api.items)) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const lede = contactsLede(api.items);

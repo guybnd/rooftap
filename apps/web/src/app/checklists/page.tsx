@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { ListChecks } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
-import { dialog, checklists$, checklistItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules } from '@homeup/core';
+import { dialog, checklists$, checklistItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem } from '@homeup/core';
 import {
   cloneRun,
@@ -102,7 +102,7 @@ export default function ChecklistsPage() {
     router.push(`/checklists/${checklist.id}`);
   };
 
-  if (cacheLoading || (!storeLoaded && lists.length === 0)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(storeLoaded, lists)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   return (

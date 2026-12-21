@@ -51,6 +51,7 @@ import {
   useSetupNotice,
   useSetupRowPortals,
   useSetupStores,
+  pageReady,
 } from '@homeup/core';
 import { useLocalSearchParams } from 'expo-router';
 import { useDataCache } from '@/lib/data-cache';
@@ -390,7 +391,7 @@ export default function SetupSectionScreen() {
     ]
   );
 
-  if (cacheLoading || (!storeLoaded && allSetupItems.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, allSetupItems)) {
     return (
       <SkeletonPage />
     );

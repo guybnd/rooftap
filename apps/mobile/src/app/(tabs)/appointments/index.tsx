@@ -56,6 +56,7 @@ import {
   type Agent,
   type Apartment,
   type Appointment,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -238,7 +239,7 @@ export default function AppointmentsSectionScreen() {
     );
   }, [flatData, cards, showPast, apartmentById, agentFor, softDeleteRow]);
 
-  if (cacheLoading || (!storeLoaded && appointments.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, appointments)) {
     return (
       <SkeletonPage />
     );

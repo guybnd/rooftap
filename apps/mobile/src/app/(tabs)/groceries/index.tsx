@@ -30,7 +30,7 @@
 // ScrollView) instead of a per-aisle ternary inside one ScrollView. The lede,
 // controls, session panel, suggest-re-add, and add-custom-aisle control are
 // shared between both branches via `GroceriesListHeader`/`GroceriesAddAisleFooter`.
-import { reportError } from '@homeup/core';
+import { reportError, pageReady } from '@homeup/core';
 import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -1278,7 +1278,7 @@ export default function GroceriesSectionScreen() {
     ]
   );
 
-  if (cacheLoading || (!storeLoaded && items.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, items)) {
     return (
       <SkeletonPage />
     );

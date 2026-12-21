@@ -29,6 +29,7 @@ import {
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -104,7 +105,7 @@ function InsuranceScreen() {
     else setEditing({ policy: linkedPolicy });
   }, [linkedPolicy, ordered, openedLink]);
 
-  if (loading || (!api.loaded && api.rows.length === 0)) return <SkeletonPage />;
+  if (loading || !pageReady(api.loaded, api.rows)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const { costLede: lede, card } = api;

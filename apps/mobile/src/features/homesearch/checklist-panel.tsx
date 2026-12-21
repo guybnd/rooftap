@@ -41,6 +41,7 @@ import {
   useStoreHelpers,
   useStoreLoaded,
   type ChecklistItem,
+  pageReady,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { useRows } from '@homeup/core';
@@ -162,7 +163,7 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
     setSheetOpen(false);
   };
 
-  if (!storeLoaded && items.length === 0) {
+  if (!pageReady(storeLoaded, items)) {
     return (
       <View className="flex-1 items-center justify-center py-10">
         <ActivityIndicator />

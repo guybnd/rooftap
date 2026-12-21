@@ -43,6 +43,7 @@ import {
   buildLinkedTask,
   type Checklist,
   type ChecklistTaskItem,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -152,7 +153,7 @@ export default function ChecklistsSectionScreen() {
     );
   }, [flatData, cards, itemsByList, router, startAgain]);
 
-  if (cacheLoading || (!storeLoaded && lists.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, lists)) {
     return (
       <SkeletonPage />
     );

@@ -25,7 +25,7 @@ import {
   toast,
   useRowMenuSheet,
 } from '@homeup/ui';
-import { carMeta, carRowMenu, carsLede, useCars, type Car } from '@homeup/core';
+import { carMeta, carRowMenu, carsLede, useCars, type Car, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { CarSheet } from '@/components/cars/car-sheet';
@@ -52,7 +52,7 @@ export default function CarsScreen() {
     if (openParam) router.setParams({ open: undefined });
   };
 
-  if (loading || (!api.loaded && api.items.length === 0)) {
+  if (loading || !pageReady(api.loaded, api.items)) {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />

@@ -22,7 +22,7 @@ import { InlineEdit } from "@/components/inline-edit";
 import { ApartmentDetailMapLazy as ApartmentDetailMap } from "@/components/apartment-detail-map-lazy";
 import { toast } from "@/lib/toast";
 import ApartmentLoading from "./loading";
-import { useRows } from '@homeup/core';
+import { useRows, pageReady } from '@homeup/core';
 import { displayLocale } from "@homeup/core";
 
 // Hearth v2 pass: the detail view is a Display-step address on the ground,
@@ -92,7 +92,7 @@ export default function ApartmentPage() {
   const [viewMode, setViewMode] = useState<"full" | "checklist">("full");
   const [settingAsHome, setSettingAsHome] = useState(false);
 
-  if (cacheLoading || (!storeLoaded && !apartment)) return <ApartmentLoading />;
+  if (cacheLoading || !pageReady(storeLoaded, apartment)) return <ApartmentLoading />;
 
   if (!apartment) {
     return (

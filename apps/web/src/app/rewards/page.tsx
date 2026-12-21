@@ -35,6 +35,7 @@ import {
   type RewardPerk,
   type RewardScheme,
   type StoreMatch,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -94,7 +95,7 @@ export default function RewardsPage() {
   const faceMenuRef = useRef<RowMenu | null>(null);
   const faceMenu = useRowContextMenu(() => faceMenuRef.current);
 
-  if (cacheLoading || (!rewards.loaded && cards.length === 0)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(rewards.loaded, cards)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const holder = cardHolderLabel;

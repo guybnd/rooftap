@@ -38,6 +38,7 @@ import {
   type Occasion,
   type OccasionsApi,
   type WishlistItem,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -98,7 +99,7 @@ export default function OccasionsPage() {
     document.getElementById('occasions-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (cacheLoading || (!api.loaded && api.occasions.length === 0)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(api.loaded, api.occasions)) return <SkeletonPage />;
   if (!group || !currentUserId) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const editingOccasionRow = editingOccasion?.id ? api.occasionById.get(editingOccasion.id) : undefined;

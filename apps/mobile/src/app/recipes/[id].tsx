@@ -66,6 +66,7 @@ import {
   type RecipeIngredient,
   type RecipeShoppingLine,
   dialog,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -241,7 +242,7 @@ export default function RecipeDetailScreen() {
     ]);
   };
 
-  if (cacheLoading || (!storeLoaded && !recipe)) {
+  if (cacheLoading || !pageReady(storeLoaded, recipe)) {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />

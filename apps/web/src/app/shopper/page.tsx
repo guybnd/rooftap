@@ -34,6 +34,7 @@ import {
   type ShopperWantStatus,
   type ShopperPriceSnapshot,
   type ScoutPrefill,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { lookupWhenSynced, shopperSources } from '@/lib/shopper-api';
@@ -143,7 +144,7 @@ export default function ShopperPage() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && wants.length === 0)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(storeLoaded, wants)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const caption = [

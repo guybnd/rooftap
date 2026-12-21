@@ -82,7 +82,7 @@ import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PopMenu, MenuItem, MenuLabel } from '../setup/pop-menu';
 import { memberLabel } from '../setup/member-label';
-import { getRegionProvider, groceryItems$, loyaltyCards$, sortLoyaltyCards, type LoyaltyCard, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker } from '@homeup/core';
+import { getRegionProvider, groceryItems$, loyaltyCards$, sortLoyaltyCards, type LoyaltyCard, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker, pageReady } from '@homeup/core';
 import { fetchCustomAisles, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle, fetchItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, type LibraryOverride } from '@homeup/core';
 import { TrackShopPrompt, ShopTrackingPill, FinishShopSheet, TrackShopLink } from './grocery-session-panel';
 import { uploadReceipt } from '@/lib/grocery-sessions';
@@ -964,7 +964,8 @@ export default function GroceriesPage() {
   // clears and a bought count grows) sends the roof colours down the screen.
   const clearedSweep = useClearedSweep(items);
 
-  if ((cacheLoading || loading || !storeLoaded) && items.length === 0)
+  // Rows on screen win over every pending load: only an empty list waits.
+  if (!pageReady(!cacheLoading && !loading && storeLoaded, items))
     return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 

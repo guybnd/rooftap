@@ -78,6 +78,7 @@ import {
   type Appointment,
   type ChecklistItem,
   type ChecklistResponse,
+  pageReady,
 } from '@homeup/core';
 import { useDebounce } from '@homeup/core/src/hooks/use-debounce';
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
@@ -142,7 +143,7 @@ export default function HomeSearchScreen() {
     appointmentsStore$,
     commentsStore$
   );
-  const loading = cacheLoading || (!storeLoaded && rawApartments.length === 0);
+  const loading = cacheLoading || !pageReady(storeLoaded, rawApartments);
 
   // Mirrors data-cache.tsx's former loadFromOfflineStore/fetchAll `counts`/
   // `latest[...]` reducers: total count + most-recent-first top 3, per apartment.

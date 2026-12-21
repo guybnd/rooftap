@@ -42,6 +42,7 @@ import {
   useBinsScreen,
   weekdayOfISO,
   type BinCollection,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -72,7 +73,7 @@ export default function BinsScreen() {
   const screen = useBinsScreen(bins, currentUserId, (id) => memberName(id, memberProfiles));
   const { today, upcoming, stripDays, comingChanges, streamName, who, lede } = screen;
 
-  if (cacheLoading || (!bins.loaded && streams.length === 0)) {
+  if (cacheLoading || !pageReady(bins.loaded, streams)) {
     return (
       <SkeletonPage />
     );

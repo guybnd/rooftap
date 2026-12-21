@@ -51,6 +51,7 @@ import {
   type ShopperWantStatus,
   type ShopperPriceSnapshot,
   type ScoutPrefill,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -177,7 +178,7 @@ export default function ShopperScreen() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && wants.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, wants)) {
     return (
       <SkeletonPage />
     );

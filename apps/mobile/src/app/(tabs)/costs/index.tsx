@@ -46,6 +46,7 @@ import {
   type NewCostLine,
   useInsightMarks,
   useCostItems,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -219,7 +220,7 @@ function CostsScreenBody() {
     addLine(setupCostLine(setupTotalCents));
   };
 
-  if (cacheLoading || (!storeLoaded && items.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, items)) {
     return (
       <SkeletonPage />
     );

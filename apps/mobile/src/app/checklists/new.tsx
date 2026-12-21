@@ -44,6 +44,7 @@ import {
   type ChecklistTemplate,
   type ChecklistTemplateItem,
   type ChecklistType,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -145,7 +146,7 @@ export default function NewChecklistScreen() {
 
   const templateItemCount = (id: string) => liveItems(templateItems).filter((i) => i.template_id === id).length;
 
-  if (cacheLoading || (!storeLoaded && templates.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, templates)) {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />

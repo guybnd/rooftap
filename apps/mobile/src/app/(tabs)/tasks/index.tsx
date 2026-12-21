@@ -29,7 +29,7 @@
 // measure()'s page-relative delta into a content-relative scroll target, a
 // non-issue once the target is addressed by flattened-data index instead of a
 // live-measured ref.
-import { reportError } from '@homeup/core';
+import { reportError, pageReady } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
@@ -960,7 +960,7 @@ export default function TasksSectionScreen() {
     pinNewTask,
   });
 
-  if (cacheLoading || (!storeLoaded && tasks.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, tasks)) {
     return (
       <SkeletonPage />
     );

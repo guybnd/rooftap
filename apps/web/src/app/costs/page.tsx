@@ -19,6 +19,7 @@ import {
   rentCostLine,
   setupCostLine,
   type NewCostLine,
+  pageReady,
 } from '@homeup/core';
 import { COSTS_PANELS, useScreenPanels, type ScreenPanelsPrefs, deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, saveUserSettings, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -184,7 +185,7 @@ export default function CostsPage() {
     addLine(setupCostLine(setupTotalCents));
   };
 
-  if (cacheLoading || (!storeLoaded && items.length === 0)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(storeLoaded, items)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const nameOf = (uid: string) => memberLabel(uid, memberProfiles);

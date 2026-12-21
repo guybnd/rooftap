@@ -35,7 +35,7 @@ import { PulseTile } from "@/components/ui/pulse-tile";
 import { HeroLede } from "@/components/ui/hero-lede";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useRows } from '@homeup/core';
+import { useRows, pageReady } from '@homeup/core';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
 function DayGroup({
@@ -358,7 +358,7 @@ export default function AppointmentsPage() {
     });
   };
 
-  if (loading || (!storeLoaded && appointments.length === 0)) {
+  if (loading || !pageReady(storeLoaded, appointments)) {
     return <SkeletonPage />;
   }
 

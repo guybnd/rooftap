@@ -68,6 +68,7 @@ import {
   type GroupEvent,
   type GoogleCalendarEventWithAttribution,
   type HouseholdTask,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
@@ -458,7 +459,7 @@ export default function CalendarSectionScreen() {
     [span, dayAppointments, dayGroupEvents, dayCalendarEvents, appointments, groupEvents, calendarConnected, calendarEvents, spanDays]
   );
 
-  if (cacheLoading || (!storeLoaded && appointments.length === 0 && groupEvents.length === 0 && tasks.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, appointments, groupEvents, tasks)) {
     return (
       <SkeletonPage />
     );

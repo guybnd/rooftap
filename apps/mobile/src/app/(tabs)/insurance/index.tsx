@@ -45,6 +45,7 @@ import {
   useScreenPanels,
   type InsuranceKind,
   type InsurancePolicy,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -122,7 +123,7 @@ export default function InsuranceScreen() {
     openCard(linkedPolicy);
   }, [linkedPolicy, openCard]);
 
-  if (loading || (!api.loaded && api.rows.length === 0)) {
+  if (loading || !pageReady(api.loaded, api.rows)) {
     return (
       <SkeletonPage />
     );

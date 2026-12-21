@@ -62,6 +62,7 @@ import {
   type RecipeIngredient,
   splitRecipeList,
   dialog,
+  pageReady,
 } from '@homeup/core';
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
 import { useDataCache } from '@/lib/data-cache';
@@ -378,7 +379,7 @@ export default function RecipesSectionScreen() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && recipes.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, recipes)) {
     return (
       <>
         <SkeletonPage />

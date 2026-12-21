@@ -9,7 +9,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, House } from 'lucide-react';
-import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place } from '@homeup/core';
+import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
@@ -57,7 +57,7 @@ function PlacesScreen() {
     }
   };
 
-  if (loading || (!api.loaded && api.items.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (loading || !pageReady(api.loaded, api.items)) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const lede = placesLede(api.items);

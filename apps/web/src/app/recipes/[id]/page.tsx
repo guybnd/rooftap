@@ -16,7 +16,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { ArrowLeft, Pencil, Trash2, Plus, Check, RotateCcw, ShoppingCart, Users, Timer, Flame, ChefHat, Play } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
-import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules } from '@homeup/core';
+import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import type { GroceryItem, Recipe, RecipeIngredient, RecipeShoppingLine } from '@homeup/core';
 import {
@@ -251,7 +251,7 @@ export default function RecipeDetailPage() {
     router.push('/recipes');
   };
 
-  if (cacheLoading || (!storeLoaded && !recipe)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || !pageReady(storeLoaded, recipe)) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
   if (!recipe)
     return (

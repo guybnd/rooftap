@@ -84,6 +84,7 @@ import {
   type ChecklistRenewalMode,
   currencySymbol,
   dialog,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
@@ -380,7 +381,7 @@ export default function ChecklistDetailScreen() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && !checklist)) {
+  if (cacheLoading || !pageReady(storeLoaded, checklist)) {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />

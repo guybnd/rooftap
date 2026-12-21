@@ -24,6 +24,7 @@ import {
   useSetupNotice,
   useSetupRowPortals,
   useSetupStores,
+  pageReady,
 } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { ListGroup } from '@/components/ui/list-item';
@@ -215,7 +216,7 @@ export default function SetupPage() {
 
   const storeTrip = setupStoreTrip(filteredItems, storeFilter, stores);
 
-  if (cacheLoading || (!storeLoaded && allSetupItems.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, allSetupItems)) {
     return <SkeletonPage />;
   }
 

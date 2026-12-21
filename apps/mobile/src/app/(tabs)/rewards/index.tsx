@@ -49,6 +49,7 @@ import {
   type RewardPerk,
   type RewardScheme,
   type StoreMatch,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -111,7 +112,7 @@ export default function RewardsScreen() {
   );
   const bestRows = React.useMemo(() => bestCardByShop({ cards, schemes, partners, perks, today }), [cards, schemes, partners, perks, today]);
 
-  if (cacheLoading || (!rewards.loaded && cards.length === 0)) {
+  if (cacheLoading || !pageReady(rewards.loaded, cards)) {
     return (
       <SkeletonPage />
     );

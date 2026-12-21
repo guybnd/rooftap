@@ -77,6 +77,7 @@ import {
   type ApartmentAgent,
   type ChecklistItem,
   currencySymbol,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -190,7 +191,7 @@ export default function ApartmentDetailScreen() {
   const [settingAsHome, setSettingAsHome] = React.useState(false);
   const [editingMoveIn, setEditingMoveIn] = React.useState(false);
 
-  if (cacheLoading || (!storeLoaded && !apartment)) {
+  if (cacheLoading || !pageReady(storeLoaded, apartment)) {
     return (
       <ScreenBackground className="items-center justify-center">
         <ActivityIndicator />

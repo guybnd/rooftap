@@ -30,6 +30,7 @@ import {
   type DocumentLink,
   type UnifiedDocument,
   dialog,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -214,7 +215,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
         </View>
       )}
 
-      {!storeLoaded && docs.length === 0 && (
+      {!pageReady(storeLoaded, docs) && (
         <View className="items-center py-1">
           <ActivityIndicator size="small" />
         </View>

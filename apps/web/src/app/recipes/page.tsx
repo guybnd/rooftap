@@ -18,7 +18,7 @@ import { useRouter } from 'next/navigation';
 import { Plus, ChefHat, Camera, ImagePlus, Loader2 } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { dialog, recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, useRecipeMatch } from '@homeup/core';
+import { dialog, recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, useRecipeMatch, pageReady } from '@homeup/core';
 import type { GroceryItem, Recipe, RecipeIngredient } from '@homeup/core';
 import {
   RECIPE_METHODS,
@@ -316,7 +316,7 @@ export default function RecipesPage() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && recipes.length === 0)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(storeLoaded, recipes)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const hasFilters = selectedCuisines.size > 0 || selectedMethods.size > 0 || canMakeOnly;

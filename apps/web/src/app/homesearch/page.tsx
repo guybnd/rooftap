@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Archive, MapPin, Plus } from "lucide-react";
 import { useDataCache } from "@/lib/data-cache";
-import { calculateScore, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded } from '@homeup/core';
+import { calculateScore, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent, ApartmentComment, Appointment, ApartmentWithScore, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { ApartmentGrid, SortDropdown, type SortOption } from "@/components/apartment-grid";
 import { DashboardStats, type QuickFilter } from "@/components/dashboard-stats";
@@ -71,7 +71,7 @@ export default function HomeSearchPage() {
   }, [commentRows]);
 
   const storeLoaded = useStoreLoaded(apts$, agentsStore$, apartmentAgentsStore$, checklistItemsStore$, checklistResponsesStore$, appointmentsStore$, commentsStore$);
-  const loading = cacheLoading || (!storeLoaded && rawApartments.length === 0);
+  const loading = cacheLoading || !pageReady(storeLoaded, rawApartments);
 
   // Derive score/preliminary fields the same way data-cache.tsx used to —
   // preliminaryScores still comes from useDataCache (preliminary-score

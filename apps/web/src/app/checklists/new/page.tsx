@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { ArrowLeft, CalendarDays, ChevronRight, Plus } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
-import { checklists$, checklistItems$, checklistTemplates$, checklistTemplateItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, compareStrings, useModules } from '@homeup/core';
+import { checklists$, checklistItems$, checklistTemplates$, checklistTemplateItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, compareStrings, useModules, pageReady } from '@homeup/core';
 import type {
   Checklist,
   ChecklistTemplate,
@@ -143,7 +143,7 @@ function NewChecklist() {
   const templateItemCount = (id: string) =>
     liveItems(templateItems).filter((i) => i.template_id === id).length;
 
-  if (cacheLoading || (!storeLoaded && templates.length === 0)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || !pageReady(storeLoaded, templates)) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError } from '@homeup/core';
+import { reportError, pageReady } from '@homeup/core';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { HelperMenuItem, useHelperEntry } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -351,7 +351,7 @@ export default function TasksPage() {
     waitingLabelOf: waitingStickerOf,
   };
 
-  if (cacheLoading || (!storeLoaded && tasks.length === 0)) {
+  if (cacheLoading || !pageReady(storeLoaded, tasks)) {
     return <SkeletonPage />;
   }
 

@@ -52,6 +52,7 @@ import {
   type Occasion,
   type OccasionsApi,
   type WishlistItem,
+  pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -139,7 +140,7 @@ export default function OccasionsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked, linkedLoaded]);
 
-  if (cacheLoading || (!api.loaded && api.occasions.length === 0)) {
+  if (cacheLoading || !pageReady(api.loaded, api.occasions)) {
     return (
       <SkeletonPage />
     );

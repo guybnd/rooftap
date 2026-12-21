@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useDataCache } from '@/lib/data-cache';
-import { checklists$, checklistItems$, todayISO, householdTasks$, costItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useChecklistItemActions, useChecklistViewPrefs, createUndoBatchTracker, useModules, currencySymbol } from '@homeup/core';
+import { checklists$, checklistItems$, todayISO, householdTasks$, costItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useChecklistItemActions, useChecklistViewPrefs, createUndoBatchTracker, useModules, currencySymbol, pageReady } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem, ChecklistRenewalMode } from '@homeup/core';
 import {
@@ -373,7 +373,7 @@ export default function ChecklistDetailPage() {
     }
   };
 
-  if (cacheLoading || (!storeLoaded && !checklist)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || !pageReady(storeLoaded, checklist)) return <div className="p-6 text-muted-foreground">Loading…</div>;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
   if (!checklist)
     return (
