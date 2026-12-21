@@ -309,7 +309,7 @@ export function NowCardFrame({
   }
   if (sinks) {
     return (
-      <PopSinkBox wrapperClassName={className} className={CARD} style={cardStyle} press={press} growClone={growCopy}>
+      <PopSinkBox wrapperClassName={className} className={CARD} style={cardStyle} press={press} growClone={growCopy} eagerUnder>
         {inside}
       </PopSinkBox>
     );

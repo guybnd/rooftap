@@ -84,11 +84,11 @@ describe('a sticker that sinks', () => {
       </PopPressable>,
     );
     const button = r.getByRole('button');
-    // The drop, the shadow under the sticker for the bounce past rest, the face, then the label.
-    expect(button.children).toHaveLength(4);
-    expect(button.children[3].textContent).toBe('Save');
-    // The shadow under the sticker shows only while the sticker is past its rest.
-    expect((button.children[1] as HTMLElement).style.opacity).toBe('0');
+    // The drop, the face, then the label. The shadow under the sticker for the bounce past rest mounts only while a press moves (HOUP-1018).
+    expect(button.children).toHaveLength(3);
+    expect(button.children[2].textContent).toBe('Save');
+    // At rest nothing under the face takes a native view of its own.
+    expect([...button.children].filter((c) => (c as HTMLElement).style.opacity === '0')).toHaveLength(0);
     // Neither layer takes a touch.
     expect((button.children[0] as HTMLElement).style.pointerEvents || getComputedStyle(button.children[0]).pointerEvents).toBe('none');
     fireEvent.click(button);
@@ -116,7 +116,7 @@ describe('a sticker that sinks', () => {
     );
     const r = render(tree(false));
     const before = r.getByRole('button');
-    const label = before.children[3];
+    const label = before.children[2];
     r.rerender(tree(true));
     const after = r.getByRole('button');
     expect(after).toBe(before);
@@ -132,11 +132,11 @@ describe('a sticker that sinks', () => {
         <Button variant="outline">Later</Button>
       </ThemeProvider>,
     );
-    // The drop, the shadow under it and the face, then the label.
+    // The drop and the face, then the label.
     for (const b of r.getAllByRole('button')) {
-      expect(b.children).toHaveLength(4);
+      expect(b.children).toHaveLength(3);
       // The face keeps the button's fill (the box itself is see-through once split).
-      const face = getComputedStyle(b.children[2] as Element).backgroundColor;
+      const face = getComputedStyle(b.children[1] as Element).backgroundColor;
       expect(face).not.toBe('');
       expect(face).not.toBe('transparent');
       expect(face).not.toBe('rgba(0, 0, 0, 0)');
@@ -159,7 +159,7 @@ describe('a sticker that sinks', () => {
         <Held />
       </ThemeProvider>,
     );
-    expect(getComputedStyle(r.getByRole('button').children[2] as Element).backgroundColor).toBe('rgba(10, 20, 30, 0.8)');
+    expect(getComputedStyle(r.getByRole('button').children[1] as Element).backgroundColor).toBe('rgba(10, 20, 30, 0.8)');
     // The drop behind the see-through face is hidden while sunk, or it would show through.
     expect(getComputedStyle(r.getByRole('button').children[0] as Element).opacity).toBe('0');
     r.unmount();
@@ -195,7 +195,7 @@ describe('a sticker that sinks', () => {
     );
     const r = render(tree(false));
     const button = r.getByRole('button');
-    expect(button.children).toHaveLength(4);
+    expect(button.children).toHaveLength(3);
     r.rerender(tree(true));
     expect(r.getByRole('button')).toBe(button);
     expect(button.children).toHaveLength(1);
@@ -221,10 +221,10 @@ describe('a sticker that sinks', () => {
       </ThemeProvider>,
     );
     const [picked, flat] = r.getAllByRole('radio');
-    expect(picked.children).toHaveLength(4);
-    expect(flat.children.length).toBeLessThan(4);
-    // The drop, the shadow under it and the face, then its tile and its label.
-    expect(r.getByRole('tab', { name: 'Tiles' }).children).toHaveLength(5);
+    expect(picked.children).toHaveLength(3);
+    expect(flat.children.length).toBeLessThan(3);
+    // The drop and the face, then its tile and its label.
+    expect(r.getByRole('tab', { name: 'Tiles' }).children).toHaveLength(4);
     // The open tab sits pressed in with nothing to sink: no layers, so its own offset holds.
     const open = r.getByRole('tab', { name: 'You' });
     expect(open.children).toHaveLength(2);

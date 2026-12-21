@@ -8,12 +8,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { Text } from 'react-native';
 
-const counts = vi.hoisted(() => ({ style: 0, value: 0 }));
+const counts = vi.hoisted(() => ({ style: 0, value: 0, reaction: 0 }));
 vi.mock('react-native-reanimated', async () => {
   const stub = (await import('./reanimated-stub')).reanimatedStub() as Record<string, unknown>;
   const style = stub.useAnimatedStyle as (...a: unknown[]) => unknown;
   const value = stub.useSharedValue as (...a: unknown[]) => unknown;
+  const reaction = stub.useAnimatedReaction as (...a: unknown[]) => unknown;
   const counted: Record<string, unknown> = {
+    useAnimatedReaction: (...args: unknown[]) => {
+      // Only the sticker's own (the theme and the rest of the tree run theirs).
+      if (new Error().stack?.includes('pop-press')) counts.reaction += 1;
+      return reaction(...args);
+    },
     useAnimatedStyle: (...args: unknown[]) => {
       // The theme hosts the app's shared swipe slots (swipe-lane.tsx), one set for every row: not a piece's own.
       if (!new Error().stack?.includes('swipe-lane')) counts.style += 1;
@@ -37,6 +43,7 @@ afterEach(() => {
   cleanup();
   counts.style = 0;
   counts.value = 0;
+  counts.reaction = 0;
 });
 
 function mount(node: React.ReactNode) {
@@ -50,16 +57,20 @@ describe('Pop pieces at rest', () => {
         <Text>Mow the lawn</Text>
       </ScratchOff>,
     );
-    expect(counts).toEqual({ style: 0, value: 0 });
+    expect(counts).toEqual({ style: 0, value: 0, reaction: 0 });
   });
 
-  it('a Pop sticker runs three animated styles (sink, held drop, under), none for Marker’s pressed fill', () => {
+  // HOUP-1018: the shadow under the sticker mounts once the sticker is first pressed; until then one
+  // reaction waits for the press in place of its animated style. Worklets at rest stay at three.
+  it('a Pop sticker runs two animated styles and one reaction at rest (sink, held drop, under waits), none for Marker’s pressed fill', () => {
     mount(
       <StickerPressable accessibilityRole="button" style={STICKER}>
         <Text>Save</Text>
       </StickerPressable>,
     );
-    expect(counts.style).toBeLessThanOrEqual(3);
+    expect(counts.style).toBeLessThanOrEqual(2);
+    expect(counts.reaction).toBe(1);
+    expect(counts.style + counts.reaction).toBeLessThanOrEqual(3);
   });
 
   it('a sticker with a pressed fill still dims its face and drops its shadow', () => {
@@ -68,7 +79,7 @@ describe('Pop pieces at rest', () => {
         <Text>Save</Text>
       </StickerPressable>,
     );
-    expect(counts.style).toBe(5);
+    expect(counts.style).toBe(4);
   });
 });
 

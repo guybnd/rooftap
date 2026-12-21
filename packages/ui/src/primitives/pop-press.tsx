@@ -29,7 +29,9 @@ import { Pressable, View, type GestureResponderEvent, type PressableProps, type 
 import Animated, {
   Easing,
   ReduceMotion,
+  runOnJS,
   runOnUI,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -202,6 +204,38 @@ function useUnderStyle(sink: SharedValue<number> | null) {
   return useAnimatedStyle(() => ({ opacity: sink && sink.value < 0 ? 1 : 0 }), [sink]);
 }
 
+function UnderFill({ sink, style }: { sink: SharedValue<number>; style: StyleProp<ViewStyle> }) {
+  const underStyle = useUnderStyle(sink);
+  return <Animated.View pointerEvents="none" style={[style, underStyle]} />;
+}
+
+/**
+ * The shadow under the sticker (`useUnderStyle`), mounted once the sticker is
+ * first pressed (HOUP-1018): at rest it drew nothing but was still one native
+ * view per sticker, and every row and chip is a sticker that most never touch.
+ * It mounts as the sticker first leaves its rest, long before the bounce past
+ * rest that shows it, and then stays. The slot stays in place, so nothing
+ * after it remounts. `eager` mounts it at once: for a sticker whose press runs
+ * only on the UI thread and whose tap keeps the JS thread busy (the Now card,
+ * the capture button), where a mount sent from the press could land after the bounce.
+ */
+function PressUnder({ sink, style, eager = false }: { sink: SharedValue<number>; style: StyleProp<ViewStyle>; eager?: boolean }) {
+  const [armed, setArmed] = React.useState(eager);
+  return armed ? <UnderFill sink={sink} style={style} /> : <UnderArm sink={sink} onArm={setArmed} />;
+}
+
+/** Waits on the UI thread for the press to leave its rest, then mounts the shadow (PressUnder). */
+function UnderArm({ sink, onArm }: { sink: SharedValue<number>; onArm: (armed: boolean) => void }) {
+  useAnimatedReaction(
+    () => sink.value !== 0,
+    (moving, was) => {
+      if (moving && was !== true) runOnJS(onArm)(true);
+    },
+    [sink, onArm],
+  );
+  return null;
+}
+
 const LAYER = { position: 'absolute' } as const;
 const REST = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 
@@ -223,6 +257,8 @@ export interface PopSinkBoxProps extends ViewProps {
    * flashed the next card and drew the card blank after the sheet closed.
    */
   growClone?: React.ReactNode;
+  /** The press runs only on the UI thread (a gesture's worklets): draw the shadow under the sticker from the start (PressUnder). */
+  eagerUnder?: boolean;
 }
 
 /**
@@ -232,7 +268,7 @@ export interface PopSinkBoxProps extends ViewProps {
  * without a press or a drop (wrapper, then face), so a sticker that gains or
  * loses either never remounts what is inside it.
  */
-export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, style, children, growClone, ...props }: PopSinkBoxProps) {
+export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, style, children, growClone, eagerUnder, ...props }: PopSinkBoxProps) {
   // Split again only when the style prop changes: a row keeps its style between draws.
   const { kept, drop, face, corners } = React.useMemo(() => {
     const flattened = flattenKeeping(style);
@@ -241,7 +277,6 @@ export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, styl
   const dx = drop?.dx ?? travel?.dx ?? 0;
   const dy = drop?.dy ?? travel?.dy ?? 0;
   const sinkStyle = useSinkStyle(press ? press.sink : null, dx, dy);
-  const underStyle = useUnderStyle(press ? press.sink : null);
   const under = React.useMemo(() => ({ position: 'absolute' as const, left: dx, top: dy, right: -dx, bottom: -dy }), [dx, dy]);
   // Round 2 "open": a sheet this sticker's tap opens grows out of it, and the sticker is hidden while the sheet is out.
   const faceRef = React.useRef<View>(null);
@@ -282,7 +317,7 @@ export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, styl
   return (
     <Animated.View style={[wrapperStyle, shownStyle]} className={wrapperClassName}>
       {drop ? <View pointerEvents="none" style={[REST, corners as ViewStyle, { boxShadow: hardShadow(drop) }]} /> : null}
-      {drop && press ? <Animated.View pointerEvents="none" style={[under, corners as ViewStyle, { backgroundColor: drop.color }, underStyle]} /> : null}
+      {drop && press ? <PressUnder sink={press.sink} eager={eagerUnder} style={[under, corners as ViewStyle, { backgroundColor: drop.color }]} /> : null}
       <Animated.View ref={faceRef} style={[face as ViewStyle, ...(kept as ViewStyle[]), sinkStyle]} {...props}>
         {children}
       </Animated.View>
@@ -379,7 +414,6 @@ export const StickerPressable = React.forwardRef<View, PopPressableProps>(functi
   // The layers cover the box's outline too: a layer is placed from inside the outline, so it reaches out by its width.
   const reach = split ? -split.parts.outline : 0;
   const cover = React.useMemo(() => ({ left: reach, top: reach, right: reach, bottom: reach }), [reach]);
-  const underStyle = useUnderStyle(press.sink);
   const restFill = split ? (split.parts.face.backgroundColor as string | undefined) : undefined;
   // Only a sticker whose face dims under the finger (Marker's main button,
   // pressedFill) runs the two extra worklets; every Pop sticker keeps its face
@@ -410,7 +444,8 @@ export const StickerPressable = React.forwardRef<View, PopPressableProps>(functi
         <>
           {/* The drop stays where it is while the box slides onto it. */}
           <SnapLayer sink={press.sink} pressedFill={pressedFill} style={[LAYER, cover, split.parts.corners as ViewStyle, { boxShadow: hardShadow(split.drop) }, stay]} />
-          <Animated.View pointerEvents="none" style={[LAYER, under, split.parts.corners as ViewStyle, { backgroundColor: split.drop.color }, underStyle]} />
+          {/* Marker's snap never passes its rest: no bounce, nothing under the sticker to show. */}
+          {snap ? null : <PressUnder sink={press.sink} style={[LAYER, under, split.parts.corners as ViewStyle, { backgroundColor: split.drop.color }]} />}
           <SnapLayer sink={press.sink} pressedFill={snapFill} restFill={restFill} style={[LAYER, cover, split.parts.face as ViewStyle]} />
         </>
       ) : null}

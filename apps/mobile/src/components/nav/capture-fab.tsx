@@ -274,7 +274,7 @@ export function CaptureFab({ onPress, onAsk, unread, choices, onChoose, classNam
         )}
         {/* Pop: the app icon as a sticker with an ink outline and a hard drop, which it sinks onto while pressed. */}
         {material.pop ? (
-          <PopSinkBox className={FAB_STICKER} style={night ? POP_FAB_NIGHT : POP_FAB} press={stickerPress}>
+          <PopSinkBox className={FAB_STICKER} style={night ? POP_FAB_NIGHT : POP_FAB} press={stickerPress} eagerUnder>
             <RooftapChunkyMark size={FAB_PX * MARK_SHARE} />
           </PopSinkBox>
         ) : (
