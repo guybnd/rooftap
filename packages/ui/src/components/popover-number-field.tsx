@@ -14,6 +14,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import { Minus, MoveHorizontal, Plus } from '../icons';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
+import { useLatestCallback } from '../lib/use-latest-callback';
 import { useThemeMaterial } from '../theme/theme-provider';
 import type { ActionMenuAnchor } from './action-menu';
 
@@ -216,16 +217,24 @@ function NumberPopover({
     tick();
   };
 
-  const pan = Gesture.Pan()
-    .activeOffsetX([-4, 4])
-    .onStart(() => {
-      'worklet';
-      runOnJS(onDragStart)();
-    })
-    .onUpdate((event) => {
-      'worklet';
-      runOnJS(onDragSteps)(Math.round(event.translationX / DRAG_PX));
-    });
+  // The drag handlers are fresh closures each render: the gesture calls the
+  // latest ones, so it is built once.
+  const dragStart = useLatestCallback(onDragStart);
+  const dragSteps = useLatestCallback(onDragSteps);
+  const pan = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-4, 4])
+        .onStart(() => {
+          'worklet';
+          runOnJS(dragStart)();
+        })
+        .onUpdate((event) => {
+          'worklet';
+          runOnJS(dragSteps)(Math.round(event.translationX / DRAG_PX));
+        }),
+    [dragStart, dragSteps]
+  );
 
   const below = anchor.y + anchor.height + GAP;
   const flip = below + POPOVER_HEIGHT > windowHeight - EDGE;

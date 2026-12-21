@@ -6,7 +6,7 @@ import type { HeroItem, HeroItemType, HeroRange } from './hero';
 import { parseLocalISODate } from './hero';
 import { addDaysISO, daysBetweenISO } from './date-utils';
 import { taskOwnerModule, isReminderOwner, reminderOwnerSection } from './task-modules';
-import { compareStrings } from './sort';
+import { compareIso, compareStrings } from './sort';
 import { feedGroupTone, type FeedRowTone } from './pop-theme';
 import { formatDate } from './locale';
 
@@ -86,7 +86,7 @@ export function groupByFeedDay<T>(
   }
   const groups: { key: string; label: string; items: T[] }[] = [];
   if (earlier.length) groups.push({ key: 'earlier', label: 'Earlier', items: earlier });
-  for (const [date, dayItems] of [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [date, dayItems] of [...byDate.entries()].sort(([a], [b]) => compareIso(a, b))) {
     groups.push({ key: date, label: feedDayLabel(date, todayISO), items: dayItems });
   }
   if (undated.length) groups.push({ key: 'none', label: 'No date', items: undated });
@@ -181,7 +181,7 @@ export function pickNowQueue(todayItems: HeroItem[], todayISO: string, max = NOW
   const open = todayItems.filter((i) => !i.done && !(now && heroItemEnded(i, now)));
   const timed = open
     .filter((i) => i.dueTime && (i.dueDate === null || i.dueDate <= todayISO))
-    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || compareStrings(a.dueTime, b.dueTime));
+    .sort((a, b) => compareIso(a.dueDate, b.dueDate) || compareStrings(a.dueTime, b.dueTime));
   const overdue = open.filter((i) => i.overdue);
   const dueToday = open.filter((i) => i.dueDate === todayISO);
   const queue: HeroItem[] = [];
@@ -479,7 +479,7 @@ export function compareHeroItems(a: HeroItem, b: HeroItem, isToday: boolean): nu
   } else {
     const ad = a.dueDate ?? '9999-99-99';
     const bd = b.dueDate ?? '9999-99-99';
-    if (ad !== bd) return ad.localeCompare(bd);
+    if (ad !== bd) return compareIso(ad, bd);
   }
   const at = a.dueTime ?? '';
   const bt = b.dueTime ?? '';

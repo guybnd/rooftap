@@ -61,4 +61,9 @@ describe('syncedGroupId', () => {
   it('gives no group without one', () => {
     expect(syncedGroupId(stores.groceryItems$, null, allOn)).toBeUndefined();
   });
+
+  it('gives no group while the surface that reads the store has not shown yet', () => {
+    expect(syncedGroupId(stores.groceryItems$, 'g1', allOn, false)).toBeUndefined();
+    expect(syncedGroupId(stores.groceryItems$, 'g1', allOn, true)).toBe('g1');
+  });
 });

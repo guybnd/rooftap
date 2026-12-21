@@ -221,6 +221,8 @@ export * from './modules/calendar/ics';
 export * from './modules/calendar/ics-parser';
 export * from './reminders';
 export * from './relative-time';
+export * from './stable-value';
+export * from './share-in-flight';
 export * from './pat-expiry';
 export * from './key-validation';
 export * from './sort';
@@ -312,6 +314,11 @@ export * from './modules/recipes/use-new-recipe';
 export * from './modules/recipes/use-step-editor';
 export * from './modules/recipes/use-recipe-photos';
 export * from './hooks/use-reply-items';
+export * from './hooks/use-shared-clock';
+export * from './hooks/use-stable-state';
+export * from './hooks/use-today';
+export * from './hooks/use-latched';
+export * from './modules/recipes/cook-ticker';
 
 // hooks/use-debounce + hooks/use-fuzzy-search are deliberately NOT exported
 // here: they import React client hooks, and this barrel is also consumed by

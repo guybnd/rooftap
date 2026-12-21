@@ -20,15 +20,10 @@ import { Button, ScreenBackground, Text, cn, haptics, toast } from '@homeup/ui';
 import {
   recipes$,
   recipeIngredients$,
-  formatCountdown,
-  formatTimerDuration,
   ingredientPillLabel,
   meterSegments,
   recipeSteps,
   stepIngredients,
-  stepTimerStates,
-  cookHasRunningTimer,
-  useCookClock,
   useCooks,
   useReconnectSync,
   type Recipe,
@@ -36,8 +31,8 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
-import { askTimerNotificationPermission } from '@/features/cook/cook-alarms';
 import { CookAsk } from '@/features/cook/cook-ask';
+import { CookStepTimers } from '@/features/cook/cook-step-timers';
 import { useRows } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -72,7 +67,6 @@ export default function CookModeScreen() {
   const cook = cooks.cookForRecipe(recipeId);
   const [localStep, setLocalStep] = React.useState(0);
   const step = cook ? cook.step : Math.min(localStep, Math.max(0, steps.length - 1));
-  const now = useCookClock((at) => cookHasRunningTimer(cook?.session, at));
 
   const started = React.useRef(false);
   React.useEffect(() => {
@@ -131,7 +125,6 @@ export default function CookModeScreen() {
 
   const current = steps[step];
   const used = current ? stepIngredients(current, allIngredients) : [];
-  const timerStates = current ? stepTimerStates(cook?.session ?? null, current, step, now) : [];
   const meter = meterSegments(step + 1, Math.max(1, steps.length));
   const last = step >= steps.length - 1;
 
@@ -205,74 +198,8 @@ export default function CookModeScreen() {
                 </View>
               )}
 
-              {cooks.enabled && timerStates.length > 0 && (
-                <View className="items-start gap-2">
-                  {timerStates.map((t) => {
-                    const r = t.running;
-                    const timerId = r?.timer.id;
-                    if (!r) {
-                      return (
-                        <Pressable
-                          key={t.index}
-                          accessibilityRole="button"
-                          onPress={() => {
-                            haptics.commit();
-                            askTimerNotificationPermission();
-                            cooks.start(recipeId, { step, index: t.index });
-                          }}
-                          className="h-11 flex-row items-center gap-2 rounded-full bg-primary/15 px-4"
-                        >
-                          <Text className="text-sm font-semibold text-primary">
-                            Start {formatTimerDuration(t.seconds)} timer
-                            {t.label && t.label !== 'Timer' ? <Text className="text-sm text-primary"> · {t.label}</Text> : null}
-                          </Text>
-                        </Pressable>
-                      );
-                    }
-                    const done = r.state === 'done';
-                    return (
-                      <View key={t.index} className="flex-row items-center gap-2">
-                        <View className={cn('h-11 flex-row items-center gap-2 rounded-full px-4', done ? 'bg-destructive/15' : 'bg-primary/15')}>
-                          <Text className={cn('font-mono text-sm font-semibold', done ? 'text-destructive' : 'text-primary')} style={TABULAR}>
-                            {done ? 'Done' : formatCountdown(r.remainingMs)}
-                          </Text>
-                          <Text className={cn('text-sm font-semibold', done ? 'text-destructive' : 'text-primary')}>{t.label}</Text>
-                        </View>
-                        {cook && timerId && !done && (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={r.state === 'paused' ? 'Resume timer' : 'Pause timer'}
-                            onPress={() => {
-                              haptics.tick();
-                              if (r.state === 'paused') cooks.resume(cook.session.id, timerId);
-                              else cooks.pause(cook.session.id, timerId);
-                            }}
-                            className="h-11 w-11 items-center justify-center rounded-full"
-                          >
-                            {r.state === 'paused' ? (
-                              <Play size={16} className="text-muted-foreground" />
-                            ) : (
-                              <Pause size={16} className="text-muted-foreground" />
-                            )}
-                          </Pressable>
-                        )}
-                        {cook && timerId && (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={done ? 'Dismiss timer' : 'Stop timer'}
-                            onPress={() => {
-                              haptics.remove();
-                              cooks.stopTimer(cook.session.id, timerId);
-                            }}
-                            className="h-11 w-11 items-center justify-center rounded-full"
-                          >
-                            <X size={16} className="text-muted-foreground" />
-                          </Pressable>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
+              {cooks.enabled && current && (
+                <CookStepTimers cook={cook} cooks={cooks} recipeId={recipeId} step={current} stepIndex={step} />
               )}
 
               <Text className="mt-auto pt-2 text-center text-xs text-muted-foreground">

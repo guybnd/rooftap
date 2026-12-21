@@ -6,13 +6,14 @@
 // (Guy: "I don't want to waste space on a one-time learning").
 // Numbers: core POP_TODAY_BAR. Web twin: apps/web/src/components/ui/today-bar.tsx.
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { PixelRatio, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, runOnUI, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarPickHoldMs, todayBarScrubAt, todayBarSnap, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
+import { useLatestCallback } from '../lib/use-latest-callback';
 import { stickerStyle } from '../lib/sticker-style';
 import { usePopPage } from '../theme/sketch';
 import { Text } from './text';
@@ -89,11 +90,11 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
     })();
   };
   const waitCap = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clearCap = () => {
+  const clearCap = React.useCallback(() => {
     if (waitCap.current) clearTimeout(waitCap.current);
     waitCap.current = null;
-  };
-  React.useEffect(() => clearCap, []);
+  }, []);
+  React.useEffect(() => clearCap, [clearCap]);
   const letGo = (to: number) => {
     const id = to >= 0 ? ids[to] : undefined;
     const went = id ? onPick?.(id) : null;
@@ -104,43 +105,50 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
     const from = currentId ? ids.indexOf(currentId) : to;
     waitCap.current = setTimeout(backToCard, todayBarPickHoldMs(from, to) + 600);
   };
-  const pan = Gesture.Pan()
-    .enabled(width > 0 && count > 1 && markAt >= 0 && open.some(Boolean))
-    .activeOffsetX([-8, 8])
-    .failOffsetY([-10, 10])
-    .hitSlop({ top: 14, bottom: 14 })
-    .onStart((e) => {
-      'worklet';
-      dragging.value = 1;
-      hold.value = -1;
-      back.value = -1;
-      runOnJS(clearCap)();
-      const p = todayBarScrubAt(e.x, width, count);
-      scrub.value = p;
-      crossed.value = Math.round(p);
-    })
-    .onUpdate((e) => {
-      'worklet';
-      const p = todayBarScrubAt(e.x, width, count);
-      scrub.value = p;
-      const seg = Math.round(p);
-      if (seg !== crossed.value) {
-        crossed.value = seg;
-        runOnJS(haptics.tick)();
-      }
-    })
-    .onEnd(() => {
-      'worklet';
-      const to = todayBarSnap(scrub.value, open);
-      const target = to >= 0 ? to : rider.value;
-      hold.value = target;
-      scrub.value = withSpring(target, STEP);
-      runOnJS(letGo)(to);
-    })
-    .onFinalize(() => {
-      'worklet';
-      dragging.value = 0;
-    });
+  // letGo is a fresh closure each render: the gesture calls the latest one,
+  // so it is built again only when what it checks changes.
+  const letGoLatest = useLatestCallback(letGo);
+  const pan = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(width > 0 && count > 1 && markAt >= 0 && open.some(Boolean))
+        .activeOffsetX([-8, 8])
+        .failOffsetY([-10, 10])
+        .hitSlop({ top: 14, bottom: 14 })
+        .onStart((e) => {
+          'worklet';
+          dragging.value = 1;
+          hold.value = -1;
+          back.value = -1;
+          runOnJS(clearCap)();
+          const p = todayBarScrubAt(e.x, width, count);
+          scrub.value = p;
+          crossed.value = Math.round(p);
+        })
+        .onUpdate((e) => {
+          'worklet';
+          const p = todayBarScrubAt(e.x, width, count);
+          scrub.value = p;
+          const seg = Math.round(p);
+          if (seg !== crossed.value) {
+            crossed.value = seg;
+            runOnJS(haptics.tick)();
+          }
+        })
+        .onEnd(() => {
+          'worklet';
+          const to = todayBarSnap(scrub.value, open);
+          const target = to >= 0 ? to : rider.value;
+          hold.value = target;
+          scrub.value = withSpring(target, STEP);
+          runOnJS(letGoLatest)(to);
+        })
+        .onFinalize(() => {
+          'worklet';
+          dragging.value = 0;
+        }),
+    [width, count, markAt, open, scrub, hold, back, dragging, crossed, rider, clearCap, letGoLatest]
+  );
   if (segments.length === 0) return null;
   const done = segments.filter((s) => s.state === 'done').length;
   const late = segments.filter((s) => s.state === 'late').length;
@@ -258,13 +266,18 @@ function TodayBarMark({ at, segments, width, night, link, drag }: { at: number; 
     },
     [pos, rank0, segs]
   );
+  const px = PixelRatio.get();
   const box = useAnimatedStyle(() => {
     const riding = pos ? todayBarMarkPlace(pos.value, rank0, segs) : -1;
     const card = riding >= 0 ? riding : place.value;
     const shown = back.value >= 0 ? from.value + (card - from.value) * back.value : scrub.value >= 0 ? scrub.value : card;
     const b = todayBarMarkBox(width, count, shown);
-    return { left: b.left, width: b.width };
-  }, [pos, rank0, segs, width, count]);
+    // The mark's width is fixed for a bar; only its place moves, as a
+    // transform, so a card step does not lay the bar out again (HOUP-992).
+    // Snapped to the pixel grid, as Yoga does for `left`, so the ink border stays sharp.
+    return { transform: [{ translateX: Math.round(b.left * px) / px }] };
+  }, [pos, rank0, segs, width, count, px]);
+  const markW = todayBarMarkBox(width, count, 0).width;
   // The pointer goes as the header folds: the card it points at scrolls away under the bar (HOUP-931).
   const fold = usePopShrinkProgress();
   const pointer = useAnimatedStyle(() => ({ opacity: fold ? popHeaderFadeOut(fold.value) : 1 }));
@@ -275,7 +288,7 @@ function TodayBarMark({ at, segments, width, night, link, drag }: { at: number; 
     <Animated.View
       pointerEvents="none"
       accessible={false}
-      style={[{ position: 'absolute', top: -M.rise, height: B.height + 2 * M.rise, borderWidth: M.line, borderColor: line, borderRadius: M.radius, backgroundColor: fill, alignItems: 'center' }, box]}
+      style={[{ position: 'absolute', left: 0, width: markW, top: -M.rise, height: B.height + 2 * M.rise, borderWidth: M.line, borderColor: line, borderRadius: M.radius, backgroundColor: fill, alignItems: 'center' }, box]}
     >
       <Animated.View
         style={[

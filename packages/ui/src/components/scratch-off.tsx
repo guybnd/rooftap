@@ -56,31 +56,37 @@ function SinkText({ done, play, children }: { done: boolean; play: boolean; chil
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
+// A done row that is not drawing its strike right now (most of a Completed
+// list) gets a plain line: no shared value and no worklet per row (Pop batch 4).
 function Line({ play, color, drawMs }: { play: boolean; color: string; drawMs: number }) {
-  const progress = useSharedValue(play ? 0 : 1);
+  // Decided when the line mounts, as before: a line that mounted still never
+  // draws again, and one that mounted drawing finishes its draw.
+  const [draw] = React.useState(play);
+  return draw ? <DrawLine color={color} drawMs={drawMs} /> : <View pointerEvents="none" style={[lineStyle(color), STILL_LINE]} />;
+}
+
+const STILL_LINE = { transform: [{ rotate: '-0.6deg' }, { scaleX: 1 }] } as const;
+
+function lineStyle(color: string) {
+  return {
+    position: 'absolute',
+    top: `${DONE_LINE.top * 100}%`,
+    left: -2,
+    right: -2,
+    height: DONE_LINE.thickness,
+    marginTop: -DONE_LINE.thickness / 2,
+    borderRadius: DONE_LINE.thickness,
+    backgroundColor: color,
+    opacity: 0.8,
+    transformOrigin: 'left',
+  } as const;
+}
+
+function DrawLine({ color, drawMs }: { color: string; drawMs: number }) {
+  const progress = useSharedValue(0);
   React.useEffect(() => {
-    if (!play) return;
     progress.value = withTiming(1, { duration: drawMs, easing: Easing.out(Easing.quad) });
-  }, [play, progress, drawMs]);
+  }, [progress, drawMs]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: '-0.6deg' }, { scaleX: progress.value }] }));
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        {
-          position: 'absolute',
-          top: `${DONE_LINE.top * 100}%`,
-          left: -2,
-          right: -2,
-          height: DONE_LINE.thickness,
-          marginTop: -DONE_LINE.thickness / 2,
-          borderRadius: DONE_LINE.thickness,
-          backgroundColor: color,
-          opacity: 0.8,
-          transformOrigin: 'left',
-        },
-        style,
-      ]}
-    />
-  );
+  return <Animated.View pointerEvents="none" style={[lineStyle(color), style]} />;
 }

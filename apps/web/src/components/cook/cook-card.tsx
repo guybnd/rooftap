@@ -15,6 +15,8 @@ import {
   timerRemainingMs,
   timerState,
   upcomingStepTimer,
+  cookHasRunningTimer,
+  useSharedCookClock,
   type RunningCook,
   type UseCooks,
 } from '@homeup/core';
@@ -200,4 +202,15 @@ export function CookCard({
       </div>
     </div>
   );
+}
+
+/**
+ * The cook card with its own one-second clock (core useSharedCookClock), so
+ * only the card redraws each tick, not the page that shows it. `clockOn`: the
+ * cook has timers. It ticks only while one counts down (core
+ * cookHasRunningTimer), so a paused or finished cook does not redraw.
+ */
+export function LiveCookCard({ cook, cooks, clockOn }: { cook: RunningCook; cooks: UseCooks; clockOn: boolean }) {
+  const now = useSharedCookClock((at) => clockOn && cookHasRunningTimer(cook.session, at));
+  return <CookCard cook={cook} cooks={cooks} now={now} />;
 }

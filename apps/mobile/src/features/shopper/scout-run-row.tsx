@@ -4,13 +4,14 @@
 // everyone. Web twin: apps/web/src/app/shopper/scout-run-row.tsx.
 import * as React from 'react';
 import { Archive, ArchiveRestore, Sparkles, Trash2 } from '@homeup/ui/src/icons';
-import { LeadingTile, ListItem, ListItemContent, ListItemMeta, ListItemTitle, SwipeActions, Text, haptics } from '@homeup/ui';
+import { LeadingTile, ListItem, ListItemContent, ListItemMeta, ListItemTitle, SwipeActions, Text, haptics, memoRow } from '@homeup/ui';
 import {
   archiveScoutRun,
   deleteScoutRun,
   scoutRunStatus,
   scoutTitle,
   timeAgo,
+  useToday,
   unarchiveScoutRun,
   useModules,
   type ShopperSearch,
@@ -18,8 +19,13 @@ import {
 import { archiveToast } from '@/lib/archive-toast';
 import { updateScoutRun } from '@/features/shopper/shopper-api';
 
-export function ScoutRunRow({ run, onPress, onChanged }: { run: ShopperSearch; onPress: () => void; onChanged?: () => void }) {
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const ScoutRunRow = memoRow(ScoutRunRowView);
+
+function ScoutRunRowView({ run, onPress, onChanged }: { run: ShopperSearch; onPress: () => void; onChanged?: () => void }) {
   const canArchive = useModules().server('shopper.scout-archive');
+  // The shared day clock (core useToday): "3d ago" moves on at midnight in this memoised row.
+  useToday();
   const status = scoutRunStatus(run);
   const meta = status === 'running' ? 'Researching…' : status === 'failed' ? "Didn't finish" : timeAgo(run.finished_at ?? run.created_at) ?? '';
   const row = (

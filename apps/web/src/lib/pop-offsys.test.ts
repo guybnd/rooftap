@@ -3,10 +3,12 @@
 // Tailwind fill (bg-gray-*, bg-slate-*, ...), which no theme recolours, and a
 // web form must not use the browser's own date or time field (mm/dd/yyyy);
 // use DatePicker or TimePicker. The baselines list older files that
-// still do. They only shrink: fixing one means deleting its line.
+// still do. They only shrink: fixing one means deleting its line. A stale
+// line only warns (scripts/guard-baseline.mjs), so merge order cannot break main.
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 
 const repo = path.join(__dirname, "../../../..");
 const ROOTS = ["apps/web/src", "apps/mobile/src", "packages/ui/src"];
@@ -51,19 +53,14 @@ const read = (f: string) => fs.readFileSync(path.join(repo, f), "utf8");
 
 describe("Pop off-system guard", () => {
   it("no new raw grey fills", () => {
-    const bad = all.filter((f) => GREY.test(read(f)) && !GREY_BASELINE.has(f));
-    expect(bad, "use a theme token (bg-muted, bg-card) instead of a raw grey").toEqual([]);
+    const found = all.filter((f) => GREY.test(read(f)));
+    checkBaseline({ name: "pop-offsys GREY_BASELINE", counts: found, baseline: GREY_BASELINE, fix: "use a theme token (bg-muted, bg-card) instead of a raw grey" });
   });
 
   it("no new native date or time fields on web", () => {
-    const bad = all
+    const found = all
       .filter((f) => f.startsWith("apps/web/") && !f.endsWith("date-scroll-field.tsx"))
-      .filter((f) => NATIVE_DATE.test(read(f)) && !NATIVE_DATE_BASELINE.has(f));
-    expect(bad, "use DatePicker or TimePicker").toEqual([]);
-  });
-
-  it("baselines only list files that still need fixing", () => {
-    for (const f of GREY_BASELINE) expect(GREY.test(read(f)), `${f} is fixed: delete its baseline line`).toBe(true);
-    for (const f of NATIVE_DATE_BASELINE) expect(NATIVE_DATE.test(read(f)), `${f} is fixed: delete its baseline line`).toBe(true);
+      .filter((f) => NATIVE_DATE.test(read(f)));
+    checkBaseline({ name: "pop-offsys NATIVE_DATE_BASELINE", counts: found, baseline: NATIVE_DATE_BASELINE, fix: "use DatePicker or TimePicker" });
   });
 });

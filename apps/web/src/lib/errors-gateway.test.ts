@@ -4,11 +4,14 @@
 // - A web toast comes from lib/toast.ts, never the toast library itself, so a
 //   swap changes that file and the one <Toaster> mount in app/layout.tsx.
 // - A catch that does nothing says why in a comment. Older silent catches are
-//   in errors-gateway-baseline.ts, a list that only shrinks.
+//   in errors-gateway-baseline.ts, a list that only shrinks: lower an entry
+//   when you fix one. A stale entry only warns (scripts/guard-baseline.mjs),
+//   so merge order cannot break main.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 import { SILENT_CATCH_BASELINE } from "./errors-gateway-baseline";
 
 const repoRoot = path.resolve(__dirname, "../../../..");
@@ -59,19 +62,12 @@ describe("errors and toasts go through their gateways", () => {
   });
 
   it("adds no silent catch outside the shrinking baseline", () => {
-    const over: string[] = [];
     const counts = new Map<string, number>();
     for (const file of sourceFiles()) {
       const n = (read(file).match(SILENT_CATCH) ?? []).length;
       if (n) counts.set(file, n);
-      const allowed = SILENT_CATCH_BASELINE[file] ?? 0;
-      if (n > allowed) over.push(`${file}: ${n} silent catches, baseline ${allowed}. Report it or say in a comment why it stays quiet.`);
     }
-    expect(over).toEqual([]);
-    const stale = Object.entries(SILENT_CATCH_BASELINE)
-      .filter(([file, allowed]) => (counts.get(file) ?? 0) < allowed)
-      .map(([file, allowed]) => `${file}: baseline ${allowed}, now ${counts.get(file) ?? 0}. Lower its number.`);
-    expect(stale).toEqual([]);
+    checkBaseline({ name: "SILENT_CATCH_BASELINE (silent catches)", counts, baseline: SILENT_CATCH_BASELINE, fix: "Report it or say in a comment why it stays quiet." });
   });
 
   it("the silent-catch check sees the shapes it means", () => {

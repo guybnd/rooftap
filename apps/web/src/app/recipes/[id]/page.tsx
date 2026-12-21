@@ -48,8 +48,6 @@ import {
   recipeSteps,
   methodFields,
   useStepEditor,
-  stepTimerStates,
-  useCookClock,
   useCooks,
   cookModeHref,
   trimQty,
@@ -61,8 +59,8 @@ import { EntityPhotoThumbnail } from '@/components/documents/entity-photo-thumbn
 import { RecipeFormSheet } from '../recipe-form-sheet';
 import { RecipeSteps } from '../recipe-steps';
 import { RecipePhoto } from '../recipe-photo';
-import { CookCard } from '@/components/cook/cook-card';
-import { StepTimerChip } from '@/components/cook/step-timer-chip';
+import { LiveCookCard } from '@/components/cook/cook-card';
+import { LiveStepTimerChip } from '@/components/cook/step-timer-chip';
 import { askTimerNotificationPermission } from '@/components/cook/cook-alarms';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { IngredientQuickEditorSheet } from '../ingredient-quick-editor-sheet';
@@ -160,7 +158,9 @@ export default function RecipeDetailPage() {
   // while it has timers.
   const cooks = useCooks(group?.id, currentUserId);
   const cook = cooks.cookForRecipe(recipeId);
-  const now = useCookClock(!!cook && cook.session.timers.length > 0);
+  // The one-second clock lives in the cook card and the step chips
+  // (LiveCookCard, LiveStepTimerChip), so only they redraw each second.
+  const clockOn = !!cook && cook.session.timers.length > 0;
   // Steps are edited right on the Steps tab; each change saves at once.
   const withStepsColumn = modules.server('recipes.steps');
   const stepEditor = useStepEditor(
@@ -424,7 +424,7 @@ export default function RecipeDetailPage() {
           Start cooking
         </button>
       )}
-      {cook && <CookCard cook={cook} cooks={cooks} now={now} />}
+      {cook && <LiveCookCard cook={cook} cooks={cooks} clockOn={clockOn} />}
 
       {!wide && steps.length > 0 && (
         <SegmentedControl
@@ -476,24 +476,24 @@ export default function RecipeDetailPage() {
           currentStep={cook?.step ?? null}
           renderTimer={
             cooks.enabled
-              ? (t, stepIndex, timerIndex) => {
-                  const state = stepTimerStates(cook?.session ?? null, steps[stepIndex], stepIndex, now)[timerIndex];
-                  const timerId = state?.running?.timer.id;
-                  return (
-                    <StepTimerChip
-                      label={t.label}
-                      seconds={t.seconds}
-                      running={state?.running ?? null}
-                      onStart={() => {
-                        askTimerNotificationPermission();
-                        cooks.start(recipeId, { step: stepIndex, index: timerIndex });
-                      }}
-                      onPause={() => cook && timerId && cooks.pause(cook.session.id, timerId)}
-                      onResume={() => cook && timerId && cooks.resume(cook.session.id, timerId)}
-                      onDismiss={() => cook && timerId && cooks.stopTimer(cook.session.id, timerId)}
-                    />
-                  );
-                }
+              ? (t, stepIndex, timerIndex) => (
+                  <LiveStepTimerChip
+                    label={t.label}
+                    seconds={t.seconds}
+                    session={cook?.session ?? null}
+                    step={steps[stepIndex]}
+                    stepIndex={stepIndex}
+                    timerIndex={timerIndex}
+                    clockOn={clockOn}
+                    onStart={() => {
+                      askTimerNotificationPermission();
+                      cooks.start(recipeId, { step: stepIndex, index: timerIndex });
+                    }}
+                    onPause={(timerId) => cook && timerId && cooks.pause(cook.session.id, timerId)}
+                    onResume={(timerId) => cook && timerId && cooks.resume(cook.session.id, timerId)}
+                    onDismiss={(timerId) => cook && timerId && cooks.stopTimer(cook.session.id, timerId)}
+                  />
+                )
               : undefined
           }
         />

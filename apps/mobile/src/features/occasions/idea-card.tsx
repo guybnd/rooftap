@@ -20,7 +20,9 @@ import {
   Switch,
   Text,
   cn,
-  useKeyboardOffset, MeterTrack } from '@homeup/ui';
+  useKeyboardOffset, MeterTrack,
+  memoRow,
+} from '@homeup/ui';
 import {
   GIFT_IDEA_STATUSES,
   JOINT_ACCOUNT_GIFT_WARNING,
@@ -34,7 +36,10 @@ import {
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
-export function IdeaCard({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const IdeaCard = memoRow(IdeaCardView);
+
+function IdeaCardView({
   ideaId,
   open,
   onOpenChange,

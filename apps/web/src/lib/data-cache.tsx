@@ -5,7 +5,7 @@ import { createContext, useContext, useCallback, useEffect, useLayoutEffect, use
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig } from "@homeup/core";
+import { fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig, useStableState } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
 import { browserStore } from '@/lib/local-prefs-web';
 
@@ -106,21 +106,21 @@ const DATA_CACHE_REALTIME_TABLES = [
 ] as const;
 
 export function DataCacheProvider({ children }: { children: React.ReactNode }) {
-  const [preliminaryScores, setPreliminaryScores] = useState<ApartmentPreliminaryScore[]>([]);
-  const [userSettings, setUserSettings] = useState<UserSettings | null>(() => readDataCacheSnapshot()?.userSettings ?? null);
-  const [group, setGroup] = useState<Group | null>(() => readDataCacheSnapshot()?.group ?? null);
+  const [preliminaryScores, setPreliminaryScores] = useStableState<ApartmentPreliminaryScore[]>([]);
+  const [userSettings, setUserSettings] = useStableState<UserSettings | null>(() => readDataCacheSnapshot()?.userSettings ?? null);
+  const [group, setGroup] = useStableState<Group | null>(() => readDataCacheSnapshot()?.group ?? null);
   // Money formatting everywhere reads the shared currency store (core
   // currency.ts): set it before the screens below render, notify after.
   setHouseholdCurrency(householdCurrency(group), { notify: false });
   // Shown dates follow the household region (core locale.ts), set the same way.
   setAppLocaleRegion(group?.region);
   useEffect(() => setHouseholdCurrency(householdCurrency(group)), [group]);
-  const [groupMembers, setGroupMembers] = useState<GroupMember[]>(() => readDataCacheSnapshot()?.groupMembers ?? []);
-  const [memberProfiles, setMemberProfiles] = useState<Record<string, { email: string; name: string | null; avatar: string | null }>>(() => readDataCacheSnapshot()?.memberProfiles ?? {});
+  const [groupMembers, setGroupMembers] = useStableState<GroupMember[]>(() => readDataCacheSnapshot()?.groupMembers ?? []);
+  const [memberProfiles, setMemberProfiles] = useStableState<Record<string, { email: string; name: string | null; avatar: string | null }>>(() => readDataCacheSnapshot()?.memberProfiles ?? {});
   const [isGroupOwner, setIsGroupOwner] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => readDataCacheSnapshot()?.currentUserId ?? null);
-  const [pendingInvitations, setPendingInvitations] = useState<GroupInvitation[]>([]);
-  const [sentInvitations, setSentInvitations] = useState<GroupInvitation[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useStableState<GroupInvitation[]>([]);
+  const [sentInvitations, setSentInvitations] = useStableState<GroupInvitation[]>([]);
   // The snapshot check must not live in the useState initializer: that
   // function also runs during the client hydration render, and unlike the
   // server (no window) it can read a real localStorage snapshot there —
@@ -188,7 +188,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setLoading(false);
     }
-  }, []);
+  }, [setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fetchAll = useCallback(async () => {
@@ -296,7 +296,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // IndexedDB write failed silently — app still works online
     }
-  }, []);
+  }, [loadFromOfflineStore, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
 
   // Coalesce bursty triggers (realtime fan-out) into a single trailing refetch.
   const scheduleRefetch = useCallback(() => {

@@ -41,7 +41,7 @@ function table(name: string): Row[] {
 }
 
 // Minimal fake matching exactly the surface syncedSupabase + create-group-store.ts
-// touch: from().select/.eq/.gt (read+filter), from().upsert().select() (our
+// touch: from().select/.eq/.in/.gt (read+filter), from().upsert().select() (our
 // idempotent create/update override), and channel().on().subscribe() (realtime).
 type FakeResult = { data: Row[] | null; error: { message: string; code?: string } | null; status?: number };
 
@@ -55,6 +55,10 @@ class FakeBuilder implements PromiseLike<FakeResult> {
 
   eq(col: string, val: unknown) {
     this.filters.push((r) => r[col] === val);
+    return this;
+  }
+  in(col: string, vals: unknown[]) {
+    this.filters.push((r) => vals.includes(r[col]));
     return this;
   }
   gt(col: string, val: unknown) {
@@ -340,7 +344,7 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
     // "item-1" upsert at an arbitrary later moment. Unique ids make any such
     // stray write invisible to this test's reconcile target and assertions.
     const groupId = "group-reconcile";
-    const itemId = "item-r1";
+    const itemId = "00000000-0000-4000-8000-0000000002a1"; // reconcile names only uuid-shaped ids
     const store$ = groceryItems$(groupId) as unknown as Record<string, { set: (v: unknown) => void; peek: () => unknown }>;
     await waitForInitialLoad(store$);
 

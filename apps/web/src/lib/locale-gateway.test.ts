@@ -12,11 +12,14 @@
 //   server keys use locale.ts utcDayKey, which says so by name.
 //
 // The files below keep a hard-coded locale or a UTC day for a reason given
-// next to each, with the number of lines. This list only shrinks.
+// next to each, with the number of lines. This list only shrinks: lower an
+// entry when you fix one. A stale entry only warns (scripts/guard-baseline.mjs),
+// so merge order cannot break main.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 
 const repoRoot = path.resolve(__dirname, "../../../..");
 
@@ -77,17 +80,11 @@ describe("dates and formats gateway", () => {
   });
 
   it("names a locale or takes a UTC day only in locale.ts", () => {
-    const over = Object.entries(offenders())
-      .filter(([file, n]) => n > (BASELINE[file]?.lines ?? 0))
-      .map(([file, n]) => `${file}: ${n} line(s)`);
-    expect(over).toEqual([]);
-  });
-
-  it("lists only files that still need their exception", () => {
-    const found = offenders();
-    const stale = Object.entries(BASELINE)
-      .filter(([file, { lines }]) => (found[file] ?? 0) < lines)
-      .map(([file]) => file);
-    expect(stale).toEqual([]);
+    checkBaseline({
+      name: "locale-gateway BASELINE (lines)",
+      counts: offenders(),
+      baseline: Object.fromEntries(Object.entries(BASELINE).map(([file, { lines }]) => [file, lines])),
+      fix: "Format through core locale.ts, or list the file in BASELINE with its reason.",
+    });
   });
 });

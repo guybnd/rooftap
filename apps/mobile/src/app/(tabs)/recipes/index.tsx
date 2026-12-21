@@ -51,7 +51,6 @@ import {
   ingredientMatchKey,
   RECIPE_METHODS,
   methodMeta,
-  canBeMade,
   recipeNoteFor,
   buildNeededGroceryItem,
   groceryStatusPatch,
@@ -65,6 +64,7 @@ import {
   pageReady,
 } from '@homeup/core';
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
+import { recipeHaveStatusById, sameMembers } from '@homeup/core/src/modules/recipes/have-status';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -110,7 +110,11 @@ export default function RecipesSectionScreen() {
   const { writeRow: writeGrocery, patchRow: patchGrocery } = useStoreHelpers(items$, currentUserId);
   // Recipes v2 R5: staples and taught names for the match step after a scan.
   const match = useRecipeMatch(group?.id, currentUserId);
-  const staples = groceriesLinked ? match.staples : undefined;
+  // useRecipeMatch hands a new set on each render; keep one while its members
+  // stay the same, so the have/need map below is worked out only on a change.
+  const [stableStaples, setStableStaples] = React.useState(match.staples);
+  if (!sameMembers(stableStaples, match.staples)) setStableStaples(match.staples);
+  const staples = groceriesLinked ? stableStaples : undefined;
   const storeLoaded = useStoreLoaded(...(groceriesLinked ? [recs$, ings$, items$] : [recs$, ings$]));
 
   const allRecipes = useRows(recs$);
@@ -133,6 +137,14 @@ export default function RecipesSectionScreen() {
     }
     return m;
   }, [allIngredients]);
+
+  // Each recipe's have/need numbers, worked out once per change for the rows,
+  // the "Can make now" filter and the Hero count (recipeHaveCount and canBeMade
+  // in one pass, against one index of the grocery list).
+  const haveById = React.useMemo(
+    () => recipeHaveStatusById([...recipes.map((r) => r.id), ...toTry.map((r) => r.id)], ingredientsByRecipe, groceryItems, staples),
+    [recipes, toTry, ingredientsByRecipe, groceryItems, staples]
+  );
 
   // Cuisine filter options — union across all recipes.
   const cuisineOptions = React.useMemo(() => {
@@ -174,10 +186,10 @@ export default function RecipesSectionScreen() {
         if (selectedCuisines.size && !recipeCuisines(r).some((c) => selectedCuisines.has(c))) return false;
         // Unset method filters as "other".
         if (selectedMethods.size && !selectedMethods.has(r.method ?? 'other')) return false;
-        if (canMakeOnly && !canBeMade(ingredientsByRecipe.get(r.id) ?? [], groceryItems, staples)) return false;
+        if (canMakeOnly && !(haveById.get(r.id)?.canMake ?? false)) return false;
         return true;
       }),
-    [searched, selectedCuisines, selectedMethods, canMakeOnly, ingredientsByRecipe, groceryItems, staples]
+    [searched, selectedCuisines, selectedMethods, canMakeOnly, haveById]
   );
 
   // Hearth v2 (Pulse): the Hero caption's "can make now" fragment, from the
@@ -185,9 +197,9 @@ export default function RecipesSectionScreen() {
   const canMakeCount = React.useMemo(
     () =>
       groceriesLinked
-        ? recipes.filter((r) => canBeMade(ingredientsByRecipe.get(r.id) ?? [], groceryItems, staples)).length
+        ? recipes.filter((r) => haveById.get(r.id)?.canMake).length
         : 0,
-    [groceriesLinked, recipes, ingredientsByRecipe, groceryItems, staples]
+    [groceriesLinked, recipes, haveById]
   );
 
   // HOUP-208: this list has no group headers, but still flattens through the
@@ -630,16 +642,17 @@ export default function RecipesSectionScreen() {
   // This screen's single flattened group never produces a 'group-header' row
   // (flattenGroups only emits one when a `header` is passed), but the shared
   // SectionRow<T> type still carries that variant — narrow it away here.
+  // Rows get their numbers from haveById and the profiles from here, so
+  // RecipeRow (memoRow) redraws only the rows whose recipe or numbers changed.
   const renderItem: ListRenderItem<SectionRow<Recipe>> = ({ item: row }) => {
     if (row.kind === 'group-header') return null;
     return (
       <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos}>
         <RecipeRow
           recipe={row.item}
-          ingredients={ingredientsByRecipe.get(row.item.id) ?? []}
-          groceryItems={groceryItems}
+          status={haveById.get(row.item.id)}
           groceriesLinked={groceriesLinked}
-          staples={staples}
+          memberProfiles={memberProfiles}
           onPress={() => router.push(`/recipes/${row.item.id}` as Href)}
           onLongPress={() => openRowMenu(row.item)}
         />

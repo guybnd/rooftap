@@ -19,6 +19,7 @@
   },
   "peerDependencies": {
     "expo-haptics": "*",
+    "expo-image": "*",
     "lucide-react-native": "*",
     "phosphor-react-native": "*",
     "react": "*",

@@ -173,12 +173,15 @@ function FolderRowFace({ Icon, name, contents }: { Icon: typeof Folder; name: st
   );
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const MyFilesRow = memoRow(MyFilesRowView);
+
 /**
  * HOUP-851: "My files", the first row of the folders card at the top level.
  * It opens a view of your own "Just me" files from every folder. It is not a
  * folder, so it has no menu and nothing can be moved into it.
  */
-export function MyFilesRow({
+function MyFilesRowView({
   count,
   onOpen,
   className,

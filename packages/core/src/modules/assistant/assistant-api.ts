@@ -28,6 +28,7 @@ import { scoutTitle } from '../shopper/shopper-scout';
 import { SEND_FEEDBACK_TOOL } from './feedback';
 import type { WebHere } from './web-lookup';
 import { focusLink, itemLink, type FocusKind } from './assistant-links';
+import { shareInFlight } from '../../share-in-flight';
 import { FILE_PHOTO_TOOL, type AssistantPhoto, type AssistantPhotoSlot } from './assistant-photos';
 import { formatDate } from '../../locale';
 
@@ -381,9 +382,48 @@ async function sendStreamed(stream: AssistantStreamCall, body: unknown, onEvent:
 /** How long the last chat send took, end to end, in this app session. */
 let lastWaitMs: number | null = null;
 
+// The last status and settings this app session read. A chat that opens
+// paints its photo button and per-reply cost from them at once (the status is
+// read at launch for the unread dot), then refreshes behind. Cleared on
+// sign-out with the thread cache.
+let lastStatus: AssistantStatus | null = null;
+let lastSettings: AssistantSettings | null = null;
+
+export function rememberAssistantStatus(status: AssistantStatus | null): void {
+  lastStatus = status;
+}
+
+/** The last status read in this app session, or null before the first. */
+export function lastAssistantStatus(): AssistantStatus | null {
+  return lastStatus;
+}
+
+export function rememberAssistantSettings(settings: AssistantSettings | null): void {
+  lastSettings = settings;
+}
+
+/** The last household Assistant settings read in this app session, or null before the first. */
+export function lastAssistantSettings(): AssistantSettings | null {
+  return lastSettings;
+}
+
+export function forgetAssistantExtras(): void {
+  lastStatus = null;
+  lastSettings = null;
+}
+
 export function createAssistantApi(call: AssistantCall, stream?: AssistantStreamCall) {
+  // Several surfaces ask these at the same moment (the unread dot, an open
+  // chat, the chats list): callers that overlap share one request. A caller
+  // that just wrote (marked a chat read, confirmed a change) asks `fresh`, so
+  // it never takes an answer from a request that left before its write.
+  const sharedStatus = shareInFlight(async () => {
+    const s = await call<AssistantStatus>('/api/assistant/status');
+    rememberAssistantStatus(s);
+    return s;
+  });
   return {
-    status: () => call<AssistantStatus>('/api/assistant/status'),
+    status: ({ fresh = false }: { fresh?: boolean } = {}) => (fresh ? sharedStatus.fresh() : sharedStatus()),
     conversations: async () => (await call<{ conversations: AssistantConversation[] }>('/api/assistant/conversations')).conversations,
     /** The list, with how many chats are archived (0 from servers before archiving). */
     conversationList: async () => {
@@ -458,9 +498,16 @@ export function createAssistantApi(call: AssistantCall, stream?: AssistantStream
     reportReply: (messageId: string, reason: string) =>
       call<{ ok: true }>(`/api/assistant/messages/${encodeURIComponent(messageId)}/report`, { method: 'POST', body: { reason } }),
     /** `models` is missing on servers older than the AI providers settings; the apps then show free-text model fields. */
-    settings: () => call<{ settings: AssistantSettings; isOwner: boolean; models?: AiModelChoices }>('/api/assistant/settings'),
-    saveSettings: (patch: Partial<AssistantSettings>) =>
-      call<{ settings: AssistantSettings }>('/api/assistant/settings', { method: 'PUT', body: patch }),
+    settings: async () => {
+      const res = await call<{ settings: AssistantSettings; isOwner: boolean; models?: AiModelChoices }>('/api/assistant/settings');
+      rememberAssistantSettings(res.settings);
+      return res;
+    },
+    saveSettings: async (patch: Partial<AssistantSettings>) => {
+      const res = await call<{ settings: AssistantSettings }>('/api/assistant/settings', { method: 'PUT', body: patch });
+      rememberAssistantSettings(res.settings);
+      return res;
+    },
     usage: (month?: string) =>
       call<AssistantUsage>(`/api/assistant/usage${month ? `?month=${encodeURIComponent(month)}` : ''}`),
     saveMemberLimit: (userId: string, patch: { monthlyBudgetCents?: number | null; readOnly?: boolean }) =>

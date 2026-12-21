@@ -56,6 +56,7 @@ import {
   usePopPage,
   PopMarker,
  holdForPopSlap,
+  SheetPresence,
 } from '@homeup/ui';
 import { VAPOR } from '@homeup/core';
 import {
@@ -77,6 +78,7 @@ import {
   setupItems$,
   useModules,
   syncedGroupId,
+  useLatched,
   useReconnectSync,
   useStoreHelpers,
   type Checklist,
@@ -289,10 +291,14 @@ export function CaptureSheet() {
   // slots/search.ts), read only while the sheet is open. Read here, gated on
   // `open` too: recipes, checklists and wants for their result rows' bodies,
   // and documents from the phone's synced store, handed to the index.
-  const recipes$store = recipes$(syncedGroup(recipes$));
-  const checklists$store = checklists$(syncedGroup(checklists$));
-  const shopper$store = shopperWants$(syncedGroup(shopperWants$));
-  const documents$store = documents$(syncedGroup(documents$));
+  // Only search reads these (no compose sheet writes them), so they open, and
+  // sync, from the sheet's first open rather than on every launch, then stay open.
+  const searchedYet = useLatched(held);
+  const searchGroup = (store$: { collection: string }) => syncedGroupId(store$, groupId, modules.enabled, searchedYet);
+  const recipes$store = recipes$(searchGroup(recipes$));
+  const checklists$store = checklists$(searchGroup(checklists$));
+  const shopper$store = shopperWants$(searchGroup(shopperWants$));
+  const documents$store = documents$(searchGroup(documents$));
   useReconnectSync(recipes$store);
   useReconnectSync(checklists$store);
   useReconnectSync(shopper$store);
@@ -718,27 +724,32 @@ export function CaptureSheet() {
             memberProfiles={memberProfiles}
             onSave={(item) => { writeGrocery(item); setActiveModal(null); setEditingGrocery(undefined); setNewGroceryName(''); }}
           />
-          <CostModal
-            key={`cost-${editingCost?.id ?? `new-${newCostName}`}-${activeModal === 'cost'}`}
-            open={activeModal === 'cost'}
-            item={editingCost}
-            groupId={groupId}
-            currentUserId={currentUserId}
-            defaultName={newCostName || undefined}
-            onClose={() => { setActiveModal(null); setEditingCost(undefined); setNewCostName(''); }}
-            onSave={(item) => { writeCost(item); setActiveModal(null); setEditingCost(undefined); setNewCostName(''); }}
-          />
-          <SetupItemSheet
-            key={`setup-${editingSetup?.id ?? 'new'}-${activeModal === 'setup'}`}
-            open={activeModal === 'setup'}
-            onOpenChange={(next) => { if (!next) { setActiveModal(null); setEditingSetup(undefined); } }}
-            item={editingSetup}
-            groupId={groupId}
-            stores={setupStores}
-            onStoreCreated={(store) => setSetupStores((prev) => [...prev, store])}
-            onSave={(item) => writeSetup(item)}
-            onDelete={(itemId) => softDeleteSetup(itemId)}
-          />
+          {/* Keyed by open, so each open is a fresh sheet and a close drops it at once: mounted only while open, it costs nothing closed. */}
+          {activeModal === 'cost' && (
+            <CostModal
+              key={`cost-${editingCost?.id ?? `new-${newCostName}`}-${activeModal === 'cost'}`}
+              open={activeModal === 'cost'}
+              item={editingCost}
+              groupId={groupId}
+              currentUserId={currentUserId}
+              defaultName={newCostName || undefined}
+              onClose={() => { setActiveModal(null); setEditingCost(undefined); setNewCostName(''); }}
+              onSave={(item) => { writeCost(item); setActiveModal(null); setEditingCost(undefined); setNewCostName(''); }}
+            />
+          )}
+          {activeModal === 'setup' && (
+            <SetupItemSheet
+              key={`setup-${editingSetup?.id ?? 'new'}-${activeModal === 'setup'}`}
+              open={activeModal === 'setup'}
+              onOpenChange={(next) => { if (!next) { setActiveModal(null); setEditingSetup(undefined); } }}
+              item={editingSetup}
+              groupId={groupId}
+              stores={setupStores}
+              onStoreCreated={(store) => setSetupStores((prev) => [...prev, store])}
+              onSave={(item) => writeSetup(item)}
+              onDelete={(itemId) => softDeleteSetup(itemId)}
+            />
+          )}
           {/* Opens over the current screen, like the other quick adds, so
               the screen behind stays put. Open goes to the saved recipe. */}
           {recipeMounted && (
@@ -754,13 +765,16 @@ export function CaptureSheet() {
               }
             />
           )}
-          <CaptureFlow
-            open={activeModal === 'doc'}
-            onClose={() => setActiveModal(null)}
-            groupId={groupId}
-            groupTags={groupTags}
-            onUploaded={() => setActiveModal(null)}
-          />
+          {/* Mounted while open and through its close (SheetPresence): every close resets it, so a fresh one is the same. */}
+          <SheetPresence open={activeModal === 'doc'}>
+            <CaptureFlow
+              open={activeModal === 'doc'}
+              onClose={() => setActiveModal(null)}
+              groupId={groupId}
+              groupTags={groupTags}
+              onUploaded={() => setActiveModal(null)}
+            />
+          </SheetPresence>
         </>
       )}
     </>

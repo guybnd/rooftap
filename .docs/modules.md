@@ -422,7 +422,7 @@ After the generator runs:
 - a screen queries Supabase, opens an OS dialog, or imports the React Native `Modal`.
 - a module with settings has no settings row in its screen menu (section 16).
 
-Modules that are older than these rules have their gaps in `module-conformance-baseline.ts`. The list can only get shorter. A new gap fails the test, and so does a fixed gap that is still on the list.
+Modules that are older than these rules have their gaps in `module-conformance-baseline.ts`. The list can only get shorter. A new gap fails the test. A fixed gap that is still on the list only gives a warning, so the order in which PRs merge cannot break `main`.
 
 ## 16. Module settings
 

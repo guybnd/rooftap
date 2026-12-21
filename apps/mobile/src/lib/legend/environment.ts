@@ -50,6 +50,57 @@ AppState.addEventListener('change', (state) => {
   if (state !== 'active') resumeStagger.clear();
 });
 
+/**
+ * One platform subscription shared by many callbacks: every store's sync
+ * coordinator listens to NetInfo and AppState, and 20 to 30 stores each with
+ * their own listeners ran 60 to 90 callbacks per event through the bridge.
+ * The first callback attaches the subscription and the last one detaches it.
+ * Each event reaches the callbacks in the order they were added, over a copy,
+ * as React Native's own emitter does.
+ */
+function createFanOut<T>(attach: (emit: (value: T) => void) => () => void) {
+  const callbacks = new Set<(value: T) => void>();
+  let detach: (() => void) | null = null;
+  const emit = (value: T) => {
+    for (const callback of [...callbacks]) callback(value);
+  };
+  return {
+    add(callback: (value: T) => void): () => void {
+      // A wrapper per add, so the same function added twice is called twice, as two listeners were.
+      const entry = (value: T) => callback(value);
+      callbacks.add(entry);
+      if (!detach) detach = attach(emit);
+      return () => {
+        if (!callbacks.delete(entry)) return;
+        if (callbacks.size === 0 && detach) {
+          const stop = detach;
+          detach = null;
+          stop();
+        }
+      };
+    },
+  };
+}
+
+// The last connection state the shared NetInfo listener saw (null before its first event).
+let lastNetConnected: boolean | null = null;
+const netFanOut = createFanOut<boolean>((emit) => {
+  const unsubscribe = NetInfo.addEventListener((state) => {
+    const connected = !!state.isConnected;
+    lastNetConnected = connected;
+    emit(connected);
+  });
+  return () => {
+    // Detached, the state goes stale: a later listener starts from NetInfo's first call again.
+    lastNetConnected = null;
+    unsubscribe();
+  };
+});
+const appStateFanOut = createFanOut<AppStateStatus>((emit) => {
+  const sub = AppState.addEventListener('change', emit);
+  return () => sub.remove();
+});
+
 const nativeStoreEnvironment: StoreEnvironment = {
   get supabase() {
     return getCurrentSupabaseClient();
@@ -72,29 +123,27 @@ const nativeStoreEnvironment: StoreEnvironment = {
     // once with the current state, and again on every reachability probe or
     // network type change while still online; a pull on each of those ran on
     // every screen mount and several times on every return to the app.
-    let wasConnected: boolean | null = null;
-    const netSub = NetInfo.addEventListener((state) => {
-      const connected = !!state.isConnected;
+    // Starts from the last state the shared listener saw, as NetInfo's own
+    // first call to a new listener would.
+    let wasConnected: boolean | null = lastNetConnected;
+    const unsubscribeNet = netFanOut.add((connected) => {
       if (connected && wasConnected === false) sync();
       wasConnected = connected;
     });
-    const onAppStateChange = (nextState: AppStateStatus) => {
+    const unsubscribeAppState = appStateFanOut.add((nextState) => {
       if (nextState === 'active') resumeStagger.add(sync, collection ? resumeRank(collection) : 3);
-    };
-    const appStateSub = AppState.addEventListener('change', onAppStateChange);
+    });
     return () => {
-      netSub();
-      appStateSub.remove();
+      unsubscribeNet();
+      unsubscribeAppState();
       resumeStagger.remove(sync);
     };
   },
   subscribeForeground(onForeground, onBackground) {
-    const onAppStateChange = (nextState: AppStateStatus) => {
+    return appStateFanOut.add((nextState) => {
       if (nextState === 'active') onForeground();
       else onBackground();
-    };
-    const sub = AppState.addEventListener('change', onAppStateChange);
-    return () => sub.remove();
+    });
   },
   keyValue: {
     getItem(key) {

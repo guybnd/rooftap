@@ -18,6 +18,7 @@ import { Gesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GRAPHITE_COLORS, GRAPHITE_DECK, GRAPHITE_RADIUS, graphiteDeckPlace, nowQueueIndex, springPhysics } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
+import { useLatestCallback } from '../lib/use-latest-callback';
 import { ArriveView } from './arrive';
 import { NOW_CARD_CHROME, NowCardFrame, type NowCardPagerItem, type NowCardPagerProps } from './now-card';
 
@@ -354,50 +355,57 @@ function DeckCard({ item, step, count, cardH, over, advance, still, leaving, exp
       }
     : undefined;
 
-  const pan =
-    top && count > 1
-      ? Gesture.Pan()
-          .activeOffsetX([-D.startPx, D.startPx])
-          .failOffsetY([-D.startPx, D.startPx])
-          // The deck stands over the header from the drag's start: a leaning card's corner rises past the deck's top.
-          .onStart(() => {
-            'worklet';
-            over.value = 1;
-          })
-          .onUpdate((e) => {
-            'worklet';
-            if (going.value) return;
-            dx.value = e.translationX;
-          })
-          .onEnd((e) => {
-            'worklet';
-            over.value = withDelay(MOVING_MS, withTiming(0, { duration: 0 }));
-            if (going.value) return;
-            const x = dx.value;
-            const v = e.velocityX;
-            if (Math.abs(x) > D.goPx || Math.abs(v) > D.goPxS) {
-              const dir = (x || v) > 0 ? 1 : -1;
-              const to = dir * D.flyPx;
-              runOnJS(startFly)();
-              going.value = 1;
-              if (still) {
-                dx.value = to;
-                going.value = 0;
-                runOnJS(off)(1);
+  // off and startFly are fresh closures: the pan calls the latest ones, so it
+  // is built again only when the card's place or the motion setting changes.
+  const offLatest = useLatestCallback(off);
+  const startFlyLatest = useLatestCallback(startFly);
+  const pan = React.useMemo(
+    () =>
+      top && count > 1
+        ? Gesture.Pan()
+            .activeOffsetX([-D.startPx, D.startPx])
+            .failOffsetY([-D.startPx, D.startPx])
+            // The deck stands over the header from the drag's start: a leaning card's corner rises past the deck's top.
+            .onStart(() => {
+              'worklet';
+              over.value = 1;
+            })
+            .onUpdate((e) => {
+              'worklet';
+              if (going.value) return;
+              dx.value = e.translationX;
+            })
+            .onEnd((e) => {
+              'worklet';
+              over.value = withDelay(MOVING_MS, withTiming(0, { duration: 0 }));
+              if (going.value) return;
+              const x = dx.value;
+              const v = e.velocityX;
+              if (Math.abs(x) > D.goPx || Math.abs(v) > D.goPxS) {
+                const dir = (x || v) > 0 ? 1 : -1;
+                const to = dir * D.flyPx;
+                runOnJS(startFlyLatest)();
+                going.value = 1;
+                if (still) {
+                  dx.value = to;
+                  going.value = 0;
+                  runOnJS(offLatest)(1);
+                  return;
+                }
+                // The mock's |v| / 460 on a 0..1 spring, as px a second.
+                dx.value = withSpring(to, { ...FLY, velocity: (dir * Math.abs(v) / D.flyPx) * Math.abs(to - x) }, (done) => {
+                  if (done && going.value === 1) {
+                    going.value = 0;
+                    runOnJS(offLatest)(1);
+                  }
+                });
                 return;
               }
-              // The mock's |v| / 460 on a 0..1 spring, as px a second.
-              dx.value = withSpring(to, { ...FLY, velocity: (dir * Math.abs(v) / D.flyPx) * Math.abs(to - x) }, (done) => {
-                if (done && going.value === 1) {
-                  going.value = 0;
-                  runOnJS(off)(1);
-                }
-              });
-              return;
-            }
-            dx.value = still ? 0 : withSpring(0, BACK);
-          })
-      : undefined;
+              dx.value = still ? 0 : withSpring(0, BACK);
+            })
+        : undefined,
+    [top, count, still, over, going, dx, offLatest, startFlyLatest]
+  );
 
   const cardStyle = useAnimatedStyle(() => {
     const p = graphiteDeckPlace(deckPlace(place.value, advance.value));

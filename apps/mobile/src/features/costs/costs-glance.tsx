@@ -8,7 +8,7 @@
 // always turns the page. Web twin: apps/web/src/app/costs/costs-glance.tsx.
 import * as React from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
-import { ArriveView, CardBox, PopOnBlock, PopPressable, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
+import { ArriveView, CardBox, PopOnBlock, PopPressable, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial, memoRow } from '@homeup/ui';
 import {
   VAPOR,
   vaporFill,
@@ -21,6 +21,7 @@ import {
   recentBillsNote,
   recentVerdictText,
   timeAgo,
+  useToday,
   useCostInsights,
   useRecentSpend,
   useSeenInsights,
@@ -76,11 +77,14 @@ export interface CostsGlanceCardProps {
   bare?: boolean;
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const CostsGlanceCard = memoRow(CostsGlanceCardView);
+
 /**
  * The glance card with its pages built from the bank overview and the money
  * insights: Costs shows it under the month, Home in its Budget space.
  */
-export function CostsGlanceCard(props: CostsGlanceCardProps) {
+function CostsGlanceCardView(props: CostsGlanceCardProps) {
   const { items, goalCents, current, insights, bare } = props;
   const { data } = useUpOverview();
   const { insights: insightList } = useCostInsights(items, { goalCents, marks: insights?.marks });
@@ -270,6 +274,8 @@ export function LatestRows({
   onOpen: () => void;
   onHold?: ((t: SpendingTransaction) => void) | null;
 }) {
+  // The shared day clock (core useToday): "3d ago" moves on at midnight inside the memoised glance card.
+  useToday();
   return (
     <View>
       {payments.map((t, n) => {

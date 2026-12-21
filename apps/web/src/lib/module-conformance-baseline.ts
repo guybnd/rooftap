@@ -1,6 +1,7 @@
 // The gaps modules had when module-conformance.test.ts arrived (2026-10-23).
 // It only shrinks: fix a gap and delete its line here. A new module starts
-// with no entry, so it has to meet every rule.
+// with no entry, so it has to meet every rule. A stale line only warns
+// (scripts/guard-baseline.mjs), so merge order cannot break main.
 import type { ModuleId } from "@homeup/core";
 
 export type ModuleGap =

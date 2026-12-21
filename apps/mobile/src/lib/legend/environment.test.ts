@@ -258,6 +258,96 @@ describe('nativeStoreEnvironment', () => {
     });
   });
 
+  describe('shared NetInfo and AppState subscriptions', () => {
+    it('many coordinators share one NetInfo and one AppState listener', async () => {
+      const { nativeStoreEnvironment } = await import('./environment');
+      // Module-level listeners: the isOnline cache (NetInfo) and the resume-stagger clear (AppState).
+      const baseNet = netInfoListeners.size;
+      const baseApp = appStateListeners.size;
+      const disposers = Array.from({ length: 25 }, () => [
+        nativeStoreEnvironment.subscribeReconnect(vi.fn(), 'household_tasks'),
+        nativeStoreEnvironment.subscribeForeground(vi.fn(), vi.fn()),
+      ]).flat();
+      expect(netInfoListeners.size).toBe(baseNet + 1);
+      expect(appStateListeners.size).toBe(baseApp + 1);
+
+      // The last unsubscribe detaches; earlier ones leave the shared listener in place.
+      for (const dispose of disposers.slice(1)) dispose();
+      expect(netInfoListeners.size).toBe(baseNet + 1);
+      expect(appStateListeners.size).toBe(baseApp + 1);
+      disposers[0]();
+      expect(netInfoListeners.size).toBe(baseNet);
+      expect(appStateListeners.size).toBe(baseApp);
+    });
+
+    it("each unsubscribe removes only its own callback, and a second call does nothing", async () => {
+      const { nativeStoreEnvironment } = await import('./environment');
+      const a = { fg: vi.fn(), bg: vi.fn() };
+      const b = { fg: vi.fn(), bg: vi.fn() };
+      const disposeA = nativeStoreEnvironment.subscribeForeground(a.fg, a.bg);
+      nativeStoreEnvironment.subscribeForeground(b.fg, b.bg);
+      disposeA();
+      disposeA();
+      fireAppState('background');
+      fireAppState('active');
+      expect(a.bg).not.toHaveBeenCalled();
+      expect(a.fg).not.toHaveBeenCalled();
+      expect(b.bg).toHaveBeenCalledTimes(1);
+      expect(b.fg).toHaveBeenCalledTimes(1);
+    });
+
+    it('the same callbacks added twice run twice, as two listeners did', async () => {
+      const { nativeStoreEnvironment } = await import('./environment');
+      const fg = vi.fn();
+      const bg = vi.fn();
+      const first = nativeStoreEnvironment.subscribeForeground(fg, bg);
+      nativeStoreEnvironment.subscribeForeground(fg, bg);
+      fireAppState('active');
+      expect(fg).toHaveBeenCalledTimes(2);
+      first();
+      fireAppState('active');
+      expect(fg).toHaveBeenCalledTimes(3);
+    });
+
+    it('a coordinator added while offline syncs on the next reconnect', async () => {
+      const { nativeStoreEnvironment } = await import('./environment');
+      const first = vi.fn();
+      nativeStoreEnvironment.subscribeReconnect(first);
+      fireNetInfo(false);
+      // Joins after the offline event: NetInfo's own first call used to tell it so.
+      const late = vi.fn();
+      nativeStoreEnvironment.subscribeReconnect(late);
+      fireNetInfo(true);
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(late).toHaveBeenCalledTimes(1);
+    });
+
+    it('a coordinator added while online does not sync on online events', async () => {
+      const { nativeStoreEnvironment } = await import('./environment');
+      nativeStoreEnvironment.subscribeReconnect(vi.fn());
+      fireNetInfo(true);
+      const late = vi.fn();
+      nativeStoreEnvironment.subscribeReconnect(late);
+      fireNetInfo(true);
+      expect(late).not.toHaveBeenCalled();
+    });
+
+    it('after the last coordinator leaves, a new one starts from NetInfo again', async () => {
+      const { nativeStoreEnvironment } = await import('./environment');
+      const dispose = nativeStoreEnvironment.subscribeReconnect(vi.fn());
+      fireNetInfo(false);
+      dispose();
+      const next = vi.fn();
+      nativeStoreEnvironment.subscribeReconnect(next);
+      // NetInfo's first call to the new shared listener: online, not a change it saw.
+      fireNetInfo(true);
+      expect(next).not.toHaveBeenCalled();
+      fireNetInfo(false);
+      fireNetInfo(true);
+      expect(next).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('localStoredSizes counts stored bytes in SQLite, without loading the values', async () => {
     const { localStoredSizes } = await import('./environment');
     sqliteData.clear();

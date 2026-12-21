@@ -8,11 +8,13 @@
 // its opacity moves, so it costs no layout.
 import * as React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { GlowSvg } from '../primitives/glow-svg';
 import { GRAPHITE_GLOW, edgeLineCss, hueSwatch, sectionHue } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { useLoop } from '../primitives/use-loop';
 
 const E = GRAPHITE_GLOW.ellipse;
 const L = GRAPHITE_GLOW.line;
@@ -86,29 +88,31 @@ function EdgeLightLayer({ sectionId, className, breathe, top = 0, level }: EdgeL
   const own = useSharedValue(still ? 1 : 0);
   const opacity = level ?? own;
   const page = React.useContext(PageLightContext);
+  const breathes = breathe === true && !level && !still;
   React.useEffect(() => {
-    // The card lights it.
-    if (level) return;
+    // The card lights it; a breathing light is lit by its loop below.
+    if (level || breathes) return;
     if (still) {
       opacity.value = 1;
       return;
     }
     opacity.value = 0;
-    const lit = ignition();
-    if (!breathe) {
-      opacity.value = lit;
-    } else {
-      const half = GRAPHITE_GLOW.breatheMs / 2;
-      opacity.value = withSequence(
-        lit,
-        withRepeat(
-          withSequence(withTiming(GRAPHITE_GLOW.breatheLow, { duration: half, easing: BREATHE }), withTiming(1, { duration: half, easing: BREATHE })),
-          -1
-        )
-      );
-    }
+    opacity.value = ignition();
     return () => cancelAnimation(opacity);
-  }, [still, breathe, opacity, level]);
+  }, [still, breathes, opacity, level]);
+  // Graphite's breathe: ignite, then low and back to full, held while the page is out of sight.
+  useLoop(opacity, {
+    enabled: breathes,
+    from: 1,
+    cycle: () => {
+      const half = GRAPHITE_GLOW.breatheMs / 2;
+      return withSequence(withTiming(GRAPHITE_GLOW.breatheLow, { duration: half, easing: BREATHE }), withTiming(1, { duration: half, easing: BREATHE }));
+    },
+    lead: (loop) => {
+      opacity.value = 0;
+      return withSequence(ignition(), loop);
+    },
+  });
   const fade = useAnimatedStyle(() => ({ opacity: opacity.value * (page ? page.value : 1) }));
   const line = React.useMemo(
     () => ({ position: 'absolute' as const, left: L.left, right: `${L.rightPct * 100}%` as const, top: 0, height: 1, opacity: L.opacity, experimental_backgroundImage: edgeLineCss(hue) }),
@@ -117,7 +121,7 @@ function EdgeLightLayer({ sectionId, className, breathe, top = 0, level }: EdgeL
   return (
     <View pointerEvents="none" className={cn('absolute inset-0 overflow-hidden', className)}>
       <Animated.View style={[StyleSheet.absoluteFill, fade]}>
-        <Svg width={E.x + E.rx} height={E.y + E.ry} style={[styles.corner, top ? { top: -top } : null]}>
+        <GlowSvg width={E.x + E.rx} height={E.y + E.ry} style={[styles.corner, top ? { top: -top } : null]}>
           <Defs>
             <RadialGradient id={id} cx={E.x} cy={E.y} rx={E.rx} ry={E.ry} gradientUnits="userSpaceOnUse">
               <Stop offset={0} stopColor={hue} stopOpacity={E.alpha} />
@@ -125,7 +129,7 @@ function EdgeLightLayer({ sectionId, className, breathe, top = 0, level }: EdgeL
             </RadialGradient>
           </Defs>
           <Rect x={0} y={0} width={E.x + E.rx} height={E.y + E.ry} fill={`url(#${id})`} />
-        </Svg>
+        </GlowSvg>
         {top === 0 && <View style={line} />}
       </Animated.View>
     </View>

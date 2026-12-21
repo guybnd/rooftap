@@ -10,6 +10,7 @@ import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
 import { VAPOR, popDropShadow } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopPressable } from '../primitives/pop-press';
+import { cacheByKey } from '../lib/key-cache';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -50,7 +51,9 @@ const POP_ROW = { borderWidth: 0, backgroundColor: 'transparent', gap: 9, paddin
 const POP_SEGMENT_TEXT = { color: '#161616', fontWeight: '700' } as const;
 const POP_PICKED = { paddingHorizontal: 12, zIndex: 2, elevation: 2 } as const;
 const POP_FLAT_PRESSED = { transform: [{ translateY: 1 }] } as const;
-function popFlat(night: boolean) {
+const popFlat = (night: boolean) => popFlatByKey(night ? '1' : '0');
+const popFlatByKey = cacheByKey((k: string) => popFlatOf(k === '1'));
+function popFlatOf(night: boolean) {
   return {
     paddingHorizontal: 12,
     borderWidth: 2,
@@ -64,7 +67,9 @@ function popFlat(night: boolean) {
 // Pick-one toggle (Guy's pick A): one joined sticker split by ink lines, the
 // picked segment filled with the accent and pressed in. Rows of five or more
 // options keep the loose stickers above.
-function popBar(night: boolean, tint: string) {
+const popBar = (night: boolean, tint: string) => popBarByKey(`${night ? 1 : 0}|${tint}`);
+const popBarByKey = cacheByKey((k: string) => popBarOf(k[0] === '1', k.slice(2)));
+function popBarOf(night: boolean, tint: string) {
   const ink = night ? VAPOR.ink : '#161616';
   return {
     borderWidth: 2.5,
@@ -79,7 +84,12 @@ function popBar(night: boolean, tint: string) {
     boxShadow: popDropShadow('m', ink),
   } as const;
 }
-function popBarSegment(night: boolean, first: boolean, picked: boolean, accent: string) {
+// Each style factory keeps one object per input, so a segment's style stays
+// the same object between draws (Pop batch 4).
+const popBarSegment = (night: boolean, first: boolean, picked: boolean, accent: string) =>
+  popBarSegmentByKey(`${night ? 1 : 0}${first ? 1 : 0}${picked ? 1 : 0}|${accent}`);
+const popBarSegmentByKey = cacheByKey((k: string) => popBarSegmentOf(k[0] === '1', k[1] === '1', k[2] === '1', k.slice(4)));
+function popBarSegmentOf(night: boolean, first: boolean, picked: boolean, accent: string) {
   return {
     borderTopWidth: 0,
     borderRightWidth: 0,

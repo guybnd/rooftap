@@ -16,6 +16,8 @@ import * as React from 'react';
 import { Pressable, View, useWindowDimensions, type LayoutChangeEvent, type ViewProps } from 'react-native';
 import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue, useSharedValue, runOnJS, runOnUI, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { popStageScale } from '../primitives/pop-stage';
+import { boxMove } from '../lib/box-move';
+import { useAwakeInterval } from '../primitives/use-loop';
 import {
   GRAPHITE_HEADER,
   GRAPHITE_SKY_CHART,
@@ -199,6 +201,7 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
     },
     [on],
   );
+  const checkRef = React.useRef<(() => void) | null>(null);
   React.useEffect(() => {
     if (!on || !pageTopRef) return;
     // Fresh each time the header starts folding (a lens closing): nothing kept from before counts as agreement.
@@ -224,9 +227,13 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
       lastReal.value = real;
       if (agreed && Math.abs(real - scrollY.value) > 2) scrollY.value = real;
     };
-    const timer = setInterval(() => runOnUI(check)(), 500);
-    return () => clearInterval(timer);
+    checkRef.current = () => runOnUI(check)();
+    return () => {
+      checkRef.current = null;
+    };
   }, [on, pageTopRef, anchor, movedAt, stagedAt, lastReal, scrollY]);
+  // The drift check holds while Home is a hidden tab or the app is in the background.
+  useAwakeInterval(() => checkRef.current?.(), 500, !!on && !!pageTopRef);
 
   // The mock's header is sticky: it holds still at the top while the page under it scrolls.
   const pin = useAnimatedStyle(() => {
@@ -238,7 +245,13 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   // The ground reaches up behind the status bar too (the mocks' bars cover it): the page scrolled on under it before (HOUP-760 film).
   const statusPx = useSafeAreaInsets().top;
   const windowH = useWindowDimensions().height;
-  const groundStyle = useAnimatedStyle(() => ({ height: statusPx + belowStatusPx + height.value - (height.value - barBottom) * progress.value }));
+  // The ground keeps its whole height and slides up as the header folds (its
+  // contents slide back down by as much), so a scroll frame moves it on the
+  // props-only path: animating its height re-laid out the whole page on every
+  // frame of a fold (HOUP-992). Its height changes only on a layout.
+  const groundSize = useAnimatedStyle(() => ({ height: statusPx + belowStatusPx + height.value }));
+  const groundMove = useAnimatedStyle(() => ({ transform: [{ translateY: -(height.value - barBottom) * progress.value }] }));
+  const groundBack = useAnimatedStyle(() => ({ transform: [{ translateY: (height.value - barBottom) * progress.value }] }));
   const lineStyle = useAnimatedStyle(() => ({ opacity: popHeaderLineOpacity(progress.value) }));
   // Pop graffiti (HOUP-889): at rest the ground lets the page's doodles show; it fills in as the header folds (as on the web).
   const graffiti = useGraffitiOn() && !graphite;
@@ -258,14 +271,14 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
           <Animated.View
             // Graphite: the page's own ground and a 1 px line in the border colour (the Graphite mock's bar).
             className={graphite ? 'bg-background' : undefined}
-            style={[{ position: 'absolute', top: -belowStatusPx - statusPx, left: -sidePx, right: -sidePx, overflow: 'hidden' }, graphite || graffiti ? null : { backgroundColor: ground }, groundStyle]}
+            style={[{ position: 'absolute', top: -belowStatusPx - statusPx, left: -sidePx, right: -sidePx, overflow: 'hidden' }, graphite || graffiti ? null : { backgroundColor: ground }, groundSize, groundMove]}
           >
             {graffiti ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: ground }, fillStyle]} /> : null}
             {/* Graphite: the page's lit ground drawn again from the top of the screen, so the light runs on under the header with no line where it ends (HOUP-763). */}
             {graphite ? (
-              <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: windowH }}>
+              <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: windowH }, groundBack]}>
                 <KitGround />
-              </View>
+              </Animated.View>
             ) : null}
             <Animated.View
               pointerEvents="none"
@@ -451,19 +464,31 @@ export function PopShrinkPart({ part, fontPx, children, onLayout, style, ...prop
 /**
  * The sky band's own box (Guy's pick B, fold F1, HOUP-842): drawn behind the band's contents, it fills the band
  * at rest and, as the header folds, closes to a pill around the weather at the bar's right end and fades (core
- * popBandChrome). Its box is animated, not scaled, so the ink outline keeps its width. Outside a folding header
- * it just fills the band.
+ * popBandChrome). Outside a folding header it just fills the band.
+ *
+ * It is a nine-piece box (Guy's pick C, HOUP-1000): four round corners that only move, and two bars that
+ * stretch between them. Every piece keeps the size it has at rest and is moved by transforms, so a fold frame
+ * never lays the header out again, and the corners stay round as they would on a resized box.
+ * `children` sit on a layer that follows the box (a press lands where the box is) and draw nothing of it.
  */
-export function PopShrinkBandChrome({ style, children, ...props }: ViewProps) {
+export function PopShrinkBandChrome({ fill, radius, dim = false, children }: { fill: string; radius: number; dim?: boolean; children?: React.ReactNode }) {
   const shrink = React.useContext(ShrinkContext);
   const ref = React.useRef<View>(null);
   const rest = useSharedValue({ x: 0, y: 0, width: 0, height: 0 });
+  // How far the header reaches past the band on each side. The paint layer spans the whole header: it is
+  // composited offscreen as one layer, and that layer clips to its own bounds, so a band-sized one cut the box
+  // off at the band's right edge as it moved to the pill past the band (the first build, on a phone).
+  const [reach, setReach] = React.useState({ left: 0, top: 0, right: 0, bottom: 0 });
   const measureMe = React.useCallback(() => {
     const host = shrink?.host.current;
     const me = ref.current;
     if (!shrink?.on || !host || !me) return;
     me.measureLayout(host, (x, y, width, height) => {
       rest.value = { x, y, width, height };
+      host.measure((_hx, _hy, hostW, hostH) => {
+        const next = { left: Math.max(0, x), top: Math.max(0, y), right: Math.max(0, hostW - x - width), bottom: Math.max(0, hostH - y - height) };
+        setReach((was) => (was.left === next.left && was.top === next.top && was.right === next.right && was.bottom === next.bottom ? was : next));
+      });
     });
   }, [shrink, rest]);
   React.useEffect(() => {
@@ -471,34 +496,73 @@ export function PopShrinkBandChrome({ style, children, ...props }: ViewProps) {
   }, [measureMe, shrink?.layoutTick, shrink?.on]);
   const progress = shrink?.on && !shrink.graphite ? shrink.progress : undefined;
   const bandSky = shrink?.bandSky;
-  const box = useAnimatedStyle(() => {
+  // Where the box is now, against where it is at rest. Null: it fills the band, as at rest.
+  const now = useDerivedValue<BandNow>(() => {
+    const at = rest.value;
     // No weather in the band (tips alone): it holds still and fades with the date around it.
-    if (!progress || !bandSky || rest.value.width === 0 || bandSky.value.width === 0) return { left: 0, top: 0, width: '100%', height: '100%', opacity: 1 };
+    if (!progress || !bandSky || at.width === 0 || bandSky.value.width === 0) return null;
     const sky = bandSky.value;
-    const r = popBandChrome(progress.value, rest.value, sky, { x: sky.fixX, y: sky.fixY });
-    return { left: r.x - rest.value.x, top: r.y - rest.value.y, width: r.width, height: r.height, opacity: r.opacity };
+    const r = popBandChrome(progress.value, at, sky, { x: sky.fixX, y: sky.fixY });
+    return { x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height, rw: at.width, rh: at.height, o: r.opacity };
+  });
+  const R = radius;
+  // The pieces overlap, so each is drawn solid and the fill's own alpha (the night wash), the press dim and the
+  // fade go on the group, composited as one layer: an overlap never shows darker or brighter.
+  const { solid: ink, alpha } = splitAlpha(fill);
+  const groupAlpha = alpha * (dim ? BAND_DIM : 1);
+  const paint = useAnimatedStyle(() => ({ opacity: groupAlpha * (now.value ? now.value.o : 1) }), [groupAlpha]);
+  // The bars move and stretch from their top left corner (the corners are BandCorner).
+  // Each piece is moved from its rest box to its box now about its own centre (React Native's default origin), so
+  // the maths does not lean on transformOrigin (the first build showed a square right corner mid-fold on Android).
+  const across = useAnimatedStyle(() => {
+    const m = now.value;
+    if (!m) return STILL;
+    const r = Math.min(R, m.w / 2, m.h / 2);
+    return boxMove(0, R, m.rw, m.rh - 2 * R, m.x, m.y + r, m.w, m.h - 2 * r);
+  });
+  const down = useAnimatedStyle(() => {
+    const m = now.value;
+    if (!m) return STILL;
+    const r = Math.min(R, m.w / 2, m.h / 2);
+    return boxMove(R, 0, m.rw - 2 * R, m.rh, m.x + r, m.y, m.w - 2 * r, m.h);
+  });
+  const hit = useAnimatedStyle(() => {
+    const m = now.value;
+    if (!m) return STILL;
+    return boxMove(0, 0, m.rw, m.rh, m.x, m.y, m.w, m.h);
   });
   // Faded out, the band's button leaves the screen reader too (the bar's own "back to the top" takes its place).
   // One render when it crosses, not per frame.
   const [gone, setGone] = React.useState(false);
   useAnimatedReaction(
-    () => {
-      if (!progress || !bandSky || rest.value.width === 0 || bandSky.value.width === 0) return false;
-      const sky = bandSky.value;
-      return popBandChrome(progress.value, rest.value, sky, { x: sky.fixX, y: sky.fixY }).opacity <= 0;
-    },
-    (now, before) => {
-      if (now !== before) runOnJS(setGone)(now);
+    () => (now.value ? now.value.o <= 0 : false),
+    (is, before) => {
+      if (is !== before) runOnJS(setGone)(is);
     },
   );
+  const solid = { backgroundColor: ink };
   return (
     <View ref={ref} pointerEvents="box-none" style={BAND_FILL} onLayout={measureMe} collapsable={false}>
       <Animated.View
-        {...props}
+        pointerEvents="none"
+        style={[{ position: 'absolute', left: -reach.left, top: -reach.top, right: -reach.right, bottom: -reach.bottom }, paint]}
+        needsOffscreenAlphaCompositing
+        renderToHardwareTextureAndroid={false}
+      >
+        <View style={{ position: 'absolute', left: reach.left, top: reach.top, right: reach.right, bottom: reach.bottom }}>
+          <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: R, bottom: R }, solid, across]} />
+          <Animated.View style={[{ position: 'absolute', left: R, right: R, top: 0, bottom: 0 }, solid, down]} />
+          <BandCorner now={now} cx={0} cy={0} radius={R} fill={ink} />
+          <BandCorner now={now} cx={1} cy={0} radius={R} fill={ink} />
+          <BandCorner now={now} cx={0} cy={1} radius={R} fill={ink} />
+          <BandCorner now={now} cx={1} cy={1} radius={R} fill={ink} />
+        </View>
+      </Animated.View>
+      <Animated.View
         pointerEvents={gone ? 'none' : 'box-none'}
         importantForAccessibility={gone ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={gone}
-        style={[{ position: 'absolute' }, style, box]}
+        style={[BAND_FILL, hit]}
       >
         {children}
       </Animated.View>
@@ -506,4 +570,41 @@ export function PopShrinkBandChrome({ style, children, ...props }: ViewProps) {
   );
 }
 
+const BAND_DIM = 0.8;
+
+/** A colour as a solid one and its alpha: `#rrggbbaa` splits, anything else is solid already. */
+export function splitAlpha(color: string): { solid: string; alpha: number } {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(color);
+  return m ? { solid: `#${m[1]}`, alpha: parseInt(m[2], 16) / 255 } : { solid: color, alpha: 1 };
+}
+
+type BandNow = { x: number; y: number; w: number; h: number; rw: number; rh: number; o: number } | null;
+
+/** One round corner of the band's box: it keeps its size and moves with its corner (smaller only on a box too short for it). */
+function BandCorner({ now, cx, cy, radius: R, fill }: { now: SharedValue<BandNow>; cx: 0 | 1; cy: 0 | 1; radius: number; fill: string }) {
+  const move = useAnimatedStyle(() => {
+    const m = now.value;
+    if (!m) return STILL;
+    const r = Math.min(R, m.w / 2, m.h / 2);
+    // The circle's centre at rest and now: R (or r) in from its corner.
+    const fromX = cx ? m.rw - R : R;
+    const fromY = cy ? m.rh - R : R;
+    const toX = cx ? m.x + m.w - r : m.x + r;
+    const toY = cy ? m.y + m.h - r : m.y + r;
+    const k = R > 0 ? r / R : 1;
+    return { transform: [{ translateX: toX - fromX }, { translateY: toY - fromY }, { scaleX: k }, { scaleY: k }] };
+  });
+  const place = {
+    position: 'absolute',
+    width: 2 * R,
+    height: 2 * R,
+    borderRadius: R,
+    backgroundColor: fill,
+    [cx ? 'right' : 'left']: 0,
+    [cy ? 'bottom' : 'top']: 0,
+  } as const;
+  return <Animated.View style={[place, move]} />;
+}
 const BAND_FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+const STILL = { transform: [{ translateX: 0 }, { translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }] };
+

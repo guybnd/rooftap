@@ -69,13 +69,16 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  type PickerOption, RowMenuItem, stickerStyle, usePopInk, usePopKeywordGlyph } from '@homeup/ui';
+  type PickerOption, RowMenuItem, stickerStyle, usePopInk, usePopKeywordGlyph,
+  memoRow,
+} from '@homeup/ui';
 import {
   CADENCE_LABEL,
   CATEGORY_META,
   formatMoney,
   listDocumentsForEntity,
   timeAgo,
+  useToday,
   syncCostReminders,
   type StepBackResult,
   useEntityCommentCount,
@@ -261,7 +264,10 @@ export function CategoryChip({ category, keyword }: { category: CostCategory | n
 
 // H6: the row's date is relative, never "7 Oct" or raw ISO (core
 // costs/cost-dates.ts, shared with web).
-export function CostRow({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const CostRow = memoRow(CostRowView);
+
+function CostRowView({
   item,
   groupId,
   currentUserId,
@@ -280,6 +286,8 @@ export function CostRow({
 }: CostRowProps) {
   // Up Bank: a line linked to payments says when it was last paid instead of its date.
   const bankLink = useCostBankLink(item.id);
+  // The shared day clock (core useToday): this memoised row's dates, "ends in" and "paid 3d ago" move on at midnight.
+  useToday();
   const paidInMonth = useCostActual(item.id, month);
   const categoryChoices = useCostCategoryChoices(item.category);
   const categoryPickerOptions = React.useMemo<PickerOption[]>(

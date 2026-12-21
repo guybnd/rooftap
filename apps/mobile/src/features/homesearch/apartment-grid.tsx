@@ -39,7 +39,7 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowUpDown, Check, Plus, Search } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, EmptyState, ListItem, ListItemContent, ListItemTitle } from '@homeup/ui';
-import { createdAtSortValue, type Agent, type ApartmentAgent, type ApartmentComment, type ApartmentWithScore } from '@homeup/core';
+import { createdAtSortValue, type Agent, type ApartmentAgent, type ApartmentComment, type ApartmentWithScore, type Appointment } from '@homeup/core';
 import { ApartmentCard } from './apartment-card';
 
 export type SortOption = 'newest' | 'prelim' | 'score' | 'rent-asc' | 'rent-desc';
@@ -100,6 +100,8 @@ export interface ApartmentGridProps {
   latestComments?: Record<string, Pick<ApartmentComment, 'content' | 'user_id' | 'created_at'>[]>;
   rentMin?: number | null;
   rentMax?: number | null;
+  /** The screen's appointments grouped by apartment: each card gets its own list. */
+  appointmentsByApartment?: ReadonlyMap<string, Appointment[]>;
   agentFilter?: string[];
   isFiltered?: boolean;
   /** A search / quick filter / agent filter narrows the list: show "N shown". */
@@ -117,6 +119,7 @@ export function ApartmentGrid({
   latestComments,
   rentMin,
   rentMax,
+  appointmentsByApartment,
   agentFilter,
   isFiltered,
   narrowed,
@@ -222,6 +225,7 @@ export function ApartmentGrid({
             latestComments={latestComments?.[apartment.id]}
             rentMin={rentMin}
             rentMax={rentMax}
+            appointments={appointmentsByApartment?.get(apartment.id)}
           />
         ))}
       </View>

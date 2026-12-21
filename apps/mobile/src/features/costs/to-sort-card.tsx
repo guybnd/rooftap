@@ -6,7 +6,7 @@
 // dots show how many are left. Web twin: apps/web/src/app/costs/to-sort-card.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Text, cn, haptics } from '@homeup/ui';
+import { Text, cn, haptics, memoRow } from '@homeup/ui';
 import {
   CATEGORY_META,
   costShopsToSort,
@@ -26,7 +26,10 @@ const LABEL = 'text-micro-label uppercase text-muted-foreground';
 const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 const DOTS = 6;
 
-export function ToSortCard({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const ToSortCard = memoRow(ToSortCardView);
+
+function ToSortCardView({
   month,
   monthName,
   choices,

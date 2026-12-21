@@ -20,15 +20,11 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X,
 import {
   recipes$,
   recipeIngredients$,
-  formatCountdown,
-  formatTimerDuration,
   ingredientPillLabel,
   meterSegments,
   recipeSteps,
   stepIngredients,
   stepSpeech,
-  stepTimerStates,
-  useCookClock,
   useCooks,
   useReconnectSync,
   type Recipe,
@@ -36,8 +32,8 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
-import { askTimerNotificationPermission } from '@/components/cook/cook-alarms';
 import { CookAsk } from '@/components/cook/cook-ask';
+import { CookStepTimers } from '@/components/cook/cook-step-timers';
 import { useRows } from '@homeup/core';
 
 function useWakeLock(active: boolean): void {
@@ -95,7 +91,6 @@ export default function CookModePage() {
   const cook = cooks.cookForRecipe(recipeId);
   const [localStep, setLocalStep] = useState(0);
   const step = cook ? cook.step : Math.min(localStep, Math.max(0, steps.length - 1));
-  const now = useCookClock(!!cook && cook.session.timers.length > 0);
 
   // Opening cook mode starts the cook (or picks up the one running).
   const started = useRef(false);
@@ -167,7 +162,6 @@ export default function CookModePage() {
 
   const current = steps[step];
   const used = current ? stepIngredients(current, allIngredients) : [];
-  const timerStates = current ? stepTimerStates(cook?.session ?? null, current, step, now) : [];
   const meter = meterSegments(step + 1, Math.max(1, steps.length));
   const last = step >= steps.length - 1;
   const leave = () => router.push(`/recipes/${recipeId}`);
@@ -268,64 +262,8 @@ export default function CookModePage() {
               </div>
             )}
 
-            {cooks.enabled && timerStates.length > 0 && (
-              <div className="flex flex-col items-start gap-2">
-                {timerStates.map((t) => {
-                  const r = t.running;
-                  const timerId = r?.timer.id;
-                  if (!r) {
-                    return (
-                      <button
-                        key={t.index}
-                        type="button"
-                        onClick={() => {
-                          askTimerNotificationPermission();
-                          cooks.start(recipeId, { step, index: t.index });
-                        }}
-                        className="inline-flex h-11 items-center gap-2 rounded-full bg-primary/15 px-4 text-sm font-semibold text-primary hover:bg-primary/25"
-                      >
-                        Start {formatTimerDuration(t.seconds)} timer
-                        {t.label && t.label !== 'Timer' ? <span className="font-normal">· {t.label}</span> : null}
-                      </button>
-                    );
-                  }
-                  return (
-                    <div key={t.index} className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          'inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold',
-                          r.state === 'done' ? 'bg-destructive/15 text-destructive' : 'bg-primary/15 text-primary',
-                        )}
-                      >
-                        <span className="font-mono tabular-nums">{r.state === 'done' ? 'Done' : formatCountdown(r.remainingMs)}</span>
-                        {t.label}
-                      </span>
-                      {cook && timerId && r.state !== 'done' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            r.state === 'paused' ? cooks.resume(cook.session.id, timerId) : cooks.pause(cook.session.id, timerId)
-                          }
-                          aria-label={r.state === 'paused' ? 'Resume timer' : 'Pause timer'}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                        >
-                          {r.state === 'paused' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                        </button>
-                      )}
-                      {cook && timerId && (
-                        <button
-                          type="button"
-                          onClick={() => cooks.stopTimer(cook.session.id, timerId)}
-                          aria-label={r.state === 'done' ? 'Dismiss timer' : 'Stop timer'}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+            {cooks.enabled && current && (
+              <CookStepTimers cook={cook} cooks={cooks} recipeId={recipeId} step={current} stepIndex={step} />
             )}
 
             <p className="mt-auto pt-2 text-center text-xs text-muted-foreground">

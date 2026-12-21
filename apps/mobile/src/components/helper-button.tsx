@@ -7,7 +7,7 @@
 import { briefCount, helperAvailable, moduleHelper, openAssistantPopup, useHelperBrief, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
-import { ActionMenu, SheetLinkRow, type ActionMenuProps } from '@homeup/ui';
+import { ActionMenu, SheetLinkRow, memoRow, type ActionMenuProps } from '@homeup/ui';
 import { MessageSquare } from '@homeup/ui/src/icons';
 import type * as React from 'react';
 
@@ -59,7 +59,10 @@ function useHelperEntry(module: string): HelperEntry | null {
  * answer redraws this row, not the whole screen (HOUP-967). Render it only
  * when useHelperOn is true, so a list's dividers don't count an empty row.
  */
-export function HelperMenuRow({ module, onOpen }: { module: string; onOpen?: () => void }) {
+/** Draws again only when its module or callback changes (ui memoRow), not on every render of the menu around it. */
+export const HelperMenuRow = memoRow(HelperMenuRowView);
+
+function HelperMenuRowView({ module, onOpen }: { module: string; onOpen?: () => void }) {
   return (
     <WithHelperEntry module={module}>
       {(helper) => (

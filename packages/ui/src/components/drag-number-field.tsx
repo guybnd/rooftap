@@ -16,6 +16,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { MoveHorizontal } from '../icons';
 import { cn } from '../lib/cn';
+import { useLatestCallback } from '../lib/use-latest-callback';
 import { useSheetDismissBlock } from './bottom-sheet';
 
 export interface DragNumberFieldProps {
@@ -115,29 +116,40 @@ export function DragNumberField({
   // before dx clears failOffsetX([-16, 16]), letting the sheet's dismiss pan
   // activate under the user's finger — see useSheetDismissBlock's contract in
   // bottom-sheet.tsx. No-op outside a sheet.
+  // The handlers change with the value and the caller's onChange: the
+  // gestures call the latest ones, so they are built again only on editing.
+  const dragStart = useLatestCallback(onDragStart);
+  const dragDelta = useLatestCallback(applyDelta);
+  const edit = useLatestCallback(enterEdit);
   const pan = useSheetDismissBlock(
-    Gesture.Pan()
-      .enabled(!editing)
-      .activeOffsetX([-TAP_SLOP_PX, TAP_SLOP_PX])
-      .failOffsetY([-12, 12])
-      .onStart(() => {
-        'worklet';
-        runOnJS(onDragStart)();
-      })
-      .onUpdate((event) => {
-        'worklet';
-        const deltaSteps = Math.round(event.translationX / DRAG_PX);
-        runOnJS(applyDelta)(deltaSteps);
-      })
+    React.useMemo(
+      () =>
+        Gesture.Pan()
+          .enabled(!editing)
+          .activeOffsetX([-TAP_SLOP_PX, TAP_SLOP_PX])
+          .failOffsetY([-12, 12])
+          .onStart(() => {
+            'worklet';
+            runOnJS(dragStart)();
+          })
+          .onUpdate((event) => {
+            'worklet';
+            const deltaSteps = Math.round(event.translationX / DRAG_PX);
+            runOnJS(dragDelta)(deltaSteps);
+          }),
+      [editing, dragStart, dragDelta]
+    )
   );
-  const tap = Gesture.Tap()
-    .enabled(!editing)
-    .maxDistance(TAP_SLOP_PX * 2)
-    .onEnd((_event, success) => {
-      'worklet';
-      if (success) runOnJS(enterEdit)();
-    });
-  const gesture = Gesture.Race(pan, tap);
+  const gesture = React.useMemo(() => {
+    const tap = Gesture.Tap()
+      .enabled(!editing)
+      .maxDistance(TAP_SLOP_PX * 2)
+      .onEnd((_event, success) => {
+        'worklet';
+        if (success) runOnJS(edit)();
+      });
+    return Gesture.Race(pan, tap);
+  }, [editing, pan, edit]);
 
   if (editing) {
     return (

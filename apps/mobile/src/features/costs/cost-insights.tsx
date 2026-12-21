@@ -23,7 +23,7 @@ import {
   Wallet,
   type IconComponent,
 } from '@homeup/ui/src/icons';
-import { ArriveView, BottomSheet, LeadingTile, Text, cn, haptics, toast, MeterTrack, CardBox } from '@homeup/ui';
+import { ArriveView, BottomSheet, LeadingTile, Text, cn, haptics, toast, MeterTrack, CardBox, memoRow } from '@homeup/ui';
 import {
   COST_INSIGHT_GROUPS,
   formatMoney,
@@ -81,7 +81,10 @@ export interface CostInsightsCardProps {
   bare?: boolean;
 }
 
-export function CostInsightsCard(props: CostInsightsCardProps) {
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const CostInsightsCard = memoRow(CostInsightsCardView);
+
+function CostInsightsCardView(props: CostInsightsCardProps) {
   const { items, goalCents, marks, onMarks } = props;
   const { insights, subscriptions } = useCostInsights(items, { goalCents, marks });
   const [sheet, setSheet] = React.useState(false);

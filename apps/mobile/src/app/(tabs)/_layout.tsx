@@ -5,6 +5,7 @@ import { NAV_EASE_POINTS, TAB_SHIFT_FADE_AT, TAB_SHIFT_FRACTION, getSectionByPat
 import { SectionProvider, TabGround, useStillMotion, useThemeMaterial } from '@homeup/ui';
 import { DeferredScene } from '@/components/nav/deferred-scene';
 import { PopPageSweep } from '@/components/nav/pop-page-sweep';
+import { ScreenActiveHost } from '@/components/nav/screen-active-host';
 import { useTabBarSections } from '@/components/nav/use-tab-bar-sections';
 import { perfMark } from '@/lib/perf-log';
 import { tabScreenOrder } from '@/lib/tab-routes';
@@ -35,11 +36,13 @@ const Scene = React.memo(
     perfMark('scene:render', route.name);
     return (
       <SectionProvider sectionId={getSectionByPath(`/${route.name}`).id}>
-        <DeferredScene navigation={navigation}>
-          <PopPageSweep navigation={navigation} routeKey={route.key}>
-            {children}
-          </PopPageSweep>
-        </DeferredScene>
+        <ScreenActiveHost navigation={navigation}>
+          <DeferredScene navigation={navigation}>
+            <PopPageSweep navigation={navigation} routeKey={route.key}>
+              {children}
+            </PopPageSweep>
+          </DeferredScene>
+        </ScreenActiveHost>
       </SectionProvider>
     );
   },

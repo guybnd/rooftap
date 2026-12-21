@@ -10,6 +10,7 @@
 // in its hue (core SKETCH_NIGHT_FILL); lists and mixed boxes stay the
 // theme's plum card. Corners come in four uneven shapes, picked per box.
 import * as React from 'react';
+import { cacheByKey } from '../lib/key-cache';
 import { View, type ViewStyle } from 'react-native';
 import { vars } from 'nativewind';
 import { POP_CARD_CORNERS, POP_INK, VAPOR, hueSwatch, popCalm, popDeepShade, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopPage, type PopTints, type SectionHue, popDropShadow } from '@homeup/core';
@@ -136,6 +137,21 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
   const pageSection = useSectionId();
   const seed = React.useId();
   const [hues, setHues] = React.useState<ReadonlyMap<string, SectionHue>>(() => new Map());
+  // Only a box whose look depends on its tiles keeps their hues in state: a
+  // Pop row sticker, a plain list or a fixed-fill box ignores them, so a tile
+  // registering there redrew the whole row once after mount for nothing.
+  // The hues still land in a ref, so a theme switch that starts reading them
+  // picks them up at once.
+  const readsHues = material.sketch && !(material.pop && (rowSticker || !!opts?.plain || !!opts?.fill));
+  const huesRef = React.useRef<Map<string, SectionHue>>(new Map());
+  const readsRef = React.useRef(readsHues);
+  // A layout effect, so a box that starts reading hues (a theme switch) never
+  // paints a frame with the hues it kept from before.
+  React.useLayoutEffect(() => {
+    readsRef.current = readsHues;
+    if (!readsHues) return;
+    setHues((m) => (sameHues(m, huesRef.current) ? m : new Map(huesRef.current)));
+  }, [readsHues]);
   const group = React.useMemo<SketchGroup>(() => {
     let block: string | null = null;
     let fill: string | null = null;
@@ -160,19 +176,24 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
         };
       },
       register: (key, hue) => {
-        setHues((m) => {
-          if (m.get(key) === hue) return m;
-          const next = new Map(m);
-          next.set(key, hue);
-          return next;
-        });
-        return () =>
+        huesRef.current.set(key, hue);
+        if (readsRef.current)
           setHues((m) => {
-            if (!m.has(key)) return m;
+            if (m.get(key) === hue) return m;
             const next = new Map(m);
-            next.delete(key);
+            next.set(key, hue);
             return next;
           });
+        return () => {
+          huesRef.current.delete(key);
+          if (readsRef.current)
+            setHues((m) => {
+              if (!m.has(key)) return m;
+              const next = new Map(m);
+              next.delete(key);
+              return next;
+            });
+        };
       },
     };
   }, []);
@@ -207,63 +228,76 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
   const ownFill = material.pop ? (rowSticker && rowFill ? rowFill : singlePop ? (popNight ? nightFill! : singlePop.cardFill) : popNight ? VAPOR.panel : '#FFFFFF') : null;
   const boxFill = inherit && material.pop ? (parentFill ?? ownFill) : ownFill;
   React.useEffect(() => group.setFill(boxFill), [group, boxFill]);
-  if (!material.sketch) return { style: undefined, Group };
-  if (material.pop) {
-    // Pop: one tile, one section: the card wears its tile colour. A list or
-    // a mixed card is white with the page colour's shadow. Vapor (night): a
-    // one-section card is a bright block with ink text; lists are purple
-    // panels with white text and a pink shadow.
-    const page = popPage(sectionHue(pageSection ?? 'home'), popNight);
-    if (rowSticker) {
-      // Home feed (Guy picked "Row stickers", Dec 5): each row its own
-      // sticker, 2px ink outline, 16px corners, a 3x4 drop in the page colour.
-      // A due fill (overdue or today, pick H, Dec 6) colours the sticker,
-      // with a deep shade of that fill as its drop.
-      const sticker: ViewStyle = {
-        borderWidth: 2,
+  // The style is memoised on what it reads, so a re-render hands the same
+  // object down and the row frame context below it stays still.
+  const hueKey = readsHues ? [...hues.values()].join('|') : '';
+  const style = React.useMemo((): ViewStyle | undefined => {
+    if (!material.sketch) return undefined;
+    if (material.pop) {
+      // Pop: one tile, one section: the card wears its tile colour. A list or
+      // a mixed card is white with the page colour's shadow. Vapor (night): a
+      // one-section card is a bright block with ink text; lists are purple
+      // panels with white text and a pink shadow.
+      const page = popPage(sectionHue(pageSection ?? 'home'), popNight);
+      if (rowSticker) {
+        // Home feed (Guy picked "Row stickers", Dec 5): each row its own
+        // sticker, 2px ink outline, 16px corners, a 3x4 drop in the page colour.
+        // A due fill (overdue or today, pick H, Dec 6) colours the sticker,
+        // with a deep shade of that fill as its drop.
+        const sticker: ViewStyle = {
+          borderWidth: 2,
+          borderColor: popNight ? VAPOR.ink : POP_INK,
+          borderRadius: 16,
+          backgroundColor: rowFill ?? (popNight ? VAPOR.panel : '#FFFFFF'),
+          // A shadow is its own colour or ink (audit pick, Dec 5).
+          boxShadow: rowFill
+            ? popDropShadow('m', popDeepShade(rowFill, popNight ? VAPOR.ink : POP_INK))
+            : popNight
+              ? 'none'
+              : popDropShadow('m', POP_INK),
+          overflow: 'hidden',
+        };
+        return (blockFill ? [sticker, VAPOR_BLOCK_TEXT] : sticker) as ViewStyle;
+      }
+      const box: ViewStyle = {
+        borderWidth: SKETCH_LINE,
         borderColor: popNight ? VAPOR.ink : POP_INK,
-        borderRadius: 16,
-        backgroundColor: rowFill ?? (popNight ? VAPOR.panel : '#FFFFFF'),
-        // A shadow is its own colour or ink (audit pick, Dec 5).
-        boxShadow: rowFill
-          ? popDropShadow('m', popDeepShade(rowFill, popNight ? VAPOR.ink : POP_INK))
+        ...POP_CORNERS,
+        backgroundColor: ownFill ?? '#FFFFFF',
+        // A block drops a deep shade of its own fill; a white list an ink
+        // drop; a night panel lies flat (audit pick, Dec 5: no other hues).
+        boxShadow: singlePop
+          ? `${popNight ? '6px 7px' : '5px 6px'} 0px 0px ${popNight ? popDeepShade(nightFill!, VAPOR.ink) : singlePop.cardShadow}`
           : popNight
             ? 'none'
-            : popDropShadow('m', POP_INK),
-        overflow: 'hidden',
+            : popDropShadow('xl', POP_INK),
       };
-      return { style: (blockFill ? [sticker, VAPOR_BLOCK_TEXT] : sticker) as ViewStyle, Group };
+      // vars() returns an opaque object NativeWind looks up by identity: it must
+      // ride as its own entry, never spread (a spread silently drops it).
+      return (blockFill ? [box, VAPOR_BLOCK_TEXT] : box) as ViewStyle;
     }
-    const box: ViewStyle = {
+    const distinct = [...new Set(hues.values())];
+    // A list of details (plain) never wears its rows' one tile, under any sketch look (HOUP-934).
+    const only = distinct.length === 1 && !opts?.plain ? distinct[0] : null;
+    const block = distinct.length > 1 ? material.ink : hueSwatch(only ?? sectionHue(pageSection ?? 'home'), material.scheme).glow;
+    const night = material.statusBarStyle === 'light';
+    const style: ViewStyle = {
       borderWidth: SKETCH_LINE,
-      borderColor: popNight ? VAPOR.ink : POP_INK,
-      ...POP_CORNERS,
-      backgroundColor: ownFill ?? '#FFFFFF',
-      // A block drops a deep shade of its own fill; a white list an ink
-      // drop; a night panel lies flat (audit pick, Dec 5: no other hues).
-      boxShadow: singlePop
-        ? `${popNight ? '6px 7px' : '5px 6px'} 0px 0px ${popNight ? popDeepShade(nightFill!, VAPOR.ink) : singlePop.cardShadow}`
-        : popNight
-          ? 'none'
-          : popDropShadow('xl', POP_INK),
+      borderColor: material.ink,
+      ...sketchCorners(seed),
+      boxShadow: popDropShadow('xxl', block),
+      ...(night && only ? { backgroundColor: sketchNightFill(only) } : null),
     };
-    // vars() returns an opaque object NativeWind looks up by identity: it must
-    // ride as its own entry, never spread (a spread silently drops it).
-    return { style: (blockFill ? [box, VAPOR_BLOCK_TEXT] : box) as ViewStyle, Group };
-  }
-  const distinct = [...new Set(hues.values())];
-  // A list of details (plain) never wears its rows' one tile, under any sketch look (HOUP-934).
-  const only = distinct.length === 1 && !opts?.plain ? distinct[0] : null;
-  const block = distinct.length > 1 ? material.ink : hueSwatch(only ?? sectionHue(pageSection ?? 'home'), material.scheme).glow;
-  const night = material.statusBarStyle === 'light';
-  const style: ViewStyle = {
-    borderWidth: SKETCH_LINE,
-    borderColor: material.ink,
-    ...sketchCorners(seed),
-    boxShadow: popDropShadow('xxl', block),
-    ...(night && only ? { backgroundColor: sketchNightFill(only) } : null),
-  };
+    return style;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hues are read through hueKey
+  }, [material, rowSticker, rowFill, blockFill, popNight, singlePop?.cardShadow, nightFill, ownFill, pageSection, hueKey, seed, opts?.plain]);
   return { style, Group };
+}
+
+function sameHues(a: ReadonlyMap<string, SectionHue>, b: ReadonlyMap<string, SectionHue>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v) return false;
+  return true;
 }
 
 /** Pop's comic card corners (core POP_CARD_CORNERS; RN takes one radius per corner). */
@@ -341,10 +375,17 @@ export const POP_LABEL_FACE = { fontFamily: 'BricolageGrotesque_800ExtraBold', l
  * and springs it back (Hearth 8.2).
  */
 export function popSticker(fill: string, ink: string = POP_INK): ViewStyle {
+  return popStickerByKey(`${fill}|${ink}`);
+}
+
+// One object per fill and ink, so a sticker that draws again hands down the
+// same style and the press under it skips its split (Pop batch 4).
+const popStickerByKey = cacheByKey((key: string): ViewStyle => {
+  const [fill, ink] = key.split('|');
   // No rim outside the outline: in the fill colour it read as a second halo
   // around the button (emulator audit, Dec 5). Outline and one hard drop.
   return stickerStyle({ fill, ink, dropColor: ink === POP_INK ? 'rgba(22, 22, 22, 0.9)' : ink, drop: 'm' }, false);
-}
+}, 200);
 
 /** Marker sketch's heading face, for a title set in a type step rather than `font-heading`. */
 export const SKETCH_HEADING_FACE = { fontFamily: 'ShantellSans_700Bold' } as const;

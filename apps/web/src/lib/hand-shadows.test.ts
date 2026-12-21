@@ -11,6 +11,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { checkBaseline } from '../../../../scripts/guard-baseline.mjs';
 import { POP_DROPS } from '@homeup/core';
 
 const repoRoot = path.resolve(__dirname, '../../../..');
@@ -57,7 +58,8 @@ describe('hand-written hard shadows', () => {
   // Soft shadows have one source too (core SOFT_DROPS, theme-kit.ts) so a
   // soft theme (Graphite) keeps the same rule. A blurred shadow written in a
   // screen ("0 6px 18px ...", or Tailwind's "shadow-[0_6px_18px_...]") fails,
-  // except these older ones, which only leave this list.
+  // except these older ones, which only leave this list. A stale entry only
+  // warns (scripts/guard-baseline.mjs), so merge order cannot break main.
   it('no screen or component writes a soft shadow by hand', () => {
     const SOFT_BASELINE = [
       'apps/web/src/components/ui/card.tsx',
@@ -78,8 +80,7 @@ describe('hand-written hard shadows', () => {
           if (SOFT_SHADOW.test(code)) found.add(rel);
         });
     }
-    expect([...found].filter((f) => !SOFT_BASELINE.includes(f)), 'Use Sticker (kind soft) or the --soft-drop-* variables, from core SOFT_DROPS').toEqual([]);
-    expect(SOFT_BASELINE.filter((f) => !found.has(f)), 'This file no longer writes a soft shadow: drop it from SOFT_BASELINE').toEqual([]);
+    checkBaseline({ name: 'hand-shadows SOFT_BASELINE', counts: found, baseline: SOFT_BASELINE, fix: 'Use Sticker (kind soft) or the --soft-drop-* variables, from core SOFT_DROPS' });
   });
 
   it('globals.css writes each named drop size as its variable', () => {

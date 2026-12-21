@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ChefHat, Pause, Play, X } from '@homeup/ui/src/icons';
-import { Button, Text, cn, haptics, toast } from '@homeup/ui';
+import { Button, Text, cn, haptics, toast, memoRow } from '@homeup/ui';
 import {
   cookTimers,
   formatCountdown,
@@ -16,6 +16,8 @@ import {
   timerRemainingMs,
   timerState,
   upcomingStepTimer,
+  cookHasRunningTimer,
+  useSharedCookClock,
   type RunningCook,
   type UseCooks,
 } from '@homeup/core';
@@ -24,7 +26,10 @@ import { askTimerNotificationPermission } from './cook-alarms';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
-export function CookCard({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const CookCard = memoRow(CookCardView);
+
+function CookCardView({
   cook,
   cooks,
   now,
@@ -217,3 +222,14 @@ export function CookCard({
     </View>
   );
 }
+
+/**
+ * The cook card with its own one-second clock (core useSharedCookClock), so
+ * only the card redraws each tick, not the screen that shows it. `clockOn`:
+ * the cook has timers. It ticks only while one counts down (core
+ * cookHasRunningTimer), so a paused or finished cook does not redraw.
+ */
+export const LiveCookCard = memoRow(function LiveCookCard({ cook, cooks, clockOn }: { cook: RunningCook; cooks: UseCooks; clockOn: boolean }) {
+  const now = useSharedCookClock((at) => clockOn && cookHasRunningTimer(cook.session, at));
+  return <CookCard cook={cook} cooks={cooks} now={now} />;
+});

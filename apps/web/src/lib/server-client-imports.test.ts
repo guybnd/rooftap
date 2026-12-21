@@ -12,10 +12,13 @@
 // file that reaches a 'use client' file through value imports. It works on
 // whole files, so a file whose server-used exports never call the client
 // value can still trip it: SERVER_REACHES_CLIENT_BASELINE lists the files
-// that already did when it arrived. That list only shrinks.
+// that already did when it arrived. That list only shrinks: delete a line
+// when you fix one. A stale line only warns (scripts/guard-baseline.mjs), so
+// merge order cannot break main.
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 
 const root = path.join(__dirname, "../../../..");
 
@@ -134,9 +137,12 @@ describe("server code and 'use client' core modules", () => {
         if (!SERVER_REACHES_CLIENT_BASELINE.has(where)) bad.add(`${rel(root, file)}: ${name} (${c.map((x) => rel(core, x)).join(" > ")})`);
       }
     }
-    expect([...bad]).toEqual([]);
-    // A baseline file that no longer reaches client code: delete its line.
-    expect([...SERVER_REACHES_CLIENT_BASELINE].filter((f) => !reached.has(f))).toEqual([]);
+    checkBaseline({
+      name: "SERVER_REACHES_CLIENT_BASELINE",
+      counts: reached,
+      baseline: SERVER_REACHES_CLIENT_BASELINE,
+      fix: `Move the server-used value out of the file that reaches 'use client' code:\n${[...bad].join("\n")}`,
+    });
   });
 
   it("no API route or server lib imports a client-only value from @homeup/core", () => {

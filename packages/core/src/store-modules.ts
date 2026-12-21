@@ -30,12 +30,18 @@ export function isStoreSynced(collection: string, enabled: ReadonlySet<string>):
 /**
  * The group id to open `store$` with: the household's while one of the store's
  * modules is on, otherwise undefined, which gives the inert empty store.
+ *
+ * `active`: false for a store that a surface mounted out of sight reads only
+ * once it shows (the capture sheet's search stores, before its first open;
+ * pair it with useLatched so the store stays open after). Stores a surface
+ * writes to stay open from the start, so a write never lands in the inert one.
  */
 export function syncedGroupId(
   store$: { collection: string },
   groupId: string | null | undefined,
   enabled: ReadonlySet<string>,
+  active = true,
 ): string | undefined {
-  if (!groupId) return undefined;
+  if (!groupId || !active) return undefined;
   return isStoreSynced(store$.collection, enabled) ? groupId : undefined;
 }

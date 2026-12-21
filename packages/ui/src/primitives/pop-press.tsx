@@ -319,6 +319,27 @@ export const PopPressable = React.forwardRef<View, PopPressableProps>(function P
   return <StickerPressable ref={ref} immediate={immediate} press={press} pressedFill={pressedFill} {...props} />;
 });
 
+/** Same parts, one level deep (array items or object values by identity). */
+function sameStyleShallow(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    const bb = b as unknown[];
+    return a.length === bb.length && a.every((v, i) => v === bb[i]);
+  }
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k]);
+}
+
+/** The last style prop while a new one has the same parts (Pop batch 4). */
+export function useSteadyStyle<T>(style: T): T {
+  const kept = React.useRef(style);
+  if (!sameStyleShallow(kept.current, style)) kept.current = style;
+  return kept.current;
+}
+
 /** A cheap fingerprint of a style prop, so an equal style does not split again. */
 function styleKey(style: unknown): string {
   const { flat, kept } = flattenKeeping(style);
@@ -337,8 +358,11 @@ export const StickerPressable = React.forwardRef<View, PopPressableProps>(functi
   const snap = useThemeMaterial().kit.press === 'snap';
   const own = usePopPress(snap);
   const press = given ?? own;
-  // Fingerprinted again only when the style prop itself changes (Button keeps its own between draws).
-  const key = React.useMemo(() => styleKey(style), [style]);
+  // Fingerprinted again only when what the style says changes: a fresh array
+  // of the same parts (a segment's [sticker, picked]) keeps the last one, so
+  // no caller has to hold its style still for the sticker to skip the work.
+  const steady = useSteadyStyle(style);
+  const key = React.useMemo(() => styleKey(steady), [steady]);
   const split = React.useMemo(() => {
     const { flat, kept } = flattenKeeping(style);
     const parts = splitSticker(flat);
@@ -357,13 +381,10 @@ export const StickerPressable = React.forwardRef<View, PopPressableProps>(functi
   const cover = React.useMemo(() => ({ left: reach, top: reach, right: reach, bottom: reach }), [reach]);
   const underStyle = useUnderStyle(press.sink);
   const restFill = split ? (split.parts.face.backgroundColor as string | undefined) : undefined;
-  const sink = press.sink;
-  const faceFill = useAnimatedStyle(
-    () => (pressedFill && restFill ? { backgroundColor: sink.value > 0.5 ? pressedFill : restFill } : {}),
-    [pressedFill, restFill, sink]
-  );
-  // A see-through pressed face would show the drop behind it (a dark strip along its foot): the drop goes while sunk.
-  const dropGone = useAnimatedStyle(() => (pressedFill ? { opacity: sink.value > 0.5 ? 0 : 1 } : {}), [pressedFill, sink]);
+  // Only a sticker whose face dims under the finger (Marker's main button,
+  // pressedFill) runs the two extra worklets; every Pop sticker keeps its face
+  // and drop as plain styles (Pop batch 4).
+  const snapFill = pressedFill && restFill ? pressedFill : undefined;
   const under = React.useMemo(() => ({ left: reach + dx, top: reach + dy, right: reach - dx, bottom: reach - dy }), [reach, dx, dy]);
   return (
     <AnimatedPressable
@@ -388,12 +409,33 @@ export const StickerPressable = React.forwardRef<View, PopPressableProps>(functi
       {split ? (
         <>
           {/* The drop stays where it is while the box slides onto it. */}
-          <Animated.View pointerEvents="none" style={[LAYER, cover, split.parts.corners as ViewStyle, { boxShadow: hardShadow(split.drop) }, stay, dropGone]} />
+          <SnapLayer sink={press.sink} pressedFill={pressedFill} style={[LAYER, cover, split.parts.corners as ViewStyle, { boxShadow: hardShadow(split.drop) }, stay]} />
           <Animated.View pointerEvents="none" style={[LAYER, under, split.parts.corners as ViewStyle, { backgroundColor: split.drop.color }, underStyle]} />
-          <Animated.View pointerEvents="none" style={[LAYER, cover, split.parts.face as ViewStyle, faceFill]} />
+          <SnapLayer sink={press.sink} pressedFill={snapFill} restFill={restFill} style={[LAYER, cover, split.parts.face as ViewStyle]} />
         </>
       ) : null}
       {children}
     </AnimatedPressable>
   );
 });
+
+/**
+ * A layer of a sinking sticker. With no pressedFill it is a plain view (its
+ * motion, if any, rides in `style`). With one (Marker's main button) the face
+ * swaps to the pressed fill and the drop goes while sunk: a see-through
+ * pressed face would show the drop behind it as a dark strip along its foot.
+ */
+type LayerStyle = React.ComponentProps<typeof Animated.View>['style'];
+
+function SnapLayer({ sink, pressedFill, restFill, style }: { sink: SharedValue<number>; pressedFill?: string; restFill?: string; style: LayerStyle }) {
+  if (!pressedFill) return <Animated.View pointerEvents="none" style={style} />;
+  return <SnapLayerLive sink={sink} pressedFill={pressedFill} restFill={restFill} style={style} />;
+}
+
+function SnapLayerLive({ sink, pressedFill, restFill, style }: { sink: SharedValue<number>; pressedFill: string; restFill?: string; style: LayerStyle }) {
+  const live = useAnimatedStyle(
+    () => (restFill ? { backgroundColor: sink.value > 0.5 ? pressedFill : restFill } : { opacity: sink.value > 0.5 ? 0 : 1 }),
+    [pressedFill, restFill, sink]
+  );
+  return <Animated.View pointerEvents="none" style={[style, live]} />;
+}

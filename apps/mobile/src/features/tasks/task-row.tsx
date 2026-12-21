@@ -89,7 +89,7 @@ import {
   heroItemSectionId,
   rowSourceLabel,
   parseReminderKey,
-  todayISO,
+  useToday,
   useModules,
   repeatValueLabel,
   type Checklist,
@@ -154,8 +154,8 @@ function formatTime(time: string): string {
   return `${hr}:${m[2]}${period}`;
 }
 
-function dueMeta(dueDate: string, held = false): { label: string; className: string } {
-  const diff = daysBetweenISO(todayISO(), dueDate);
+function dueMeta(dueDate: string, today: string, held = false): { label: string; className: string } {
+  const diff = daysBetweenISO(today, dueDate);
   // A to-do waiting on someone is not overdue (HOUP-837).
   if (diff < 0 && held) return { label: wasDueLabel(dueDate), className: 'text-muted-foreground' };
   if (diff < 0) return { label: `${Math.abs(diff)}d overdue`, className: 'text-destructive' };
@@ -269,7 +269,9 @@ function TaskRowView({
 }: TaskRowProps) {
   const router = useRouter();
   const priority = (task.priority ?? 'medium') as Priority;
-  const due = !task.done && task.due_date ? dueMeta(task.due_date, isWaitingHeld(task)) : null;
+  // The shared day clock (core useToday): "Today" turns to "1d overdue" at midnight, though the row is memoised.
+  const today = useToday();
+  const due = !task.done && task.due_date ? dueMeta(task.due_date, today, isWaitingHeld(task)) : null;
 
   // HOUP-892 (peek A): comments open in the one sheet over the list.
   const commentsTarget = () => ({
@@ -705,7 +707,7 @@ function HeroTaskRowView({
   const Icon = heroRowIcon(item, tileSection);
   // Hearth v2 (Feed): the day header names the day, so the row only adds a
   // time or how late it is (core feedRowWhen); mirrors web's HeroTaskRow.
-  const when = feedRowWhen(item, todayISO());
+  const when = feedRowWhen(item, useToday());
 
   // HOUP-925 (Guy's pick A): a tap opens the one to-do sheet (or the item
   // where it lives). It never ticks or un-ticks: a done row undoes on purpose,

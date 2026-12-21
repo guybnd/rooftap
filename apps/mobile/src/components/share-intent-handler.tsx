@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FileSystem } from '@/lib/device/files';
 import { useRouter, type Href } from 'expo-router';
 import { useShareIntent } from '@/lib/platform/share-intent';
-import { toast } from '@homeup/ui';
+import { SheetPresence, toast } from '@homeup/ui';
 import { getEnabledModules, isFeatureEnabled, listDocumentTags } from '@homeup/core';
 import { setPendingShareIcs } from '@/lib/share-ingest';
 import { resolveShareRoute, type ShareIntentFileLike } from '@/lib/share-intent-routing';
@@ -101,14 +101,17 @@ export function ShareIntentHandler() {
 
   if (!groupId) return null;
 
+  // Mounted only while a share is open, and through its close (SheetPresence).
   return (
-    <CaptureFlow
-      open={!!shareFiles}
-      onClose={() => setShareFiles(null)}
-      groupId={groupId}
-      groupTags={groupTags}
-      onUploaded={() => setShareFiles(null)}
-      initialShare={initialShare}
-    />
+    <SheetPresence open={!!shareFiles}>
+      <CaptureFlow
+        open={!!shareFiles}
+        onClose={() => setShareFiles(null)}
+        groupId={groupId}
+        groupTags={groupTags}
+        onUploaded={() => setShareFiles(null)}
+        initialShare={initialShare}
+      />
+    </SheetPresence>
   );
 }

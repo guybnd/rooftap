@@ -49,6 +49,7 @@ vi.mock('@homeup/core', async () => ({
   // reset made the first test time out on the CI runner.
   authGateway: (await vi.importActual<typeof import('../../../../packages/core/src/auth/gateway')>('../../../../packages/core/src/auth/gateway')).authGateway,
   fetchGroupData,
+  useStableState: (await vi.importActual<typeof import('../../../../packages/core/src/hooks/use-stable-state')>('../../../../packages/core/src/hooks/use-stable-state')).useStableState,
   useGroupTableRealtime: vi.fn(),
   setModuleRows: vi.fn(),
   setAvailableModules: vi.fn(),
@@ -393,5 +394,154 @@ describe('DataCacheProvider', () => {
     await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-2' } }));
     await waitUntil(() => fetchGroupData.mock.calls.length >= 3);
     expect(fetchGroupData).toHaveBeenCalledTimes(3);
+  });
+  it('a fetch that brings the same household keeps every value as it was, so consumers do not draw again', async () => {
+    getStoredServer.mockResolvedValue({
+      origin: 'https://example.test',
+      isOfficial: false,
+      config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' },
+    });
+    getSupabaseClient.mockReturnValue(fakeSupabaseClient());
+    // Each fetch parses fresh objects, as the network does.
+    const result = () =>
+      JSON.parse(
+        JSON.stringify({
+          ...FETCH_RESULT_DEFAULTS,
+          currentUserId: 'user-1',
+          hasMembership: true,
+          group: fixtureGroup('group-1'),
+          groupMembers: [{ user_id: 'user-1', role: 'owner' }],
+          memberProfiles: { 'user-1': { email: 'a@b.c', name: 'A', avatar: null } },
+          sentInvitations: [{ id: 'inv-1' }],
+          pendingInvitations: [],
+          userSettings: { user_id: 'user-1', hidden_sections: [] },
+          preliminaryScores: [{ apartment_id: 'a1', score: 3 }],
+        })
+      );
+    fetchGroupData.mockImplementation(async () => result());
+
+    const { renderer, getValue } = await renderProvider();
+    renderers.push(renderer);
+    await waitUntil(() => getValue().group !== null);
+    const before = getValue();
+
+    await act(async () => {
+      await before.refresh();
+    });
+    expect(fetchGroupData).toHaveBeenCalledTimes(2);
+    // The memoised value itself holds, so no useDataCache() consumer draws again.
+    expect(getValue()).toBe(before);
+  });
+
+  it('cold start (HOUP-965): SIGNED_IN while the first fetch runs waits for it, and fetches again only for someone else', async () => {
+    // No snapshot: nobody is known until the first fetch answers.
+    readDataCacheSnapshot.mockReturnValue(null);
+    getStoredServer.mockResolvedValue({
+      origin: 'https://example.test',
+      isOfficial: false,
+      config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' },
+    });
+    let authStateCallback: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
+    const onAuthStateChange = vi.fn((callback: (event: string, session: { user: { id: string } } | null) => void) => {
+      authStateCallback = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    getSupabaseClient.mockReturnValue(fakeSupabaseClient(onAuthStateChange));
+    let answerFirst!: () => void;
+    const userOne = { ...FETCH_RESULT_DEFAULTS, currentUserId: 'user-1', hasMembership: true, group: fixtureGroup('group-1') };
+    fetchGroupData
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = () => resolve(userOne))))
+      .mockResolvedValue(userOne);
+
+    const { DataCacheProvider } = await import('./data-cache');
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        <DataCacheProvider>
+          <></>
+        </DataCacheProvider>
+      );
+    });
+    renderers.push(renderer);
+    await waitUntil(() => authStateCallback !== undefined && fetchGroupData.mock.calls.length === 1);
+
+    // Session recovery fires SIGNED_IN for the same user while the first fetch is still out.
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-1' } }));
+    await act(async () => answerFirst());
+    await waitUntil(() => false, 50);
+    expect(fetchGroupData).toHaveBeenCalledTimes(1);
+
+    // A different user does fetch.
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-2' } }));
+    await waitUntil(() => fetchGroupData.mock.calls.length >= 2);
+    expect(fetchGroupData).toHaveBeenCalledTimes(2);
+  });
+  it('a hung fetch (HOUP-965): another user signing in does not wait on it', async () => {
+    readDataCacheSnapshot.mockReturnValue({ group: fixtureGroup('group-1'), userSettings: null, currentUserId: 'user-1' });
+    getStoredServer.mockResolvedValue({
+      origin: 'https://example.test',
+      isOfficial: false,
+      config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' },
+    });
+    let authStateCallback: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
+    const onAuthStateChange = vi.fn((callback: (event: string, session: { user: { id: string } } | null) => void) => {
+      authStateCallback = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    getSupabaseClient.mockReturnValue(fakeSupabaseClient(onAuthStateChange));
+    const userTwo = { ...FETCH_RESULT_DEFAULTS, currentUserId: 'user-2', hasMembership: true, group: fixtureGroup('group-2') };
+    fetchGroupData.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValue(userTwo);
+
+    const { renderer } = await renderProvider();
+    renderers.push(renderer);
+    await waitUntil(() => authStateCallback !== undefined && fetchGroupData.mock.calls.length === 1);
+
+    await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-2' } }));
+    await waitUntil(() => fetchGroupData.mock.calls.length >= 2);
+    expect(fetchGroupData).toHaveBeenCalledTimes(2);
+  });
+
+  it('a hung fetch (HOUP-965): the same user signing in waits a bounded time, then fetches anyway', async () => {
+    readDataCacheSnapshot.mockReturnValue(null);
+    getStoredServer.mockResolvedValue({
+      origin: 'https://example.test',
+      isOfficial: false,
+      config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' },
+    });
+    let authStateCallback: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
+    const onAuthStateChange = vi.fn((callback: (event: string, session: { user: { id: string } } | null) => void) => {
+      authStateCallback = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    getSupabaseClient.mockReturnValue(fakeSupabaseClient(onAuthStateChange));
+    const userOne = { ...FETCH_RESULT_DEFAULTS, currentUserId: 'user-1', hasMembership: true, group: fixtureGroup('group-1') };
+    fetchGroupData.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValue(userOne);
+
+    const { DataCacheProvider, SIGN_IN_FETCH_WAIT_MS } = await import('./data-cache');
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        <DataCacheProvider>
+          <></>
+        </DataCacheProvider>
+      );
+    });
+    renderers.push(renderer);
+    await waitUntil(() => authStateCallback !== undefined && fetchGroupData.mock.calls.length === 1);
+
+    vi.useFakeTimers();
+    try {
+      await act(async () => authStateCallback?.('SIGNED_IN', { user: { id: 'user-1' } }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SIGN_IN_FETCH_WAIT_MS - 100);
+      });
+      expect(fetchGroupData).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+      expect(fetchGroupData).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -8,10 +8,10 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { cssInterop } from 'nativewind';
 import { HELPER_MARK, ROOFTAP_CHUNKY, ROOFTAP_INK, ROOFTAP_MARK, ROOFTAP_MARK_DROP, ROOFTAP_SPECTRUM, ROOFTAP_TILE, hueSwatch, sectionHue } from '@homeup/core';
-import { useStillMotion, useThemeMaterial } from '@homeup/ui';
+import { GlowSvg, useLoop, useStillMotion, useThemeMaterial } from '@homeup/ui';
 
 cssInterop(Svg, { className: { target: 'style', nativeStyleToProp: { color: true } } });
 
@@ -124,21 +124,19 @@ export function RooftapTile({ size = 'md', working = false }: { size?: keyof typ
 function useHop(working: boolean) {
   const still = useStillMotion();
   const hop = useSharedValue(0);
-  React.useEffect(() => {
-    if (!working || still) {
-      cancelAnimation(hop);
-      hop.value = withTiming(0, { duration: 150 });
-      return;
-    }
-    hop.value = withRepeat(
+  useLoop(hop, {
+    enabled: working && !still,
+    from: 0,
+    cycle: () =>
       withSequence(
         withTiming(1, { duration: 420, easing: Easing.bezier(0.33, 0, 0.67, 1) }),
         withTiming(0, { duration: 420, easing: Easing.bezier(0.33, 0, 0.2, 1) })
       ),
-      -1
-    );
-    return () => cancelAnimation(hop);
-  }, [working, still, hop]);
+    rest: () => {
+      cancelAnimation(hop);
+      hop.value = withTiming(0, { duration: 150 });
+    },
+  });
   return hop;
 }
 
@@ -195,10 +193,12 @@ export function RooftapHero() {
   const h = 120;
   return (
     <View className="items-center justify-center self-center" style={{ width: w, height: h }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg width={w} height={h} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <GlowSvg width={w} height={h} style={{ position: 'absolute', left: 0, top: 0 }}>
         <Defs>
-          {GLOW.map(([c]) => (
-            <RadialGradient key={c} id={`glow${id}${c}`} cx="50%" cy="50%" r="50%">
+          {/* In user space, not the ellipse's own box: react-native-svg on Android gave these
+              ellipses an empty box, so the radius came out 0 and the app crashed (HOUP-1004). */}
+          {GLOW.map(([c, x]) => (
+            <RadialGradient key={c} id={`glow${id}${c}`} cx={w * x} cy={h / 2} rx={w * 0.32} ry={h * 0.48} gradientUnits="userSpaceOnUse">
               <Stop offset="0" stopColor={ROOFTAP_SPECTRUM[c]} stopOpacity={0.32} />
               <Stop offset="1" stopColor={ROOFTAP_SPECTRUM[c]} stopOpacity={0} />
             </RadialGradient>
@@ -207,7 +207,7 @@ export function RooftapHero() {
         {GLOW.map(([c, x]) => (
           <Ellipse key={c} cx={w * x} cy={h / 2} rx={w * 0.32} ry={h * 0.48} fill={`url(#glow${id}${c})`} />
         ))}
-      </Svg>
+      </GlowSvg>
       <RooftapTile size="xl" />
     </View>
   );

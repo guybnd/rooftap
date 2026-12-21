@@ -39,8 +39,16 @@ export function cornerStyle(c: RowCorners): ViewStyle {
   return { borderTopLeftRadius: c.tl, borderTopRightRadius: c.tr, borderBottomRightRadius: c.br, borderBottomLeftRadius: c.bl };
 }
 
+type Rect = { x: number; y: number; width: number; height: number };
+
 interface RowHostValue {
   mark: React.RefObject<View | null>;
+  /**
+   * The host's place on screen, measured once per frame for all its rows: a
+   * group of N rows measured the host N times on every mount and re-layout
+   * (Pop batch 4).
+   */
+  place: (cb: (rect: Rect) => void) => void;
   /** Rows to measure again when the host's own size changes (a row's body opens below it: its feet are no longer the host's). */
   watch: (fn: () => void) => () => void;
   corners: RowCorners;
@@ -80,16 +88,57 @@ export function RowHost({ children, corners, pos, radius, ground, off, pass }: R
     watchers.current.add(fn);
     return () => void watchers.current.delete(fn);
   }, []);
-  const value = React.useMemo<RowHostValue>(() => ({ mark, watch, corners: c, ground }), [c.tl, c.tr, c.br, c.bl, ground, watch]); // eslint-disable-line react-hooks/exhaustive-deps
+  const place = React.useMemo(() => hostPlace(mark), []);
+  const value = React.useMemo<RowHostValue>(() => ({ mark, place: place.read, watch, corners: c, ground }), [c.tl, c.tr, c.br, c.bl, ground, watch, place]); // eslint-disable-line react-hooks/exhaustive-deps
   // Not a place, and a wall: rows inside keep their own box, never the place of a host further out.
   if (pass) return <>{children}</>;
   if (off) return <RowHostContext.Provider value={null}>{children}</RowHostContext.Provider>;
   return (
     <>
-      <View ref={mark} testID="row-host" collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={() => watchers.current.forEach((fn) => fn())} />
+      <View ref={mark} testID="row-host" collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={() => {
+          place.forget();
+          watchers.current.forEach((fn) => fn());
+        }} />
       <RowHostContext.Provider value={value}>{children}</RowHostContext.Provider>
     </>
   );
+}
+
+/**
+ * One measure of the host's mark per frame, shared by every row that asks in
+ * that frame. Callers that ask while a measure is out wait for it.
+ */
+function hostPlace(mark: React.RefObject<View | null>) {
+  let rect: Rect | null = null;
+  let waiting: Array<(r: Rect) => void> | null = null;
+  let frame: number | null = null;
+  const forget = () => {
+    rect = null;
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  };
+  const read = (cb: (r: Rect) => void) => {
+    if (rect) return cb(rect);
+    if (waiting) return void waiting.push(cb);
+    const node = mark.current;
+    if (!node?.measureInWindow) return;
+    waiting = [cb];
+    node.measureInWindow((x, y, width, height) => {
+      const got = { x, y, width, height };
+      const calls = waiting ?? [];
+      waiting = null;
+      if (width) {
+        rect = got;
+        // Good for this frame only: the page may scroll or move by the next.
+        if (frame === null) frame = requestAnimationFrame(() => {
+          rect = null;
+          frame = null;
+        });
+      }
+      calls.forEach((fn) => fn(got));
+    });
+  };
+  return { read, forget };
 }
 
 /** How far a row's place reaches past its own box on each side. */
@@ -136,13 +185,12 @@ export function useRowPlace(row: React.RefObject<View | null>, off = false, reac
   const active = !!host && !off;
   const measure = React.useCallback(() => {
     if (!active) return;
-    const mark = host!.mark.current;
     const node = row.current;
-    if (!mark?.measureInWindow || !node?.measureInWindow) return;
+    if (!node?.measureInWindow) return;
     // The reach the row's box had when it was measured: the gap is on top of it (and is negative if the box
     // reaches past the host, which puts a reach that went too far back).
     const base = applied.current;
-    mark.measureInWindow((hx, hy, hw, hh) => {
+    host!.place(({ x: hx, y: hy, width: hw, height: hh }) => {
       node.measureInWindow((rx, ry, rw, rh) => {
         if (!hw || !rw) return;
         const side = (v: number) => Math.min(MAX_REACH, Math.max(0, v));

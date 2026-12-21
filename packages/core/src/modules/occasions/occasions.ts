@@ -10,7 +10,7 @@
 
 import type { CostItem } from '../../types';
 import { addDaysISO, daysBetweenISO } from '../../date-utils';
-import { compareCreatedAt } from '../../sort';
+import { compareCreatedAt, compareIso } from '../../sort';
 import { buildShopperWant, type ShopperWant } from '../shopper/shopper';
 import { compareStrings } from '../../sort';
 
@@ -150,7 +150,7 @@ export function sortOccasions<T extends Pick<Occasion, 'date' | 'repeats' | 'tit
   return [...occasions].sort((a, b) => {
     const ka = key(a);
     const kb = key(b);
-    if (ka && kb) return ka.localeCompare(kb) || compareStrings(a.title, b.title);
+    if (ka && kb) return compareIso(ka, kb) || compareStrings(a.title, b.title);
     if (ka) return -1;
     if (kb) return 1;
     return compareStrings(b.date, a.date);

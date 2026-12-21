@@ -5,11 +5,12 @@
 // problem (no portal, no anchor math) so the picker opens as a `BottomSheet`
 // list instead — same shape `SearchablePicker` already uses for this codebase.
 import * as React from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Check, Lock, Search, UserPlus } from '../icons';
 import { GRAPHITE_HEAD, POP_INK, VAPOR, popPersonColour, type GroupMember } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';
+import { CachedImage } from './cached-image';
 import { select } from '../lib/haptics';
 import { BottomSheet, withSheetPresence } from './bottom-sheet';
 import { Input } from './input';
@@ -69,7 +70,7 @@ export function Avatar({ userId, profiles, size = 24, ringed = false }: { userId
 
   if (ink) {
     const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: ink } as const;
-    if (avatarUrl) return <Image source={{ uri: avatarUrl }} style={ring} />;
+    if (avatarUrl) return <CachedImage uri={avatarUrl} style={ring} />;
     return (
       <View style={[ring, { backgroundColor: userId ? popPersonColour(userId) : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }]}>
         <Text style={{ fontSize: size * 0.44, lineHeight: size * 0.5, includeFontPadding: false, fontFamily: 'ArchivoBlack_400Regular', color: ink }}>
@@ -93,8 +94,8 @@ export function Avatar({ userId, profiles, size = 24, ringed = false }: { userId
 
   if (avatarUrl) {
     return (
-      <Image
-        source={{ uri: avatarUrl }}
+      <CachedImage
+        uri={avatarUrl}
         style={{ width: size, height: size, borderRadius: size / 2 }}
         className={cn(ringed && 'border-2 border-axis')}
       />

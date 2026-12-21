@@ -3,6 +3,8 @@
 // when you make a catch report (reportError) or say in a comment why it can
 // stay quiet, lower the file's number or delete its line. errors-gateway.test.ts
 // fails a file with more silent catches than its number, or one not listed.
+// A stale line only warns (scripts/guard-baseline.mjs), so merge order cannot
+// break main.
 export const SILENT_CATCH_BASELINE: Record<string, number> = {
   "apps/mobile/src/app/(tabs)/groceries/index.tsx": 1,
   "apps/mobile/src/app/assistant/[id].tsx": 1,

@@ -15,7 +15,8 @@ import * as React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { GlowSvg } from '../primitives/glow-svg';
 import {
   GLOW_AURA,
   GLOW_DRIFT_REST,
@@ -102,7 +103,7 @@ function GlowGradient({ section, parts = 'all' }: { section: string; parts?: Glo
   // switch mounted a new layer, dropping 4-5 frames as the slide began. A
   // soft radial wash looks the same drawn small and scaled up.
   return (
-    <Svg width={`${100 / GLOW_RASTER_SCALE}%`} height={`${100 / GLOW_RASTER_SCALE}%`} style={glowRasterStyle}>
+    <GlowSvg width={`${100 / GLOW_RASTER_SCALE}%`} height={`${100 / GLOW_RASTER_SCALE}%`} style={glowRasterStyle}>
       <Defs>
         {/* A theme's fixed aura (Sorbet) sits under the section's own wash. */}
         {aura.map((layer, i) => (
@@ -132,7 +133,7 @@ function GlowGradient({ section, parts = 'all' }: { section: string; parts?: Glo
         <Rect key={i} width="100%" height="100%" fill={`url(#${gradientId}-aura-${i})`} />
       ))}
       {wash && <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />}
-    </Svg>
+    </GlowSvg>
   );
 }
 

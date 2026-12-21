@@ -6,10 +6,12 @@
 //
 // A ui component that draws react-native's Text reads usePopBlockInk itself,
 // or draws the ui Text instead. The files below predate this rule; the list
-// only shrinks: fixing one means deleting its line.
+// only shrinks: fixing one means deleting its line. A stale line only warns
+// (scripts/guard-baseline.mjs), so merge order cannot break main.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { checkBaseline } from '../../../../scripts/guard-baseline.mjs';
 
 const BASELINE = new Set([
   'components/action-menu.tsx',
@@ -64,10 +66,6 @@ describe('text on a Vapor block takes ink', () => {
     .map((f) => relative(SRC, f).split('\\').join('/'));
 
   it('no new ui component draws react-native Text without the block ink', () => {
-    expect(offenders.filter((f) => !BASELINE.has(f))).toEqual([]);
-  });
-
-  it('the baseline only lists files that still need it', () => {
-    expect([...BASELINE].filter((f) => !offenders.includes(f))).toEqual([]);
+    checkBaseline({ name: 'rn-text-ink BASELINE', counts: offenders, baseline: BASELINE, fix: 'Read usePopBlockInk, or draw the ui Text instead (see this test\'s header)' });
   });
 });

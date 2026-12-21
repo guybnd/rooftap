@@ -51,6 +51,15 @@ export interface ListItemProps extends Omit<PressableProps, 'children'> {
   children?: React.ReactNode;
 }
 
+/**
+ * The row's press class: a touch-down tint, or nothing inside a sticker that
+ * sinks (the sticker shows the press). No `active:` variant means NativeWind
+ * keeps no press state for the row.
+ */
+export function listItemPressClass(inSinkingSticker: boolean): string {
+  return inSinkingSticker ? '' : 'active:bg-accent/30';
+}
+
 function ListItem({ expanded = false, holdProgress, className, children, onPressIn, onPressOut, onTouchCancel, onPress, ...props }: ListItemProps) {
   const material = useThemeMaterial();
   // Pop (Hearth 8.2): a row inside a sticker that sinks (a Home row sticker,
@@ -67,9 +76,12 @@ function ListItem({ expanded = false, holdProgress, className, children, onPress
       // feedback (reads as lag). PressableProps.className is typed as a
       // plain string (inherited from ViewProps), not the `{pressed}` render
       // prop `style` supports, so the variant has to live in the class list.
-      // A row that sinks its sticker keeps an `active:` class too, so that
-      // gaining or losing the sticker never changes what NativeWind tracks.
-      className={cn(listItemVariants(), press ? 'active:bg-transparent' : 'active:bg-accent/30', expanded && 'bg-accent/30', className)}
+      // A row inside a sticker that sinks shows its press through the
+      // sticker, so it has no `active:` class: NativeWind then tracks no
+      // press state for it, and a press no longer redraws the whole row
+      // twice for a tint nobody sees (Guy's pick B, Dec 21). A row that
+      // does nothing on a press keeps the tint, as before.
+      className={cn(listItemVariants(), listItemPressClass(!!press), expanded && 'bg-accent/30', className)}
       // Pop, Guy's rule: a row is pressed once the finger has rested on it,
       // never by a scroll or a swipe that starts on it (Android's own lists
       // wait the same 100 ms). A quick tap still shows as the finger leaves.

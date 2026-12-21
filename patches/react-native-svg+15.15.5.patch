@@ -1,0 +1,21 @@
+diff --git a/node_modules/react-native-svg/android/src/main/java/com/horcrux/svg/Brush.java b/node_modules/react-native-svg/android/src/main/java/com/horcrux/svg/Brush.java
+index dc3dc04..ec6bd92 100644
+--- a/node_modules/react-native-svg/android/src/main/java/com/horcrux/svg/Brush.java
++++ b/node_modules/react-native-svg/android/src/main/java/com/horcrux/svg/Brush.java
+@@ -212,6 +212,16 @@ class Brush {
+         stopsColors =
+             new int[] {stopsColors[stopsColors.length - 1], stopsColors[stopsColors.length - 1]};
+       }
++      if (!(rx > 0) || !(ry > 0)) {
++        // Rooftap (HOUP-1004): a radial gradient on a shape with no size still
++        // has no radius after the fallback above, and Android's RadialGradient
++        // throws "ending radius must be > 0", which crashed the app on launch.
++        // Paint the last stop's colour instead, as the fallback means to.
++        FLog.w(ReactConstants.TAG, "Radial gradient with no size: rx=" + rx + " ry=" + ry);
++        paint.setShader(null);
++        paint.setColor(stopsColors[stopsColors.length - 1]);
++        return;
++      }
+       double ratio = ry / rx;
+ 
+       double cx = getVal(mPoints[4], width, scale, textSize) + offsetX;

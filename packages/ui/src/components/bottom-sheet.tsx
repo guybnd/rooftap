@@ -72,6 +72,7 @@ import Animated, {
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '../lib/cn';
 import { tick } from '../lib/haptics';
+import { useLatestCallback } from '../lib/use-latest-callback';
 import { useKeyboardOffset } from '../hooks/use-keyboard-offset';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
@@ -136,10 +137,12 @@ export function useBottomSheetContext(): BottomSheetContextValue | null {
  * dismiss pan wait for this gesture to fail, so a same-axis drag on the
  * component never races the sheet's whole-surface dismiss. A no-op outside a
  * `BottomSheet` (`ctx === null`), so it's safe to apply unconditionally.
+ * Pass a gesture built in `React.useMemo`: the link is then made once per
+ * gesture, not added again on every render.
  */
 export function useSheetDismissBlock(gesture: PanGesture): PanGesture {
-  const ctx = useBottomSheetContext();
-  return ctx ? gesture.blocksExternalGesture(ctx.dismissGestureRef) : gesture;
+  const dismissRef = useBottomSheetContext()?.dismissGestureRef;
+  return React.useMemo(() => (dismissRef ? gesture.blocksExternalGesture(dismissRef) : gesture), [gesture, dismissRef]);
 }
 
 export interface BottomSheetProps extends ViewProps {
@@ -653,94 +656,102 @@ function SheetBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, translateY, scrimOpacity, sheetHeight, hide, offscreenFallback, slideIn, growOn, growP, growShape, growV0, endGrow, setGrowResting]);
 
-  const panGesture = Gesture.Pan()
-    // HOUP-275: publishes this gesture through `dismissGestureRef` so a
-    // nested pan (a date/time wheel, a drag-number-field) can declare
-    // `.blocksExternalGesture(ref)` and make THIS gesture wait for theirs to
-    // fail, instead of racing on activation thresholds.
-    .withRef(dismissGestureRef)
-    // Downward-only activation, yields horizontal drags to swipeable rows /
-    // horizontal scrollers inside the sheet (mirrors SwipeActions' own
-    // axis-opposite guard so RNGH arbitration hands off cleanly).
-    .activeOffsetY(12)
-    .failOffsetX([-16, 16])
-    // Lets the sheet's own scroller keep receiving touches — the scrollOffset
-    // gate below decides whether THIS gesture actually moves the sheet.
-    .simultaneousWithExternalGesture(nativeGesture)
-    .onStart(() => {
-      'worklet';
-      growP0.value = growP.value;
-      if (growOn.value && growShape.value) growActive.value = 1;
-      crossedDismiss.value = false;
-      dragBaseline.value = 0;
-      wasGated.value = true;
-    })
-    .onUpdate((event) => {
-      'worklet';
-      if (scrollOffset.value > 1) {
-        // Scrolled below top: let the scroller handle it, don't move the sheet.
-        wasGated.value = true;
-        return;
-      }
-      if (wasGated.value) {
-        // First frame at-top: baseline the already-accumulated translationY so
-        // the sheet starts following from the finger's *current* position
-        // instead of snapping down by however far the drag has travelled so far.
-        dragBaseline.value = event.translationY;
-        wasGated.value = false;
-      }
-      const displacement = event.translationY - dragBaseline.value;
-      const shape = growOn.value && growActive.value ? growShape.value : null;
-      if (shape) {
-        // A grown sheet shrinks back toward its sticker under the finger (a drag up stretches it a little).
-        growP.value = popGrowDrag(growP0.value, displacement, popGrowSpan(shape.from, shape.to));
-        return;
-      }
-      if (displacement <= 0) return;
-      translateY.value = displacement;
-      const past = sheetHeight.value > 0 && displacement > sheetHeight.value * DISMISS_FRACTION;
-      if (past !== crossedDismiss.value) {
-        crossedDismiss.value = past;
-        if (past) runOnJS(fireTick)();
-      }
-    })
-    .onEnd((event) => {
-      'worklet';
-      if (scrollOffset.value > 1) {
-        // Released while still scrolled below top — this gesture never moved
-        // the sheet; a fast fling here is a scroll fling, not a dismiss.
-        // A grown sheet at rest goes back to being drawn as itself (onStart marked it moving).
-        if (growOn.value && growShape.value) {
-          // A grown sheet goes back to full size (a drag can have shrunk or stretched it before the list took
-          // over), then is drawn as itself again (onStart marked it moving).
-          growP.value = withSpring(1, GROW_OPEN, (finished) => {
-            if (finished) growActive.value = 0;
-          });
-        } else translateY.value = withTiming(0, { duration: MOTION_BASE_MS, easing: SWIFT_OUT });
-        return;
-      }
-      const shape = growOn.value && growActive.value ? growShape.value : null;
-      if (shape) {
-        const let_ = popGrowRelease(growP.value, event.velocityY, popGrowSpan(shape.from, shape.to));
-        if (let_.close) {
-          growV0.value = let_.v0;
-          runOnJS(close)();
-        } else {
-          growClosing.value = 0;
-          growFade.value = 1;
-          growP.value = withSpring(1, { ...GROW_OPEN, velocity: let_.v0 }, (finished) => {
-            if (finished) growActive.value = 0;
-          });
-        }
-        return;
-      }
-      const pastThreshold = sheetHeight.value > 0 && translateY.value > sheetHeight.value * DISMISS_FRACTION;
-      if (pastThreshold || event.velocityY > DISMISS_VELOCITY) {
-        runOnJS(close)();
-      } else {
-        translateY.value = withTiming(0, { duration: MOTION_BASE_MS, easing: SWIFT_OUT });
-      }
-    });
+  // The caller's onOpenChange is often a fresh closure: the gesture closes
+  // through the latest one, so it is built once per sheet, not per render.
+  const closeLatest = useLatestCallback(close);
+  const panGesture = React.useMemo(
+    () =>
+      Gesture.Pan()
+        // HOUP-275: publishes this gesture through `dismissGestureRef` so a
+        // nested pan (a date/time wheel, a drag-number-field) can declare
+        // `.blocksExternalGesture(ref)` and make THIS gesture wait for theirs to
+        // fail, instead of racing on activation thresholds.
+        .withRef(dismissGestureRef)
+        // Downward-only activation, yields horizontal drags to swipeable rows /
+        // horizontal scrollers inside the sheet (mirrors SwipeActions' own
+        // axis-opposite guard so RNGH arbitration hands off cleanly).
+        .activeOffsetY(12)
+        .failOffsetX([-16, 16])
+        // Lets the sheet's own scroller keep receiving touches — the scrollOffset
+        // gate below decides whether THIS gesture actually moves the sheet.
+        .simultaneousWithExternalGesture(nativeGesture)
+        .onStart(() => {
+          'worklet';
+          growP0.value = growP.value;
+          if (growOn.value && growShape.value) growActive.value = 1;
+          crossedDismiss.value = false;
+          dragBaseline.value = 0;
+          wasGated.value = true;
+        })
+        .onUpdate((event) => {
+          'worklet';
+          if (scrollOffset.value > 1) {
+            // Scrolled below top: let the scroller handle it, don't move the sheet.
+            wasGated.value = true;
+            return;
+          }
+          if (wasGated.value) {
+            // First frame at-top: baseline the already-accumulated translationY so
+            // the sheet starts following from the finger's *current* position
+            // instead of snapping down by however far the drag has travelled so far.
+            dragBaseline.value = event.translationY;
+            wasGated.value = false;
+          }
+          const displacement = event.translationY - dragBaseline.value;
+          const shape = growOn.value && growActive.value ? growShape.value : null;
+          if (shape) {
+            // A grown sheet shrinks back toward its sticker under the finger (a drag up stretches it a little).
+            growP.value = popGrowDrag(growP0.value, displacement, popGrowSpan(shape.from, shape.to));
+            return;
+          }
+          if (displacement <= 0) return;
+          translateY.value = displacement;
+          const past = sheetHeight.value > 0 && displacement > sheetHeight.value * DISMISS_FRACTION;
+          if (past !== crossedDismiss.value) {
+            crossedDismiss.value = past;
+            if (past) runOnJS(fireTick)();
+          }
+        })
+        .onEnd((event) => {
+          'worklet';
+          if (scrollOffset.value > 1) {
+            // Released while still scrolled below top — this gesture never moved
+            // the sheet; a fast fling here is a scroll fling, not a dismiss.
+            // A grown sheet at rest goes back to being drawn as itself (onStart marked it moving).
+            if (growOn.value && growShape.value) {
+              // A grown sheet goes back to full size (a drag can have shrunk or stretched it before the list took
+              // over), then is drawn as itself again (onStart marked it moving).
+              growP.value = withSpring(1, GROW_OPEN, (finished) => {
+                if (finished) growActive.value = 0;
+              });
+            } else translateY.value = withTiming(0, { duration: MOTION_BASE_MS, easing: SWIFT_OUT });
+            return;
+          }
+          const shape = growOn.value && growActive.value ? growShape.value : null;
+          if (shape) {
+            const let_ = popGrowRelease(growP.value, event.velocityY, popGrowSpan(shape.from, shape.to));
+            if (let_.close) {
+              growV0.value = let_.v0;
+              runOnJS(closeLatest)();
+            } else {
+              growClosing.value = 0;
+              growFade.value = 1;
+              growP.value = withSpring(1, { ...GROW_OPEN, velocity: let_.v0 }, (finished) => {
+                if (finished) growActive.value = 0;
+              });
+            }
+            return;
+          }
+          const pastThreshold = sheetHeight.value > 0 && translateY.value > sheetHeight.value * DISMISS_FRACTION;
+          if (pastThreshold || event.velocityY > DISMISS_VELOCITY) {
+            runOnJS(closeLatest)();
+          } else {
+            translateY.value = withTiming(0, { duration: MOTION_BASE_MS, easing: SWIFT_OUT });
+          }
+        }),
+    // Shared values and the ref are stable: listed for the reader.
+    [crossedDismiss, dragBaseline, growActive, growClosing, growFade, growOn, growP, growP0, growShape, growV0, scrollOffset, sheetHeight, translateY, wasGated, nativeGesture, fireTick, closeLatest]
+  );
 
   // Keep `restingHeight` pinned to the last measured height while the
   // keyboard is closed; stop updating (freeze it) the moment it opens, so it

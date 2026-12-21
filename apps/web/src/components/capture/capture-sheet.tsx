@@ -48,7 +48,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { useCapture } from "@/components/capture/capture-context";
 import { getCaptureLauncherCurrentKey } from "@/components/capture/launcher-current";
 import { useSectionSettings } from "@/lib/use-section";
-import { getEnabledModules, getEnabledSections, getSectionByPath, hiddenWithDisabledModules, isCaptureCategoryEnabled, isFeatureEnabled, looksLikeQuestion, listSetupStores, openAssistantPopup, useAssistantUnread, sectionHue, syncedGroupId, useModules, useReconnectSync, useStoreHelpers, householdTasks$, groceryItems$, costItems$, setupItems$, recipes$ as recipesStore$, checklists$ as checklistsStore$, shopperWants$ } from "@homeup/core";
+import { getEnabledModules, getEnabledSections, getSectionByPath, hiddenWithDisabledModules, isCaptureCategoryEnabled, isFeatureEnabled, looksLikeQuestion, listSetupStores, openAssistantPopup, useAssistantUnread, sectionHue, syncedGroupId, useLatched, useModules, useReconnectSync, useStoreHelpers, householdTasks$, groceryItems$, costItems$, setupItems$, recipes$ as recipesStore$, checklists$ as checklistsStore$, shopperWants$ } from "@homeup/core";
 import { dialog, launcherColumns, noteJustAdded } from "@homeup/core";
 import { useGlobalSearchIndex, resolveGlobalHitAction, type GlobalHit } from "@/hooks/use-global-search-index";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
@@ -224,9 +224,13 @@ export function CaptureSheet() {
   useReconnectSync(costs$);
   useReconnectSync(setup$);
   // Recipes, checklists and wants back their result rows' bodies.
-  const recipes$ = recipesStore$(syncedGroup(recipesStore$));
-  const checklists$ = checklistsStore$(syncedGroup(checklistsStore$));
-  const shopper$ = shopperWants$(syncedGroup(shopperWants$));
+  // Only search reads these, so they open (and sync) from the sheet's first
+  // open rather than on every page load, then stay open (core useLatched).
+  const searchedYet = useLatched(active);
+  const searchGroup = (store$: { collection: string }) => syncedGroupId(store$, groupId, modules.enabled, searchedYet);
+  const recipes$ = recipesStore$(searchGroup(recipesStore$));
+  const checklists$ = checklistsStore$(searchGroup(checklistsStore$));
+  const shopper$ = shopperWants$(searchGroup(shopperWants$));
   useReconnectSync(recipes$);
   useReconnectSync(checklists$);
   useReconnectSync(shopper$);

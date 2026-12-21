@@ -8,7 +8,7 @@
 
 import type { LoyaltyCard } from '../../types';
 import { daysBetweenISO } from '../../date-utils';
-import { compareStrings } from '../../sort';
+import { compareIso, compareStrings } from '../../sort';
 
 export type RewardSchemeKind = 'loyalty' | 'membership' | 'discount' | 'card_perk' | 'other';
 
@@ -239,7 +239,7 @@ export function perkIsLive(perk: Pick<RewardPerk, 'valid_until'>, today: string)
 export function perksEndingSoon(perks: RewardPerk[], today: string, days = 30): RewardPerk[] {
   return perks
     .filter((p) => p.valid_until && perkIsLive(p, today) && daysBetweenISO(today, p.valid_until) <= days)
-    .sort((a, b) => (a.valid_until ?? '').localeCompare(b.valid_until ?? ''));
+    .sort((a, b) => compareIso(a.valid_until, b.valid_until));
 }
 
 /** "ends today", "12d left", or null when the end is more than `days` away or unset. */

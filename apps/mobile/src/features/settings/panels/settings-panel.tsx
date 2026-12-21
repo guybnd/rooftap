@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Check, ChevronDown, type IconComponent } from '@homeup/ui/src/icons';
-import { Card, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Switch, Text, cn, haptics, usePopInk, useThemeMaterial } from '@homeup/ui';
+import { Card, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Switch, Text, cn, haptics, usePopInk, useThemeMaterial, memoRow } from '@homeup/ui';
 import { settingsPanelHue, type SectionHue } from '@homeup/core';
 
 /**
@@ -172,12 +172,15 @@ export function SettingsInset({ className, style, ...props }: React.ComponentPro
   );
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const SettingsReadingRow = memoRow(SettingsReadingRowView);
+
 /**
  * A read-only reading: a title, a caption of detail under it and the value at
  * the end, in tabular numbers. The About panels that measure this phone (Page
  * switches, Memory) list their readings with it. With `onPress` it reads again.
  */
-export function SettingsReadingRow({ title, meta, value, onPress }: { title: string; meta?: string; value: string; onPress?: () => void }) {
+function SettingsReadingRowView({ title, meta, value, onPress }: { title: string; meta?: string; value: string; onPress?: () => void }) {
   return (
     <ListItem onPress={onPress} accessibilityLabel={onPress ? `${title}, ${value}` : undefined} className="min-h-12 items-center px-3.5 py-2.5">
       <ListItemContent>
@@ -202,8 +205,11 @@ export function SettingsLabel({ children, className }: { children: React.ReactNo
   return <Text className={cn('px-1 text-micro-label uppercase text-muted-foreground', className)}>{children}</Text>;
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const SettingsSwitchRow = memoRow(SettingsSwitchRowView);
+
 /** An on/off setting: title + optional caption, the app's Switch trailing. Tapping the row flips it too. */
-export function SettingsSwitchRow({
+function SettingsSwitchRowView({
   title,
   description,
   checked,
@@ -240,8 +246,11 @@ export function SettingsSwitchRow({
   );
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const SettingsChoiceRow = memoRow(SettingsChoiceRowView);
+
 /** One choice in a pick-one list (E3: selection = accent check). */
-export function SettingsChoiceRow({
+function SettingsChoiceRowView({
   selected,
   onSelect,
   leading,

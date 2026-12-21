@@ -9,13 +9,14 @@
 import * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { POP_INK, SKELETON, VAPOR, skeletonInk, skeletonRowWidths } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { CardBox } from './card';
 import { useArriveOnContent } from './arrive';
 import { ScreenBackground } from './screen-background';
+import { useLoop } from '../primitives/use-loop';
 
 /** The theme's ink: Pop's by day or at night, else near-black or white by scheme. */
 function useSkeletonInk(): string {
@@ -28,16 +29,16 @@ function useSkeletonInk(): string {
 function useBreathValue(run: boolean): SharedValue<number> {
   const still = useStillMotion();
   const breath = useSharedValue(1);
-  React.useEffect(() => {
-    if (!run) return;
-    if (still) {
+  useLoop(breath, {
+    enabled: run && !still,
+    from: 1,
+    reverse: true,
+    cycle: () => withTiming(SKELETON.breathTo, { duration: SKELETON.breathMs, easing: Easing.inOut(Easing.ease) }),
+    rest: () => {
       cancelAnimation(breath);
       breath.value = 1;
-      return;
-    }
-    breath.value = withRepeat(withTiming(SKELETON.breathTo, { duration: SKELETON.breathMs, easing: Easing.inOut(Easing.ease) }), -1, true);
-    return () => cancelAnimation(breath);
-  }, [breath, still, run]);
+    },
+  });
   return breath;
 }
 

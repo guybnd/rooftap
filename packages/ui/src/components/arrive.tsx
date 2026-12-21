@@ -316,6 +316,18 @@ function SweepingView({ sweep, slot, group, style, onLayout, ...props }: ViewPro
   if (!id.current) id.current = nextBlockId++;
   const mine = id.current;
   const own = React.useRef(0);
+  // The UI thread keeps each block's last transform (below); a block that
+  // unmounts drops its entry, or a long session kept one per block it ever drew.
+  React.useEffect(
+    () => () => {
+      runOnUI((id: number) => {
+        'worklet';
+        const cache = (globalThis as any).__popSweepTransforms;
+        if (cache) delete cache[id];
+      })(mine);
+    },
+    [mine]
+  );
   const { mode, dir, t, orders } = sweep.clock;
   // Fixed for the block's life: a theme change remounts the page.
   const rise = sweep.kind === 'rise';

@@ -49,7 +49,7 @@ import {
   type ThreadTarget,
 } from '@homeup/core';
 import { useKeyboardHandler } from 'react-native-keyboard-controller';
-import { Button, LeadingTile, ListGroup, SheetMenuDivider, SheetMenuItem, SpectrumEdge, Text, cn, haptics, toast, useKeyboardOffset, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { Button, LeadingTile, ListGroup, SheetMenuDivider, SheetMenuItem, SpectrumEdge, Text, cn, haptics, toast, useKeyboardOffset, useThemeMaterial, useStillMotion, useLatestCallback, useAwakeInterval } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useOpenRoute } from '@/lib/tab-routes';
@@ -204,7 +204,7 @@ function PopupThread({
     toast: popupToast,
     screen: currentPath,
     here: devicePosition,
-  });
+  }, { active: open });
   const { conversation, loadError, send, reload } = thread;
   // A delete can be taken back on servers that have archiving.
   const modules = useModules();
@@ -251,11 +251,7 @@ function PopupThread({
   const [listening, setListening] = React.useState(false);
   // Re-read each minute so a quick ask's "more min" counts down while the pop-up is open.
   const [, tick] = React.useReducer((n: number) => n + 1, 0);
-  React.useEffect(() => {
-    if (!open || conversation?.kind !== 'quick') return;
-    const timer = setInterval(tick, 60_000);
-    return () => clearInterval(timer);
-  }, [open, conversation?.kind]);
+  useAwakeInterval(tick, 60_000, open && conversation?.kind === 'quick');
   const status = showChats ? null : listening ? 'Listening' : popupStatus(conversation, target.id, new Date(), helper);
 
   const backToChat =
@@ -796,6 +792,47 @@ const PopupSurface = React.memo(function PopupSurface({
   scrollY: SharedValue<number>;
   onMinimize: () => void;
 }) {
+  const [visible, setVisible] = React.useState(open);
+  const progress = useSharedValue(0);
+  const drag = useSharedValue(0);
+  const hide = React.useCallback(() => setVisible(false), []);
+
+  React.useEffect(() => {
+    if (open) {
+      setVisible(true);
+      drag.value = 0;
+      progress.value = withTiming(1, { duration: MOTION_DURATIONS_MS.slow, easing: SWIFT_OUT });
+    } else {
+      Keyboard.dismiss();
+      progress.value = withTiming(0, { duration: MOTION_DURATIONS_MS.exit, easing: EASE_IN }, (finished) => {
+        if (finished) runOnJS(hide)();
+      });
+    }
+  }, [open, progress, drag, hide]);
+
+  // Closed (and its exit played out), the card is not mounted at all: its
+  // keyboard listeners and animated styles run only while it shows. A
+  // closed Modal draws nothing either, so this changes nothing on screen.
+  if (!visible) return null;
+  return <PopupCard slot={slot} scrollY={scrollY} onMinimize={onMinimize} progress={progress} drag={drag} />;
+});
+
+/** The open card (PopupSurface mounts it while it shows, through the exit). */
+function PopupCard({
+  slot,
+  onMinimize,
+  scrollY,
+  progress,
+  drag,
+}: {
+  slot: PopupSlot<PopupContent>;
+  scrollY: SharedValue<number>;
+  onMinimize: () => void;
+  /** 0 closed to 1 open, run by PopupSurface. */
+  progress: SharedValue<number>;
+  /** How far the card is dragged down. */
+  drag: SharedValue<number>;
+}) {
   const frame = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
   const material = useThemeMaterial();
@@ -820,83 +857,74 @@ const PopupSurface = React.memo(function PopupSurface({
     },
     [bottomInset]
   );
-  const [visible, setVisible] = React.useState(open);
-  const progress = useSharedValue(0);
-  const drag = useSharedValue(0);
-
   const restingHeight = Math.min(frame.height * 0.74, frame.height - insets.top - insets.bottom - 40);
   // From the card's resting bottom edge up to the +'s centre.
   const toFab = FAB_CENTER_FROM_BOTTOM - CARD_GAP;
-  const hide = React.useCallback(() => setVisible(false), []);
-
-  React.useEffect(() => {
-    if (open) {
-      setVisible(true);
-      drag.value = 0;
-      progress.value = withTiming(1, { duration: MOTION_DURATIONS_MS.slow, easing: SWIFT_OUT });
-    } else {
-      Keyboard.dismiss();
-      progress.value = withTiming(0, { duration: MOTION_DURATIONS_MS.exit, easing: EASE_IN }, (finished) => {
-        if (finished) runOnJS(hide)();
-      });
-    }
-  }, [open, progress, drag, hide]);
-
-  const headerDrag = Gesture.Pan()
-    .activeOffsetY(10)
-    .failOffsetX([-20, 20])
-    .onUpdate((event) => {
-      'worklet';
-      drag.value = Math.max(0, event.translationY);
-    })
-    .onEnd((event) => {
-      'worklet';
-      if (event.translationY > DISMISS_PX || event.velocityY > DISMISS_VELOCITY) runOnJS(onMinimize)();
-      else drag.value = withTiming(0, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
-    });
 
   // Sideways on the header hops to the next or previous chat, like turning a page (when the chat on show offers one).
   const swipe = React.useCallback((step: 1 | -1) => slot.get()?.onSwipe?.(step), [slot]);
-  const headerSwipe = Gesture.Pan()
-    .activeOffsetX([-24, 24])
-    .failOffsetY([-14, 14])
-    .onEnd((event) => {
-      'worklet';
-      if (event.translationX < -60 || event.velocityX < -600) runOnJS(swipe)(1);
-      else if (event.translationX > 60 || event.velocityX > 600) runOnJS(swipe)(-1);
-    });
-  const headerGesture = Gesture.Race(headerDrag, headerSwipe);
+  // The host passes a fresh onMinimize: the gestures call the latest one, so
+  // they are built once, not on every streamed word.
+  const minimize = useLatestCallback(onMinimize);
+  const headerGesture = React.useMemo(() => {
+    const headerDrag = Gesture.Pan()
+      .activeOffsetY(10)
+      .failOffsetX([-20, 20])
+      .onUpdate((event) => {
+        'worklet';
+        drag.value = Math.max(0, event.translationY);
+      })
+      .onEnd((event) => {
+        'worklet';
+        if (event.translationY > DISMISS_PX || event.velocityY > DISMISS_VELOCITY) runOnJS(minimize)();
+        else drag.value = withTiming(0, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
+      });
+
+    const headerSwipe = Gesture.Pan()
+      .activeOffsetX([-24, 24])
+      .failOffsetY([-14, 14])
+      .onEnd((event) => {
+        'worklet';
+        if (event.translationX < -60 || event.velocityX < -600) runOnJS(swipe)(1);
+        else if (event.translationX > 60 || event.velocityX > 600) runOnJS(swipe)(-1);
+      });
+    return Gesture.Race(headerDrag, headerSwipe);
+  }, [drag, minimize, swipe]);
 
   // The same drag anywhere on the body, once nothing above is left to scroll
   // to (an empty ask never scrolls). It decides by hand: down from the top
   // takes over (the scroll view lets go), anything else is left to the
   // scroll view and the rows' own swipes.
   const touchStart = useSharedValue({ x: 0, y: 0 });
-  const bodyDrag = Gesture.Pan()
-    .manualActivation(true)
-    .onTouchesDown((e) => {
-      'worklet';
-      const t = e.allTouches[0];
-      if (t) touchStart.value = { x: t.absoluteX, y: t.absoluteY };
-    })
-    .onTouchesMove((e, state) => {
-      'worklet';
-      const t = e.allTouches[0];
-      if (!t) return;
-      const dx = t.absoluteX - touchStart.value.x;
-      const dy = t.absoluteY - touchStart.value.y;
-      if (scrollY.value > 1 || dy < -8 || Math.abs(dx) > 16) state.fail();
-      else if (dy > 12 && dy > Math.abs(dx) * 1.5) state.activate();
-    })
-    .onUpdate((event) => {
-      'worklet';
-      drag.value = Math.max(0, event.translationY);
-    })
-    .onEnd((event) => {
-      'worklet';
-      if (event.translationY > DISMISS_PX || event.velocityY > DISMISS_VELOCITY) runOnJS(onMinimize)();
-      else drag.value = withTiming(0, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
-    });
+  const bodyDrag = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .manualActivation(true)
+        .onTouchesDown((e) => {
+          'worklet';
+          const t = e.allTouches[0];
+          if (t) touchStart.value = { x: t.absoluteX, y: t.absoluteY };
+        })
+        .onTouchesMove((e, state) => {
+          'worklet';
+          const t = e.allTouches[0];
+          if (!t) return;
+          const dx = t.absoluteX - touchStart.value.x;
+          const dy = t.absoluteY - touchStart.value.y;
+          if (scrollY.value > 1 || dy < -8 || Math.abs(dx) > 16) state.fail();
+          else if (dy > 12 && dy > Math.abs(dx) * 1.5) state.activate();
+        })
+        .onUpdate((event) => {
+          'worklet';
+          drag.value = Math.max(0, event.translationY);
+        })
+        .onEnd((event) => {
+          'worklet';
+          if (event.translationY > DISMISS_PX || event.velocityY > DISMISS_VELOCITY) runOnJS(minimize)();
+          else drag.value = withTiming(0, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
+        }),
+    [touchStart, scrollY, drag, minimize]
+  );
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value * Math.max(0, 1 - drag.value / restingHeight) }));
   const cardStyle = useAnimatedStyle(() => {
@@ -922,7 +950,7 @@ const PopupSurface = React.memo(function PopupSurface({
   const fabTintStyle = useAnimatedStyle(() => ({ opacity: still ? 0 : interpolate(progress.value, [0, 0.25], [1, 0], 'clamp') }));
 
   return (
-    <Modal transparent visible={visible} animationType="none" onRequestClose={onMinimize} statusBarTranslucent navigationBarTranslucent>
+    <Modal transparent visible animationType="none" onRequestClose={onMinimize} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView
         style={frame.height > 0 ? { position: 'absolute', left: 0, top: 0, width: frame.width, height: frame.height } : { flex: 1 }}
       >
@@ -945,7 +973,7 @@ const PopupSurface = React.memo(function PopupSurface({
           className="overflow-hidden rounded-[28px]"
         >
           {/* Hearth §13 "Living edge": the Rooftap spectrum round the card, turning faster while Rooftap works. */}
-          <SlotEdge slot={slot} active={visible} fill={material.glassBg} />
+          <SlotEdge slot={slot} active fill={material.glassBg} />
           <GestureDetector gesture={headerGesture}>
             <View className="border-b border-border">
               <View className="items-center pb-1 pt-2.5">
@@ -965,4 +993,4 @@ const PopupSurface = React.memo(function PopupSurface({
       </GestureHandlerRootView>
     </Modal>
   );
-});
+}

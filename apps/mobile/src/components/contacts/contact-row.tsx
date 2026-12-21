@@ -19,12 +19,15 @@ import {
   useModules,
   type ContactEntityType,
 } from '@homeup/core';
-import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyRow, Text, haptics } from '@homeup/ui';
+import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyRow, Text, haptics, memoRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 
 const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place', car: 'car' };
 
-export function ContactRow({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const ContactRow = memoRow(ContactRowView);
+
+function ContactRowView({
   groupId,
   entityType,
   entityId,

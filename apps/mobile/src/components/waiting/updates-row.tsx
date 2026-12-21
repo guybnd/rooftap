@@ -6,7 +6,7 @@ import * as React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ListChecks } from '@homeup/ui/src/icons';
 import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy } from '@homeup/core';
-import { EntityComments, PropertyDetailQuote, PropertyIcon, PropertyRow } from '@homeup/ui';
+import { EntityComments, PropertyDetailQuote, PropertyIcon, PropertyRow, memoRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 
@@ -16,7 +16,10 @@ export const UPDATES_TABLE = {
   insurance_policy: { table: 'insurance_policy_comments', fkColumn: 'insurance_policy_id' },
 } as const;
 
-export function UpdatesRow({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const UpdatesRow = memoRow(UpdatesRowView);
+
+function UpdatesRowView({
   kind,
   entityId,
   waitingSince,

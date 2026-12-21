@@ -4,7 +4,7 @@
 // per surface, and it is the lede: rows and tiles below never restate it.
 import * as React from 'react';
 import { StyleSheet, Text, View, type ViewProps } from 'react-native';
-import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { GRAPHITE_HEAD, graphiteHeaderLabelMute, HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
@@ -13,6 +13,7 @@ import { SKETCH_MONEY_FACE, usePopPage } from '../theme/sketch';
 import { PopMarker } from './pop-marker';
 import { ArriveView } from './arrive';
 import { PopShrinkPart, usePopShrinkProgress } from './pop-shrink-header';
+import { useLoop } from '../primitives/use-loop';
 
 const SWIFT_OUT = Easing.bezier(0.16, 1, 0.3, 1);
 
@@ -439,18 +440,19 @@ function MeterSegment({ filled, tone, next, raised }: { filled: boolean; tone: '
 function NextPulse({ tone }: { tone: 'primary' | 'success' }) {
   const still = useStillMotion();
   const o = useSharedValue(0);
-  React.useEffect(() => {
-    if (still) {
+  const { low, high } = GRAPHITE_HEAD.segments.pulse;
+  useLoop(o, {
+    enabled: !still,
+    from: low,
+    cycle: () => {
+      const half = GRAPHITE_HEAD.segments.pulseMs / 2;
+      return withSequence(withTiming(high, { duration: half, easing: Easing.inOut(Easing.ease) }), withTiming(low, { duration: half, easing: Easing.inOut(Easing.ease) }));
+    },
+    rest: () => {
       cancelAnimation(o);
       o.value = 0;
-      return;
-    }
-    const half = GRAPHITE_HEAD.segments.pulseMs / 2;
-    const { low, high } = GRAPHITE_HEAD.segments.pulse;
-    o.value = low;
-    o.value = withRepeat(withSequence(withTiming(high, { duration: half, easing: Easing.inOut(Easing.ease) }), withTiming(low, { duration: half, easing: Easing.inOut(Easing.ease) })), -1);
-    return () => cancelAnimation(o);
-  }, [still, o]);
+    },
+  });
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
   return <Animated.View pointerEvents="none" style={style} className={cn('absolute inset-0', tone === 'success' ? 'bg-success' : 'bg-primary')} />;
 }

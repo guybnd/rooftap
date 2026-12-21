@@ -7,11 +7,14 @@
 // BASELINE holds the reads that were left when useRows arrived (2026-11-08),
 // mostly ones that sort or use .find. It only shrinks: move a read to useRows
 // (sort with useMemo on its result) and lower or delete the file's count.
+// A stale entry only warns (scripts/guard-baseline.mjs), so merge order
+// cannot break main.
 // Reads outside render, in a callback, use readableRows(store$.peek()).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
+import { checkBaseline } from '../../../../scripts/guard-baseline.mjs';
 
 const repoRoot = path.resolve(__dirname, '../../../..');
 
@@ -26,7 +29,6 @@ const BASELINE: Record<string, number> = {
   'apps/mobile/src/app/shopper/scout/archived.tsx': 1,
   'apps/mobile/src/features/calendar/document-calendar-flow.tsx': 1,
   'apps/mobile/src/features/homesearch/apartment-appointment.tsx': 2,
-  'apps/mobile/src/features/homesearch/apartment-card.tsx': 1,
   'apps/mobile/src/features/homesearch/apartment-comments.tsx': 1,
   'apps/mobile/src/features/homesearch/checklist-scoring.tsx': 1,
   'apps/web/src/app/checklists/[id]/page.tsx': 1,
@@ -62,15 +64,7 @@ describe('store reads go through useRows', () => {
   }
 
   it('adds no new hand-written store read', () => {
-    const over = [...counts].filter(([file, n]) => n > (BASELINE[file] ?? 0)).map(([file, n]) => `${file}: ${n} (baseline ${BASELINE[file] ?? 0})`);
-    expect(over, 'Read the store with useRows from @homeup/core instead').toEqual([]);
-  });
-
-  it('keeps the baseline as small as the code', () => {
-    const stale = Object.entries(BASELINE)
-      .filter(([file, n]) => (counts.get(file) ?? 0) < n)
-      .map(([file, n]) => `${file}: now ${counts.get(file) ?? 0}, baseline ${n}`);
-    expect(stale, 'Lower or delete these BASELINE entries').toEqual([]);
+    checkBaseline({ name: 'store-reads BASELINE', counts, baseline: BASELINE, fix: 'Read the store with useRows from @homeup/core instead' });
   });
 });
 
@@ -85,7 +79,8 @@ describe('store reads go through useRows', () => {
 //
 // NEW_ARRAY_BASELINE holds the selectors left when this check arrived (2026-12-20). It only
 // shrinks: move a read to useRows (useMemo on its result for a sort or a map) and lower or
-// delete the file's count.
+// delete the file's count. A stale entry only warns (scripts/guard-baseline.mjs), so merge
+// order cannot break main.
 const NEW_ARRAY_BASELINE: Record<string, number> = {
   'apps/mobile/src/app/(tabs)/groceries/index.tsx': 1,
   'apps/mobile/src/app/(tabs)/shopper/index.tsx': 1,
@@ -147,14 +142,6 @@ describe('use$ selectors build no new array from a whole store', () => {
   }
 
   it('adds no new array-building use$ selector', () => {
-    const over = [...counts].filter(([file, n]) => n > (NEW_ARRAY_BASELINE[file] ?? 0)).map(([file, n]) => `${file}: ${n} (baseline ${NEW_ARRAY_BASELINE[file] ?? 0})`);
-    expect(over, 'Read the store with useRows from @homeup/core instead').toEqual([]);
-  });
-
-  it('keeps the baseline as small as the code', () => {
-    const stale = Object.entries(NEW_ARRAY_BASELINE)
-      .filter(([file, n]) => (counts.get(file) ?? 0) < n)
-      .map(([file, n]) => `${file}: now ${counts.get(file) ?? 0}, baseline ${n}`);
-    expect(stale, 'Lower or delete these NEW_ARRAY_BASELINE entries').toEqual([]);
+    checkBaseline({ name: 'store-reads NEW_ARRAY_BASELINE', counts, baseline: NEW_ARRAY_BASELINE, fix: 'Read the store with useRows from @homeup/core instead' });
   });
 });

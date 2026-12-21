@@ -140,9 +140,10 @@ describe('the big card as a stack', () => {
     expect(r.container.textContent).toContain('Item 1');
     // The rest are edge pieces, with nothing of their own to read.
     expect(r.container.textContent).not.toContain('Item 2');
-    // The card before this one waits off the left edge for a pull back, out
-    // of sight and out of reach. In a queue of four that is the last item.
-    expect(r.container.textContent).toContain('Item 3');
+    // The card before this one (the last item in a queue of four) waits off
+    // the left edge as an empty slot: it draws its words once a finger lands
+    // (HOUP-999, now-card-stack-rest.screen.test.tsx).
+    expect(r.container.textContent).not.toContain('Item 3');
   });
 
   it('is one card with nothing under it, and nothing at all when the queue is empty', () => {

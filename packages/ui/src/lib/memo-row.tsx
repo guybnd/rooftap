@@ -5,10 +5,17 @@ import * as React from 'react';
  * whose entries are identical one level down (a feed item rebuilt around
  * the same task, a fresh list of the same assignees).
  */
+function isPlainObject(x: unknown): x is Record<string, unknown> {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
+  const proto = Object.getPrototypeOf(x);
+  // A Map, Set or Date has no own keys, so a key walk would call any two equal.
+  return proto === Object.prototype || proto === null;
+}
+
 export function sameShallow(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) return false;
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
   const ka = Object.keys(a);
   const kb = Object.keys(b);
   if (ka.length !== kb.length) return false;
@@ -23,10 +30,23 @@ export function sameShallow(a: unknown, b: unknown): boolean {
 }
 
 /**
+ * Whether memoRow hands this function prop a stable stand-in. Callbacks
+ * (`onX`, `save`, ...) run later, in a handler, so a stand-in that calls the
+ * latest closure is safe. Three kinds run during render and must reach the
+ * row as they are, compared by identity, or the row would draw stale output:
+ * `children`, a render prop (`renderX`) and a component (`Icon`, any name
+ * with a capital first letter).
+ */
+export function takesStandIn(key: string): boolean {
+  return key !== 'children' && !/^render[A-Z]/.test(key) && !/^[A-Z]/.test(key);
+}
+
+/**
  * A list row that draws again only when what it shows changes, not each
  * time its screen does. Its callbacks (`onX` props) may be fresh closures
  * on every render of the screen: the row is handed stable stand-ins that
- * always call the latest ones, so it never runs an old closure. Other props
+ * always call the latest ones, so it never runs an old closure (`takesStandIn`
+ * names the function props that are passed as they are). Other props
  * are compared with `sameShallow`, so a data object rebuilt around the same
  * rows counts as unchanged.
  *
@@ -46,7 +66,7 @@ export function memoRow<P extends object>(Row: React.ComponentType<P>): React.Co
     const standIns = React.useRef(new Map<string, (...args: unknown[]) => unknown>());
     const passed = {} as Record<string, unknown>;
     for (const [k, v] of Object.entries(props)) {
-      if (typeof v === 'function' && k !== 'children') {
+      if (typeof v === 'function' && takesStandIn(k)) {
         let fn = standIns.current.get(k);
         if (!fn) {
           fn = (...args: unknown[]) => (latest.current as Record<string, (...a: unknown[]) => unknown>)[k]?.(...args);

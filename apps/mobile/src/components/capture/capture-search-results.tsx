@@ -56,6 +56,16 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { randomUUID } from '@/lib/uuid';
 import { useRows } from '@homeup/core';
 
+const NO_WANTS: ShopperWant[] = [];
+const NO_INGREDIENTS: RecipeIngredient[] = [];
+
+/** Rows by id, the first row winning for an id (as `find` does). */
+function byId<T extends { id: string }>(rows: readonly T[]): Map<string, T> {
+  const map = new Map<string, T>();
+  for (const row of rows) if (!map.has(row.id)) map.set(row.id, row);
+  return map;
+}
+
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type Patch<T> = (id: string, patch: Partial<T>) => void;
 
@@ -139,7 +149,7 @@ export function useLiveRowRenderer(
     costItems,
     setupItems,
     recipes,
-    shopperWants = [],
+    shopperWants = NO_WANTS,
     checklists,
     setupStores,
     customAisles,
@@ -176,6 +186,24 @@ export function useLiveRowRenderer(
   useReconnectSync(ingredientsStore$);
   const checklistTaskItems = useRows(checklistItemsStore$);
   const ingredients = useRows(ingredientsStore$);
+
+  // Each hit looks its record up by id: maps built once per data change, not a
+  // scan of the whole table for every hit on every render.
+  const tasksById = React.useMemo(() => byId(tasks), [tasks]);
+  const groceriesById = React.useMemo(() => byId(groceries), [groceries]);
+  const costsById = React.useMemo(() => byId(costItems), [costItems]);
+  const setupById = React.useMemo(() => byId(setupItems), [setupItems]);
+  const recipesById = React.useMemo(() => byId(recipes), [recipes]);
+  const wantsById = React.useMemo(() => byId(shopperWants), [shopperWants]);
+  const ingredientsByRecipe = React.useMemo(() => {
+    const map = new Map<string, RecipeIngredient[]>();
+    for (const ing of ingredients) {
+      const list = map.get(ing.recipe_id);
+      if (list) list.push(ing);
+      else map.set(ing.recipe_id, [ing]);
+    }
+    return map;
+  }, [ingredients]);
 
   const checklistsById = React.useMemo(() => {
     const map: Record<string, Checklist> = {};
@@ -251,7 +279,7 @@ export function useLiveRowRenderer(
   const renderRow = (hit: LiveRowRef): React.ReactNode | null => {
     switch (hit.section) {
       case 'tasks': {
-        const task = tasks.find((t) => t.id === hit.id);
+        const task = tasksById.get(hit.id);
         if (!task) return null;
         return (
           <TaskRow
@@ -282,7 +310,7 @@ export function useLiveRowRenderer(
         );
       }
       case 'groceries': {
-        const grocery = groceries.find((g) => g.id === hit.id);
+        const grocery = groceriesById.get(hit.id);
         if (!grocery) return null;
         return (
           <GroceryItemCard
@@ -298,7 +326,7 @@ export function useLiveRowRenderer(
         );
       }
       case 'costs': {
-        const cost = costItems.find((c) => c.id === hit.id);
+        const cost = costsById.get(hit.id);
         if (!cost || !groupId) return null;
         return (
           <CostRow
@@ -315,7 +343,7 @@ export function useLiveRowRenderer(
         );
       }
       case 'setup': {
-        const item = setupItems.find((s) => s.id === hit.id);
+        const item = setupById.get(hit.id);
         if (!item) return null;
         return (
           <SetupItemCard
@@ -344,20 +372,21 @@ export function useLiveRowRenderer(
         );
       }
       case 'recipes': {
-        const recipe = recipes.find((r) => r.id === hit.id);
+        const recipe = recipesById.get(hit.id);
         if (!recipe) return null;
         return (
           <RecipeRow
             recipe={recipe}
-            ingredients={ingredients.filter((i) => i.recipe_id === recipe.id)}
+            ingredients={ingredientsByRecipe.get(recipe.id) ?? NO_INGREDIENTS}
             groceryItems={groceries}
             groceriesLinked={modules.feature('recipes.groceries')}
+            memberProfiles={memberProfiles}
             onPress={() => onNavigate(`/recipes/${recipe.id}`)}
           />
         );
       }
       case 'shopper': {
-        const want = shopperWants.find((w) => w.id === hit.id);
+        const want = wantsById.get(hit.id);
         if (!want) return null;
         return (
           <WantRow

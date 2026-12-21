@@ -193,9 +193,19 @@ function markResetSyncDone(collection: string, groupId: string): void {
 // stranded forever: once a LATER event for any other row is delivered, the
 // fallback delta pull's `.gt(updated_at, lastSync)` permanently skips the
 // missed tombstone — only the 24h `resetLastSync` full re-pull used to catch
-// it. This asks the server directly "which rows are deleted?" (no watermark
-// involved) and removes any that are still visible locally. Cheap: group
-// tables are small and only deleted rows are selected.
+// it. This asks the server directly "which of the rows I hold are deleted?"
+// (no watermark involved) and removes them locally.
+//
+// It asks only about the ids this device holds, in batches of
+// RECONCILE_ID_BATCH, never for every tombstone the group ever made: deletes
+// are soft, so that list only grows (every checked-off grocery, every done
+// task), and each store sent all of it on every catch-up and fallback tick.
+// Only a held row can be removed, so the result is the same set the old
+// group-wide query gave after its local filter. It does not rely on
+// `updated_at` or any watermark, so the stranding above cannot come back.
+// A store with no rows sends no request. Batches go one after another, so a
+// resume never fires them all at once. A batch that fails removes nothing
+// from its own ids; ids other batches proved deleted are still removed.
 //
 // HOUP-267: the removal below runs inside onChangeRemote() so it doesn't
 // echo back to the server. This store runs in soft-delete mode
@@ -216,18 +226,33 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
   store$: Observable<GroupRecord<T>>,
 ): Promise<void> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await (env.supabase.from(collection) as any)
-      .select('id')
-      .eq('group_id', groupId)
-      .eq('deleted', true);
-    const rows = (res?.data as { id: string }[] | null) ?? [];
-    if (!rows.length) return;
+    // Every synced table keys rows by a uuid, so a key of any other shape
+    // matches no server row, and naming it would make Postgres refuse its
+    // whole batch.
+    const held = Object.keys(store$.peek() ?? {}).filter((id) => UUID_SHAPE.test(id));
+    if (!held.length) return;
+    // One batch at a time, like reconcileHiddenRows: every store runs this on
+    // each catch-up, so parallel batches made a burst of requests on resume.
+    const deleted: string[] = [];
+    for (const batch of idBatches(held)) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, no-await-in-loop
+        const res = await (env.supabase.from(collection) as any)
+          .select('id')
+          .eq('group_id', groupId)
+          .eq('deleted', true)
+          .in('id', batch);
+        if (res?.error || !Array.isArray(res?.data)) continue;
+        for (const row of res.data as { id: string }[]) deleted.push(row.id);
+      } catch {
+        // This batch proves nothing: its ids stay for the next pass.
+      }
+    }
     const current = store$.peek() ?? {};
+    const staleIds = deleted.filter((id) => id in current);
+    if (!staleIds.length) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const at = (id: string): any => (store$ as unknown as Record<string, Observable<T>>)[id];
-    const staleIds = rows.filter((row) => row.id in current).map((row) => row.id);
-    if (!staleIds.length) return;
     onChangeRemote(() => {
       for (const id of staleIds) {
         at(id).delete();
@@ -236,6 +261,21 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
   } catch {
     // Best-effort — the 24h resetLastSync pull remains the backstop.
   }
+}
+
+/**
+ * How many ids one reconcile request names in its `id=in.(...)` filter. The
+ * ids travel in the URL, and 100 uuids stay well inside the request-line
+ * limit of the API gateway in front of PostgREST.
+ */
+export const RECONCILE_ID_BATCH = 100;
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function idBatches(ids: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += RECONCILE_ID_BATCH) batches.push(ids.slice(i, i + RECONCILE_ID_BATCH));
+  return batches;
 }
 
 // Private rows: when someone makes a row "Just me" (or private), row-level
@@ -248,7 +288,8 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
 // which of its ids the server still returns, in small batches, and removes the
 // rest. Rows created on this device and not pushed yet (no created_at) are
 // never touched.
-export const HIDDEN_ROW_ID_BATCH = 100;
+/** The hidden-row check asks in batches of the same size as the delete check. */
+export const HIDDEN_ROW_ID_BATCH = RECONCILE_ID_BATCH;
 
 export async function reconcileHiddenRows<T extends SyncedRow>(
   env: Pick<StoreEnvironment, 'supabase'>,
@@ -271,8 +312,7 @@ export async function reconcileHiddenRows<T extends SyncedRow>(
     if (counted?.error || typeof counted?.count !== 'number' || counted.count >= known.length) return;
 
     const hidden: string[] = [];
-    for (let i = 0; i < known.length; i += HIDDEN_ROW_ID_BATCH) {
-      const batch = known.slice(i, i + HIDDEN_ROW_ID_BATCH);
+    for (const batch of idBatches(known)) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res = await (env.supabase.from(collection) as any).select('id').eq('group_id', groupId).in('id', batch);
       // A failed batch proves nothing, so stop without removing anything.
@@ -560,6 +600,23 @@ export function createFallbackScheduler(
   };
 }
 
+/**
+ * The watchdog's postgres_changes binding for one table. It joins the same
+ * table on the same `group_id` column as Legend's own channel, so the server
+ * checks the join the same way and reports the same SUBSCRIBED, CHANNEL_ERROR
+ * or TIMED_OUT for it (a table missing from the publication still fails it).
+ * Its filter names the nil uuid, which no group has, so the server sends it no
+ * rows. It used to filter on the real group, and then every row change in the
+ * group reached the device twice (once here, once on Legend's channel), and
+ * the server ran its row-level security check for both. The handler ignores
+ * rows, so nothing read them.
+ */
+export const WATCHDOG_GROUP_ID = '00000000-0000-0000-0000-000000000000';
+
+export function watchdogBinding(collection: string) {
+  return { event: '*', schema: 'public', table: collection, filter: `group_id=eq.${WATCHDOG_GROUP_ID}` } as const;
+}
+
 interface SyncCoordinator {
   refCount: number;
   stop: () => void;
@@ -643,11 +700,7 @@ function acquireSyncCoordinator(
     // channel, this one exists solely to observe connection health.
     const channel = env.supabase
       .channel(`rt:watchdog:${collection}:${groupId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: collection, filter: `group_id=eq.${groupId}` },
-        () => {},
-      )
+      .on('postgres_changes', watchdogBinding(collection), () => {})
       .subscribe((status: string) => scheduler.onChannelStatus(status));
 
     const unsubscribeForeground = env.subscribeForeground(startTimer, stopTimer);

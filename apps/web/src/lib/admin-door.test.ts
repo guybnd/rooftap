@@ -4,7 +4,9 @@
 // rows, a person's own rows, rows kept from someone) goes through toolData
 // (lib/mcp/tool-data.ts), which applies the same rule the database applies
 // in the app. What is still done by hand is in admin-door-baseline.ts, with
-// a reason per file, and that list only shrinks.
+// a reason per file, and that list only shrinks: lower an entry when you fix
+// one. A stale entry only warns (scripts/guard-baseline.mjs), so merge order
+// cannot break main.
 //
 // It counts `.from("<table>")` with a literal table name. A read through a
 // helper that takes the table as a variable (files/kinds.ts, the file gate)
@@ -13,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 import { TABLE_PRIVACY } from "@homeup/core";
 import { ADMIN_DOOR_BASELINE } from "./admin-door-baseline";
 
@@ -57,19 +60,17 @@ describe("the server privacy door", () => {
 
   it("server code reaches private tables only through toolData", () => {
     const pattern = callPattern(PRIVATE_TABLES);
-    const over: string[] = [];
     const counts = new Map<string, number>();
     for (const file of serverFiles()) {
       const n = (read(file).match(pattern) ?? []).length;
       if (n) counts.set(file, n);
-      const allowed = ADMIN_DOOR_BASELINE[file] ?? 0;
-      if (n > allowed) over.push(`${file}: ${n} calls on private tables, baseline ${allowed}. Read through toolData (lib/mcp/tool-data.ts), or list the file in admin-door-baseline.ts with its reason (a table toolData has no line for, such as cost_documents, or a job no person is asking).`);
     }
-    expect(over).toEqual([]);
-    const stale = Object.entries(ADMIN_DOOR_BASELINE)
-      .filter(([file, allowed]) => (counts.get(file) ?? 0) < allowed)
-      .map(([file, allowed]) => `${file}: baseline ${allowed}, now ${counts.get(file) ?? 0}. Lower its number.`);
-    expect(stale).toEqual([]);
+    checkBaseline({
+      name: "ADMIN_DOOR_BASELINE (calls on private tables)",
+      counts,
+      baseline: ADMIN_DOOR_BASELINE,
+      fix: "Read through toolData (lib/mcp/tool-data.ts), or list the file in admin-door-baseline.ts with its reason (a table toolData has no line for, such as cost_documents, or a job no person is asking).",
+    });
   });
 
   it("the check sees the shapes it means", () => {

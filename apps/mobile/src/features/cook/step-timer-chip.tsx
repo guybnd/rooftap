@@ -6,7 +6,16 @@ import * as React from 'react';
 import { Pressable } from 'react-native';
 import { BellRing, Pause, Play, Timer } from '@homeup/ui/src/icons';
 import { Text, cn, haptics, pillVariants } from '@homeup/ui';
-import { formatCountdown, formatTimerDuration, type NearestTimer } from '@homeup/core';
+import {
+  formatCountdown,
+  formatTimerDuration,
+  stepTimerStates,
+  cookHasRunningTimer,
+  useSharedCookClock,
+  type CookSession,
+  type NearestTimer,
+  type RecipeStep,
+} from '@homeup/core';
 
 export function StepTimerChip({
   label,
@@ -62,5 +71,51 @@ export function StepTimerChip({
         </Text>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * A step's timer chip that reads the shared one-second clock itself (core
+ * useSharedCookClock), on the same tick as the cook card, so only the chip
+ * redraws each second, not the screen around it.
+ */
+export function LiveStepTimerChip({
+  label,
+  seconds,
+  session,
+  step,
+  stepIndex,
+  timerIndex,
+  clockOn,
+  onStart,
+  onPause,
+  onResume,
+  onDismiss,
+}: {
+  label: string;
+  seconds: number;
+  session: CookSession | null;
+  step: RecipeStep;
+  stepIndex: number;
+  timerIndex: number;
+  clockOn: boolean;
+  onStart: () => void;
+  onPause: (timerId: string | undefined) => void;
+  onResume: (timerId: string | undefined) => void;
+  onDismiss: (timerId: string | undefined) => void;
+}) {
+  const now = useSharedCookClock((at) => clockOn && cookHasRunningTimer(session, at));
+  const state = stepTimerStates(session, step, stepIndex, now)[timerIndex];
+  const timerId = state?.running?.timer.id;
+  return (
+    <StepTimerChip
+      label={label}
+      seconds={seconds}
+      running={state?.running ?? null}
+      onStart={onStart}
+      onPause={() => onPause(timerId)}
+      onResume={() => onResume(timerId)}
+      onDismiss={() => onDismiss(timerId)}
+    />
   );
 }

@@ -9,6 +9,7 @@ export * as haptics from './lib/haptics';
 export * from './lib/toast-store';
 export * from './lib/virtual-list';
 export * from './lib/memo-row';
+export * from './lib/use-latest-callback';
 
 export * from './primitives/pop-press';
 export * from './primitives/pop-grow-source';
@@ -17,6 +18,9 @@ export * from './components/pop-grow';
 export * from './primitives/hold-fill-overlay';
 export * from './primitives/use-hold-fill';
 export * from './primitives/use-row-exit';
+export * from './primitives/use-loop';
+export * from './primitives/use-first-move';
+export * from './primitives/glow-svg';
 export * from './hooks/use-keyboard-offset';
 export * from './hooks/use-draw-in-steps';
 
@@ -125,3 +129,4 @@ export * from './components/spectrum-once';
 export * from './components/pop-shrink-header';
 export * from './components/pop-sky-chart';
 export * from './components/pop-sky-fold';
+export * from './components/cached-image';

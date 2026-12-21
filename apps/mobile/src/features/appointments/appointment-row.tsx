@@ -33,8 +33,10 @@ interface AppointmentRowProps {
   onDelete: (appointment: Appointment) => void;
 }
 
-// memoRow: draws again only when its viewing, listing or agent change.
-export const AppointmentRow = memoRow(function AppointmentRow({ appointment, apartment, agent, onEdit, onDelete }: AppointmentRowProps) {
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const AppointmentRow = memoRow(AppointmentRowView);
+
+function AppointmentRowView({ appointment, apartment, agent, onEdit, onDelete }: AppointmentRowProps) {
   const time = appointmentClockTime(new Date(appointment.scheduled_at));
   const isDefault = appointment.status === 'scheduled';
   const isViewed = appointment.status === 'viewed';
@@ -107,4 +109,4 @@ export const AppointmentRow = memoRow(function AppointmentRow({ appointment, apa
       </View>
     </SwipeActions>
   );
-});
+}

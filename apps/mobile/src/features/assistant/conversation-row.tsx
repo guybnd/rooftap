@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { Archive, ArchiveRestore, MessageCircle, Trash2, Users, Zap } from '@homeup/ui/src/icons';
-import { LeadingTile, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, SwipeActions, Text, haptics, useThemeMaterial } from '@homeup/ui';
+import { LeadingTile, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, SwipeActions, Text, haptics, useThemeMaterial, memoRow } from '@homeup/ui';
 import {
   archiveConversation,
   canArchiveConversation,
@@ -23,7 +23,10 @@ import { assistantApi } from '@/features/assistant/assistant-api';
 import { archiveToast } from '@/lib/archive-toast';
 import { sectionIconFor } from '@/lib/section-icons';
 
-export function ConversationRow({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const ConversationRow = memoRow(ConversationRowView);
+
+function ConversationRowView({
   conversation,
   onPress,
   current,

@@ -41,8 +41,8 @@ export function daysBetweenISO(fromISO: string, toISO: string): number {
  * Nd" / "expired Nd ago" grammar (FLUX-1554 dedup — was hand-rolled
  * identically in grocery-item-card.tsx and cost-card.tsx, risking drift).
  */
-export function daysUntilISO(dateISO: string): number {
-  return daysBetweenISO(todayISO(), dateISO);
+export function daysUntilISO(dateISO: string, today: string = todayISO()): number {
+  return daysBetweenISO(today, dateISO);
 }
 
 /** Zero-pad to two digits: 7 -> "07". */

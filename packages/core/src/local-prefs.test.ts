@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LOCAL_PREFS,
   configureLocalPrefs,
+  dropOldLocalPrefCopy,
   localPrefKey,
   migrateLocalPref,
   readLocalPref,
@@ -149,5 +150,41 @@ describe('migrateLocalPref', () => {
     const old = { get: vi.fn(async () => { throw new Error('locked'); }), remove: vi.fn(async () => {}) };
     await expect(migrateLocalPref('home.skyRibbonOpen', old)).resolves.toBe('0');
     expect(old.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('dropOldLocalPrefCopy', () => {
+  it('deletes the old copy once, then never calls the old store again', async () => {
+    writeLocalPref('theme.preference', 'ember:dark');
+    const remove = vi.fn(async () => {});
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith('homeup-theme-pref');
+  });
+
+  it('does nothing while local prefs do not hold the preference', async () => {
+    const remove = vi.fn(async () => {});
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('tries again on the next run when the delete fails', async () => {
+    writeLocalPref('theme.preference', 'ember:dark');
+    const remove = vi.fn().mockRejectedValueOnce(new Error('locked')).mockResolvedValue(undefined);
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('records each preference on its own, with the old key passed', async () => {
+    writeLocalPref('theme.preference', 'ember:dark');
+    writeLocalPref('care.mode', 'list');
+    const remove = vi.fn(async () => {});
+    await dropOldLocalPrefCopy('theme.preference', remove);
+    await dropOldLocalPrefCopy('care.mode', remove, 'legacy_key');
+    expect(remove.mock.calls).toEqual([['homeup-theme-pref'], ['legacy_key']]);
   });
 });

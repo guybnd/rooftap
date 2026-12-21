@@ -10,7 +10,7 @@
 // server config, the push token, the auth session); settings-gateway.test.ts
 // fails a SecureStore call for anything else.
 import { SecureStore } from '@/lib/device/secure-store';
-import { configureLocalPrefs, localPrefKey, migrateLocalPref, readLocalPref, type LocalPrefName, type LocalPrefsAdapter } from '@homeup/core';
+import { configureLocalPrefs, dropOldLocalPrefCopy, localPrefKey, migrateLocalPref, type LocalPrefName, type LocalPrefsAdapter } from '@homeup/core';
 import { nativeStoreEnvironment } from './legend/environment';
 
 const kv = nativeStoreEnvironment.keyValue;
@@ -39,10 +39,10 @@ export function migrateFromSecureStore(name: LocalPrefName, oldKey?: string): Pr
 /**
  * Deletes a preference's old SecureStore copy once the kv-store already holds
  * it (an install that mirrored it before the move never runs the migration).
+ * Once a delete succeeds, later launches skip SecureStore (core dropOldLocalPrefCopy).
  */
 export function dropSecureStoreCopy(name: LocalPrefName, oldKey: string = localPrefKey(name)): void {
-  if (readLocalPref(name) == null) return;
-  void SecureStore.deleteItemAsync(oldKey).catch(() => {});
+  void dropOldLocalPrefCopy(name, (key) => SecureStore.deleteItemAsync(key), oldKey).catch(() => {});
 }
 
 export {

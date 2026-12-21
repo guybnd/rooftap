@@ -6,6 +6,9 @@ import {
   MAX_SERVER_ERROR_ATTEMPTS,
   reconcileDeletedRows,
   reconcileHiddenRows,
+  RECONCILE_ID_BATCH,
+  watchdogBinding,
+  WATCHDOG_GROUP_ID,
   whenPullsSettled,
   writeErrorAction,
   type GroupRecord,
@@ -16,15 +19,42 @@ interface Row extends SyncedRow {
   title: string;
 }
 
-function makeSupabaseMock(deletedIds: string[]) {
-  const builder: Record<string, unknown> = {
-    select: vi.fn(() => builder),
-    eq: vi.fn(() => builder),
-    then: (resolve: (v: unknown) => void, reject?: (e: unknown) => void) =>
-      Promise.resolve({ data: deletedIds.map((id) => ({ id })), error: null }).then(resolve, reject),
-  };
-  return { from: vi.fn(() => builder) };
+// Answers like the server would: of the ids a request names in `.in('id', ...)`,
+// the ones that are tombstoned. Records every request so a test can check what
+// was asked.
+function makeSupabaseMock(deletedIds: string[], opts: { failBatch?: number } = {}) {
+  const requests: { eqs: [string, unknown][]; inIds?: string[] }[] = [];
+  const from = vi.fn(() => {
+    const req: { eqs: [string, unknown][]; inIds?: string[] } = { eqs: [] };
+    const index = requests.length;
+    requests.push(req);
+    const builder: Record<string, unknown> = {
+      select: vi.fn(() => builder),
+      eq: vi.fn((col: string, val: unknown) => {
+        req.eqs.push([col, val]);
+        return builder;
+      }),
+      in: vi.fn((_col: string, ids: string[]) => {
+        req.inIds = ids;
+        return builder;
+      }),
+      then: (resolve: (v: unknown) => void, reject?: (e: unknown) => void) => {
+        if (opts.failBatch === index) {
+          return Promise.resolve({ data: null, error: { message: 'boom' } }).then(resolve, reject);
+        }
+        const asked = req.inIds ?? deletedIds;
+        const data = deletedIds.filter((id) => asked.includes(id)).map((id) => ({ id }));
+        return Promise.resolve({ data, error: null }).then(resolve, reject);
+      },
+    };
+    return builder;
+  });
+  return { supabase: { from }, requests };
 }
+
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const A = uid(1);
+const B = uid(2);
 
 // HOUP-243: a delete missed while the realtime channel is briefly down gets
 // stranded once ANY later row on the same collection is delivered — that
@@ -36,47 +66,47 @@ function makeSupabaseMock(deletedIds: string[]) {
 describe('reconcileDeletedRows', () => {
   it('removes a locally-cached row the server reports as deleted, independent of any watermark', async () => {
     const store$ = observable<GroupRecord<Row>>({
-      'task-a': { id: 'task-a', group_id: 'group-1', deleted: false, title: 'Buy milk' },
-      'task-b': { id: 'task-b', group_id: 'group-1', deleted: false, title: 'Take out trash' },
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [B]: { id: B, group_id: 'group-1', deleted: false, title: 'Take out trash' },
     });
-    const supabase = makeSupabaseMock(['task-a']);
+    const { supabase } = makeSupabaseMock([A]);
 
     await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$);
 
     expect(store$.peek()).toEqual({
-      'task-b': { id: 'task-b', group_id: 'group-1', deleted: false, title: 'Take out trash' },
+      [B]: { id: B, group_id: 'group-1', deleted: false, title: 'Take out trash' },
     });
   });
 
   it('is a no-op when the server reports no deleted rows for the group', async () => {
     const store$ = observable<GroupRecord<Row>>({
-      'task-a': { id: 'task-a', group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
     });
-    const supabase = makeSupabaseMock([]);
+    const { supabase } = makeSupabaseMock([]);
 
     await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$);
 
     expect(store$.peek()).toEqual({
-      'task-a': { id: 'task-a', group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
     });
   });
 
   it('ignores a deleted id the group has no local copy of', async () => {
     const store$ = observable<GroupRecord<Row>>({
-      'task-a': { id: 'task-a', group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
     });
-    const supabase = makeSupabaseMock(['task-never-seen-locally']);
+    const { supabase } = makeSupabaseMock([uid(99)]);
 
     await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$);
 
     expect(store$.peek()).toEqual({
-      'task-a': { id: 'task-a', group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
     });
   });
 
   it('swallows query failures so a transient error never throws — the 24h reset pull remains the backstop', async () => {
     const store$ = observable<GroupRecord<Row>>({
-      'task-a': { id: 'task-a', group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
     });
     const supabase = { from: vi.fn(() => { throw new Error('network down'); }) };
 
@@ -84,8 +114,115 @@ describe('reconcileDeletedRows', () => {
       reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$),
     ).resolves.toBeUndefined();
     expect(store$.peek()).toEqual({
-      'task-a': { id: 'task-a', group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
     });
+  });
+
+  // Deletes are soft, so a group's tombstones only pile up. Each catch-up
+  // used to download every one of them for every store.
+  it('asks only about the ids it holds, never for every tombstone in the group', async () => {
+    const store$ = observable<GroupRecord<Row>>({
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      [B]: { id: B, group_id: 'group-1', deleted: false, title: 'Take out trash' },
+    });
+    const graveyard = Array.from({ length: 500 }, (_, i) => uid(1000 + i));
+    const { supabase, requests } = makeSupabaseMock([...graveyard, B]);
+
+    await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+    await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toEqual({ eqs: [['group_id', 'group-1'], ['deleted', true]], inIds: [A, B] });
+    // The second pass only names the row still held.
+    expect(requests[1].inIds).toEqual([A]);
+    expect(Object.keys(store$.peek())).toEqual([A]);
+  });
+
+  it('sends nothing for a store that holds no rows', async () => {
+    const { supabase, requests } = makeSupabaseMock([A]);
+    await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', observable<GroupRecord<Row>>({}));
+    expect(requests).toHaveLength(0);
+  });
+
+  it('splits a large store into batches and still removes rows a failed batch did not cover', async () => {
+    const rows: GroupRecord<Row> = {};
+    for (let i = 0; i < RECONCILE_ID_BATCH * 2 + 5; i++) {
+      rows[uid(i)] = { id: uid(i), group_id: 'group-1', deleted: false, title: `Row ${i}` };
+    }
+    const store$ = observable<GroupRecord<Row>>(rows);
+    const inFirst = uid(3);
+    const inSecond = uid(RECONCILE_ID_BATCH + 3);
+    const inThird = uid(RECONCILE_ID_BATCH * 2 + 1);
+    const { supabase, requests } = makeSupabaseMock([inFirst, inSecond, inThird], { failBatch: 1 });
+
+    await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+
+    expect(requests.map((r) => r.inIds?.length)).toEqual([RECONCILE_ID_BATCH, RECONCILE_ID_BATCH, 5]);
+    const left = store$.peek();
+    expect(inFirst in left).toBe(false);
+    expect(inThird in left).toBe(false);
+    // Its batch failed, so nothing proves it deleted yet: it stays for the next pass.
+    expect(inSecond in left).toBe(true);
+    expect(Object.keys(left)).toHaveLength(RECONCILE_ID_BATCH * 2 + 3);
+  });
+
+  it('sends the batches one after another, never more than one request at a time', async () => {
+    const rows: GroupRecord<Row> = {};
+    for (let i = 0; i < RECONCILE_ID_BATCH * 3; i++) {
+      rows[uid(i)] = { id: uid(i), group_id: 'group-1', deleted: false, title: `Row ${i}` };
+    }
+    const store$ = observable<GroupRecord<Row>>(rows);
+    let open = 0;
+    let most = 0;
+    const builder = (): Record<string, unknown> => {
+      const b: Record<string, unknown> = {
+        select: () => b,
+        eq: () => b,
+        in: () => b,
+        then: (resolve: (v: unknown) => void) => {
+          open++;
+          most = Math.max(most, open);
+          return new Promise((r) => setTimeout(r, 5)).then(() => {
+            open--;
+            return resolve({ data: [], error: null });
+          });
+        },
+      };
+      return b;
+    };
+    const from = vi.fn(builder);
+
+    await reconcileDeletedRows({ supabase: { from } } as never, 'household_tasks', 'group-1', store$);
+
+    expect(from).toHaveBeenCalledTimes(3);
+    expect(most).toBe(1);
+  });
+
+  it('never names a key that is not a uuid, which would make the server refuse the batch', async () => {
+    const store$ = observable<GroupRecord<Row>>({
+      [A]: { id: A, group_id: 'group-1', deleted: false, title: 'Buy milk' },
+      'not-a-uuid': { id: 'not-a-uuid', group_id: 'group-1', deleted: false, title: 'Odd' },
+    });
+    const { supabase, requests } = makeSupabaseMock([A]);
+
+    await reconcileDeletedRows({ supabase } as never, 'household_tasks', 'group-1', store$);
+
+    expect(requests[0].inIds).toEqual([A]);
+    expect(Object.keys(store$.peek())).toEqual(['not-a-uuid']);
+  });
+});
+
+// The watchdog only watches channel health. Filtering on the real group made
+// every row change arrive twice, once here and once on Legend's channel.
+describe('watchdogBinding', () => {
+  it('joins the same table and column as Legend but on a group no row has', () => {
+    expect(watchdogBinding('grocery_items')).toEqual({
+      event: '*',
+      schema: 'public',
+      table: 'grocery_items',
+      filter: 'group_id=eq.00000000-0000-0000-0000-000000000000',
+    });
+    expect(WATCHDOG_GROUP_ID).toMatch(/^0{8}-0{4}-0{4}-0{4}-0{12}$/);
   });
 });
 

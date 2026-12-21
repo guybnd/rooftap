@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Plus } from '@homeup/ui/src/icons';
 import { quickAddSetupItem, type SetupItem } from '@homeup/core';
-import { haptics } from '@homeup/ui';
+import { haptics, memoRow } from '@homeup/ui';
 
 interface QuickAddRowProps {
   groupId: string;
@@ -12,7 +12,10 @@ interface QuickAddRowProps {
   onCreated: (item: SetupItem) => void;
 }
 
-export function QuickAddRow({ groupId, room, onCreated }: QuickAddRowProps) {
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const QuickAddRow = memoRow(QuickAddRowView);
+
+function QuickAddRowView({ groupId, room, onCreated }: QuickAddRowProps) {
   const [name, setName] = React.useState('');
 
   const create = () => {

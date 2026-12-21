@@ -7,12 +7,15 @@
 // moved out of SecureStore once by HOUP-865.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Card, Text } from '@homeup/ui';
+import { Card, Text, memoRow } from '@homeup/ui';
 import { ArrowRightLeft, X } from '@homeup/ui/src/icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 
-export function SwipeHintCard() {
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const SwipeHintCard = memoRow(SwipeHintCardView);
+
+function SwipeHintCardView() {
   // null = not yet loaded from storage (render nothing to avoid a flash of
   // the hint before we know it was already dismissed).
   const [dismissed, setDismissed] = React.useState<boolean | null>(null);

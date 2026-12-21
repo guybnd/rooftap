@@ -85,7 +85,7 @@ export function ChatChanges({
   extras?: ChatChangesExtras;
 }) {
   // What the reply shows (show_items) first: it is the answer; then what it changed.
-  const groups = React.useMemo(() => [...shownGroups(shown), ...changeGroups(changes)], [changes, shown]);
+  const groups = React.useMemo(() => replyGroups(changes, shown), [changes, shown]);
   // Things it offers to add (suggest_items) come last: they are the next step.
   const offers = React.useMemo(() => suggestGroups(shown), [shown]);
   if (!groups.length && !offers.length) return null;
@@ -103,13 +103,65 @@ export function ChatChanges({
 
 const FreshContext = React.createContext(false);
 
-/** Opens the stores the rows read only when a reply changed something that has a row. */
-function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatChangesExtras }) {
-  const { group, currentUserId, groupMembers, memberProfiles } = useDataCache();
+/** What a reply's live rows read: the seven stores, their writers, the grocery aisles and the setup stores. */
+interface LiveStores {
+  groupId: string | null;
+  tasks: HouseholdTask[];
+  groceries: GroceryItem[];
+  costItems: CostItem[];
+  setupItems: SetupItem[];
+  recipes: Recipe[];
+  checklists: Checklist[];
+  shopperWants: ShopperWant[];
+  setupStores: SetupStore[];
+  customAisles: ReturnType<typeof useGroceryAux>['customAisles'];
+  libraryPriceFor: ReturnType<typeof useGroceryAux>['priceFor'];
+  writeTask: ReturnType<typeof useStoreHelpers<HouseholdTask>>['writeRow'];
+  patchTask: ReturnType<typeof useStoreHelpers<HouseholdTask>>['patchRow'];
+  softDeleteTask: ReturnType<typeof useStoreHelpers<HouseholdTask>>['softDeleteRow'];
+  patchGrocery: ReturnType<typeof useStoreHelpers<GroceryItem>>['patchRow'];
+  patchCost: ReturnType<typeof useStoreHelpers<CostItem>>['patchRow'];
+  softDeleteCost: ReturnType<typeof useStoreHelpers<CostItem>>['softDeleteRow'];
+  patchSetup: ReturnType<typeof useStoreHelpers<SetupItem>>['patchRow'];
+  softDeleteSetup: ReturnType<typeof useStoreHelpers<SetupItem>>['softDeleteRow'];
+}
+
+/** What the replies on show need opened: any live row, grocery rows, setup rows. */
+export interface LiveNeeds {
+  rows: boolean;
+  groceries: boolean;
+  setup: boolean;
+}
+
+const NO_NEEDS: LiveNeeds = { rows: false, groceries: false, setup: false };
+
+/** The groups a reply's changes draw, as ChatChanges builds them. */
+function replyGroups(changes: AssistantChange[] | undefined, shown: AssistantShown[] | undefined): ChangeGroup[] {
+  return [...shownGroups(shown), ...changeGroups(changes)];
+}
+
+/** What a set of replies (each its changes and shown items) needs opened for their live rows. */
+export function liveNeeds(replies: readonly { changes: AssistantChange[] | undefined; shown?: AssistantShown[] }[]): LiveNeeds {
+  let rows = false;
+  let groceries = false;
+  let setup = false;
+  for (const r of replies) {
+    for (const g of replyGroups(r.changes, r.shown)) {
+      if (!g.rowKind) continue;
+      rows = true;
+      if (g.rowKind === 'groceries') groceries = true;
+      if (g.rowKind === 'setup') setup = true;
+    }
+  }
+  return rows ? { rows, groceries, setup } : NO_NEEDS;
+}
+
+/** Opens and reads the stores live rows need; nothing is opened while `needs.rows` is false. */
+function useLiveStores(needs: LiveNeeds): LiveStores {
+  const { group, currentUserId } = useDataCache();
   const groupId = group?.id ?? null;
   const modules = useModules();
-  const openRoute = useOpenRoute();
-  const synced = (store$: { collection: string }) => syncedGroupId(store$, groupId, modules.enabled);
+  const synced = (store$: { collection: string }) => (needs.rows ? syncedGroupId(store$, groupId, modules.enabled) : undefined);
   const tasks$ = householdTasks$(synced(householdTasks$));
   const groceries$ = groceryItems$(synced(groceryItems$));
   const costs$ = costItems$(synced(costItems$));
@@ -135,9 +187,9 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
   const { patchRow: patchGrocery } = useStoreHelpers(groceries$, currentUserId);
   const { patchRow: patchCost, softDeleteRow: softDeleteCost } = useStoreHelpers(costs$, currentUserId);
   const { patchRow: patchSetup, softDeleteRow: softDeleteSetup } = useStoreHelpers(setup$, currentUserId);
-  const groceryAux = useGroceryAux(groups.some((g) => g.rowKind === 'groceries') ? groupId : null);
+  const groceryAux = useGroceryAux(needs.groceries ? groupId : null);
   const [setupStores, setSetupStores] = React.useState<SetupStore[]>([]);
-  const wantsSetup = groups.some((g) => g.rowKind === 'setup');
+  const wantsSetup = needs.setup;
   React.useEffect(() => {
     const supabase = getBoundSupabaseClient();
     if (!groupId || !wantsSetup || !supabase) return;
@@ -149,6 +201,103 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
       cancelled = true;
     };
   }, [groupId, wantsSetup]);
+  const customAisles = groceryAux.customAisles;
+  const libraryPriceFor = groceryAux.priceFor;
+  return React.useMemo(
+    () => ({
+      groupId,
+      tasks,
+      groceries,
+      costItems,
+      setupItems,
+      recipes,
+      checklists,
+      shopperWants,
+      setupStores,
+      customAisles,
+      libraryPriceFor,
+      writeTask,
+      patchTask,
+      softDeleteTask,
+      patchGrocery,
+      patchCost,
+      softDeleteCost,
+      patchSetup,
+      softDeleteSetup,
+    }),
+    [groupId, tasks, groceries, costItems, setupItems, recipes, checklists, shopperWants, setupStores, customAisles, libraryPriceFor, writeTask, patchTask, softDeleteTask, patchGrocery, patchCost, softDeleteCost, patchSetup, softDeleteSetup]
+  );
+}
+
+const LiveStoresContext = React.createContext<{ stores: LiveStores; needs: LiveNeeds } | null>(null);
+
+/**
+ * Reads the stores once for every reply under it (a thread's messages), so
+ * each reply with changes no longer opens seven stores, the grocery aisles
+ * and a setup stores fetch of its own. `needs` is what the replies on show
+ * need (liveNeeds); a reply it does not cover reads its own.
+ */
+export function LiveStoresProvider({ needs, children }: { needs: LiveNeeds; children: React.ReactNode }) {
+  const stores = useLiveStores(needs);
+  const value = React.useMemo(() => (needs.rows ? { stores, needs } : null), [stores, needs]);
+  return <LiveStoresContext.Provider value={value}>{children}</LiveStoresContext.Provider>;
+}
+
+/** Replies under this read their own stores, not a LiveStoresProvider's (the helper's brief, which the provider does not count). */
+export function OwnLiveStores({ children }: { children: React.ReactNode }) {
+  return <LiveStoresContext.Provider value={null}>{children}</LiveStoresContext.Provider>;
+}
+
+/** Opens the stores the rows read only when a reply changed something that has a row. */
+function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatChangesExtras }) {
+  const shared = React.useContext(LiveStoresContext);
+  const needsGroceries = groups.some((g) => g.rowKind === 'groceries');
+  const needsSetup = groups.some((g) => g.rowKind === 'setup');
+  const covered = !!shared && (!needsGroceries || shared.needs.groceries) && (!needsSetup || shared.needs.setup);
+  if (covered) return <LiveChangesBody groups={groups} extras={extras} stores={shared.stores} />;
+  return <LiveChangesOwn groups={groups} extras={extras} needsGroceries={needsGroceries} needsSetup={needsSetup} />;
+}
+
+function LiveChangesOwn({
+  groups,
+  extras,
+  needsGroceries,
+  needsSetup,
+}: {
+  groups: ChangeGroup[];
+  extras?: ChatChangesExtras;
+  needsGroceries: boolean;
+  needsSetup: boolean;
+}) {
+  const needs = React.useMemo(() => ({ rows: true, groceries: needsGroceries, setup: needsSetup }), [needsGroceries, needsSetup]);
+  const stores = useLiveStores(needs);
+  return <LiveChangesBody groups={groups} extras={extras} stores={stores} />;
+}
+
+function LiveChangesBody({ groups, extras, stores }: { groups: ChangeGroup[]; extras?: ChatChangesExtras; stores: LiveStores }) {
+  const { currentUserId, groupMembers, memberProfiles } = useDataCache();
+  const openRoute = useOpenRoute();
+  const {
+    groupId,
+    tasks,
+    groceries,
+    costItems,
+    setupItems,
+    recipes,
+    checklists,
+    shopperWants,
+    setupStores,
+    customAisles,
+    libraryPriceFor,
+    writeTask,
+    patchTask,
+    softDeleteTask,
+    patchGrocery,
+    patchCost,
+    softDeleteCost,
+    patchSetup,
+    softDeleteSetup,
+  } = stores;
 
   // An item's full editor lives on its own screen; the row's quick edits work here.
   // A tap opens the item in its own list, scrolled to it (focusLink).
@@ -171,8 +320,8 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
       shopperWants,
       checklists,
       setupStores,
-      customAisles: groceryAux.customAisles,
-      libraryPriceFor: groceryAux.priceFor,
+      customAisles,
+      libraryPriceFor,
       writeTask,
       patchTask,
       softDeleteTask,

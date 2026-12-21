@@ -29,6 +29,7 @@ import {
   setHouseholdCurrency,
   setHouseholdMembers,
   householdCurrency,
+  useStableState,
   type ApartmentPreliminaryScore,
   type Group,
   type GroupMember,
@@ -44,6 +45,8 @@ import { useGroupTableRealtime } from '@homeup/core';
 
 // Quiet retries after a failed household fetch, before the banner shows.
 const FETCH_RETRY_DELAYS_MS = [2_000, 6_000, 15_000];
+/** How long a sign-in event waits on the same user's running fetch before it fetches anyway. */
+export const SIGN_IN_FETCH_WAIT_MS = 10_000;
 
 interface DataCache {
   group: Group | null;
@@ -113,7 +116,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     setAppLocaleRegion(snap?.group?.region);
     return snap;
   });
-  const [group, setGroup] = React.useState<Group | null>(snapshot?.group ?? null);
+  const [group, setGroup] = useStableState<Group | null>(snapshot?.group ?? null);
   // Money formatting everywhere reads the shared currency store (core
   // currency.ts): set it before the screens below render, notify after.
   setHouseholdCurrency(householdCurrency(group), { notify: false });
@@ -121,14 +124,14 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   setAppLocaleRegion(group?.region);
   React.useEffect(() => setHouseholdCurrency(householdCurrency(group)), [group]);
   const [currentUserId, setCurrentUserId] = React.useState<string | null>(snapshot?.currentUserId ?? null);
-  const [userSettings, setUserSettings] = React.useState<UserSettings | null>(snapshot?.userSettings ?? null);
-  const [preliminaryScores, setPreliminaryScores] = React.useState<ApartmentPreliminaryScore[]>([]);
+  const [userSettings, setUserSettings] = useStableState<UserSettings | null>(snapshot?.userSettings ?? null);
+  const [preliminaryScores, setPreliminaryScores] = useStableState<ApartmentPreliminaryScore[]>([]);
   // Kept in the snapshot like web's, so names show on a cold start instead of "Former member".
-  const [memberProfiles, setMemberProfiles] = React.useState<DataCache['memberProfiles']>(snapshot?.memberProfiles ?? {});
-  const [groupMembers, setGroupMembers] = React.useState<GroupMember[]>(snapshot?.groupMembers ?? []);
+  const [memberProfiles, setMemberProfiles] = useStableState<DataCache['memberProfiles']>(snapshot?.memberProfiles ?? {});
+  const [groupMembers, setGroupMembers] = useStableState<GroupMember[]>(snapshot?.groupMembers ?? []);
   const [isGroupOwner, setIsGroupOwner] = React.useState(false);
-  const [pendingInvitations, setPendingInvitations] = React.useState<GroupInvitation[]>([]);
-  const [sentInvitations, setSentInvitations] = React.useState<GroupInvitation[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useStableState<GroupInvitation[]>([]);
+  const [sentInvitations, setSentInvitations] = useStableState<GroupInvitation[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [isOnline, setIsOnline] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -151,7 +154,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   const fetchAllRef = React.useRef<(() => Promise<void>) | null>(null);
   const router = useRouter();
 
-  const fetchAll = React.useCallback(async () => {
+  const fetchAllOnce = React.useCallback(async () => {
     const server = await getStoredServer();
     if (!server) {
       // No server configured yet (first-run picker/login) — nothing to fetch,
@@ -287,7 +290,25 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       availableModules: getModulesSnapshot().available,
       serverSchema: getModulesSnapshot().schema,
     });
-  }, [router, snapshot]);
+  }, [router, snapshot, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
+  // The fetch that is running now, if any: a sign-in event that lands during it
+  // waits for it and then fetches only if it was for someone else (HOUP-965).
+  const inFlight = React.useRef<Promise<void> | null>(null);
+  // Whom that fetch is expected to answer for: the user a sign-in event named,
+  // else the last user fetched (or the snapshot's). null when nobody is known.
+  const inFlightFor = React.useRef<string | null>(null);
+  const runFetch = React.useCallback(
+    (forUser: string | null) => {
+      const run: Promise<void> = fetchAllOnce().finally(() => {
+        if (inFlight.current === run) inFlight.current = null;
+      });
+      inFlight.current = run;
+      inFlightFor.current = forUser;
+      return run;
+    },
+    [fetchAllOnce]
+  );
+  const fetchAll = React.useCallback(() => runFetch(fetchedFor.current), [runFetch]);
   React.useEffect(() => {
     fetchAllRef.current = fetchAll;
   }, [fetchAll]);
@@ -338,7 +359,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
         // reaches the server carries it.
       }
     },
-    [fetchAll]
+    [fetchAll, setUserSettings]
   );
 
   React.useEffect(() => {
@@ -358,6 +379,40 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     let unsubscribeAuth: (() => void) | undefined;
 
+    async function fetchUnlessFetchedFor(userId: string | undefined) {
+      // The phone's Supabase client has no timeout, so a hung fetch must not
+      // hold a sign-in back: another user's fetch never waits on it, and the
+      // same user's waits at most SIGN_IN_FETCH_WAIT_MS before fetching anyway.
+      const deadline = Date.now() + SIGN_IN_FETCH_WAIT_MS;
+      let waitedOut = false;
+      while (inFlight.current) {
+        const running = inFlight.current;
+        if (userId && inFlightFor.current && inFlightFor.current !== userId) {
+          waitedOut = true;
+          break;
+        }
+        const left = deadline - Date.now();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const ended = await Promise.race([
+          // That fetch's own caller handles its failure: here it only had to end.
+          running.then(
+            () => true,
+            () => true
+          ),
+          new Promise<false>((resolve) => {
+            timer = setTimeout(() => resolve(false), Math.max(0, left));
+          }),
+        ]);
+        clearTimeout(timer);
+        if (!ended) {
+          waitedOut = true;
+          break;
+        }
+      }
+      if (cancelled || (!waitedOut && userId === fetchedFor.current)) return;
+      await runFetch(userId ?? null);
+    }
+
     async function subscribe() {
       unsubscribeAuth?.();
       unsubscribeAuth = undefined;
@@ -371,7 +426,9 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       } = authGateway.onAuthStateChange(supabase, (event, session) => {
         if (event === 'SIGNED_OUT') fetchedFor.current = null;
         // A sign-in as someone new (or after a sign-out) fetches; the same user's session coming back does not.
-        if (event === 'SIGNED_IN' && session?.user.id !== fetchedFor.current) fetchAll();
+        // Session recovery on a cold start fires SIGNED_IN while the first fetch still runs: wait for that
+        // fetch to say whom it was for before deciding.
+        if (event === 'SIGNED_IN') void fetchUnlessFetchedFor(session?.user.id);
       });
       unsubscribeAuth = () => subscription.unsubscribe();
     }
@@ -388,7 +445,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       unsubscribeClientChange();
       unsubscribeAuth?.();
     };
-  }, [fetchAll]);
+  }, [fetchAll, runFetch]);
 
   React.useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {

@@ -7,6 +7,18 @@ export function compareStrings(a?: string | null, b?: string | null): number {
   return (a ?? '').localeCompare(b ?? '');
 }
 
+// Comparator for ISO calendar days (YYYY-MM-DD) and clock times (HH:MM or
+// HH:MM:SS): plain code-unit order, which for these shapes is the same order
+// localeCompare gives (sort.test.ts checks both over mixed values) without the
+// ICU collation cost on every compare. Missing values sort first, as in
+// compareStrings. Not for full timestamps: '...00+00:00' and '...00.123Z' at
+// the same second order differently under the two.
+export function compareIso(a?: string | null, b?: string | null): number {
+  const x = a ?? '';
+  const y = b ?? '';
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
 // Oldest-first comparator for row timestamps. A row saved on this device carries
 // a null created_at until the server stamps it (create-group-store rule 5), so a
 // sort on created_at must not call localeCompare on it. An unstamped row is the

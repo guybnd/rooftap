@@ -10,7 +10,7 @@
 import type { HeroItem, HeroItemType } from './hero';
 import { daysBetweenISO } from './date-utils';
 import { groupByFeedDay, heroItemOpenTarget, heroItemSectionId, isMine } from './feed';
-import { compareStrings } from './sort';
+import { compareIso, compareStrings } from './sort';
 import { isWaitingHeld } from './modules/household/household-tasks';
 import type { GroceryItem } from './types';
 
@@ -242,12 +242,12 @@ export function compareWidgetItems(a: WidgetTaskSnapshotItem, b: WidgetTaskSnaps
   if (a.done !== b.done) return a.done ? 1 : -1;
   const aDue = a.due_date ?? '9999-99-99';
   const bDue = b.due_date ?? '9999-99-99';
-  if (aDue !== bDue) return aDue.localeCompare(bDue);
+  if (aDue !== bDue) return compareIso(aDue, bDue);
   const aTime = a.due_time ?? '';
   const bTime = b.due_time ?? '';
   if (!aTime && bTime) return -1;
   if (aTime && !bTime) return 1;
-  if (aTime !== bTime) return aTime.localeCompare(bTime);
+  if (aTime !== bTime) return compareIso(aTime, bTime);
   return compareStrings(a.title, b.title);
 }
 

@@ -983,8 +983,16 @@ export function bankDayLabel(iso: string, now: Date = new Date()): string {
 /** Groups a newest-first list by day, keeping the order. */
 export function groupByDay<T extends { occurredAt: string }>(rows: readonly T[], now: Date = new Date()): { label: string; rows: T[] }[] {
   const groups: { label: string; rows: T[] }[] = [];
+  // The label depends only on the local day: work it out once per day, not per payment.
+  const labels = new Map<string, string>();
   for (const r of rows) {
-    const label = bankDayLabel(r.occurredAt, now);
+    const d = new Date(r.occurredAt);
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    let label = labels.get(key);
+    if (label === undefined) {
+      label = bankDayLabel(r.occurredAt, now);
+      labels.set(key, label);
+    }
     const last = groups[groups.length - 1];
     if (last && last.label === label) last.rows.push(r);
     else groups.push({ label, rows: [r] });

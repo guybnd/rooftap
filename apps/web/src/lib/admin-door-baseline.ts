@@ -2,7 +2,8 @@
 // privacy.ts: private, own or kept rows) without the privacy door, and how
 // many such calls each has. admin-door.test.ts fails a file over its number.
 // This list only shrinks: move a read onto toolData (lib/mcp/tool-data.ts),
-// then lower the number or delete the line.
+// then lower the number or delete the line. A stale line only warns
+// (scripts/guard-baseline.mjs), so merge order cannot break main.
 //
 // Each line says why it is still by hand.
 export const ADMIN_DOOR_BASELINE: Record<string, number> = {

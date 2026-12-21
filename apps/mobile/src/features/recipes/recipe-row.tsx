@@ -10,11 +10,9 @@ import {
   ListItemLeading,
   ListItemContent,
   ListItemTitle,
-  ListItemMeta, MeterTrack, useMeterFill } from '@homeup/ui';
+  ListItemMeta, MeterTrack, useMeterFill, memoRow } from '@homeup/ui';
 import {
   methodMeta, recipeGlyph,
-  recipeHaveCount,
-  canBeMade,
   recipeCuisines,
   recipeAddedBy,
   useRecipePhotoUrl,
@@ -22,7 +20,14 @@ import {
   type Recipe,
   type RecipeIngredient,
 } from '@homeup/core';
+import {
+  groceryMatchIndex,
+  recipeHaveStatus,
+  type RecipeHaveStatus,
+} from '@homeup/core/src/modules/recipes/have-status';
 import { useDataCache } from '@/lib/data-cache';
+
+type MemberProfiles = Record<string, { email?: string | null; name?: string | null } | undefined>;
 
 /** H3: ingredients-you-have progress, scoped to the row (~52px x 3px). */
 function HaveMeter({ have, total }: { have: number; total: number }) {
@@ -43,35 +48,64 @@ function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
-export function RecipeRow({
+export interface RecipeRowProps {
+  recipe: Recipe;
+  /** With `groceryItems`, what the row counts have/need from when no `status` is passed. */
+  ingredients?: RecipeIngredient[];
+  groceryItems?: GroceryItem[];
+  /** recipes.groceries: the have/need fill and "Can make now" only show while it's on. */
+  groceriesLinked: boolean;
+  /** Household staples (useRecipeMatch): count as have. */
+  staples?: ReadonlySet<string>;
+  /**
+   * The have/need numbers, worked out once for the whole list by the screen
+   * (recipeHaveStatusById). Without it the row works them out itself.
+   */
+  status?: RecipeHaveStatus;
+  /** The data cache's member profiles, for "From Guy". Without them the row reads the cache itself. */
+  memberProfiles?: MemberProfiles;
+  onPress: () => void;
+  /** Opens the row's menu (Hearth §13.7). */
+  onLongPress?: () => void;
+}
+
+/**
+ * Redraws only when what it shows changes (memoRow). A list passes `status`
+ * and `memberProfiles`, so a row neither counts nor reads the cache itself.
+ */
+export const RecipeRow = memoRow(function RecipeRow(props: RecipeRowProps) {
+  return props.memberProfiles ? (
+    <RecipeRowView {...props} memberProfiles={props.memberProfiles} />
+  ) : (
+    <RecipeRowFromCache {...props} />
+  );
+});
+
+function RecipeRowFromCache(props: RecipeRowProps) {
+  const { memberProfiles } = useDataCache();
+  return <RecipeRowView {...props} memberProfiles={memberProfiles ?? {}} />;
+}
+
+function RecipeRowView({
   recipe,
   ingredients,
   groceryItems,
   groceriesLinked,
   staples,
+  status,
+  memberProfiles,
   onPress,
   onLongPress,
-}: {
-  recipe: Recipe;
-  ingredients: RecipeIngredient[];
-  groceryItems: GroceryItem[];
-  /** recipes.groceries: the have/need fill and "Can make now" only show while it's on. */
-  groceriesLinked: boolean;
-  /** Household staples (useRecipeMatch): count as have. */
-  staples?: ReadonlySet<string>;
-  onPress: () => void;
-  /** Opens the row's menu (Hearth §13.7). */
-  onLongPress?: () => void;
-}) {
+}: RecipeRowProps & { memberProfiles: MemberProfiles }) {
   const meta = methodMeta(recipe.method);
-  const { have, total } = recipeHaveCount(ingredients, groceryItems, staples);
-  const ready = groceriesLinked && canBeMade(ingredients, groceryItems, staples);
+  const counted = status ?? recipeHaveStatus(ingredients ?? [], groceryMatchIndex(groceryItems ?? []), staples);
+  const { have, total } = counted;
+  const ready = groceriesLinked && counted.canMake;
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines. Same line on web.
   const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
   // Who added it ("From Guy", "From Guy's Assistant"), so a new recipe is easy to place.
-  const { memberProfiles } = useDataCache();
-  const addedBy = recipeAddedBy(recipe, memberProfiles ?? {});
+  const addedBy = recipeAddedBy(recipe, memberProfiles);
   const photoUrl = useRecipePhotoUrl(recipe.photo_path);
 
   return (

@@ -14,7 +14,7 @@
 // shows its category (its cost line's, else the closest fit to Up's), and
 // the sheet opens the line to edit it.
 // Web twin: apps/web/src/app/costs/money-view.tsx.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ArrowRight, ChevronLeft, ChevronRight, EyeOff } from '@homeup/ui/src/icons';
 import {
@@ -29,6 +29,7 @@ import {
   Text,
   cn,
   haptics,
+  memoRow,
   toast,
 } from '@homeup/ui';
 import {
@@ -56,6 +57,7 @@ import {
   useCostCategoryChoices,
   useModules,
   type CostCategory,
+  useToday,
 } from '@homeup/core';
 import { upBankApi } from './up-bank-api';
 import { CategoryGrid, CategoryPickerSheet, type CategoryPick } from './category-picker';
@@ -170,6 +172,10 @@ export function MoneyView({
       }),
     });
   };
+
+  // The day headings, worked out when the list or the day changes, not on every render.
+  const today = useToday();
+  const days = useMemo(() => (shown ? groupByDay(shown) : []), [shown, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status && !bankDataOn(status)) return <Text className="text-sm text-muted-foreground">Connect your bank or import a statement in Settings, Connectors to see your money here.</Text>;
   if (!data) return <Text className="text-sm text-muted-foreground">Reading your accounts…</Text>;
@@ -301,7 +307,7 @@ export function MoneyView({
         </Text>
       ) : (
         <CardBox className="overflow-hidden rounded-3xl border border-border/60 bg-card">
-          {groupByDay(shown).map((g) => (
+          {days.map((g) => (
             <View key={g.label}>
               <Text className="px-4 pb-1 pt-3 text-xs text-muted-foreground">{g.label}</Text>
               {g.rows.map((t, i) => (
@@ -359,7 +365,7 @@ const CADENCE_WORD: Record<MakeCostPreview['cadence'], string> = {
   one_off: 'once',
 };
 
-function MoneyRow({
+function MoneyRowView({
   t,
   line,
   categoryLabel,
@@ -412,6 +418,9 @@ function MoneyRow({
     </SwipeActions>
   );
 }
+
+/** Draws again only when its own payment changes (ui memoRow), not on every render of the Money list. */
+const MoneyRow = memoRow(MoneyRowView);
 
 export function TransactionSheet({
   t,

@@ -29,7 +29,6 @@ import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -54,6 +53,7 @@ import {
   useSheetPick,
   useThemeMaterial,
   useStillMotion,
+  useLoop,
 } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
@@ -189,16 +189,24 @@ function SpaceTile({
     y.value = withTiming(o.y, timing);
   }, [index, cellWidth, reduceMotion, slot, dragging, x, y]);
 
-  React.useEffect(() => {
-    if (editing && !reduceMotion) {
-      const swing = index % 2 === 0 ? JIGGLE_DEG : -JIGGLE_DEG;
-      const half = { duration: MOTION_DURATIONS_MS.fast, easing: Easing.inOut(Easing.quad) };
-      tilt.value = withRepeat(withSequence(withTiming(swing, half), withTiming(-swing, half)), -1, true);
-    } else {
-      cancelAnimation(tilt);
-      tilt.value = withTiming(0, { duration: MOTION_DURATIONS_MS.fast });
-    }
-  }, [editing, reduceMotion, index, tilt]);
+  const swing = index % 2 === 0 ? JIGGLE_DEG : -JIGGLE_DEG;
+  useLoop(
+    tilt,
+    {
+      enabled: editing && !reduceMotion,
+      from: 0,
+      reverse: true,
+      cycle: () => {
+        const half = { duration: MOTION_DURATIONS_MS.fast, easing: Easing.inOut(Easing.quad) };
+        return withSequence(withTiming(swing, half), withTiming(-swing, half));
+      },
+      rest: () => {
+        cancelAnimation(tilt);
+        tilt.value = withTiming(0, { duration: MOTION_DURATIONS_MS.fast });
+      },
+    },
+    [swing]
+  );
 
   const editingRef = React.useRef(editing);
   editingRef.current = editing;

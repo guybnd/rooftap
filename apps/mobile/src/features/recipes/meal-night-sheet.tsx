@@ -23,6 +23,7 @@ import {
   Text,
   cn,
   haptics,
+  memoRow,
 } from '@homeup/ui';
 import {
   formatMealMinutes,
@@ -38,6 +39,9 @@ import {
 } from '@homeup/core';
 import { displayLocale } from '@homeup/core';
 
+type NightDish = { id: string; recipeId: string; title: string; role: MealRole; time: string | null };
+const NO_DISHES: NightDish[] = [];
+
 export function MealNightSheet({
   open,
   onOpenChange,
@@ -49,7 +53,7 @@ export function MealNightSheet({
   onPick,
   onCook,
   onClear,
-  dishes = [],
+  dishes = NO_DISHES,
   onAddDish,
   onRemoveDish,
   onDishRole,
@@ -67,7 +71,7 @@ export function MealNightSheet({
   onCook: (userId: string | null) => void;
   onClear?: () => void;
   /** The night's dishes; with onAddDish set, the recipe list adds to them. */
-  dishes?: { id: string; recipeId: string; title: string; role: MealRole; time: string | null }[];
+  dishes?: NightDish[];
   onAddDish?: (recipeId: string) => void;
   onRemoveDish?: (entryId: string) => void;
   onDishRole?: (entryId: string, role: MealRole) => void;
@@ -95,7 +99,14 @@ export function MealNightSheet({
 
   // Several dishes: once the night has a recipe, the list adds and removes dishes.
   const stacking = !!onAddDish && dishes.length > 0;
-  const dishFor = (recipeId: string) => dishes.find((dish) => dish.recipeId === recipeId);
+  // The night's dishes by recipe (the first dish per recipe, as `find` gave), so
+  // each row of the recipe book looks its dish up instead of scanning them.
+  const dishByRecipe = React.useMemo(() => {
+    const map = new Map<string, NightDish>();
+    for (const dish of dishes) if (!map.has(dish.recipeId)) map.set(dish.recipeId, dish);
+    return map;
+  }, [dishes]);
+  const dishFor = (recipeId: string) => dishByRecipe.get(recipeId);
   const tapRecipe = (recipeId: string) => {
     if (!stacking) return pick({ recipeId });
     const on = dishFor(recipeId);
@@ -209,38 +220,14 @@ export function MealNightSheet({
       </View>
       <BottomSheetScrollView keyboardShouldPersistTaps="handled">
         <ListGroup className="mx-3 border-0 bg-transparent">
-          {shown.map((r) => {
-            const on = stacking ? !!dishFor(r.id) : current.recipeId === r.id;
-            const time = formatMealMinutes(recipeMinutes(r));
-            return (
-              <ListItem
-                key={r.id}
-                onPress={() => tapRecipe(r.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                className="items-center"
-              >
-                <ListItemLeading className="h-8 w-8 items-center justify-center rounded-xl bg-muted">
-                  <Text className="text-base">{recipeGlyph(r.title, r.method)}</Text>
-                </ListItemLeading>
-                <ListItemContent>
-                  <ListItemTitle className={on ? 'font-semibold' : undefined}>{r.title}</ListItemTitle>
-                  {time && (
-                    <ListItemMeta>
-                      <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                        {time}
-                      </Text>
-                    </ListItemMeta>
-                  )}
-                </ListItemContent>
-                {on && (
-                  <ListItemTrailing>
-                    <Check size={18} className="text-primary" />
-                  </ListItemTrailing>
-                )}
-              </ListItem>
-            );
-          })}
+          {shown.map((r) => (
+            <RecipePickRow
+              key={r.id}
+              recipe={r}
+              on={stacking ? dishByRecipe.has(r.id) : current.recipeId === r.id}
+              onTap={tapRecipe}
+            />
+          ))}
           {shown.length === 0 && (
             <Text className="px-3 py-4 text-caption text-muted-foreground">
               {recipes.length === 0 ? 'No recipes yet. Add one in All recipes.' : 'No matching recipe'}
@@ -269,6 +256,49 @@ export function MealNightSheet({
     </BottomSheet>
   );
 }
+
+/**
+ * One recipe of the book in the night sheet. memoRow: typing in the search or
+ * picking a dish redraws only the rows whose recipe or tick changed.
+ */
+const RecipePickRow = memoRow(function RecipePickRow({
+  recipe: r,
+  on,
+  onTap,
+}: {
+  recipe: Recipe;
+  on: boolean;
+  onTap: (recipeId: string) => void;
+}) {
+  const time = formatMealMinutes(recipeMinutes(r));
+  return (
+    <ListItem
+      onPress={() => onTap(r.id)}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      className="items-center"
+    >
+      <ListItemLeading className="h-8 w-8 items-center justify-center rounded-xl bg-muted">
+        <Text className="text-base">{recipeGlyph(r.title, r.method)}</Text>
+      </ListItemLeading>
+      <ListItemContent>
+        <ListItemTitle className={on ? 'font-semibold' : undefined}>{r.title}</ListItemTitle>
+        {time && (
+          <ListItemMeta>
+            <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+              {time}
+            </Text>
+          </ListItemMeta>
+        )}
+      </ListItemContent>
+      {on && (
+        <ListItemTrailing>
+          <Check size={18} className="text-primary" />
+        </ListItemTrailing>
+      )}
+    </ListItem>
+  );
+});
 
 function Chip({ label, on, onPress, accessibilityLabel }: { label: string; on: boolean; onPress: () => void; accessibilityLabel?: string }) {
   return (

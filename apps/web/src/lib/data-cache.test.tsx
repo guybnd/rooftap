@@ -48,7 +48,8 @@ function makeSupabaseMock(opts: {
     user_settings: () => makeQueryBuilder(EMPTY, undefined, { data: null, error: null }),
     group_members: () =>
       makeQueryBuilder({ data: [], error: null }, undefined, { data: membership, error: null }),
-    groups: () => makeQueryBuilder(EMPTY, { data: group, error: null }),
+    // A fresh object per query, as a real response parses.
+    groups: () => makeQueryBuilder(EMPTY, { data: group ? { ...group } : group, error: null }),
   };
 
   return {
@@ -228,5 +229,25 @@ describe("DataCacheProvider auth-unavailable fallback (FLUX-1549 fetchAll seam)"
 
     expect(getValue().group).toEqual(remoteGroup);
     expect(getValue().currentUserId).toBe("user-1");
+  });
+  it("keeps the group's identity when a refetch brings the same data, so consumers that read it hold still", async () => {
+    const remoteGroup = fixtureGroup("group-remote-e");
+    mockClient.current = makeSupabaseMock({
+      getUser: () => Promise.resolve({ data: { user: { id: "user-1" } }, error: null }),
+      membership: { group_id: remoteGroup.id, role: "owner" },
+      group: remoteGroup,
+    });
+
+    const { root, getValue } = await renderProvider();
+    roots.push(root);
+    const before = getValue();
+    expect(before.group).toEqual(remoteGroup);
+
+    await act(async () => {
+      await before.refresh();
+    });
+    expect(getValue().group).toBe(before.group);
+    expect(getValue().groupMembers).toBe(before.groupMembers);
+    expect(getValue().memberProfiles).toBe(before.memberProfiles);
   });
 });

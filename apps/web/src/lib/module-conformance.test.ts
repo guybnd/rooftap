@@ -17,10 +17,12 @@
 //
 // Modules that predate these rules have their gaps written down in
 // module-conformance-baseline.ts. The baseline only shrinks: a new gap
-// fails, and a gap that is gone fails until its line is removed.
+// fails, and a gap that is gone only warns until its line is removed
+// (scripts/guard-baseline.mjs), so merge order cannot break main.
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 import { MODULE_SETTINGS, MODULES, sections, type ModuleId } from "@homeup/core";
 import { MODULE_BASELINE, MODULES_WITHOUT_CORE, PLATFORM_DEFERRALS, type ModuleGap, type ModuleBaseline } from "./module-conformance-baseline";
 
@@ -158,35 +160,33 @@ describe("module conformance", () => {
     it(id, () => {
       const actual = report(id);
       const known: ModuleBaseline = MODULE_BASELINE[id] ?? {};
-      const problems: string[] = [];
-
-      for (const gap of actual.gaps) {
-        if (!known.gaps?.includes(gap)) problems.push(`${gap}: ${HOW[gap]}`);
-      }
-      for (const gap of known.gaps ?? []) {
-        if (!actual.gaps.includes(gap)) problems.push(`${gap} is fixed: remove it from MODULE_BASELINE.${id}.gaps`);
-      }
-
-      const knownDup = new Set(known.duplicated ?? []);
-      for (const name of actual.duplicated) {
-        if (!knownDup.has(name)) {
-          problems.push(`${name} is declared in both the web and the phone screens: move it to packages/core/src/modules/${id}/ and import it on both`);
-        }
-      }
-      for (const name of knownDup) {
-        if (!actual.duplicated.includes(name)) problems.push(`${name} is no longer duplicated: remove it from MODULE_BASELINE.${id}.duplicated`);
-      }
-
-      const ratchet = (key: "dataCalls" | "osDialogs" | "localModals", fix: string) => {
-        const allowed = known[key] ?? 0;
-        if (actual[key] > allowed) problems.push(`${key}: ${actual[key]} (allowed ${allowed}). ${fix}`);
-        else if (actual[key] < allowed) problems.push(`${key} went down to ${actual[key]}: lower MODULE_BASELINE.${id}.${key}`);
+      // One count per gap, per duplicated helper and per counted call, keyed
+      // as MODULE_BASELINE.<id> names them.
+      const counts = (r: ModuleBaseline): Map<string, number> => {
+        const m = new Map<string, number>();
+        for (const gap of r.gaps ?? []) m.set(`gaps: ${gap}`, 1);
+        for (const name of r.duplicated ?? []) m.set(`duplicated: ${name}`, 1);
+        for (const key of ["dataCalls", "osDialogs", "localModals"] as const) if (r[key]) m.set(key, r[key]!);
+        return m;
       };
-      ratchet("dataCalls", "Screens don't query Supabase: put the read or write in the module's core hook or an API route.");
-      ratchet("osDialogs", "Ask through core's dialog store (dialog.confirm / dialog.prompt), Hearth M4.");
-      ratchet("localModals", "Use Sheet or BottomSheet from @homeup/ui, not React Native's Modal.");
-
-      expect(problems, `${id}:\n  ${problems.join("\n  ")}`).toEqual([]);
+      const RATCHET_HOW: Record<string, string> = {
+        dataCalls: "Screens don't query Supabase: put the read or write in the module's core hook or an API route.",
+        osDialogs: "Ask through core's dialog store (dialog.confirm / dialog.prompt), Hearth M4.",
+        localModals: "Use Sheet or BottomSheet from @homeup/ui, not React Native's Modal.",
+      };
+      const how = (key: string): string => {
+        if (key.startsWith("gaps: ")) return HOW[key.slice(6) as ModuleGap];
+        if (key.startsWith("duplicated: ")) {
+          return "declared in both the web and the phone screens: move it to packages/core/src/modules/" + id + "/ and import it on both";
+        }
+        return RATCHET_HOW[key];
+      };
+      checkBaseline({
+        name: `MODULE_BASELINE.${id}`,
+        counts: counts(actual),
+        baseline: counts(known),
+        fix: (over) => over.map((o) => `${o.key}: ${how(o.key)}`).join("\n"),
+      });
     });
   }
 

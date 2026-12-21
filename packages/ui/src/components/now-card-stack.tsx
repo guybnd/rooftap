@@ -67,6 +67,8 @@ const OVER = { position: 'absolute', left: 0, top: 0, right: 0, zIndex: 2 } as c
 const UNDER = { ...FILL, zIndex: 0 } as const;
 const SEEN = { opacity: 1 } as const;
 const UNSEEN = { opacity: 0 } as const;
+/** The longest a pull back from outside waits for the card before to draw and be measured. */
+const DRAW_WAIT_MS = 120;
 /** The top card stands over the one under it, whichever of the three it is drawn as. */
 const TOP = { zIndex: 1 } as const;
 /** The three cards, and what each is as the stack steps: see where they are drawn. */
@@ -155,6 +157,15 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
   // or two on a phone: mounted on the pull, it landed with no fly-in at all.
   // `copyOn` is only whether it is in play, so a step waits for it to finish.
   const [copyOn, setCopyOn] = React.useState(false);
+  // The card before only draws its words once a finger lands on the stack
+  // (HOUP-999): at rest it is an empty slot, so a settled page mounts two
+  // cards, not three. The first touch draws it while the finger is still
+  // short of the 12 px a pull needs, so it is ready before it shows.
+  const [primed, setPrimed] = React.useState(false);
+  const prime = React.useCallback(() => setPrimed(true), []);
+  /** When a pull back from outside started to wait for the card before to draw (0: none waits). */
+  const drawWait = React.useRef(0);
+  const [, nudge] = React.useState(0);
   // A card is in flight: the stack takes no new touch.
   const [busy, setBusy] = React.useState(false);
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
@@ -367,6 +378,18 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
     if (steps === 0) return false;
     queued.current = steps;
     setExpandedId(null);
+    // A move from outside (Home's today bar, the row under the card) draws
+    // the card before for good, so a flown card keeps its words in that slot.
+    // A pull back waits for it: the step starts from the effect below once
+    // the card has laid out and been measured, so it flies in drawn and the
+    // stack takes its height.
+    if (!primed) {
+      setPrimed(true);
+      if (steps < 0) {
+        drawWait.current = Date.now();
+        return true;
+      }
+    }
     stepOn();
     return true;
   };
@@ -407,12 +430,22 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
   }, [onTop, topId, index, n]);
   // The next step of a tap starts once the last one is over.
   React.useEffect(() => {
-    if (!busy && !leaving && !copyOn && queued.current !== 0) stepOn();
+    if (busy || leaving || copyOn || queued.current === 0) return;
+    if (drawWait.current) {
+      // Wait for the card's measure, but never past DRAW_WAIT_MS (a card that never lays out still comes back).
+      if (!heightOf(prevItem) && Date.now() - drawWait.current < DRAW_WAIT_MS) {
+        const t = setTimeout(() => nudge((k) => k + 1), Math.max(0, DRAW_WAIT_MS - (Date.now() - drawWait.current)));
+        return () => clearTimeout(t);
+      }
+      drawWait.current = 0;
+    }
+    stepOn();
   });
 
   // ── Finishing ──────────────────────────────────────────────────────────
   const celebrate = (item: NowCardPagerItem) => {
-    if (leaving || busy) return;
+    // A move asked from outside may still wait for its card: it goes first.
+    if (leaving || busy || queued.current !== 0) return;
     run.current.owed = item;
     setBusy(true);
     setExpandedId(null);
@@ -628,7 +661,7 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
   return (
     // The stack is one of its page's stickers: it is swept off and lands with them (arrive.tsx).
     <ArriveView className={className} style={style}>
-      <Animated.View onLayout={onLayout} style={deckStyle}>
+      <Animated.View onLayout={onLayout} style={deckStyle} onTouchStart={primed ? undefined : prime}>
         {/* Every card and edge keeps its key for the life of the stack, and a
             card keeps its item for as long as it can be seen. The three cards
             are a ring: a flick makes the card under the top one the top card,
@@ -677,7 +710,7 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
           if (role === 'next') {
             return <StackCard key={`card:${slot}`} {...shared} item={nextItem} role="next" rank={step + 1} stacked={stacked} live={false} strip={stripFor(leaving ? index : (index + 1) % Math.max(1, n), n)} />;
           }
-          return <StackCard key={`card:${slot}`} {...shared} item={prevItem} role="in" inPlay={copyOn} rank={step - 1} stacked={false} live={false} strip={stripFor((((index - 1) % Math.max(1, n)) + n) % Math.max(1, n), n)} />;
+          return <StackCard key={`card:${slot}`} {...shared} item={prevItem} role="in" inPlay={copyOn} drawn={primed || copyOn} rank={step - 1} stacked={false} live={false} strip={stripFor((((index - 1) % Math.max(1, n)) + n) % Math.max(1, n), n)} />;
         })}
       </Animated.View>
     </ArriveView>
@@ -699,6 +732,8 @@ interface StackCardProps {
   deck: Deck;
   /** The card that waits off the left edge has been pulled into play. */
   inPlay?: boolean;
+  /** Draw the card's words. Only the card that waits off the left edge leaves them out, until a touch. */
+  drawn?: boolean;
   /** Null when the queue has no card for this place: the card's view stays, empty and out of sight. */
   item: NowCardPagerItem | null;
   /** 'top' lays the stack out and takes the touches, 'next' fills the stack's box under it, 'in' is the card before as it flies back in. */
@@ -726,7 +761,7 @@ interface StackCardProps {
   fill?: string | null;
 }
 
-function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, stacked, live, press: given, strip, headGesture, expanded, onToggleExpanded, onComplete, stamp, dust = 0, onContent, onBox, fill: cardFill }: StackCardProps) {
+function StackCard({ deck, item, role, rank, inPlay = false, drawn = true, depth, off, night, stacked, live, press: given, strip, headGesture, expanded, onToggleExpanded, onComplete, stamp, dust = 0, onContent, onBox, fill: cardFill }: StackCardProps) {
   const own = usePopPress();
   const press = given ?? own;
   const colours = cardColours(item?.sectionId ?? '', night);
@@ -835,7 +870,7 @@ function StackCard({ deck, item, role, rank, inPlay = false, depth, off, night, 
           loses it. What it shows is keyed by the item, so a card that takes
           this place starts clean: it draws its own fill and words in one go,
           and it never inherits the last card's finished slide. */}
-      {item && <NowCardFrame
+      {item && drawn && <NowCardFrame
         key={item.id}
         sectionId={item.sectionId}
         Icon={item.Icon}

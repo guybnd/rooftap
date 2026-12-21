@@ -15,6 +15,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { announceAnswer, setAssistantCounts, type AnsweredElsewhere } from './assistant-answers';
 import {
   AssistantApiError,
+  forgetAssistantExtras,
+  lastAssistantSettings,
+  lastAssistantStatus,
+  rememberAssistantSettings,
+  rememberAssistantStatus,
   type AssistantApi,
   type AssistantConversation,
   type AssistantErrorCode,
@@ -25,6 +30,7 @@ import { isConversationOpen, wantsAssistantReply, type ConversationKind } from '
 import { deviceKeyValue } from '../../data/store-environment';
 import { helperShared, isHouseholdThread } from '../../module-helpers';
 import { compareStrings } from '../../sort';
+import { jsonEqual, keepIfEqual } from '../../stable-value';
 
 interface CachedThread {
   conversation: AssistantConversation;
@@ -88,11 +94,27 @@ function saveSoon(): void {
   }, 400);
 }
 
+/** Whether two values parsed from JSON hold the same data (core stable-value.ts, one definition for the app). */
+export const sameJsonData = jsonEqual;
+
+/** The cache already holds this thread, unchanged, as its newest entry: remembering it again would change nothing. */
+function alreadyNewest(keys: string[], conversation: AssistantConversation, messages: AssistantMessage[]): boolean {
+  const tail = [...threadCache.keys()].slice(-keys.length);
+  if (tail.length !== keys.length || tail.some((k, i) => k !== keys[i])) return false;
+  return keys.every((key) => {
+    const entry = threadCache.get(key);
+    return !!entry && sameJsonData(entry.conversation, conversation) && sameJsonData(entry.messages, messages);
+  });
+}
+
 /** Keeps a thread for instant reopening, under its id (and `household` for the shared one). */
 export function rememberThread(conversation: AssistantConversation, messages: AssistantMessage[]): void {
   hydrate();
+  const keys = isHouseholdThread(conversation) ? [conversation.id, 'household'] : [conversation.id];
+  // The household poll refetches every few seconds: an unchanged thread skips the device write.
+  if (alreadyNewest(keys, conversation, messages)) return;
   const entry = { conversation, messages };
-  for (const key of isHouseholdThread(conversation) ? [conversation.id, 'household'] : [conversation.id]) {
+  for (const key of keys) {
     threadCache.delete(key);
     threadCache.set(key, entry);
   }
@@ -128,6 +150,7 @@ export function forgetThread(id: string): void {
 /** Empties the cache, here and on the device (sign-out, switching servers). */
 export function clearThreadCache(): void {
   threadCache.clear();
+  forgetAssistantExtras();
   hydrated = true;
   try {
     deviceKeyValue()?.setItem(DEVICE_KEY, '[]');
@@ -202,7 +225,16 @@ function errorText(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
-export function useAssistantThread(target: ThreadTarget, host: ThreadHost) {
+export interface ThreadOptions {
+  /**
+   * Whether the thread is on show. A surface that mounts its thread hidden
+   * (the phone's chat popup, closed) passes false: the household settings
+   * and status it only needs for an open chat load on the first open.
+   */
+  active?: boolean;
+}
+
+export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { active = true }: ThreadOptions = {}) {
   const isNew = target.id === 'new';
   // A helper's chat paints from the device at once; the first load still checks it is the right one.
   const cached = isNew ? (target.helper ? cachedHelperThread(target.helper) : null) : cachedThread(target.id);
@@ -221,9 +253,11 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost) {
   const [blocked, setBlocked] = useState<AssistantErrorCode | null>(null);
   // Why the last load failed (offline, timed out), offered with Try again.
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [showCost, setShowCost] = useState(false);
+  // Painted from the last read this app session (the launch status), so the
+  // per-reply cost and the photo button show with the chat, not one request later.
+  const [showCost, setShowCost] = useState(() => lastAssistantSettings()?.showCostPerReply === true);
   // The household's model can look at photos (older servers never say so).
-  const [photos, setPhotos] = useState(false);
+  const [photos, setPhotos] = useState(() => lastAssistantStatus()?.photos === true);
   // A closed quick ask the person chose to carry on: the next send reopens it.
   const [resumed, setResumed] = useState(false);
   const resumedRef = useRef(false);
@@ -238,10 +272,15 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost) {
   const newKind: ConversationKind = target.kind === 'chat' || target.helper ? 'chat' : 'quick';
   const kind: ConversationKind = conversation?.kind ?? (target.id === 'household' ? 'household' : newKind);
 
+  // Called right after a write (opening marks read, a decision clears a
+  // proposal), so it asks fresh rather than join a request from before it.
   const refreshUnread = useCallback(() => {
     void hostRef.current.api
-      .status()
-      .then((s) => setAssistantCounts(s))
+      .status({ fresh: true })
+      .then((s) => {
+        rememberAssistantStatus(s);
+        setAssistantCounts(s);
+      })
       .catch(() => {});
   }, []);
 
@@ -301,8 +340,9 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost) {
         // A message going out meanwhile would vanish from the list; the send brings it back with the rest.
         if (quiet && sendingRef.current) return;
         rememberThread(res.conversation, res.messages);
-        setConversation(res.conversation);
-        setMessages(res.messages);
+        // Unchanged since the last look (most household polls): keep the same objects, so nothing redraws.
+        setConversation((prev) => keepIfEqual(prev, res.conversation));
+        setMessages((prev) => keepIfEqual(prev, res.messages));
       }
     } catch (err) {
       if (quiet) return;
@@ -316,15 +356,29 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost) {
 
   useEffect(() => {
     void reload();
+  }, [reload]);
+
+  // What an open chat needs from the household (cost per reply, photo
+  // support): read once per thread, when it first shows.
+  const extrasFor = useRef<typeof reload | null>(null);
+  useEffect(() => {
+    if (!active || extrasFor.current === reload) return;
+    extrasFor.current = reload;
     hostRef.current.api
       .settings()
-      .then((s) => setShowCost(s.settings.showCostPerReply))
+      .then((s) => {
+        rememberAssistantSettings(s.settings);
+        setShowCost(s.settings.showCostPerReply);
+      })
       .catch(() => {});
     hostRef.current.api
       .status()
-      .then((s) => setPhotos(s.photos === true))
+      .then((s) => {
+        rememberAssistantStatus(s);
+        setPhotos(s.photos === true);
+      })
       .catch(() => {});
-  }, [reload]);
+  }, [active, reload]);
 
   // The household thread is a chat room: while it is on screen, what other members write shows up.
   const householdId = kind === 'household' ? conversation?.id ?? null : null;

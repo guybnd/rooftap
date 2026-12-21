@@ -71,6 +71,13 @@ export function ImageCarousel({ images, alt, className }: ImageCarouselProps) {
           showsHorizontalScrollIndicator={false}
           keyExtractor={(_, i) => String(i)}
           onMomentumScrollEnd={onMomentumScrollEnd}
+          // One page shows at a time: mount the first photo, then the pages
+          // beside the one in view (windowSize 3 = one page either side),
+          // not ten photos per card up front. Every page is one card wide.
+          initialNumToRender={1}
+          maxToRenderPerBatch={1}
+          windowSize={3}
+          getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           renderItem={({ item, index: i }) => (
             <View style={{ width, height: '100%' }}>
               <Image

@@ -112,6 +112,7 @@ const config: ExpoConfig = {
     // Content capture off for the app's window (HOUP-981): Android searched the whole view tree per changed view
     // after every frame, 21% of the main thread on switches to Home. Native: next APK.
     './plugins/content-capture-off',
+    './plugins/props-diffing',
     [
       'expo-splash-screen',
       {

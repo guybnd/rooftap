@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
+import { checkBaseline } from "../../../../../scripts/guard-baseline.mjs";
 import { FILES_GATE_BASELINE } from "./files-gate-baseline";
 
 // Only the file gate reaches file storage (HOUP-848, .docs/r2-storage.md).
@@ -11,7 +12,9 @@ import { FILES_GATE_BASELINE } from "./files-gate-baseline";
 // counts storage calls (Supabase `storage.from(`, signed URL calls, S3/R2
 // presigning, and imports of the R2 helpers) in every app and package file.
 // The gate's own folder and the signing helpers may have them; files still
-// waiting to move are in files-gate-baseline.ts, which only shrinks.
+// waiting to move are in files-gate-baseline.ts, which only shrinks: lower an
+// entry when you fix one. A stale entry only warns (scripts/guard-baseline.mjs),
+// so merge order cannot break main.
 
 const repoRoot = path.resolve(__dirname, "../../../../..");
 const ROOTS = ["apps/web/src", "apps/mobile/src", "packages/core/src", "packages/ui/src"];
@@ -45,22 +48,12 @@ function storageCalls(): Record<string, number> {
 describe("only the file gate reaches storage", () => {
   const found = storageCalls();
 
-  it("no new file talks to storage itself", () => {
-    const fresh = Object.keys(found).filter((f) => !(f in FILES_GATE_BASELINE));
-    expect(fresh, "Ask for files through the file gate (apps/web/src/lib/files/gate.ts) or core's file seam").toEqual([]);
-  });
-
-  it("no listed file gains storage calls", () => {
-    const grown = Object.entries(found)
-      .filter(([f, n]) => f in FILES_GATE_BASELINE && n > FILES_GATE_BASELINE[f])
-      .map(([f, n]) => `${f}: ${n} (baseline ${FILES_GATE_BASELINE[f]})`);
-    expect(grown).toEqual([]);
-  });
-
-  it("the baseline only shrinks: a file that moved onto the gate loses its line", () => {
-    const stale = Object.entries(FILES_GATE_BASELINE)
-      .filter(([f, n]) => (found[f] ?? 0) < n)
-      .map(([f, n]) => `${f}: ${found[f] ?? 0} now, baseline ${n}`);
-    expect(stale, "Lower or delete these lines in files-gate-baseline.ts").toEqual([]);
+  it("no new file talks to storage itself, and no listed file gains storage calls", () => {
+    checkBaseline({
+      name: "FILES_GATE_BASELINE (files-gate-baseline.ts)",
+      counts: found,
+      baseline: FILES_GATE_BASELINE,
+      fix: "Ask for files through the file gate (apps/web/src/lib/files/gate.ts) or core's file seam",
+    });
   });
 });

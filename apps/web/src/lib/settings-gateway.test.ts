@@ -12,11 +12,13 @@
 // - On the phone, SecureStore holds secrets only. UI flags live in local prefs
 //   (apps/mobile lib/local-prefs.ts), which moved the old ones out once.
 //
-// These lists only shrink.
+// These lists only shrink: delete a line when you fix one. A stale line only
+// warns (scripts/guard-baseline.mjs), so merge order cannot break main.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 
 const repoRoot = path.resolve(__dirname, "../../../..");
 
@@ -35,15 +37,18 @@ function codeLines(file: string): string[] {
     .map((line) => (/^\s*(\/\/|\*|\/\*)/.test(line) ? "" : line));
 }
 
-function offenders(files: string[], pattern: RegExp, allowed: Record<string, string>): string[] {
-  const found: string[] = [];
+/** Fails on a file outside `allowed` with a matching line; warns on an entry that no longer needs it. */
+function checkAllowed(name: string, files: string[], pattern: RegExp, allowed: Record<string, string>, fix: string): void {
+  const found = new Set<string>();
+  const lines: string[] = [];
   for (const file of files) {
-    if (file in allowed) continue;
     codeLines(file).forEach((line, i) => {
-      if (pattern.test(line)) found.push(`${file}:${i + 1}`);
+      if (!pattern.test(line)) return;
+      found.add(file);
+      if (!(file in allowed)) lines.push(`${file}:${i + 1}`);
     });
   }
-  return found;
+  checkBaseline({ name, counts: found, baseline: Object.keys(allowed), fix: `${fix}\n${lines.join("\n")}` });
 }
 
 /** Server code writes user_settings with the admin client, for any member. */
@@ -98,11 +103,11 @@ describe("settings gateway", () => {
   });
 
   it("touches localStorage on the web only in the local prefs adapter", () => {
-    expect(offenders(sourceFiles("apps/web/src"), /\blocalStorage\s*\.|\blocalStorage\s*\[/, LOCAL_STORAGE_ALLOWED)).toEqual([]);
+    checkAllowed("LOCAL_STORAGE_ALLOWED", sourceFiles("apps/web/src"), /\blocalStorage\s*\.|\blocalStorage\s*\[/, LOCAL_STORAGE_ALLOWED, "Name a key from core LOCAL_PREFS instead:");
   });
 
   it("keeps only secrets in the phone's SecureStore", () => {
-    expect(offenders(sourceFiles("apps/mobile/src"), /\bSecureStore\.\w+/, SECURE_STORE_ALLOWED)).toEqual([]);
+    checkAllowed("SECURE_STORE_ALLOWED", sourceFiles("apps/mobile/src"), /\bSecureStore\.\w+/, SECURE_STORE_ALLOWED, "Keep UI flags in local prefs (apps/mobile lib/local-prefs.ts):");
   });
 
   it("keeps the web's first-paint key constants equal to the registry", async () => {
@@ -114,13 +119,5 @@ describe("settings gateway", () => {
     const keys = Object.values(LOCAL_PREFS).map((p) => p.key);
     expect(keys).toContain(DESKTOP_LAYOUT_STORAGE_KEY);
     expect(keys).toContain(SITE_LOOK_KEY);
-  });
-
-  it("lists only files that still need their exception", () => {
-    const stale = [
-      ...Object.keys(LOCAL_STORAGE_ALLOWED).filter((f) => !codeLines(f).some((l) => /\blocalStorage\b/.test(l))),
-      ...Object.keys(SECURE_STORE_ALLOWED).filter((f) => !codeLines(f).some((l) => /\bSecureStore\.\w+/.test(l))),
-    ];
-    expect(stale).toEqual([]);
   });
 });

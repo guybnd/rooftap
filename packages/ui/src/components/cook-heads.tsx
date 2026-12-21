@@ -33,6 +33,7 @@ import {
 import { cn } from '../lib/cn';
 import { commit, remove, select, warn } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { useLoopsAwake } from '../primitives/use-loop';
 import { Text } from './text';
 
 export interface CookHead {
@@ -100,14 +101,16 @@ const DONE_ARCS = (() => {
  */
 function useTimerDoneLoop(done: boolean) {
   const still = useStillMotion();
+  // Held while the app is in the background or the page is out of sight (useLoopsAwake).
+  const awake = useLoopsAwake();
   const turn = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
-    if (!done || still) return;
+    if (!done || still || !awake) return;
     turn.setValue(0);
     const loop = Animated.loop(Animated.timing(turn, { toValue: 1, duration: TIMER_DONE_TURN_MS, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [done, still, turn]);
+  }, [done, still, awake, turn]);
   const spin = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const pulse = turn.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, TIMER_DONE_PULSE, 1] });
   return { spin, pulse };

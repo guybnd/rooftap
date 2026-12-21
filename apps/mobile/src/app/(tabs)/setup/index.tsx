@@ -383,8 +383,6 @@ export default function SetupSectionScreen() {
       docsOn,
       refreshComments,
       supabase,
-      currentUserId,
-      memberProfiles,
       toggleRoomCollapsed,
       group?.id,
       writeRow,

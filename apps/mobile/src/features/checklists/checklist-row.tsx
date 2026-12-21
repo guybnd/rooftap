@@ -19,8 +19,10 @@ import {
 import { completion, typeMeta, type Checklist, type ChecklistTaskItem } from '@homeup/core';
 import { checklistTypeIcon, scheduledDateMeta, SCHEDULED_TONE_CLASS, InlineMeter } from './checklist-ui';
 
-// memoRow: draws again only when its list or items change, not on each render of the screen.
-export const ChecklistRow = memoRow(function ChecklistRow({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const ChecklistRow = memoRow(ChecklistRowView);
+
+function ChecklistRowView({
   list,
   items,
   onPress,
@@ -91,4 +93,4 @@ export const ChecklistRow = memoRow(function ChecklistRow({
       )}
     </ListItem>
   );
-});
+}

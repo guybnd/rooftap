@@ -29,6 +29,7 @@ import {
   useHoldFill,
   type PortalChipDef,
   RowMenuItem,
+  memoRow,
 } from '@homeup/ui';
 import {
   Check,
@@ -116,7 +117,7 @@ interface SetupItemCardProps {
   supabase: SupabaseClient;
 }
 
-export function SetupItemCard({
+function SetupItemCardView({
   item,
   stores,
   selectMode,
@@ -463,3 +464,6 @@ export function SetupItemCard({
     </View>
   );
 }
+
+/** Draws again only when its own item changes (ui memoRow), not on every render of the list around it: Setup's list, its reorder list and capture search. */
+export const SetupItemCard = memoRow(SetupItemCardView);

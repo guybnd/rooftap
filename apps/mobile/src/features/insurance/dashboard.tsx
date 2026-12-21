@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus } from '@homeup/ui/src/icons';
-import { Text, cn, StatTile, MeterTrack, CardBox, usePopChart, useMeterFill } from '@homeup/ui';
+import { Text, cn, StatTile, MeterTrack, CardBox, usePopChart, useMeterFill, memoRow } from '@homeup/ui';
 import {
   coverSummary,
   formatMoneyIn,
@@ -83,8 +83,11 @@ export function KpiGrid({ api, map }: { api: InsuranceApi; map: CoverMap }) {
   );
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const OutgoingsCard = memoRow(OutgoingsCardView);
+
 /** What leaves the household's account each month for the next 12. */
-export function OutgoingsCard({ api }: { api: InsuranceApi }) {
+function OutgoingsCardView({ api }: { api: InsuranceApi }) {
   const { months, usualCents, peakCents } = api.outgoings;
   const home = api.home;
   const chart = usePopChart();
@@ -132,8 +135,11 @@ const CELL_CLASS = {
   none: '',
 } as const;
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const CoverMapCard = memoRow(CoverMapCardView);
+
 /** People and places against what can go wrong, as two small grids; a gap adds that cover. */
-export function CoverMapCard({ map, onOpen, onAdd }: { map: CoverMap; onOpen: (p: InsurancePolicy) => void; onAdd: (kind: InsuranceKind) => void }) {
+function CoverMapCardView({ map, onOpen, onAdd }: { map: CoverMap; onOpen: (p: InsurancePolicy) => void; onAdd: (kind: InsuranceKind) => void }) {
   const gaps = map.total - map.filled;
   return (
     <Panel title="Cover map" aside={gaps ? `${gaps === 1 ? '1 gap' : `${gaps} gaps`}` : 'no gaps'}>
@@ -201,8 +207,11 @@ export function CoverMapCard({ map, onOpen, onAdd }: { map: CoverMap; onOpen: (p
   );
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const TimelineCard = memoRow(TimelineCardView);
+
 /** Each policy's term across the next 12 months, its renewal marked. */
-export function TimelineCard({ api, onOpen }: { api: InsuranceApi; onOpen: (p: InsurancePolicy) => void }) {
+function TimelineCardView({ api, onOpen }: { api: InsuranceApi; onOpen: (p: InsurancePolicy) => void }) {
   const chart = usePopChart();
   if (!api.timeline.length) return null;
   return (
@@ -255,8 +264,11 @@ export function TimelineCard({ api, onOpen }: { api: InsuranceApi; onOpen: (p: I
   );
 }
 
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const SpendCard = memoRow(SpendCardView);
+
 /** A year of premiums per kind of cover, per currency. */
-export function SpendCard({ api }: { api: InsuranceApi }) {
+function SpendCardView({ api }: { api: InsuranceApi }) {
   const meterFill = useMeterFill();
   if (!api.spend.length) return null;
   return (

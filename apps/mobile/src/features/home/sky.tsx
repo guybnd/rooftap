@@ -150,7 +150,6 @@ export function PopSkyBand({
   const temp = weather ? Math.round(weather.tempC) : 0;
   const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', page.night);
   const press = canExpand && !!weather;
-  const box = { backgroundColor: fill, borderRadius: B.radius } as const;
   const words = [weather && sky ? `${temp} degrees, ${sky.label}. ${headline ?? ''}` : '', tips.map((t) => t.tag).join(', ')].filter(Boolean).join('. ');
   const Icon = sky?.Icon;
   // Neither weather nor a tip: the button keeps its place at the row's end.
@@ -160,7 +159,7 @@ export function PopSkyBand({
     <View className="flex-row items-stretch" style={{ gap: G.gap }}>
     {bare ? <View className="flex-1" /> : (
     <View className="min-w-0 flex-1 justify-center" style={{ paddingHorizontal: B.pad.x, paddingVertical: B.pad.y }}>
-      <PopShrinkBandChrome>
+      <PopShrinkBandChrome fill={fill} radius={B.radius} dim={pressed}>
         {press ? (
           <Pressable
             onPress={onToggle}
@@ -170,11 +169,11 @@ export function PopSkyBand({
             accessibilityHint={open ? 'Hides the hourly forecast' : 'Shows the hourly forecast'}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
-            // A plain style array: a style function on Pressable is dropped here, which left the band with no fill.
-            style={[box, BAND_FILL, pressed && BAND_PRESSED]}
+            // The band's box draws the fill (and dims it while pressed); this is only where a press lands.
+            style={BAND_FILL}
           />
         ) : (
-          <View style={[box, BAND_FILL]} accessible accessibilityLabel={words} />
+          <View style={BAND_FILL} accessible accessibilityLabel={words} />
         )}
       </PopShrinkBandChrome>
       {/* The band's own label reads all of this, so it is hidden from screen readers here. */}
@@ -252,7 +251,6 @@ export function PopHeaderDate({ now }: { now: Date }) {
 }
 
 const BAND_FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
-const BAND_PRESSED = { opacity: 0.8 } as const;
 
 // The ribbon is one small chart, as on web (Guy, 2026-10-22: the old rounded
 // bars read as blobs): rain chance as a soft area rising from the floor, the

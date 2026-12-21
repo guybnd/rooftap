@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { Send } from '@homeup/ui/src/icons';
-import { Button, Text, toast } from '@homeup/ui';
+import { Button, Text, toast, useAwakeInterval } from '@homeup/ui';
 import type { AssistantTelegramCode, AssistantTelegramStatus } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { SettingsInset, SettingsPanel } from './settings-panel';
@@ -28,14 +28,16 @@ export function AssistantTelegram() {
   }, []);
   useEffect(load, [load]);
 
-  useEffect(() => {
-    if (!code) return;
-    const timer = setInterval(() => {
+  // Poll for the link while a code is up; holds while the app is in the background.
+  useAwakeInterval(
+    () => {
+      if (!code) return;
       if (Date.parse(code.expiresAt) < Date.now()) setCode(null);
       else load();
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [code, load]);
+    },
+    4000,
+    !!code,
+  );
 
   const makeCode = async () => {
     setBusy(true);

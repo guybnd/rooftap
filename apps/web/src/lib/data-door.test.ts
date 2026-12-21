@@ -4,11 +4,14 @@
 // built only in a door file (web lib/supabase/, core supabase.ts and
 // native-client.ts, the phone's lib/supabase-client.ts). A move off Supabase,
 // or a change to how a table is read, then touches the data layer only.
-// What is still done by hand is in data-door-baseline.ts, which only shrinks.
+// What is still done by hand is in data-door-baseline.ts, which only shrinks:
+// lower an entry when you fix one. A stale entry only warns
+// (scripts/guard-baseline.mjs), so merge order cannot break main.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 import { CLIENT_BUILD_BASELINE, RAW_QUERY_BASELINE } from "./data-door-baseline";
 
 const repoRoot = path.resolve(__dirname, "../../../..");
@@ -55,28 +58,17 @@ describe("the database door", () => {
   });
 
   it("screens add no raw table, function or realtime calls", () => {
-    const over: string[] = [];
     const counts = new Map<string, number>();
     for (const file of sourceFiles().filter(isScreen)) {
       const n = (read(file).match(RAW) ?? []).length;
       if (n) counts.set(file, n);
-      const allowed = RAW_QUERY_BASELINE[file] ?? 0;
-      if (n > allowed) over.push(`${file}: ${n} raw calls, baseline ${allowed}. Call a core data function instead.`);
     }
-    expect(over).toEqual([]);
-    const stale = Object.entries(RAW_QUERY_BASELINE)
-      .filter(([file, allowed]) => (counts.get(file) ?? 0) < allowed)
-      .map(([file, allowed]) => `${file}: baseline ${allowed}, now ${counts.get(file) ?? 0}. Lower its number.`);
-    expect(stale).toEqual([]);
+    checkBaseline({ name: "RAW_QUERY_BASELINE (data-door-baseline.ts)", counts, baseline: RAW_QUERY_BASELINE, fix: "Call a core data function instead." });
   });
 
   it("builds a Supabase client only in a door file", () => {
-    const found = sourceFiles().filter(
-      (file) => !DOORS.some((d) => file.startsWith(d)) && !CLIENT_BUILD_BASELINE.includes(file) && CLIENT_BUILD.test(read(file)),
-    );
-    expect(found).toEqual([]);
-    const stale = CLIENT_BUILD_BASELINE.filter((file) => !CLIENT_BUILD.test(read(file)));
-    expect(stale).toEqual([]);
+    const found = sourceFiles().filter((file) => !DOORS.some((d) => file.startsWith(d)) && CLIENT_BUILD.test(read(file)));
+    checkBaseline({ name: "CLIENT_BUILD_BASELINE (data-door-baseline.ts)", counts: found, baseline: CLIENT_BUILD_BASELINE, fix: "Build the client in a door file (see this test's header)." });
   });
 
   it("the checks see the shapes they mean", () => {

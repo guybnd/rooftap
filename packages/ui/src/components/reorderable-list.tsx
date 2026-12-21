@@ -19,6 +19,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { ListGroup } from './list-item';
 import { tick, commit } from '../lib/haptics';
+import { useLatestCallback } from '../lib/use-latest-callback';
 
 const LONG_PRESS_MS = 250;
 const SHIFT_DURATION_MS = 150;
@@ -134,65 +135,63 @@ function ReorderableRow({
   onDrop,
   children,
 }: ReorderableRowProps) {
-  // The list hands fresh callbacks on every draw: read them through a ref, so
-  // the gesture is built once per row (and kept through a drag), not every draw.
-  const latest = React.useRef({ onDragStart, onDragEnd, onDrop });
-  latest.current = { onDragStart, onDragEnd, onDrop };
-  const dragStart = React.useCallback(() => latest.current.onDragStart(), []);
-  const dragEnd = React.useCallback(() => latest.current.onDragEnd(), []);
-  const drop = React.useCallback((from: number, to: number) => latest.current.onDrop(from, to), []);
+  // The list passes fresh callbacks: the gesture calls the latest ones, so
+  // each row builds it again only when its place or the list changes.
+  const dragStart = useLatestCallback(onDragStart);
+  const drop = useLatestCallback(onDrop);
+  const dragEnd = useLatestCallback(onDragEnd);
   const pan = React.useMemo(
     () =>
       Gesture.Pan()
-      .enabled(!disabled)
-      .activateAfterLongPress(LONG_PRESS_MS)
-      .onStart(() => {
-        'worklet';
-        draggedIndex.value = index;
-        targetIndex.value = index;
-        runOnJS(commit)();
-        runOnJS(dragStart)();
-      })
-      .onUpdate((event) => {
-        'worklet';
-        translateY.value = event.translationY;
-        const hs = heights.value;
-        const fallback = rowHeight.value || 1;
-        // Walk past each neighbour once the row has crossed its middle.
-        let clamped = index;
-        let passed = 0;
-        if (event.translationY > 0) {
-          for (let k = index + 1; k < total; k++) {
-            const h = hs[k] || fallback;
-            if (event.translationY > passed + h / 2) clamped = k;
-            else break;
-            passed += h;
+        .enabled(!disabled)
+        .activateAfterLongPress(LONG_PRESS_MS)
+        .onStart(() => {
+          'worklet';
+          draggedIndex.value = index;
+          targetIndex.value = index;
+          runOnJS(commit)();
+          runOnJS(dragStart)();
+        })
+        .onUpdate((event) => {
+          'worklet';
+          translateY.value = event.translationY;
+          const hs = heights.value;
+          const fallback = rowHeight.value || 1;
+          // Walk past each neighbour once the row has crossed its middle.
+          let clamped = index;
+          let passed = 0;
+          if (event.translationY > 0) {
+            for (let k = index + 1; k < total; k++) {
+              const h = hs[k] || fallback;
+              if (event.translationY > passed + h / 2) clamped = k;
+              else break;
+              passed += h;
+            }
+          } else {
+            for (let k = index - 1; k >= 0; k--) {
+              const h = hs[k] || fallback;
+              if (-event.translationY > passed + h / 2) clamped = k;
+              else break;
+              passed += h;
+            }
           }
-        } else {
-          for (let k = index - 1; k >= 0; k--) {
-            const h = hs[k] || fallback;
-            if (-event.translationY > passed + h / 2) clamped = k;
-            else break;
-            passed += h;
+          if (clamped !== targetIndex.value) {
+            targetIndex.value = clamped;
+            runOnJS(tick)();
           }
-        }
-        if (clamped !== targetIndex.value) {
-          targetIndex.value = clamped;
-          runOnJS(tick)();
-        }
-      })
-      .onEnd(() => {
-        'worklet';
-        const from = draggedIndex.value;
-        const to = targetIndex.value;
-        draggedIndex.value = -1;
-        targetIndex.value = -1;
-        translateY.value = withTiming(0, { duration: DROP_DURATION_MS });
-        runOnJS(commit)();
-        runOnJS(drop)(from, to);
-        runOnJS(dragEnd)();
-      }),
-    [disabled, index, total, rowHeight, heights, draggedIndex, targetIndex, translateY, dragStart, dragEnd, drop]
+        })
+        .onEnd(() => {
+          'worklet';
+          const from = draggedIndex.value;
+          const to = targetIndex.value;
+          draggedIndex.value = -1;
+          targetIndex.value = -1;
+          translateY.value = withTiming(0, { duration: DROP_DURATION_MS });
+          runOnJS(commit)();
+          runOnJS(drop)(from, to);
+          runOnJS(dragEnd)();
+        }),
+    [disabled, index, total, rowHeight, heights, draggedIndex, targetIndex, translateY, dragStart, drop, dragEnd]
   );
 
   const style = useAnimatedStyle(() => {

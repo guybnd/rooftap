@@ -10,7 +10,7 @@
 // the @ list (pick page tag=A), the pink tags and the glow on a comment a
 // push opened.
 import * as React from 'react';
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View, type ScrollView } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View, type ScrollView } from 'react-native';
 import { Send, Trash2 } from '../icons';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -42,6 +42,7 @@ import { useStickerStyle } from './sticker';
 import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
 import Animated from 'react-native-reanimated';
 import { CommentMotionRow, useCommentSend } from './comment-send-motion';
+import { CachedImage } from './cached-image';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
@@ -288,8 +289,8 @@ export function EntityComments({
       )}
       <View className="mb-1.5 flex-row items-center gap-2">
         {avatar ? (
-          <Image
-            source={{ uri: avatar }}
+          <CachedImage
+            uri={avatar}
             className="rounded-full border-foreground"
             style={{
               width: COMMENT_LOOK.avatar,

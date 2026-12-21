@@ -67,6 +67,7 @@ import {
   metadataSummary,
   serviceLabel,
   timeAgo,
+  useToday,
   documentMetadataValue,
   type DocumentLink,
   type UnifiedDocument,
@@ -172,6 +173,8 @@ function DocumentRowView({
   onToggleSelect,
 }: DocumentRowProps) {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  // The shared day clock (core useToday): this memoised row's "expires in" and "3d ago" move on at midnight.
+  useToday();
   const expiryDays = expiryDaysOf(doc);
   const expiry = expiryDays != null && doc.expiryDate ? documentExpiryLabel(expiryDays, doc.expiryDate) : null;
   const added = timeAgo(doc.createdAt);

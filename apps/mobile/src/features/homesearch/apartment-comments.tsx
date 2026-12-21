@@ -17,10 +17,10 @@
 // the thread is one rounded-3xl Card of divided rows (H4) rather than a
 // stack of bordered cards.
 import * as React from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
 import { MessageSquare, Send, Trash2 } from '@homeup/ui/src/icons';
-import { Text, Button, Card, Input } from '@homeup/ui';
+import { Text, Button, Card, Input, CachedImage } from '@homeup/ui';
 import {
   apartmentComments$,
   createdAtSortValue,
@@ -114,7 +114,7 @@ export function ApartmentComments({ apartmentId }: { apartmentId: string }) {
                 <View className="mb-1 flex-row items-center justify-between gap-2">
                   <View className="min-w-0 flex-1 flex-row items-center gap-2">
                     {avatar ? (
-                      <Image source={{ uri: avatar }} className="h-5 w-5 rounded-full" />
+                      <CachedImage uri={avatar} className="h-5 w-5 rounded-full" />
                     ) : (
                       <View className="h-5 w-5 items-center justify-center rounded-full bg-muted-foreground/20">
                         <Text className="text-[10px] font-bold uppercase text-muted-foreground">

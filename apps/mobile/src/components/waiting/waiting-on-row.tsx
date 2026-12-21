@@ -7,10 +7,13 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Clock } from '@homeup/ui/src/icons';
 import { contactPickerChoices, useWaitingOn, type WaitingFields, type WaitingItem, type WaitingItemKind } from '@homeup/core';
-import { Button, ChoiceChips, Input, LeadingTile, PropertyRow, Text, haptics } from '@homeup/ui';
+import { Button, ChoiceChips, Input, LeadingTile, PropertyRow, Text, haptics, memoRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 
-export function WaitingOnRow({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const WaitingOnRow = memoRow(WaitingOnRowView);
+
+function WaitingOnRowView({
   groupId,
   kind,
   item,

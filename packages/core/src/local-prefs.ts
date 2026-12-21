@@ -59,6 +59,7 @@ export const LOCAL_PREFS = {
   'server.seenUpdate': { key: SEEN_SERVER_UPDATE_KEY, purpose: 'Server update already announced' },
   'boot.recent': { key: 'rooftap.boot-recent', purpose: 'The last few cold starts, step by step, for Settings > About' },
   'sounds.on': { key: 'rooftap-sounds', purpose: 'The Sounds switch: the app plays its sounds', fallback: 'on' },
+  'localPrefs.oldCopyDropped': { key: 'rooftap.old-copy-dropped.', purpose: 'Preferences whose old SecureStore copy is already deleted, by preference name', dynamic: true },
 } as const satisfies Record<string, LocalPrefSpec>;
 
 export type LocalPrefName = keyof typeof LOCAL_PREFS;
@@ -178,4 +179,25 @@ export async function migrateLocalPref(
     }
   }
   return previous;
+}
+
+/**
+ * Deletes a preference's copy in an older async store (the phone's
+ * SecureStore) once local prefs already hold the preference. Runs the delete
+ * only until one succeeds: then it records that and later calls touch nothing.
+ */
+export async function dropOldLocalPrefCopy(
+  name: LocalPrefName,
+  remove: (oldKey: string) => Promise<void>,
+  oldKey: string = localPrefKey(name),
+): Promise<void> {
+  if (readLocalPref(name) == null) return;
+  if (readLocalPref('localPrefs.oldCopyDropped', name) != null) return;
+  try {
+    await remove(oldKey);
+  } catch {
+    // The old key stays; the next run tries again.
+    return;
+  }
+  writeLocalPref('localPrefs.oldCopyDropped', '1', name);
 }

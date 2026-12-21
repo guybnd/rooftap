@@ -50,6 +50,7 @@ import {
 import { cn } from '../lib/cn';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
 import { tick } from '../lib/haptics';
+import { useLatestCallback } from '../lib/use-latest-callback';
 import { PopPressable } from '../primitives/pop-press';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
@@ -200,7 +201,8 @@ export function Drum({ label, values, index, width, size, look, onIndex }: DrumP
     setCentre(i);
     tick();
   }, []);
-  const settle = React.useCallback((i: number) => onIndex(i), [onIndex]);
+  // The caller's onIndex is often a fresh closure: the gestures call the latest one.
+  const settle = useLatestCallback(onIndex);
 
   // One tick per number that passes the band, whether a finger or a spring moves it.
   useAnimatedReaction(
@@ -210,14 +212,15 @@ export function Drum({ label, values, index, width, size, look, onIndex }: DrumP
     }
   );
 
-  const roll = (to: number) => {
-    'worklet';
-    offset.value = still ? drumOffset(to) : withSpring(drumOffset(to), SETTLE);
-    runOnJS(settle)(to);
-  };
-
-  const pan = useSheetDismissBlock(
-    Gesture.Pan()
+  // Built once per drum (and again only when its length or motion setting
+  // changes), not on every redraw.
+  const parts = React.useMemo(() => {
+    const roll = (to: number) => {
+      'worklet';
+      offset.value = still ? drumOffset(to) : withSpring(drumOffset(to), SETTLE);
+      runOnJS(settle)(to);
+    };
+    const pan = Gesture.Pan()
       .activeOffsetY([-4, 4])
       .onStart(() => {
         'worklet';
@@ -241,16 +244,19 @@ export function Drum({ label, values, index, width, size, look, onIndex }: DrumP
       .onFinalize(() => {
         'worklet';
         dragging.value = false;
-      })
-  );
-  const tap = Gesture.Tap().onEnd((e) => {
-    'worklet';
-    // Rows above or below the band roll onto it.
-    const rowsFromBand = Math.floor(e.y / ROW) - 1;
-    if (rowsFromBand === 0) return;
-    const at = drumIndexAt(offset.value, count);
-    roll(Math.max(0, Math.min(count - 1, at + rowsFromBand)));
-  });
+      });
+    const tap = Gesture.Tap().onEnd((e) => {
+      'worklet';
+      // Rows above or below the band roll onto it.
+      const rowsFromBand = Math.floor(e.y / ROW) - 1;
+      if (rowsFromBand === 0) return;
+      const at = drumIndexAt(offset.value, count);
+      roll(Math.max(0, Math.min(count - 1, at + rowsFromBand)));
+    });
+    return { pan, tap };
+  }, [count, still, settle, offset, dragging, start]);
+  const pan = useSheetDismissBlock(parts.pan);
+  const gesture = React.useMemo(() => Gesture.Exclusive(pan, parts.tap), [pan, parts.tap]);
 
   // A React redraw (another drum's move, a chip) put the column back to its first
   // place on a phone while the drum still knew its own row (HOUP-726 recheck2,
@@ -262,7 +268,7 @@ export function Drum({ label, values, index, width, size, look, onIndex }: DrumP
   const column = useAnimatedStyle(() => ({ transform: [{ translateY: (drawn.value, ROW + offset.value) }] }));
 
   return (
-    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+    <GestureDetector gesture={gesture}>
       <View
         accessible
         accessibilityRole="adjustable"

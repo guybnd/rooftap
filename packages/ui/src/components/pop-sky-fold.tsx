@@ -11,6 +11,7 @@ import type { IconComponent } from '../icons';
 import { POP_HEADER, popBandSkySwap, popSkyBare, popSkyGrow, popSkyStickerOut, type PopSkyChartHours } from '@homeup/core';
 import { usePopShrinkGraphite, usePopShrinkProgress, usePopSkyChartLook, usePopSkyChartWidth } from './pop-shrink-header';
 import { PopSkyChart } from './pop-sky-chart';
+import { useFirstMove } from '../primitives/use-first-move';
 import { Text } from './text';
 
 /** Pop's sky part's scale at the end of the fold: everything here is drawn 1 / that larger. Graphite's does not shrink. */
@@ -55,7 +56,16 @@ export function PopSkyFold({ children, Icon, tempC, hours, ink, faceStyle, iconI
   const bareStyle = useAnimatedStyle(() => ({ opacity: band ? 1 : progress ? popSkyBare(progress.value) : 0 }), [band]);
   const bareTempStyle = useAnimatedStyle(() => ({ opacity: band ? (progress ? popBandSkySwap(progress.value) : 0) : 1 }), [band]);
   const chartFadeStyle = useAnimatedStyle(() => ({ opacity: band ? (progress ? popSkyGrow(progress.value) : 0) : 1 }), [band]);
-  const growStyle = useAnimatedStyle(() => ({ width: progress ? CHART_W * popSkyGrow(progress.value) : 0 }), [CHART_W]);
+  // The chart is uncovered from its right edge as it grows: its clip keeps its
+  // whole width and slides right while the chart inside slides back, so only
+  // transforms move on a scroll frame (animating the clip's width re-laid out
+  // the header every frame, HOUP-992). The part of the clip past the slot is
+  // empty, so it draws nothing over the temperature.
+  const growStyle = useAnimatedStyle(() => ({ transform: [{ translateX: CHART_W * (1 - (progress ? popSkyGrow(progress.value) : 0)) }] }), [CHART_W]);
+  const growBack = useAnimatedStyle(() => ({ transform: [{ translateX: -CHART_W * (1 - (progress ? popSkyGrow(progress.value) : 0)) }] }), [CHART_W]);
+  // The chart is drawn from the first fold on: at rest it is see-through and
+  // narrow anyway, so a Home nobody scrolls never draws it (Guy's pick B, Dec 21).
+  const drawChart = useFirstMove(progress ?? undefined);
   // The same views with or without a folding header, so the sticker never remounts when the header turns on or off.
   return (
     <View style={FOLD_ROOT}>
@@ -66,10 +76,10 @@ export function PopSkyFold({ children, Icon, tempC, hours, ink, faceStyle, iconI
         style={[{ position: 'absolute', top: 0, bottom: 0, right: 0, width: CHART_W + ROW_EXTRA * UP, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: look.gap * UP }, bareStyle]}
       >
         {hours ? (
-          <Animated.View style={[{ height: CHART_H, overflow: 'hidden', flexShrink: 0 }, growStyle, chartFadeStyle]}>
-            <View style={{ position: 'absolute', right: 0, top: 0, width: CHART_W, height: CHART_H }}>
-              <PopSkyChart hours={hours} ink={ink} look={look} width={chartW} drawWidth={CHART_W} drawHeight={CHART_H} />
-            </View>
+          <Animated.View style={[{ width: CHART_W, height: CHART_H, overflow: 'hidden', flexShrink: 0 }, growStyle, chartFadeStyle]}>
+            <Animated.View style={[{ position: 'absolute', right: 0, top: 0, width: CHART_W, height: CHART_H }, growBack]}>
+              {drawChart ? <PopSkyChart hours={hours} ink={ink} look={look} width={chartW} drawWidth={CHART_W} drawHeight={CHART_H} /> : null}
+            </Animated.View>
           </Animated.View>
         ) : null}
         <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: look.tempGap * UP }, bareTempStyle]}>

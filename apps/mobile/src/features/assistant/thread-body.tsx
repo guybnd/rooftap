@@ -20,10 +20,11 @@ import {
   cn,
   haptics,
 } from '@homeup/ui';
-import { askGreeting, askStarters, getSectionByPath, mentionOptions, minutesLeft, moduleHelper, useBriefOnShow, useBriefSlot, useModules, useThreadWindow, type AssistantThread } from '@homeup/core';
+import { askGreeting, askStarters, getSectionByPath, mentionOptions, minutesLeft, moduleHelper, replyChanges, timeAgo, useBriefOnShow, useBriefSlot, useModules, useThreadWindow, type AssistantThread } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useDataCache } from '@/lib/data-cache';
 import { Composer, MessageBubble, Thinking } from './assistant-parts';
+import { LiveStoresProvider, OwnLiveStores, liveNeeds } from './chat-changes';
 import { AssistantNotice } from './assistant-notice';
 import { HelperAskChips, HelperBrief } from './helper-brief';
 import { perfMark } from '@/lib/perf-log';
@@ -157,6 +158,17 @@ export function ThreadMessages({
   const briefSlot = useBriefSlot(helper, messages);
   // A long chat opens on its latest messages; older ones wait behind Show earlier, so it paints at once.
   const { start, showEarlier } = useThreadWindow(messages.length, briefSlot);
+  // One bubble's decide, the same function on every render, so a streamed chunk leaves the bubbles alone (MessageBubble is memoised).
+  const decideRef = React.useRef(decide);
+  React.useEffect(() => {
+    decideRef.current = decide;
+  }, [decide]);
+  const onDecide = React.useCallback<React.ComponentProps<typeof MessageBubble>['onDecide']>((mid, d, picks) => void decideRef.current(mid, d, picks), []);
+  // The replies on show read the stores their changed rows need once, for the whole thread (LiveStoresProvider).
+  const needs = React.useMemo(
+    () => liveNeeds(messages.slice(start).filter((m) => m.role === 'assistant' && !m.outcome).map((m) => ({ changes: replyChanges(m), shown: m.shown }))),
+    [messages, start]
+  );
   React.useEffect(() => perfMark('helper:messages', `${helper ?? 'rooftap'} n=${messages.length} start=${start} loading=${loading}`), [helper, messages.length, start, loading]);
   // Showing earlier messages grows the chat at the top: it stays where it is, not jumping to the end.
   const keepPlace = React.useRef(false);
@@ -195,77 +207,82 @@ export function ThreadMessages({
         if (briefLast) scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: false });
       }}
     >
-      <HelperBrief key={helper} helper={helper} />
+      <OwnLiveStores>
+        <HelperBrief key={helper} helper={helper} />
+      </OwnLiveStores>
     </View>
   ) : null;
   return (
-    <ScrollView
-      ref={scrollRef}
-      className={className ?? 'flex-1'}
-      contentContainerClassName="gap-5 px-4 py-4"
-      keyboardShouldPersistTaps="handled"
-      onContentSizeChange={() => {
-        if (keepPlace.current) {
-          keepPlace.current = false;
-          return;
-        }
-        if (!briefLast) scrollRef.current?.scrollToEnd({ animated: !loading && !jumping.current });
-      }}
-      // The keyboard shortens the chat: keep the newest message in sight.
-      onLayout={() => {
-        if (!briefLast) scrollRef.current?.scrollToEnd({ animated: false });
-      }}
-      scrollEventThrottle={onScrollY ? 16 : undefined}
-      onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
-    >
-      {loadError && !loading && <LoadFailed message={loadError} onRetry={() => void reload()} />}
-      {loading ? (
-        <ThreadLoading />
-      ) : loadError && messages.length === 0 ? null : messages.length === 0 && !sending ? (
-        kind === 'household' && !helper ? (
-          <Text className="px-1 py-10 text-center text-sm text-muted-foreground">
-            The household chat. Talk to each other here, and tag @Rooftap when you want it to look something up or make a change.
-          </Text>
-        ) : helper ? (
-          brief
+    <LiveStoresProvider needs={needs}>
+      <ScrollView
+        ref={scrollRef}
+        className={className ?? 'flex-1'}
+        contentContainerClassName="gap-5 px-4 py-4"
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => {
+          if (keepPlace.current) {
+            keepPlace.current = false;
+            return;
+          }
+          if (!briefLast) scrollRef.current?.scrollToEnd({ animated: !loading && !jumping.current });
+        }}
+        // The keyboard shortens the chat: keep the newest message in sight.
+        onLayout={() => {
+          if (!briefLast) scrollRef.current?.scrollToEnd({ animated: false });
+        }}
+        scrollEventThrottle={onScrollY ? 16 : undefined}
+        onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+      >
+        {loadError && !loading && <LoadFailed message={loadError} onRetry={() => void reload()} />}
+        {loading ? (
+          <ThreadLoading />
+        ) : loadError && messages.length === 0 ? null : messages.length === 0 && !sending ? (
+          kind === 'household' && !helper ? (
+            <Text className="px-1 py-10 text-center text-sm text-muted-foreground">
+              The household chat. Talk to each other here, and tag @Rooftap when you want it to look something up or make a change.
+            </Text>
+          ) : helper ? (
+            brief
+          ) : (
+            <AskEmpty onAsk={(text) => void send(text)} disabled={offline || !!blocked} />
+          )
         ) : (
-          <AskEmpty onAsk={(text) => void send(text)} disabled={offline || !!blocked} />
-        )
-      ) : (
-        [
-          start > 0 ? (
-            <Pressable
-              key="earlier"
-              onPress={() => {
-                keepPlace.current = true;
-                showEarlier();
-              }}
-              accessibilityRole="button"
-              hitSlop={6}
-              className="h-9 self-center justify-center rounded-full px-3 active:bg-muted"
-            >
-              <Text className="text-xs font-medium text-muted-foreground">Show earlier</Text>
-            </Pressable>
-          ) : null,
-          ...messages.slice(start).map((m, j) => {
-          const i = start + j;
-          return [
-          i === briefSlot ? brief : null,
-          <MessageBubble
-            key={m.id}
-            message={m}
-            showAuthor={kind === 'household'}
-            showCost={showCost}
-            busy={deciding === m.id}
-            onDecide={(mid, d, picks) => void decide(mid, d, picks)}
-          />,
-          ];
-          }),
-        ]
-      )}
-      {messages.length > 0 && briefSlot === messages.length && !sending ? brief : null}
-      {thinking && <Thinking draft={draft} />}
-    </ScrollView>
+          [
+            start > 0 ? (
+              <Pressable
+                key="earlier"
+                onPress={() => {
+                  keepPlace.current = true;
+                  showEarlier();
+                }}
+                accessibilityRole="button"
+                hitSlop={6}
+                className="h-9 self-center justify-center rounded-full px-3 active:bg-muted"
+              >
+                <Text className="text-xs font-medium text-muted-foreground">Show earlier</Text>
+              </Pressable>
+            ) : null,
+            ...messages.slice(start).map((m, j) => {
+            const i = start + j;
+            return [
+            i === briefSlot ? brief : null,
+            <MessageBubble
+              key={m.id}
+              message={m}
+              showAuthor={kind === 'household'}
+              showCost={showCost}
+              busy={deciding === m.id}
+              onDecide={onDecide}
+              when={timeAgo(m.created_at)}
+            />,
+            ];
+            }),
+          ]
+        )}
+        {messages.length > 0 && briefSlot === messages.length && !sending ? brief : null}
+        {thinking && <Thinking draft={draft} />}
+      </ScrollView>
+    </LiveStoresProvider>
   );
 }
 

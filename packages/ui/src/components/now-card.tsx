@@ -32,6 +32,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from '../icons';
 import { MOTION_DURATIONS_MS, VAPOR, createNowCardLink, nowQueueIndex, type NowCardLink } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
+import { useLatestCallback } from '../lib/use-latest-callback';
 import { ArriveView } from './arrive';
 import { EdgeLight } from './edge-light';
 import { Text } from './text';
@@ -200,7 +201,7 @@ export function NowCardFrame({
         }),
     [onPress, pressOpen, sinks, sink, pulled]
   );
-  const topGesture = headGesture ? Gesture.Race(headGesture, tap) : tap;
+  const topGesture = React.useMemo(() => (headGesture ? Gesture.Race(headGesture, tap) : tap), [headGesture, tap]);
   const head = (
     <View
       className="gap-2"
@@ -581,32 +582,40 @@ export function NowCardStrip({ items, className, style }: NowCardPagerProps) {
 
   // One pan per page (a gesture belongs to one detector), live only on the
   // page in view. It claims a clearly sideways drag; a vertical one fails it
-  // and stays the screen's scroll.
-  const pagePan = (at: number) =>
-    Gesture.Pan()
-      .enabled(at === index && count > 1 && celebratingId === null && width > 0)
-      .activeOffsetX([-12, 12])
-      .failOffsetY([-12, 12])
-      .onUpdate((event) => {
-        'worklet';
-        let dx = event.translationX;
-        if ((index === 0 && dx > 0) || (index === count - 1 && dx < 0)) dx *= EDGE_RESIST;
-        offset.value = -index * stride + dx;
-        const from = pageHeights.value[index];
-        const to = pageHeights.value[dx < 0 ? index + 1 : index - 1];
-        if (from > 0 && to > 0 && stride > 0) pagerHeight.value = from + (to - from) * Math.min(1, Math.abs(dx) / stride);
-      })
-      .onEnd((event) => {
-        'worklet';
-        const dx = event.translationX;
-        let target = index;
-        if ((dx < -stride * TURN_AT || event.velocityX < -FLICK_VELOCITY) && dx < 0 && index < count - 1) target = index + 1;
-        else if ((dx > stride * TURN_AT || event.velocityX > FLICK_VELOCITY) && dx > 0 && index > 0) target = index - 1;
-        offset.value = withTiming(-target * stride, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
-        const settleTo = pageHeights.value[target];
-        if (settleTo > 0) pagerHeight.value = withTiming(settleTo, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
-        if (target !== index) runOnJS(goToFromGesture)(target);
-      });
+  // and stays the screen's scroll. Built once per page set, not per render;
+  // goTo is a fresh closure, so the pans call the latest one.
+  const goToLatest = useLatestCallback(goToFromGesture);
+  const idle = celebratingId === null;
+  const pagePans = React.useMemo(
+    () =>
+      Array.from({ length: count }, (_, at) =>
+        Gesture.Pan()
+          .enabled(at === index && count > 1 && idle && width > 0)
+          .activeOffsetX([-12, 12])
+          .failOffsetY([-12, 12])
+          .onUpdate((event) => {
+            'worklet';
+            let dx = event.translationX;
+            if ((index === 0 && dx > 0) || (index === count - 1 && dx < 0)) dx *= EDGE_RESIST;
+            offset.value = -index * stride + dx;
+            const from = pageHeights.value[index];
+            const to = pageHeights.value[dx < 0 ? index + 1 : index - 1];
+            if (from > 0 && to > 0 && stride > 0) pagerHeight.value = from + (to - from) * Math.min(1, Math.abs(dx) / stride);
+          })
+          .onEnd((event) => {
+            'worklet';
+            const dx = event.translationX;
+            let target = index;
+            if ((dx < -stride * TURN_AT || event.velocityX < -FLICK_VELOCITY) && dx < 0 && index < count - 1) target = index + 1;
+            else if ((dx > stride * TURN_AT || event.velocityX > FLICK_VELOCITY) && dx > 0 && index > 0) target = index - 1;
+            offset.value = withTiming(-target * stride, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
+            const settleTo = pageHeights.value[target];
+            if (settleTo > 0) pagerHeight.value = withTiming(settleTo, { duration: MOTION_DURATIONS_MS.base, easing: SWIFT_OUT });
+            if (target !== index) runOnJS(goToLatest)(target);
+          })
+      ),
+    [count, index, idle, width, stride, offset, pageHeights, pagerHeight, goToLatest]
+  );
 
   const wrapperStyle = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ translateX: shift.value }] }));
   const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
@@ -646,7 +655,7 @@ export function NowCardStrip({ items, className, style }: NowCardPagerProps) {
         onOpen={celebratingId !== null ? undefined : item.onOpen}
         onComplete={item.onComplete ? () => celebrate(item, at) : undefined}
         footer={item.footer}
-        headGesture={width > 0 ? pagePan(at) : undefined}
+        headGesture={width > 0 ? pagePans[at] : undefined}
         strip={pagerPop && count > 1 ? { index: at, count, onPick: (to) => celebratingId === null && goTo(to, 'button') } : undefined}
         // Content height only: no grow or flex-1. A grown card in a page
         // stretched by a taller neighbour drew a big empty gap above the

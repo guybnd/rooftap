@@ -12,7 +12,7 @@ import { ingredientMatchKey, matchIngredientToGrocery, norm } from '../recipes/r
 import { withoutStaples } from '../recipes/scan-match';
 import { lookupDefaultShelfLife } from '../groceries/shelf-life-defaults';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
-import { compareStrings } from '../../sort';
+import { compareIso, compareStrings } from '../../sort';
 import { zonedDateTime, formatDate } from '../../locale';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
@@ -442,7 +442,7 @@ export function busyEvening(date: string, agenda: readonly MealAgendaItem[]): Me
   return (
     agenda
       .filter((a) => a.date === date && isEvening(a.time))
-      .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))[0] ?? null
+      .sort((a, b) => compareIso(a.time, b.time))[0] ?? null
   );
 }
 

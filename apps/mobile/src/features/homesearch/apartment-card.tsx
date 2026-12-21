@@ -52,9 +52,8 @@
 //   and the footer status reads a relative day ("Booked tomorrow"). Mirrors
 //   web's apartment-card.tsx.
 import * as React from 'react';
-import { Image, Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { use$ } from '@legendapp/state/react';
 import {
   Archive,
   ArchiveRestore,
@@ -71,15 +70,15 @@ import {
   Trash2,
   TrainFront,
 } from '@homeup/ui/src/icons';
-import { Text, Button, Card, Input, cn, haptics } from '@homeup/ui';
+import { Text, Button, CachedImage, Card, Input, cn, haptics, memoRow } from '@homeup/ui';
 import {
   apartmentComments$,
   apartmentPhotoUrlsFor,
   apartments$,
-  appointments$,
   formatRelativeDay,
   formatMoney,
   timeAgo,
+  useToday,
   useReconnectSync,
   useStoreHelpers,
   type Agent,
@@ -135,7 +134,7 @@ export function UserScoreChip({ score: s }: { score: { id: string; user_id: stri
   return (
     <View className="flex-row items-center gap-1" accessibilityLabel={`${name}: ${s.score} of 10`}>
       {avatar ? (
-        <Image source={{ uri: avatar }} className="h-4 w-4 rounded-full" />
+        <CachedImage uri={avatar} className="h-4 w-4 rounded-full" />
       ) : (
         <View className="h-4 w-4 items-center justify-center rounded-full bg-muted-foreground/20">
           <Text className="text-[9px] font-bold uppercase text-muted-foreground">{name.charAt(0)}</Text>
@@ -165,10 +164,15 @@ export interface ApartmentCardProps {
   latestComments?: Pick<ApartmentComment, 'content' | 'user_id' | 'created_at'>[];
   rentMin?: number | null;
   rentMax?: number | null;
+  /** This apartment's appointments (the screen's appointmentsByApartment), for the Booked badge and status chip. */
+  appointments?: Appointment[];
   onDelete?: (id: string) => void;
 }
 
-export function ApartmentCard({
+/** Redraws only when what it shows changes (memoRow), not each time the screen does. */
+export const ApartmentCard = memoRow(ApartmentCardView);
+
+function ApartmentCardView({
   apartment,
   agent,
   agents: linkedAgents,
@@ -176,10 +180,13 @@ export function ApartmentCard({
   latestComments,
   rentMin,
   rentMax,
+  appointments,
   onDelete,
 }: ApartmentCardProps) {
   const router = useRouter();
   const { score } = apartment;
+  // The shared day clock (core useToday): this memoised card's "tomorrow" and "3d ago" move on at midnight.
+  useToday();
   const { memberProfiles, currentUserId, group } = useDataCache();
 
   const apts$ = apartments$(group?.id);
@@ -190,17 +197,11 @@ export function ApartmentCard({
   useReconnectSync(commentsStore$);
   const { writeRow: writeComment } = useStoreHelpers(commentsStore$, currentUserId);
 
-  // HOUP-174 (item 6) / HOUP-233: read locally rather than threaded down
-  // through ApartmentGrid's props (mirrors ApartmentAppointment's own
-  // apartmentId-scoped appointments$ subscription just below in this card).
-  // Drives both the "Booked" image overlay badge and the footer status chip.
-  const apptsStore$ = appointments$(group?.id);
-  useReconnectSync(apptsStore$);
-  const cardAppointment = use$(() =>
-    Object.values(apptsStore$.get() ?? {}).find(
-      (a): a is Appointment => !!a && !a.deleted && a.apartment_id === apartment.id
-    )
-  );
+  // HOUP-174 (item 6) / HOUP-233: drives both the "Booked" image overlay
+  // badge and the footer status chip. The screen already groups appointments
+  // by apartment, so each card gets its own list instead of scanning the
+  // whole store on every change.
+  const cardAppointment = appointments?.find((a) => !a.deleted && a.apartment_id === apartment.id);
   const isBooked = cardAppointment?.status === 'scheduled';
 
   const [photoUrls, setPhotoUrls] = React.useState<string[]>([]);
@@ -441,7 +442,7 @@ export function ApartmentCard({
                 return (
                   <View key={i} className="flex-row items-start gap-1.5">
                     {avatar ? (
-                      <Image source={{ uri: avatar }} className="mt-0.5 h-4 w-4 rounded-full" />
+                      <CachedImage uri={avatar} className="mt-0.5 h-4 w-4 rounded-full" />
                     ) : (
                       <View className="mt-0.5 h-4 w-4 items-center justify-center rounded-full bg-muted-foreground/20">
                         <Text className="text-[8px] font-bold uppercase text-muted-foreground">{name.charAt(0)}</Text>

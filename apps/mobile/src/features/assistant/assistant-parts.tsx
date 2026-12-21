@@ -4,7 +4,7 @@
 // its rows follow the three-slot line item (H6).
 // Web twin: apps/web/src/app/assistant/assistant-parts.tsx.
 import * as React from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
@@ -14,7 +14,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
@@ -35,6 +34,9 @@ import {
   toast,
   useRowMenuSheet,
   useStillMotion,
+  useLoop,
+  CachedImage,
+  memoRow,
 } from '@homeup/ui';
 import {
   GHOST_REPLY_GROW_MS,
@@ -57,6 +59,7 @@ import {
   type OutgoingPhoto,
   type PickedPhoto,
   timeAgo,
+  useToday,
   type AssistantDraft,
   type AssistantMessage,
   type ProposalPick,
@@ -102,9 +105,10 @@ function Spans({ spans }: { spans: ReplySpan[] }) {
 // Selectable, so a long press copies a reply (or part of one) with the
 // system's own text menu: no clipboard module, so no new app build.
 export function ReplyText({ text }: { text: string }) {
+  const blocks = React.useMemo(() => parseReply(text), [text]);
   return (
     <View className="gap-1.5">
-      {parseReply(text).map((b, i) =>
+      {blocks.map((b, i) =>
         b.type === 'paragraph' ? (
           <Text key={i} selectable className="text-body leading-relaxed text-foreground">
             <Spans spans={b.spans} />
@@ -126,7 +130,10 @@ export function ReplyText({ text }: { text: string }) {
 
 const STATE_LABEL: Record<ProposalState, string> = { pending: 'Waiting', confirmed: 'Approved', declined: 'Not done', expired: 'Expired' };
 
-export function ProposalCard({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const ProposalCard = memoRow(ProposalCardView);
+
+function ProposalCardView({
   message,
   busy,
   onDecide,
@@ -242,21 +249,39 @@ export function ProposalCard({
   );
 }
 
-export function MessageBubble({
+/**
+ * One message. Memoised: a streamed reply re-renders the thread on every
+ * chunk, and a bubble draws again only when its own props change. So pass a
+ * stable `onDecide` (it takes the message id) and the time label as `when`,
+ * worked out by the list on each of its renders, so the label refreshes as
+ * often as it did before.
+ */
+export const MessageBubble = React.memo(function MessageBubble({
   message,
   showAuthor,
   showCost,
   busy,
   onDecide,
+  when,
 }: {
   message: AssistantMessage;
   showAuthor: boolean;
   showCost: boolean;
   busy: boolean;
   onDecide: (messageId: string, decision: 'confirm' | 'decline', picks?: ProposalPick[]) => void;
+  /** timeAgo(message.created_at), from the list; worked out here when left out. */
+  when?: string | null;
 }) {
   // A reply that just arrived (not one scrolled back to) gets its arrival touch.
   const [fresh] = React.useState(() => isFreshReply(message.created_at));
+  const changes = React.useMemo(() => replyChanges(message), [message]);
+  const approved = React.useMemo(() => approvedChanges(message).length > 0, [message]);
+  const decideThis = React.useCallback(
+    (d: 'confirm' | 'decline', picks?: ProposalPick[]) => onDecide(message.id, d, picks),
+    [onDecide, message.id]
+  );
+  // The shared day clock (core useToday): "3d ago" moves on at midnight when the list does not pass `when`.
+  useToday();
   // The "Done: ..." line after an approved card: the card's rows already show each item.
   if (message.outcome && message.role === 'assistant') return null;
   const user = message.role === 'user';
@@ -266,7 +291,7 @@ export function MessageBubble({
   const author = !showAuthor || mine || !user ? null : message.author;
   const meta = (
     <Text className="mt-1 px-1 text-[11px] text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-      {timeAgo(message.created_at)}
+      {when === undefined ? timeAgo(message.created_at) : when}
       {message.channel === 'telegram' ? ' · Telegram' : ''}
       {showCost && message.cost_micros != null ? ` · ${formatMicros(message.cost_micros)}` : ''}
     </Text>
@@ -303,10 +328,8 @@ export function MessageBubble({
         </View>
         {message.content ? <ReplyItems text={message.content} /> : null}
         {/* Once approved, the card turns into the items' real rows (Guy, Dec 6); before then, or from an older server, the card. */}
-        {approvedChanges(message).length ? null : (
-          <ProposalCard message={message} busy={busy} onDecide={(d, picks) => onDecide(message.id, d, picks)} />
-        )}
-        <ChatChanges changes={replyChanges(message)} shown={message.shown} fresh={fresh} />
+        {approved ? null : <ProposalCard message={message} busy={busy} onDecide={decideThis} />}
+        <ChatChanges changes={changes} shown={message.shown} fresh={fresh} />
         {replyMeta}
       </View>
     );
@@ -326,7 +349,7 @@ export function MessageBubble({
       {meta}
     </View>
   );
-}
+});
 
 /** Photos sent with a message: each opens full size; one past the keep time says so. */
 function MessagePhotos({ photos, spaced }: { photos: AssistantPhoto[]; spaced: boolean }) {
@@ -341,7 +364,7 @@ function MessagePhotos({ photos, spaced }: { photos: AssistantPhoto[]; spaced: b
             accessibilityLabel={`Photo ${i + 1}`}
             className="overflow-hidden rounded-xl"
           >
-            <Image source={{ uri: p.url }} style={{ width: 144, height: 144 }} resizeMode="cover" />
+            <CachedImage uri={p.url} style={{ width: 144, height: 144 }} contentFit="cover" />
           </Pressable>
         ) : (
           <View key={i} className="h-20 w-28 items-center justify-center gap-1 rounded-xl bg-background/60">
@@ -363,15 +386,20 @@ function GhostLine({ index, width, still }: { index: number; width: number; stil
     // after the one before, then shimmers like a skeleton (the one loop Hearth allows).
     const delay = index * GHOST_REPLY_STAGGER_MS;
     grow.value = withDelay(delay, withTiming(1, { duration: GHOST_REPLY_GROW_MS, easing: Easing.bezier(0.16, 1, 0.3, 1) }));
-    opacity.value = withDelay(
-      delay + GHOST_REPLY_GROW_MS / 3,
-      withRepeat(withTiming(0.45, { duration: 2000, easing: Easing.inOut(Easing.ease) }), -1, true)
-    );
-    return () => {
-      cancelAnimation(grow);
-      cancelAnimation(opacity);
-    };
-  }, [index, still, grow, opacity]);
+    return () => cancelAnimation(grow);
+  }, [index, still, grow]);
+  // ...then shimmers, held while the app is in the background.
+  useLoop(
+    opacity,
+    {
+      enabled: !still,
+      from: 1,
+      reverse: true,
+      cycle: () => withTiming(0.45, { duration: 2000, easing: Easing.inOut(Easing.ease) }),
+      lead: (loop) => withDelay(index * GHOST_REPLY_STAGGER_MS + GHOST_REPLY_GROW_MS / 3, loop),
+    },
+    [index]
+  );
   const style = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scaleX: grow.value }] }));
   return (
     <View style={{ width: `${width * 100}%` }}>
@@ -636,7 +664,7 @@ export function Composer({
         <View className="flex-row gap-2 px-2.5 pb-1.5 pt-1">
           {tray.photos.map((p) => (
             <View key={p.key}>
-              <Image source={{ uri: p.preview }} style={{ width: 64, height: 64, borderRadius: 12, opacity: !p.path || p.failed ? 0.5 : 1 }} />
+              <CachedImage uri={p.preview} style={{ width: 64, height: 64, borderRadius: 12, opacity: !p.path || p.failed ? 0.5 : 1 }} />
               {!p.path && !p.failed && <ActivityIndicator style={{ position: 'absolute', top: 22, left: 22 }} />}
               <Pressable
                 onPress={() => tray.remove(p.key)}

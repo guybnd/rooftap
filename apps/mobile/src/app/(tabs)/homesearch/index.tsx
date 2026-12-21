@@ -479,6 +479,7 @@ export default function HomeSearchScreen() {
           latestComments={latestComments}
           rentMin={userSettings?.rent_min}
           rentMax={userSettings?.rent_max}
+          appointmentsByApartment={appointmentsByApartment}
           agentFilter={agentFilter}
           isFiltered={isFiltered}
           narrowed={!!debouncedSearch.trim() || quickFilter !== 'all' || agentFilter.length > 0}

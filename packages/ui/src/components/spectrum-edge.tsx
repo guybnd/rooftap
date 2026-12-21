@@ -20,6 +20,7 @@ import {
   type AssistantEdgePace,
 } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
+import { useLoopsAwake } from '../primitives/use-loop';
 
 const WEDGES = 48;
 const RING = spectrumRing(WEDGES);
@@ -90,9 +91,11 @@ export function SpectrumEdge({ pace = 'rest', active = true, radius, fill }: Spe
     wobble.value += (targetWobble.value - wobble.value) * k;
     clock.value = (clock.value + dt) % ASSISTANT_EDGE_WOBBLE.periodMs;
   }, false);
+  // Held while the app is in the background or the page is out of sight (useLoopsAwake).
+  const awake = useLoopsAwake();
   React.useEffect(() => {
-    frame.setActive(active && !still);
-  }, [active, still, frame]);
+    frame.setActive(active && !still && awake);
+  }, [active, still, awake, frame]);
   const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.value}deg` }] }));
   const inner = useAnimatedStyle(() => {
     const w = width.value + wobble.value * ASSISTANT_EDGE_WOBBLE.px * Math.sin((clock.value / ASSISTANT_EDGE_WOBBLE.periodMs) * Math.PI * 2);

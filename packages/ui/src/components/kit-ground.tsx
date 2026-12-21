@@ -5,7 +5,8 @@
 // the same way they paint the texture.
 import * as React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { GlowSvg } from '../primitives/glow-svg';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 export function KitGround() {
@@ -19,7 +20,7 @@ export function KitGround() {
       <View pointerEvents="none" style={fill} />
       {light ? (
         // The light's ellipse reaches `ry + cy` px down the page; only that band is drawn.
-        <Svg pointerEvents="none" width={width} height={Math.max(0, light.ry + light.cy)} style={styles.light}>
+        <GlowSvg pointerEvents="none" width={width} height={Math.max(0, light.ry + light.cy)} style={styles.light}>
           <Defs>
             <RadialGradient id="kit-ground-light" cx={width / 2} cy={light.cy} rx={light.rx} ry={light.ry} gradientUnits="userSpaceOnUse">
               <Stop offset={0} stopColor="#ffffff" stopOpacity={light.alpha} />
@@ -27,7 +28,7 @@ export function KitGround() {
             </RadialGradient>
           </Defs>
           <Rect x={0} y={0} width={width} height={Math.max(0, light.ry + light.cy)} fill="url(#kit-ground-light)" />
-        </Svg>
+        </GlowSvg>
       ) : null}
     </>
   );

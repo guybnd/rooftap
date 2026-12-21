@@ -20,6 +20,7 @@ import {
   PropertyRow,
   haptics,
   toast,
+  memoRow,
 } from "@homeup/ui";
 import { getCurrentSupabaseClient } from "@/lib/supabase-client";
 import { openDocumentExternally } from "./document-preview";
@@ -40,7 +41,10 @@ const ITEM_WORD: Partial<Record<DocumentEntityType, string>> = {
   car: "car",
 };
 
-export function FilesRow({
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const FilesRow = memoRow(FilesRowView);
+
+function FilesRowView({
   groupId,
   entityType,
   entityId,

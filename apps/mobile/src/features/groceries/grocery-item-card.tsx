@@ -50,6 +50,7 @@ import {
   applyGroceryDisposition,
   timeAgo,
   daysUntilISO,
+  useToday,
   useModuleFeature,
   currencySymbol,
   unitQtyMax,
@@ -189,10 +190,12 @@ function GroceryItemCardView({
   const fw = have ? freshnessWindow(item.status_changed_at, effectiveShelfLifeDays) : null;
   const freshFill = usePopStatusFill(fw?.overdue ? 'over' : fw && fw.fraction >= 2 / 3 ? 'low' : 'fine');
 
+  // The shared day clock (core useToday): the memoised card's "3d" and "expires in" labels move on at midnight.
+  const today = useToday();
   const statusRel = timeAgo(item.status_changed_at);
   const statusShort = statusRel ? statusRel.replace(/ ago$/, '') : null;
 
-  const expiryDays = item.expiry_date ? daysUntilISO(item.expiry_date) : null;
+  const expiryDays = item.expiry_date ? daysUntilISO(item.expiry_date, today) : null;
 
   const hasRecipeRoute = !!item.recipe_source_id;
   const recipeChips: PortalChipDef[] = recipeLinked && item.recipe_note

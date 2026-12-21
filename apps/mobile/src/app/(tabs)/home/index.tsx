@@ -25,7 +25,7 @@
 // after cold boot.
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import * as React from 'react';
-import { Image, Linking, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Linking, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useIsFocused, useRouter, type Href } from 'expo-router';
 import {
@@ -197,7 +197,7 @@ import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
 import { HeroCustomizeSheet } from '@/features/home/hero-customize-sheet';
 import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading';
-import { DrawInSteps, DrawLater, NewCommentsCard } from '@homeup/ui';
+import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard } from '@homeup/ui';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
@@ -240,7 +240,7 @@ function PersonAvatar({ userId, profiles, size = 18 }: { userId: string | null; 
   const avatarUrl = userId ? profiles[userId]?.avatar ?? null : null;
   const label = memberLabel(userId, profiles);
   if (avatarUrl) {
-    return <Image source={{ uri: avatarUrl }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+    return <CachedImage uri={avatarUrl} style={{ width: size, height: size, borderRadius: size / 2 }} />;
   }
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2 }} className="items-center justify-center bg-muted">

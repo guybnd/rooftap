@@ -44,6 +44,7 @@ import {
   toast,
   useHoldFill,
   cn,
+  memoRow,
 } from '@homeup/ui';
 import {
   recipes$,
@@ -54,11 +55,8 @@ import {
   useStoreLoaded,
   useModules,
   methodMeta, recipeGlyph,
-  matchIngredientToGrocery,
   ingredientMatchKey,
-  recipeHaveCount,
   useRecipeMatch,
-  canBeMade,
   recipeNoteFor,
   recipeLineWrite,
   recipeShoppingLines,
@@ -68,9 +66,6 @@ import {
   recipeSteps,
   methodFields,
   useStepEditor,
-  stepTimerStates,
-  cookHasRunningTimer,
-  useCookClock,
   useCooks,
   cookModeHref,
   trimQty,
@@ -79,16 +74,23 @@ import {
   type RecipeIngredient,
   type RecipeShoppingLine,
   dialog,
+  readableRows,
   pageReady,
 } from '@homeup/core';
+import {
+  groceryMatchIndex,
+  matchFromIndex,
+  recipeHaveStatus,
+  sameMembers,
+} from '@homeup/core/src/modules/recipes/have-status';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { RecipeFormSheet } from '@/features/recipes/recipe-form-sheet';
 import { IngredientQuickEditorSheet } from '@/features/recipes/ingredient-quick-editor-sheet';
 import { RecipeSteps } from '@/features/recipes/recipe-steps';
 import { AddMissingSheet } from '@/features/recipes/add-missing-sheet';
-import { CookCard } from '@/features/cook/cook-card';
-import { StepTimerChip } from '@/features/cook/step-timer-chip';
+import { LiveCookCard } from '@/features/cook/cook-card';
+import { LiveStepTimerChip } from '@/features/cook/step-timer-chip';
 import { askTimerNotificationPermission } from '@/features/cook/cook-alarms';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { useRows } from '@homeup/core';
@@ -122,7 +124,11 @@ export default function RecipeDetailScreen() {
     useStoreHelpers(ings$, currentUserId);
   const { writeRow: writeGrocery, patchRow: patchGrocery } = useStoreHelpers(items$, currentUserId);
   // Recipes v2 R5: staples are always in stock and never go on the list.
-  const { staples, canRemember, setStaple } = useRecipeMatch(group?.id, currentUserId);
+  const { staples: stapleSet, canRemember, setStaple } = useRecipeMatch(group?.id, currentUserId);
+  // useRecipeMatch hands a new set on each render; keep one while its members stay
+  // the same, so the have/need numbers below are worked out only when they change.
+  const [staples, setStaples] = React.useState(stapleSet);
+  if (!sameMembers(staples, stapleSet)) setStaples(stapleSet);
   const storeLoaded = useStoreLoaded(...(groceriesLinked ? [recs$, ings$, items$] : [recs$, ings$]));
 
   const recipe = use$(() => {
@@ -130,7 +136,6 @@ export default function RecipeDetailScreen() {
     const r = rec[recipeId];
     return r && !r.deleted ? r : null;
   });
-  const allRecipes = useRows(recs$);
   const allIngredients = useRows(ings$);
   const groceryItems = useRows(items$);
 
@@ -139,13 +144,18 @@ export default function RecipeDetailScreen() {
     [allIngredients, recipeId]
   );
 
-  const cuisineSuggestions = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const r of allRecipes) for (const c of recipeCuisines(r)) set.add(c);
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [allRecipes]);
-
   const [isEditOpen, setIsEditOpen] = React.useState(false);
+  // Only the edit form shows these, so they are read from the book when it opens,
+  // not on every change to any recipe. (The `recipe` selector above keeps the
+  // recipes store observed, so it keeps syncing.)
+  const cuisineSuggestions = React.useMemo(() => {
+    if (!isEditOpen) return [];
+    const set = new Set<string>();
+    for (const r of readableRows(recs$.peek() as Record<string, Recipe> | undefined)) {
+      for (const c of recipeCuisines(r)) set.add(c);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [isEditOpen, recs$]);
   // Recipes v2: ingredients and steps are two tabs.
   const [pane, setPane] = React.useState<'ingredients' | 'steps'>('ingredients');
   // Keyed on the method fields: a saved edit changes the row in place, so the
@@ -157,11 +167,12 @@ export default function RecipeDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [!!recipe, methodText, methodSteps],
   );
-  // Recipes v2 R2: this recipe's running cook, if any, and a clock that ticks
-  // while it has timers.
+  // Recipes v2 R2: this recipe's running cook, if any. The clock that ticks
+  // while it has timers lives in the cook card and the step chips (LiveCookCard,
+  // LiveStepTimerChip), so only they redraw each second, not the whole screen.
   const cooks = useCooks(group?.id, currentUserId);
   const cook = cooks.cookForRecipe(recipeId);
-  const now = useCookClock((at) => cookHasRunningTimer(cook?.session, at));
+  const clockOn = !!cook && cook.session.timers.length > 0;
   // Steps are edited right on the Steps tab; each change saves at once.
   const withStepsColumn = modules.server('recipes.steps');
   const stepEditor = useStepEditor(
@@ -255,6 +266,21 @@ export default function RecipeDetailScreen() {
     ]);
   };
 
+  // Have/need numbers, the shopping lines and each row's grocery match: worked
+  // out once per change to the ingredients, the list or the staples, from one
+  // index of the list (the same answers as recipeHaveCount, canBeMade and
+  // matchIngredientToGrocery).
+  const recipeTitle = recipe?.title;
+  const haveView = React.useMemo(() => {
+    const index = groceryMatchIndex(groceryItems);
+    const matches = new Map<string, GroceryItem | null>();
+    for (const ing of ingredients) matches.set(ing.id, matchFromIndex(ingredientMatchKey(ing), index));
+    const status = recipeHaveStatus(ingredients, index, staples);
+    const lines =
+      groceriesLinked && recipeTitle != null ? recipeShoppingLines(ingredients, groceryItems, recipeTitle, staples) : [];
+    return { matches, status, lines };
+  }, [ingredients, groceryItems, staples, groceriesLinked, recipeTitle]);
+
   if (cacheLoading || !pageReady(storeLoaded, recipe)) {
     return (
       <ScreenBackground className="items-center justify-center">
@@ -279,9 +305,9 @@ export default function RecipeDetailScreen() {
   }
 
   const meta = methodMeta(recipe.method);
-  const { have, total } = recipeHaveCount(ingredients, groceryItems, staples);
-  const ready = groceriesLinked && canBeMade(ingredients, groceryItems, staples);
-  const shoppingLines = groceriesLinked ? recipeShoppingLines(ingredients, groceryItems, recipe.title, staples) : [];
+  const { have, total } = haveView.status;
+  const ready = groceriesLinked && haveView.status.canMake;
+  const shoppingLines = haveView.lines;
   const missingCount = shoppingLines.filter((l) => !l.onList).length;
   const openMissing = () => {
     haptics.select();
@@ -434,7 +460,7 @@ export default function RecipeDetailScreen() {
             <Text className="text-sm font-medium text-primary-foreground">Start cooking</Text>
           </Button>
         )}
-        {cook && <CookCard cook={cook} cooks={cooks} now={now} />}
+        {cook && <LiveCookCard cook={cook} cooks={cooks} clockOn={clockOn} />}
 
         {steps.length > 0 && (
           <SegmentedControl
@@ -461,7 +487,7 @@ export default function RecipeDetailScreen() {
                   key={ing.id}
                   ingredient={ing}
                   groceriesLinked={groceriesLinked}
-                  match={matchIngredientToGrocery(ingredientMatchKey(ing), groceryItems)}
+                  match={haveView.matches.get(ing.id) ?? null}
                   onAdd={() => addIngredientToList(ing)}
                   onToggle={toggleIngredientStatus}
                   onEdit={() => openQuickEditor(ing)}
@@ -483,24 +509,24 @@ export default function RecipeDetailScreen() {
             currentStep={cook?.step ?? null}
             renderTimer={
               cooks.enabled
-                ? (t, stepIndex, timerIndex) => {
-                    const state = stepTimerStates(cook?.session ?? null, steps[stepIndex], stepIndex, now)[timerIndex];
-                    const timerId = state?.running?.timer.id;
-                    return (
-                      <StepTimerChip
-                        label={t.label}
-                        seconds={t.seconds}
-                        running={state?.running ?? null}
-                        onStart={() => {
-                          askTimerNotificationPermission();
-                          cooks.start(recipeId, { step: stepIndex, index: timerIndex });
-                        }}
-                        onPause={() => cook && timerId && cooks.pause(cook.session.id, timerId)}
-                        onResume={() => cook && timerId && cooks.resume(cook.session.id, timerId)}
-                        onDismiss={() => cook && timerId && cooks.stopTimer(cook.session.id, timerId)}
-                      />
-                    );
-                  }
+                ? (t, stepIndex, timerIndex) => (
+                    <LiveStepTimerChip
+                      label={t.label}
+                      seconds={t.seconds}
+                      session={cook?.session ?? null}
+                      step={steps[stepIndex]}
+                      stepIndex={stepIndex}
+                      timerIndex={timerIndex}
+                      clockOn={clockOn}
+                      onStart={() => {
+                        askTimerNotificationPermission();
+                        cooks.start(recipeId, { step: stepIndex, index: timerIndex });
+                      }}
+                      onPause={(timerId) => cook && timerId && cooks.pause(cook.session.id, timerId)}
+                      onResume={(timerId) => cook && timerId && cooks.resume(cook.session.id, timerId)}
+                      onDismiss={(timerId) => cook && timerId && cooks.stopTimer(cook.session.id, timerId)}
+                    />
+                  )
                 : undefined
             }
           />
@@ -605,7 +631,11 @@ const STATUS_LABEL: Record<GroceryItem['status'], { label: string; className: st
 
 const LONG_PRESS_MS = 500;
 
-function IngredientRow({
+// Redraws only when its own ingredient, match or toggle state changes (memoRow
+// hands it stable stand-ins for the per-row callbacks).
+const IngredientRow = memoRow(IngredientRowView);
+
+function IngredientRowView({
   ingredient,
   groceriesLinked,
   match,
