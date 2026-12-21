@@ -53,7 +53,16 @@ function addContentCaptureOff(source) {
   return withCall.slice(0, close) + METHODS + withCall.slice(close);
 }
 
+/**
+ * Test only: a perf build (APP_VARIANT=perf) made with PERF_CONTENT_CAPTURE=on keeps content capture on, so a
+ * phone run can measure how much the app's own views cost with it, apart from this switch. Any other build ignores it.
+ */
+function keepContentCapture(env) {
+  return env.APP_VARIANT === 'perf' && env.PERF_CONTENT_CAPTURE === 'on';
+}
+
 module.exports = function withContentCaptureOff(config) {
+  if (keepContentCapture(process.env)) return config;
   return withMainActivity(config, (cfg) => {
     if (cfg.modResults.language !== 'kt') throw new Error('content-capture-off: MainActivity is not Kotlin');
     cfg.modResults.contents = addContentCaptureOff(cfg.modResults.contents);
@@ -61,3 +70,4 @@ module.exports = function withContentCaptureOff(config) {
   });
 };
 module.exports.addContentCaptureOff = addContentCaptureOff;
+module.exports.keepContentCapture = keepContentCapture;

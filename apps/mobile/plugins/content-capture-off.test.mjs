@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { addContentCaptureOff } = require('./content-capture-off.js');
+const { addContentCaptureOff, keepContentCapture } = require('./content-capture-off.js');
 
 // The SDK 57 template's MainActivity.onCreate (expo-template-bare-minimum 57.0.36).
 const ACTIVITY = `class MainActivity : ReactActivity() {
@@ -28,5 +28,12 @@ describe('content capture off', () => {
 
   it('fails the build when MainActivity has no super.onCreate', () => {
     expect(() => addContentCaptureOff('class MainActivity')).toThrow('no super.onCreate');
+  });
+
+  it('stays on only for a perf build that asks for it', () => {
+    expect(keepContentCapture({ APP_VARIANT: 'perf', PERF_CONTENT_CAPTURE: 'on' })).toBe(true);
+    expect(keepContentCapture({ PERF_CONTENT_CAPTURE: 'on' })).toBe(false);
+    expect(keepContentCapture({ APP_VARIANT: 'dev', PERF_CONTENT_CAPTURE: 'on' })).toBe(false);
+    expect(keepContentCapture({ APP_VARIANT: 'perf' })).toBe(false);
   });
 });
