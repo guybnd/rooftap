@@ -109,6 +109,9 @@ const config: ExpoConfig = {
     './plugins/large-screens',
     // Profileable by adb (HOUP-960), so simpleperf can sample the release app on a phone. Native: next APK.
     './plugins/profileable',
+    // Content capture off for the app's window (HOUP-981): Android searched the whole view tree per changed view
+    // after every frame, 21% of the main thread on switches to Home. Native: next APK.
+    './plugins/content-capture-off',
     [
       'expo-splash-screen',
       {

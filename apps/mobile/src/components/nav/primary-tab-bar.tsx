@@ -34,7 +34,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MoreHorizontal } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { HoldGesture, PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import { PopTabSweep, type SweepBox } from './pop-tab-sweep';
 import { setSweepDirection } from './pop-page-sweep';
 import { switchTapped } from '@/lib/switch-times';
@@ -407,8 +407,18 @@ export function PrimaryTabBar() {
     const Icon = sectionIcons[section.iconId];
     const showBadge = overdueCount > 0 && section.navItems.some((item) => item.badge === 'overdueTasks');
     return (
-      <Pressable
+      // Hold to choose what sits in this slot. The hold is timed on the UI thread
+      // (HoldGesture): a JS timer counted a quick tap as a hold whenever the switch
+      // this press-in starts kept the JS thread busy past the finger's lift.
+      <HoldGesture
         key={section.id}
+        minDuration={SLOT_PICK_HOLD_MS}
+        onHold={() => {
+          haptics.commit();
+          setSlotPick(section);
+        }}
+      >
+      <Pressable
         // Switch on finger-down, like iOS's native tab bar: the bar isn't
         // inside a scroller, so there's no drag a press-in could misread.
         // onPress stays for screen readers, whose activation fires onPress
@@ -422,13 +432,6 @@ export function PrimaryTabBar() {
           if (Date.now() - pressedInAt.current < PRESS_IN_HANDLED_MS) return;
           goTo(section);
         }}
-        // Hold to choose what sits in this slot (the press-in above has
-        // already switched to the tab, so the sheet opens over it).
-        onLongPress={() => {
-          haptics.commit();
-          setSlotPick(section);
-        }}
-        delayLongPress={SLOT_PICK_HOLD_MS}
         accessibilityActions={[{ name: 'longpress', label: 'Choose tab' }]}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'longpress') setSlotPick(section);
@@ -448,6 +451,7 @@ export function PrimaryTabBar() {
           popMark={popTints?.markTab}
         />
       </Pressable>
+      </HoldGesture>
     );
   };
 

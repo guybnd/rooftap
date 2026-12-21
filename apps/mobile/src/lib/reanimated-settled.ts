@@ -15,9 +15,9 @@
  * Tegan's phones, Dec 2026). The emulator is too fast to show it.
  *
  * With the hand-back off, Reanimated keeps each view's latest animated props until the view unmounts
- * and applies them on every React commit, as Reanimated 3 did. The flag itself is native (it needs a
- * new APK; package.json now sets it false in the app's Reanimated static flags), so this OTA-safe patch
- * switches off the JS side for phones still on an older APK. The app's layout imports it after its screens (which load Reanimated) and before anything mounts.
+ * and applies them on every React commit, as Reanimated 3 did. The native flag stays on (its default):
+ * a Pixel 8 A/B on Dec 20 put the return to Home about 60 ms faster with it on and this patch in place,
+ * so this patch is what keeps Home safe on every APK. Keep it while the flag is on. The app's layout imports it after its screens (which load Reanimated) and before anything mounts.
  */
 type Collector = { syncPropsBackToReact: () => void; registerInterval: () => void; unregisterInterval: () => void; intervalId: unknown };
 
