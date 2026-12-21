@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('expo-router', () => ({ useNavigationContainerRef: vi.fn(), useRouter: vi.fn() }));
 
 import { getEnabledSections, orderSections } from '@homeup/core';
-import { TAB_ROUTES, isTabRoute, routeMethod, routeNamePath, tabScreenOrder } from './tab-routes';
+import { TABS_ROUTE, TAB_ROUTES, isTabRoute, routeMethod, routeNamePath, tabScreenOrder, tabSwitchActions } from './tab-routes';
 
 const tabsDir = fileURLToPath(new URL('../app/(tabs)', import.meta.url));
 
@@ -76,5 +76,38 @@ describe('tabScreenOrder', () => {
     const order = tabScreenOrder(getEnabledSections());
     expect(new Set(order).size).toBe(order.length);
     for (const name of order) expect(isTabRoute(`/${name}`)).toBe(true);
+  });
+});
+
+// HOUP-1024: a path costs Expo Router a rebuild of its whole route table (up to ~570 ms on the Pixel), so a
+// tab page opens by its route name whenever the tabs are up. Every caller of useOpenRoute (the bar, search,
+// Home tiles, links) goes through tabSwitchActions.
+describe('tabSwitchActions', () => {
+  const root = {
+    key: 'root-1',
+    index: 0,
+    routes: [
+      { name: TABS_ROUTE, state: { key: 'tabs-1', routeNames: ['home/index', 'groceries/index', 'checklist'], routes: [] } },
+      { name: 'settings/index' },
+    ],
+  };
+
+  it('switches tabs by name, with no path to read', () => {
+    expect(tabSwitchActions(root, '/groceries')).toEqual([{ type: 'NAVIGATE', payload: { name: 'groceries/index' }, target: 'tabs-1' }]);
+    expect(tabSwitchActions(root, '/checklist')).toEqual([{ type: 'NAVIGATE', payload: { name: 'checklist' }, target: 'tabs-1' }]);
+  });
+
+  it('switches only the tabs group on screen', () => {
+    const lower = { name: TABS_ROUTE, state: { key: 'tabs-old', routeNames: ['groceries/index'], routes: [] } };
+    const upper = { name: TABS_ROUTE, state: { key: 'tabs-top', routeNames: ['groceries/index'], routes: [] } };
+    expect(tabSwitchActions({ key: 'r', index: 1, routes: [lower, upper] }, '/groceries')?.[0].target).toBe('tabs-top');
+    expect(tabSwitchActions({ key: 'r', index: 1, routes: [lower, { name: 'settings/index' }] }, '/groceries')).toBeNull();
+  });
+
+  it('leaves the path to the router when it carries a query, or the tabs are not up', () => {
+    expect(tabSwitchActions(root, '/groceries?add=1')).toBeNull();
+    expect(tabSwitchActions(root, '/checklists/abc')).toBeNull();
+    expect(tabSwitchActions({ key: 'root-1', routes: [{ name: TABS_ROUTE }] }, '/groceries')).toBeNull();
+    expect(tabSwitchActions(undefined, '/groceries')).toBeNull();
   });
 });

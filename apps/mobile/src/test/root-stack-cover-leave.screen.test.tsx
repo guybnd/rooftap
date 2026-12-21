@@ -38,8 +38,8 @@ vi.mock('expo-router', () => ({
 afterEach(cleanup);
 
 async function setup() {
-  const { RootStack, TABS_ROUTE } = await import('@/components/nav/root-stack');
-  const { useOpenRoute } = await import('@/lib/tab-routes');
+  const { RootStack } = await import('@/components/nav/root-stack');
+  const { useOpenRoute, TABS_ROUTE } = await import('@/lib/tab-routes');
   let open: (href: string) => void = () => {};
   function Opener() {
     open = useOpenRoute();

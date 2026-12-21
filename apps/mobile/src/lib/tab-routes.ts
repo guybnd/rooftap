@@ -81,15 +81,52 @@ export function useOpenRoute(): (href: string) => void {
       const focused = navigation.isReady() ? (navigation.getCurrentRoute() as { name: string } | undefined) : undefined;
       const here = routeNamePath(focused?.name);
       const method = routeMethod(here, href);
+      // A tab page by its name when the tabs are already up: no path to read (see tabSwitchActions).
+      // This switch is dispatched at once; Expo Router queues its own calls to an effect, so a caller that mixes
+      // router calls with openRoute on a tab page should not rely on their order.
+      // From a screen over the tabs the router's dismissTo stays: on the Pixel the named pop measured no faster and had two slow runs.
+      const actions = method !== 'navigate' || !navigation.isReady() ? null : tabSwitchActions(navigation.getRootState?.() as NavState | undefined, href);
+      const go = actions ? () => actions.forEach((action) => navigation.dispatch(action as never)) : () => router[method](href as Href);
       if (method === 'dismissTo') {
-        const path = href.split(/[?#]/)[0];
-        leaveCoverAtOnce(path, () => router.dismissTo(href as Href));
+        leaveCoverAtOnce(href.split(/[?#]/)[0], go);
         return;
       }
-      router[method](href as Href);
+      go();
     },
     [router, navigation]
   );
+}
+
+/** The root route that holds the tab pages (src/app/(tabs)). */
+export const TABS_ROUTE = '(tabs)';
+
+/** What the navigation container holds, as far as a tab switch reads it. */
+export type NavState = {
+  key?: string;
+  index?: number;
+  routeNames?: readonly string[];
+  routes: readonly { name: string; state?: NavState }[];
+};
+type NavAction = { type: string; payload: Record<string, unknown>; target: string };
+
+/**
+ * HOUP-1024: the actions that open the tab page at `href` by its route name, or null when that can't be
+ * done (no tabs up yet, a query or hash, an unknown page); then the router reads the path.
+ *
+ * Expo Router reads a path by rebuilding its whole route table each time (its config cache is switched off
+ * in getStateFromPath), up to ~570 ms on the Pixel for every page change from the bar, search or a link.
+ * A tab page is already a named route in the tabs navigator, so a switch between tab pages goes there
+ * directly (Pixel, a tap in the More sheet: the slide starts ~100 ms sooner).
+ */
+export function tabSwitchActions(root: NavState | undefined, href: string): NavAction[] | null {
+  if (!root?.key || /[?#]/.test(href) || !isTabRoute(href)) return null;
+  // The tabs group on screen (the top of the root stack), as the router would pick it.
+  const top = root.routes[root.index ?? root.routes.length - 1];
+  const tabs = top?.name === TABS_ROUTE ? top.state : undefined;
+  if (!tabs?.key || !tabs.routeNames) return null;
+  const name = tabs.routeNames.find((n) => routeNamePath(n) === href);
+  if (!name) return null;
+  return [{ type: 'NAVIGATE', payload: { name }, target: tabs.key }];
 }
 
 // HOUP-1011: from a screen over the tabs (Settings, a detail page), a route to a tab page took the screen
