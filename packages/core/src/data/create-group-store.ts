@@ -682,15 +682,25 @@ function acquireSyncCoordinator(
     // A delete this device missed would otherwise stay on screen until the
     // first fallback tick (5 minutes while realtime is healthy), so check for
     // one as soon as the store is first used in this app session.
+    //
+    // These start-up checks (and the daily full re-pull) go through the app's
+    // one catch-up queue, not straight out: on a cold start every store Home
+    // reads starts in the same frame, and their checks all at once queued the
+    // first pulls behind them (Android sends 5 requests per host at a time) and
+    // landed their replies on the JS thread right as the first page drew. The
+    // queue runs them one store at a time, the page on screen first.
     let reconciledOnStart = false;
+    const startChecks = () => {
+      runResetIfDue();
+      if (reconciledOnStart) return;
+      reconciledOnStart = true;
+      void reconcileDeletedRows(env, collection, groupId, store$);
+      if (privateRows) void reconcileHiddenRows(env, collection, groupId, store$);
+    };
     const startTimer = () => {
       scheduler.start();
-      runResetIfDue();
-      if (!reconciledOnStart) {
-        reconciledOnStart = true;
-        void reconcileDeletedRows(env, collection, groupId, store$);
-        if (privateRows) void reconcileHiddenRows(env, collection, groupId, store$);
-      }
+      if (env.staggerCatchUp) env.staggerCatchUp(startChecks, collection);
+      else startChecks();
     };
     const stopTimer = () => scheduler.stop();
 
@@ -712,6 +722,7 @@ function acquireSyncCoordinator(
       refCount: 0,
       stop: () => {
         stopTimer();
+        env.cancelCatchUp?.(startChecks);
         unsubscribeForeground();
         unsubscribeReconnect();
         void env.supabase.removeChannel(channel);

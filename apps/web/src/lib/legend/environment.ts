@@ -115,6 +115,13 @@ const browserStoreEnvironment: StoreEnvironment = {
       resumeStagger.remove(sync);
     };
   },
+  // A store's first use queues its start-up checks on the same queue, so a cold start spaces them out too.
+  staggerCatchUp(run, collection) {
+    resumeStagger.add(run, resumeRank(collection));
+  },
+  cancelCatchUp(run) {
+    resumeStagger.remove(run);
+  },
   subscribeForeground(onForeground, onBackground) {
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') onForeground();

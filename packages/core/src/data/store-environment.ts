@@ -33,6 +33,16 @@ export interface StoreEnvironment {
   /** `collection` names the store's table, so a return to the app can catch up the page on screen first. */
   subscribeReconnect(sync: () => void, collection?: string): () => void;
   /**
+   * Queues a store's catch-up work (core resume-stagger.ts): one store at a
+   * time, the page on screen first, after the page has drawn. Each app keeps
+   * one queue for returns to the app and for a store's first use, so a cold
+   * start never fires every store's extra checks at once. Without it the work
+   * runs at once.
+   */
+  staggerCatchUp?(run: () => void, collection: string): void;
+  /** Drops a queued run that has not started (its store stopped). */
+  cancelCatchUp?(run: () => void): void;
+  /**
    * Subscribes to foreground/background transitions for the fallback-sync
    * timer's start/stop. Replaces `acquireSyncCoordinator`'s visibilitychange
    * start/stop wiring.
