@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronRight, Sparkles } from '@homeup/ui/src/icons';
-import { LeadingTile, ListGroup, useDrawInSteps, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
+import { LeadingTile, ListGroup, ShowMoreRow, useDrawInSteps, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
 import { VAPOR } from '@homeup/core';
 
 /**
@@ -126,16 +126,7 @@ function OpenGroup({
       {rows.slice(0, drawn).map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}
-      {hidden > 0 ? (
-        <ListItem onPress={() => setShowAll(true)} accessibilityRole="button">
-          <ListItemContent>
-            <Text className="text-caption text-muted-foreground">{showMoreChangesLabel(hidden)}</Text>
-          </ListItemContent>
-          <ListItemTrailing>
-            <ChevronDown size={16} className="text-muted-foreground" />
-          </ListItemTrailing>
-        </ListItem>
-      ) : null}
+      {hidden > 0 ? <ShowMoreRow label={showMoreChangesLabel(hidden)} onPress={() => setShowAll(true)} /> : null}
     </ListGroup>
   );
 }

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { View } from 'react-native';
-import { takeRows } from '@homeup/core';
+import { rowsThrough, takeRows } from '@homeup/core';
 import { useDrawNearScreen } from '../hooks/use-draw-in-steps';
 
 /**
@@ -24,14 +24,7 @@ export function DrawInSteps<G, T>({
   gap?: number;
 }) {
   const total = groups.reduce((n, g) => n + Math.max(1, items(g).length), 0);
-  let atLeast = 0;
-  if (drawThrough) {
-    let n = 0;
-    for (const g of groups) {
-      n += Math.max(1, items(g).length);
-      if (drawThrough(g)) atLeast = n;
-    }
-  }
+  const atLeast = drawThrough ? rowsThrough(groups, items, drawThrough) : 0;
   // Right after the drawn rows: inside a page that gives its scroll, the steps wait while it is far below the screen (HOUP-1023).
   const end = React.useRef<View>(null);
   const { show: limit, recheck } = useDrawNearScreen(total, end, atLeast);

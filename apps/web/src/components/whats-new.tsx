@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
+import { ShowMoreRow } from "@/components/ui/show-more-row";
 import { SectionGlow } from "@/components/ui/section-glow";
 import { SettingsPanel } from "@/components/settings-panel";
 import { useDataCache } from "@/lib/data-cache";
@@ -114,18 +115,7 @@ function OpenGroup({ entries, onOpen, cut }: { entries: readonly WhatsNewEntry[]
       {shown.map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}
-      {hidden > 0 && (
-        <ListItem asChild>
-          <button type="button" onClick={() => setShowAll(true)} className="w-full cursor-pointer text-left">
-            <ListItemContent>
-              <span className="text-xs text-muted-foreground">{showMoreChangesLabel(hidden)}</span>
-            </ListItemContent>
-            <ListItemTrailing>
-              <ChevronDown className="size-4 text-muted-foreground" />
-            </ListItemTrailing>
-          </button>
-        </ListItem>
-      )}
+      {hidden > 0 && <ShowMoreRow label={showMoreChangesLabel(hidden)} onPress={() => setShowAll(true)} />}
     </ListGroup>
   );
 }

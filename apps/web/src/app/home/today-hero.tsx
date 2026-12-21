@@ -77,6 +77,7 @@ import { TaskQuickAdd } from '../tasks/task-quick-add';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import type { Checklist, ChecklistTaskItem, GroupEvent, GroupMember, HouseholdTask } from '@homeup/core';
 import { slapIn } from '@/components/ui/drop-in';
+import { ShowMoreRow } from '@/components/ui/show-more-row';
 import {
   HERO_RANGES,
   HERO_RANGE_LABEL,
@@ -95,6 +96,10 @@ import {
   isHeroFeedFiltered,
   openCount,
   todayISO,
+  addDaysISO,
+  capHomeFeed,
+  showMoreLabel,
+  wasJustAdded,
   type HeroTypeFilter,
   POP_DUE_FILL,
   feedRowTone,
@@ -301,7 +306,27 @@ export function TodayHero({
 
   // Hearth v2 (Feed): bucket into feed groups for every range — Earlier
   // (overdue), each day, then undated. Item order inside a group is `visible`'s.
-  const feedGroups = useMemo(() => groupFeedItems(visible, today), [visible, today]);
+  // HOUP-1025 (Guy, Dec 21): Upcoming shows its first rows, then "Show N more" (core capHomeFeed, the same
+  // rule as the phone). Overdue and today always show, Tomorrow is never cut through, and a row just added
+  // keeps its day on screen.
+  const [feedOpen, setFeedOpen] = useState(false);
+  // Another range starts cut again (state reset during render, as React suggests over an effect).
+  const [feedRange, setFeedRange] = useState(range);
+  if (feedRange !== range) {
+    setFeedRange(range);
+    setFeedOpen(false);
+  }
+  const cappedFeed = useMemo(
+    () =>
+      capHomeFeed(groupFeedItems(visible, today), {
+        today,
+        tomorrow: addDaysISO(today, 1),
+        open: feedOpen,
+        keepThrough: (g) => g.key === quickDay || g.items.some((i) => i.task != null && wasJustAdded(i.task.id)),
+      }),
+    [visible, today, feedOpen, quickDay]
+  );
+  const feedGroups = cappedFeed.groups;
   const memberIds = useMemo(() => groupMembers.map((m) => m.user_id), [groupMembers]);
   const boardColumns = useMemo(
     () => (board ? weekBoardColumns(visible, today, windowEnd ?? today, 7, { collapseQuiet: true }) : []),
@@ -587,6 +612,9 @@ export function TodayHero({
               </ListGroup>
             </div>
           ))
+        )}
+        {!board && visible.length > 0 && cappedFeed.hidden > 0 && (
+          <ShowMoreRow card className="mt-3" label={showMoreLabel(cappedFeed.hidden, 'item', 'items')} onPress={() => setFeedOpen(true)} />
         )}
       </div>
 

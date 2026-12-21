@@ -10,6 +10,7 @@
 // - A first launch shows only the last week, never the whole history.
 import { daysBetweenISO } from './date-utils';
 import { isSectionEnabled } from './modules';
+import { capRows, showMoreLabel } from './capped-list';
 
 export type WhatsNewKind = 'feature' | 'improvement' | 'fix';
 export type WhatsNewPlatform = 'web' | 'mobile';
@@ -231,13 +232,12 @@ export const WHATS_NEW_HISTORY_ROWS = 5;
 
 /** An open release's rows in the history: the newest few, or all once "Show more" is pressed; and how many wait behind it. */
 export function historyRows<T>(entries: readonly T[], showAll: boolean): { shown: readonly T[]; hidden: number } {
-  if (showAll || entries.length <= WHATS_NEW_HISTORY_ROWS) return { shown: entries, hidden: 0 };
-  return { shown: entries.slice(0, WHATS_NEW_HISTORY_ROWS), hidden: entries.length - WHATS_NEW_HISTORY_ROWS };
+  return capRows(entries, WHATS_NEW_HISTORY_ROWS, showAll);
 }
 
 /** The row under a cut release: "Show 1 more change", "Show 113 more changes". */
 export function showMoreChangesLabel(hidden: number): string {
-  return hidden === 1 ? 'Show 1 more change' : `Show ${hidden} more changes`;
+  return showMoreLabel(hidden, 'change', 'changes');
 }
 
 /** A group's stable key: its version, or "latest" for changes since the last release. */

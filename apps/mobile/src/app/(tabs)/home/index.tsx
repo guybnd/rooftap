@@ -153,6 +153,8 @@ import {
   feedRowWhen,
   rowSourceLabel,
   groupFeedItems,
+  capHomeFeed,
+  showMoreLabel,
   heroItemOpenTarget,
   heroItemSectionId,
   pickNowQueue,
@@ -197,7 +199,7 @@ import { moduleRowTrailing } from '@/components/module-row-parts';
 import { useHeroModuleConfig } from '@/features/home/use-hero-module-config';
 import { HeroCustomizeSheet } from '@/features/home/hero-customize-sheet';
 import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading';
-import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowContext } from '@homeup/ui';
+import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowContext, ShowMoreRow } from '@homeup/ui';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
@@ -862,6 +864,37 @@ function HomeSectionBody() {
   }, []);
   const tomorrowTakes = React.useCallback((id: string) => tomorrowTakesRef.current(id), []);
 
+  const allFeedGroups = React.useMemo(
+    () => withCalledDay(groupFeedItems(visibleHeroItems, todayISOStr), tomorrowCalled ? tomorrowISO : null, feedDayLabel(tomorrowISO, todayISOStr)),
+    [visibleHeroItems, todayISOStr, tomorrowCalled, tomorrowISO]
+  );
+  // HOUP-1025 (Guy, Dec 21): Upcoming shows its first rows, then "Show N more" (core capHomeFeed, the same rule
+  // on the web). Overdue and today always show, Tomorrow is never cut through, and a row carried to Tomorrow or
+  // just added keeps its day on screen, so it lands where you can see it.
+  const [feedOpen, setFeedOpen] = React.useState(false);
+  // A carry to Tomorrow pulls Tomorrow in for good (until another range), not only while its line is up.
+  const [keepTomorrow, setKeepTomorrow] = React.useState(false);
+  if (tomorrowCalled && !keepTomorrow) setKeepTomorrow(true);
+  // Another range starts cut again (state reset during render, as React suggests over an effect).
+  const [feedRange, setFeedRange] = React.useState(heroRange);
+  if (feedRange !== heroRange) {
+    setFeedRange(heroRange);
+    setFeedOpen(false);
+    setKeepTomorrow(false);
+  }
+  const cappedFeed = React.useMemo(
+    () =>
+      capHomeFeed(allFeedGroups, {
+        today: todayISOStr,
+        tomorrow: tomorrowISO,
+        open: feedOpen,
+        keepThrough: (g) =>
+          (keepTomorrow && g.key === tomorrowISO) || g.key === quickDay || g.items.some((i) => i.task != null && wasJustAdded(i.task.id)),
+      }),
+    [allFeedGroups, todayISOStr, tomorrowISO, feedOpen, keepTomorrow, quickDay]
+  );
+  const feedGroups = cappedFeed.groups;
+
   // HOUP-172: people line (item 3) — today-scoped (independent of the range
   // picker), mirrors web's peopleLine in summary-hero.tsx.
   const { assigneeIds, countFor } = React.useMemo(
@@ -1369,7 +1402,6 @@ function HomeSectionBody() {
   const popDark = material.scheme === 'dark';
   // At night the empty day's card keeps its own colour: a white card would be the brightest thing on a dark page.
   const cardFill = popSide ? (allClear ? (popDark ? undefined : POP_TODAY_BAR.emptyCard.day) : POP_TODAY_BAR.cardFill[popDark ? 'night' : 'day']) : undefined;
-  const feedGroups = withCalledDay(groupFeedItems(visibleHeroItems, todayISOStr), tomorrowCalled ? tomorrowISO : null, feedDayLabel(tomorrowISO, todayISOStr));
   const tomorrowIds = feedGroups.find((g) => g.key === tomorrowISO)?.items.map((i) => i.id);
   // Where a row carried to Tomorrow lands: its sorted place among tomorrow's rows.
   // Undefined: the row does not land under Tomorrow (not on this page, or it moves to a later day).
@@ -1871,6 +1903,7 @@ function HomeSectionBody() {
               )}
               </DrawInSteps>
             )}
+            {cappedFeed.hidden > 0 && <ShowMoreRow card label={showMoreLabel(cappedFeed.hidden, 'item', 'items')} onPress={() => setFeedOpen(true)} />}
             {/* The way into the full Tasks page, as a quiet link under the
                 feed (same as web's today-hero). */}
             {householdVisible && (
