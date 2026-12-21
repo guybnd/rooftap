@@ -23,8 +23,10 @@ export interface PopRowFaceProps {
 export function PopRowFace({ frame, press, children }: PopRowFaceProps) {
   const sinks = frame.flat ? null : press;
   const padding = React.useMemo(() => ({ paddingLeft: frame.left, paddingRight: frame.right }), [frame.left, frame.right]);
+  // One style array between draws, so the sticker splits its style only when it changes.
+  const style = React.useMemo(() => [frame.sticker, padding], [frame.sticker, padding]);
   return (
-    <PopSinkBox style={[frame.sticker, padding]} press={sinks} travel={ROW_TRAVEL}>
+    <PopSinkBox style={style} press={sinks} travel={ROW_TRAVEL}>
       {frame.band ? <PopRowBand band={frame.band} ink={frame.ink} /> : null}
       {/* Rows nested inside this one (checklist items) are plain again. */}
       <PopRowFrameContext.Provider value={null}>

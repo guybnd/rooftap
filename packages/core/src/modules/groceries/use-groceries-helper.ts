@@ -51,7 +51,11 @@ export function useGroceriesHelper(input: {
     if (!mealGroup) return null;
     const recipesById = new Map(recipeRows.map((r) => [r.id, r]));
     const ingredientsByRecipe = new Map<string, RecipeIngredient[]>();
-    for (const ing of ingredientRows) ingredientsByRecipe.set(ing.recipe_id, [...(ingredientsByRecipe.get(ing.recipe_id) ?? []), ing]);
+    for (const ing of ingredientRows) {
+      const list = ingredientsByRecipe.get(ing.recipe_id);
+      if (list) list.push(ing);
+      else ingredientsByRecipe.set(ing.recipe_id, [ing]);
+    }
     return briefMissing({ entries, today, recipesById, ingredientsByRecipe, groceryItems: items, staples });
   }, [mealGroup, entries, recipeRows, ingredientRows, items, staples, today]);
 

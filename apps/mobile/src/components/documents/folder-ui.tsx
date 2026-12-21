@@ -48,7 +48,7 @@ import {
   Switch,
   cn,
   haptics,
-  useHoldFill, GroupLabel, memoRow } from '@homeup/ui';
+  useHoldFill, GroupLabel, memoRow, withSheetPresence } from '@homeup/ui';
 import {
   documentCountLabel,
   folderBreadcrumb,
@@ -303,7 +303,7 @@ function FolderRowView({
 }
 
 /** Name prompt for creating and renaming. */
-export function FolderNameSheet({
+function FolderNameSheetView({
   open,
   onOpenChange,
   title,
@@ -361,7 +361,7 @@ const SEARCH_THRESHOLD = 8;
  * location carries a check, and "New folder" names one inline and files the
  * item straight into it, so filing never needs a second sheet (Hearth M4).
  */
-export function FolderMoveSheet({
+function FolderMoveSheetView({
   open,
   onOpenChange,
   folders,
@@ -623,7 +623,7 @@ export function MoveMotion({
  * choice. Left off, they go back to All documents; switched on, they are
  * deleted with the folder, and that path asks once more before anything goes.
  */
-export function FolderDeleteSheet({
+function FolderDeleteSheetView({
   open,
   onOpenChange,
   folderName,
@@ -710,3 +710,12 @@ export function FolderDeleteSheet({
 
 /** Draws again only when its own folder changes (ui memoRow), not on every render of the list around it. */
 export const FolderRow = memoRow(FolderRowView);
+
+/** Mounts only while open (ui withSheetPresence), so a closed sheet costs its screen nothing (HOUP-968). */
+export const FolderNameSheet = withSheetPresence(FolderNameSheetView);
+
+/** Mounts only while open (ui withSheetPresence), so a closed sheet costs its screen nothing (HOUP-968). */
+export const FolderMoveSheet = withSheetPresence(FolderMoveSheetView);
+
+/** Mounts only while open (ui withSheetPresence), so a closed sheet costs its screen nothing (HOUP-968). */
+export const FolderDeleteSheet = withSheetPresence(FolderDeleteSheetView);

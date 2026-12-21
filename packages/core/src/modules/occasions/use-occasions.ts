@@ -6,12 +6,12 @@
 // here too, so the two apps can't drift on what a surprise reveals.
 
 import { useCallback, useEffect, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import type { CostItem } from '../../types';
 import type { ShopperWant } from '../shopper/shopper';
 import { costItems$, giftIdeas$, occasions$, shopperWants$, wishlistItems$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
+import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import { todayISO } from '../../date-utils';
 import {
@@ -26,10 +26,6 @@ import {
   type Occasion,
   type WishlistItem,
 } from './occasions';
-
-function live<T extends { deleted: boolean }>(record: Record<string, T | undefined> | undefined): T[] {
-  return Object.values(record ?? {}).filter((r): r is T => !!r && !r.deleted);
-}
 
 export interface SaveIdeaOptions {
   /** Keep a Budget line for it (needs occasions.costs). */
@@ -58,11 +54,19 @@ export function useOccasions(
   const loaded = useStoreLoaded(o$, i$, w$);
 
   const today = todayISO();
-  const rawOccasions = use$(() => live(o$.get()));
-  const ideas = use$(() => live(i$.get()));
-  const wishlist = use$(() => live(w$.get()));
-  const costs = use$(() => costs$.get() ?? {});
-  const wants = use$(() => wants$.get() ?? {});
+  // useRows keeps each array's identity until a row changes, so the reveal effect below runs on a change,
+  // not on every render.
+  const rawOccasions = useRows(o$);
+  const ideas = useRows(i$);
+  const wishlist = useRows(w$);
+  // Only the Budget lines and Shopper watches an idea links to: a change to any other cost or want
+  // no longer redraws Occasions.
+  const linkedCostIds = useMemo(() => new Set(ideas.map((i) => i.cost_item_id).filter((id): id is string => !!id)), [ideas]);
+  const linkedWantIds = useMemo(() => new Set(ideas.map((i) => i.shopper_want_id).filter((id): id is string => !!id)), [ideas]);
+  const costRows = useRows(costs$, (c) => linkedCostIds.has(c.id));
+  const wantRows = useRows(wants$, (w) => linkedWantIds.has(w.id));
+  const costs = useMemo(() => new Map(costRows.map((c) => [c.id, c])), [costRows]);
+  const wants = useMemo(() => new Map(wantRows.map((w) => [w.id, w])), [wantRows]);
 
   const occasions = useMemo(() => sortOccasions(rawOccasions, today), [rawOccasions, today]);
   const occasionById = useMemo(() => new Map(rawOccasions.map((o) => [o.id, o])), [rawOccasions]);
@@ -76,7 +80,7 @@ export function useOccasions(
 
   const linkedCostOf = useCallback(
     (idea: Pick<GiftIdea, 'cost_item_id'> | null | undefined): CostItem | null => {
-      const cost = idea?.cost_item_id ? costs[idea.cost_item_id] : undefined;
+      const cost = idea?.cost_item_id ? costs.get(idea.cost_item_id) : undefined;
       return cost && !cost.deleted ? cost : null;
     },
     [costs],
@@ -84,7 +88,7 @@ export function useOccasions(
 
   const linkedWantOf = useCallback(
     (idea: Pick<GiftIdea, 'shopper_want_id'> | null | undefined): ShopperWant | null => {
-      const want = idea?.shopper_want_id ? wants[idea.shopper_want_id] : undefined;
+      const want = idea?.shopper_want_id ? wants.get(idea.shopper_want_id) : undefined;
       return want && !want.deleted ? want : null;
     },
     [wants],
@@ -95,8 +99,7 @@ export function useOccasions(
   // the person it was kept from.
   useEffect(() => {
     if (!features.costs) return;
-    const map = new Map(Object.entries(costs).filter((e): e is [string, CostItem] => !!e[1]));
-    for (const { id, name } of giftCostsToReveal(ideas, occasionById, map, today)) {
+    for (const { id, name } of giftCostsToReveal(ideas, occasionById, costs, today)) {
       patchCost(id, { name });
     }
   }, [features.costs, costs, ideas, occasionById, today, patchCost]);
@@ -227,5 +230,5 @@ export type OccasionsApi = ReturnType<typeof useOccasions>;
 export function useOccasionDays(groupId: string | undefined): Occasion[] {
   const o$ = occasions$(groupId);
   useReconnectSync(o$);
-  return use$(() => live(o$.get()));
+  return useRows(o$);
 }

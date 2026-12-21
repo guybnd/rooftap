@@ -27,6 +27,7 @@ import {
   recipeSteps,
   stepIngredients,
   stepTimerStates,
+  cookHasRunningTimer,
   useCookClock,
   useCooks,
   useReconnectSync,
@@ -71,7 +72,7 @@ export default function CookModeScreen() {
   const cook = cooks.cookForRecipe(recipeId);
   const [localStep, setLocalStep] = React.useState(0);
   const step = cook ? cook.step : Math.min(localStep, Math.max(0, steps.length - 1));
-  const now = useCookClock(!!cook && cook.session.timers.length > 0);
+  const now = useCookClock((at) => cookHasRunningTimer(cook?.session, at));
 
   const started = React.useRef(false);
   React.useEffect(() => {

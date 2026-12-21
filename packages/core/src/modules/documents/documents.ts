@@ -35,7 +35,7 @@ import { getDocumentStorage, requestDocumentStorage } from './document-storage';
 import { gateFileUrl, gateRemoveFile, gateUpload } from '../../data/file-gate-client';
 import { DOCUMENT_FILE_LIMITS } from '../../entitlements';
 import type { SectionHue } from '../../section-hues';
-import { displayLocale } from '../../locale';
+import { formatDate } from '../../locale';
 
 // Canonical label + chip colour for each document category. Single source of
 // truth for the capture flow (FLUX-114) and the documents explorer (FLUX-118);
@@ -76,7 +76,7 @@ export const EXPIRY_CATEGORIES = new Set<DocType>([
 
 /** Default name: "<Category> – <date>[ – <OCR title>]". */
 export function defaultDocName(docType: DocType, ocrTitle?: string | null): string {
-  const datePart = new Date().toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const datePart = formatDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric' });
   const base = `${docTypeLabel(docType)} – ${datePart}`;
   return ocrTitle ? `${base} – ${ocrTitle}` : base;
 }
@@ -530,12 +530,44 @@ export interface UnifiedLegacySources {
   groceries?: boolean;
 }
 
+// One shared empty value, so a row rebuilt from the same store row compares
+// equal one level down (ui memoRow) instead of drawing again for a fresh {}.
+const NO_TAGS: string[] = [];
+const NO_METADATA: Record<string, unknown> = {};
+
+function newestFirst(a: UnifiedDocument, b: UnifiedDocument): number {
+  return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
+}
+
+/** A store row as a unified document (the store's side of listUnifiedDocuments). */
+function unifiedStoreDocument(d: Document): UnifiedDocument {
+  return {
+    key: `store:${d.id}`, storeId: d.id, title: d.title, filename: d.filename,
+    docType: d.doc_type, source: d.source, createdAt: d.created_at,
+    storagePath: d.storage_path, bucket: documentBucket(d.source), legacy: false, groupId: d.group_id,
+    expiryDate: d.expiry_date, tags: d.tags ?? NO_TAGS, metadata: d.metadata ?? NO_METADATA, uploadedBy: d.uploaded_by,
+    folderId: d.folder_id ?? null, private: d.private === true,
+  };
+}
+
+/**
+ * The store's documents as unified documents, newest first, with no network
+ * read. A screen draws these the moment it opens, while listUnifiedDocuments
+ * fetches the legacy files to merge in (HOUP-968: Documents waited on six
+ * server reads before it drew a single file it already held).
+ */
+export function unifiedStoreDocuments(storeRows: Document[]): UnifiedDocument[] {
+  const out: UnifiedDocument[] = [];
+  for (const d of storeRows) if (!d.deleted) out.push(unifiedStoreDocument(d));
+  return out.sort(newestFirst);
+}
+
 /**
  * List a group's unified documents. `storeRows`, when provided, is used in
  * place of a fresh `documents`-table fetch for the native-row portion — FLUX-150
  * passes the `documents$` Legend store's current (offline-first) rows here so
- * the native portion no longer needs a network round-trip. The legacy
- * cost_documents/grocery-receipt merge below is untouched either way.
+ * the native portion no longer needs a network round-trip. The two legacy
+ * silos (cost_documents, grocery receipts) are read side by side.
  * `legacy` drops a legacy silo (and skips its query) when the module that owns
  * it is switched off.
  */
@@ -548,28 +580,34 @@ export async function listUnifiedDocuments(
   const out: UnifiedDocument[] = [];
   const seen = new Set<string>(); // storage paths already represented
 
+  // Legacy cost_documents (group via the parent cost_item).
+  // Modules: legacy bill files need documents and costs (module-features.ts).
+  // Legacy grocery receipts (grocery_sessions.receipt_path, cost-documents bucket).
+  // Modules: grocery receipts as documents need documents and groceries (module-features.ts).
+  const [store, { data: costDocs }, { data: sessions }] = await Promise.all([
+    storeRows ?? listDocuments(supabase, groupId),
+    legacy.costs === false
+      ? Promise.resolve({ data: [] })
+      : supabase
+          .from('cost_documents')
+          .select('id, storage_path, filename, doc_type, created_at, cost_item_id, cost_items!inner(group_id)')
+          .eq('cost_items.group_id', groupId),
+    legacy.groceries === false
+      ? Promise.resolve({ data: [] })
+      : supabase
+          .from('grocery_sessions')
+          .select('id, receipt_path, receipt_name, created_at')
+          .eq('group_id', groupId)
+          .not('receipt_path', 'is', null),
+  ]);
+
   // Store rows first — they win on dedup.
-  const store = storeRows ?? (await listDocuments(supabase, groupId));
   for (const d of store) {
     if (d.deleted) continue;
     seen.add(d.storage_path);
-    out.push({
-      key: `store:${d.id}`, storeId: d.id, title: d.title, filename: d.filename,
-      docType: d.doc_type, source: d.source, createdAt: d.created_at,
-      storagePath: d.storage_path, bucket: documentBucket(d.source), legacy: false, groupId: d.group_id,
-      expiryDate: d.expiry_date, tags: d.tags ?? [], metadata: d.metadata ?? {}, uploadedBy: d.uploaded_by,
-      folderId: d.folder_id ?? null, private: d.private === true,
-    });
+    out.push(unifiedStoreDocument(d));
   }
 
-  // Legacy cost_documents (group via the parent cost_item).
-  // Modules: legacy bill files need documents and costs (module-features.ts).
-  const { data: costDocs } = legacy.costs === false
-    ? { data: [] }
-    : await supabase
-        .from('cost_documents')
-        .select('id, storage_path, filename, doc_type, created_at, cost_item_id, cost_items!inner(group_id)')
-        .eq('cost_items.group_id', groupId);
   for (const r of (costDocs ?? []) as Array<{ id: string; storage_path: string; filename: string; doc_type: string; created_at: string; cost_item_id: string }>) {
     if (seen.has(r.storage_path)) continue;
     seen.add(r.storage_path);
@@ -582,15 +620,6 @@ export async function listUnifiedDocuments(
     });
   }
 
-  // Legacy grocery receipts (grocery_sessions.receipt_path, cost-documents bucket).
-  // Modules: grocery receipts as documents need documents and groceries (module-features.ts).
-  const { data: sessions } = legacy.groceries === false
-    ? { data: [] }
-    : await supabase
-        .from('grocery_sessions')
-        .select('id, receipt_path, receipt_name, created_at')
-        .eq('group_id', groupId)
-        .not('receipt_path', 'is', null);
   for (const r of (sessions ?? []) as Array<{ id: string; receipt_path: string; receipt_name: string | null; created_at: string }>) {
     if (seen.has(r.receipt_path)) continue;
     seen.add(r.receipt_path);
@@ -603,7 +632,7 @@ export async function listUnifiedDocuments(
     });
   }
 
-  out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  out.sort(newestFirst);
   return out;
 }
 

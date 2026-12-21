@@ -14,11 +14,13 @@ import {
   ListItemMeta,
   ListItemTrailing,
   cn,
+  memoRow,
 } from '@homeup/ui';
 import { completion, typeMeta, type Checklist, type ChecklistTaskItem } from '@homeup/core';
 import { checklistTypeIcon, scheduledDateMeta, SCHEDULED_TONE_CLASS, InlineMeter } from './checklist-ui';
 
-export function ChecklistRow({
+// memoRow: draws again only when its list or items change, not on each render of the screen.
+export const ChecklistRow = memoRow(function ChecklistRow({
   list,
   items,
   onPress,
@@ -89,4 +91,4 @@ export function ChecklistRow({
       )}
     </ListItem>
   );
-}
+});

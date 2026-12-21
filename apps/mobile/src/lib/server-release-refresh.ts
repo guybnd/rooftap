@@ -23,6 +23,20 @@ export async function refreshServerRelease(): Promise<boolean> {
   }
 }
 
+/**
+ * Notes a release read made elsewhere (the data cache's launch fetch of the
+ * public config), so the first foreground check after launch does not ask
+ * again within the half hour.
+ */
+export function markServerReleaseFresh(now = Date.now()): void {
+  lastAt = now;
+}
+
+/** Tests only: forget the last check. */
+export function resetServerReleaseRefresh(): void {
+  lastAt = 0;
+}
+
 /** The foreground check: skipped when the last one was recent. */
 export function refreshServerReleaseIfStale(now = Date.now()): void {
   if (now - lastAt < FOREGROUND_GAP_MS) return;

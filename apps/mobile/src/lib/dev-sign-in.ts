@@ -4,8 +4,8 @@
 // screen at src/app/dev-sign-in.tsx trades the token for a session, so nobody
 // types a password into the emulator.
 //
-// Only the dev variant (com.homeup.mobile.dev, APP_VARIANT=development)
-// accepts the link. The package name is baked into the installed APK, so an
+// Only the dev variant (com.homeup.mobile.dev, APP_VARIANT=development) and
+// the perf build (com.homeup.mobile.perf, APP_VARIANT=perf) accept the link. The package name is baked into the installed APK, so an
 // OTA bundle cannot turn this on in the store app. In the store app anyone
 // could send a link that signs the phone into their own account and catch
 // what the person adds next, so it must stay off there.
@@ -15,9 +15,10 @@
 import { authGateway, type AuthClient } from '@homeup/core';
 
 export const DEV_VARIANT_ID = 'com.homeup.mobile.dev';
+export const PERF_VARIANT_ID = 'com.homeup.mobile.perf';
 
 export function isDevVariant(applicationId: string | null | undefined): boolean {
-  return applicationId === DEV_VARIANT_ID;
+  return applicationId === DEV_VARIANT_ID || applicationId === PERF_VARIANT_ID;
 }
 
 export interface DevSignInLink {

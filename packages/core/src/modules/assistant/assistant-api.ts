@@ -29,7 +29,7 @@ import { SEND_FEEDBACK_TOOL } from './feedback';
 import type { WebHere } from './web-lookup';
 import { focusLink, itemLink, type FocusKind } from './assistant-links';
 import { FILE_PHOTO_TOOL, type AssistantPhoto, type AssistantPhotoSlot } from './assistant-photos';
-import { displayLocale } from '../../locale';
+import { formatDate } from '../../locale';
 
 export interface AssistantConversation {
   id: string;
@@ -555,7 +555,7 @@ function moduleProposal(tool: string, args: Record<string, unknown>): string | n
 function mealNightName(dateISO: string): string {
   const [y, m, d] = dateISO.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  return `${date.toLocaleDateString(displayLocale(), { weekday: 'long' })} ${d} ${date.toLocaleDateString(displayLocale(), { month: 'short' })}`;
+  return `${formatDate(date, { weekday: 'long' })} ${d} ${formatDate(date, { month: 'short' })}`;
 }
 
 function quoted(value: unknown): string {

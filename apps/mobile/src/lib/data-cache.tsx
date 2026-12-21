@@ -37,6 +37,7 @@ import {
 } from '@homeup/core';
 import { redirectToLogin } from './auth-redirect';
 import { fetchPublicConfig, getStoredServer } from './server-config';
+import { markServerReleaseFresh } from './server-release-refresh';
 import { getSupabaseClient, onSupabaseClientChange } from './supabase-client';
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from './legend/data-cache-snapshot';
 import { useGroupTableRealtime } from '@homeup/core';
@@ -179,6 +180,8 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
         setAvailableModules(config.modules ?? null);
         setServerSchema(config.schemaVersion ?? null);
         setServerRelease(serverReleaseFromConfig(config));
+        // The resume check (server-release-refresh.ts) need not ask again soon.
+        markServerReleaseFresh();
         const cached = readDataCacheSnapshot();
         if (cached) {
           writeDataCacheSnapshot({

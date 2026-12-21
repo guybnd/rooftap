@@ -4,8 +4,7 @@
 // (event-budget.ts). Shared by both calendars and both Homes, which edit an
 // event in place from its Upcoming row.
 
-import { useCallback } from 'react';
-import { use$ } from '@legendapp/state/react';
+import { useCallback, useEffect } from 'react';
 import type { CostItem, GroupEvent } from '../../types';
 import { costItems$, groupEvents$ } from '../../data/stores';
 import { useStoreHelpers } from '../../data/create-group-store';
@@ -22,14 +21,17 @@ export function useEventSave(groupId: string | undefined, currentUserId: string 
   const { writeRow: writeEvent, softDeleteRow: softDeleteEvent } = useStoreHelpers(groupEvents$(groupId), currentUserId);
   const costs$ = costItems$(showBudget ? groupId : undefined);
   const { writeRow: writeCost, patchRow: patchCost, softDeleteRow: deleteCost } = useStoreHelpers(costs$, currentUserId);
-  const costs = use$(() => costs$.get() ?? {});
+  // A listener keeps the costs store synced (Legend stops syncing a store no one observes), without
+  // the whole-store read that redrew both Homes and both calendars on every cost change. The lookups
+  // below read the store as it is now: the callers call linkedCostOf when they open an event's form.
+  useEffect(() => costs$.onChange(() => undefined), [costs$]);
 
   const linkedCostOf = useCallback(
     (event: GroupEvent | null | undefined): CostItem | null => {
-      const cost = event?.cost_item_id ? costs[event.cost_item_id] : undefined;
+      const cost = event?.cost_item_id ? costs$.peek()?.[event.cost_item_id] : undefined;
       return cost && !cost.deleted ? cost : null;
     },
-    [costs]
+    [costs$]
   );
 
   /** `costCents` is the cost on the form (null = none); the Budget line follows it. */

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   JUST_ME_ID,
+  filterTasksByWho,
   assigneesKeepingPrivacy,
   assistantTaskIsPrivate,
   canTogglePrivate,
@@ -168,5 +169,13 @@ describe('the quick add line', () => {
 
   it('never adds a private to-do without an owner', () => {
     expect(quickTaskPreview('Dentist just me', { ...base, userId: null, privateChip: true }).private).toBe(false);
+  });
+});
+
+describe('filterTasksByWho', () => {
+  it('hands back the same array for All, so a memo on the result keeps it', () => {
+    const tasks = [{ id: 't1', private: false }, { id: 't2', private: true }] as unknown as Parameters<typeof filterTasksByWho>[0];
+    expect(filterTasksByWho(tasks, 'all', 'u1')).toBe(tasks);
+    expect(filterTasksByWho(tasks, 'private', 'u1').map((t) => t.id)).toEqual(['t2']);
   });
 });

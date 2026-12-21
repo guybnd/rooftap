@@ -9,11 +9,11 @@ import { reportError } from '../../report';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { syncState } from '@legendapp/state';
-import { use$ } from '@legendapp/state/react';
 import type { SetupItem, SetupStore } from '../../types';
 import { setupItems$ } from '../../data/stores/setup-items-store';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
+import { useRows } from '../../data/use-rows';
 import { deviceKeyValue } from '../../data/store-environment';
 import { listSetupStores } from '../../data/setup-stores';
 import { seedTemplateItems } from './setup-templates';
@@ -37,9 +37,14 @@ export function useSetupItems(groupId: string | null | undefined, currentUserId:
   useReconnectSync(items$);
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(items$, currentUserId);
   const loaded = useStoreLoaded(items$);
-  const items = use$(() => liveSetupItems(Object.values(items$.get() ?? {})));
+  // useRows keeps the array until an item changes, so the sorted list (and the object below) keep theirs.
+  const rows = useRows(items$);
+  const items = useMemo(() => liveSetupItems(rows), [rows]);
   const refresh = useCallback(() => syncState(items$).sync(), [items$]);
-  return { items$, items, loaded, writeRow, patchRow, softDeleteRow, refresh };
+  return useMemo(
+    () => ({ items$, items, loaded, writeRow, patchRow, softDeleteRow, refresh }),
+    [items$, items, loaded, writeRow, patchRow, softDeleteRow, refresh],
+  );
 }
 
 /** `getClient` must be stable (a module function), or the fetch reruns each render. */

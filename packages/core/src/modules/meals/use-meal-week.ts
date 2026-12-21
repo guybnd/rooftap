@@ -8,7 +8,6 @@
 // cross-module read (store-modules.ts).
 
 import { useCallback, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
 import { groupEvents$ } from '../../data/stores/events-store';
@@ -141,7 +140,11 @@ export function useMealWeek(input: {
   const recipesById = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
   const ingredientsByRecipe = useMemo(() => {
     const m = new Map<string, RecipeIngredient[]>();
-    for (const ing of allIngredients) m.set(ing.recipe_id, [...(m.get(ing.recipe_id) ?? []), ing]);
+    for (const ing of allIngredients) {
+      const list = m.get(ing.recipe_id);
+      if (list) list.push(ing);
+      else m.set(ing.recipe_id, [ing]);
+    }
     for (const list of m.values()) list.sort((a, b) => a.position - b.position);
     return m;
   }, [allIngredients]);
@@ -430,7 +433,9 @@ export function useTonightMeal(groupId: string | null | undefined, on: boolean, 
     () => (mealDishesByDate(entries, 'dinner', multiDish).get(today) ?? []).flatMap((e) => (e.recipe_id ? [e.recipe_id] : [])),
     [entries, today, multiDish],
   );
-  const recipes = use$(() => recipeIds.map((id) => recs$.get()?.[id]).filter((r): r is Recipe => !!r && !r.deleted));
+  // useRows keeps the array until one of tonight's recipes changes, so the line below builds once per change.
+  const recipeIdSet = useMemo(() => new Set(recipeIds), [recipeIds]);
+  const recipes = useRows(recs$, (r) => recipeIdSet.has(r.id));
   return useMemo(() => {
     if (!on) return null;
     const recipesById = new Map<string, Recipe>(recipes.map((r) => [r.id, r]));

@@ -56,29 +56,99 @@ export function displayLocale(region?: string | null): string {
   return region ? appLocale(region) : currentLocale;
 }
 
+// Formatters are cached per (locale, options): building an Intl formatter costs far more than using one,
+// and a list formats a date or a number for every row. Output is the same as the toLocale*String calls
+// these replace: each adds the default fields its method adds (a date method with no date field shows
+// the numeric date, a time method with no time field the hour, minute and second). Calls those rules
+// don't cover (dateStyle or timeStyle, an invalid date) go to the method itself.
+const DATE_FIELDS = ['weekday', 'year', 'month', 'day'] as const;
+const TIME_FIELDS = ['dayPeriod', 'hour', 'minute', 'second', 'fractionalSecondDigits'] as const;
+const FORMATTER_CACHE_MAX = 500;
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function cacheKey(locale: string, options: object | undefined): string {
+  return options ? `${locale}|${JSON.stringify(options)}` : locale;
+}
+
+const JAN = new Date(2026, 0, 1);
+const JUL = new Date(2026, 6, 1);
+
+// A DateTimeFormat with no timeZone fixes the device zone when it is built, but toLocale*String reads it
+// on every call. Keying on the zone's winter and summer offsets builds a new formatter after the person
+// changes time zone (travel), so labels follow the zone that getHours and todayISO use.
+function zoneKey(options: Intl.DateTimeFormatOptions): string {
+  return options.timeZone ? '' : `|${JAN.getTimezoneOffset()},${JUL.getTimezoneOffset()}`;
+}
+
+function cachedDateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = cacheKey(locale, options) + zoneKey(options);
+  let format = dateFormats.get(key);
+  if (!format) {
+    if (dateFormats.size >= FORMATTER_CACHE_MAX) dateFormats.clear();
+    format = new Intl.DateTimeFormat(locale, options);
+    dateFormats.set(key, format);
+  }
+  return format;
+}
+
+function hasAny(options: Intl.DateTimeFormatOptions, fields: readonly string[]): boolean {
+  return fields.some((f) => (options as Record<string, unknown>)[f] !== undefined);
+}
+
+/** The formatter a toLocale{Date,Time,}String call would use, or null when it can't be told apart cheaply. */
+function methodFormat(
+  date: Date,
+  options: Intl.DateTimeFormatOptions | undefined,
+  method: 'date' | 'time' | 'any',
+): Intl.DateTimeFormat | null {
+  const opts = options ?? {};
+  if (Number.isNaN(date.getTime()) || opts.dateStyle !== undefined || opts.timeStyle !== undefined) return null;
+  const hasDate = hasAny(opts, DATE_FIELDS);
+  const hasTime = hasAny(opts, TIME_FIELDS);
+  let filled = opts;
+  if (method === 'date' && !hasDate) filled = { ...opts, year: 'numeric', month: 'numeric', day: 'numeric' };
+  else if (method === 'time' && !hasTime) filled = { ...opts, hour: 'numeric', minute: 'numeric', second: 'numeric' };
+  else if (method === 'any' && !hasDate && !hasTime) {
+    filled = { ...opts, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' };
+  }
+  return cachedDateFormat(displayLocale(), filled);
+}
+
 /** A date as words ("Mon, 11 Dec" in Australia). */
 export function formatDate(date: Date, options: Intl.DateTimeFormatOptions): string {
-  return date.toLocaleDateString(displayLocale(), options);
+  const format = methodFormat(date, options, 'date');
+  return format ? format.format(date) : date.toLocaleDateString(displayLocale(), options);
 }
 
 /** A time of day ("3:30 pm" in Australia). */
 export function formatTime(date: Date, options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }): string {
-  return date.toLocaleTimeString(displayLocale(), options);
+  const format = methodFormat(date, options, 'time');
+  return format ? format.format(date) : date.toLocaleTimeString(displayLocale(), options);
 }
 
 /** A date and time together, or a month name from toLocaleString. */
 export function formatDateTime(date: Date, options: Intl.DateTimeFormatOptions): string {
-  return date.toLocaleString(displayLocale(), options);
+  const format = methodFormat(date, options, 'any');
+  return format ? format.format(date) : date.toLocaleString(displayLocale(), options);
 }
 
-/** A reusable formatter, for labels built in a loop or with formatToParts. */
+/** A reusable formatter, for labels built in a loop or with formatToParts. Shared: don't keep state on it. */
 export function dateTimeFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(displayLocale(), options);
+  return cachedDateFormat(displayLocale(), options);
 }
 
 /** A whole number with grouping ("1,234"). */
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
-  return value.toLocaleString(displayLocale(), options);
+  const locale = displayLocale();
+  const key = cacheKey(locale, options);
+  let format = numberFormats.get(key);
+  if (!format) {
+    if (numberFormats.size >= FORMATTER_CACHE_MAX) numberFormats.clear();
+    format = new Intl.NumberFormat(locale, options);
+    numberFormats.set(key, format);
+  }
+  return format.format(value);
 }
 
 /** A Date's UTC day as YYYY-MM-DD: for UTC-anchored date arithmetic and server keys only. */

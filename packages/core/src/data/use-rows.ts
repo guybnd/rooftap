@@ -97,7 +97,14 @@ export function stableRows<T extends { id: string }>(prev: readonly T[] | null, 
 export interface UseRowsOptions {
   /** Keep soft-deleted rows (an archive or a bin). */
   includeDeleted?: boolean;
+  /**
+   * False reads nothing: the hook returns one shared empty array and does not
+   * subscribe to the store (a closed sheet's slot source). Default true.
+   */
+  active?: boolean;
 }
+
+const NO_ROWS: never[] = [];
 
 // Copies are made once per row change and shared by every reader of the store (HOUP-959).
 //
@@ -199,7 +206,9 @@ export function useRows<T extends SyncedRow>(
   const required = storeRequiredFields(store$ as unknown as Observable<GroupRecord<SyncedRow>>);
   const prev = useRef<T[] | null>(null);
   useEffect(() => retainCopies(store$ as unknown as Observable<unknown>), [store$]);
+  const active = options.active ?? true;
   return use$(() => {
+    if (!active) return NO_ROWS as T[];
     // Copies, so an edit Legend makes in place still shows as a change.
     const result = stableRows(prev.current, copiedRows(store$, required, options.includeDeleted ?? false, where));
     prev.current = result;

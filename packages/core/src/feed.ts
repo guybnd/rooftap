@@ -8,7 +8,7 @@ import { addDaysISO, daysBetweenISO } from './date-utils';
 import { taskOwnerModule, isReminderOwner, reminderOwnerSection } from './task-modules';
 import { compareStrings } from './sort';
 import { feedGroupTone, type FeedRowTone } from './pop-theme';
-import { displayLocale } from './locale';
+import { formatDate } from './locale';
 
 /** Whether a feed item is for `userId`: one of its people, or its one person. */
 export function isMine(item: Pick<HeroItem, 'assignedTo' | 'assignees'>, userId: string | null): boolean {
@@ -27,9 +27,9 @@ export function feedDayLabel(dateISO: string, todayISO: string): string {
   if (dateISO === addDaysISO(todayISO, 1)) return 'Tomorrow';
   const date = parseLocalISODate(dateISO);
   if (daysBetweenISO(todayISO, dateISO) < 7) {
-    return date.toLocaleDateString(displayLocale(), { weekday: 'long' });
+    return formatDate(date, { weekday: 'long' });
   }
-  return date.toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
+  return formatDate(date, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export interface FeedGroup {

@@ -56,7 +56,9 @@ export function othersWishlists(wishlist: readonly WishlistItem[], me: string | 
   const byUser = new Map<string, WishlistItem[]>();
   for (const w of wishlist) {
     if (w.user_id === me) continue;
-    byUser.set(w.user_id, [...(byUser.get(w.user_id) ?? []), w]);
+    const list = byUser.get(w.user_id);
+    if (list) list.push(w);
+    else byUser.set(w.user_id, [w]);
   }
   return [...byUser.entries()];
 }

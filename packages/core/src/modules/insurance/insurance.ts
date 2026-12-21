@@ -28,7 +28,7 @@ import { compareStrings } from '../../sort';
 import { getRegionProvider } from '../../region';
 import { currencyForCountry } from '../../region/currency-by-country';
 import type { InsuranceCompareSite } from '../../region/types';
-import { displayLocale, utcDayKey } from '../../locale';
+import { utcDayKey, formatDate } from '../../locale';
 
 export const INSURANCE_KINDS = [
   'home_contents',
@@ -417,7 +417,7 @@ export function renewalRibbon(rows: readonly InsurancePolicy[], home: string, to
   for (let i = 0; i < 12; i++) {
     const d = new Date(Date.UTC(y, m - 1 + i, 1));
     const key = d.toISOString().slice(0, 7);
-    months.push({ month: key, initial: d.toLocaleDateString(displayLocale(), { month: 'narrow', timeZone: 'UTC' }), cents: 0, next: false });
+    months.push({ month: key, initial: formatDate(d, { month: 'narrow', timeZone: 'UTC' }), cents: 0, next: false });
   }
   for (const p of live) {
     if (p.premium_period !== 'year' || !p.premium_cents || !p.renews_on) continue;
@@ -672,7 +672,7 @@ export function renewalChangeLine(p: Pick<InsurancePolicy, 'premium_cents' | 're
 export function renewButtonLabel(p: InsurancePolicy, home: string, today: string = todayISO()): string {
   const next = renewalPatch(p, today);
   const [y, m, d] = (next.renews_on ?? today).split('-').map(Number);
-  const when = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const when = formatDate(new Date(Date.UTC(y, m - 1, d)), { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   return next.premium_cents ? `Renew to ${when} at ${policyMoney(p, home, next.premium_cents)}` : `Renew to ${when}`;
 }
 

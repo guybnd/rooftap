@@ -66,6 +66,7 @@ import {
   type Apartment,
   type Appointment,
   type GroupEvent,
+  type GoogleCalendarEventWithAttribution,
   type HouseholdTask,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -87,6 +88,7 @@ import { displayLocale } from '@homeup/core';
 import { visibleTo } from '@homeup/core';
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const NO_CALENDAR_EVENTS: GoogleCalendarEventWithAttribution[] = [];
 
 export default function CalendarSectionScreen() {
   const insets = useSafeAreaInsets();
@@ -223,20 +225,28 @@ export default function CalendarSectionScreen() {
     setSelected: setSelectedCalendarEvent,
     busy: calendarActionBusy,
   } = overlay;
+  // The same empty list every render while Google Calendar is off, so the
+  // memoised Week and Month views keep their memo.
+  const shownCalendarEvents = calendarConnected ? calendarEvents : NO_CALENDAR_EVENTS;
 
   const shiftSpan = React.useCallback(
     (step: number) => setCurrentDate((d) => shiftCalendarDate(span, d, step)),
     [span]
   );
   // Swiping the week or month grid sideways moves to the next or previous one.
-  const spanPan = Gesture.Pan()
-    .activeOffsetX([-16, 16])
-    .failOffsetY([-12, 12])
-    .onEnd((e) => {
-      'worklet';
-      if (e.translationX > 50) runOnJS(shiftSpan)(-1);
-      else if (e.translationX < -50) runOnJS(shiftSpan)(1);
-    });
+  // Memoised: a new gesture object each render made the detector reconfigure it on every render.
+  const spanPan = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-16, 16])
+        .failOffsetY([-12, 12])
+        .onEnd((e) => {
+          'worklet';
+          if (e.translationX > 50) runOnJS(shiftSpan)(-1);
+          else if (e.translationX < -50) runOnJS(shiftSpan)(1);
+        }),
+    [shiftSpan]
+  );
 
   const shiftWeek = React.useCallback((days: number) => {
     setCurrentDate((d) => {
@@ -246,14 +256,18 @@ export default function CalendarSectionScreen() {
     });
   }, []);
 
-  const weekPan = Gesture.Pan()
-    .activeOffsetX([-16, 16])
-    .failOffsetY([-12, 12])
-    .onEnd((e) => {
-      'worklet';
-      if (e.translationX > 50) runOnJS(shiftWeek)(-7);
-      else if (e.translationX < -50) runOnJS(shiftWeek)(7);
-    });
+  const weekPan = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-16, 16])
+        .failOffsetY([-12, 12])
+        .onEnd((e) => {
+          'worklet';
+          if (e.translationX > 50) runOnJS(shiftWeek)(-7);
+          else if (e.translationX < -50) runOnJS(shiftWeek)(7);
+        }),
+    [shiftWeek]
+  );
 
   const dayAppointments = React.useMemo(
     () => appointments.filter((a) => isSameLocalDay(new Date(a.scheduled_at), currentDate)),
@@ -431,6 +445,19 @@ export default function CalendarSectionScreen() {
 
   const filteredApartments = React.useMemo(() => filterApartments(apartments, apartmentSearch), [apartments, apartmentSearch]);
 
+  // Hearth v2 (Pulse): the lede counts what's on the selected day.
+  // Week and Month count everything in the span instead. Memoised: the span
+  // count walks every item against every day of the span.
+  const spanCount = React.useMemo(
+    () =>
+      span === 'day'
+        ? dayAppointments.length + dayGroupEvents.length + dayCalendarEvents.length
+        : appointments.filter((a) => spanDays.some((d) => isSameLocalDay(new Date(a.scheduled_at), d))).length +
+          groupEvents.filter((ev) => spanDays.some((d) => getEventsForDay([ev], d).length > 0)).length +
+          (calendarConnected ? calendarEvents.filter((ev) => spanDays.some((d) => isSameLocalDay(new Date(ev.starts_at), d))).length : 0),
+    [span, dayAppointments, dayGroupEvents, dayCalendarEvents, appointments, groupEvents, calendarConnected, calendarEvents, spanDays]
+  );
+
   if (cacheLoading || (!storeLoaded && appointments.length === 0 && groupEvents.length === 0 && tasks.length === 0)) {
     return (
       <SkeletonPage />
@@ -444,14 +471,6 @@ export default function CalendarSectionScreen() {
   const bookingApartment = bookingApartmentId ? apartmentById(bookingApartmentId) : null;
   const editingApartment = editAppointment ? apartmentById(editAppointment.apartment_id) : null;
 
-  // Hearth v2 (Pulse): the lede counts what's on the selected day.
-  // Week and Month count everything in the span instead.
-  const spanCount =
-    span === 'day'
-      ? dayAppointments.length + dayGroupEvents.length + dayCalendarEvents.length
-      : appointments.filter((a) => spanDays.some((d) => isSameLocalDay(new Date(a.scheduled_at), d))).length +
-        groupEvents.filter((ev) => spanDays.some((d) => getEventsForDay([ev], d).length > 0)).length +
-        (calendarConnected ? calendarEvents.filter((ev) => spanDays.some((d) => isSameLocalDay(new Date(ev.starts_at), d))).length : 0);
   const spanLede = span === 'day' ? heroDayLabel(currentDate) : calendarSpanLede(span, currentDate);
 
   return (
@@ -666,7 +685,7 @@ export default function CalendarSectionScreen() {
               apartments={apartments}
               durationMinutes={durationMinutes}
               groupEvents={groupEvents}
-              calendarEvents={calendarConnected ? calendarEvents : []}
+              calendarEvents={shownCalendarEvents}
               scrollRef={weekScrollRef}
               focusId={focusId}
               onPressDay={(d) => {
@@ -689,7 +708,7 @@ export default function CalendarSectionScreen() {
                 selectedDay={currentDate}
                 appointments={appointments}
                 groupEvents={groupEvents}
-                calendarEvents={calendarConnected ? calendarEvents : []}
+                calendarEvents={shownCalendarEvents}
                 taskCountFor={taskCountFor}
                 onPressDay={setCurrentDate}
               />

@@ -4,8 +4,8 @@
 // Expo Router's `Tabs` — Tabs (React Navigation bottom-tabs under the hood)
 // has no built-in way to host a raised center FAB column the way the web
 // bar does, so the same 2-left / FAB-column / 2-right(+More) layout is
-// reproduced directly here and driven by `usePathname()` (mirrors web's
-// `getSectionByPath`) rather than by a tab navigator's own active-route state.
+// reproduced directly here and driven by the route's section (lib/route-now.ts,
+// mirrors web's `getSectionByPath`) rather than by a tab navigator's own active-route state.
 //
 // HOUP-142: previously called bare getEnabledSections() (declaration order,
 // no hidden filter) — the Settings > Navigation panel's order_sections /
@@ -44,6 +44,7 @@ import {
   POP_TABS,
   springPhysics,
   assignTabSlot,
+  helperForPath,
   holdChoices,
   initRecentSections,
   initUpOverviewMemory,
@@ -66,12 +67,13 @@ import {
   type SectionHueSwatch,
 } from '@homeup/core';
 import { useOverdueTaskCount } from '@homeup/core/src/hooks/use-overdue-task-count';
-import { useCapture } from '@/components/capture/capture-context';
+import { useCaptureActions } from '@/components/capture/capture-context';
 import { useDataCache } from '@/lib/data-cache';
 import { nativeStoreEnvironment } from '@/lib/legend/environment';
 import { perfMark, perfWatchJs } from '@/lib/perf-log';
 import { sectionIcons } from '@/lib/section-icons';
 import { useOpenRoute } from '@/lib/tab-routes';
+import { currentPath, useRouteSelect } from '@/lib/route-now';
 import { CaptureFab } from './capture-fab';
 import { SectionSwitcherSheet } from './section-switcher-sheet';
 import { TabSlotPickerSheet } from './tab-slot-picker-sheet';
@@ -115,14 +117,7 @@ function OverdueBadge({ count }: { count: number }) {
 // pops once (Hearth §8 "Tab glide"); being active on first paint doesn't.
 // `hue` undefined = a neutral tab (More with nothing of its own active).
 // Web twin: apps/web/src/components/section-switcher.tsx's SectionTabBar.
-function TabFace({
-  Icon,
-  label,
-  active,
-  hue,
-  badge,
-  popMark,
-}: {
+type TabFaceProps = {
   Icon: React.ComponentType<{ size?: number; color?: string; className?: string }> | undefined;
   label: string;
   active: boolean;
@@ -130,7 +125,31 @@ function TabFace({
   badge: number | null;
   /** Pop: the picked tab's marker colour (the page colour), penned in behind its glyph. */
   popMark?: string;
-}) {
+};
+
+/** Same face: a custom hue is a new swatch object each render, so swatches compare by their colours. */
+function sameTabFace(a: TabFaceProps, b: TabFaceProps): boolean {
+  const sameHue =
+    a.hue === b.hue ||
+    (!!a.hue && !!b.hue && a.hue.tile === b.hue.tile && a.hue.glyph === b.hue.glyph && a.hue.glow === b.hue.glow);
+  return (
+    sameHue &&
+    a.Icon === b.Icon &&
+    a.label === b.label &&
+    a.active === b.active &&
+    a.badge === b.badge &&
+    a.popMark === b.popMark
+  );
+}
+
+const TabFace = React.memo(function TabFace({
+  Icon,
+  label,
+  active,
+  hue,
+  badge,
+  popMark,
+}: TabFaceProps) {
   const reduceMotion = useStillMotion();
   const faceMaterial = useThemeMaterial();
   const vaporNight = faceMaterial.pop && faceMaterial.scheme === 'dark';
@@ -194,6 +213,17 @@ function TabFace({
       </Text>
     </>
   );
+}, sameTabFace);
+
+/**
+ * The tab warmup, in its own leaf: it follows every page change (a detail
+ * page pushed inside a section too), and the bar itself renders again only
+ * when the section changes.
+ */
+function TabWarmup(props: { bar: readonly Section[]; recent: readonly Section[]; current: Section; ready: boolean }) {
+  const pathname = useRouteSelect((p) => p ?? '');
+  useTabWarmup({ ...props, pathname });
+  return null;
 }
 
 const POP_TAB_LABEL = { color: '#161616', fontWeight: '800' } as const;
@@ -214,13 +244,19 @@ export function PrimaryTabBar() {
   const modules = useModules();
   const canAsk = modules.feature('capture.ask') && isOnline;
   const assistantUnread = useAssistantUnread();
-  const { openCapture } = useCapture();
+  const { openCapture } = useCaptureActions();
   const overdueCount = useOverdueTaskCount(group?.id);
   // Which swatch of each section hue the bar wears: the theme's ground
   // (Ember Day/Axis Day light, Ember Night/Axis Night dark).
   const { scheme } = useThemeMaterial();
-  const { pathname, currentSection, orderedSections, hiddenSections, visibleSections: enabledSections } =
+  // The section only: the bar does not redraw for a detail page pushed inside
+  // it. The path itself is read at the tap (`currentPath()`).
+  const { currentSection, orderedSections, hiddenSections, visibleSections: enabledSections } =
     useTabBarSections();
+  // The hold menu's choices follow the helper of the page you are on; the bar
+  // renders again when that helper changes.
+  const isModuleOn = (id: Parameters<typeof modules.isEnabled>[0]) => modules.isEnabled(id);
+  useRouteSelect((p) => helperForPath(p, isModuleOn)?.id ?? null);
   const currentSectionId = currentSection.id;
   perfMark('tabbar:render', currentSectionId);
   React.useLayoutEffect(() => perfMark('nav:commit', currentSectionId), [currentSectionId]);
@@ -245,7 +281,6 @@ export function PrimaryTabBar() {
   // The bar's own are a tap away already, and so is the one you're on.
   const recentSections = pickRecentSections(recentIds, enabledSections, new Set([...barSectionIds, currentSectionId]));
   // While the app idles after launch, the bar's pages and the recent ones open in the background (HOUP-716).
-  useTabWarmup({ bar: primary, recent: recentSections, current: currentSection, pathname, ready: !!group?.id });
   const leftTabs = primary.slice(0, 2);
   const rightPrimary = primary.slice(2);
   // The active section, when it lives behind More: the More tab then wears
@@ -266,7 +301,7 @@ export function PrimaryTabBar() {
   const goTo = (section: Section) => {
     // HOUP-203: re-tapping the tab you're already on shouldn't replay a full
     // navigation (remount + transition) — no-op, matching native tab bars.
-    if (section.basePath === pathname) return;
+    if (section.basePath === currentPath()) return;
     // Which way the finger went, for the page's own sweep. Said at the tap:
     // the pages hear of the change (focus, blur) before the bar draws again.
     sweepToward.current(primary.some((p) => p.id === section.id) ? section.id : 'more');
@@ -434,6 +469,7 @@ export function PrimaryTabBar() {
     : null;
   return (
     <>
+      <TabWarmup bar={primary} recent={recentSections} current={currentSection} ready={!!group?.id} />
       <View
         className="relative z-30 shrink-0 flex-row items-stretch border-t border-border/60 bg-background/95"
         style={
@@ -469,7 +505,7 @@ export function PrimaryTabBar() {
           <CaptureFab
             onPress={() => { haptics.commit(); openCapture(); }}
             onAsk={canAsk ? () => openAssistantPopup() || openRoute('/assistant/new?kind=quick') : undefined}
-            choices={canAsk && modules.server('assistant.helpers') ? holdChoices(pathname, (id) => modules.isEnabled(id)) : undefined}
+            choices={canAsk && modules.server('assistant.helpers') ? holdChoices(currentPath(), isModuleOn) : undefined}
             onChoose={(c) => openAssistantPopup(c.helper ? { helper: c.helper } : { plain: true }) || openRoute('/assistant/new?kind=quick')}
             unread={canAsk && assistantUnread > 0}
           />

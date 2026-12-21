@@ -27,6 +27,8 @@ const EXPECTED: Record<string, string | null> = {
   'dev-sign-in': null,
   // QA film of the shared loading shape for the dev build (HOUP-719)
   'dev-loading-shape': null,
+  // look switch for frame scans on dev and perf builds (HOUP-977)
+  'dev-theme': null,
 };
 
 const APP_DIR = fileURLToPath(new URL('../app', import.meta.url));

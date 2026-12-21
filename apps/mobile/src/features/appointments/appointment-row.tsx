@@ -13,7 +13,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { appointmentClockTime, dialog } from '@homeup/core';
 import { Trash2 } from 'lucide-react-native';
-import { Text, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, SwipeActions, cn } from '@homeup/ui';
+import { Text, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, SwipeActions, cn, memoRow } from '@homeup/ui';
 import type { Agent, Apartment, Appointment } from '@homeup/core';
 
 const STATUS_LABEL: Record<Appointment['status'], string> = {
@@ -33,7 +33,8 @@ interface AppointmentRowProps {
   onDelete: (appointment: Appointment) => void;
 }
 
-export function AppointmentRow({ appointment, apartment, agent, onEdit, onDelete }: AppointmentRowProps) {
+// memoRow: draws again only when its viewing, listing or agent change.
+export const AppointmentRow = memoRow(function AppointmentRow({ appointment, apartment, agent, onEdit, onDelete }: AppointmentRowProps) {
   const time = appointmentClockTime(new Date(appointment.scheduled_at));
   const isDefault = appointment.status === 'scheduled';
   const isViewed = appointment.status === 'viewed';
@@ -106,4 +107,4 @@ export function AppointmentRow({ appointment, apartment, agent, onEdit, onDelete
       </View>
     </SwipeActions>
   );
-}
+});

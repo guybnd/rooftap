@@ -8,8 +8,7 @@
 // Gated on the `recipes.cook` module feature and on a server that has the
 // table; off means the store never opens.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { use$ } from '@legendapp/state/react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { getStoreEnvironment, envRandomUUID } from '../../data/store-environment';
 import { cookSessions$ } from '../../data/stores/cook-sessions-store';
@@ -25,6 +24,8 @@ import {
   resumeTimer,
   startTimer,
   stopTimer,
+  cookTimers,
+  timerState,
   type CookSession,
   type CookTimer,
 } from './cook';
@@ -54,15 +55,42 @@ export function cookDeviceId(): string {
   return deviceId;
 }
 
-/** Now, ticking once a second while `active`. */
-export function useCookClock(active: boolean): number {
+/**
+ * Whether any of these cooks has a timer counting down at `now`. Paused and
+ * done timers show a fixed value, so the cook clock only needs to tick while
+ * this is true. Pass the clock's own `now`: a running timer flips to done on
+ * the tick that passes its end, and that render stops the clock.
+ */
+export function cookHasRunningTimer(
+  sessions: readonly Pick<CookSession, 'timers'>[] | Pick<CookSession, 'timers'> | null | undefined,
+  now: number,
+): boolean {
+  if (!sessions) return false;
+  const list = Array.isArray(sessions) ? sessions : [sessions as Pick<CookSession, 'timers'>];
+  for (const session of list) {
+    for (const timer of cookTimers(session)) {
+      if (timerState(timer, now) === 'running') return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Now, ticking once a second while `active`. `active` may be a test of the
+ * clock's own `now` (e.g. `(now) => cookHasRunningTimer(sessions, now)`), so
+ * the clock stops on the tick where the last running timer ends.
+ */
+export function useCookClock(active: boolean | ((now: number) => boolean)): number {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
+  const on = typeof active === 'function' ? active(now) : active;
+  // Before paint, so a clock that starts again (a timer resumed, the cook
+  // heads back from cook mode) never shows a stale time for a frame.
+  useLayoutEffect(() => {
+    if (!on) return;
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [active]);
+  }, [on]);
   return now;
 }
 
@@ -110,7 +138,15 @@ export function useCooks(groupId: string | null | undefined, userId: string | nu
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(store$, userId);
 
   const sessions = useRows(store$, (s) => (!userId || !s.user_id || s.user_id === userId),);
-  const recipes = use$(() => (recs$.get() ?? {}) as Record<string, Recipe>);
+  // Through useRows: the same array until a recipe really changes, so the
+  // cooks below are not rebuilt on every render (the whole-store read made a
+  // new record each time).
+  const recipeRows = useRows(recs$);
+  const recipes = useMemo(() => {
+    const out: Record<string, Recipe> = {};
+    for (const r of recipeRows) out[r.id] = r as Recipe;
+    return out;
+  }, [recipeRows]);
 
   const cooks = useMemo(() => {
     const out: RunningCook[] = [];

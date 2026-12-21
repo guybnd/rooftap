@@ -27,6 +27,7 @@ import {
   ItemFormSheet,
   SearchablePicker,
   TagInput,
+  withSheetPresence,
 } from '@homeup/ui';
 import {
   CATEGORY_FIELDS,
@@ -64,7 +65,7 @@ interface DocumentEditSheetProps {
   onSaved: () => void;
 }
 
-export function DocumentEditSheet({ open, onClose, doc, docLinks, costItems, groupTags, onSaved }: DocumentEditSheetProps) {
+function DocumentEditSheetView({ open, onClose, doc, docLinks, costItems, groupTags, onSaved }: DocumentEditSheetProps) {
   const { patchRow } = useStoreHelpers(documents$(doc?.group_id ?? null), null);
   // Modules: linking a document to bills needs documents and costs (module-features.ts).
   const costLinksOn = useModules().feature('documents.costs');
@@ -242,3 +243,6 @@ export function DocumentEditSheet({ open, onClose, doc, docLinks, costItems, gro
     </ItemFormSheet>
   );
 }
+
+/** Mounts only while open (ui withSheetPresence), so a closed sheet costs its screen nothing (HOUP-968). */
+export const DocumentEditSheet = withSheetPresence(DocumentEditSheetView);

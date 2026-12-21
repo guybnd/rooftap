@@ -188,7 +188,26 @@ export function matchIngredientToGrocery(
 ): GroceryItem | null {
   const n = norm(name);
   if (!n) return null;
-  return items.find((i) => !i.deleted && norm(i.name) === n) ?? null;
+  return groceryNameIndex(items).get(n) ?? null;
+}
+
+// Each list's first live item per normalised name, built once per list. A recipe screen matches every
+// ingredient of every recipe against the same list, so the scan and the lowercasing ran per ingredient.
+// Keyed on the array: callers pass an array they don't edit afterwards (useRows' array, a fetched list);
+// a changed list is a new array. Same result as `items.find((i) => !i.deleted && norm(i.name) === n)`.
+const groceryNameIndexes = new WeakMap<readonly GroceryItem[], Map<string, GroceryItem>>();
+
+function groceryNameIndex(items: readonly GroceryItem[]): Map<string, GroceryItem> {
+  const kept = groceryNameIndexes.get(items);
+  if (kept) return kept;
+  const index = new Map<string, GroceryItem>();
+  for (const i of items) {
+    if (i.deleted) continue;
+    const key = norm(i.name);
+    if (key && !index.has(key)) index.set(key, i);
+  }
+  groceryNameIndexes.set(items, index);
+  return index;
 }
 
 /** The ingredient's status: its matched item's status, or 'none' if unmatched. */

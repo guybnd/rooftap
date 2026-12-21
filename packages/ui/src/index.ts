@@ -10,7 +10,6 @@ export * from './lib/toast-store';
 export * from './lib/virtual-list';
 export * from './lib/memo-row';
 
-export * from './primitives/use-pressable';
 export * from './primitives/pop-press';
 export * from './primitives/pop-grow-source';
 export * from './primitives/pop-stage';

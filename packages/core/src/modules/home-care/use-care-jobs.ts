@@ -4,10 +4,10 @@
 // the two screens only differ in how they draw it.
 
 import { useCallback, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { careJobs$ } from '../../data/stores/care-jobs-store';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
+import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import { todayISO } from '../../date-utils';
 import {
@@ -18,7 +18,6 @@ import {
   careStatePatch,
   careUndoDonePatch,
   isSouthernHemisphere,
-  liveCareJobs,
   newCareJobFields,
   type CareJob,
   type CareJobState,
@@ -48,8 +47,8 @@ export function useCareJobs(groupId: string | null | undefined, currentUserId: s
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(store$, currentUserId);
   const southern = isSouthernHemisphere(region);
 
-  const raw = use$(() => Object.values(store$.get() ?? {}));
-  const jobs = useMemo(() => liveCareJobs(raw as CareJob[]), [raw]);
+  // useRows keeps the array until a job changes, so everything built from it stops rerunning every render.
+  const jobs = useRows(store$);
 
   const insert = useCallback(
     (fields: ReturnType<typeof newCareJobFields>): string => {

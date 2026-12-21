@@ -133,7 +133,7 @@ import { isWaitingHeld, useWaitingStickers, wasJustAdded } from '@homeup/core';
 import { ArriveView, DropIn, ListSlice, RowHost, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, useListCards, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
-import { useHelperEntry } from '@/components/helper-button';
+import { useHelperOn } from '@/components/helper-button';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 // FLUX-193 parity: the move-in countdown is one-time info once you've moved
@@ -483,7 +483,8 @@ export default function TasksSectionScreen() {
   }, [addRequested, router]);
   const [actionSheetOpen, setActionSheetOpen] = React.useState(false);
   // The Tasks helper lives in More, with its count (no badge in the head).
-  const helper = useHelperEntry('household');
+  // Its brief loads in the open sheet, so its answer never redraws the list.
+  const helperOn = useHelperOn('household');
   const settings = useModuleSettingsSheet('household');
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [isSyncingDates, setIsSyncingDates] = React.useState(false);
@@ -638,7 +639,12 @@ export default function TasksSectionScreen() {
   };
 
   // Client-side filter (mine only) — applied for display only.
-  const mineFiltered = filterTasksByWho(tasks, whoFilter, currentUserId);
+  // Memoised: a new array each render rebuilt the search index and every
+  // bucket below, and so the list's data, on each render.
+  const mineFiltered = React.useMemo(
+    () => filterTasksByWho(tasks, whoFilter, currentUserId),
+    [tasks, whoFilter, currentUserId]
+  );
 
   // Fuzzy search narrows the already-filtered set, then feeds bucketing/grouping
   // below (FLUX-110). Empty query returns mineFiltered unchanged.
@@ -649,12 +655,16 @@ export default function TasksSectionScreen() {
   // This screen is FlashList-virtualized (HOUP-206) so per-row queries were
   // already bounded to the visible window, but batching still avoids a
   // per-scroll "Comments" -> "Comments · N" flicker as new rows mount.
-  const visibleTaskIds = React.useMemo(() => visibleTasks.map((t) => t.id), [visibleTasks]);
+  // Keyed on the shown ids, sorted: a re-sort or a row edit no longer
+  // refetches. Only the shown ids, so the bulk query's row caps go to the
+  // rows on screen.
+  const commentIdsKey = React.useMemo(() => visibleTasks.map((t) => t.id).sort().join(','), [visibleTasks]);
+  const commentTaskIds = React.useMemo(() => (commentIdsKey ? commentIdsKey.split(',') : []), [commentIdsKey]);
   const taskCommentCounts = useEntityCommentCounts(
     getCurrentSupabaseClient(),
     'household_task_comments',
     'household_task_id',
-    visibleTaskIds
+    commentTaskIds
   );
 
   // HOUP-918: a comment push opens this to-do's comments at the comment as
@@ -674,19 +684,33 @@ export default function TasksSectionScreen() {
     focusComment
   );
 
-  const newSet = new Set(newTaskIds);
-  const justAdded = newTaskIds
-    .map((id) => visibleTasks.find((t) => t.id === id))
-    .filter((t): t is HouseholdTask => !!t && !t.done);
-  const bucketable = visibleTasks.filter((t) => !newSet.has(t.id) || t.done);
+  // The local day, so the memoised buckets below move on at midnight.
+  const today = todayISO();
+  const justAdded = React.useMemo(
+    () =>
+      newTaskIds
+        .map((id) => visibleTasks.find((t) => t.id === id))
+        .filter((t): t is HouseholdTask => !!t && !t.done),
+    [newTaskIds, visibleTasks]
+  );
   // HOUP-245: a just-ticked task stays in its due-date bucket, in its place,
   // until its grace window ends (only Completed hides behind effectiveShowDone).
-  const buckets = bucketTasksByDueDate(bucketable, pendingIds);
+  const buckets = React.useMemo(() => {
+    const newSet = new Set(newTaskIds);
+    const bucketable = visibleTasks.filter((t) => !newSet.has(t.id) || t.done);
+    return bucketTasksByDueDate(bucketable, pendingIds, today);
+  }, [newTaskIds, visibleTasks, pendingIds, today]);
   // Upcoming reaches the user's window (default 90 days); further-out tasks
   // wait under a collapsed Later group. A search looks across everything.
-  const { upcoming, later } = search.trim()
-    ? { upcoming: buckets.upcoming, later: [] as HouseholdTask[] }
-    : splitUpcomingByWindow(buckets.upcoming, upcomingWindowDays(userSettings));
+  const searching = !!search.trim();
+  const windowDays = upcomingWindowDays(userSettings);
+  const { upcoming, later } = React.useMemo(
+    () =>
+      searching
+        ? { upcoming: buckets.upcoming, later: [] as HouseholdTask[] }
+        : splitUpcomingByWindow(buckets.upcoming, windowDays, today),
+    [searching, buckets, windowDays, today]
+  );
   // A deep link to a Later task opens the group, same as Completed above.
   const effectiveShowLater = showLater || (!!focusId && later.some((t) => t.id === focusId));
   // "Open" is a global stat (unfiltered by search/Mine); overdue/done reflect
@@ -700,10 +724,11 @@ export default function TasksSectionScreen() {
   // set, or once the move is long past, none of the moving affordances render.
   const movingActive = isMovingActive(moveInDate);
 
-  const outOfSyncCount = findOutOfSyncTasks(tasks, moveInDate).length;
+  const outOfSyncCount = React.useMemo(() => findOutOfSyncTasks(tasks, moveInDate).length, [tasks, moveInDate]);
 
   // Move-in countdown (optional: the screen works fine without a date).
-  const countdown = moveInCountdown(moveInDate);
+  // Memoised so the list header's memo holds between renders.
+  const countdown = React.useMemo(() => moveInCountdown(moveInDate, today), [moveInDate, today]);
 
   // HOUP-206: flatten the date buckets (or the person-grouped view) into one
   // FlashList data array — mirrors HOUP-205's documents/index.tsx pattern.
@@ -996,7 +1021,7 @@ export default function TasksSectionScreen() {
         isGenerating={isGenerating}
         movingActive={movingActive}
         settings={settings.available ? settings : null}
-        helper={helper}
+        helperModule={helperOn ? 'household' : null}
       />
       {settings.sheet}
     </ScreenBackground>

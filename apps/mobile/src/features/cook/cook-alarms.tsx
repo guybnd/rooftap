@@ -129,8 +129,16 @@ export function CookAlarms() {
     return () => sub.remove();
   }, []);
 
+  // With no cooks there is nothing to ring or show: one pass clears what a
+  // finished cook (or the last run of the app) left scheduled, then recipe
+  // edits and foregrounds skip the notification calls until a cook starts.
+  const clearedEmpty = React.useRef(false);
+
   React.useEffect(() => {
     if (!cooks.enabled) return;
+    const empty = cooks.cooks.length === 0;
+    if (empty && clearedEmpty.current) return;
+    clearedEmpty.current = false;
     let cancelled = false;
     const wanted = new Map<string, { endsAt: number; title: string; body: string; url: string }>();
     for (const { timer, session, endsAt } of timersToRing(
@@ -193,6 +201,8 @@ export function CookAlarms() {
       } catch {
         // Scheduling can fail without permission; the in-app ring still shows the timer done.
       }
+      // Marked only once the pass ran to the end, so a pass cut short by a re-run is not skipped.
+      if (empty && !cancelled) clearedEmpty.current = true;
     })();
     return () => {
       cancelled = true;

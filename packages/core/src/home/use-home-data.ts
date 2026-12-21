@@ -97,7 +97,8 @@ export function homeChecklistMaps(checklists: Checklist[], items: ChecklistTaskI
   const checklistByTaskId: Record<string, TaskChecklistLink> = {};
   for (const cl of checklists) {
     if (!cl.linked_task_id) continue;
-    const its = items.filter((i) => i.checklist_id === cl.id);
+    // The list grouped above: counts don't depend on order, so no second pass over every item per checklist.
+    const its = checklistItemsByChecklistId[cl.id] ?? [];
     const { done, total } = completion(its);
     checklistByTaskId[cl.linked_task_id] = { href: `/checklists/${cl.id}`, completionLabel: completionLabel(its), completion: { done, total } };
   }

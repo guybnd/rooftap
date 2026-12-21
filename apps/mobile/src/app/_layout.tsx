@@ -21,22 +21,24 @@ import '@/lib/reanimated-settled';
 import '@/lib/device/sound-player';
 // Keeps the memory reading from the last time the app went to the background (Settings > About > Memory).
 import '@/lib/memory-reading';
-import {
-  BricolageGrotesque_600SemiBold,
-  BricolageGrotesque_700Bold,
-  BricolageGrotesque_800ExtraBold,
-} from '@expo-google-fonts/bricolage-grotesque';
-import { Fraunces_700Bold } from '@expo-google-fonts/fraunces';
+// Each weight from its own subpath: a family's bare import requires every
+// weight's .ttf, and Metro bundles them all (fonts-subpath-guard.test.ts).
+import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque/600SemiBold';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { Fraunces_700Bold } from '@expo-google-fonts/fraunces/700Bold';
 import { useEffect, useLayoutEffect } from 'react';
-import { Fredoka_700Bold } from '@expo-google-fonts/fredoka';
+import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
 import { ArchivoBlack_400Regular } from '@expo-google-fonts/archivo-black/400Regular';
 import { ShantellSans_700Bold } from '@expo-google-fonts/shantell-sans/700Bold';
 import { ShantellSans_800ExtraBold } from '@expo-google-fonts/shantell-sans/800ExtraBold';
-import { Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from '@expo-google-fonts/geist';
-import { GeistMono_600SemiBold } from '@expo-google-fonts/geist-mono';
+import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
+import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
+import { Geist_700Bold } from '@expo-google-fonts/geist/700Bold';
+import { GeistMono_600SemiBold } from '@expo-google-fonts/geist-mono/600SemiBold';
 import { Stack, usePathname } from 'expo-router';
 import { useSendKeptCrashes } from '@/lib/crash-reports';
-import { RouteNow } from '@/lib/route-now';
+import { RouteNow, useRouteSelect } from '@/lib/route-now';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -109,8 +111,14 @@ function ModuleRouteGuard() {
 // exists yet to navigate to, so the persistent tab bar hides on them
 // (mirrors the web app's own (auth) route group rendering full-bleed, no
 // SectionTabBar).
+// Through route-now (lib/route-now.ts): its callers (and so the tab bar, the
+// cook heads and the toasts under them) render again only when the answer
+// changes, not on every page change. RouteNow renders first and sets the path.
+function showsTabBar(path: string | null): boolean {
+  return path === null || !PRE_AUTH_ROUTES.includes(path);
+}
 function useShowTabBar(): boolean {
-  return !PRE_AUTH_ROUTES.includes(usePathname());
+  return useRouteSelect(showsTabBar);
 }
 
 // Pop round 2 "open": a row tap that went to another page noted its sticker for a sheet; a sheet opened on

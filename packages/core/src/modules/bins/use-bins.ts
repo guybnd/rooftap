@@ -4,10 +4,10 @@
 // the plan, with the writes both apps' Bins screens and Home's card make.
 
 import { useCallback, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { binChanges$, binPlans$, binStreams$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
+import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import { addDaysISO, todayISO } from '../../date-utils';
 import {
@@ -22,10 +22,6 @@ import {
   type BinStream,
   type BinStreamDraft,
 } from './bins';
-
-function live<T extends { deleted: boolean }>(record: Record<string, T | undefined> | undefined): T[] {
-  return Object.values(record ?? {}).filter((r): r is T => !!r && !r.deleted);
-}
 
 function deviceTimeZone(): string | null {
   try {
@@ -60,9 +56,9 @@ export function useBins(groupId: string | undefined, currentUserId: string | nul
   useReconnectSync(plans$);
   const loaded = useStoreLoaded(streams$, changes$, plans$);
 
-  const streams = use$(() => live(streams$.get()));
-  const changes = use$(() => live(changes$.get()));
-  const plans = use$(() => live(plans$.get()));
+  const streams = useRows(streams$);
+  const changes = useRows(changes$);
+  const plans = useRows(plans$);
   // One plan per household; should two devices both create one offline, the newest wins.
   const plan = useMemo<BinPlan | null>(
     () => plans.slice().sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))[0] ?? null,

@@ -2,24 +2,40 @@
 // CaptureProvider/useCapture. Just open/close state — unlike web, this does NOT
 // own an online flag: CaptureSheet reads useDataCache().isOnline directly, so
 // there's no navigator.onLine equivalent to poll here.
-import { createContext, useCallback, useContext, useState } from 'react';
+//
+// The actions sit in their own context and never change, so a caller that
+// only opens the sheet (the tab bar's +) does not render again each time the
+// sheet opens or closes. useCapture() still gives both.
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-interface CaptureContextValue {
-  open: boolean;
+interface CaptureActions {
   openCapture: () => void;
   closeCapture: () => void;
   setOpen: (open: boolean) => void;
 }
 
-const CaptureContext = createContext<CaptureContextValue>({
-  open: false,
+interface CaptureContextValue extends CaptureActions {
+  open: boolean;
+}
+
+const NO_ACTIONS: CaptureActions = {
   openCapture: () => {},
   closeCapture: () => {},
   setOpen: () => {},
-});
+};
 
-export function useCapture() {
-  return useContext(CaptureContext);
+const CaptureOpenContext = createContext(false);
+const CaptureActionsContext = createContext<CaptureActions>(NO_ACTIONS);
+
+/** Open, close and set: the same object for the provider's whole life. */
+export function useCaptureActions(): CaptureActions {
+  return useContext(CaptureActionsContext);
+}
+
+export function useCapture(): CaptureContextValue {
+  const open = useContext(CaptureOpenContext);
+  const actions = useContext(CaptureActionsContext);
+  return useMemo(() => ({ open, ...actions }), [open, actions]);
 }
 
 export function CaptureProvider({ children }: { children: React.ReactNode }) {
@@ -27,10 +43,11 @@ export function CaptureProvider({ children }: { children: React.ReactNode }) {
 
   const openCapture = useCallback(() => setOpen(true), []);
   const closeCapture = useCallback(() => setOpen(false), []);
+  const actions = useMemo(() => ({ openCapture, closeCapture, setOpen }), [openCapture, closeCapture]);
 
   return (
-    <CaptureContext.Provider value={{ open, openCapture, closeCapture, setOpen }}>
-      {children}
-    </CaptureContext.Provider>
+    <CaptureActionsContext.Provider value={actions}>
+      <CaptureOpenContext.Provider value={open}>{children}</CaptureOpenContext.Provider>
+    </CaptureActionsContext.Provider>
   );
 }

@@ -117,10 +117,21 @@ export default function AppointmentsSectionScreen() {
   const { upcomingGroups, upcomingCount, past, nextApartment, nextDate, thisWeekCount, optionalCount, showWeek, showOptional } =
     useAppointmentsOverview(appointments, apartments);
 
-  const apartmentById = React.useCallback((id: string) => apartments.find((a) => a.id === id) ?? null, [apartments]);
+  // Lookups by id through a Map, built once per change, not a scan per row.
+  const apartmentMap = React.useMemo(() => {
+    const m = new Map<string, Apartment>();
+    for (const a of apartments) if (!m.has(a.id)) m.set(a.id, a);
+    return m;
+  }, [apartments]);
+  const agentMap = React.useMemo(() => {
+    const m = new Map<string, Agent>();
+    for (const a of agents) if (!m.has(a.id)) m.set(a.id, a);
+    return m;
+  }, [agents]);
+  const apartmentById = React.useCallback((id: string) => apartmentMap.get(id) ?? null, [apartmentMap]);
   const agentFor = React.useCallback(
-    (apt: Apartment | null) => (apt?.agent_id ? agents.find((a) => a.id === apt.agent_id) ?? null : null),
-    [agents]
+    (apt: Apartment | null) => (apt?.agent_id ? agentMap.get(apt.agent_id) ?? null : null),
+    [agentMap]
   );
 
   const filteredApartments = bookableApartments(apartments, pickerSearch);
@@ -156,6 +167,76 @@ export default function AppointmentsSectionScreen() {
   }, [upcomingGroups, past, showPast, apartmentById]);
   // Each row's card, so a day's viewings (and its label) move as one in the page's arrive (HOUP-783).
   const cards = useListCards(flatData);
+
+  // Stable between renders that change no row: FlashList then skips the rows.
+  const renderItem = React.useCallback<ListRenderItem<AppointmentFlatRow>>(({ item: row, index }) => {
+    const prev = index > 0 ? flatData[index - 1] : undefined;
+    const spacing = appointmentRowSpacing(prev, row);
+    if (row.kind === 'day-header') {
+      return (
+        <ListSlice card={cards.get(row.id) ?? row.id} className={cn('flex-row items-baseline gap-1.5 px-1', spacing)}>
+          {/* Hearth v2 (H2): muted like the Home feed's day headers; coral means interactive. */}
+          <GroupLabel>{row.label}</GroupLabel>
+          <Text className="text-xs text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+            {row.count} viewing{row.count !== 1 ? 's' : ''}
+          </Text>
+        </ListSlice>
+      );
+    }
+    if (row.kind === 'past-toggle') {
+      return (
+        <ListSlice card={cards.get(row.id) ?? row.id} className={cn('self-start', spacing)}>
+        <Pressable
+          onPress={() => setShowPast((v) => !v)}
+          className="min-h-[44px] flex-row items-center gap-2 px-1"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showPast }}
+        >
+          <ChevronDown
+            size={16}
+            className="text-muted-foreground"
+            style={{ transform: [{ rotate: showPast ? '180deg' : '0deg' }] }}
+          />
+          <Text className="text-sm font-medium text-muted-foreground">Past viewings</Text>
+          <Text className="text-sm text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+            {row.count}
+          </Text>
+        </Pressable>
+        </ListSlice>
+      );
+    }
+    if (row.kind === 'past') {
+      const apt = apartmentById(row.appointment.apartment_id);
+      if (!apt) return null;
+      const date = new Date(row.appointment.scheduled_at);
+      return (
+        // The dimming sits inside the slice: the slice's own opacity is the page move's.
+        <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
+          <View className="min-h-[44px] flex-row items-center gap-3 px-4 py-2.5 opacity-60">
+          <Text className="flex-1 text-body text-foreground" numberOfLines={1}>
+            {apt.address}
+          </Text>
+          <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+            {formatRelativeDay(date)} · {appointmentClockTime(date)}
+          </Text>
+          </View>
+        </ListSlice>
+      );
+    }
+    // upcoming
+    const apt = apartmentById(row.appointment.apartment_id);
+    return (
+      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
+        <AppointmentRow
+          appointment={row.appointment}
+          apartment={apt}
+          agent={agentFor(apt)}
+          onEdit={(a) => { setEditingAppointment(a); setModalOpen(true); }}
+          onDelete={(a) => softDeleteRow(a.id)}
+        />
+      </ListSlice>
+    );
+  }, [flatData, cards, showPast, apartmentById, agentFor, softDeleteRow]);
 
   if (cacheLoading || (!storeLoaded && appointments.length === 0)) {
     return (
@@ -228,75 +309,6 @@ export default function AppointmentsSectionScreen() {
       )}
     </View>
   );
-
-  const renderItem: ListRenderItem<AppointmentFlatRow> = ({ item: row, index }) => {
-    const prev = index > 0 ? flatData[index - 1] : undefined;
-    const spacing = appointmentRowSpacing(prev, row);
-    if (row.kind === 'day-header') {
-      return (
-        <ListSlice card={cards.get(row.id) ?? row.id} className={cn('flex-row items-baseline gap-1.5 px-1', spacing)}>
-          {/* Hearth v2 (H2): muted like the Home feed's day headers; coral means interactive. */}
-          <GroupLabel>{row.label}</GroupLabel>
-          <Text className="text-xs text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-            {row.count} viewing{row.count !== 1 ? 's' : ''}
-          </Text>
-        </ListSlice>
-      );
-    }
-    if (row.kind === 'past-toggle') {
-      return (
-        <ListSlice card={cards.get(row.id) ?? row.id} className={cn('self-start', spacing)}>
-        <Pressable
-          onPress={() => setShowPast((v) => !v)}
-          className="min-h-[44px] flex-row items-center gap-2 px-1"
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showPast }}
-        >
-          <ChevronDown
-            size={16}
-            className="text-muted-foreground"
-            style={{ transform: [{ rotate: showPast ? '180deg' : '0deg' }] }}
-          />
-          <Text className="text-sm font-medium text-muted-foreground">Past viewings</Text>
-          <Text className="text-sm text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-            {row.count}
-          </Text>
-        </Pressable>
-        </ListSlice>
-      );
-    }
-    if (row.kind === 'past') {
-      const apt = apartmentById(row.appointment.apartment_id);
-      if (!apt) return null;
-      const date = new Date(row.appointment.scheduled_at);
-      return (
-        // The dimming sits inside the slice: the slice's own opacity is the page move's.
-        <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
-          <View className="min-h-[44px] flex-row items-center gap-3 px-4 py-2.5 opacity-60">
-          <Text className="flex-1 text-body text-foreground" numberOfLines={1}>
-            {apt.address}
-          </Text>
-          <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-            {formatRelativeDay(date)} · {appointmentClockTime(date)}
-          </Text>
-          </View>
-        </ListSlice>
-      );
-    }
-    // upcoming
-    const apt = apartmentById(row.appointment.apartment_id);
-    return (
-      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
-        <AppointmentRow
-          appointment={row.appointment}
-          apartment={apt}
-          agent={agentFor(apt)}
-          onEdit={(a) => { setEditingAppointment(a); setModalOpen(true); }}
-          onDelete={(a) => softDeleteRow(a.id)}
-        />
-      </ListSlice>
-    );
-  };
 
   return (
     <ScreenBackground>

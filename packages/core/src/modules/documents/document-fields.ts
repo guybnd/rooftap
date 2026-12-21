@@ -3,7 +3,7 @@
 // listed here (incl. medical/prescription, by privacy decision) have no sub-fields.
 
 import type { DocType } from '../../types';
-import { displayLocale } from '../../locale';
+import { formatDate } from '../../locale';
 
 export interface DocFieldDef {
   key: string;
@@ -53,5 +53,5 @@ export function metadataSummary(
 /** Metadata values read as words: an ISO date becomes a short date (H6). */
 export function documentMetadataValue(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  return new Date(`${value}T00:00:00`).toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
+  return formatDate(new Date(`${value}T00:00:00`), { month: 'short', day: 'numeric', year: 'numeric' });
 }

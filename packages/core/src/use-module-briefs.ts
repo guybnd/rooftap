@@ -8,17 +8,14 @@
 // night or an occasion opens its screen.
 
 import { useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { useReconnectSync } from './data/create-group-store';
+import { useRows } from './data/use-rows';
 import { costItems$ } from './data/stores/cost-items-store';
 import { householdTasks$ } from './data/stores/household-tasks-store';
 import { mealPlanEntries$ } from './data/stores/meal-plan-store';
 import { recipes$ } from './data/stores/recipes-store';
 import { giftIdeas$, occasions$ } from './data/stores/occasions-stores';
 import type { HelperBrief, HelperBriefState } from './module-helpers';
-import type { CostItem, HouseholdTask, Recipe } from './types';
-import type { MealPlanEntry } from './modules/meals/meal-plan';
-import type { GiftIdea, Occasion } from './modules/occasions/occasions';
 import { moneyBrief } from './modules/costs/helper-brief';
 import { weekBrief } from './modules/household/helper-brief';
 import { dinnersBrief } from './modules/meals/helper-brief';
@@ -41,34 +38,36 @@ function factsOnly(brief: HelperBrief | null): HelperBriefState {
   return { brief, add: noop, act: noop, all: none, dismiss: noop };
 }
 
-function live<T extends { deleted?: boolean }>(record: Record<string, T | undefined> | null | undefined): T[] {
-  return Object.values(record ?? {}).filter((r): r is T => !!r && !r.deleted);
+// Each helper reads through useRows, so its rows keep their identity until one changes and the brief
+// builds once per change, not on every render.
+function useFactsOnly(brief: HelperBrief | null): HelperBriefState {
+  return useMemo(() => factsOnly(brief), [brief]);
 }
 
 export function useMoneyHelper({ groupId, today }: BriefInput): HelperBriefState {
   const items$ = costItems$(groupId ?? undefined);
   useReconnectSync(items$);
-  const items = use$(() => live<CostItem>(items$.get()));
+  const items = useRows(items$);
   const brief = useMemo(() => (groupId ? moneyBrief({ items, today }) : null), [groupId, items, today]);
-  return factsOnly(brief);
+  return useFactsOnly(brief);
 }
 
 export function useWeekHelper({ groupId, currentUserId, today }: BriefInput): HelperBriefState {
   const tasks$ = householdTasks$(groupId ?? undefined);
   useReconnectSync(tasks$);
-  const tasks = use$(() => live<HouseholdTask>(tasks$.get()).filter(visibleTo('household_tasks', currentUserId)));
+  const tasks = useRows(tasks$, visibleTo('household_tasks', currentUserId));
   const brief = useMemo(() => (groupId ? weekBrief({ tasks, today, me: currentUserId }) : null), [groupId, tasks, today, currentUserId]);
-  return factsOnly(brief);
+  return useFactsOnly(brief);
 }
 
 export function useDinnersHelper({ groupId, today }: BriefInput): HelperBriefState {
   const entries$ = mealPlanEntries$(groupId ?? undefined);
   const recs$ = recipes$(groupId ?? undefined);
   useReconnectSync(entries$);
-  const entries = use$(() => live<MealPlanEntry>(entries$.get()));
-  const recipes = use$(() => live<Recipe>(recs$.get()));
+  const entries = useRows(entries$);
+  const recipes = useRows(recs$);
   const brief = useMemo(() => (groupId ? dinnersBrief({ entries, recipes, today }) : null), [groupId, entries, recipes, today]);
-  return factsOnly(brief);
+  return useFactsOnly(brief);
 }
 
 export function useGiftsHelper({ groupId, currentUserId, today }: BriefInput): HelperBriefState {
@@ -76,8 +75,8 @@ export function useGiftsHelper({ groupId, currentUserId, today }: BriefInput): H
   const ideas$ = giftIdeas$(groupId ?? undefined);
   useReconnectSync(occ$);
   useReconnectSync(ideas$);
-  const occasions = use$(() => live<Occasion>(occ$.get()).filter(visibleTo('occasions', currentUserId)));
-  const ideas = use$(() => live<GiftIdea>(ideas$.get()).filter(visibleTo('gift_ideas', currentUserId)));
+  const occasions = useRows(occ$, visibleTo('occasions', currentUserId));
+  const ideas = useRows(ideas$, visibleTo('gift_ideas', currentUserId));
   const brief = useMemo(() => (groupId ? giftsBrief({ occasions, ideas, today, me: currentUserId }) : null), [groupId, occasions, ideas, today, currentUserId]);
-  return factsOnly(brief);
+  return useFactsOnly(brief);
 }

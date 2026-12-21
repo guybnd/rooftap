@@ -4,7 +4,7 @@
 // are surfaced separately as upcoming, per the product spec.
 
 import type { CostCadence, CostCategory, CostItem } from '../../types';
-import { displayLocale } from '../../locale';
+import { formatDateTime } from '../../locale';
 
 export type Period = "weekly" | "monthly" | "yearly";
 
@@ -243,7 +243,7 @@ export function monthlyProjection(
   const buckets: MonthBucket[] = Array.from({ length: months }, (_, k) => {
     const d = new Date(from.getFullYear(), from.getMonth() + k, 1);
     return {
-      label: d.toLocaleString(displayLocale(), { month: "short" }),
+      label: formatDateTime(d, { month: "short" }),
       total: 0,
       byCategory: {},
       recurring: 0,

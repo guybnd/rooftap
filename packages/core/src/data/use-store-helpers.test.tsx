@@ -31,4 +31,12 @@ describe('useStoreHelpers', () => {
     result.current.softDeleteRow('a');
     expect(store$.peek().a.deleted).toBe(true);
   });
+
+  it('returns the same helpers object across renders', () => {
+    const store$ = observable<Record<string, Row>>({ a: row });
+    const { result, rerender } = renderHook(() => useStoreHelpers<Row>(store$, 'user-1'));
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
+  });
 });

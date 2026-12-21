@@ -69,7 +69,9 @@ export function WeekView({
   const today = new Date();
   const sticker = usePopEventSticker();
   const night = useThemeMaterial().scheme === 'dark';
-  const columns = days.map((day) => {
+  // Memoised: the packing runs per day over every item, and the screen
+  // renders again for things that do not change the week (a sheet opening).
+  const columns = React.useMemo(() => days.map((day) => {
     const dayEvents = getEventsForDay(groupEvents, day);
     const dayCalendar = calendarEvents.filter((ev) => isSameLocalDay(new Date(ev.starts_at), day));
     return {
@@ -89,7 +91,7 @@ export function WeekView({
         return { events: l.events, calendar: l.calendar, viewings: l.appointments };
       })(),
     };
-  });
+  }), [days, groupEvents, calendarEvents, appointments, durationMinutes]);
   const hasAllDay = columns.some((c) => c.allDay.length > 0);
 
   return (
@@ -180,13 +182,7 @@ export function WeekView({
 
       <ScrollView ref={scrollRef} className="flex-1" contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}>
         <View className="flex-row">
-          <View style={{ width: GUTTER }}>
-            {HOURS.map((h) => (
-              <View key={h} style={{ height: WEEK_SLOT_HEIGHT }} className="items-end pr-1 pt-0.5">
-                <Text className="text-[9px] text-muted-foreground">{formatHourLabel(h)}</Text>
-              </View>
-            ))}
-          </View>
+          <HourGutter />
 
           {columns.map(({ day, events, calendar, viewings }) => {
             const isToday = isSameLocalDay(day, today);
@@ -208,13 +204,7 @@ export function WeekView({
                 className={cn('relative flex-1 border-l border-border/40', isToday && 'bg-foreground/[0.025]')}
                 style={{ height: 24 * WEEK_SLOT_HEIGHT }}
               >
-                {HOURS.map((h) => (
-                  <View
-                    key={h}
-                    className="absolute left-0 right-0 border-t border-border/40"
-                    style={{ top: h * WEEK_SLOT_HEIGHT, height: WEEK_SLOT_HEIGHT }}
-                  />
-                ))}
+                <HourLines />
                 {isToday && (
                   <View pointerEvents="none" className="absolute left-0 right-0 z-30 h-px bg-foreground/60" style={{ top: nowTop }} />
                 )}
@@ -284,6 +274,34 @@ export function WeekView({
     </View>
   );
 }
+
+/** The hour labels down the left: the same on every render, so drawn once. */
+const HourGutter = React.memo(function HourGutter() {
+  return (
+    <View style={{ width: GUTTER }}>
+      {HOURS.map((h) => (
+        <View key={h} style={{ height: WEEK_SLOT_HEIGHT }} className="items-end pr-1 pt-0.5">
+          <Text className="text-[9px] text-muted-foreground">{formatHourLabel(h)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+});
+
+/** A day column's hour lines: the same on every render, so drawn once per column. */
+const HourLines = React.memo(function HourLines() {
+  return (
+    <>
+      {HOURS.map((h) => (
+        <View
+          key={h}
+          className="absolute left-0 right-0 border-t border-border/40"
+          style={{ top: h * WEEK_SLOT_HEIGHT, height: WEEK_SLOT_HEIGHT }}
+        />
+      ))}
+    </>
+  );
+});
 
 function blockStyle(start: number, end: number, col: number, totalCols: number) {
   const widthPercent = 100 / totalCols;

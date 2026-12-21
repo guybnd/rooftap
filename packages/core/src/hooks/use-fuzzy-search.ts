@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+'use client';
+import { useMemo, useRef } from "react";
 import Fuse, { type IFuseOptions } from "fuse.js";
 import { useDebounce } from "./use-debounce";
 
@@ -9,7 +10,7 @@ import { useDebounce } from "./use-debounce";
 //
 // Filters `items` down to those that fuzzily match `query` over `keys`. The
 // query is debounced (300ms) so typing doesn't rebuild on every keystroke, and
-// the Fuse index is memoized on [items, keys] so it only rebuilds when the data
+// the Fuse index is built on the first non-empty query and kept until the data
 // or fields change. An empty query returns the original list UNCHANGED, so the
 // caller's existing filters/sort/order are preserved untouched.
 
@@ -39,23 +40,27 @@ export function useFuzzySearch<T>(
   // inline array literal each render.
   const keyDeps = keys.join("|");
 
-  const fuse = useMemo(
-    () =>
-      new Fuse(items, {
+  // The index builds only when there is a query, and is kept while the data and fields stay the same, so
+  // a list that is never searched (most screens, most of the time) never pays for one.
+  const index = useRef<{ items: T[]; keyDeps: string; options: IFuseOptions<T> | undefined; fuse: Fuse<T> } | null>(null);
+
+  return useMemo(() => {
+    const q = debounced.trim();
+    if (!q) return items;
+    let kept = index.current;
+    if (!kept || kept.items !== items || kept.keyDeps !== keyDeps || kept.options !== options) {
+      const fuse = new Fuse(items, {
         keys: keys as string[],
         threshold: 0.4,
         ignoreLocation: true,
         ...options,
         // After the spread so no caller can accidentally clobber the guard.
         getFn: fuzzySearchGetFn,
-      }),
+      });
+      kept = { items, keyDeps, options, fuse };
+      index.current = kept;
+    }
+    return kept.fuse.search(q).map((r) => r.item);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, keyDeps, options]
-  );
-
-  return useMemo(() => {
-    const q = debounced.trim();
-    if (!q) return items;
-    return fuse.search(q).map((r) => r.item);
-  }, [fuse, debounced, items]);
+  }, [debounced, items, keyDeps, options]);
 }

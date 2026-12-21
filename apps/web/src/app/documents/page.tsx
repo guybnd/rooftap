@@ -14,7 +14,6 @@ import { useGroupTableRefetch } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
-import { use$ } from '@legendapp/state/react';
 import { listUnifiedDocuments, listLinksForGroup, deleteDocument, deleteLegacyDocument, adoptLegacyDocument, docTypeLabel, uploadDocument, DOCUMENT_ACCEPT_ATTR, type UnifiedDocument } from '@/lib/documents';
 import { deleteDocumentReminder } from '@homeup/core';
 import { dialog } from '@homeup/core';
@@ -50,7 +49,7 @@ import {
   setDocumentJustMe,
   type DocumentFolder,
 } from '@homeup/core';
-import { documents$, useStoreHelpers, useReconnectSync, useStoreLoaded, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
+import { documents$, unifiedStoreDocuments, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { listCostItems } from '@homeup/core';
@@ -58,7 +57,7 @@ import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
-import type { Document, DocumentLink, CostItem } from '@homeup/core';
+import type { DocumentLink, CostItem } from '@homeup/core';
 import { ArrowDown, ChevronDown, ChevronRight, FileText, FolderInput, FolderOpen, Loader2, Lock, MousePointerClick, Plus, SearchX, Trash2, Upload, X } from 'lucide-react';
 import { DocumentCard, DOC_TABLE_COLUMNS } from './document-card';
 import { DOC_DRAG_TYPE, FolderTableRow, FolderTree, MyFilesRow, type ExplorerView } from '@/components/documents/folder-tree';
@@ -122,19 +121,17 @@ function DocumentsView() {
   // store (offline-first); the legacy cost_documents/grocery-receipt merge
   // below is untouched and still reads Supabase directly.
   useReconnectSync(documents$(groupId));
-  const storeLoaded = useStoreLoaded(documents$(groupId));
-  const nativeDocsNow = use$(() =>
-    Object.values(documents$(groupId).get() ?? {}).filter((d): d is Document => !!d && !d.deleted)
-  );
-  // use$ rebuilds this array on every render, and `load` depends on it: kept
-  // as is, every load's state updates re-render, rebuild it and load again,
-  // forever (opening a preview froze the page). Only a change in the rows
-  // makes a new array.
-  const nativeDocsKey = JSON.stringify(nativeDocsNow);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const nativeDocs = useMemo(() => nativeDocsNow, [nativeDocsKey]);
+  // Drawable once the copy saved on this device loads, not only after the
+  // server pull (HOUP-968).
+  const storeLoaded = useStoreDrawable(documents$(groupId));
+  // useRows hands back the same array until a row changes, so `load`, which
+  // depends on it, runs again only for a real change (a fresh array on every
+  // render looped load forever and froze an open preview). It replaced a
+  // JSON copy of every file on every render (HOUP-968).
+  const nativeDocs = useRows(documents$(groupId));
 
-  const [docs, setDocs] = useState<UnifiedDocument[]>([]);
+  // Null until the first load lands; the store's files draw meanwhile.
+  const [fetchedDocs, setFetchedDocs] = useState<UnifiedDocument[] | null>(null);
   const [links, setLinks] = useState<DocumentLink[]>([]);
   const [costItems, setCostItems] = useState<CostItem[]>([]);
   const [reminderByDoc, setReminderByDoc] = useState<Record<string, string>>({});
@@ -142,6 +139,18 @@ function DocumentsView() {
   // repaints instantly from the store on every later refresh, so there is no
   // spinner-on-revisit (only the very first paint waits on the legacy fetch).
   const [loading, setLoading] = useState(true);
+  // HOUP-968: until the first load lands (six server reads, legacy bill and
+  // receipt files among them), draw the files this device already holds, so
+  // a first open shows the list at once. A change made before it lands (a
+  // delete, a Just me switch) patches that list and shows at once too.
+  const storeDocs = useMemo(() => unifiedStoreDocuments(nativeDocs), [nativeDocs]);
+  const docs = fetchedDocs ?? storeDocs;
+  const storeDocsRef = useRef(storeDocs);
+  storeDocsRef.current = storeDocs;
+  const setDocs = useCallback(
+    (next: (list: UnifiedDocument[]) => UnifiedDocument[]) => setFetchedDocs((prev) => next(prev ?? storeDocsRef.current)),
+    []
+  );
   const router = useRouter();
 
   // Modules: bill links, cost grouping and legacy bill files need documents and
@@ -236,8 +245,16 @@ function DocumentsView() {
     [costItems]
   );
 
+  // Each load's number: a load that a newer one overtook drops its result,
+  // so the read made on the device copy at startup never lands over the one
+  // made after the server pull.
+  const fetchedOnce = useRef(false);
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
-    if (!groupId) return;
+    // A read before the store opens merges an empty store, then reads it all
+    // again once the store does: wait for it.
+    if (!groupId || !storeLoaded) return;
+    const seq = ++loadSeq.current;
     const supabase = createClient();
     const [d, l, c, reminders, f] = await Promise.all([
       listUnifiedDocuments(supabase, groupId, nativeDocs, { costs: costsOn, groceries: groceriesOn }),
@@ -246,17 +263,28 @@ function DocumentsView() {
       listDocumentReminderTasks(supabase, groupId),
       listDocumentFolders(supabase, groupId),
     ]);
-    setDocs(d);
+    if (seq !== loadSeq.current) return;
+    fetchedOnce.current = true;
+    setFetchedDocs(d);
     setLinks(l);
     setCostItems(c);
     setFolders(f);
     // Map doc id → reminder task id, so cards can surface "Open reminder".
     setReminderByDoc(documentReminderMap(reminders));
     setLoading(false);
-  }, [groupId, nativeDocs, costsOn, groceriesOn]);
+  }, [groupId, storeLoaded, nativeDocs, costsOn, groceriesOn]);
 
   useEffect(() => {
-    load();
+    // A failed read (no network) stops waiting: the device's own files stay
+    // on screen and the empty states may speak again. The next store change
+    // or realtime nudge reads again.
+    load().catch((e) => {
+      reportError('Documents load failed:', e);
+      setLoading(false);
+      // A change made before any load landed patched a copy of the store's
+      // files; drop it so later store changes draw.
+      if (!fetchedOnce.current) setFetchedDocs(null);
+    });
   }, [load]);
 
   // Live-refresh when document LINKS change in this group (FLUX-120) — native
@@ -610,7 +638,9 @@ function DocumentsView() {
   // FLUX-135: map each doc → its (first) linked cost, for paired-by-cost display.
   const costIdByKey = useMemo(() => documentCostIds(docs, linksByDoc), [docs, linksByDoc]);
 
-  const listLoading = loading || cacheLoading || !storeLoaded;
+  // The store's files draw before the first load lands; with none to draw,
+  // the spinner holds, since legacy files may still be on the way.
+  const listLoading = cacheLoading || !storeLoaded || (loading && storeDocs.length === 0);
 
   const { openCapture } = useCapture();
   // Docs sharing a cost sit next to each other (groupDocumentsByCost); the order is
@@ -1002,7 +1032,7 @@ function DocumentsView() {
           </div>
         )}
 
-        {listLoading ? (
+        {listLoading || (loading && tableDocs.length === 0 && childFolders.length === 0) ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
@@ -1223,7 +1253,7 @@ function DocumentsView() {
         </div>
       )}
 
-      {listLoading ? (
+      {listLoading || (loading && sortedDocs.length === 0 && childFolders.length === 0 && !myFilesRow) ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>

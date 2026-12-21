@@ -5,13 +5,18 @@
 // items and its module is on, so a chat with no item links syncs nothing new.
 
 import { useCallback, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { useReconnectSync, useStoreHelpers } from '../data/create-group-store';
+import { useRows } from '../data/use-rows';
 import { apartments$, checklistItems$, checklists$, recipes$, shopperWants$ } from '../data/stores';
 import { useModules } from '../modules-store';
 import { syncedGroupId } from '../store-modules';
-import type { ChecklistTaskItem } from '../types';
 import { replyItemRefs, replyItemRows, type ReplyItemRow } from '../assistant-reply-items';
+
+function byId<T extends { id: string }>(rows: readonly T[]): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const row of rows) out[row.id] = row;
+  return out;
+}
 
 export function useReplyItems(
   groupId: string | null | undefined,
@@ -35,22 +40,30 @@ export function useReplyItems(
   useReconnectSync(wantsStore$);
   useReconnectSync(listingsStore$);
 
-  const recipes = use$(recipesStore$);
-  const checklists = use$(checklistsStore$);
-  const items = use$(itemsStore$);
-  const watches = use$(wantsStore$);
-  const listings = use$(listingsStore$);
+  // Only the rows the reply links (and the linked lists' items), each through useRows: the arrays keep
+  // their identity until one of those rows changes, so the rows below rebuild on a real change, including
+  // an edit Legend makes in place, and a change to any other row redraws nothing.
+  const linked = useMemo(() => {
+    const ids = { recipe: new Set<string>(), checklist: new Set<string>(), watch: new Set<string>(), listing: new Set<string>() };
+    for (const ref of refs) (ids as Record<string, Set<string> | undefined>)[ref.kind]?.add(ref.id);
+    return ids;
+  }, [refs]);
+  const recipeRows = useRows(recipesStore$, (r) => linked.recipe.has(r.id));
+  const checklistRows = useRows(checklistsStore$, (l) => linked.checklist.has(l.id));
+  const items = useRows(itemsStore$, (i) => linked.checklist.has(i.checklist_id));
+  const watchRows = useRows(wantsStore$, (w) => linked.watch.has(w.id));
+  const listingRows = useRows(listingsStore$, (a) => linked.listing.has(a.id));
 
   const rows = useMemo(
     () =>
       replyItemRows(refs, {
-        recipes,
-        checklists,
-        checklistItems: Object.values(items ?? {}).filter((i): i is ChecklistTaskItem => !!i),
-        watches,
-        listings,
+        recipes: byId(recipeRows),
+        checklists: byId(checklistRows),
+        checklistItems: items,
+        watches: byId(watchRows),
+        listings: byId(listingRows),
       }),
-    [refs, recipes, checklists, items, watches, listings],
+    [refs, recipeRows, checklistRows, items, watchRows, listingRows],
   );
 
   const { patchRow } = useStoreHelpers(recipesStore$, currentUserId);
@@ -63,5 +76,6 @@ export function useReplyItems(
     [recipesStore$, patchRow],
   );
 
-  return { rows, toggleToTry: canToTry ? toggle : null };
+  const toggleToTry = canToTry ? toggle : null;
+  return useMemo(() => ({ rows, toggleToTry }), [rows, toggleToTry]);
 }

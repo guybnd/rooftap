@@ -8,7 +8,7 @@ import { compareStrings } from '../../sort';
 import { parseReminderKey } from '../../reminders';
 import { expiryDaysOf, SOON_DAYS, type UnifiedDocument } from './documents';
 import { folderDescendantIds } from './document-folders';
-import { displayLocale } from '../../locale';
+import { displayLocale, formatDate } from '../../locale';
 
 export type DocumentExpiryFilter = 'all' | 'soon' | 'expired';
 export type DocumentSort = 'recent' | 'expiry' | 'name';
@@ -178,7 +178,7 @@ export function documentExpiryLabel(
     return {
       text: ago <= SOON_DAYS
         ? `expired ${ago}d ago`
-        : `expired ${date.toLocaleDateString(displayLocale(), { month: 'short', year: 'numeric' })}`,
+        : `expired ${formatDate(date, { month: 'short', year: 'numeric' })}`,
       tone: 'expired',
     };
   }

@@ -47,6 +47,7 @@ import {
   SegmentedControl,
   TagInput,
   haptics,
+  withSheetPresence,
 } from '@homeup/ui';
 import {
   createOneOffCostItem,
@@ -230,7 +231,7 @@ interface CaptureFlowProps {
 
 type Step = 'source' | 'category' | 'invoice' | 'details' | 'multi';
 
-export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, initialShare }: CaptureFlowProps) {
+function CaptureFlowView({ open, onClose, groupId, groupTags, onUploaded, initialShare }: CaptureFlowProps) {
   const router = useRouter();
   const openRoute = useOpenRoute();
   // Modules: Invoice needs costs (and documents, for the linked bill file),
@@ -815,3 +816,6 @@ export function CaptureFlow({ open, onClose, groupId, groupTags, onUploaded, ini
     </BottomSheet>
   );
 }
+
+/** Mounts only while open (ui withSheetPresence), so a closed sheet costs its screen nothing (HOUP-968). */
+export const CaptureFlow = withSheetPresence(CaptureFlowView);

@@ -6,18 +6,24 @@
 // HOUP-142: mirrors apps/web/src/components/app-sidebar.tsx: orderSections()
 // first, then drop hidden ids (except the currently active section, which
 // always stays reachable).
-import { usePathname } from 'expo-router';
 import { getEnabledSections, getSectionByPath, orderSections, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useRouteSelect } from '@/lib/route-now';
+
+/** The section a path is in; the same Section object for every path in it, so a route select can compare it. */
+export function sectionOfPath(path: string | null) {
+  return getSectionByPath(path ?? '');
+}
 
 export function useTabBarSections() {
-  const pathname = usePathname();
   const { userSettings } = useDataCache();
   const modules = useModules();
 
   // Ground truth for "which section is this path in", independent of the
   // user's order/hidden settings (mirrors web's getSectionByPath(pathname)).
-  const currentSection = getSectionByPath(pathname);
+  // Read through lib/route-now.ts: the caller renders again only when the
+  // section changes, not on every detail page pushed inside it.
+  const currentSection = useRouteSelect(sectionOfPath);
 
   // Modules (.docs/modules.md): a switched-off module has no tab, even while
   // its route is open (the (tabs) layout redirects away from it).
@@ -29,5 +35,5 @@ export function useTabBarSections() {
     (s) => !hiddenSections.includes(s.id) || s.id === currentSection.id
   );
 
-  return { pathname, currentSection, orderedSections, hiddenSections, visibleSections };
+  return { currentSection, orderedSections, hiddenSections, visibleSections };
 }

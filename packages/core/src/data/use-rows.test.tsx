@@ -4,6 +4,8 @@ import { synced } from '@legendapp/state/sync';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { copiedRows, readableRows, stableRows, useRows } from './use-rows';
+import { useSlotRows } from '../slots/rows';
+import type { GroupStore } from './create-group-store';
 
 interface Row {
   id: string;
@@ -192,5 +194,38 @@ describe('the copy listener', () => {
       await new Promise((r) => setTimeout(r, 10));
     });
     expect(unsubscribed).toBe(1);
+  });
+});
+
+describe('useRows with active: false', () => {
+  it('returns one shared empty array without reading the store, and the rows once active', () => {
+    const store$ = observable<Record<string, Row>>({ a: row('a') });
+    const { result, rerender } = renderHook(({ active }) => useRows(store$, undefined, { active }), { initialProps: { active: false } });
+    const empty = result.current;
+    expect(empty).toEqual([]);
+    act(() => {
+      store$.b.set(row('b'));
+    });
+    rerender({ active: false });
+    expect(result.current).toBe(empty);
+    rerender({ active: true });
+    expect(result.current.map((r) => r.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('useSlotRows', () => {
+  it('returns the same array across renders until a row changes', () => {
+    const store$ = observable<Record<string, Row>>({ a: row('a'), b: row('b', { deleted: true }) });
+    const store = Object.assign(() => store$, { collection: 'test_rows' }) as unknown as GroupStore<Row>;
+    const { result, rerender } = renderHook(() => useSlotRows(store, 'g'));
+    const first = result.current;
+    expect(first.map((r) => r.id)).toEqual(['a']);
+    rerender();
+    expect(result.current).toBe(first);
+    act(() => {
+      store$.a.name.set('A');
+    });
+    expect(result.current).not.toBe(first);
+    expect(result.current[0].name).toBe('A');
   });
 });

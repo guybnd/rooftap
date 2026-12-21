@@ -33,7 +33,7 @@
 import { observable, syncState, when, type Observable } from '@legendapp/state';
 import { onChangeRemote } from '@legendapp/state/sync';
 import { syncedSupabase, configureSyncedSupabase } from '@legendapp/state/sync-plugins/supabase';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { getStoreEnvironment, envRandomUUID, type StoreEnvironment } from './store-environment';
 import { reportWriteFailure } from './write-failures';
 
@@ -803,5 +803,6 @@ export function useStoreHelpers<T extends SyncedRow>(
     [store$],
   );
 
-  return { writeRow, patchRow, softDeleteRow, seedRow };
+  // One object until a helper changes, so a caller can list the helpers in a dependency array.
+  return useMemo(() => ({ writeRow, patchRow, softDeleteRow, seedRow }), [writeRow, patchRow, softDeleteRow, seedRow]);
 }

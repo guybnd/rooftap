@@ -9,9 +9,9 @@
 // still works then; it just can't remember answers.
 
 import { useCallback, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { ingredientAliases$, recipeStaples$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
+import { useRows } from '../../data/use-rows';
 import { useModules } from '../../modules-store';
 import { norm } from './recipes';
 import {
@@ -25,10 +25,6 @@ import {
   type RecipeStaple,
 } from './scan-match';
 
-function live<T extends { deleted: boolean }>(record: Record<string, T | undefined> | undefined): T[] {
-  return Object.values(record ?? {}).filter((r): r is T => !!r && !r.deleted);
-}
-
 export function useRecipeMatch(groupId: string | null | undefined, currentUserId: string | null | undefined) {
   const modules = useModules();
   const on = modules.feature('recipes.groceries') && modules.server('recipes.scan-match');
@@ -38,8 +34,9 @@ export function useRecipeMatch(groupId: string | null | undefined, currentUserId
   const aliases$ = ingredientAliases$(gid);
   useReconnectSync(staples$);
   useReconnectSync(aliases$);
-  const stapleRows = use$(() => live<RecipeStaple>(staples$.get()));
-  const aliasRows = use$(() => live<IngredientAlias>(aliases$.get()));
+  // useRows keeps both arrays' identity until a row changes, so the Set and Map below build once per change.
+  const stapleRows = useRows<RecipeStaple>(staples$);
+  const aliasRows = useRows<IngredientAlias>(aliases$);
   const stapleHelpers = useStoreHelpers(staples$, currentUserId);
   const aliasHelpers = useStoreHelpers(aliases$, currentUserId);
 

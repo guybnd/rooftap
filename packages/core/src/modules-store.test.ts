@@ -430,3 +430,44 @@ describe('server schema', () => {
     }
   });
 });
+
+// Each setter skips the work and the emit when nothing changed, and every reader shares one UseModules
+// per state (DataCacheProvider feeds the store on every load and realtime echo).
+describe('unchanged updates', () => {
+  afterEach(() => resetModulesStore());
+
+  it('keeps the state, and emits nothing, when the same rows, list or schema come again', () => {
+    setModuleRows([row('costs', false)]);
+    setAvailableModules(['tasks', 'costs', 'groceries']);
+    setServerSchema('20261101000000');
+    const before = getModulesSnapshot();
+    const { result } = renderHook(() => useModules());
+    const first = result.current;
+
+    act(() => {
+      setModuleRows([row('costs', false)]);
+      setAvailableModules(['tasks', 'costs', 'groceries']);
+      setServerSchema('20261101000000');
+    });
+    expect(getModulesSnapshot().rows).toBe(before.rows);
+    expect(result.current).toBe(first);
+  });
+
+  it('keeps the enabled Set when a change leaves the same modules on', () => {
+    setModuleRows([row('costs', false)]);
+    const enabled = getEnabledModules();
+    // A switch row for a module that is on either way.
+    setModuleRows([row('costs', false), row('tasks', true)]);
+    expect(getEnabledModules()).toBe(enabled);
+    setModuleRows([row('costs', true)]);
+    expect(getEnabledModules()).not.toBe(enabled);
+    expect(getEnabledModules().has('costs')).toBe(true);
+  });
+
+  it('hands every reader the same object for one state', () => {
+    const a = renderHook(() => useModules());
+    const b = renderHook(() => useModules());
+    expect(a.result.current).toBe(b.result.current);
+    expect(a.result.current.serverUpdateAdds).toBe(b.result.current.serverUpdateAdds);
+  });
+});

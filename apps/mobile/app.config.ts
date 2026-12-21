@@ -7,13 +7,20 @@ import { join } from 'node:path';
 // a distinct app (own package, name, icon tint) instead of replacing it, so
 // a dev-client build tethered to Metro never doubles as the daily-use app.
 const IS_DEV = process.env.APP_VARIANT === 'development';
+// HOUP-976: APP_VARIANT=perf is a release-speed build for frame and timing
+// runs on a phone (scripts/build-android.ps1 -Perf). Its own package installs
+// next to the store and dev apps. It has no OTA updates, so it runs exactly
+// the bundle it was built with, and it accepts the dev sign-in link, so a run
+// signs in as the demo account instead of a real one.
+const IS_PERF = process.env.APP_VARIANT === 'perf';
+const PACKAGE = IS_DEV ? 'com.homeup.mobile.dev' : IS_PERF ? 'com.homeup.mobile.perf' : 'com.homeup.mobile';
 
 // The Firebase config is not in the public repo. A build without it still
 // works, it just has no FCM push. google-services.example.json shows the shape.
 const HAS_GOOGLE_SERVICES = existsSync(join(__dirname, 'google-services.json'));
 
 const config: ExpoConfig = {
-  name: IS_DEV ? 'Rooftap Dev' : 'Rooftap',
+  name: IS_DEV ? 'Rooftap Dev' : IS_PERF ? 'Rooftap Perf' : 'Rooftap',
   slug: 'mobile',
   version: '1.5.0',
   // iOS only. On Android, plugins/large-screens removes the manifest lock
@@ -30,16 +37,16 @@ const config: ExpoConfig = {
   backgroundColor: '#030406',
   ios: {
     icon: './assets/expo.icon',
-    bundleIdentifier: IS_DEV ? 'com.homeup.mobile.dev' : 'com.homeup.mobile',
+    bundleIdentifier: PACKAGE,
   },
   android: {
-    package: IS_DEV ? 'com.homeup.mobile.dev' : 'com.homeup.mobile',
+    package: PACKAGE,
     // FCM binding for push (HOUP-154). Release-only: the Firebase project
-    // registers com.homeup.mobile; the dev variant has no entry and the
-    // google-services plugin fails the build on a missing package.
-    ...(IS_DEV || !HAS_GOOGLE_SERVICES ? {} : { googleServicesFile: './google-services.json' }),
+    // registers com.homeup.mobile; the dev and perf variants have no entry and
+    // the google-services plugin fails the build on a missing package.
+    ...(IS_DEV || IS_PERF || !HAS_GOOGLE_SERVICES ? {} : { googleServicesFile: './google-services.json' }),
     adaptiveIcon: {
-      backgroundColor: IS_DEV ? '#FCE3C2' : '#F5EE22',
+      backgroundColor: IS_DEV ? '#FCE3C2' : IS_PERF ? '#C9E8FF' : '#F5EE22',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -64,7 +71,8 @@ const config: ExpoConfig = {
   },
   // OTA updates (HOUP-168): release builds fetch JS-only bundles from the
   // `production` channel (see eas.json). The dev client (IS_DEV) carries no
-  // updates config and keeps loading from Metro.
+  // updates config and keeps loading from Metro. The perf build (IS_PERF) has
+  // none either: a timing run must measure the bundle it was built from.
   //
   // HOUP-294: runtimeVersion is a MANUAL pin, not the fingerprint policy —
   // the fingerprint hashed the prebuild-generated android/ dir in the main
@@ -75,6 +83,8 @@ const config: ExpoConfig = {
   // JS-only changes must NOT bump it, or existing installs stop receiving OTAs.
   ...(IS_DEV
     ? {}
+    : IS_PERF
+    ? { updates: { enabled: false } }
     : {
         runtimeVersion: '57.10',
         updates: {

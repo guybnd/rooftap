@@ -17,6 +17,7 @@ import { useSectionId } from '../components/section-glow';
 import { useThemeMaterial } from './theme-provider';
 import { PopOnBlock, PopOnBlockContext } from './pop-ink';
 import { stickerStyle } from '../lib/sticker-style';
+import { registerSketchHue } from '../lib/sketch-hue';
 
 /** Ink outline width, in dp. */
 export const SKETCH_LINE = 2.5;
@@ -112,8 +113,11 @@ export function PopFillScope({ fill, bright, children }: { fill: string; bright:
 /** LeadingTile's half: tell the nearest sketch box which section this row wears. */
 export function useRegisterSketchHue(hue: SectionHue): void {
   const group = React.useContext(SketchGroupContext);
+  const { sketch } = useThemeMaterial();
   const key = React.useId();
-  React.useEffect(() => group?.register(key, hue), [group, key, hue]);
+  // Only the sketch looks (Marker, Pop) read the hues; elsewhere a register
+  // only redrew the box around every tile for nothing.
+  React.useEffect(() => registerSketchHue(sketch, group, key, hue), [sketch, group, key, hue]);
 }
 
 /**

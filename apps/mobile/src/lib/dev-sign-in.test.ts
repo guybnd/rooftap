@@ -4,9 +4,11 @@ import { completeDevSignIn, isDevVariant, parseDevSignInLink, sameSupabase } fro
 const HASH = 'a'.repeat(56);
 
 describe('isDevVariant', () => {
-  it('accepts only the dev package', () => {
+  it('accepts only the dev and perf packages, never the store app', () => {
     expect(isDevVariant('com.homeup.mobile.dev')).toBe(true);
+    expect(isDevVariant('com.homeup.mobile.perf')).toBe(true);
     expect(isDevVariant('com.homeup.mobile')).toBe(false);
+    expect(isDevVariant('com.homeup.mobile.perfx')).toBe(false);
     expect(isDevVariant(null)).toBe(false);
     expect(isDevVariant(undefined)).toBe(false);
   });

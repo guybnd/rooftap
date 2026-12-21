@@ -106,8 +106,10 @@ export default function TabsLayout() {
   );
 }
 
-// This layout re-renders on every path change (the pathname lands a commit
-// after the navigator has started its slide) and on data-cache updates. The
+// This layout re-renders on every section change (read from the route through
+// lib/route-now.ts, so a detail page pushed inside a section does not redraw
+// it; the section lands a commit after the navigator has started its slide)
+// and on data-cache updates. The
 // tab view restarts its slide whenever the navigator re-renders: the new
 // page's slide starts over and the old page skips straight to gone. So the
 // navigator only re-renders for its own navigation state, its screen list

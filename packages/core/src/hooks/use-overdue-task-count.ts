@@ -1,3 +1,6 @@
+'use client';
+
+import { useMemo } from 'react';
 import { householdTasks$ } from '../data/stores';
 import { bucketTasksByDueDate } from '../modules/household/household-tasks';
 import { useModules } from '../modules-store';
@@ -5,6 +8,7 @@ import { isTaskOwnerEnabled } from '../task-modules';
 import { syncedGroupId } from '../store-modules';
 import type { HouseholdTask } from '../types';
 import { useRows } from '../data/use-rows';
+import { todayISO } from '../date-utils';
 
 // HOUP-142: native counterpart of apps/web/src/hooks/use-overdue-task-count.ts.
 // Web recounts via a dedicated Supabase query (it has no local-first store);
@@ -18,5 +22,10 @@ export function useOverdueTaskCount(groupId: string | undefined | null): number 
   const { enabled } = useModules();
   const tasks$ = householdTasks$(syncedGroupId(householdTasks$, groupId, enabled));
   const tasks = useRows(tasks$);
-  return bucketTasksByDueDate(tasks.filter((t) => isTaskOwnerEnabled(t, enabled))).overdue.length;
+  // Counted once per change of the tasks, the modules or the day, not on every render of the tab bar.
+  const today = todayISO();
+  return useMemo(
+    () => bucketTasksByDueDate(tasks.filter((t) => isTaskOwnerEnabled(t, enabled)), undefined, today).overdue.length,
+    [tasks, enabled, today],
+  );
 }

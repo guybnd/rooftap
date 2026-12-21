@@ -5,11 +5,11 @@
 // rows, the same ones Groceries' rewards sheet shows.
 
 import { useCallback, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import type { LoyaltyCard } from '../../types';
 import { loyaltyCards$, rewardPartners$, rewardPerks$, rewardSchemes$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
+import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import {
   buildRewardPartner,
@@ -20,10 +20,6 @@ import {
   type RewardScheme,
   type RewardSchemeKind,
 } from './rewards';
-
-function live<T extends { deleted: boolean }>(record: Record<string, T | undefined> | undefined): T[] {
-  return Object.values(record ?? {}).filter((r): r is T => !!r && !r.deleted);
-}
 
 export function useRewards(groupId: string | undefined, currentUserId: string | null | undefined) {
   const schemes$ = rewardSchemes$(groupId);
@@ -36,10 +32,10 @@ export function useRewards(groupId: string | undefined, currentUserId: string | 
   useReconnectSync(cards$);
   const loaded = useStoreLoaded(schemes$, partners$, perks$, cards$);
 
-  const schemes = use$(() => live(schemes$.get()));
-  const partners = use$(() => live(partners$.get()));
-  const perks = use$(() => live(perks$.get()));
-  const cards = use$(() => live(cards$.get()));
+  const schemes = useRows(schemes$);
+  const partners = useRows(partners$);
+  const perks = useRows(perks$);
+  const cards = useRows(cards$);
 
   const schemeHelpers = useStoreHelpers(schemes$, currentUserId);
   const partnerHelpers = useStoreHelpers(partners$, currentUserId);
@@ -116,23 +112,27 @@ export function useRewards(groupId: string | undefined, currentUserId: string | 
     [schemeById],
   );
 
-  return {
-    loaded,
-    schemes,
-    partners,
-    perks,
-    cards,
-    schemeOf,
-    addScheme,
-    saveScheme,
-    deleteScheme,
-    addPartners,
-    removePartner,
-    savePerk,
-    removePerk,
-    saveCard,
-    deleteCard,
-  };
+  // One object until something in it changes, so a screen can list the api in a dependency array.
+  return useMemo(
+    () => ({
+      loaded,
+      schemes,
+      partners,
+      perks,
+      cards,
+      schemeOf,
+      addScheme,
+      saveScheme,
+      deleteScheme,
+      addPartners,
+      removePartner,
+      savePerk,
+      removePerk,
+      saveCard,
+      deleteCard,
+    }),
+    [loaded, schemes, partners, perks, cards, schemeOf, addScheme, saveScheme, deleteScheme, addPartners, removePartner, savePerk, removePerk, saveCard, deleteCard],
+  );
 }
 
 export type RewardsApi = ReturnType<typeof useRewards>;

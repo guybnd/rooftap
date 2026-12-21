@@ -9,7 +9,7 @@
 import * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { POP_INK, SKELETON, VAPOR, skeletonInk, skeletonRowWidths } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -25,10 +25,11 @@ function useSkeletonInk(): string {
 }
 
 /** The breath every bar, tile and box of the shape shares: opacity 1 to SKELETON.breathTo and back. */
-function useBreath() {
+function useBreathValue(run: boolean): SharedValue<number> {
   const still = useStillMotion();
   const breath = useSharedValue(1);
   React.useEffect(() => {
+    if (!run) return;
     if (still) {
       cancelAnimation(breath);
       breath.value = 1;
@@ -36,8 +37,25 @@ function useBreath() {
     }
     breath.value = withRepeat(withTiming(SKELETON.breathTo, { duration: SKELETON.breathMs, easing: Easing.inOut(Easing.ease) }), -1, true);
     return () => cancelAnimation(breath);
-  }, [breath, still]);
-  return useAnimatedStyle(() => ({ opacity: breath.value }));
+  }, [breath, still, run]);
+  return breath;
+}
+
+/** One breath for a whole shape (a page, a list card): its rows follow it rather than each running a loop of its own. */
+const BreathContext = React.createContext<SharedValue<number> | null>(null);
+
+function BreathScope({ children }: { children: React.ReactNode }) {
+  const outer = React.useContext(BreathContext);
+  const own = useBreathValue(!outer);
+  return <BreathContext.Provider value={outer ?? own}>{children}</BreathContext.Provider>;
+}
+
+/** The breath's style: the shape's shared breath, or one of its own for a part drawn alone. */
+function useBreath() {
+  const shared = React.useContext(BreathContext);
+  const own = useBreathValue(!shared);
+  const breath = shared ?? own;
+  return useAnimatedStyle(() => ({ opacity: breath.value }), [breath]);
 }
 
 function Bar({ width, height, radius = 999, color }: { width: number | `${number}%`; height: number; radius?: number; color: string }) {
@@ -71,12 +89,14 @@ export function SkeletonList({ rows = SKELETON.rows, className }: { rows?: numbe
   const ink = useSkeletonInk();
   return (
     <CardBox className={cn('overflow-hidden rounded-3xl border border-border/60 bg-card', className)}>
-      {Array.from({ length: rows }, (_, i) => (
-        <React.Fragment key={i}>
-          {i > 0 && <View className="h-px bg-border" style={material.pop ? [POP_RULE, { backgroundColor: material.scheme === 'dark' ? '#43236B' : ink }] : undefined} />}
-          <SkeletonRow index={i} />
-        </React.Fragment>
-      ))}
+      <BreathScope>
+        {Array.from({ length: rows }, (_, i) => (
+          <React.Fragment key={i}>
+            {i > 0 && <View className="h-px bg-border" style={material.pop ? [POP_RULE, { backgroundColor: material.scheme === 'dark' ? '#43236B' : ink }] : undefined} />}
+            <SkeletonRow index={i} />
+          </React.Fragment>
+        ))}
+      </BreathScope>
     </CardBox>
   );
 }
@@ -129,8 +149,10 @@ export function SkeletonPage({ hero = true, rows, className }: SkeletonPageProps
     <ScreenBackground className={className}>
       {show ? (
         <View className="gap-4 px-4" style={{ paddingTop: insets.top + 16 }} accessible accessibilityLabel="Loading" accessibilityRole="progressbar">
-          {hero ? <SkeletonHero /> : null}
-          <SkeletonList rows={rows} />
+          <BreathScope>
+            {hero ? <SkeletonHero /> : null}
+            <SkeletonList rows={rows} />
+          </BreathScope>
         </View>
       ) : null}
     </ScreenBackground>

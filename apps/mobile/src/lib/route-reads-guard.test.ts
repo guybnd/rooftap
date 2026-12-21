@@ -12,10 +12,8 @@ import { describe, expect, it } from 'vitest';
 const src = path.resolve(__dirname, '..');
 
 const ALLOWED = [
-  'app/_layout.tsx', // useShowTabBar and PopGrowNoteReset: small leaves.
-  'components/nav/primary-tab-bar.tsx',
+  'app/_layout.tsx', // PopGrowNoteReset: a small leaf.
   'components/nav/section-switcher-sheet.tsx',
-  'components/nav/use-tab-bar-sections.ts',
   'features/settings/panels/navigation-settings.tsx',
   'lib/route-now.ts', // RouteNow, the one reader for the hosts.
   'lib/use-auth-guard.ts', // In RootEffects, a leaf that renders nothing.

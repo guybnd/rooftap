@@ -15,7 +15,7 @@ import { costInsights, type CostInsightMarks } from './cost-insights';
 import { costTargets, parseLocalDateOnly } from '../costs/costs';
 import { formatMoney } from '../../money-format';
 import type { CostItem } from '../../types';
-import { displayLocale } from '../../locale';
+import { formatDateTime } from '../../locale';
 
 /** How each person asked for summaries (user_settings.money_summaries). */
 export interface MoneySummaryPrefs {
@@ -153,7 +153,7 @@ export const MONEY_SUMMARY_QUIET_DAYS: Record<MoneySummaryKind, number> = { week
 
 function monthName(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleString(displayLocale(), { month: 'long' });
+  return formatDateTime(new Date(y, m - 1, 1), { month: 'long' });
 }
 
 function listOf(names: string[]): string {

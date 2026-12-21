@@ -11,6 +11,7 @@ import { CookHeadFace, CookHeads, cn, toast, type CookHead } from '@homeup/ui';
 import {
   DEFAULT_HEAD_DOCK,
   cookBadge,
+  cookHasRunningTimer,
   cookInitials,
   isCookModePath,
   getStoreEnvironment,
@@ -60,7 +61,10 @@ export function CookHeadsHost({ bottomInset }: { bottomInset: number }) {
   const inCookMode = useRouteSelect((p) => p !== null && isCookModePath(p));
   const openRoute = useOpenRoute();
   const list = cooks.cooks;
-  const now = useCookClock(list.length > 0);
+  // Ticks only while a timer counts down and the heads show (not in cook mode,
+  // where they step aside): paused and done timers hold still.
+  const sessions = React.useMemo(() => list.map((c) => c.session), [list]);
+  const now = useCookClock((at) => cooks.enabled && !inCookMode && cookHasRunningTimer(sessions, at));
   const [dock, setDock] = React.useState<HeadDock>(readDock);
   const [openId, setOpenId] = React.useState<string | null>(null);
 

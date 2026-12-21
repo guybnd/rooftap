@@ -233,8 +233,11 @@ export interface PopSinkBoxProps extends ViewProps {
  * loses either never remounts what is inside it.
  */
 export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, style, children, growClone, ...props }: PopSinkBoxProps) {
-  const { flat, kept } = flattenKeeping(style);
-  const { drop, face, corners } = splitBox(flat);
+  // Split again only when the style prop changes: a row keeps its style between draws.
+  const { kept, drop, face, corners } = React.useMemo(() => {
+    const flattened = flattenKeeping(style);
+    return { kept: flattened.kept, ...splitBox(flattened.flat) };
+  }, [style]);
   const dx = drop?.dx ?? travel?.dx ?? 0;
   const dy = drop?.dy ?? travel?.dy ?? 0;
   const sinkStyle = useSinkStyle(press ? press.sink : null, dx, dy);
@@ -334,7 +337,8 @@ export const StickerPressable = React.forwardRef<View, PopPressableProps>(functi
   const snap = useThemeMaterial().kit.press === 'snap';
   const own = usePopPress(snap);
   const press = given ?? own;
-  const key = styleKey(style);
+  // Fingerprinted again only when the style prop itself changes (Button keeps its own between draws).
+  const key = React.useMemo(() => styleKey(style), [style]);
   const split = React.useMemo(() => {
     const { flat, kept } = flattenKeeping(style);
     const parts = splitSticker(flat);

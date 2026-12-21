@@ -4,7 +4,6 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import {
-  getEventsForDay,
   monthGridDays,
   isSameLocalDay,
   type Appointment,
@@ -14,11 +13,12 @@ import {
 import { Text, cn, haptics } from '@homeup/ui';
 import { groupEventFillClasses } from './day-grid';
 import { displayLocale } from '@homeup/core';
+import { localDayKey, monthBarsByDay, type MonthBar } from './month-bars';
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const SHOWN = 2;
 
-type Bar = { key: string; title: string; className: string };
+const NO_BARS: MonthBar[] = [];
 
 interface MonthViewProps {
   month: Date;
@@ -31,23 +31,20 @@ interface MonthViewProps {
   onPressDay: (day: Date) => void;
 }
 
-export function MonthView({ month, selectedDay, appointments, groupEvents, calendarEvents, taskCountFor, onPressDay }: MonthViewProps) {
+// Memoised: picking a day re-renders the calendar screen, and the grid's
+// bars and counts are worked out once per month and data change, not per
+// cell on every render.
+export const MonthView = React.memo(function MonthView({ month, selectedDay, appointments, groupEvents, calendarEvents, taskCountFor, onPressDay }: MonthViewProps) {
   const today = new Date();
-  const days = monthGridDays(month);
-
-  const barsFor = (day: Date): Bar[] => [
-    ...calendarEvents
-      .filter((ev) => isSameLocalDay(new Date(ev.starts_at), day))
-      .map((ev) => ({ key: `g-${ev.id}`, title: ev.title || 'Untitled event', className: 'bg-secondary' })),
-    ...getEventsForDay(groupEvents, day).map((ev) => ({
-      key: `e-${ev.id}`,
-      title: ev.title,
-      className: groupEventFillClasses(ev.category),
-    })),
-    ...appointments
-      .filter((a) => isSameLocalDay(new Date(a.scheduled_at), day))
-      .map((a) => ({ key: `a-${a.id}`, title: 'Viewing', className: 'border border-border bg-card' })),
-  ];
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const days = React.useMemo(() => monthGridDays(month), [year, monthIndex]);
+  const barsByDay = React.useMemo(
+    () => monthBarsByDay(days, { calendarEvents, groupEvents, appointments }, groupEventFillClasses),
+    [days, calendarEvents, groupEvents, appointments],
+  );
+  const tasksByDay = React.useMemo(() => new Map(days.map((d) => [localDayKey(d), taskCountFor(d)])), [days, taskCountFor]);
 
   return (
     <View className="px-2">
@@ -63,8 +60,9 @@ export function MonthView({ month, selectedDay, appointments, groupEvents, calen
           const inMonth = day.getMonth() === month.getMonth();
           const selected = isSameLocalDay(day, selectedDay);
           const isToday = isSameLocalDay(day, today);
-          const bars = barsFor(day);
-          const more = Math.max(0, bars.length - SHOWN) + taskCountFor(day);
+          const key = localDayKey(day);
+          const bars = barsByDay.get(key) ?? NO_BARS;
+          const more = Math.max(0, bars.length - SHOWN) + (tasksByDay.get(key) ?? 0);
           return (
             <Pressable
               key={day.toDateString()}
@@ -110,4 +108,4 @@ export function MonthView({ month, selectedDay, appointments, groupEvents, calen
       </View>
     </View>
   );
-}
+});

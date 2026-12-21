@@ -174,9 +174,12 @@ export const TASK_WHO_FILTERS: readonly { value: TaskWhoFilter; label: string }[
   { value: 'private', label: 'Private' },
 ];
 
-/** The to-dos a people filter keeps. Private ones on screen are always yours. */
+/**
+ * The to-dos a people filter keeps. Private ones on screen are always yours.
+ * "All" hands back the same array, so a memo keyed on the result keeps it: don't edit the result in place.
+ */
 export function filterTasksByWho<T extends HouseholdTask>(tasks: readonly T[], filter: TaskWhoFilter, userId: string | null): T[] {
   if (filter === 'mine') return tasks.filter((t) => isAssignedTo(t, userId));
   if (filter === 'private') return tasks.filter((t) => !!t.private);
-  return [...tasks];
+  return tasks as T[];
 }

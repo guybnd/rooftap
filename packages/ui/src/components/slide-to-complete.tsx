@@ -94,40 +94,49 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
     onComplete();
   }, [onComplete, reduceMotion, popTheme, pop, burst, check]);
 
-  const pan = Gesture.Pan()
-    .enabled(!disabled && !finished && travel > 0)
-    .activeOffsetX([-6, 6])
-    .failOffsetY([-14, 14])
-    .onUpdate((event) => {
-      'worklet';
-      const next = Math.max(0, Math.min(travel, event.translationX));
-      offset.value = next;
-      // One buzz per frame at most: a fast flick crossing several steps
-      // buzzes the furthest one, and arming outranks a zipper step.
-      let click = -1;
-      for (let i = zipped.value + 1; i < ZIPPER_AT.length; i++) {
-        if (next < travel * ZIPPER_AT[i]) break;
-        zipped.value = i;
-        click = i;
-      }
-      const past = next >= travel * FINISH_AT ? 1 : 0;
-      if (past !== armed.value) {
-        armed.value = past;
-        if (past) click = ARM_STEP;
-      }
-      if (click >= 0) runOnJS(fireZip)(click);
-    })
-    .onEnd(() => {
-      'worklet';
-      if (offset.value >= travel * FINISH_AT) {
-        offset.value = withTiming(travel, { duration: MOTION_DURATIONS_MS.fast });
-        runOnJS(finish)();
-      } else {
-        offset.value = withTiming(0, { duration: MOTION_DURATIONS_MS.base });
-      }
-      armed.value = 0;
-      zipped.value = -1;
-    });
+  // Callers often pass a fresh onComplete: the gesture reads the latest finish
+  // through a ref, so it is built again only when what it checks changes.
+  const finishRef = React.useRef(finish);
+  finishRef.current = finish;
+  const finishLatest = React.useCallback(() => finishRef.current(), []);
+  const pan = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!disabled && !finished && travel > 0)
+        .activeOffsetX([-6, 6])
+        .failOffsetY([-14, 14])
+        .onUpdate((event) => {
+          'worklet';
+          const next = Math.max(0, Math.min(travel, event.translationX));
+          offset.value = next;
+          // One buzz per frame at most: a fast flick crossing several steps
+          // buzzes the furthest one, and arming outranks a zipper step.
+          let click = -1;
+          for (let i = zipped.value + 1; i < ZIPPER_AT.length; i++) {
+            if (next < travel * ZIPPER_AT[i]) break;
+            zipped.value = i;
+            click = i;
+          }
+          const past = next >= travel * FINISH_AT ? 1 : 0;
+          if (past !== armed.value) {
+            armed.value = past;
+            if (past) click = ARM_STEP;
+          }
+          if (click >= 0) runOnJS(fireZip)(click);
+        })
+        .onEnd(() => {
+          'worklet';
+          if (offset.value >= travel * FINISH_AT) {
+            offset.value = withTiming(travel, { duration: MOTION_DURATIONS_MS.fast });
+            runOnJS(finishLatest)();
+          } else {
+            offset.value = withTiming(0, { duration: MOTION_DURATIONS_MS.base });
+          }
+          armed.value = 0;
+          zipped.value = -1;
+        }),
+    [disabled, finished, travel, offset, zipped, armed, fireZip, finishLatest]
+  );
 
   // The screen-reader path finishes without a drag: land the thumb too.
   const finishFromAction = () => {

@@ -135,20 +135,28 @@ function Button({
   const popLit = material.pop && sketchKind && !popOff && (night || sketchKind === 'primary');
   const popIconInk = popLit ? (night ? VAPOR.ink : POP_DAY_INK) : null;
   const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? POP_ON_BLOCK_FILL : page.tints.buttonFill;
-  const sketchStyle = popOff
-    ? { ...popSticker('transparent', night && !block ? VAPOR.sub : night ? VAPOR.ink : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
-    : material.pop && sketchKind
-    ? popSticker(popFill, night ? VAPOR.ink : undefined)
-    : sketchKind
-    ? {
-        borderWidth: SKETCH_LINE,
-        borderColor: material.ink,
-        ...SKETCH_PILL_CORNERS,
-        // The fill goes in the style, not only the class: the shared press paints it on its face layer.
-        backgroundColor: sketchKind === 'quiet' ? material.sketchSurface : material.sketchPrimary,
-        boxShadow: sketchKind === 'primary' ? popDropShadow([0, 4], material.ink) : popDropShadow('m', material.ink),
-      }
-    : null;
+  // Kept between draws (same values, same object), so the sticker press does
+  // not flatten and fingerprint a new style on every draw.
+  const { pop: isPop, ink: sketchInk, sketchSurface, sketchPrimary } = material;
+  const sketchStyle = React.useMemo(
+    () =>
+      popOff
+        ? { ...popSticker('transparent', night && !block ? VAPOR.sub : night ? VAPOR.ink : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
+        : isPop && sketchKind
+        ? popSticker(popFill, night ? VAPOR.ink : undefined)
+        : sketchKind
+        ? {
+            borderWidth: SKETCH_LINE,
+            borderColor: sketchInk,
+            ...SKETCH_PILL_CORNERS,
+            // The fill goes in the style, not only the class: the shared press paints it on its face layer.
+            backgroundColor: sketchKind === 'quiet' ? sketchSurface : sketchPrimary,
+            boxShadow: sketchKind === 'primary' ? popDropShadow([0, 4], sketchInk) : popDropShadow('m', sketchInk),
+          }
+        : null,
+    [popOff, isPop, sketchKind, popFill, night, block, sketchInk, sketchSurface, sketchPrimary]
+  );
+  const rootStyle = React.useMemo(() => (sketchStyle && typeof style !== 'function' ? [sketchStyle, style] : style), [sketchStyle, style]);
   // M2 44px floor: `xs`/`icon-xs` are 24dp visual and `sm`/`icon-sm` are 36dp
   // visual (deliberately, to stay compact in header rows/quick-add controls)
   // - hitSlop closes the remaining gap to a >=44px touch target without
@@ -159,7 +167,7 @@ function Button({
     className: cn(buttonVariants({ variant, size }), className),
     accessibilityRole: 'button' as const,
     hitSlop: hitSlop ?? compactHitSlop,
-    style: sketchStyle && typeof style !== 'function' ? [sketchStyle, style] : style,
+    style: rootStyle,
     onPressIn,
     onPressOut,
     ...props,

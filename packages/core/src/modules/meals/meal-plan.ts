@@ -13,7 +13,7 @@ import { withoutStaples } from '../recipes/scan-match';
 import { lookupDefaultShelfLife } from '../groceries/shelf-life-defaults';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
 import { compareStrings } from '../../sort';
-import { displayLocale, zonedDateTime } from '../../locale';
+import { zonedDateTime, formatDate } from '../../locale';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
 
@@ -74,14 +74,14 @@ function parseISO(dateISO: string): Date {
 /** "Mon 27": a night's row label. */
 export function mealNightLabel(dateISO: string): { weekday: string; day: string } {
   const date = parseISO(dateISO);
-  return { weekday: date.toLocaleDateString(displayLocale(), { weekday: 'short' }), day: String(date.getDate()) };
+  return { weekday: formatDate(date, { weekday: 'short' }), day: String(date.getDate()) };
 }
 
 /** "Mon 27 Oct to Sun 2 Nov": the week's caption. */
 export function mealWeekRangeLabel(weekStart: string): string {
   const fmt = (iso: string) => {
     const d = parseISO(iso);
-    return `${d.toLocaleDateString(displayLocale(), { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString(displayLocale(), { month: 'short' })}`;
+    return `${formatDate(d, { weekday: 'short' })} ${d.getDate()} ${formatDate(d, { month: 'short' })}`;
   };
   return `${fmt(weekStart)} to ${fmt(addDaysISO(weekStart, WEEK_NIGHTS - 1))}`;
 }
@@ -128,7 +128,9 @@ export function mealDishesByDate(
   const rows = new Map<string, MealPlanEntry[]>();
   for (const e of entries) {
     if (!e || e.deleted || (e.slot ?? 'dinner') !== slot) continue;
-    rows.set(e.date, [...(rows.get(e.date) ?? []), e]);
+    const list = rows.get(e.date);
+    if (list) list.push(e);
+    else rows.set(e.date, [e]);
   }
   const out = new Map<string, MealPlanEntry[]>();
   for (const [date, list] of rows) {
@@ -582,7 +584,7 @@ Rules:
 /** The draft request's user message. */
 export function mealDraftPrompt(req: MealDraftRequest): string {
   const lines: string[] = [];
-  lines.push(`Dates to fill: ${req.dates.map((d) => `${d} (${parseISO(d).toLocaleDateString(displayLocale(), { weekday: 'short' })})`).join(', ')}`);
+  lines.push(`Dates to fill: ${req.dates.map((d) => `${d} (${formatDate(parseISO(d), { weekday: 'short' })})`).join(', ')}`);
   if (req.planned.length) lines.push(`Already planned: ${req.planned.map((p) => `${p.date} ${p.title}`).join('; ')}`);
   if (req.busy.length) lines.push(`Busy evenings: ${req.busy.map((b) => `${b.date} ${b.title} at ${b.time}`).join('; ')}`);
   if (req.goingOff.length) {

@@ -10,7 +10,7 @@
 import { addDaysISO, daysBetweenISO, toISODate } from '../../date-utils';
 import type { HeroItem } from '../../hero';
 import { compareStrings } from '../../sort';
-import { displayLocale } from '../../locale';
+import { formatDate } from '../../locale';
 
 export type BinLid = 'red' | 'yellow' | 'green' | 'blue' | 'purple' | 'grey' | 'other';
 export type BinSource = 'manual' | 'council' | 'home-assistant';
@@ -332,14 +332,14 @@ export function binDayLabel(dateISO: string, todayISO: string): string {
   if (days === 1) return 'Tomorrow';
   const [y, m, d] = dateISO.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  if (days > 1 && days < 7) return date.toLocaleDateString(displayLocale(), { weekday: 'long' });
-  return date.toLocaleDateString(displayLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  if (days > 1 && days < 7) return formatDate(date, { weekday: 'long' });
+  return formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /** "Wed 24 Dec", for a change row. */
 export function binShortDate(dateISO: string): string {
   const [y, m, d] = dateISO.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(displayLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  return formatDate(new Date(y, m - 1, d), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /** One line for a change: "Moves to Sat 27 Dec" or "No collection". */

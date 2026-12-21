@@ -11,7 +11,7 @@ import { BILL_CATEGORIES } from './recent-spend';
 import { mergeJointCopies, type BankAccountSummary, type BankTransaction, type CostActual, type CostBankLink } from './up-bank';
 import type { CostCadence, CostCategory, CostItem } from '../../types';
 import { compareStrings } from '../../sort';
-import { displayLocale } from '../../locale';
+import { formatDateTime } from '../../locale';
 
 const DAY_MS = 86_400_000;
 
@@ -386,7 +386,7 @@ export function weeklyMoneyDigest(input: WeeklyDigestInput): string | null {
     parts.push(['Bills in the next 7 days:', ...bills.map((b) => `- ${b.item.name}, ${formatMoney(b.amountCents)}, ${relativeDay(b.due, now)}`)].join('\n'));
   }
   const forecast = monthForecast(items, input.bank, input.monthSpentCents, now);
-  const month = now.toLocaleString(displayLocale(), { month: 'long' });
+  const month = formatDateTime(now, { month: 'long' });
   if (forecast.forecastCents > 0) {
     parts.push(`${month} is on track for ${formatMoney(forecast.forecastCents)}, with ${formatMoney(forecast.spentCents)} spent so far. [Open Costs](/costs)`);
   }

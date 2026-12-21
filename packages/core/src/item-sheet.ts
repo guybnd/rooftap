@@ -5,7 +5,7 @@
 // every module's sheet read these, so a row says the same thing everywhere.
 import { addDaysISO, daysBetweenISO, dueDayLabel, formatTime12h } from './date-utils';
 import { wasDueLabel } from './waiting-on';
-import { displayLocale } from './locale';
+import { formatDate } from './locale';
 
 /**
  * Guy's pick S3 (HOUP-926, Dec 14): an item's sheet lists the details that
@@ -98,7 +98,7 @@ export function weekStripOffsetFor(value: string, today: string): number {
 export function weekStripMonth(days: WeekStripDay[]): string {
   const mid = days[3] ?? days[0];
   const [y, m] = mid.iso.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString(displayLocale(), { month: 'long' });
+  return formatDate(new Date(y, m - 1, 1), { month: 'long' });
 }
 
 /**

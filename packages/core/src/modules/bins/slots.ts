@@ -6,16 +6,12 @@
 // colours (`binLidsOf`), which each app's bins row part draws.
 
 import { useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { binChanges$, binStreams$ } from '../../data/stores';
 import { useReconnectSync } from '../../data/create-group-store';
+import { useRows } from '../../data/use-rows';
 import type { CalendarEntry, CalendarRange, CalendarSource, HomeAgendaSource } from '../../slots/types';
 import { binCollections, binNamesPhrase, type BinChange, type BinStream } from './bins';
 import { useBins } from './use-bins';
-
-function live<T extends { deleted: boolean }>(record: Record<string, T | undefined> | undefined): T[] {
-  return Object.values(record ?? {}).filter((r): r is T => !!r && !r.deleted);
-}
 
 /** The collection days in range as calendar entries. */
 export function binsCalendarEntries(
@@ -59,8 +55,9 @@ export const binsCalendarSource: CalendarSource = {
     const changes$ = binChanges$(groupId);
     useReconnectSync(streams$);
     useReconnectSync(changes$);
-    const streams = use$(() => live(streams$.get()));
-    const changes = use$(() => live(changes$.get()));
+    // useRows keeps the arrays' identity until a row changes, so the entries keep theirs too.
+    const streams = useRows(streams$);
+    const changes = useRows(changes$);
     return useMemo(() => binsCalendarEntries(streams, changes, range), [streams, changes, range]);
   },
 };

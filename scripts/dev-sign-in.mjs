@@ -5,7 +5,8 @@
 // It reads the server's service key from .env.local, asks the server for a
 // one-time magic-link token (admin generate_link, no email is sent), and opens
 // mobile://dev-sign-in?token_hash=... in the app. The app trades the token for
-// a session. Only the dev variant (com.homeup.mobile.dev) accepts the link.
+// a session. Only the dev variant (com.homeup.mobile.dev) and the perf build
+// (com.homeup.mobile.perf) accept the link.
 // The store app ignores it (apps/mobile/src/lib/dev-sign-in.ts says why).
 //
 // Usage:
@@ -47,6 +48,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DEV_PKG = 'com.homeup.mobile.dev';
+// Packages that take the link (apps/mobile/src/lib/dev-sign-in.ts isDevVariant).
+const LINK_PKGS = [DEV_PKG, 'com.homeup.mobile.perf'];
 
 function fail(msg) {
   console.error(`dev-sign-in: ${msg}`);
@@ -192,7 +195,7 @@ const adb = (...a) => adbOut(['-s', serial, ...a]);
 if (!adb('shell', 'pm', 'list', 'packages', pkg).split(/\r?\n/).some((l) => l.trim() === `package:${pkg}`)) {
   fail(`${pkg} is not installed on ${serial}.`);
 }
-if (pkg !== DEV_PKG) console.warn(`dev-sign-in: only ${DEV_PKG} accepts the link. ${pkg} will ignore it.`);
+if (!LINK_PKGS.includes(pkg)) console.warn(`dev-sign-in: only ${LINK_PKGS.join(' and ')} accept the link. ${pkg} will ignore it.`);
 
 if (opts.reset) await resetDemo();
 

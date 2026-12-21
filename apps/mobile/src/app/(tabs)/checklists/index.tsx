@@ -17,7 +17,6 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { use$ } from '@legendapp/state/react';
 import { useRouter, type Href } from 'expo-router';
 import { ListChecks } from 'lucide-react-native';
 import {
@@ -71,10 +70,11 @@ export default function ChecklistsSectionScreen() {
   const { writeRow: writeTask } = useStoreHelpers(tasks$, currentUserId);
   const storeLoaded = useStoreLoaded(lists$, items$);
 
-  const lists = use$(() =>
-    Object.values(lists$.get() ?? {})
-      .filter((c): c is Checklist => !!c && !c.deleted)
-      .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+  // useRows: the same rows until one really changes, so the memos below hold.
+  const listRows = useRows(lists$);
+  const lists = React.useMemo(
+    () => [...listRows].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
+    [listRows]
   );
   const allItems = useRows(items$);
 
@@ -88,8 +88,8 @@ export default function ChecklistsSectionScreen() {
     return m;
   }, [allItems]);
 
-  const active = lists.filter((l) => !l.completed_at);
-  const completed = lists.filter((l) => l.completed_at);
+  const active = React.useMemo(() => lists.filter((l) => !l.completed_at), [lists]);
+  const completed = React.useMemo(() => lists.filter((l) => l.completed_at), [lists]);
 
   // HOUP-208: flatten active/completed groups into one FlashList data array
   // (the HOUP-205/206 pattern).
@@ -109,7 +109,7 @@ export default function ChecklistsSectionScreen() {
 
   // "Start again": clone a completed list into a fresh unchecked run, archive
   // the source, re-link a dashboard to-do if it had one, and open the new run.
-  const startAgain = (source: Checklist) => {
+  const startAgain = React.useCallback((source: Checklist) => {
     const sourceItems = itemsByList.get(source.id) ?? [];
     const { checklist, items: freshItems } = cloneRun({
       source,
@@ -126,7 +126,31 @@ export default function ChecklistsSectionScreen() {
     }
     patchList(source.id, { completed_at: new Date().toISOString() } as Partial<Checklist>);
     router.push(`/checklists/${checklist.id}` as Href);
-  };
+  }, [itemsByList, currentUserId, writeList, writeItem, syncTask, writeTask, patchList, router]);
+
+  // Stable between renders that change no row: FlashList then skips the rows.
+  const renderItem = React.useCallback<ListRenderItem<SectionRow<Checklist>>>(({ item: row, index }) => {
+    const prev = index > 0 ? flatData[index - 1] : undefined;
+    const spacing = rowSpacingClassName(prev, row);
+    if (row.kind === 'group-header') {
+      return (
+        <ListSlice card={cards.get(row.id) ?? row.id} className={spacing}>
+          <Text className="cap-inscription px-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">{row.label}</Text>
+        </ListSlice>
+      );
+    }
+    const list = row.item;
+    return (
+      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
+        <ChecklistRow
+          list={list}
+          items={itemsByList.get(list.id) ?? []}
+          onPress={() => router.push(`/checklists/${list.id}` as Href)}
+          onStartAgain={list.completed_at ? () => startAgain(list) : undefined}
+        />
+      </ListSlice>
+    );
+  }, [flatData, cards, itemsByList, router, startAgain]);
 
   if (cacheLoading || (!storeLoaded && lists.length === 0)) {
     return (
@@ -163,29 +187,6 @@ export default function ChecklistsSectionScreen() {
       )}
     </View>
   );
-
-  const renderItem: ListRenderItem<SectionRow<Checklist>> = ({ item: row, index }) => {
-    const prev = index > 0 ? flatData[index - 1] : undefined;
-    const spacing = rowSpacingClassName(prev, row);
-    if (row.kind === 'group-header') {
-      return (
-        <ListSlice card={cards.get(row.id) ?? row.id} className={spacing}>
-          <Text className="cap-inscription px-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">{row.label}</Text>
-        </ListSlice>
-      );
-    }
-    const list = row.item;
-    return (
-      <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
-        <ChecklistRow
-          list={list}
-          items={itemsByList.get(list.id) ?? []}
-          onPress={() => router.push(`/checklists/${list.id}` as Href)}
-          onStartAgain={list.completed_at ? () => startAgain(list) : undefined}
-        />
-      </ListSlice>
-    );
-  };
 
   return (
     <ScreenBackground>

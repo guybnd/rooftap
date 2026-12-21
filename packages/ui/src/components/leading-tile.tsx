@@ -10,6 +10,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
 import { useSectionId } from './section-glow';
 import { stickerStyle } from '../lib/sticker-style';
+import { cacheByKey } from '../lib/key-cache';
 
 export type LeadingTileIcon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
@@ -24,9 +25,12 @@ export function usePopKeywordGlyph(text: string | null | undefined): LeadingTile
   const material = useThemeMaterial();
   const on = usePopKeywords();
   if (!material.pop || !on || !keywordGlyph) return null;
-  const icon = popKeywordIcon(text);
+  const icon = text ? keywordIconOf(text) : null;
   return (icon && keywordGlyph(icon)) || null;
 }
+
+// A title's keyword is the same every draw: scan the keyword list once per title.
+const keywordIconOf = cacheByKey((text: string) => popKeywordIcon(text), 1000);
 
 export type LeadingTileSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -78,29 +82,36 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
   const popBase = material.pop ? popTile(tileHue, night) : null;
   const pop = popBase && night && block ? { ...popBase, tile: VAPOR.ink, glyph: block } : popBase;
   const ink = night ? VAPOR.ink : POP_INK;
-  const sketch = pop
-    ? {
-        ...stickerStyle({ fill: pop.tile, line: 2, ink, drop: [2, 2], shape: blobCorners(popBlobIndex(tileHue), dims.box) }, night),
-      }
-    : material.sketch
-    ? {
-        ...stickerStyle(
-          {
-            ink: material.ink,
-            drop: [0, 2],
-            shape: { borderTopLeftRadius: dims.radius, borderTopRightRadius: dims.radius * 2.4, borderBottomRightRadius: dims.radius * 0.9, borderBottomLeftRadius: dims.radius * 2.2 },
-          },
-          false
-        ),
-        transform: [{ rotate: '-3deg' }],
-      }
-    : null;
+  // The sticker's style depends only on these, so it is built once, not on every draw of every row.
+  const popFill = pop ? pop.tile : null;
+  const { sketch: sketchLook, ink: sketchInk } = material;
+  const sketch = React.useMemo(
+    () =>
+      popFill !== null
+        ? stickerStyle({ fill: popFill, line: 2, ink, drop: [2, 2], shape: blobCorners(popBlobIndex(tileHue), dims.box) }, night)
+        : sketchLook
+        ? {
+            ...stickerStyle(
+              {
+                ink: sketchInk,
+                drop: [0, 2],
+                shape: { borderTopLeftRadius: dims.radius, borderTopRightRadius: dims.radius * 2.4, borderBottomRightRadius: dims.radius * 0.9, borderBottomLeftRadius: dims.radius * 2.2 },
+              },
+              false
+            ),
+            transform: [{ rotate: '-3deg' }],
+          }
+        : null,
+    [popFill, ink, tileHue, dims, night, sketchLook, sketchInk]
+  );
   // Graphite (theme kit `glow: 'edge'`): a ring and a glow in the tile's own hue (core GRAPHITE_GLOW.tile).
-  const edge = material.kit.glow === 'edge' ? { boxShadow: edgeTileShadow(swatch.glyph, glow) } : null;
+  const edgeOn = material.kit.glow === 'edge';
+  const edge = React.useMemo(() => (edgeOn ? { boxShadow: edgeTileShadow(swatch.glyph, glow) } : null), [edgeOn, swatch.glyph, glow]);
+  const base = React.useMemo(() => ({ width: dims.box, height: dims.box, borderRadius: dims.radius, backgroundColor: swatch.tile }), [dims, swatch.tile]);
   return (
     <View
       className={cn('shrink-0 items-center justify-center', className)}
-      style={[{ width: dims.box, height: dims.box, borderRadius: dims.radius, backgroundColor: swatch.tile }, sketch, edge, style]}
+      style={[base, sketch, edge, style]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       {...props}
@@ -116,10 +127,14 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
  * mean of its two percentages.
  */
 function blobCorners(index: number, box: number) {
+  return blobCornersOf(`${index}:${box}`);
+}
+const blobCornersOf = cacheByKey((key: string) => {
+  const [index, box] = key.split(':').map(Number);
   const [h, v] = POP_BLOBS[index].split('/').map((part) => part.trim().split(/\s+/).map((p) => parseFloat(p) / 100));
   const r = (i: number) => ((h[i] + v[i]) / 2) * box;
   return { borderTopLeftRadius: r(0), borderTopRightRadius: r(1), borderBottomRightRadius: r(2), borderBottomLeftRadius: r(3) };
-}
+}, 200);
 
 /** One small keyword picture after a row title, for rows with no leading tile (Pop only). */
 export function PopKeywordMark({ text, size = 17 }: { text: string | null | undefined; size?: number }) {

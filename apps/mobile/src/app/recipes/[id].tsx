@@ -56,6 +56,7 @@ import {
   methodFields,
   useStepEditor,
   stepTimerStates,
+  cookHasRunningTimer,
   useCookClock,
   useCooks,
   cookModeHref,
@@ -146,7 +147,7 @@ export default function RecipeDetailScreen() {
   // while it has timers.
   const cooks = useCooks(group?.id, currentUserId);
   const cook = cooks.cookForRecipe(recipeId);
-  const now = useCookClock(!!cook && cook.session.timers.length > 0);
+  const now = useCookClock((at) => cookHasRunningTimer(cook?.session, at));
   // Steps are edited right on the Steps tab; each change saves at once.
   const withStepsColumn = modules.server('recipes.steps');
   const stepEditor = useStepEditor(

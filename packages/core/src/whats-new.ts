@@ -154,7 +154,11 @@ export function buildWhatsNewView(
 
   const releaseDate = new Map(releases.map((r) => [r.version, r.date]));
   const byVersion = new Map<string | null, WhatsNewEntry[]>();
-  for (const e of rows) byVersion.set(e.version, [...(byVersion.get(e.version) ?? []), e]);
+  for (const e of rows) {
+    const list = byVersion.get(e.version);
+    if (list) list.push(e);
+    else byVersion.set(e.version, [e]);
+  }
   // Unreleased changes are newest; releases by date, newest first.
   const versionDate = (v: string | null, list: WhatsNewEntry[]) =>
     (v && releaseDate.get(v)) || list.reduce((max, e) => (e.date > max ? e.date : max), '');

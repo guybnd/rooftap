@@ -79,8 +79,8 @@ export function RecipeRow({
       {/* The recipe's picture when it has one; else its method glyph, the recipe's own content glyph (Hearth tenants). */}
       <ListItemLeading className="h-10 w-10 overflow-hidden rounded-xl bg-muted">
         {photoUrl ? (
-          // The storage path is the cache key: a signed link changes every hour, the picture doesn't.
-          <Image source={{ uri: photoUrl, cacheKey: recipe.photo_path ?? undefined }} style={{ width: 40, height: 40 }} contentFit="cover" transition={120} accessibilityIgnoresInvertColors />
+          // The storage path is the cache key: a signed link changes every hour, the picture doesn't. recyclingKey: a recycled FlashList row drops the last recipe's picture at once.
+          <Image source={{ uri: photoUrl, cacheKey: recipe.photo_path ?? undefined }} recyclingKey={recipe.id} style={{ width: 40, height: 40 }} contentFit="cover" transition={120} accessibilityIgnoresInvertColors />
         ) : (
           <Text className="text-lg">{recipeGlyph(recipe.title, recipe.method)}</Text>
         )}

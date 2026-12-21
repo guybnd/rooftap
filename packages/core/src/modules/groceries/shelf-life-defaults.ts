@@ -351,15 +351,46 @@ export function buildDefaultMap(): Map<string, number> {
  * short names like "ice" don't cross-match "rice", "ham" ⊄ "sham", etc.).
  */
 export function lookupDefault(name: string): ShelfLifeDefault | null {
-  const target = canonicalizeItemName(name);
-  if (!target) return null;
-  for (const entry of SHELF_LIFE_DEFAULTS) {
-    if (canonicalizeItemName(entry.name) === target) return entry;
-  }
-  if (target.length < 4) return null;
+  const cached = lookupCache.get(name);
+  if (cached !== undefined) return cached;
+  const found = findDefault(name);
+  if (lookupCache.size >= LOOKUP_CACHE_MAX) lookupCache.clear();
+  lookupCache.set(name, found);
+  return found;
+}
+
+// The defaults' canonical names, worked out once instead of for each of ~280 entries on every lookup
+// (a grocery list looks up every row). `exact` keeps the first entry per name, like the scan did;
+// `partial` keeps list order for the substring pass.
+interface DefaultIndex {
+  exact: Map<string, ShelfLifeDefault>;
+  partial: { key: string; entry: ShelfLifeDefault }[];
+}
+let defaultIndex: DefaultIndex | null = null;
+const lookupCache = new Map<string, ShelfLifeDefault | null>();
+const LOOKUP_CACHE_MAX = 2000;
+
+function indexDefaults(): DefaultIndex {
+  if (defaultIndex) return defaultIndex;
+  const exact = new Map<string, ShelfLifeDefault>();
+  const partial: DefaultIndex['partial'] = [];
   for (const entry of SHELF_LIFE_DEFAULTS) {
     const key = canonicalizeItemName(entry.name);
-    if (key.length < 4) continue;
+    if (!exact.has(key)) exact.set(key, entry);
+    if (key.length >= 4) partial.push({ key, entry });
+  }
+  defaultIndex = { exact, partial };
+  return defaultIndex;
+}
+
+function findDefault(name: string): ShelfLifeDefault | null {
+  const target = canonicalizeItemName(name);
+  if (!target) return null;
+  const { exact, partial } = indexDefaults();
+  const hit = exact.get(target);
+  if (hit) return hit;
+  if (target.length < 4) return null;
+  for (const { key, entry } of partial) {
     if (target.includes(key) || key.includes(target)) return entry;
   }
   return null;

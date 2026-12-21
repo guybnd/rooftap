@@ -21,7 +21,7 @@ import type { DaySpend } from './recent-spend';
 import { CATEGORY_META } from './costs';
 import { compareStrings } from '../../sort';
 import { UP_API } from '../../hosts';
-import { displayLocale, utcDayKey } from '../../locale';
+import { utcDayKey, formatDate } from '../../locale';
 
 export const UP_API_BASE = UP_API;
 
@@ -976,7 +976,7 @@ export function bankDayLabel(iso: string, now: Date = new Date()): string {
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
-  const label = d.toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short' });
+  const label = formatDate(d, { day: 'numeric', month: 'short' });
   return d.getFullYear() === now.getFullYear() ? label : `${label} ${d.getFullYear()}`;
 }
 

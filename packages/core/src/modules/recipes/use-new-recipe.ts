@@ -6,16 +6,12 @@
 // (module-features.ts). Off means the shopping list isn't read.
 
 import { useCallback, useMemo } from 'react';
-import { use$ } from '@legendapp/state/react';
 import { recipes$, recipeIngredients$, groceryItems$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
+import { useRows } from '../../data/use-rows';
 import { useModules } from '../../modules-store';
 import { recipeCuisines } from './recipes';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
-
-function live<T extends { deleted: boolean }>(record: Record<string, T | undefined> | undefined): T[] {
-  return Object.values(record ?? {}).filter((r): r is T => !!r && !r.deleted);
-}
 
 export function useNewRecipe(groupId: string | null | undefined, currentUserId: string | null | undefined) {
   const modules = useModules();
@@ -32,9 +28,10 @@ export function useNewRecipe(groupId: string | null | undefined, currentUserId: 
   const { writeRow: writeRecipe } = useStoreHelpers(recs$, currentUserId ?? null);
   const { writeRow: writeIngredient } = useStoreHelpers(ings$, currentUserId ?? null);
 
-  const groceryItems = use$(() => live<GroceryItem>(items$.get()));
-  const allIngredients = use$(() => live<RecipeIngredient>(ings$.get()));
-  const allRecipes = use$(() => live<Recipe>(recs$.get()));
+  // useRows keeps each array until a row changes, so the form's memos (and the cuisine list) don't rerun every render.
+  const groceryItems = useRows<GroceryItem>(items$);
+  const allIngredients = useRows<RecipeIngredient>(ings$);
+  const allRecipes = useRows<Recipe>(recs$);
   const cuisineSuggestions = useMemo(() => {
     const set = new Set<string>();
     for (const r of allRecipes) for (const c of recipeCuisines(r)) set.add(c);
@@ -50,5 +47,8 @@ export function useNewRecipe(groupId: string | null | undefined, currentUserId: 
     [writeRecipe, writeIngredient],
   );
 
-  return { groceryItems, allIngredients, cuisineSuggestions, saveRecipe };
+  return useMemo(
+    () => ({ groceryItems, allIngredients, cuisineSuggestions, saveRecipe }),
+    [groceryItems, allIngredients, cuisineSuggestions, saveRecipe],
+  );
 }

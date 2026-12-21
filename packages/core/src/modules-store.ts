@@ -45,11 +45,35 @@ interface ModulesState {
   enabled: ReadonlySet<ModuleId>;
 }
 
-function compute(rows: GroupModuleRow[] | null, available: string[] | null, schema: ServerSchema): ModulesState {
-  const offered = availableModules(available, schema);
+function compute(rows: GroupModuleRow[] | null, available: string[] | null, schema: ServerSchema, prev?: ModulesState): ModulesState {
+  let offered = availableModules(available, schema);
   const offeredIds = offered.map((m) => m.id);
-  const enabled = rows === null ? new Set(offeredIds) : resolveEnabledModules({ available: offeredIds, rows });
+  let enabled: ReadonlySet<ModuleId> = rows === null ? new Set(offeredIds) : resolveEnabledModules({ available: offeredIds, rows });
+  // Keep the previous list and Set when their members are the same, so whatever reads them doesn't redo its work.
+  if (prev) {
+    if (sameItems(prev.offered, offered)) offered = prev.offered;
+    if (sameMembers(prev.enabled, enabled)) enabled = prev.enabled;
+  }
   return { rows, available, schema, offered, enabled };
+}
+
+function sameItems<T>(a: readonly T[] | null, b: readonly T[] | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((x, i) => x === b[i]);
+}
+
+function sameMembers<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
+function sameRows(a: GroupModuleRow[] | null, b: GroupModuleRow[] | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((row, i) => JSON.stringify(row) === JSON.stringify(b[i]));
 }
 
 // The server render (web SSR) never knows the household, so it shows every
@@ -69,14 +93,18 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Replace the household's switches. null = unknown (keeps every offered module on). */
+// Each setter does nothing when the value is the one already held: DataCacheProvider feeds the store on
+// every load and every realtime echo, and each emit redrew every useModules reader.
 export function setModuleRows(rows: GroupModuleRow[] | null): void {
-  state = compute(rows, state.available, state.schema);
+  if (sameRows(state.rows, rows)) return;
+  state = compute(rows, state.available, state.schema, state);
   emit();
 }
 
 /** Replace the list of modules the server offers. null = all. */
 export function setAvailableModules(available: string[] | null): void {
-  state = compute(state.rows, available, state.schema);
+  if (sameItems(state.available, available)) return;
+  state = compute(state.rows, available, state.schema, state);
   emit();
 }
 
@@ -86,7 +114,8 @@ export function setAvailableModules(available: string[] | null): void {
  * = not known yet.
  */
 export function setServerSchema(schema: ServerSchema): void {
-  state = compute(state.rows, state.available, schema);
+  if (state.schema === schema) return;
+  state = compute(state.rows, state.available, schema, state);
   emit();
 }
 
@@ -207,6 +236,34 @@ export interface UseModules {
   schema: ServerSchema;
 }
 
+// One UseModules object per state, shared by every reader: the update list and the closures are worked
+// out once per change of state, not once per mounted useModules.
+const derivedModules = new WeakMap<ModulesState, UseModules>();
+
+function modulesFor(s: ModulesState): UseModules {
+  const kept = derivedModules.get(s);
+  if (kept) return kept;
+  const derived: UseModules = {
+    enabled: s.enabled,
+    isEnabled: (id: ModuleId) => s.enabled.has(id),
+    isSectionEnabled: (sectionId: string) => isSectionEnabled(sectionId, s.enabled),
+    both: (a: ModuleId, b: ModuleId) => s.enabled.has(a) && s.enabled.has(b),
+    feature: (id: ModuleFeatureId) => isFeatureEnabled(id, s.enabled),
+    offered: s.offered,
+    known: s.rows !== null,
+    server: (id: ServerFeatureId) => serverSupports(id, s.schema),
+    serverUpdateAdds: [
+      ...availableModules(s.available, undefined)
+        .filter((m) => m.minSchema && !s.offered.includes(m))
+        .map((m) => ({ minSchema: m.minSchema as string, label: m.label })),
+      ...missingServerFeatures(s.schema),
+    ],
+    schema: s.schema,
+  };
+  derivedModules.set(s, derived);
+  return derived;
+}
+
 /**
  * One cross-module feature's switch, for a component drawn many times (a list
  * row): it reads a boolean, so it builds none of useModules()'s helpers per
@@ -222,26 +279,7 @@ export function useModuleFeature(id: ModuleFeatureId): boolean {
 
 export function useModules(): UseModules {
   const s = useSyncExternalStore(subscribe, () => state, () => UNKNOWN_STATE);
-  return useMemo(
-    () => ({
-      enabled: s.enabled,
-      isEnabled: (id: ModuleId) => s.enabled.has(id),
-      isSectionEnabled: (sectionId: string) => isSectionEnabled(sectionId, s.enabled),
-      both: (a: ModuleId, b: ModuleId) => s.enabled.has(a) && s.enabled.has(b),
-      feature: (id: ModuleFeatureId) => isFeatureEnabled(id, s.enabled),
-      offered: s.offered,
-      known: s.rows !== null,
-      server: (id: ServerFeatureId) => serverSupports(id, s.schema),
-      serverUpdateAdds: [
-        ...availableModules(s.available, undefined)
-          .filter((m) => m.minSchema && !s.offered.includes(m))
-          .map((m) => ({ minSchema: m.minSchema as string, label: m.label })),
-        ...missingServerFeatures(s.schema),
-      ],
-      schema: s.schema,
-    }),
-    [s]
-  );
+  return modulesFor(s);
 }
 
 

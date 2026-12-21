@@ -4,6 +4,7 @@ import {
   dateTimeFormat,
   displayLocale,
   formatDate,
+  formatDateTime,
   formatNumber,
   formatTime,
   MACHINE_LOCALE,
@@ -84,6 +85,79 @@ describe('labels follow the household region', () => {
     setAppLocaleRegion('US');
     expect(displayLocale('AU')).toBe('en-AU');
     expect(displayLocale(null)).toBe('en-US');
+  });
+});
+
+describe('cached formatters', () => {
+  afterEach(() => setAppLocaleRegion(null));
+
+  // Every options shape the app passes, and the ones whose default fields differ by method.
+  const shapes: (Intl.DateTimeFormatOptions | undefined)[] = [
+    undefined,
+    {},
+    { weekday: 'long' },
+    { weekday: 'short', month: 'short', day: 'numeric' },
+    { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
+    { month: 'narrow', timeZone: 'UTC' },
+    { month: 'long' },
+    { hour: 'numeric', minute: '2-digit' },
+    { hour: 'numeric' },
+    { weekday: 'short', hour: 'numeric', minute: '2-digit' },
+    { timeZone: 'UTC' },
+    { era: 'short' },
+    { dateStyle: 'medium' },
+    { timeStyle: 'short' },
+  ];
+  const dates = [new Date(2026, 11, 11, 15, 30, 5), new Date(Date.UTC(2026, 0, 1)), new Date('not a date')];
+
+  it('writes exactly what toLocaleDateString, toLocaleTimeString and toLocaleString write', () => {
+    for (const region of ['AU', 'US', 'GB']) {
+      setAppLocaleRegion(region);
+      const locale = displayLocale();
+      for (const d of dates) {
+        for (const opts of shapes) {
+          const call = (f: () => string) => {
+            try {
+              return f();
+            } catch (e) {
+              return `throws ${(e as Error).name}`;
+            }
+          };
+          const label = `${region} ${String(d)} ${JSON.stringify(opts)}`;
+          expect(call(() => formatDate(d, opts as Intl.DateTimeFormatOptions)), label).toBe(call(() => d.toLocaleDateString(locale, opts)));
+          expect(call(() => formatDateTime(d, opts as Intl.DateTimeFormatOptions)), label).toBe(call(() => d.toLocaleString(locale, opts)));
+          if (opts) expect(call(() => formatTime(d, opts)), label).toBe(call(() => d.toLocaleTimeString(locale, opts)));
+        }
+      }
+      for (const n of [0, 1234.5, -9876543.21, Number.NaN]) {
+        expect(formatNumber(n)).toBe(n.toLocaleString(locale));
+        expect(formatNumber(n, { maximumFractionDigits: 0 })).toBe(n.toLocaleString(locale, { maximumFractionDigits: 0 }));
+      }
+    }
+  });
+
+  it('reuses one formatter for the same locale and options', () => {
+    expect(dateTimeFormat({ month: 'short' })).toBe(dateTimeFormat({ month: 'short' }));
+    setAppLocaleRegion('US');
+    const us = dateTimeFormat({ month: 'short' });
+    setAppLocaleRegion('GB');
+    expect(dateTimeFormat({ month: 'short' })).not.toBe(us);
+  });
+});
+
+describe('cached formatters follow a time zone change', () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = tz;
+  });
+
+  it('formats in the new zone after the device moves', () => {
+    const at = new Date('2026-12-11T23:00:00Z');
+    process.env.TZ = 'Australia/Sydney';
+    expect(formatTime(at)).toBe(at.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' }));
+    process.env.TZ = 'Europe/London';
+    expect(formatTime(at)).toBe(at.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' }));
+    expect(formatDate(at, { weekday: 'short' })).toBe(at.toLocaleDateString(displayLocale(), { weekday: 'short' }));
   });
 });
 

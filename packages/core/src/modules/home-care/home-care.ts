@@ -15,7 +15,7 @@
 
 import { addDaysISO, daysBetweenISO } from '../../date-utils';
 import { compareStrings } from '../../sort';
-import { displayLocale } from '../../locale';
+import { formatDate } from '../../locale';
 
 export type CareUnit = 'day' | 'week' | 'month' | 'year';
 
@@ -247,7 +247,7 @@ export function careDue(job: Pick<CareJob, 'next_due' | 'season_month'>, todayIS
   const tone: CareDueTone = diff <= CARE_SOON_DAYS ? 'soon' : 'later';
   if (diff === 0) return { tone, text: 'Today' };
   if (diff === 1) return { tone, text: 'Tomorrow' };
-  if (diff < 7) return { tone, text: date.toLocaleDateString(displayLocale(), { weekday: 'long' }) };
+  if (diff < 7) return { tone, text: formatDate(date, { weekday: 'long' }) };
   const [ty] = parts(todayISO);
   // A season job is due across its month, so it reads as the month.
   if (job.season_month && d === 1) {
@@ -377,7 +377,9 @@ export function careRoomGroups(jobs: readonly CareJob[], todayISO: string): Care
   const map = new Map<string, CareJob[]>();
   for (const j of sortByDue(jobs.filter((j) => !j.deleted && j.state === 'active'))) {
     const room = j.room?.trim() || 'Whole house';
-    map.set(room, [...(map.get(room) ?? []), j]);
+    const list = map.get(room);
+    if (list) list.push(j);
+    else map.set(room, [j]);
   }
   return [...map.entries()]
     .map(([room, list]) => ({

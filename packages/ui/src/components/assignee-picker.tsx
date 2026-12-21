@@ -11,7 +11,7 @@ import { GRAPHITE_HEAD, POP_INK, VAPOR, popPersonColour, type GroupMember } from
 import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
-import { BottomSheet } from './bottom-sheet';
+import { BottomSheet, withSheetPresence } from './bottom-sheet';
 import { Input } from './input';
 import { useSearchPill } from '../theme/sketch';
 
@@ -171,22 +171,8 @@ export function AssigneePicker({
   onTogglePrivate,
 }: AssigneePickerProps) {
   const [open, setOpen] = React.useState(false);
-  const [query, setQuery] = React.useState('');
-  const searchPill = useSearchPill();
-
-  const former = isFormerMember(value, memberProfiles);
   const mine = !!currentUserId && value === currentUserId;
   const popMarks = !!usePopAvatarInk();
-
-  const q = query.trim().toLowerCase();
-  const filteredMembers = q ? groupMembers.filter((m) => matchesQuery(m, memberProfiles, q)) : groupMembers;
-
-  const choose = (userId: string) => {
-    select();
-    onChange(userId);
-    setOpen(false);
-    setQuery('');
-  };
 
   return (
     <View className={className}>
@@ -222,10 +208,55 @@ export function AssigneePicker({
         )}
       </Pressable>
 
+      <AssigneeSheet
+        open={open}
+        onOpenChange={setOpen}
+        value={value}
+        groupMembers={groupMembers}
+        memberProfiles={memberProfiles}
+        onChange={onChange}
+        isPrivate={isPrivate}
+        onTogglePrivate={onTogglePrivate}
+      />
+    </View>
+  );
+}
+
+interface AssigneeSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  value: string | null;
+  groupMembers: GroupMember[];
+  memberProfiles: MemberProfiles;
+  onChange: (userId: string) => void;
+  isPrivate: boolean;
+  onTogglePrivate?: () => void;
+}
+
+/**
+ * The picker's list. Every task, setup and grocery row has a picker, so the
+ * list mounts only while open (SheetPresence): a closed one used to run its
+ * hooks and build its member rows on every row's render (HOUP-968).
+ */
+function AssigneeSheetView({ open, onOpenChange, value, groupMembers, memberProfiles, onChange, isPrivate, onTogglePrivate }: AssigneeSheetProps) {
+  const [query, setQuery] = React.useState('');
+  const searchPill = useSearchPill();
+  const former = isFormerMember(value, memberProfiles);
+  const q = query.trim().toLowerCase();
+  const filteredMembers = q ? groupMembers.filter((m) => matchesQuery(m, memberProfiles, q)) : groupMembers;
+
+  const choose = (userId: string) => {
+    select();
+    onChange(userId);
+    onOpenChange(false);
+    setQuery('');
+  };
+
+  return (
       <BottomSheet
         open={open}
         onOpenChange={(o) => {
-          setOpen(o);
+          onOpenChange(o);
           if (!o) setQuery('');
         }}
         className="max-h-[70%]"
@@ -251,7 +282,7 @@ export function AssigneePicker({
               onPress={() => {
                 select();
                 onTogglePrivate();
-                setOpen(false);
+                onOpenChange(false);
               }}
               className="flex-row items-center justify-between gap-2 rounded-lg px-3 py-2.5"
             >
@@ -314,6 +345,7 @@ export function AssigneePicker({
           )}
         </ScrollView>
       </BottomSheet>
-    </View>
   );
 }
+
+const AssigneeSheet = withSheetPresence(AssigneeSheetView);
