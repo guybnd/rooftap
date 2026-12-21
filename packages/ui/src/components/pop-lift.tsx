@@ -38,6 +38,7 @@ import { DONE_STAMP, POP_DROPS, POP_INK, POP_LIFT, popSpring, POP_PRESS, POP_SLA
 import { POP_FACE, type PopRowFrame } from '../theme/sketch';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { DoneStamp } from './done-stamp';
+import { useScreenActive } from '../primitives/use-loop';
 import { PopPenLineContext } from './list-item';
 import { InkDust } from './ink-dust';
 import { PopRowFace } from './pop-row-face';
@@ -133,11 +134,17 @@ type NudgeRow = { measure: (then: (box: Measured | null) => void) => void; nudge
 const nudgeRows = new Set<NudgeRow>();
 const NUDGE = springPhysics(POP_LIFT.nudge.spring);
 
-/** A row that can be nudged: put the style on the row's own view and the ref on it too. */
+/**
+ * A row that can be nudged: put the style on the row's own view and the ref on it too.
+ * The row is only in the nudge list while its page is on screen: a sticker that pops
+ * measured every row of every page kept in memory (U11). Rows draw through PopNudgeView,
+ * which only Pop rows use, so other looks run none of this.
+ */
 export function usePopNudge(ref: React.RefObject<View | null>, on = true) {
   const by = useSharedValue(0);
+  const active = useScreenActive();
   React.useEffect(() => {
-    if (!on) return;
+    if (!on || !active) return;
     const row: NudgeRow = {
       measure: (then) => {
         const view = ref.current;
@@ -152,9 +159,32 @@ export function usePopNudge(ref: React.RefObject<View | null>, on = true) {
     return () => {
       nudgeRows.delete(row);
     };
-  }, [by, on, ref]);
+  }, [by, on, active, ref]);
   return useAnimatedStyle(() => ({ transform: [{ translateY: by.value }] }));
 }
+
+/** How many rows a nudge would measure now (for tests). */
+export function popNudgeRowCount(): number {
+  return nudgeRows.size;
+}
+
+/**
+ * A Pop row's own view, nudged when a sticker next to it pops or lands. A row that is not
+ * a Pop row draws a plain Animated.View instead, with no nudge to run.
+ */
+export const PopNudgeView = React.forwardRef<View, React.ComponentProps<typeof Animated.View>>(function PopNudgeView({ style, ...props }, given) {
+  const ref = React.useRef<View | null>(null);
+  const nudge = usePopNudge(ref);
+  const setRef = React.useCallback(
+    (node: View | null) => {
+      ref.current = node;
+      if (typeof given === 'function') given(node);
+      else if (given) (given as React.MutableRefObject<View | null>).current = node;
+    },
+    [given]
+  );
+  return <Animated.View ref={setRef} {...props} style={[style, nudge]} />;
+});
 
 /**
  * Nudges the rows next to a place on the page: `above` the row over it, `below`

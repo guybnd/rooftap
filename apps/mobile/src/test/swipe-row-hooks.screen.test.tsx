@@ -38,14 +38,14 @@ vi.mock('react-native-reanimated', async () => {
   );
 });
 
-const { ListItem, ListItemContent, ListItemTitle, PopRowFrameContext, SwipeActions, Text, ThemeProvider } = await import('@homeup/ui');
+const { ListItem, ListItemContent, ListItemTitle, PopRowFrameContext, ScreenActiveProvider, SwipeActions, Text, ThemeProvider, popNudgeRowCount } = await import('@homeup/ui');
 const { View } = await import('react-native');
 
 afterEach(cleanup);
 
-// What is left on a resting row: its press (two values) and the nudge the rows round a stamped one
-// get (a value and a style); a Pop sticker's face adds its sink box (a value and three styles).
-// Before HOUP-964 these were 39, 43 and 39.
+// What is left on a resting row: its press (two values). A Pop row adds the nudge the rows round a
+// stamped one get (a value and a style, only under Pop since HOUP-1015) and its sticker face's sink
+// box (a value and three styles). Before HOUP-964 these were 39, 43 and 39; before HOUP-1015, 4, 8, 4.
 
 const CFG = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Text>icon</Text>, label: 'Done' };
 const FRAME = { left: 0, right: 0, band: null, ink: '#161616', sticker: undefined };
@@ -110,10 +110,28 @@ function perRow(themeId: 'ember-day' | 'pop-day' | 'graphite', framed: boolean):
 
 describe('a resting swipe row (HOUP-964)', () => {
   it.each([
-    ['a plain row', 'ember-day', false, 4],
+    ['a plain row', 'ember-day', false, 2],
     ["Pop's peel row with its hold lift", 'pop-day', true, 8],
-    ["Graphite's well row with its tray", 'graphite', false, 4],
+    ["Graphite's well row with its tray", 'graphite', false, 2],
   ] as const)('%s builds at most a few Reanimated hooks', (_name, themeId, framed, limit) => {
     expect(perRow(themeId, framed)).toBeLessThanOrEqual(limit);
+  });
+});
+
+describe('the row nudge (HOUP-1015)', () => {
+  it('lists Pop rows only while their page is on screen, and no rows of other looks', () => {
+    const page = (themeId: 'ember-day' | 'pop-day', active: boolean) => (
+      <ScreenActiveProvider active={active}>
+        <List themeId={themeId} rows={5} framed={themeId === 'pop-day'} />
+      </ScreenActiveProvider>
+    );
+    act(() => void render(page('pop-day', true)));
+    expect(popNudgeRowCount()).toBe(5);
+    cleanup();
+    act(() => void render(page('pop-day', false)));
+    expect(popNudgeRowCount()).toBe(0);
+    cleanup();
+    act(() => void render(page('ember-day', true)));
+    expect(popNudgeRowCount()).toBe(0);
   });
 });

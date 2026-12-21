@@ -13,7 +13,7 @@ import { cn } from '../lib/cn';
 import { commit, select, tick } from '../lib/haptics';
 import { popPressLetGo, popPressThud, usePopPress } from '../primitives/pop-press';
 import { popHoldPopUp, popHoldShakeOn, popHoldUnwind, usePopHold } from '../primitives/pop-hold';
-import { callPopLiftPlace, notePopRowArrived, nudgeRowsAround, openPopLift, setPopPeelCatch, usePopNudge, type LiftAct, type LiftHandle } from './pop-lift';
+import { callPopLiftPlace, notePopRowArrived, nudgeRowsAround, openPopLift, setPopPeelCatch, PopNudgeView, type LiftAct, type LiftHandle } from './pop-lift';
 import { holdPopRowLeave } from './pop-row-leave';
 import { usePopBoxFill, usePopInk, usePopPage, usePopRowFrame } from '../theme/sketch';
 import { PopRowFace } from './pop-row-face';
@@ -835,8 +835,6 @@ function SwipeRow({
   // can slide onto one of the stickers and let go there.
   const lifts = popRow && !!liftActs && liftActs.length > 0;
   const [lifted, setLifted] = React.useState(false);
-  // The rows next to a sticker that pops or lands get a nudge.
-  const nudgeStyle = usePopNudge(rootRef, popRow);
   // Before the row is painted: the copy's room closes in the same frame the row shows, not a few
   // frames after (film 848h: the row and its carried copy showed one under the other for 0.1 s).
   React.useLayoutEffect(() => notePopRowArrived(liftId), [liftId]);
@@ -1107,14 +1105,16 @@ function SwipeRow({
     ? (entry.cfg.icon.props as { className?: string }).className
     : undefined;
 
+  // A Pop row is nudged when a sticker next to it pops or lands (PopNudgeView); other rows draw a plain view.
+  const Root = popRow ? PopNudgeView : Animated.View;
   return (
-    <Animated.View
+    <Root
       ref={rootRef}
       collapsable={false}
       className={cn('relative overflow-hidden rounded-2xl', className)}
       {...props}
       // A lifted row is drawn above the app by the lift host: its place stays, empty.
-      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, frame && !frame.flat && (peelSide !== null || primed) ? PEELING_ROOT : null, placeRoot, lifted ? { opacity: 0 } : null, popRow ? nudgeStyle : null]}
+      style={[frame && !frame.flat ? FRAME_ROOM : null, props.style, well && wellOut ? WELL_SLIDING : null, frame && !frame.flat && (peelSide !== null || primed) ? PEELING_ROOT : null, placeRoot, lifted ? { opacity: 0 } : null]}
       onLayout={(e) => {
         const w = e.nativeEvent.layout.width - (place.reach && !peels ? place.reach.left + place.reach.right : 0);
         if (well) setRowW(w);
@@ -1282,7 +1282,7 @@ function SwipeRow({
           )}
         </View>
       )}
-    </Animated.View>
+    </Root>
   );
 }
 
