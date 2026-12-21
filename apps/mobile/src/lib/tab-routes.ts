@@ -13,6 +13,7 @@
 import * as React from 'react';
 import { useNavigationContainerRef, useRouter, type Href } from 'expo-router';
 import { SECTION_TAB_ROUTES, type Section } from '@homeup/core';
+import { hideCoverScreens, leaveCover } from '@/components/nav/cover-pages';
 
 // Mirrors the route files under src/app/(tabs): each section's root plus the
 // nav items that are tabs of their own, from the module manifests. Guarded by
@@ -79,8 +80,28 @@ export function useOpenRoute(): (href: string) => void {
     (href: string) => {
       const focused = navigation.isReady() ? (navigation.getCurrentRoute() as { name: string } | undefined) : undefined;
       const here = routeNamePath(focused?.name);
-      router[routeMethod(here, href)](href as Href);
+      const method = routeMethod(here, href);
+      if (method === 'dismissTo') {
+        const path = href.split(/[?#]/)[0];
+        leaveCoverAtOnce(path, () => router.dismissTo(href as Href));
+        return;
+      }
+      router[method](href as Href);
     },
     [router, navigation]
   );
+}
+
+// HOUP-1011: from a screen over the tabs (Settings, a detail page), a route to a tab page took the screen
+// away on the stack's own exit (Android: it fades over the tabs for up to 90 ms) while the tab page ran its
+// own move (Pop's sweep, Graphite's rise) under it, so two pages showed at once. Now the page under the
+// screen goes while the screen still hides it (cover-pages.ts), the screen hides its own content on the UI
+// thread (cover-screen.tsx), and the tab page lands on its own move, the way a tap on the bar between pages
+// looks. The pop waits one frame, so the hide is on screen before the stack starts its exit.
+// Back (the button, the gesture) keeps the stack's own move.
+function leaveCoverAtOnce(path: string, go: () => void): void {
+  leaveCover((routeName) => routeNamePath(routeName) === path);
+  hideCoverScreens();
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go);
+  else go();
 }

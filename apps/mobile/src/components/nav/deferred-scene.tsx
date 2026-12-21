@@ -35,7 +35,7 @@ let launched = false;
 const FALLBACK_SLACK_MS = 150;
 
 export type TransitionEvents = {
-  addListener: (type: 'transitionEnd' | 'focus' | 'blur', listener: () => void) => () => void;
+  addListener: (type: 'transitionEnd' | 'focus' | 'blur' | 'state', listener: () => void) => () => void;
   isFocused?: () => boolean;
 };
 

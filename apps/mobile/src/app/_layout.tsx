@@ -36,9 +36,10 @@ import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
 import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
 import { Geist_700Bold } from '@expo-google-fonts/geist/700Bold';
 import { GeistMono_600SemiBold } from '@expo-google-fonts/geist-mono/600SemiBold';
-import { Stack, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { useSendKeptCrashes } from '@/lib/crash-reports';
 import { RouteNow, useRouteSelect } from '@/lib/route-now';
+import { RootStack } from '@/components/nav/root-stack';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -243,7 +244,7 @@ function AppShell() {
                     (src/app/(tabs)/_layout.tsx); detail screens push here. */}
                 {/* Pop: the pages and the tab bar shrink a little behind a sheet that grows out of a sticker (round 2 "open"). */}
                 <PopStage>
-                  <Stack screenOptions={{ headerShown: false }} />
+                  <RootStack />
                   <RouteTabBar />
                 </PopStage>
                 <PopGrowNoteReset />

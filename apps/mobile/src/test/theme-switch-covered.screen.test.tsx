@@ -24,9 +24,9 @@ describe('a live theme change while Home is covered', () => {
     const { ThemeProvider } = await import('@homeup/ui');
     const { PopPageSweep, setSweepDirection } = await import('@/components/nav/pop-page-sweep');
     const state = { index: 0, routes: [{ key: 'home' }, { key: 'costs' }] };
-    const on: Record<string, Set<Listener>> = { focus: new Set(), blur: new Set(), transitionEnd: new Set() };
+    const on: Record<string, Set<Listener>> = { focus: new Set(), blur: new Set(), transitionEnd: new Set(), state: new Set() };
     const nav = {
-      addListener: (type: 'focus' | 'blur' | 'transitionEnd', fn: Listener) => {
+      addListener: (type: 'focus' | 'blur' | 'transitionEnd' | 'state', fn: Listener) => {
         on[type].add(fn);
         return () => on[type].delete(fn);
       },

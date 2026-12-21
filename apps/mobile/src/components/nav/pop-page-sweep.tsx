@@ -19,6 +19,7 @@ import * as React from 'react';
 import { Dimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { GRAPHITE_GLOW, GRAPHITE_PAGE, POP_CLEAR_HIT, POP_TABS, springPhysics, useNavSpeed } from '@homeup/core';
+import { addCoverPage } from './cover-pages';
 import { POP_SWEEP_SETTLE_MS, PageLightContext, PopSweepContext, useStillMotion, useThemeMaterial, type PopSweep, type SweepBlock } from '@homeup/ui';
 
 /**
@@ -95,10 +96,11 @@ export function hitPopPage(cx: number, cy: number, inMs: number | (() => number)
 
 /** What the navigator tells a scene: it is coming on screen, or leaving it. */
 export type SceneFocus = {
-  addListener: (type: 'focus' | 'blur' | 'transitionEnd', listener: () => void) => () => void;
+  /** `state`: the tab navigator's state changed (a tab switch heard by every page, focused or not). */
+  addListener: (type: 'focus' | 'blur' | 'transitionEnd' | 'state', listener: () => void) => () => void;
   isFocused?: () => boolean;
   /** The tab navigator's state: which tab is on screen, and every tab's key in the bar's order. */
-  getState?: () => { index: number; routes: readonly { key: string }[] };
+  getState?: () => { index: number; routes: readonly { key: string; name?: string }[] };
 };
 
 /** How long after its page landed a block that mounts still lands from the tap's side. */
@@ -347,12 +349,46 @@ export function PopPageSweep({ navigation, routeKey, children }: { navigation: S
         );
       },
     };
+    // A bar tap while a screen covers the tabs (Settings, a detail page) switches the tab under the cover.
+    // This page heard its blur when the screen came over it, so it hears none now: it stayed shown through
+    // the switch and was drawn together with the page that lands as the cover went (HOUP-1011, Settings to
+    // Groceries on a Pixel). It was not on screen, so it has nothing to sweep off: it goes at once.
+    /** Off screen at once, nothing swept: it was under a cover. When it is the tab again, it lands like any page change. */
+    const goneUnder = () => {
+      cover.on = false;
+      ++turn;
+      showsAt = 0;
+      mode.value = 0;
+      shown.value = 0;
+      blocks.forEach((b) => b.rest());
+    };
+    const switchedUnder = () => {
+      if (!cover.on) return;
+      const tabs = navigation.getState?.();
+      const me = tabs && routeKey ? tabs.routes.findIndex((r) => r.key === routeKey) : -1;
+      if (!tabs || me < 0 || tabs.index === me) return;
+      goneUnder();
+    };
+    // Told ahead by the route that takes the cover away (cover-pages.ts leaveCover): this page goes while the cover still hides it.
+    // When it is the page the route goes to, it goes too, and lands on the page change's clock.
+    const uncover = (isTo: (routeName: string) => boolean) => {
+      if (!cover.on) return;
+      const tabs = navigation.getState?.();
+      const me = tabs && routeKey ? tabs.routes.findIndex((r) => r.key === routeKey) : -1;
+      const to = tabs ? tabs.routes.findIndex((r) => r.name != null && isTo(r.name)) : -1;
+      if (!sweep || sweep.left || Date.now() - sweep.at > STALE_SWEEP_MS) setSweepDirection(to >= 0 && me >= 0 && to < me ? -1 : 1);
+      goneUnder();
+    };
     pages.add(mine);
     const offFocus = navigation.addListener('focus', land);
     const offBlur = navigation.addListener('blur', leave);
+    const offState = navigation.addListener('state', switchedUnder);
+    const offCover = addCoverPage(uncover);
     return () => {
       offFocus();
       offBlur();
+      offState();
+      offCover();
       pages.delete(mine);
       nets.forEach(clearTimeout);
     };
