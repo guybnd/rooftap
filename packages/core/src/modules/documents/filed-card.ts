@@ -30,12 +30,12 @@ export interface FiledFile {
 /** The files on the card, newest batch only; null when the card is closed. */
 export const filedBatch$ = observable<{ groupId: string; files: FiledFile[]; openedAt: number } | null>(null);
 
-/** Opens the card for files just added, or adds them to the open one. */
+/** Opens the card for files just added, or puts them on top of the open one. */
 export function showFiled(groupId: string, files: FiledFile[]): void {
   if (files.length === 0) return;
   // A card of another household is replaced, never joined.
   const open = filedBatch$.peek()?.groupId === groupId ? filedBatch$.peek() : null;
-  filedBatch$.set({ groupId, files: [...(open?.files ?? []), ...files], openedAt: open?.openedAt ?? Date.now() });
+  filedBatch$.set({ groupId, files: [...files, ...(open?.files ?? [])], openedAt: open?.openedAt ?? Date.now() });
 }
 
 /** Marks a file on the card as read (or given up on). */

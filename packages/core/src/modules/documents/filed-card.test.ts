@@ -83,10 +83,10 @@ describe('the card', () => {
     expect(filedBatch$.peek()).toMatchObject({ groupId: 'g2', files: [{ docId: 'd2' }] });
   });
 
-  it('a second drop joins the open card instead of replacing it', () => {
+  it('a second drop lands on top of the open card instead of replacing it', () => {
     showFiled('g1', [plainFiled(doc, null)]);
     showFiled('g1', [plainFiled({ ...doc, id: 'd2' }, null)]);
-    expect(filedBatch$.peek()?.files.map((f) => f.docId)).toEqual(['d1', 'd2']);
+    expect(filedBatch$.peek()?.files.map((f) => f.docId)).toEqual(['d2', 'd1']);
   });
 
   it('Undo puts a file back as it came in, and late reads leave it alone', () => {

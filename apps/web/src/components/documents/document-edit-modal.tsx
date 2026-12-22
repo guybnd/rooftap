@@ -11,7 +11,6 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import {
-  documentMetadataPatch,
   listDocumentTags,
   linkDocument,
   unlinkDocument,
@@ -22,7 +21,7 @@ import {
 import { costItemsToOptions, documents$, useModules, useStoreHelpers } from '@homeup/core';
 import { syncDocumentReminder } from '@homeup/core';
 import { CATEGORY_FIELDS } from '@homeup/core';
-import type { CostItem, DocType, DocumentLink } from '@homeup/core';
+import { documentEditPatch, readableRows, type CostItem, type DocType, type Document, type DocumentLink } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { TagInput } from '@/components/ui/tag-input';
@@ -52,7 +51,10 @@ interface DocumentEditModalProps {
 
 export function DocumentEditModal({ doc, docLinks, costItems, onClose, onSaved }: DocumentEditModalProps) {
   // patchRow doesn't reference currentUserId (only writeRow's INSERT path does).
-  const { patchRow } = useStoreHelpers(documents$(doc.groupId), null);
+  const store$ = documents$(doc.groupId);
+  const { patchRow } = useStoreHelpers(store$, null);
+  /** The file as the form copied it: Save writes only what changed since. */
+  const [opened] = useState(doc);
   // Modules: linking a document to bills needs documents and costs (module-features.ts).
   const costLinksOn = useModules().feature('documents.costs');
 
@@ -84,13 +86,13 @@ export function DocumentEditModal({ doc, docLinks, costItems, onClose, onSaved }
     setError(null);
     try {
       const supabase = createClient();
-      const patch = documentMetadataPatch({
-        title: name,
-        docType,
-        tags,
-        expiryDate: expiry || null,
-        metadata,
-      });
+      const now = readableRows<Document>(store$.peek()).find((d) => d.id === doc.storeId);
+      const patch = documentEditPatch(
+        { title: opened.title, filename: opened.filename, doc_type: opened.docType as DocType, tags: opened.tags, expiry_date: opened.expiryDate, metadata: opened.metadata },
+        now ?? { metadata: opened.metadata },
+        { title: name, docType, tags, expiryDate: expiry || null, metadata },
+      );
+      const saved = { title: name.trim(), expiry_date: expiry || null, ...now, ...patch };
       if (Object.keys(patch).length > 0) patchRow(doc.storeId, patch);
       // Diff staged links against the originals and apply the delta (none
       // while Costs is off: the field isn't there to stage any).
@@ -113,7 +115,7 @@ export function DocumentEditModal({ doc, docLinks, costItems, onClose, onSaved }
       }
       // Keep the expiry reminder in sync with the edited date/name (FLUX-116).
       await syncDocumentReminder(supabase, {
-        id: doc.storeId, groupId: doc.groupId, name: name.trim() || doc.filename, expiryDate: expiry || null,
+        id: doc.storeId, groupId: doc.groupId, name: saved.title || doc.filename, expiryDate: saved.expiry_date,
       });
       await onSaved();
       onClose();

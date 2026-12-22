@@ -20,6 +20,7 @@ import {
   documentLinkHref,
   documentExpiryCounts,
   documentListSections,
+  documentEditPatch,
   documentTypeHue,
   documentExpiryBand,
   DOCUMENTS_HUE,
@@ -31,6 +32,28 @@ import { configureDocumentStorage, type DocumentStorageEnvironment } from './doc
 import { signedDocumentUrl, SUPABASE_DOCUMENT_MAX_BYTES } from './documents';
 import { getModuleIdForPath } from '../../sections';
 import { isFeatureEnabled } from '../../module-features';
+
+describe('documentEditPatch', () => {
+  const opened = { title: 'scan', filename: 'scan.pdf', doc_type: 'other' as const, tags: ['a'], expiry_date: null, metadata: { note: 'x' } };
+  const form = { title: 'scan', docType: 'other' as const, tags: ['a'], expiryDate: null, metadata: { note: 'x' } };
+
+  it('writes nothing when nothing was changed, whatever the read did meanwhile', () => {
+    expect(documentEditPatch(opened, { metadata: { note: 'x', read: { suggestions: [1] } } }, form)).toEqual({});
+  });
+
+  it('writes only the changed fields and keeps what the read left in metadata', () => {
+    const read = { suggestions: [1] };
+    expect(documentEditPatch(opened, { metadata: { note: 'x', read } }, { ...form, docType: 'insurance', metadata: { note: 'y' } })).toEqual({
+      doc_type: 'insurance',
+      metadata: { note: 'y', read },
+    });
+  });
+
+  it('can clear an end date and a detail field', () => {
+    const patch = documentEditPatch({ ...opened, expiry_date: '2027-01-01' }, { metadata: { note: 'x' } }, { ...form, metadata: {} });
+    expect(patch).toEqual({ expiry_date: null, metadata: {} });
+  });
+});
 
 describe('validateDocumentMeta', () => {
   it('accepts every whitelisted MIME type under the size cap', () => {

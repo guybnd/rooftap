@@ -31,7 +31,7 @@ describe('addNewFiles', () => {
     expect(out.added.map((d) => d.id)).toEqual(['d-AAMI Home New Policy Details.pdf', 'd-99917.jpg']);
     expect(uploadDocument).toHaveBeenCalledTimes(2);
     expect(uploadDocument.mock.calls[0][0].title).toBe('AAMI Home New Policy Details');
-    expect(filedBatch$.peek()?.files.map((f) => f.docId)).toEqual(['d-AAMI Home New Policy Details.pdf', 'd-99917.jpg']);
+    expect(filedBatch$.peek()?.files.map((f) => f.docId)).toEqual(['d-99917.jpg', 'd-AAMI Home New Policy Details.pdf']);
     expect(readNewFile).toHaveBeenCalledTimes(2);
   });
 

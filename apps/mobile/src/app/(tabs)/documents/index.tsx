@@ -25,7 +25,7 @@ import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } fr
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
-import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useDocumentsPage, useRows, useStoreHelpers, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, groupDocumentsByCost, useDocumentListView, isFilable, MY_FILES_VIEW, setDocumentJustMe, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
+import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useDocumentsPage, useFiledCard, type FiledChipKind, useRows, useStoreHelpers, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, groupDocumentsByCost, useDocumentListView, isFilable, MY_FILES_VIEW, setDocumentJustMe, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -33,6 +33,7 @@ import { useGroupTableRefetch } from '@homeup/core';
 import { DocumentRow } from '@/components/documents/document-row';
 import { DocumentCalendarFlow } from '@/features/calendar/document-calendar-flow';
 import { CaptureFlow } from '@/components/documents/capture-flow';
+import { FiledCard } from '@/components/documents/filed-card';
 import { DocumentEditSheet } from '@/components/documents/document-edit-sheet';
 import { DocumentPreview, isPdfFilename, openDocumentExternally } from '@/components/documents/document-preview';
 import { DocumentsListHeader } from '@/components/documents/list-header';
@@ -832,6 +833,20 @@ export default function DocumentsSectionScreen() {
     [flatData, cards, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, docs, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, selecting, selectedKeys, openingKey]
   );
 
+  // HOUP-1062: the Filed card over the list, for the files just added.
+  const filedCard = useFiledCard({ supabase: getCurrentSupabaseClient(), groupId, userId: currentUserId, folders });
+  // The card sits above the list, so files that just came in bring the list back to its top.
+  const filedCount = filedCard.entries.length;
+  React.useEffect(() => {
+    if (filedCount > 0) listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [filedCount]);
+  const onFiledChip = (docId: string, kind: FiledChipKind) => {
+    const doc = docs.find((d) => d.storeId === docId);
+    if (!doc) return;
+    if (kind === 'folder') startMove({ kind: 'document', id: docId, from: doc.folderId ?? null, name: doc.title || doc.filename });
+    else openEdit(doc);
+  };
+
   // Stable memoized element (never an inline `() => <Header/>` closure) so the
   // SectionSearchBar TextInput inside it never remounts and loses focus mid-type.
   const listHeader = React.useMemo(
@@ -921,7 +936,16 @@ export default function DocumentsSectionScreen() {
         keyExtractor={(row) => row.id}
         getItemType={(row) => row.kind}
         renderItem={renderItem}
-        ListHeaderComponent={listHeader}
+        ListHeaderComponent={
+          <>
+            {listHeader}
+            {filedCard.open && (
+              <View className="pb-3 pt-1">
+                <FiledCard card={filedCard} onChip={onFiledChip} />
+              </View>
+            )}
+          </>
+        }
         ListEmptyComponent={emptyComponent}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{

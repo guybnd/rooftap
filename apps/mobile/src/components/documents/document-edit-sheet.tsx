@@ -1,6 +1,6 @@
 // HOUP-83: native add-details / edit sheet for a stored document. Persists
 // via documents$'s patchRow (offline-first, HOUP-73) + core's
-// documentMetadataPatch — the same field-mapping web's edit modal uses — and
+// documentEditPatch (only what was changed, as web's edit modal does) and
 // keeps the expiry reminder in sync (syncDocumentReminder).
 //
 // HOUP-230: adopted the shared `ItemFormSheet` shell (preview header +
@@ -32,12 +32,13 @@ import {
 import {
   CATEGORY_FIELDS,
   costItemsToOptions,
-  documentMetadataPatch,
+  documentEditPatch,
   documents$,
   DOC_TYPE_PICKER_OPTIONS,
   docTypeLabel,
   EXPIRY_CATEGORIES,
   linkDocument,
+  readableRows,
   syncDocumentReminder,
   unlinkDocument,
   useModules,
@@ -66,7 +67,10 @@ interface DocumentEditSheetProps {
 }
 
 function DocumentEditSheetView({ open, onClose, doc, docLinks, costItems, groupTags, onSaved }: DocumentEditSheetProps) {
-  const { patchRow } = useStoreHelpers(documents$(doc?.group_id ?? null), null);
+  const store$ = documents$(doc?.group_id ?? null);
+  const { patchRow } = useStoreHelpers(store$, null);
+  /** The row as the form copied it: Save writes only what changed since. */
+  const [opened] = React.useState(doc);
   // Modules: linking a document to bills needs documents and costs (module-features.ts).
   const costLinksOn = useModules().feature('documents.costs');
 
@@ -93,7 +97,9 @@ function DocumentEditSheetView({ open, onClose, doc, docLinks, costItems, groupT
     setBusy(true);
     setError(null);
     try {
-      const patch = documentMetadataPatch({ title: name, docType, tags, expiryDate: expiry || null, metadata });
+      const now = readableRows<Document>(store$.peek()).find((d) => d.id === doc.id) ?? doc;
+      const patch = documentEditPatch(opened ?? doc, now, { title: name, docType, tags, expiryDate: expiry || null, metadata });
+      const saved = { ...now, ...patch };
       if (Object.keys(patch).length > 0) patchRow(doc.id, patch);
 
       // Diff staged links against the originals and apply the delta (none
@@ -117,8 +123,8 @@ function DocumentEditSheetView({ open, onClose, doc, docLinks, costItems, groupT
       await syncDocumentReminder(supabase, {
         id: doc.id,
         groupId: doc.group_id,
-        name: name.trim() || doc.filename,
-        expiryDate: expiry || null,
+        name: saved.title || doc.filename,
+        expiryDate: saved.expiry_date,
       });
       onSaved();
       onClose();

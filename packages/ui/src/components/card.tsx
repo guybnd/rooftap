@@ -22,12 +22,14 @@ export interface CardProps extends ViewProps {
   size?: 'default' | 'sm';
   /** The section this card belongs to: under the edge light (Graphite) its hue lights the card's corner and top edge. */
   sectionId?: string;
+  /** Pop: stays white (a dark panel at night) whatever tiles its rows wear, for a card whose rows come and go. */
+  plain?: boolean;
 }
 
-function Card({ className, size = 'default', style, children, sectionId, ...props }: CardProps) {
+function Card({ className, size = 'default', style, children, sectionId, plain, ...props }: CardProps) {
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a colour block (theme/sketch.tsx).
-  const sketch = useSketchBox();
+  const sketch = useSketchBox({ plain });
   return (
     <ArriveView
       className={cn(

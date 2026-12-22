@@ -728,6 +728,38 @@ export function documentMetadataPatch(patch: UpdateDocumentMetadataArgs): Partia
   return update;
 }
 
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * What Save in an edit form writes: only the fields the person changed since
+ * the form opened, with their detail fields laid over the row as it is now.
+ * A form copies the row when it opens, so writing every field back would undo
+ * what another device, or the read of a new file, changed meanwhile.
+ */
+export function documentEditPatch(
+  opened: Pick<Document, 'title' | 'filename' | 'doc_type' | 'tags' | 'expiry_date' | 'metadata'>,
+  current: Pick<Document, 'metadata'>,
+  form: Required<UpdateDocumentMetadataArgs>
+): Partial<Document> {
+  const next = documentMetadataPatch(form);
+  const patch: Partial<Document> = {};
+  if (form.title !== (opened.title ?? opened.filename)) patch.title = next.title;
+  if (next.doc_type !== opened.doc_type) patch.doc_type = next.doc_type;
+  if (!sameValue(next.tags, normalizeTags(opened.tags ?? []))) patch.tags = next.tags;
+  if (!sameValue(next.expiry_date, opened.expiry_date)) patch.expiry_date = next.expiry_date;
+  const before = opened.metadata ?? {};
+  const changed = [...new Set([...Object.keys(before), ...Object.keys(form.metadata)])].filter((k) => !sameValue(before[k], form.metadata[k]));
+  if (changed.length > 0) {
+    const metadata = { ...(current.metadata ?? {}) };
+    for (const k of changed) {
+      if (form.metadata[k] === undefined) delete metadata[k];
+      else metadata[k] = form.metadata[k];
+    }
+    patch.metadata = metadata;
+  }
+  return patch;
+}
+
 export async function updateDocumentMetadata(
   supabase: SupabaseClient,
   documentId: string,
