@@ -71,6 +71,12 @@ describe('readNewFile', () => {
     expect(s.eqDeleted).toHaveBeenCalledWith('deleted', false);
   });
 
+  it('leaves a file alone when Undo came first', async () => {
+    store$.set({ d1: { ...doc } });
+    await readNewFile({ api: api(async () => read), supabase: supabase().client, groupId: 'g1', doc, uploaded, stillWanted: () => false });
+    expect(store$.d1.peek()).toMatchObject({ title: '99917' });
+  });
+
   it('a server without the route leaves the upload as it was', async () => {
     store$.set({ d1: { ...doc } });
     const out = await readNewFile({ api: api(async () => { throw new ApiError('Not found', 404); }), supabase: supabase().client, groupId: 'g1', doc, uploaded });

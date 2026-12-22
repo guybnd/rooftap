@@ -143,7 +143,7 @@ export function documentReminderMap(rows: { id: string; template_key: string | n
   const map: Record<string, string> = {};
   for (const r of rows) {
     const parsed = parseReminderKey(r.template_key);
-    if (parsed?.kind === 'document') map[parsed.originId] = r.id;
+    if (parsed?.kind === 'document' && parsed.sub === 'expiry') map[parsed.originId] = r.id;
   }
   return map;
 }

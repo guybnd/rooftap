@@ -3404,3 +3404,37 @@ html:not([data-layout="classic"]) .desk-classic {
   box-shadow: none !important;
   color: var(--muted-foreground) !important;
 }
+
+/* Field chips (components/ui/field-chip.tsx): a ring on a dim fill, never a
+   sticker. A set field wears --field-chip-set; Pop sets it to its button
+   colour, as the add-a-file mock does (flow A, Dec 22 2026). */
+[data-slot="field-chip"] {
+  --field-chip-set: var(--ring);
+  --field-chip-rim: color-mix(in oklab, var(--muted) 78%, var(--foreground));
+  background-color: var(--muted);
+  border-color: var(--field-chip-rim);
+  color: var(--foreground);
+}
+[data-slot="field-chip"]:not([data-set]) {
+  color: var(--muted-foreground);
+}
+[data-slot="field-chip"][data-set] {
+  border-color: var(--field-chip-set);
+}
+[data-slot="field-chip"][data-set] svg {
+  color: var(--field-chip-set);
+}
+[data-slot="field-chip"][data-tone="ghost"] {
+  background-color: transparent;
+  color: var(--foreground);
+}
+[data-slot="field-chip"]:hover {
+  background-color: color-mix(in oklab, var(--muted) 88%, var(--foreground));
+}
+[data-slot="field-chip"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+[data-theme^="pop-"] [data-slot="field-chip"] {
+  --field-chip-set: var(--pop-btn, var(--ring));
+}

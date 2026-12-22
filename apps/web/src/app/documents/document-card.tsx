@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { docTypeLabel, type UnifiedDocument } from '@/lib/documents';
 import { PopMenu, MenuItem, MenuDivider } from '@/app/setup/pop-menu';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
-import { documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR } from '@homeup/core';
+import { openSuggestions, documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { dialog } from '@homeup/core';
 import { memberLabel } from '@/app/setup/member-label';
@@ -227,6 +227,8 @@ export function DocumentCard({
       ]
     : [];
 
+  const hasOpenSuggestion = !doc.legacy && openSuggestions(doc).length > 0;
+
   return (
     <ListItem
       className={cn(
@@ -297,7 +299,11 @@ export function DocumentCard({
           }}
           className="block min-w-0 w-full rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <ListItemTitle>{doc.title || doc.filename}</ListItemTitle>
+          <ListItemTitle>
+            {doc.title || doc.filename}
+            {/* HOUP-1055: a suggestion from the read nobody took or dismissed yet. */}
+            {hasOpenSuggestion && <span role="img" aria-label="Has a suggestion" className="ml-1.5 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />}
+          </ListItemTitle>
         </span>
         {layout === 'table' ? (
           // The explorer's row: one quiet line under the name, the category

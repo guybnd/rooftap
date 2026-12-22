@@ -2,7 +2,7 @@
 // state, and what the screenshot script taps before it shoots. The landing
 // page's eight stories are told with these frames.
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { buildPlanToBuyTask } from "@homeup/core";
+import { buildPlanToBuyTask, markFiledRead, plainFiled, showFiled } from "@homeup/core";
 import { binPlans, binStreams, cookSessions, costItems, giftCost, documentLinks, documents, events, fridgeReceipt, groceries, groceriesMidShop, grocery, HOUSEHOLD, jazzTicket, jazzTicketLink, lasagnePhoto, mapDocumentLinks, plumberTagComment, SATURDAY, seed, seedTable, shopperOffers, shopperWants, tasks, ticketsFolder, todaysSession, vacuumWarranty } from "./fixtures";
 
 /** A tap, a drag or a wait the screenshot script performs in order, in the page. */
@@ -97,6 +97,32 @@ function withTicket() {
   // The demo client does not filter or embed, so the ticket's row carries its document for the event's list.
   seedTable("document_links", [...documentLinks, { ...jazzTicketLink, documents: jazzTicket }]);
   seedTable("document_folders", [ticketsFolder]);
+}
+
+/** HOUP-1055: a policy just added and read, on the Filed card, with a reminder still to take. */
+function withFiledPolicy() {
+  const folder = { ...ticketsFolder, id: "f-insurance", name: "Insurance" };
+  const policy = {
+    ...documents[3],
+    id: "d-aami",
+    title: "AAMI home insurance policy",
+    filename: "AAMI Home New Policy Details.pdf",
+    doc_type: "insurance" as const,
+    folder_id: "f-insurance",
+    expiry_date: "2027-10-27",
+    tags: ["insurance"],
+    metadata: {
+      read: {
+        by: "model",
+        summary: "Home insurance policy for 14 Wattle St.",
+        suggestions: [{ kind: "reminder", label: "Remind you 30 days before it renews", date: "2027-09-27", amount: null, target: null }],
+      },
+    },
+  };
+  seed({ documents: [...documents, policy] });
+  seedTable("document_folders", [folder]);
+  showFiled(policy.group_id, [{ ...plainFiled(policy, null), reading: false }]);
+  markFiledRead(policy.id);
 }
 
 /** Documents linked to a grocery trip, a recipe and a setup item, for the module map. */
@@ -240,6 +266,7 @@ export const SCENES: Scene[] = [
   { id: "costs-groceries-before", path: "/costs", page: Costs, prepare: () => seed({ cost_items: costItems.filter((c) => c.id !== "c-trip-0") }), actions: [{ scroll: 700 }, { wait: 300 }, { click: "text=/^\\d+ costs$/ >> visible=true" }, { wait: 600 }] },
 
   // 7. Documents.
+  { id: "documents-filed", path: "/documents", page: Documents, prepare: withFiledPolicy, actions: [{ wait: 600 }], marks: { card: "text=Filed 1 file" } },
   { id: "documents", path: "/documents", page: Documents, marks: { warranty: "text=Dishwasher warranty >> visible=true", gym: "text=Gym membership contract >> visible=true" } },
 
   // 8. Checklists.

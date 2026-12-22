@@ -1,0 +1,167 @@
+// HOUP-1055: the Filed card (pick page "Redesign adding a file", flow A,
+// reach A). After files are added, one card on top of Documents shows each
+// file as it was filed: its name, the file's own name under it, and every
+// guess as a chip the person taps to change. Undo puts the files back as
+// they came in; Looks right closes the card. What the read suggests for
+// later (a reminder before it renews, a link, a cost) shows under each
+// file; a suggestion nobody took or dismissed stays on the file, and its
+// row in the list shows a dot until it is.
+//
+// This file is the logic both apps share; the card itself is drawn by
+// apps/web components/documents/filed-card.tsx (phone in HOUP-1057).
+
+import { observable } from '@legendapp/state';
+import type { Document, DocType } from '../../types';
+import { formatDate } from '../../locale';
+import { docTypeLabel } from './documents';
+import type { FileSuggestion } from './file-reading';
+import { quickUploadFields } from './file-guess';
+
+/** One file on the card: what it came in as, so Undo can put it back. */
+export interface FiledFile {
+  docId: string;
+  filename: string;
+  /** The fields before any guess: its own name, the folder it was dropped in. */
+  plain: { title: string; docType: DocType; folderId: string | null };
+  /** True until the server's read of it came back. */
+  reading: boolean;
+}
+
+/** The files on the card, newest batch only; null when the card is closed. */
+export const filedBatch$ = observable<{ groupId: string; files: FiledFile[]; openedAt: number } | null>(null);
+
+/** Opens the card for files just added, or adds them to the open one. */
+export function showFiled(groupId: string, files: FiledFile[]): void {
+  if (files.length === 0) return;
+  // A card of another household is replaced, never joined.
+  const open = filedBatch$.peek()?.groupId === groupId ? filedBatch$.peek() : null;
+  filedBatch$.set({ groupId, files: [...(open?.files ?? []), ...files], openedAt: open?.openedAt ?? Date.now() });
+}
+
+/** Marks a file on the card as read (or given up on). */
+export function markFiledRead(docId: string): void {
+  const open = filedBatch$.peek();
+  if (!open) return;
+  filedBatch$.set({ ...open, files: open.files.map((f) => (f.docId === docId ? { ...f, reading: false } : f)) });
+}
+
+const undone = new Set<string>();
+
+/** Whether Undo put this file back, so a read that comes back later leaves it alone. */
+export function filedWasUndone(docId: string): boolean {
+  return undone.has(docId);
+}
+
+/** Tests only: forget every Undo. */
+export function clearFiledUndoneForTests(): void {
+  undone.clear();
+}
+
+/** Records that Undo put these files back. */
+export function markFiledUndone(docIds: string[]): void {
+  for (const id of docIds) undone.add(id);
+}
+
+/** Closes the card. */
+export function closeFiled(): void {
+  filedBatch$.set(null);
+}
+
+/** How a just-added file came in, before any guess (for Undo). */
+export function plainFiled(doc: Pick<Document, 'id' | 'filename' | 'mime_type'>, droppedFolderId: string | null): FiledFile {
+  const quick = quickUploadFields(doc.filename, doc.mime_type ?? null);
+  return { docId: doc.id, filename: doc.filename, plain: { title: quick.title, docType: quick.docType, folderId: droppedFolderId }, reading: true };
+}
+
+export type FiledChipKind = 'type' | 'folder' | 'expiry' | 'tag';
+
+/** One guess on the card, as a chip; set chips are drawn with the guess colour. */
+export interface FiledChip {
+  kind: FiledChipKind;
+  label: string;
+  /** False for a chip that only offers to add something ("+ Folder"). */
+  set: boolean;
+}
+
+type ChipRow = Pick<Document, 'doc_type' | 'folder_id' | 'expiry_date' | 'tags'>;
+
+/** The chips of one filed file, in the mock's order: type, folder, expiry, tags. */
+export function filedChips(row: ChipRow, folders: ReadonlyArray<{ id: string; name: string }>): FiledChip[] {
+  const chips: FiledChip[] = [];
+  const typed = row.doc_type !== 'other';
+  chips.push({ kind: 'type', label: typed ? docTypeLabel(row.doc_type) : 'Type', set: typed });
+  const folder = row.folder_id ? folders.find((f) => f.id === row.folder_id) : null;
+  chips.push({ kind: 'folder', label: folder ? `${folder.name} folder` : 'Folder', set: !!folder });
+  if (row.expiry_date) chips.push({ kind: 'expiry', label: `Expires ${formatDate(new Date(`${row.expiry_date.slice(0, 10)}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })}`, set: true });
+  for (const tag of row.tags ?? []) chips.push({ kind: 'tag', label: tag, set: true });
+  return chips;
+}
+
+/** What the read left on a file: its suggestions and which ones were answered. */
+interface ReadMeta {
+  summary?: string | null;
+  suggestions?: FileSuggestion[];
+  by?: 'model' | 'rules';
+  /** Indexes into suggestions that were taken or dismissed. */
+  answered?: number[];
+}
+
+function readMeta(row: Pick<Document, 'metadata'>): ReadMeta {
+  const read = (row.metadata ?? {}).read;
+  return read && typeof read === 'object' ? (read as ReadMeta) : {};
+}
+
+/** A suggestion still waiting on the person, with its place in the saved list. */
+export interface OpenSuggestion extends FileSuggestion {
+  index: number;
+}
+
+/** The suggestions on a file that nobody took or dismissed yet. Reminders only until the Assistant line (HOUP-1056) can do the rest. */
+export function openSuggestions(row: Pick<Document, 'metadata'>): OpenSuggestion[] {
+  const meta = readMeta(row);
+  const answered = new Set(meta.answered ?? []);
+  return (meta.suggestions ?? [])
+    .map((s, index) => ({ ...s, index }))
+    .filter((s) => !answered.has(s.index) && SUGGESTION_ACTIONS.has(s.kind) && (s.kind !== 'reminder' || !!s.date));
+}
+
+/** The kinds the card can act on with one tap. */
+const SUGGESTION_ACTIONS = new Set<FileSuggestion['kind']>(['reminder']);
+
+/** The metadata change that marks suggestions as taken or dismissed. */
+export function answeredPatch(row: Pick<Document, 'metadata'>, indexes: number[]): Pick<Document, 'metadata'> {
+  const meta = readMeta(row);
+  const answered = [...new Set([...(meta.answered ?? []), ...indexes])].sort((a, b) => a - b);
+  return { metadata: { ...(row.metadata ?? {}), read: { ...meta, answered } } };
+}
+
+/** The button label of a suggestion, as in the mock. */
+export function suggestionAction(s: FileSuggestion): string {
+  return s.kind === 'link' ? 'Link' : 'Add';
+}
+
+/** The card's title: "Filed 1 file", "Filed 3 files", or "Reading 2 of 3 files" while some are still being read. */
+export function filedTitle(total: number, reading: number): string {
+  if (reading > 0) return `Reading ${reading} of ${total} ${total === 1 ? 'file' : 'files'}`;
+  return `Filed ${total} ${total === 1 ? 'file' : 'files'}`;
+}
+
+/** The reminder suggestions a file's person already took, by index (Undo removes their to-dos). */
+export function takenReminders(row: Pick<Document, 'metadata'>): number[] {
+  const meta = readMeta(row);
+  const answered = new Set(meta.answered ?? []);
+  return (meta.suggestions ?? []).flatMap((s, i) => (s.kind === 'reminder' && answered.has(i) ? [i] : []));
+}
+
+/** Undo for one file: back to how it came in, with no read left on it. */
+export function undoPatch(file: FiledFile, row: Pick<Document, 'metadata'>): Partial<Document> {
+  const { read: _read, ...rest } = row.metadata ?? {};
+  return {
+    title: file.plain.title,
+    doc_type: file.plain.docType,
+    folder_id: file.plain.folderId,
+    expiry_date: null,
+    tags: [],
+    metadata: rest,
+  };
+}

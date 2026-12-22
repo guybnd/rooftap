@@ -187,13 +187,22 @@ export async function syncDocumentReminder(
   });
 }
 
-/** Remove a document's reminder (call when the document is deleted). */
+/** Remove every reminder of a document (call when the document is deleted): its expiry one and any taken from the Filed card. */
 export async function deleteDocumentReminder(
   supabase: SupabaseClient,
   groupId: string,
   documentId: string
 ): Promise<void> {
-  await deleteReminders(supabase, groupId, [reminderKey('document', documentId, 'expiry')]);
+  await supabase
+    .from('household_tasks')
+    .delete()
+    .eq('group_id', groupId)
+    .like('template_key', `${reminderKey('document', documentId, '')}%`);
+}
+
+/** The key of a reminder taken from a read suggestion (HOUP-1055), apart from the document's own expiry reminder. */
+export function readReminderKey(documentId: string, suggestionIndex: number): string {
+  return reminderKey('document', documentId, `read-${suggestionIndex}`);
 }
 
 /** The household's document reminder to-dos (id and template key), for documentReminderMap. HOUP-908. */

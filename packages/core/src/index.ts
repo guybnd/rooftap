@@ -194,6 +194,8 @@ export * from './modules/documents/document-explorer';
 export * from './modules/documents/file-guess';
 export * from './modules/documents/file-reading';
 export * from './modules/documents/read-new-file';
+export * from './modules/documents/filed-card';
+export * from './modules/documents/use-filed-card';
 export * from './modules/calendar/events';
 export * from './modules/calendar/event-tickets';
 export * from './modules/calendar/event-legs';

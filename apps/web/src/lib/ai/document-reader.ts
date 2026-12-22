@@ -24,7 +24,7 @@ const SCHEMA = {
         properties: {
           kind: { type: "string", enum: ["reminder", "cost", "link"] },
           label: { type: "string", description: "What to do, in a few plain words (\"Remind me a month before it renews\")" },
-          date: { type: ["string", "null"], description: "yyyy-mm-dd it is about, or null" },
+          date: { type: ["string", "null"], description: "For a reminder: the yyyy-mm-dd day to remind on. Otherwise the day it is about, or null" },
           amount: { type: ["number", "null"], description: "An amount it is about, no currency sign, or null" },
           target: { type: ["string", "null"], description: "For a link: what in the household it belongs to, by name, or null" },
         },

@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError } from '@homeup/core';
+import { reportError, type FiledChipKind } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 // FLUX-105 + FLUX-106: the documents store browse view, now showing a UNIFIED
 // list — store documents (full controls: open, rename, delete, link management)
@@ -23,6 +23,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useCapture } from '@/components/capture/capture-context';
 import { commit as hapticCommit, warn as hapticWarn } from '@/lib/haptics';
 import { FolderMoveSheet } from '@/components/documents/folder-move-sheet';
+import { FiledCard } from '@/components/documents/filed-card';
 import { DocumentCalendarFlow, type CalendarDoc } from '@/components/documents/document-calendar-flow';
 import { FolderDeleteSheet } from '@/components/documents/folder-delete-sheet';
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,7 @@ import {
   setDocumentJustMe,
   type DocumentFolder,
 } from '@homeup/core';
-import { documents$, readNewFile, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
+import { documents$, filedWasUndone, markFiledRead, plainFiled, readNewFile, showFiled, useFiledCard, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { ListGroup } from '@/components/ui/list-item';
@@ -683,16 +684,18 @@ function DocumentsView() {
     setUploading((n) => n + files.length);
     const supabase = createClient();
     let failed = 0;
-    const placed = new Set<string | null>();
     for (const file of files) {
       try {
         // A file dropped on My files is filed as Just me (HOUP-851).
         const justMe = justMeOn && folderId === MY_FILES_VIEW;
         const guess = newFileFields({ filename: file.name, mimeType: file.type || null }, { docs, folders, folderId: into, justMe });
         const doc = await uploadDocument({ supabase, groupId, file, source: 'capture', justMe, ...guess });
-        placed.add(guess.folderId);
-        // The server reads it next and files it by what it says (HOUP-1054); the upload never waits on it.
-        void readNewFile({ api, supabase, groupId, doc, uploaded: guess, droppedFolderId: into });
+        // The Filed card shows it at once; the server reads it next and files
+        // it by what it says (HOUP-1054). The upload never waits on the read.
+        showFiled(groupId, [plainFiled(doc, into)]);
+        void readNewFile({ api, supabase, groupId, doc, uploaded: guess, droppedFolderId: into, stillWanted: () => !filedWasUndone(doc.id) }).finally(() =>
+          markFiledRead(doc.id),
+        );
       } catch (e) {
         failed += 1;
         toast.error(e instanceof Error ? e.message : "Couldn't add that file");
@@ -700,16 +703,19 @@ function DocumentsView() {
         setUploading((n) => n - 1);
       }
     }
-    const added = files.length - failed;
-    if (added > 0) {
-      hapticCommit();
-      // Name the one place they went; files spread over folders just say how many.
-      const target = placed.size === 1 ? [...placed][0] : undefined;
-      const where = target === undefined ? null : target ? (folders.find((f) => f.id === target)?.name ?? 'the folder') : 'Documents';
-      toast.success(where ? (added === 1 ? `Added to ${where}` : `Added ${added} files to ${where}`) : `Added ${added} files to ${placed.size} folders`);
-    }
+    if (files.length - failed > 0) hapticCommit();
     await load();
   };
+  // HOUP-1055: the Filed card over the list, for the files just added.
+  const filedSupabase = useMemo(() => createClient(), []);
+  const filedCard = useFiledCard({ supabase: filedSupabase, groupId, userId: currentUserId, folders });
+  const onFiledChip = (docId: string, kind: FiledChipKind) => {
+    const doc = docs.find((d) => d.storeId === docId);
+    if (!doc) return;
+    if (kind === 'folder') startMove({ kind: 'document', id: docId, from: doc.folderId ?? null, name: doc.title || doc.filename });
+    else setActiveKey(doc.key);
+  };
+  const filed = <FiledCard card={filedCard} onChip={onFiledChip} />;
   const fileDrop = {
     onDragOver: (e: React.DragEvent) => {
       if (!e.dataTransfer.types.includes('Files')) return;
@@ -971,6 +977,7 @@ function DocumentsView() {
           />
         </div>
 
+        {filed}
         {/* Filters (H5), directly above the table they scope. */}
         {(listLoading || docs.length > 0) && (
           <div className="flex flex-wrap items-center gap-2">
@@ -1137,6 +1144,7 @@ function DocumentsView() {
         )}
       </div>
 
+      {filed}
       {/* Filters (H5), inset controls directly above the list they scope.
           With nothing filed yet there is nothing to filter, so they hide (H)
           and the capture button stays the way in. */}

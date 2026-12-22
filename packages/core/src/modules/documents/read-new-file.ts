@@ -27,10 +27,12 @@ export interface ReadNewFileArgs {
   uploaded: Pick<FileGuess, 'title' | 'docType' | 'folderId' | 'expiryDate' | 'tags'>;
   /** The folder the person dropped it into, which the read never moves it out of. */
   droppedFolderId?: string | null;
+  /** Asked when the answer comes back: false leaves the row alone (the person pressed Undo). */
+  stillWanted?: () => boolean;
 }
 
 /** Reads a new file on the server and files it by the answer. The answer, or null when there is none. */
-export async function readNewFile({ api, supabase, groupId, doc, uploaded, droppedFolderId }: ReadNewFileArgs): Promise<FileReadResult | null> {
+export async function readNewFile({ api, supabase, groupId, doc, uploaded, droppedFolderId, stillWanted }: ReadNewFileArgs): Promise<FileReadResult | null> {
   let read: FileReadResult;
   try {
     read = await api.json<FileReadResult>(
@@ -45,6 +47,7 @@ export async function readNewFile({ api, supabase, groupId, doc, uploaded, dropp
     }
     return null;
   }
+  if (stillWanted && !stillWanted()) return read;
   const row$ = (documents$(groupId) as unknown as Record<string, Observable<Document | undefined>>)[doc.id];
   const inStore = row$.peek();
   if (inStore) {
@@ -62,7 +65,7 @@ export async function readNewFile({ api, supabase, groupId, doc, uploaded, dropp
     .maybeSingle();
   if (readErr || !row || (row as Document).deleted) return read;
   const patch = readingPatch(uploaded, row as Document, read);
-  if (Object.keys(patch).length === 0) return read;
+  if (Object.keys(patch).length === 0 || (stillWanted && !stillWanted())) return read;
   const { error } = await supabase.from('documents').update(patch).eq('id', doc.id).eq('deleted', false);
   if (error) reportError('[documents] could not file a read file', error.message);
   return read;
