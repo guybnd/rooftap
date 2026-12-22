@@ -49,7 +49,7 @@ export function DocumentPreview({ filename, storagePath, bucket, label, onClose 
   // region's own stacking context kept it under the phone tab bar and FAB.
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Preview" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div
         className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-popover shadow-2xl"
         onClick={(e) => e.stopPropagation()}

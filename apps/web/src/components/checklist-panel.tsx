@@ -256,8 +256,10 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
   };
 
   const handleDragOver = (e: React.DragEvent, targetIdx: number) => {
+    // Not one of our rows (a file from the desktop): leave it to the page.
+    if (dragIndex === null) return;
     e.preventDefault();
-    if (sortMode !== "custom" || dragIndex === null || dragIndex === targetIdx || !dragItems) return;
+    if (sortMode !== "custom" || dragIndex === targetIdx || !dragItems) return;
 
     const draggedItem = dragItems[dragIndex];
     const newSorted = dragItems.filter((_, i) => i !== dragIndex);

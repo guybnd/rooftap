@@ -52,6 +52,7 @@ import { assistantApi } from '@/lib/assistant-client';
 import { addNewFiles, documents$, useFiledCard, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
+import { useFileDropTarget } from '@/components/documents/file-drop-host';
 import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SectionSearchBar } from '@/components/section-search-bar';
@@ -677,10 +678,9 @@ function DocumentsView() {
   // server reads each one and refiles it by its contents (core readNewFile).
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
-  const [fileDragOver, setFileDragOver] = useState(false);
+  const into = explorerView === 'folder' && !search.trim() && folderId !== MY_FILES_VIEW ? folderId : null;
   const uploadFiles = async (files: File[]) => {
     if (!groupId || files.length === 0) return;
-    const into = explorerView === 'folder' && !search.trim() && folderId !== MY_FILES_VIEW ? folderId : null;
     setUploading((n) => n + files.length);
     // A file dropped on My files is filed as Just me (HOUP-851).
     const justMe = justMeOn && folderId === MY_FILES_VIEW;
@@ -703,23 +703,8 @@ function DocumentsView() {
     else setActiveKey(doc.key);
   };
   const filed = <FiledCard card={filedCard} onChip={onFiledChip} />;
-  const fileDrop = {
-    onDragOver: (e: React.DragEvent) => {
-      if (!e.dataTransfer.types.includes('Files')) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-      setFileDragOver(true);
-    },
-    onDragLeave: (e: React.DragEvent) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node)) setFileDragOver(false);
-    },
-    onDrop: (e: React.DragEvent) => {
-      setFileDragOver(false);
-      if (e.dataTransfer.files.length === 0) return;
-      e.preventDefault();
-      void uploadFiles([...e.dataTransfer.files]);
-    },
-  };
+  // A file dropped anywhere on the page goes where Add files puts it (the app shell's FileDropHost).
+  useFileDropTarget(justMeOn && folderId === MY_FILES_VIEW ? 'My files' : (into && openFolder?.name) || 'Documents', (files) => void uploadFiles(files));
 
   // The column headers sort the table: name A to Z, soonest expiry, newest.
   const sortHeader = (by: typeof sort, label: string, className?: string) => (
@@ -906,7 +891,7 @@ function DocumentsView() {
         />
       </div>
 
-      <main {...fileDrop} className="relative flex min-h-[calc(100dvh-4rem)] min-w-0 flex-col gap-4 px-7 py-6">
+      <main className="relative flex min-h-[calc(100dvh-4rem)] min-w-0 flex-col gap-4 px-7 py-6">
         <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1">
             {crumbs.length > 0 && (
@@ -1057,15 +1042,6 @@ function DocumentsView() {
                 Drop files here to add them{openFolder && explorerView === 'folder' ? ` to ${openFolder.name}` : ''}. Drag a file onto a folder to move it.
               </p>
             )}
-          </div>
-        )}
-
-        {fileDragOver && (
-          <div className="pointer-events-none absolute inset-3 z-20 flex items-center justify-center rounded-3xl border-2 border-dashed border-primary/60 bg-background/70 backdrop-blur-sm">
-            <p className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Upload className="h-4 w-4 text-primary" />
-              Drop to add {openFolder && explorerView === 'folder' ? `to ${openFolder.name}` : 'to Documents'}
-            </p>
           </div>
         )}
       </main>

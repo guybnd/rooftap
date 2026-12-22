@@ -54,13 +54,14 @@ import { useGroceryAux } from "@/app/groceries/use-grocery-aux";
 import { CostModal } from "@/app/costs/cost-modal";
 import { SetupItemModal } from "@/app/setup/setup-item-modal";
 import { NewRecipeSheet } from "@/app/recipes/new-recipe-sheet";
+import { useAddFiles } from "@/components/documents/use-add-files";
 import { CaptureSearchResults } from "@/components/capture/capture-search-results";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
 import { RooftapTile } from "@/components/brand/rooftap-mark";
 import { toastItemAdded } from "@/lib/added-toast";
-import { validateDocumentFile, fileUploadInput, DOCUMENT_ACCEPT_ATTR } from "@/lib/documents";
-import { addNewFiles, DOCUMENT_MAX_LABEL, MY_FILES_VIEW } from '@homeup/core';
+import { validateDocumentFile, DOCUMENT_ACCEPT_ATTR } from "@/lib/documents";
+import { DOCUMENT_MAX_LABEL, MY_FILES_VIEW } from '@homeup/core';
 import { api } from '@/lib/api-client';
 
 import type { CostItem, GroceryItem, HouseholdTask, SetupItem, SetupStore, Recipe, Checklist, ShopperWant } from '@homeup/core';
@@ -388,9 +389,10 @@ export function CaptureSheet() {
     { type: "cost" as const, label: "Cost", section: "costs", icon: Wallet },
   ].filter((c) => enabledSectionIds.has(c.section));
 
-  // Every file picked here is saved at once, with no questions (core
-  // addNewFiles, HOUP-1057): the rules guesser names and files it, the Filed
+  // Every file picked here is saved at once, with no questions (useAddFiles,
+  // core addNewFiles, HOUP-1057): the rules guesser names and files it, the Filed
   // card on Documents shows what it did, and the server reads it next.
+  const saveFiles = useAddFiles(groupId);
   const addFiles = async (list: FileList | null) => {
     const all = Array.from(list ?? []);
     if (!groupId || all.length === 0) return;
@@ -406,9 +408,7 @@ export function CaptureSheet() {
     // Opened over a folder on Documents, the files go into that folder (not My files, which is a view).
     const folderParam = pathname?.startsWith("/documents") ? new URLSearchParams(window.location.search).get("folder") : null;
     const folderId = folderParam && folderParam !== MY_FILES_VIEW ? folderParam : null;
-    const { added, failed } = await addNewFiles({ api, supabase: createClient(), groupId, files: valid.map(fileUploadInput), folderId });
-    for (const f of failed) toast.error(`${f.filename}: ${f.error}`);
-    if (all.length > valid.length) toast.error(`${all.length - valid.length} file(s) skipped (images or PDF, max ${DOCUMENT_MAX_LABEL}).`);
+    const added = await saveFiles(all, folderId);
     if (run !== addRun.current) {
       // The sheet closed meanwhile: say where the files went instead of moving the person.
       if (added.length) toast.success(added.length === 1 ? "Added to Documents" : `Added ${added.length} files to Documents`, { action: { label: "View", onClick: () => router.push("/documents") } });

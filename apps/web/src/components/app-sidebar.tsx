@@ -33,6 +33,7 @@ import { flushSync } from "react-dom";
 import { arriveOnPageChange, runNavTransition, notifyRouteSettled } from "@/lib/view-transitions";
 import { CaptureProvider } from "@/components/capture/capture-context";
 import { CaptureSheet } from "@/components/capture/capture-sheet";
+import { FileDropHost } from "@/components/documents/file-drop-host";
 import { DesktopCaptureButton, DockCaptureFab } from "@/components/capture/capture-buttons";
 import { SectionSubnav, TopBar } from "@/components/top-bar";
 import { SectionGlow } from "@/components/ui/section-glow";
@@ -597,6 +598,8 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
               )}
               {/* Capture sheet: inside DataCacheProvider so it has the active groupId */}
               <CaptureSheet />
+              {/* A file dropped anywhere in the app is added to Documents. */}
+              <FileDropHost />
               {/* One comments sheet over any list (row comments, peek A). */}
               <CommentsSheetHost />
               {/* First-run module picker for a new household's owner (.docs/modules.md). */}

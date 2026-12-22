@@ -3439,6 +3439,11 @@ html:not([data-layout="classic"]) .desk-classic {
   --field-chip-set: var(--pop-btn, var(--ring));
 }
 
+/* While a file is dragged over the app (components/documents/file-drop-host.tsx). */
+[data-file-over] iframe {
+  pointer-events: none;
+}
+
 /* Hint tiles (the Filed card's suggestion and change rows): a small square
    with a quiet glyph; Pop draws the glyph in its button colour, as the
    add-a-file mock does. */
