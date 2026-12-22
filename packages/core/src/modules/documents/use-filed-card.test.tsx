@@ -24,7 +24,7 @@ const api = {} as never;
 const onFailed = vi.fn();
 
 const { useFiledCard } = await import('./use-filed-card');
-const { clearFiledUndoneForTests, closeFiled, plainFiled, showFiled, markFiledRead, filedWasUndone } = await import('./filed-card');
+const { clearFiledUndoneForTests, closeFiled, openFiledAgain, plainFiled, showFiled, markFiledRead, filedWasUndone } = await import('./filed-card');
 
 const reminder = (date: string) => ({ kind: 'reminder', label: 'Remind you before it renews', date, amount: null, target: null });
 const doc = {
@@ -239,5 +239,336 @@ describe('useFiledCard', () => {
       await adding;
     });
     expect(again.result.current.entries[0]).toMatchObject({ busy: null, done: [{ id: 'c1' }] });
+  });
+});
+
+describe('telling Rooftap from the card', () => {
+  const change = { tool: 'create_cost_item', module: 'costs', verb: 'added', id: 'c1', summary: 'Add Home insurance to Costs', undo: { tool: 'delete_cost_item', args: { cost_item_id: 'c1' } } };
+  const assistant = () => ({
+    send: vi.fn(async () => ({
+      conversation: { id: 'conv1' },
+      messages: [{ id: 'm1', role: 'assistant', content: 'Added the cost line.', changes: [change], proposal: null }],
+    })),
+    undoChange: vi.fn(async () => ({ change: { ...change, undone: true } })),
+  });
+
+  it('sends the files and the words as one quick ask, and shows each change with Undo', async () => {
+    open();
+    const a = assistant();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [{ id: 'f-ins', name: 'Insurance' }], assistant: a as never }));
+    expect(result.current.canTell).toBe(true);
+    await act(async () => {
+      await result.current.tell('add the 1,284 to Costs');
+    });
+    const sent = (a.send.mock.calls as unknown as [{ text: string; kind: string }][])[0][0];
+    expect(sent.kind).toBe('quick');
+    expect(sent.text).toContain('document id d1');
+    expect(sent.text).toContain('in the Insurance folder');
+    expect(sent.text).toContain('add the 1,284 to Costs');
+    expect(result.current.told[0]).toMatchObject({ state: 'done', reply: 'Added the cost line.', messageId: 'm1', changes: [change] });
+    await act(async () => result.current.undoTold(result.current.told[0].id, 0));
+    expect(a.undoChange).toHaveBeenCalledWith('m1', 0);
+    expect(result.current.told[0].changes[0].undone).toBe(true);
+  });
+
+  it('a failed ask shows why and changes nothing', async () => {
+    open();
+    const a = assistant();
+    a.send.mockRejectedValueOnce(new Error('The assistant comes with Plus.'));
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    await act(async () => {
+      await result.current.tell('link it');
+    });
+    expect(result.current.told[0]).toMatchObject({ state: 'failed', reply: 'The assistant comes with Plus.' });
+  });
+
+  it('a link suggestion is done by telling Rooftap, then marked taken', async () => {
+    store$.set({ d1: { ...structuredClone(doc), metadata: { read: { by: 'model', suggestions: [{ kind: 'link', label: 'Link to AAMI Home', date: null, amount: null, target: 'AAMI Home' }] } } } as Document });
+    open();
+    const a = assistant();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    expect(result.current.suggestionCount).toBe(1);
+    await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
+    expect((a.send.mock.calls as unknown as [{ text: string }][])[0][0].text).toContain('Link it to AAMI Home.');
+    expect(result.current.suggestionCount).toBe(0);
+  });
+
+  it('without the Assistant there is no Tell line and no link suggestion', () => {
+    store$.set({ d1: { ...structuredClone(doc), metadata: { read: { by: 'rules', suggestions: [{ kind: 'link', label: 'Link', date: null, amount: null, target: 'X' }] } } } as Document });
+    open();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [] }));
+    expect(result.current.canTell).toBe(false);
+    expect(result.current.suggestionCount).toBe(0);
+  });
+
+  it('the card Undo also takes back what Rooftap did', async () => {
+    open();
+    const a = assistant();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    await act(async () => {
+      await result.current.tell('add it to Costs');
+    });
+    await act(async () => result.current.undo());
+    expect(a.undoChange).toHaveBeenCalledWith('m1', 0);
+    expect(result.current.open).toBe(false);
+  });
+
+  it('a link Rooftap could not make stays open', async () => {
+    store$.set({ d1: { ...structuredClone(doc), metadata: { read: { by: 'model', suggestions: [{ kind: 'link', label: 'Link', date: null, amount: null, target: 'X' }] } } } as Document });
+    open();
+    const a = assistant();
+    a.send.mockResolvedValueOnce({ conversation: { id: 'c' }, messages: [{ id: 'm1', role: 'assistant', content: 'I found no X.', changes: [], proposal: null }] });
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
+    expect(result.current.suggestionCount).toBe(1);
+    expect(result.current.told[0].reply).toBe('I found no X.');
+  });
+
+  it('a cost told to Rooftap is not offered again, on the card or later', async () => {
+    store$.set({ d1: { ...structuredClone(doc), doc_type: 'invoice', metadata: { read: { by: 'model', suggestions: [{ kind: 'cost', label: 'Add 1,284 to Costs', date: null, amount: 1284, target: null }] } } } as Document });
+    open();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: assistant() as never }));
+    expect(result.current.suggestionCount).toBe(1);
+    await act(async () => {
+      await result.current.tell('add it to Costs');
+    });
+    expect(result.current.suggestionCount).toBe(0);
+    expect(result.current.entries[0].actions).not.toContain('cost');
+    expect(result.current.entries[0].actions).not.toContain('grocery');
+    // Closed and opened again later: still not offered.
+    act(() => result.current.looksRight());
+    act(() => openFiledAgain({ storeId: 'd1', groupId: 'g1', filename: 'a.pdf', title: 'Policy', docType: 'invoice', folderId: null }));
+    expect(result.current.suggestionCount).toBe(0);
+    expect(result.current.entries[0].actions).not.toContain('cost');
+    expect(result.current.entries[0].done).toEqual([]);
+  });
+
+  it('Undo while Rooftap is still working takes back what it then did', async () => {
+    open();
+    const a = assistant();
+    const answer = await a.send();
+    let finish: (v: typeof answer) => void = () => {};
+    a.send.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    let asked: Promise<unknown> = Promise.resolve();
+    act(() => void (asked = result.current.tell('add it to Costs')));
+    await act(async () => result.current.undo());
+    await act(async () => {
+      finish(answer);
+      await asked;
+    });
+    expect(a.undoChange).toHaveBeenCalledWith('m1', 0);
+    expect(result.current.told).toEqual([]);
+  });
+
+  it('a card opened again for its suggestions has no Undo, and leaves the file as it is', async () => {
+    closeFiled();
+    openFiledAgain({ storeId: 'd1', groupId: 'g1', filename: 'a.pdf', title: 'Policy', docType: 'insurance', folderId: null });
+    const before = structuredClone(store$.d1.peek());
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [] }));
+    expect(result.current.canUndo).toBe(false);
+    expect(result.current.title).toBe('Suggestions');
+    await act(async () => result.current.undo());
+    expect(store$.d1.peek()).toEqual(before);
+  });
+
+  it('a cost Rooftap took back can be added again', async () => {
+    store$.set({ d1: { ...structuredClone(doc), doc_type: 'invoice', metadata: {} } as Document });
+    open();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: assistant() as never }));
+    await act(async () => void (await result.current.tell('add it to Costs')));
+    expect(result.current.entries[0].actions).not.toContain('cost');
+    await act(async () => result.current.undoTold(result.current.told[0].id, 0));
+    expect(result.current.entries[0].actions).toContain('cost');
+  });
+
+  it('a bill can not be tapped into Costs while Rooftap may be adding it, nor told about while it is being added', async () => {
+    store$.set({ d1: { ...structuredClone(doc), doc_type: 'invoice', metadata: {} } as Document });
+    open();
+    const a = assistant();
+    const answer = await a.send();
+    a.send.mockClear();
+    let finish: (v: typeof answer) => void = () => {};
+    a.send.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    let asked: Promise<unknown> = Promise.resolve();
+    act(() => void (asked = result.current.tell('add it to Costs')));
+    expect(result.current.entries[0].asking).toBe(true);
+    // Closing the card and opening it again does not free the button.
+    act(() => result.current.looksRight());
+    act(() => openFiledAgain({ storeId: 'd1', groupId: 'g1', filename: 'a.pdf', title: 'Policy', docType: 'invoice', folderId: null }));
+    expect(result.current.entries[0].asking).toBe(true);
+    await act(async () => void (await result.current.act('d1', 'cost')));
+    expect(runFileAction).not.toHaveBeenCalled();
+    await act(async () => {
+      finish(answer);
+      await asked;
+    });
+
+    store$.set({ d1: { ...structuredClone(doc), doc_type: 'invoice', metadata: {} } as Document });
+    act(() => closeFiled());
+    act(() => open());
+    let added: (v: unknown) => void = () => {};
+    runFileAction.mockReturnValueOnce(new Promise((r) => (added = r)));
+    let adding: Promise<unknown> = Promise.resolve();
+    act(() => void (adding = result.current.act('d1', 'cost')));
+    await act(async () => void (await result.current.tell('add it to Costs')));
+    expect(a.send).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      added(null);
+      await adding;
+    });
+  });
+
+  it('says so when what Rooftap did could not be taken back', async () => {
+    open();
+    const a = assistant();
+    a.undoChange.mockRejectedValue(new Error('offline'));
+    const failed = vi.fn();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: failed, supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    await act(async () => void (await result.current.tell('add it to Costs')));
+    await act(async () => result.current.undo());
+    expect(failed).toHaveBeenCalledWith(expect.stringMatching(/^Could not take back/));
+    // The cost is still in Costs, so the file remembers it.
+    expect((store$.d1.metadata.peek() as { filed?: unknown[] }).filed).toHaveLength(1);
+  });
+
+  it('Undo takes back an ask that Rooftap answers while an earlier one is being taken back', async () => {
+    open();
+    const a = assistant();
+    const answer = await a.send();
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    await act(async () => void (await result.current.tell('add it to Costs')));
+    let finish: (v: typeof answer) => void = () => {};
+    a.send.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    let tookBack: () => void = () => {};
+    a.undoChange.mockImplementationOnce((() => new Promise<void>((r) => (tookBack = r))) as never);
+    let asked: Promise<unknown> = Promise.resolve();
+    act(() => void (asked = result.current.tell('and link it')));
+    let undone: Promise<unknown> = Promise.resolve();
+    act(() => void (undone = result.current.undo()));
+    await act(async () => {
+      finish({ ...answer, messages: [{ ...answer.messages[0], id: 'm2' }] });
+      await asked;
+    });
+    expect(a.undoChange).toHaveBeenCalledWith('m2', 0);
+    await act(async () => {
+      tookBack();
+      await undone;
+    });
+    expect(store$.d1.metadata.peek()?.filed ?? []).toEqual([]);
+  });
+
+  describe('when the household has Rooftap ask first', () => {
+    const held = (tool = 'create_cost_item') => ({ conversation: { id: 'c' }, messages: [{ id: 'm1', role: 'assistant', content: 'Add it to Costs?', proposal: { state: 'pending', items: [{ tool, module: 'costs', args: {}, summary: 'Add it' }] } }] });
+    const yes = (tool = 'create_cost_item') => ({ message: { id: 'm1', proposal: { state: 'confirmed', items: [{ tool, changes: [{ ...change, tool }] }] } }, outcome: { content: 'Done: Add it.', outcome: true } });
+    const card = (a: unknown) => renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+
+    it('Do it on the card makes the change, with its Undo, and the bill is not offered again meanwhile', async () => {
+      store$.set({ d1: { ...structuredClone(doc), doc_type: 'invoice', metadata: {} } as Document });
+      open();
+      const a = { ...assistant(), decide: vi.fn(async () => yes()) };
+      a.send.mockResolvedValueOnce(held() as never);
+      const { result } = card(a);
+      await act(async () => void (await result.current.tell('add it to Costs')));
+      expect(result.current.told[0]).toMatchObject({ held: true, reply: 'Add it to Costs?' });
+      expect(result.current.entries[0].actions).not.toContain('cost');
+      await act(async () => void (await result.current.decide(result.current.told[0].id, true)));
+      expect(a.decide).toHaveBeenCalledWith('m1', 'confirm');
+      expect(result.current.told[0]).toMatchObject({ held: false, partial: false, changes: [change] });
+      expect((store$.d1.metadata.peek() as { filed?: unknown[] }).filed).toHaveLength(1);
+      await act(async () => result.current.undoTold(result.current.told[0].id, 0));
+      expect(a.undoChange).toHaveBeenCalledWith('m1', 0);
+    });
+
+    it('Not now changes nothing, and the cost can be added by hand', async () => {
+      store$.set({ d1: { ...structuredClone(doc), doc_type: 'invoice', metadata: {} } as Document });
+      open();
+      const a = { ...assistant(), decide: vi.fn(async () => ({ message: { id: 'm1', proposal: { state: 'declined', items: [] } }, outcome: { content: 'Nothing was changed.' } })) };
+      a.send.mockResolvedValueOnce(held() as never);
+      const { result } = card(a);
+      await act(async () => void (await result.current.tell('add it to Costs')));
+      await act(async () => void (await result.current.decide(result.current.told[0].id, false)));
+      expect(a.decide).toHaveBeenCalledWith('m1', 'decline');
+      expect(result.current.told[0]).toMatchObject({ held: false, changes: [], reply: 'Nothing was changed.' });
+      expect(result.current.entries[0].actions).toContain('cost');
+    });
+
+    it('a tap on Link is the yes to a link, never to anything else', async () => {
+      const read = { read: { by: 'model', suggestions: [{ kind: 'link', label: 'Link', date: null, amount: null, target: 'X' }] } };
+      store$.set({ d1: { ...structuredClone(doc), metadata: read } as Document });
+      open();
+      const a = { ...assistant(), decide: vi.fn(async () => yes('link_document')) };
+      a.send.mockResolvedValueOnce(held('link_document') as never);
+      const { result } = card(a);
+      await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
+      expect(a.decide).toHaveBeenCalledWith('m1', 'confirm');
+      expect(result.current.suggestionCount).toBe(0);
+
+      a.decide.mockClear();
+      store$.set({ d1: { ...structuredClone(doc), metadata: read } as Document });
+      act(() => closeFiled());
+      act(() => open());
+      a.send.mockResolvedValueOnce(held('create_cost_item') as never);
+      await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
+      expect(a.decide).not.toHaveBeenCalled();
+      expect(result.current.suggestionCount).toBe(1);
+    });
+
+    it('a yes whose answer was lost is read back from the chat, so the bill is never offered twice', async () => {
+      store$.set({ d1: { ...structuredClone(doc), doc_type: 'invoice', metadata: {} } as Document });
+      open();
+      const a = { ...assistant(), decide: vi.fn(async () => Promise.reject(new Error('timeout'))), messages: vi.fn(async () => ({ messages: [yes().message] })) };
+      a.send.mockResolvedValueOnce(held() as never);
+      const { result } = card(a);
+      await act(async () => void (await result.current.tell('add it to Costs')));
+      await act(async () => void (await result.current.decide(result.current.told[0].id, true)));
+      expect(result.current.told[0]).toMatchObject({ held: false, changes: [change] });
+      expect(result.current.entries[0].actions).not.toContain('cost');
+    });
+
+    it('closing the card turns down what is still held, also when the answer comes after', async () => {
+      open();
+      const a = { ...assistant(), decide: vi.fn(async () => yes()) };
+      a.send.mockResolvedValueOnce(held() as never);
+      const { result } = card(a);
+      await act(async () => void (await result.current.tell('add it to Costs')));
+      await act(async () => result.current.looksRight());
+      expect(a.decide).toHaveBeenCalledWith('m1', 'decline');
+
+      a.decide.mockClear();
+      act(() => open());
+      let finish: (v: unknown) => void = () => {};
+      a.send.mockReturnValueOnce(new Promise((r) => (finish = r)) as never);
+      let asked: Promise<unknown> = Promise.resolve();
+      act(() => void (asked = result.current.tell('add it to Costs')));
+      await act(async () => result.current.undo());
+      await act(async () => {
+        finish(held());
+        await asked;
+      });
+      expect(a.decide).toHaveBeenCalledWith('m1', 'decline');
+    });
+
+    it('the card Undo turns down what is still held', async () => {
+      open();
+      const a = { ...assistant(), decide: vi.fn(async () => yes()) };
+      a.send.mockResolvedValueOnce(held() as never);
+      const { result } = card(a);
+      await act(async () => void (await result.current.tell('add it to Costs')));
+      await act(async () => result.current.undo());
+      expect(a.decide).toHaveBeenCalledWith('m1', 'decline');
+    });
+  });
+
+  it('remembers every cost Rooftap added from one ask', async () => {
+    open();
+    const a = assistant();
+    const answer = await a.send();
+    a.send.mockResolvedValueOnce({ ...answer, messages: [{ ...answer.messages[0], changes: [change, { ...change, id: 'c-two' }] }] } as never);
+    const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
+    await act(async () => void (await result.current.tell('add both to Costs')));
+    expect((store$.d1.metadata.peek() as { filed?: { id: string }[] }).filed?.map((f) => f.id)).toContain('c-two');
+    expect((store$.d1.metadata.peek() as { filed?: unknown[] }).filed).toHaveLength(2);
   });
 });

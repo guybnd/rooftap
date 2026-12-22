@@ -198,6 +198,7 @@ export * from './modules/documents/add-new-files';
 export * from './modules/documents/filed-card';
 export * from './modules/documents/file-actions';
 export * from './modules/documents/use-filed-card';
+export * from './modules/documents/use-file-suggestions';
 export * from './modules/calendar/events';
 export * from './modules/calendar/event-tickets';
 export * from './modules/calendar/event-legs';

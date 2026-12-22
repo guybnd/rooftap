@@ -40,4 +40,12 @@ describe('shouldWrapTitleChildren', () => {
     ];
     expect(shouldWrapTitleChildren(children)).toBe(false);
   });
+
+  it('wraps a name with an element beside it (a file name and its suggestion dot)', () => {
+    expect(shouldWrapTitleChildren(['Policy.pdf', React.createElement('span', { key: 'dot' })])).toBe(true);
+  });
+
+  it('leaves a row that builds its own title alone', () => {
+    expect(shouldWrapTitleChildren([React.createElement('span', { key: 'a' }), false])).toBe(false);
+  });
 });

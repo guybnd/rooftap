@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { docTypeLabel, type UnifiedDocument } from '@/lib/documents';
 import { PopMenu, MenuItem, MenuDivider } from '@/app/setup/pop-menu';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
-import { openSuggestions, documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR } from '@homeup/core';
+import { useFileSuggestions, documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { dialog } from '@homeup/core';
 import { memberLabel } from '@/app/setup/member-label';
@@ -41,6 +41,7 @@ import {
   Shield,
   ShieldCheck,
   Signature,
+  Sparkles,
   Trash2,
   Wrench,
   type IconComponent,
@@ -127,6 +128,9 @@ export function DocumentCard({
   const [previewing, setPreviewing] = useState(false);
   const [holdMenuOpen, setHoldMenuOpen] = useState(false);
 
+  // HOUP-1056: suggestions nobody answered yet open the Filed card again for this file.
+  const suggested = useFileSuggestions(doc);
+
   const longPress = useRowLongPress(() => (selecting ? onToggleSelect() : setHoldMenuOpen(true)));
   // Hearth §13.7 "Row menu": right-click with a mouse (outside select mode).
   const rowMenu = useRowContextMenu(() =>
@@ -136,6 +140,7 @@ export function DocumentCard({
           title: doc.title || doc.filename,
           kind: 'Document',
           actions: [
+            !!suggested && { id: 'suggestions', label: suggested.label, group: 'open', icon: 'open', run: suggested.open },
             { id: 'preview', label: 'Preview', group: 'open', icon: 'open', run: () => setPreviewing(true) },
             !!reminderTaskId && !!onOpenReminder && { id: 'reminder', label: 'Open reminder', group: 'open', icon: 'due', run: () => onOpenReminder(reminderTaskId) },
             !reminderTaskId && { id: 'remind', label: 'Set reminder', group: 'set', icon: 'due', run: () => void createReminder() },
@@ -227,8 +232,6 @@ export function DocumentCard({
       ]
     : [];
 
-  const hasOpenSuggestion = !doc.legacy && openSuggestions(doc).some((s) => s.kind === 'reminder');
-
   return (
     <ListItem
       className={cn(
@@ -302,7 +305,7 @@ export function DocumentCard({
           <ListItemTitle>
             {doc.title || doc.filename}
             {/* HOUP-1055: a suggestion from the read nobody took or dismissed yet. */}
-            {hasOpenSuggestion && <span role="img" aria-label="Has a suggestion" className="ml-1.5 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />}
+            {suggested && <span role="img" aria-label="Has a suggestion" className="ml-1.5 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />}
           </ListItemTitle>
         </span>
         {layout === 'table' ? (
@@ -392,6 +395,11 @@ export function DocumentCard({
                 {/* FLUX-271: the in-row "+ Link" add-button was retired (Hearth: add
                     buttons belong to the editor) — linking to a cost item now lives in
                     this edit sheet's "Linked costs" field. */}
+                {suggested && (
+                  <MenuItem icon={<Sparkles className="h-3.5 w-3.5" />} onClick={() => { close(); suggested.open(); }}>
+                    {suggested.label}
+                  </MenuItem>
+                )}
                 <MenuItem icon={<ListChecks className="h-3.5 w-3.5" />} onClick={() => { close(); onSelect(); }}>
                   Select
                 </MenuItem>

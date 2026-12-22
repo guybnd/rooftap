@@ -2,7 +2,7 @@
 // state, and what the screenshot script taps before it shoots. The landing
 // page's eight stories are told with these frames.
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { buildPlanToBuyTask, markFiledRead, plainFiled, showFiled } from "@homeup/core";
+import { buildPlanToBuyTask, markFiledRead, plainFiled, putFiledTold, showFiled } from "@homeup/core";
 import { binPlans, binStreams, cookSessions, costItems, giftCost, documentLinks, documents, events, fridgeReceipt, groceries, groceriesMidShop, grocery, HOUSEHOLD, jazzTicket, jazzTicketLink, lasagnePhoto, mapDocumentLinks, plumberTagComment, SATURDAY, seed, seedTable, shopperOffers, shopperWants, tasks, ticketsFolder, todaysSession, vacuumWarranty } from "./fixtures";
 
 /** A tap, a drag or a wait the screenshot script performs in order, in the page. */
@@ -115,7 +115,10 @@ function withFiledPolicy() {
       read: {
         by: "model",
         summary: "Home insurance policy for 14 Wattle St.",
-        suggestions: [{ kind: "reminder", label: "Remind you 30 days before it renews", date: "2027-09-27", amount: null, target: null }],
+        suggestions: [
+          { kind: "link", label: "Link to AAMI Home in Insurance", date: null, amount: null, target: "AAMI Home" },
+          { kind: "reminder", label: "Remind you 30 days before it renews", date: "2027-09-27", amount: null, target: null },
+        ],
       },
     },
   };
@@ -123,6 +126,27 @@ function withFiledPolicy() {
   seedTable("document_folders", [folder]);
   showFiled(policy.group_id, [{ ...plainFiled(policy, null), reading: false }]);
   markFiledRead(policy.id);
+  return policy;
+}
+
+/** The Filed card after the person told Rooftap what to do with the file (HOUP-1056, pick "ask" A). */
+function withToldPolicy() {
+  const policy = withFiledPolicy();
+  const undo = (tool: string, args: Record<string, unknown>) => ({ tool, args });
+  putFiledTold({
+    id: "told-1",
+    docIds: [policy.id],
+    text: "Link it to the home insurance and add the 1,284 to Costs",
+    state: "done",
+    reply: "Linked it to AAMI Home and added the cost line.",
+    messageId: "m-told",
+    conversationId: "c-told",
+    held: false,
+    changes: [
+      { tool: "link_document", module: "documents", verb: "changed", id: policy.id, summary: "Linked to AAMI Home", undo: undo("unlink_document", { document_id: policy.id, to: "policy", item_id: "p-aami" }) },
+      { tool: "create_cost_item", module: "costs", verb: "added", id: "c-home-ins", summary: "Cost line Home insurance, 1,284 a year", undo: undo("delete_cost_item", { cost_item_id: "c-home-ins" }) },
+    ],
+  });
 }
 
 /** Documents linked to a grocery trip, a recipe and a setup item, for the module map. */
@@ -267,6 +291,7 @@ export const SCENES: Scene[] = [
 
   // 7. Documents.
   { id: "documents-filed", path: "/documents", page: Documents, prepare: withFiledPolicy, actions: [{ wait: 600 }], marks: { card: "text=Filed 1 file" } },
+  { id: "documents-told", path: "/documents", page: Documents, prepare: withToldPolicy, actions: [{ wait: 600 }], marks: { card: "text=Filed 1 file", tell: "[data-slot=ask-line]" } },
   { id: "documents", path: "/documents", page: Documents, marks: { warranty: "text=Dishwasher warranty >> visible=true", gym: "text=Gym membership contract >> visible=true" } },
 
   // 8. Checklists.

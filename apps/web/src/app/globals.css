@@ -3438,3 +3438,30 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-theme^="pop-"] [data-slot="field-chip"] {
   --field-chip-set: var(--pop-btn, var(--ring));
 }
+
+/* Hint tiles (the Filed card's suggestion and change rows): a small square
+   with a quiet glyph; Pop draws the glyph in its button colour, as the
+   add-a-file mock does. */
+[data-slot="hint-tile"] {
+  color: var(--muted-foreground);
+}
+[data-theme^="pop-"] [data-slot="hint-tile"] {
+  color: var(--pop-btn, var(--muted-foreground));
+}
+/* By day a page's button colour can be a pale tint, too faint for a glyph on
+   grey: the glyphs of hint tiles and set chips are ink there. */
+[data-theme="pop-day"] [data-slot="hint-tile"],
+[data-theme="pop-day"] [data-slot="field-chip"][data-set] svg {
+  color: var(--foreground);
+}
+
+/* The ask line (components/ui/ask-line.tsx): its spark and send button wear
+   the theme's primary; Pop keeps the sticker's ink ring and drop but squares
+   it off, as the add-a-file mock's send button (pick "ask", A). */
+[data-slot="ask-line"] [data-ask-spark] {
+  color: var(--primary);
+}
+[data-theme^="pop-"] [data-slot="ask-line"] button[type="submit"] {
+  background-color: var(--primary);
+  border-radius: 14px;
+}

@@ -103,3 +103,31 @@ describe('shown items (show_items)', () => {
     expect(toolStatus([])).toBeNull();
   });
 });
+
+describe('changeUndo', () => {
+  it('takes back an added item with its delete tool and the id the tool returned', () => {
+    expect(changeFromRun('create_cost_item', 'costs', { name: 'Home insurance' }, '{"id":"c1"}').undo).toEqual({ tool: 'delete_cost_item', args: { cost_item_id: 'c1' } });
+    expect(changeFromRun('create_task', 'household', {}, '{"id":"t1"}').undo).toEqual({ tool: 'delete_task', args: { task_id: 't1' } });
+  });
+
+  it('never deletes by an id from the arguments', () => {
+    expect(changeFromRun('create_task', 'household', { task_id: 't9' }, '{"ok":true}').undo).toBeUndefined();
+  });
+
+  it('takes a link off with the same arguments, but not a link that was already there', () => {
+    const args = { document_id: 'd1', to: 'policy', item_id: 'p1' };
+    expect(changeFromRun('link_document', 'documents', args, '{"ok":true}').undo).toEqual({ tool: 'unlink_document', args });
+    expect(changeFromRun('link_document', 'documents', args, '{"ok":true,"already_linked":true}').undo).toBeUndefined();
+  });
+
+  it('never removes a grocery item that was on the list before', () => {
+    const run = (outcome: string) => changeFromRun('create_grocery_item', 'groceries', { name: 'Milk' }, JSON.stringify({ outcome, id: 'g1' })).undo;
+    expect(run('already_needed')).toBeUndefined();
+    expect(run('back_on_list')).toBeUndefined();
+    expect(run('added')).toEqual({ tool: 'delete_grocery_item', args: { grocery_item_id: 'g1' } });
+  });
+
+  it('has no Undo for other changes', () => {
+    expect(changeFromRun('update_task', 'household', { task_id: 't1' }, '{"ok":true}').undo).toBeUndefined();
+  });
+});

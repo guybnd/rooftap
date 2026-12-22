@@ -32,6 +32,7 @@ import {
   Shield,
   ShieldCheck,
   Signature,
+  Sparkles,
   Trash2,
   Wrench,
   type IconComponent,
@@ -58,6 +59,7 @@ import {
 } from '@homeup/ui';
 import {
   documentExpiryLabel,
+  useFileSuggestions,
   documentExpiryBand,
   documentTypeHue,
   DOCUMENT_EXPIRY_BAND_COLOR,
@@ -175,6 +177,8 @@ function DocumentRowView({
   const [menuOpen, setMenuOpen] = React.useState(false);
   // The shared day clock (core useToday): this memoised row's "expires in" and "3d ago" move on at midnight.
   useToday();
+  // HOUP-1056: suggestions nobody answered yet open the Filed card again for this file.
+  const suggested = useFileSuggestions(doc);
   const expiryDays = expiryDaysOf(doc);
   const expiry = expiryDays != null && doc.expiryDate ? documentExpiryLabel(expiryDays, doc.expiryDate) : null;
   const added = timeAgo(doc.createdAt);
@@ -285,7 +289,14 @@ function DocumentRowView({
         )}
       </ListItemLeading>
       <ListItemContent className="gap-0.5">
-        <ListItemTitle>{doc.title || doc.filename}</ListItemTitle>
+        <ListItemTitle>
+          {doc.title || doc.filename}
+          {suggested && (
+            <Text accessibilityLabel="Has a suggestion" className="text-muted-foreground">
+              {' \u2022'}
+            </Text>
+          )}
+        </ListItemTitle>
         {/* Meta grammar (§6 Document row, H6): type, one dot, one fact. */}
         <ListItemMeta>
           <Text className="text-caption text-muted-foreground">{docTypeLabel(doc.docType)}</Text>
@@ -351,6 +362,12 @@ function DocumentRowView({
           </Text>
         </View>
         <ListGroup className="mx-1.5 mt-1.5 border-0 bg-transparent">
+          {suggested && (
+            <ListItem onPress={() => { setMenuOpen(false); suggested.open(); }}>
+              <ListItemLeading><Sparkles size={16} className="text-foreground" /></ListItemLeading>
+              <ListItemTitle>{suggested.label}</ListItemTitle>
+            </ListItem>
+          )}
           {onSelect && (
             <ListItem onPress={() => { setMenuOpen(false); onSelect(doc); }}>
               <ListItemLeading><ListChecks size={16} className="text-foreground" /></ListItemLeading>

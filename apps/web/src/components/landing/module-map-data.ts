@@ -234,6 +234,13 @@ export const MAP_LINKS: readonly MapLink[] = [
   },
   {
     a: "documents",
+    b: "assistant",
+    features: ["documents.tell"],
+    text: "Add a file and type what to do with it, for example to add the bill to Costs. The Assistant does it.",
+    shots: [{ scene: "documents-told", mark: "tell" }],
+  },
+  {
+    a: "documents",
     b: "costs",
     features: ["documents.costs"],
     text: "Attach documents to a bill. A document shows the bills it belongs to.",

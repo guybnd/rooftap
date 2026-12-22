@@ -48,6 +48,7 @@ import {
   setDocumentJustMe,
   type DocumentFolder,
 } from '@homeup/core';
+import { assistantApi } from '@/lib/assistant-client';
 import { addNewFiles, documents$, useFiledCard, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
@@ -693,7 +694,8 @@ function DocumentsView() {
   };
   // HOUP-1055: the Filed card over the list, for the files just added.
   const filedSupabase = useMemo(() => createClient(), []);
-  const filedCard = useFiledCard({ supabase: filedSupabase, api, onFailed: toast.error, groupId, userId: currentUserId, folders });
+  // HOUP-1056: with the Assistant on, the card has the Tell line and link suggestions.
+  const filedCard = useFiledCard({ supabase: filedSupabase, api, onFailed: toast.error, groupId, userId: currentUserId, folders, assistant: modules.feature('documents.tell') ? assistantApi : null });
   const onFiledChip = (docId: string, kind: FiledChipKind) => {
     const doc = docs.find((d) => d.storeId === docId);
     if (!doc) return;

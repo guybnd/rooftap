@@ -14,6 +14,14 @@ import {
   showFiled,
   undoPatch,
   suggestionLine,
+  filedTold$,
+  putFiledTold,
+  suggestionAsk,
+  toldCost,
+  openFiledAgain,
+  tellPrompt,
+  toldLine,
+  toldFacts,
 } from './filed-card';
 
 const folders = [{ id: 'f-ins', name: 'Insurance' }];
@@ -47,13 +55,17 @@ describe('filedChips', () => {
 describe('suggestions', () => {
   const row = { metadata: { read: { suggestions } } };
 
-  it('lists the reminders the card can do, with their place in the saved list', () => {
-    expect(openSuggestions(row).map((s) => s.index)).toEqual([1]);
+  it('lists what the card can do, with its place in the saved list', () => {
+    expect(openSuggestions(row, { assistant: true }).map((s) => s.index)).toEqual([0, 1]);
+  });
+
+  it('leaves out links without the Assistant, which does them', () => {
+    expect(openSuggestions(row, { assistant: false }).map((s) => s.index)).toEqual([1]);
   });
 
   it('a taken or dismissed suggestion stays answered, and the rest of metadata stays', () => {
-    const patched = { metadata: { other: 1, ...answeredPatch(row, [1]).metadata } };
-    expect(openSuggestions(patched)).toEqual([]);
+    const patched = { metadata: { other: 1, ...answeredPatch(row, [0, 1]).metadata } };
+    expect(openSuggestions(patched, { assistant: true })).toEqual([]);
     expect(patched.metadata.other).toBe(1);
   });
 
@@ -132,5 +144,63 @@ describe('a cost suggestion names its amount', () => {
     expect(suggestionLine({ ...cost, label: 'Add $40 water bill', amount: 40 })).toBe('Add $40 water bill');
     expect(suggestionLine({ ...cost, label: 'Policy $1,284 a year', amount: 1284 })).toBe('Policy $1,284 a year');
     expect(suggestionLine({ ...cost, amount: null })).toBe(cost.label);
+  });
+});
+
+describe('telling Rooftap', () => {
+  it('names each file with its id, then the words, and asks for nothing more', () => {
+    const text = tellPrompt([{ docId: 'd1', title: 'AAMI home insurance policy', filename: 'AAMI.pdf', docType: 'insurance', folder: 'Insurance' }], 'Link it to the home insurance');
+    expect(text).toContain('"AAMI home insurance policy" (document id d1, file AAMI.pdf, Insurance, in the Insurance folder)');
+    expect(text).toContain('Do this with it: Link it to the home insurance');
+    expect(text).toContain('Change only what I asked.');
+  });
+
+  it('tells what the read found, so a bill in a picture keeps its amount', () => {
+    const facts = toldFacts({ expiry_date: null, metadata: { read: { summary: 'A plumbing invoice.', suggestions: [{ kind: 'cost', label: 'Pay Bluegum Plumbing', date: '2027-01-05', amount: 186.4, target: null }] } } });
+    expect(facts).toEqual(['A plumbing invoice.', 'Pay Bluegum Plumbing, amount 186.4, on 2027-01-05']);
+    expect(tellPrompt([{ docId: 'd1', title: 'Tap', filename: 'tap.png', docType: 'invoice', folder: null, facts }], 'Add it to Costs')).toContain('Read from it: A plumbing invoice.; Pay Bluegum Plumbing, amount 186.4');
+  });
+
+  it('says a change that is done as done', () => {
+    expect(toldLine({ summary: 'Add "Tap" to Budget' })).toBe('Added "Tap" to Budget');
+    expect(toldLine({ summary: 'Linked to AAMI Home' })).toBe('Linked to AAMI Home');
+  });
+
+  it('says them for several files', () => {
+    const f = { docId: 'd1', title: null, filename: 'a.pdf', docType: 'other' as const, folder: null };
+    expect(tellPrompt([f, { ...f, docId: 'd2' }], 'x')).toContain('these 2 files');
+  });
+
+  it('turns a link suggestion into an ask', () => {
+    expect(suggestionAsk({ kind: 'link', label: 'Link to AAMI Home', date: null, amount: null, target: 'AAMI Home' })).toBe('Link it to AAMI Home.');
+  });
+
+  it('forgets what was told when the card closes', () => {
+    putFiledTold({ id: 't', docIds: ['d1'], text: 'x', state: 'done', reply: null, messageId: null, conversationId: null, changes: [], held: false });
+    closeFiled();
+    expect(filedTold$.peek()).toEqual([]);
+  });
+});
+
+describe('a told cost', () => {
+  const add = { tool: 'create_cost_item', module: 'costs', verb: 'added', id: 'c1', summary: 'x' };
+  const told = (docIds: string[], changes: unknown[], state = 'done') => [{ docIds, changes, state } as unknown as Parameters<typeof toldCost>[0][number]];
+
+  it('counts for every file it was told about, whatever else is on the card, until undone', () => {
+    expect(toldCost(told(['d1', 'd2'], [add]), 'd2')).toBe(true);
+    expect(toldCost(told(['d1'], [add]), 'd2')).toBe(false);
+    expect(toldCost(told(['d1'], [{ ...add, undone: true }]), 'd1')).toBe(false);
+  });
+});
+
+describe('opening the card again', () => {
+  const doc = { storeId: 'd1', groupId: 'g1', filename: 'a.pdf', title: 'Policy', docType: 'insurance', folderId: null };
+
+  it('opens it for one file, and never adds a file twice', () => {
+    closeFiled();
+    openFiledAgain(doc);
+    openFiledAgain(doc);
+    expect(filedBatch$.peek()?.files).toMatchObject([{ docId: 'd1', reading: false, again: true }]);
+    closeFiled();
   });
 });

@@ -21,6 +21,7 @@ import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { FileSystem } from '@/lib/device/files';
 import { Sharing } from '@/lib/device/sharing';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
@@ -31,6 +32,7 @@ import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { api } from '@/lib/api-client';
 import { setPendingShareImages } from '@/lib/share-ingest';
+import { assistantApi } from '@/features/assistant/assistant-api';
 import { useGroupTableRefetch } from '@homeup/core';
 import { DocumentRow } from '@/components/documents/document-row';
 import { DocumentCalendarFlow } from '@/features/calendar/document-calendar-flow';
@@ -847,12 +849,30 @@ export default function DocumentsSectionScreen() {
   };
 
   // HOUP-1062: the Filed card over the list, for the files just added.
-  const filedCard = useFiledCard({ supabase: getCurrentSupabaseClient(), api, groupId, userId: currentUserId, folders, onListing: startListing, onFailed: toast.error });
+  const filedCard = useFiledCard({ supabase: getCurrentSupabaseClient(), api, groupId, userId: currentUserId, folders, onListing: startListing, onFailed: toast.error, assistant: modules.feature('documents.tell') ? assistantApi : null });
   // The card sits above the list, so files that just came in bring the list back to its top.
   const filedCount = filedCard.entries.length;
   React.useEffect(() => {
     if (filedCount > 0) listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [filedCount]);
+  }, [filedCount, filedCard.openedAt]);
+  // What Rooftap answers shows at the card's foot: the list moves just far enough to show it. Measured
+  // on screen once the row is drawn, and again after the keyboard has gone (it moves the list back itself).
+  const toldKey = filedCard.told.map((t) => `${t.id}:${t.state}`).join();
+  const filedBox = React.useRef<View>(null);
+  const listFoot = React.useRef<View>(null);
+  React.useEffect(() => {
+    if (!toldKey) return;
+    const show = () =>
+      filedBox.current?.measureInWindow((_x, top, _w, height) =>
+        listFoot.current?.measureInWindow((_fx, foot) => {
+          const list = listRef.current;
+          const hidden = top + height - foot;
+          if (list && hidden > 0) list.scrollToOffset({ offset: list.getAbsoluteLastScrollOffset() + hidden, animated: true });
+        })
+      );
+    const timers = [setTimeout(show, 200), setTimeout(show, 900)];
+    return () => timers.forEach(clearTimeout);
+  }, [toldKey]);
   const onFiledChip = (docId: string, kind: FiledChipKind) => {
     const doc = docs.find((d) => d.storeId === docId);
     if (!doc) return;
@@ -953,13 +973,15 @@ export default function DocumentsSectionScreen() {
           <>
             {listHeader}
             {filedCard.open && (
-              <View className="pb-3 pt-1">
+              <View ref={filedBox} collapsable={false} className="pb-3 pt-1">
                 <FiledCard card={filedCard} onChip={onFiledChip} />
               </View>
             )}
           </>
         }
         ListEmptyComponent={emptyComponent}
+        // The Filed card's Tell line sits low on the page: the list scrolls it clear of the keyboard.
+        renderScrollComponent={KeyboardAwareScrollView}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -973,6 +995,7 @@ export default function DocumentsSectionScreen() {
           paddingBottom: selecting ? FLOATING_BAR_CLEARANCE : 32,
         }}
       />
+      {filedCard.open && <View ref={listFoot} collapsable={false} />}
 
       {selecting && (
         <FloatingBar className="py-2 pl-4 pr-2">

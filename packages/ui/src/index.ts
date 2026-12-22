@@ -107,6 +107,7 @@ export * from './components/hero-lede';
 export * from './components/today-bar';
 export * from './components/person-chip';
 export * from './components/field-chip';
+export * from './components/ask-line';
 export * from './components/weather-pill';
 export * from './components/pop-marker';
 export * from './components/done-stamp';

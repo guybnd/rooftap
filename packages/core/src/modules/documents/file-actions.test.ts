@@ -53,6 +53,10 @@ describe('fileActions', () => {
   it('offers a receipt the grocery bill first', () => {
     expect(fileActions({ ...picture, doc_type: 'receipt' }, on)).toEqual(['grocery', 'cost']);
   });
+  it('offers a listing for a rental ad read as a lease', () => {
+    expect(fileActions({ ...picture, doc_type: 'lease_contract' }, on)).toContain('listing');
+  });
+
   it('offers no listing for a PDF, or where the app cannot start one', () => {
     expect(fileActions(doc, on)).toEqual(['cost', 'grocery']);
     expect(fileActions(picture, { ...on, listing: false })).toEqual(['cost', 'grocery']);

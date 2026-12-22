@@ -14,7 +14,7 @@ const fieldChipVariants = cva(
     variants: {
       tone: {
         field: "h-[26px] px-2.5 text-xs [&_svg]:size-3",
-        ghost: "h-8 px-3 text-sm [&_svg]:size-3.5",
+        ghost: "h-7 px-2.5 text-xs font-bold [&_svg]:size-3.5",
       },
     },
     defaultVariants: { tone: "field" },

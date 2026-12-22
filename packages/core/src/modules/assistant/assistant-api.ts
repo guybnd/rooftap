@@ -82,6 +82,11 @@ export interface AssistantMessage {
   outcome?: boolean;
 }
 
+/** Every change of a reply, numbered as Undo counts them: the ones it made itself, then those of each approved item. */
+export function messageChanges(message: { changes?: AssistantChange[]; proposal?: { items?: { changes?: AssistantChange[] }[] } | null }): AssistantChange[] {
+  return [...(message.changes ?? []), ...(message.proposal?.items ?? []).flatMap((i) => i.changes ?? [])];
+}
+
 /** The tool a reply uses to show household items as their live rows under it. */
 export const SHOW_ITEMS_TOOL = 'show_items';
 
@@ -120,6 +125,43 @@ export interface AssistantChange {
   summary: string;
   /** The app route that opens the item (the tool result's `link`), e.g. `/tasks?focus=<id>`. Missing from older replies: the app falls back to the module. */
   href?: string | null;
+  /** The opposite change, for tools Undo can take back (changeUndo); kept on the stored reply, run only by the server. */
+  undo?: { tool: string; args: Record<string, unknown> } | null;
+  /** Set once Undo took this change back. */
+  undone?: boolean;
+}
+
+/**
+ * The tool and arguments that take a change back: an item a tool added is
+ * removed by the module's own delete tool (only with the id the tool
+ * returned, never one from the arguments), and a link is taken off by its
+ * unlink tool with the same arguments. Other changes have no Undo yet, so the
+ * person asks for the opposite change. The server runs it only from a
+ * person's own stored reply (POST /api/assistant/messages/<id>/undo).
+ */
+const UNDO_DELETE: Record<string, string> = {
+  create_task: 'delete_task:task_id',
+  create_cost_item: 'delete_cost_item:cost_item_id',
+  create_event: 'delete_event:event_id',
+  create_grocery_item: 'delete_grocery_item:grocery_item_id',
+};
+const UNDO_LINK: Record<string, string> = { link_document: 'unlink_document', link_contact: 'unlink_contact' };
+
+/** Every tool an Undo may run, for the server's check. */
+export const UNDO_TOOLS: ReadonlySet<string> = new Set([
+  ...Object.values(UNDO_DELETE).map((v) => v.split(':')[0]),
+  ...Object.values(UNDO_LINK),
+]);
+
+export function changeUndo(tool: string, args: Record<string, unknown>, returnedId: string | null): AssistantChange['undo'] {
+  const del = UNDO_DELETE[tool];
+  if (del) {
+    if (!returnedId) return null;
+    const [name, key] = del.split(':');
+    return { tool: name, args: { [key]: returnedId } };
+  }
+  const unlink = UNDO_LINK[tool];
+  return unlink ? { tool: unlink, args: { ...args } } : null;
 }
 
 /** Whether a tool adds, changes or removes, from its name. */
@@ -210,15 +252,20 @@ export function changesFromRun(tool: string, module: AssistantScope, args: Recor
       id: it.id,
       summary,
       href: appRoute(it.link) ?? defaultRoute(tool, module, args, it.id),
+      ...(changeUndo(tool, args, it.id) ? { undo: changeUndo(tool, args, it.id) } : {}),
     }));
-  let id = typeof parsed?.id === 'string' ? parsed.id : null;
+  const returnedId = typeof parsed?.id === 'string' ? parsed.id : null;
+  let id = returnedId;
   if (!id) {
     const key = Object.keys(args).find((k) => k.endsWith('_id') && typeof args[k] === 'string');
     id = key ? (args[key] as string) : null;
   }
   // A removed item has nothing left to open.
   const href = verb === 'removed' ? null : appRoute(parsed?.link) ?? defaultRoute(tool, module, args, id);
-  return [{ tool, module, verb, id, summary, href }];
+  // A link or a grocery item that was already there is not this change's to take off.
+  const before = !!parsed?.already_linked || parsed?.outcome === 'already_needed' || parsed?.outcome === 'back_on_list';
+  const undo = before ? null : changeUndo(tool, args, returnedId);
+  return [{ tool, module, verb, id, summary, href, ...(undo ? { undo } : {}) }];
 }
 
 const VERB_LABEL: Record<AssistantChange['verb'], string> = { added: 'Added to', changed: 'Changed in', removed: 'Removed from' };
@@ -494,6 +541,12 @@ export function createAssistantApi(call: AssistantCall, stream?: AssistantStream
         `/api/assistant/proposals/${encodeURIComponent(messageId)}`,
         { method: 'POST', body: picks ? { decision: 'pick', picks } : { decision } }
       ),
+    /**
+     * Takes back one change a reply made (its index in the reply's changes),
+     * when the change has an Undo. A server from before Undo answers 404.
+     */
+    undoChange: (messageId: string, index: number) =>
+      call<{ change: AssistantChange }>(`/api/assistant/messages/${encodeURIComponent(messageId)}/undo`, { method: 'POST', body: { index } }),
     /** Reports a reply to the server's operator (POST answers 404 on servers from before reports). */
     reportReply: (messageId: string, reason: string) =>
       call<{ ok: true }>(`/api/assistant/messages/${encodeURIComponent(messageId)}/report`, { method: 'POST', body: { reason } }),

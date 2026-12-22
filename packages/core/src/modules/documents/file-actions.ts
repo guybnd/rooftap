@@ -45,6 +45,8 @@ export interface FileActionDone {
   retailer?: string | null;
   /** The shop has a total someone typed, which stays what counts in Costs. */
   typedTotal?: boolean;
+  /** Rooftap added it when told to (HOUP-1056): it shows with the answer and has its own Undo there, and here only stops a second one. */
+  told?: boolean;
   /** When it was added (ms), so Undo goes back in the opposite order. */
   at?: number;
 }
@@ -79,17 +81,34 @@ const NO_COST = new Set<DocType>(['manual', 'appliance_manual', 'id_personal']);
 /** What a grocery receipt can be filed as before anyone looked at it. */
 const MAYBE_GROCERY = new Set<DocType>(['receipt', 'invoice', 'photo', 'other']);
 
+/** What a picture of a rental ad can be read as: it often says lease, bond and dates. */
+const MAYBE_LISTING = new Set<DocType>(['photo', 'other', 'lease_contract']);
+
 type ActionRow = Pick<Document, 'doc_type' | 'mime_type' | 'expiry_date' | 'private' | 'metadata'>;
 
-/** What the file was already turned into. */
-export function fileActionsDone(row: Pick<Document, 'metadata'>): FileActionDone[] {
+function allDone(row: Pick<Document, 'metadata'>): FileActionDone[] {
   const filed = (row.metadata ?? {}).filed;
   return Array.isArray(filed) ? (filed as FileActionDone[]) : [];
 }
 
+/** What the file was already turned into from its own buttons. */
+export function fileActionsDone(row: Pick<Document, 'metadata'>): FileActionDone[] {
+  return allDone(row).filter((d) => !d.told);
+}
+
+/** The costs Rooftap added when told to, that were not taken back. */
+export function costsRooftapAdded(row: Pick<Document, 'metadata'>): FileActionDone[] {
+  return allDone(row).filter((d) => d.told);
+}
+
+/** The metadata change that forgets a cost Rooftap added, once it was taken back. */
+export function forgetToldPatch(row: Pick<Document, 'metadata'>, id: string): Pick<Document, 'metadata'> {
+  return { metadata: { ...(row.metadata ?? {}), filed: allDone(row).filter((d) => !(d.told && d.id === id)) } };
+}
+
 /** Whether the file's money is already in Costs or a shop. */
 export function fileIsPaid(row: Pick<Document, 'metadata'>): boolean {
-  return fileActionsDone(row).some((d) => d.kind === 'cost' || d.kind === 'grocery');
+  return allDone(row).some((d) => d.kind === 'cost' || d.kind === 'grocery');
 }
 
 /** Whether doing this now would do it twice, or show a Just me file's bill to the household. */
@@ -100,7 +119,7 @@ export function fileActionRefused(row: Pick<Document, 'metadata' | 'private'>, k
 
 /** The metadata change that records one more thing done. */
 export function fileActionDonePatch(row: Pick<Document, 'metadata'>, done: FileActionDone): Pick<Document, 'metadata'> {
-  return { metadata: { ...(row.metadata ?? {}), filed: [...fileActionsDone(row), done] } };
+  return { metadata: { ...(row.metadata ?? {}), filed: [...allDone(row), done] } };
 }
 
 /**
@@ -130,7 +149,7 @@ export function fileActions(
     }
   }
   const picture = (row.mime_type ?? '').startsWith('image/');
-  if (picture && ctx.listing && (row.doc_type === 'photo' || row.doc_type === 'other') && ctx.feature('capture.listing')) out.push('listing');
+  if (picture && ctx.listing && MAYBE_LISTING.has(row.doc_type) && ctx.feature('capture.listing')) out.push('listing');
   if (
     row.expiry_date &&
     row.expiry_date.slice(0, 10) >= (ctx.today ?? todayISO()) &&

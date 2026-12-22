@@ -8,13 +8,16 @@
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, LIST_ROWS, suggestionAction, suggestionButtonLabel, suggestionLine, type FileActionKind, type FiledChipKind, type FiledEntry, type useFiledCard } from '@homeup/core';
-import { Bell, Check, Folder, House, Link2, Receipt, ShoppingCart, Undo2, X, type IconComponent } from '@homeup/ui/src/icons';
-import { Button, Card, FieldChip, LeadingTile, Text, memoRow, usePopBlockIconInk } from '@homeup/ui';
+import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, LIST_ROWS, suggestionAction, suggestionButtonLabel, suggestionLine, toldLine, type FileActionKind, type FiledChipKind, type FiledEntry, type useFiledCard } from '@homeup/core';
+import { Bell, Check, Folder, House, Link2, Receipt, ShoppingCart, Sparkles, Undo2, X, type IconComponent } from '@homeup/ui/src/icons';
+import { AskLine, Button, Card, FieldChip, cn, LeadingTile, Text, memoRow, usePopBlockIconInk, usePopPage, useThemeMaterial } from '@homeup/ui';
 import { DOC_TYPE_GLYPH } from './document-row';
 
 const SUGGESTION_GLYPH: Record<string, IconComponent> = { reminder: Bell, link: Link2, cost: Receipt };
 const ACTION_GLYPH: Record<FileActionKind, IconComponent> = { cost: Receipt, grocery: ShoppingCart, listing: House, reminder: Bell };
+
+/** The glyph of a change Rooftap made, by its module. */
+const CHANGE_GLYPH: Record<string, IconComponent> = { documents: Link2, costs: Receipt, household: Bell };
 
 type FiledCardState = ReturnType<typeof useFiledCard>;
 
@@ -38,8 +41,8 @@ function FiledCardView({
         <Text accessibilityRole="header" className="shrink-0 grow font-heading text-[13px] text-foreground">
           {card.title}
         </Text>
-        <FieldChip tone="ghost" icon={Undo2} label="Undo" onPress={() => void card.undo()} />
-        <FieldChip tone="good" icon={Check} label="Looks right" onPress={card.looksRight} />
+        {card.canUndo && <FieldChip tone="ghost" icon={Undo2} label="Undo" onPress={() => void card.undo()} />}
+        <FieldChip tone="good" icon={Check} label={card.canUndo ? 'Looks right' : 'Done'} onPress={card.looksRight} />
       </View>
       {entries.map((entry) => (
         <FiledFileRow key={entry.file.docId} entry={entry} card={card} onChip={onChip} />
@@ -52,13 +55,84 @@ function FiledCardView({
             </Button>
           )}
           {card.suggestionCount > 1 && (
-            <Button size="sm" variant="secondary" onPress={() => void card.acceptAll()}>
+            <Button size="sm" variant="secondary" disabled={card.entries.some((e) => !!e.busy || e.asking)} onPress={() => void card.acceptAll()}>
               Accept all {card.suggestionCount}
             </Button>
           )}
         </View>
       )}
+      {card.canTell ? (
+        <AskLine
+          className="border-t border-border px-3.5 pb-3 pt-2.5"
+          placeholder={card.entries.length === 1 ? 'Tell Rooftap what to do with it' : 'Tell Rooftap what to do with them'}
+          busy={card.entries.some((e) => !!e.busy || e.asking)}
+          onAsk={(text) => void card.tell(text)}
+        />
+      ) : (
+        <View className="flex-row items-center gap-2.5 border-t border-border px-3.5 py-2.5">
+          <HintTile Icon={Sparkles} />
+          <Text className="min-w-0 flex-1 text-[13.5px] text-muted-foreground">Turn on the Assistant to name files from what is in them</Text>
+        </View>
+      )}
+      {card.told.map((t) => (
+        <FiledTold key={t.id} told={t} card={card} />
+      ))}
     </Card>
+  );
+}
+
+/** A small square with a quiet glyph. Pop draws it in its button colour at night, as the add-a-file mock does, and in ink by day, where that colour can be too pale. */
+function HintTile({ Icon }: { Icon: IconComponent }) {
+  const { pop } = useThemeMaterial();
+  const { button, night } = usePopPage();
+  return (
+    <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-secondary">
+      <Icon size={14} {...(pop && night ? { color: button } : { className: pop ? 'text-foreground' : 'text-muted-foreground' })} />
+    </View>
+  );
+}
+
+/** One thing told to Rooftap from the card: its answer, then each change with its own Undo. */
+function FiledTold({ told, card }: { told: FiledCardState['told'][number]; card: FiledCardState }) {
+  const router = useRouter();
+  const xInk = usePopBlockIconInk();
+  const shown = told.changes.filter((c) => !c.undone);
+  return (
+    <View className="border-t border-border" accessibilityLiveRegion="polite">
+      {(told.state !== 'done' || shown.length === 0 || told.held || told.partial) && (
+        <View className="flex-row items-center gap-2.5 px-3.5 py-2">
+          <HintTile Icon={Sparkles} />
+          <Text className={cn('min-w-0 flex-1 text-[13.5px]', told.state === 'asking' ? 'text-muted-foreground' : told.state === 'failed' ? 'text-destructive' : 'text-foreground')}>
+            {told.state === 'asking' ? told.text : (told.reply ?? 'Done.')}
+          </Text>
+          {told.held && told.state === 'done' && !card.entries.some((e) => e.asking && told.docIds.includes(e.row.id)) && (
+            <>
+              <Button variant="ghost" size="icon-sm" accessibilityLabel="Not now" onPress={() => void card.decide(told.id, false)}>
+                <X size={16} {...(xInk ? { color: xInk } : { className: 'text-muted-foreground' })} />
+              </Button>
+              <Button variant="outline" size="sm" className="rounded-full" onPress={() => void card.decide(told.id, true)}>
+                Do it
+              </Button>
+            </>
+          )}
+        </View>
+      )}
+      {told.changes.map((c, i) => {
+        if (c.undone) return null;
+        return (
+          <View key={i} className={cn('flex-row items-center gap-2.5 px-3.5 py-2', i > 0 && 'border-t border-border')}>
+            <HintTile Icon={CHANGE_GLYPH[c.module] ?? Check} />
+            <Text
+              className="min-w-0 flex-1 text-[13.5px] text-foreground"
+              {...(c.href ? { onPress: () => router.push(c.href as Href), accessibilityRole: 'link' as const } : {})}
+            >
+              {toldLine(c)}
+            </Text>
+            {c.undo && <FieldChip tone="ghost" icon={Undo2} label="Undo" onPress={() => void card.undoTold(told.id, i)} />}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -92,14 +166,12 @@ function FiledFileRow({ entry, card, onChip }: { entry: FiledEntry; card: FiledC
         const Icon = SUGGESTION_GLYPH[s.kind] ?? Bell;
         return (
           <View key={s.index} className="flex-row items-center gap-2.5 border-t border-border px-3.5 py-2">
-            <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-secondary">
-              <Icon size={14} className="text-muted-foreground" />
-            </View>
+            <HintTile Icon={Icon} />
             <Text className="min-w-0 flex-1 text-[13.5px] text-foreground">{suggestionLine(s)}</Text>
             <Button variant="ghost" size="icon-sm" accessibilityLabel="Dismiss" onPress={() => card.dismiss(entry, s)}>
               <X size={16} {...(xInk ? { color: xInk } : { className: 'text-muted-foreground' })} />
             </Button>
-            <Button variant="outline" size="sm" className="rounded-full" accessibilityLabel={suggestionButtonLabel(s)} onPress={() => void card.take(entry, s)}>
+            <Button variant="outline" size="sm" className="rounded-full" accessibilityLabel={suggestionButtonLabel(s)} disabled={!!entry.busy || entry.asking} onPress={() => void card.take(entry, s)}>
               {suggestionAction(s)}
             </Button>
           </View>
@@ -110,9 +182,7 @@ function FiledFileRow({ entry, card, onChip }: { entry: FiledEntry; card: FiledC
         const Icon = ACTION_GLYPH[d.kind];
         return (
           <View key={`done-${d.kind}`} className="flex-row items-center gap-2.5 border-t border-border px-3.5 py-2">
-            <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-secondary">
-              <Icon size={14} className="text-muted-foreground" />
-            </View>
+            <HintTile Icon={Icon} />
             <Text className="min-w-0 flex-1 text-[13.5px] text-foreground">{line.label}</Text>
             <Button variant="outline" size="sm" className="rounded-full" onPress={() => router.push(line.href as Href)}>
               Open
@@ -130,7 +200,7 @@ function FiledFileRow({ entry, card, onChip }: { entry: FiledEntry; card: FiledC
               icon={ACTION_GLYPH[kind]}
               label={entry.busy === kind ? 'Adding' : FILE_ACTION_LABEL[kind]}
               accessibilityLabel={`Add as ${FILE_ACTION_LABEL[kind]}`}
-              disabled={!!entry.busy}
+              disabled={!!entry.busy || entry.asking}
               onPress={() => void card.act(row.id, kind)}
             />
           ))}

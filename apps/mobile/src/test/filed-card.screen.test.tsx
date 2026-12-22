@@ -23,10 +23,11 @@ const entry = (n: number, suggestions: unknown[] = []) => ({
   actions: [] as string[],
   done: [] as unknown[],
   busy: null as string | null,
+  asking: false,
 });
 const reminder = (index: number, label: string) => ({ kind: 'reminder', label, date: '2027-01-01', amount: null, target: null, index });
 
-function show(entries: ReturnType<typeof entry>[], over: { open?: boolean } = {}, themeId: 'pop-day' | 'pop-night' = 'pop-day') {
+function show(entries: ReturnType<typeof entry>[], over: Record<string, unknown> = {}, themeId: 'pop-day' | 'pop-night' = 'pop-day') {
   const card = {
     open: true,
     title: `Filed ${entries.length} files`,
@@ -39,6 +40,11 @@ function show(entries: ReturnType<typeof entry>[], over: { open?: boolean } = {}
     acceptAll: vi.fn(),
     undo: vi.fn(),
     looksRight: vi.fn(),
+    canUndo: true,
+    canTell: true,
+    told: [] as unknown[],
+    tell: vi.fn(),
+    undoTold: vi.fn(),
     ...over,
   };
   const onChip = vi.fn();
@@ -105,6 +111,33 @@ describe('the phone Filed card', () => {
     const label = screen.getByText('Insurance');
     expect(label.style.color).toBe('');
     expect(label.parentElement!.style.backgroundColor).not.toBe('rgb(255, 255, 255)');
+  });
+
+  it('tells Rooftap what is typed, and shows each change with its own Undo', () => {
+    const { card } = show([entry(1)], {
+      told: [{ id: 't1', text: 'x', state: 'done', reply: 'Done.', messageId: 'm', conversationId: 'c', held: false, changes: [{ tool: 'create_cost_item', module: 'costs', verb: 'added', id: 'c1', summary: 'Cost line Home insurance', href: '/costs', undo: { tool: 'delete_cost_item', args: {} } }] }],
+    });
+    fireEvent.change(screen.getByPlaceholderText('Tell Rooftap what to do with it'), { target: { value: 'add it to Costs' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    expect(card.tell).toHaveBeenCalledWith('add it to Costs');
+    fireEvent.click(screen.getAllByText('Undo')[1]);
+    expect(card.undoTold).toHaveBeenCalledWith('t1', 0);
+    fireEvent.click(screen.getByText('Cost line Home insurance'));
+    expect(push).toHaveBeenCalledWith('/costs');
+  });
+
+  it('its send button is the square in the theme primary, not the round lemon sticker', () => {
+    show([entry(1)], {}, 'pop-night');
+    const html = screen.getByLabelText('Send').outerHTML;
+    expect(html).toContain('border-top-left-radius: 14px');
+    expect(html).not.toContain('radius: 999');
+    expect(html).toContain('background-color: rgb(255, 127, 192)');
+  });
+
+  it('with no Assistant says how to get names from the contents, and has no line', () => {
+    show([entry(1)], { canTell: false });
+    expect(screen.queryByPlaceholderText(/^Tell Rooftap/)).toBeNull();
+    expect(screen.getByText(/^Turn on the Assistant/)).toBeTruthy();
   });
 
   it('caps a big batch and shows the rest on Show more', () => {

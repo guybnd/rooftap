@@ -240,6 +240,10 @@ export const MODULE_FEATURES = {
     modules: ['documents', 'insurance'],
     what: 'Files on an insurance policy, and policy links on a document.',
   },
+  'documents.tell': {
+    modules: ['documents', 'assistant'],
+    what: 'Telling Rooftap what to do with a new file, and its one-tap link suggestions.',
+  },
   'documents.recipes': {
     modules: ['documents', 'recipes'],
     what: 'Recipe links on a document (a scanned recipe\'s source photo).',
