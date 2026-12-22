@@ -36,7 +36,6 @@ import {
   CornerUpRight,
   Ellipsis,
   ListTodo,
-  Lock,
   MessageSquare,
   Repeat,
   RotateCcw,
@@ -77,7 +76,6 @@ import {
   type SwipeConfig,
   usePopRoundCheck,
   PopOnBlockContext,
-  useThemeMaterial,
   type LiftAct,
   PopMineIn,
   memoRow,
@@ -380,7 +378,6 @@ function TaskRowView({
   }
 
   const roundCheck = usePopRoundCheck();
-  const popLock = useThemeMaterial().pop;
   // On a filled row (Tasks' due fill at night) icons take the block's ink, like Text.
   const blockInk = React.useContext(PopOnBlockContext)?.ink.color;
 
@@ -432,12 +429,11 @@ function TaskRowView({
       </ListItemLeading>
 
       <ListItemContent>
-        <ListItemTitle>
+        <ListItemTitle justMe={!!task.private}>
           <ScratchOff done={task.done || exit.pendingDone} animate={exit.pendingDone}>
             <ListItemTitleText>{task.title}</ListItemTitleText>
           </ScratchOff>
           {!task.done && <PopKeywordMark text={task.title} />}
-          {task.private && popLock ? <Lock size={13} strokeWidth={2.5} className={blockInk ? 'ml-1' : 'ml-1 text-foreground'} {...(blockInk ? { color: blockInk } : null)} accessibilityLabel="Just me" /> : null}
         </ListItemTitle>
 
         <ListItemMeta>
@@ -734,9 +730,19 @@ function HeroTaskRowView({
         </DoneTick>
       </ListItemLeading>
       <ListItemContent>
-        <ScratchOff done={isDone} animate={exit.pendingDone}>
-          <ListItemTitle>{item.title}</ListItemTitle>
-        </ScratchOff>
+        {/* A Just me row's lock sits outside the done line, as on the Tasks row. Only a
+            private row pays for the outer title (Speed rules: views and hooks per row). */}
+        {task.private ? (
+          <ListItemTitle justMe>
+            <ScratchOff done={isDone} animate={exit.pendingDone}>
+              <ListItemTitle>{item.title}</ListItemTitle>
+            </ScratchOff>
+          </ListItemTitle>
+        ) : (
+          <ScratchOff done={isDone} animate={exit.pendingDone}>
+            <ListItemTitle>{item.title}</ListItemTitle>
+          </ScratchOff>
+        )}
         <ListItemMeta>
           {isDone ? (
             <Text className="text-caption text-muted-foreground">Done · swipe to undo</Text>

@@ -30,12 +30,13 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { useSketchBox } from '../theme/sketch';
 // Ui Text paints ink on a Pop bright block (pop-ink.tsx); RN Text does not.
 import { Text as UiText } from './text';
-import { usePopBlockInk } from '../theme/pop-ink';
+import { PopOnBlockContext, usePopBlockInk } from '../theme/pop-ink';
 import { Pill } from './pill';
 import { ArriveView } from './arrive';
 import { RowHost } from './row-host';
 import { ScratchOffDoneContext } from './scratch-off';
 import { ShowMoreRow } from './show-more-row';
+import { Lock } from '../icons';
 
 // H4: the outer `ListGroup` owns the single border level per view; rows
 // inside it are never individually bordered cards.
@@ -258,7 +259,31 @@ function PenLine({ run }: { run: SharedValue<number> }) {
   );
 }
 
-function ListItemTitle({ className, children, style, ...props }: TextProps & { children?: React.ReactNode }) {
+/**
+ * The "Just me" lock after a private row's title. In Pop the row's face shows
+ * the owner's avatar (AssigneePicker, rowmarks A), so the lock by the title is
+ * the only sign the row is private. Its own component, so a shared row pays
+ * for its hooks only when it is private.
+ */
+function JustMeLock() {
+  const pop = useThemeMaterial().pop;
+  // On a filled row (Tasks' due fill at night) the lock takes the block's ink, like the title.
+  const blockInk = React.useContext(PopOnBlockContext)?.ink.color;
+  if (!pop) return null;
+  return blockInk ? (
+    <Lock size={13} strokeWidth={2.5} className="ml-1" color={blockInk} accessibilityLabel="Just me" />
+  ) : (
+    <Lock size={13} strokeWidth={2.5} className="ml-1 text-foreground" accessibilityLabel="Just me" />
+  );
+}
+
+type ListItemTitleProps = TextProps & {
+  children?: React.ReactNode;
+  /** The row is "Just me" (private): a lock follows the title. Every row that can be private passes it (just-me-lock.test.ts). */
+  justMe?: boolean;
+};
+
+function ListItemTitle({ className, children, style, justMe = false, ...props }: ListItemTitleProps) {
   const pen = React.useContext(PopPenLineContext);
   // A ticked title, or one with the Pop pen line, keeps to one line: each draws one line through it.
   const lines = React.useContext(ScratchOffDoneContext) ? 1 : LIST_TITLE_LINES;
@@ -280,10 +305,12 @@ function ListItemTitle({ className, children, style, ...props }: TextProps & { c
           <PenLine run={pen} />
         </View>
       ) : (
-        <Text numberOfLines={lines} className={cn('font-medium text-foreground', className)} style={titleStyle} {...props}>
+        // shrink: a long title wraps beside the Just me lock instead of pushing it off the row.
+        <Text numberOfLines={lines} className={cn('shrink font-medium text-foreground', className)} style={titleStyle} {...props}>
           {children}
         </Text>
       )}
+      {justMe ? <JustMeLock /> : null}
     </View>
   );
 }
