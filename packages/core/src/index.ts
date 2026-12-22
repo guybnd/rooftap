@@ -191,6 +191,7 @@ export * from './modules/documents/use-document-list-view';
 export * from './modules/documents/use-documents-page';
 export * from './modules/documents/use-entity-files';
 export * from './modules/documents/document-explorer';
+export * from './modules/documents/file-guess';
 export * from './modules/calendar/events';
 export * from './modules/calendar/event-tickets';
 export * from './modules/calendar/event-legs';

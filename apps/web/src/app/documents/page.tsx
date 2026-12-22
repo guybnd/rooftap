@@ -38,7 +38,7 @@ import {
   groupDocumentsByCost,
   documentExpiryCounts,
   folderBreadcrumb,
-  quickUploadFields,
+  newFileFields,
   TYPE_FILTERS,
   PRESETS,
   sameSet,
@@ -670,7 +670,8 @@ function DocumentsView() {
   };
 
   // Files picked or dropped from the computer go straight into the open
-  // folder, filed by kind (quickUploadFields); Edit details refines them.
+  // folder, filed by the rules guesser (core newFileFields, HOUP-1053): the
+  // file name, the household's earlier files and its folders.
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
   const [fileDragOver, setFileDragOver] = useState(false);
@@ -680,10 +681,14 @@ function DocumentsView() {
     setUploading((n) => n + files.length);
     const supabase = createClient();
     let failed = 0;
+    const placed = new Set<string | null>();
     for (const file of files) {
       try {
         // A file dropped on My files is filed as Just me (HOUP-851).
-        await uploadDocument({ supabase, groupId, file, source: 'capture', folderId: into, justMe: justMeOn && folderId === MY_FILES_VIEW, ...quickUploadFields(file.name, file.type || null) });
+        const justMe = justMeOn && folderId === MY_FILES_VIEW;
+        const guess = newFileFields({ filename: file.name, mimeType: file.type || null }, { docs, folders, folderId: into, justMe });
+        await uploadDocument({ supabase, groupId, file, source: 'capture', justMe, ...guess });
+        placed.add(guess.folderId);
       } catch (e) {
         failed += 1;
         toast.error(e instanceof Error ? e.message : "Couldn't add that file");
@@ -694,8 +699,10 @@ function DocumentsView() {
     const added = files.length - failed;
     if (added > 0) {
       hapticCommit();
-      const where = into ? (folders.find((f) => f.id === into)?.name ?? 'the folder') : 'Documents';
-      toast.success(added === 1 ? `Added to ${where}` : `Added ${added} files to ${where}`);
+      // Name the one place they went; files spread over folders just say how many.
+      const target = placed.size === 1 ? [...placed][0] : undefined;
+      const where = target === undefined ? null : target ? (folders.find((f) => f.id === target)?.name ?? 'the folder') : 'Documents';
+      toast.success(where ? (added === 1 ? `Added to ${where}` : `Added ${added} files to ${where}`) : `Added ${added} files to ${placed.size} folders`);
     }
     await load();
   };
