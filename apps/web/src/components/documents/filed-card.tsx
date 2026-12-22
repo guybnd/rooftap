@@ -9,7 +9,7 @@
 // Phone twin: HOUP-1057.
 
 import Link from "next/link";
-import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, type FileActionKind, type FiledChipKind, type FiledEntry } from "@homeup/core";
+import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, suggestionAction, suggestionButtonLabel, suggestionLine, type FileActionKind, type FiledChipKind, type FiledEntry } from "@homeup/core";
 import type { useFiledCard } from "@homeup/core";
 import { FieldChip } from "@/components/ui/field-chip";
 import { Bell, Check, Folder, House, Link2, Receipt, ShoppingCart, Undo2, X, type IconComponent } from "@/components/ui/icons";
@@ -98,12 +98,12 @@ function FiledFileRow({
             <span className="grid size-7 flex-none place-items-center rounded-[9px] bg-secondary">
               <Icon aria-hidden className="size-3.5 text-muted-foreground" />
             </span>
-            <span className="min-w-0 flex-1">{s.label}</span>
+            <span className="min-w-0 flex-1">{suggestionLine(s)}</span>
             <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => card.dismiss(entry, s)}>
               <X aria-hidden />
             </Button>
-            <Button variant="outline" size="sm" className="rounded-full" onClick={() => void card.take(entry, s)}>
-              {s.kind === "link" ? "Link" : "Add"}
+            <Button variant="outline" size="sm" className="rounded-full" aria-label={suggestionButtonLabel(s)} onClick={() => void card.take(entry, s)}>
+              {suggestionAction(s)}
             </Button>
           </div>
         );

@@ -13,6 +13,7 @@
 import { observable } from '@legendapp/state';
 import type { Document, DocType } from '../../types';
 import { formatDate } from '../../locale';
+import { formatBill } from '../../money-format';
 import { docTypeLabel } from './documents';
 import type { FileSuggestion } from './file-reading';
 import { quickUploadFields } from './file-guess';
@@ -146,6 +147,20 @@ export function answeredPatch(row: Pick<Document, 'metadata'>, indexes: number[]
 /** The button label of a suggestion, as in the mock. */
 export function suggestionAction(s: FileSuggestion): string {
   return s.kind === 'link' ? 'Link' : 'Add';
+}
+
+/** What a suggestion says: a cost also names its amount, so the person sees what goes into Costs before the tap. */
+export function suggestionLine(s: FileSuggestion): string {
+  if (s.kind !== 'cost' || !s.amount || s.amount < 0) return s.label;
+  // "1,284.50" and "186,40" both name an amount; "08.01.2027" does not.
+  const named = (s.label.replace(/(\d),(?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.,]\d+)*/g) ?? []).some((n) => Number(n.replace(',', '.')) === s.amount);
+  return named ? s.label : `${s.label}, ${formatBill(Math.round(s.amount * 100))}`;
+}
+
+/** What a suggestion's button does, for a screen reader: the kind, then its words. */
+export function suggestionButtonLabel(s: FileSuggestion): string {
+  const does = s.kind === 'link' ? 'Link' : s.kind === 'cost' ? 'Add to Costs' : 'Add reminder';
+  return `${does}: ${suggestionLine(s)}`;
 }
 
 /** The card's title: "Filed 1 file", "Filed 3 files", or "Reading 2 of 3 files" while some are still being read. */

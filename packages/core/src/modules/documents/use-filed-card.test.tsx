@@ -219,4 +219,25 @@ describe('useFiledCard', () => {
     expect(result.current.suggestionCount).toBe(0);
     expect(result.current.entries[0].done).toHaveLength(1);
   });
+
+  it('a bill still being read when the person leaves and comes back is not offered again', async () => {
+    store$.d1.set({ ...structuredClone(doc), doc_type: 'invoice', metadata: {} } as Document);
+    open();
+    let finish: (v: unknown) => void = () => {};
+    runFileAction.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const args = { supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], api, onFailed };
+    const first = renderHook(() => useFiledCard(args));
+    let adding: Promise<unknown> = Promise.resolve();
+    act(() => void (adding = first.result.current.act('d1', 'cost')));
+    first.unmount();
+    const again = renderHook(() => useFiledCard(args));
+    expect(again.result.current.entries[0].busy).toBe('cost');
+    await act(async () => void (await again.result.current.act('d1', 'cost')));
+    expect(runFileAction).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish({ kind: 'cost', id: 'c1', amount: 100 });
+      await adding;
+    });
+    expect(again.result.current.entries[0]).toMatchObject({ busy: null, done: [{ id: 'c1' }] });
+  });
 });

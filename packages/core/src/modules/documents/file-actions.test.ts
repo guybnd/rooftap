@@ -7,13 +7,13 @@ const linkDocument = vi.fn(async (..._a: unknown[]) => ({}));
 const unlinkDocument = vi.fn(async (..._a: unknown[]) => undefined);
 vi.mock('./documents', () => ({ linkDocument, unlinkDocument, documentLinkHref: (l: { entity_type: string }) => `/${l.entity_type}` }));
 const session = { id: 's1', tracking: 'on', closed_at: null, receipt_total_cents: null, retailer: 'Coles', summed_total_cents: 500 };
-const fetchTodaySession = vi.fn(async (): Promise<unknown> => session);
+const readTodaySession = vi.fn(async (): Promise<unknown> => session);
 const ensureSession = vi.fn(async () => session);
 const updateSession = vi.fn(async (_s: unknown, _id: string, patch: object) => ({ ...session, ...patch }));
 const syncSession = vi.fn(async (..._a: unknown[]) => session);
 const syncCostLine = vi.fn(async (..._a: unknown[]) => null);
 vi.mock('../groceries/grocery-sessions', () => ({
-  fetchTodaySession,
+  readTodaySession,
   ensureSession,
   updateSession,
   syncSession,
@@ -23,7 +23,7 @@ vi.mock('../groceries/grocery-sessions', () => ({
   isBoughtToday: (i: { status: string }) => i.status === 'bought',
 }));
 
-const { addFileAsCost, addFileToTodaysShop, fileActionDoneLine, fileActions, runFileAction, undoFileAction } = await import('./file-actions');
+const { addFileAsCost, addFileToTodaysShop, fileActionDoneLine, fileActions, runFileAction, undoFileAction, undoOrder } = await import('./file-actions');
 
 const doc = {
   id: 'd1', group_id: 'g1', title: 'Origin bill', filename: 'origin.pdf', mime_type: 'application/pdf', doc_type: 'invoice', expiry_date: null, private: false, metadata: {},
@@ -77,7 +77,7 @@ describe('fileActions', () => {
 describe('addFileAsCost', () => {
   it('reads the amount, store and date from the file and links it as the bill', async () => {
     json.mockResolvedValue({ total: 123.4, retailer: 'Origin', purchase_date: '2026-12-01' });
-    expect(await addFileAsCost({ supabase, api, row: doc })).toEqual({ kind: 'cost', id: 'c1', amount: 12340 });
+    expect(await addFileAsCost({ supabase, api, row: doc })).toMatchObject({ kind: 'cost', id: 'c1', amount: 12340 });
     expect(createOneOffCostItem.mock.calls[0][2]).toMatchObject({ name: 'Origin bill', amount: 12340, provider: 'Origin', start_date: '2026-12-01' });
     expect(linkDocument).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'd1', entityType: 'cost_item', entityId: 'c1', linkRole: 'bill' }));
   });
@@ -86,6 +86,7 @@ describe('addFileAsCost', () => {
     const done = await addFileAsCost({ supabase, api, row: doc });
     expect(done.amount).toBeNull();
     expect(fileActionDoneLine(done).label).toBe('Added to Costs. Set the amount there');
+    expect(fileActionDoneLine({ ...done, amount: 18640 }).label).toMatch(/^Added to Costs, .*186\.40$/);
   });
   it('does not read the file again when the read already gave the amount', async () => {
     await addFileAsCost({ supabase, api, row: doc }, { amount: 50, date: null });
@@ -105,7 +106,7 @@ describe('addFileToTodaysShop', () => {
   let shop: Shop | null;
   beforeEach(() => {
     shop = { ...session, override_total_cents: null, receipt_path: null, cost_item_id: null };
-    fetchTodaySession.mockImplementation(async () => shop);
+    readTodaySession.mockImplementation(async () => shop);
     ensureSession.mockImplementation(async () => (shop = { ...session, retailer: null, override_total_cents: null, receipt_path: null, cost_item_id: null }) as never);
     updateSession.mockImplementation(async (_s, _id, patch) => {
       stored.current = shop = { ...shop!, ...patch };
@@ -133,6 +134,38 @@ describe('addFileToTodaysShop', () => {
     expect(shop!.receipt_total_cents).toBe(8000);
     await undoFileAction(supabase, doc, a);
     expect(shop!.receipt_total_cents).toBe(3000);
+  });
+
+  it('two bills that started the shop, undone newest first, leave no shop', async () => {
+    shop = null;
+    const a = { ...(await add(50)), at: 1 };
+    const b = { ...(await add(30)), at: 2 };
+    for (const { done } of undoOrder([{ done: a }, { done: b }])) await undoFileAction(supabase, doc, done);
+    expect(removed).toHaveBeenCalledTimes(1);
+    expect(shop).toMatchObject({ receipt_total_cents: null, retailer: null, tracking: 'skipped' });
+  });
+
+  it('two bills read at the same time both count', async () => {
+    updateSession.mockImplementation(async (_s, _id, patch) => {
+      await new Promise((r) => setTimeout(r, 5));
+      return (shop = { ...shop!, ...patch }) as never;
+    });
+    await Promise.all([add(50), add(30)]);
+    expect(shop!.receipt_total_cents).toBe(8000);
+  });
+
+  it('says so when a typed total is what counts', async () => {
+    shop!.override_total_cents = 8000 as never;
+    const done = await add(42.35);
+    expect(shop!.override_total_cents).toBe(8000);
+    expect(fileActionDoneLine(done).label).toBe("Added to today's shop. The total you typed there stays");
+  });
+
+  it('a shop that could not be read stops it, before anything is written', async () => {
+    readTodaySession.mockRejectedValueOnce(new Error('offline'));
+    await expect(addFileToTodaysShop({ supabase, api, row: doc })).rejects.toThrow('offline');
+    expect(ensureSession).not.toHaveBeenCalled();
+    expect(linkDocument).not.toHaveBeenCalled();
   });
 
   it('keeps the sum Groceries worked out, so an unread bill never lowers the cost line', async () => {

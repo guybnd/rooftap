@@ -13,6 +13,7 @@ import {
   plainFiled,
   showFiled,
   undoPatch,
+  suggestionLine,
 } from './filed-card';
 
 const folders = [{ id: 'f-ins', name: 'Insurance' }];
@@ -119,5 +120,17 @@ describe('reminders taken from the card', () => {
     const supabase = { from: () => ({ delete: () => ({ eq: () => ({ like }) }) }) };
     await deleteDocumentReminder(supabase as never, 'g1', 'd1');
     expect(like).toHaveBeenCalledWith('template_key', 'doc-reminder:d1:%');
+  });
+});
+
+describe('a cost suggestion names its amount', () => {
+  const cost = { kind: 'cost' as const, label: 'Plumber invoice, due 8 January 2027', date: null, amount: 186.4, target: null };
+  it('adds it when the words leave it out', () => {
+    expect(suggestionLine(cost)).toMatch(/2027, .*186\.40/);
+    expect(suggestionLine({ ...cost, label: 'Plumber invoice, $186.40' })).toBe('Plumber invoice, $186.40');
+    expect(suggestionLine({ ...cost, label: 'Plumber invoice, due 08.01.2027' })).toMatch(/186\.40$/);
+    expect(suggestionLine({ ...cost, label: 'Add $40 water bill', amount: 40 })).toBe('Add $40 water bill');
+    expect(suggestionLine({ ...cost, label: 'Policy $1,284 a year', amount: 1284 })).toBe('Policy $1,284 a year');
+    expect(suggestionLine({ ...cost, amount: null })).toBe(cost.label);
   });
 });

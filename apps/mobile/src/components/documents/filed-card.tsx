@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, LIST_ROWS, suggestionAction, type FileActionKind, type FiledChipKind, type FiledEntry, type useFiledCard } from '@homeup/core';
+import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, LIST_ROWS, suggestionAction, suggestionButtonLabel, suggestionLine, type FileActionKind, type FiledChipKind, type FiledEntry, type useFiledCard } from '@homeup/core';
 import { Bell, Check, Folder, House, Link2, Receipt, ShoppingCart, Undo2, X, type IconComponent } from '@homeup/ui/src/icons';
 import { Button, Card, FieldChip, LeadingTile, Text, memoRow, usePopBlockIconInk } from '@homeup/ui';
 import { DOC_TYPE_GLYPH } from './document-row';
@@ -95,11 +95,11 @@ function FiledFileRow({ entry, card, onChip }: { entry: FiledEntry; card: FiledC
             <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-secondary">
               <Icon size={14} className="text-muted-foreground" />
             </View>
-            <Text className="min-w-0 flex-1 text-[13.5px] text-foreground">{s.label}</Text>
+            <Text className="min-w-0 flex-1 text-[13.5px] text-foreground">{suggestionLine(s)}</Text>
             <Button variant="ghost" size="icon-sm" accessibilityLabel="Dismiss" onPress={() => card.dismiss(entry, s)}>
               <X size={16} {...(xInk ? { color: xInk } : { className: 'text-muted-foreground' })} />
             </Button>
-            <Button variant="outline" size="sm" className="rounded-full" onPress={() => void card.take(entry, s)}>
+            <Button variant="outline" size="sm" className="rounded-full" accessibilityLabel={suggestionButtonLabel(s)} onPress={() => void card.take(entry, s)}>
               {suggestionAction(s)}
             </Button>
           </View>

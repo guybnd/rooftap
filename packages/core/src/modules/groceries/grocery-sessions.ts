@@ -46,13 +46,19 @@ export async function fetchGroceryItemsFromServer(supabase: SupabaseClient, grou
   return (data ?? []) as GroceryItem[];
 }
 
+const todaySessionQuery = (supabase: SupabaseClient, groupId: string) =>
+  supabase.from('grocery_sessions').select('*').eq('group_id', groupId).eq('session_date', todayStr()).maybeSingle();
+
+/** Today's shop, or null when there is none or it could not be read. */
 export async function fetchTodaySession(supabase: SupabaseClient, groupId: string): Promise<GrocerySession | null> {
-  const { data } = await supabase
-    .from('grocery_sessions')
-    .select('*')
-    .eq('group_id', groupId)
-    .eq('session_date', todayStr())
-    .maybeSingle();
+  const { data } = await todaySessionQuery(supabase, groupId);
+  return (data as GrocerySession) ?? null;
+}
+
+/** The same, but throws when it could not be read, for a caller that must tell the two apart. */
+export async function readTodaySession(supabase: SupabaseClient, groupId: string): Promise<GrocerySession | null> {
+  const { data, error } = await todaySessionQuery(supabase, groupId);
+  if (error) throw new Error(error.message);
   return (data as GrocerySession) ?? null;
 }
 

@@ -4,7 +4,7 @@
 // from a 'use client' store.
 
 import { getHouseholdCurrency } from './currency';
-import { formatMoneyIn } from './money-formatter';
+import { formatMoneyIn, moneyFormatter } from './money-formatter';
 
 /**
  * Format minor units as whole currency units, in the household's currency
@@ -12,6 +12,13 @@ import { formatMoneyIn } from './money-formatter';
  */
 export function formatMoney(minorUnits: number, { currency = getHouseholdCurrency() }: { currency?: string } = {}): string {
   return formatMoneyIn(minorUnits, currency);
+}
+
+/** One bill's amount as it is printed on it: "$186.40", and "$40" with no cents. */
+export function formatBill(minorUnits: number): string {
+  const currency = getHouseholdCurrency();
+  const exact = minorUnits % 100 === 0 ? null : moneyFormatter(currency, 2);
+  return exact ? exact.format(minorUnits / 100) : formatMoneyIn(minorUnits, currency);
 }
 
 /**

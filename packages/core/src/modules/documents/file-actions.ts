@@ -14,7 +14,7 @@ import type { Document, DocType, GrocerySession } from '../../types';
 import { ApiError, type ApiClient } from '../../api-client';
 import type { ModuleFeatureId } from '../../module-features';
 import { addDaysISO, todayISO } from '../../date-utils';
-import { formatMoney } from '../../money-format';
+import { formatBill } from '../../money-format';
 import { deleteReminders, reminderKey, syncDocumentReminder } from '../../reminders';
 import { reportError } from '../../report';
 import { createOneOffCostItem } from '../costs/cost-items';
@@ -22,7 +22,7 @@ import {
   applyReceiptLearning,
   ensureSession,
   fetchGroceryItemsFromServer,
-  fetchTodaySession,
+  readTodaySession,
   isBoughtToday,
   syncCostLine,
   syncSession,
@@ -43,6 +43,25 @@ export interface FileActionDone {
   before?: { shop: 'none' | GrocerySession['tracking']; retailer: string | null };
   /** The store this bill set on the shop. */
   retailer?: string | null;
+  /** The shop has a total someone typed, which stays what counts in Costs. */
+  typedTotal?: boolean;
+  /** When it was added (ms), so Undo goes back in the opposite order. */
+  at?: number;
+}
+
+/** Newest first: a shop goes back to how it was before the first bill only when the first bill is taken off last. */
+export function undoOrder<T extends { done: FileActionDone }>(all: readonly T[]): T[] {
+  return [...all].sort((a, b) => (b.done.at ?? 0) - (a.done.at ?? 0));
+}
+
+let shopTurn: Promise<unknown> = Promise.resolve();
+/** Runs changes to today's shop one after the other, so two bills read at the same time never add to the same old total. */
+function inShopTurn<T>(work: () => Promise<T>): Promise<T> {
+  const run = shopTurn.then(work, work);
+  // The caller hears about a failure from `run`; the next in line only waits for it.
+  const done = () => undefined;
+  shopTurn = run.then(done, done);
+  return run;
 }
 
 /** What the card's button says. */
@@ -129,7 +148,7 @@ export function fileActionDoneLine(done: FileActionDone): { label: string; href:
   const cost = done.kind === 'cost';
   const place = cost ? 'Added to Costs' : "Added to today's shop";
   return {
-    label: done.amount != null ? `${place}, ${formatMoney(done.amount)}` : `${place}. Set the amount there`,
+    label: done.typedTotal ? `${place}. The total you typed there stays` : done.amount != null ? `${place}, ${formatBill(done.amount)}` : `${place}. Set the amount there`,
     href: documentLinkHref({ entity_type: cost ? 'cost_item' : 'grocery_session', entity_id: done.id }),
   };
 }
@@ -175,7 +194,7 @@ export async function addFileAsCost(args: ActionArgs, known?: { amount: number |
     await removeCost(supabase, item.id);
     throw e;
   }
-  return { kind: 'cost', id: item.id, amount };
+  return { kind: 'cost', id: item.id, amount, at: Date.now() };
 }
 
 async function removeCost(supabase: SupabaseClient, id: string): Promise<void> {
@@ -194,8 +213,10 @@ const boughtToday = (items: Awaited<ReturnType<typeof fetchGroceryItemsFromServe
 export async function addFileToTodaysShop(args: ActionArgs): Promise<FileActionDone> {
   const { supabase, row } = args;
   const items = await fetchGroceryItemsFromServer(supabase, row.group_id);
-  const existing = await fetchTodaySession(supabase, row.group_id);
-  const started = existing ?? (await ensureSession(supabase, row.group_id, 'on', boughtToday(items)));
+  const { existing, started } = await inShopTurn(async () => {
+    const existing = await readTodaySession(supabase, row.group_id);
+    return { existing, started: existing ?? (await ensureSession(supabase, row.group_id, 'on', boughtToday(items))) };
+  });
   if (!started) throw new Error("Could not start today's shop.");
   const done: FileActionDone = {
     kind: 'grocery',
@@ -203,22 +224,26 @@ export async function addFileToTodaysShop(args: ActionArgs): Promise<FileActionD
     amount: null,
     before: { shop: !existing ? 'none' : existing.tracking, retailer: started.retailer },
     retailer: null,
+    at: Date.now(),
   };
   try {
     await linkDocument({ supabase, documentId: row.id, groupId: row.group_id, entityType: 'grocery_session', entityId: started.id, linkRole: 'receipt' });
     const bill = await readBill(args);
-    // The read can take a minute, so add to the shop as it is now.
-    const session = (await fetchTodaySession(supabase, row.group_id)) ?? started;
-    const amount = cents(bill?.total);
-    const patch: Partial<GrocerySession> = { tracking: 'on' };
-    if (amount != null) patch.receipt_total_cents = (session.receipt_total_cents ?? 0) + amount;
-    if (bill?.retailer) patch.retailer = bill.retailer;
-    const saved = await updateSession(supabase, session.id, patch);
-    if (!saved) throw new Error("Could not save today's shop.");
-    done.amount = amount;
-    done.retailer = bill?.retailer ?? null;
-    // Groceries keeps the sum of its items itself; this only brings the cost line up to the bill.
-    await syncSession(supabase, saved, row.group_id, saved.summed_total_cents);
+    await inShopTurn(async () => {
+      // The read can take a minute, so add to the shop as it is now.
+      const session = (await readTodaySession(supabase, row.group_id)) ?? started;
+      const amount = cents(bill?.total);
+      const patch: Partial<GrocerySession> = { tracking: 'on' };
+      if (amount != null) patch.receipt_total_cents = (session.receipt_total_cents ?? 0) + amount;
+      if (bill?.retailer) patch.retailer = bill.retailer;
+      const saved = await updateSession(supabase, session.id, patch);
+      if (!saved) throw new Error("Could not save today's shop.");
+      done.amount = amount;
+      done.retailer = bill?.retailer ?? null;
+      if (saved.override_total_cents != null) done.typedTotal = true;
+      // Groceries keeps the sum of its items itself; this only brings the cost line up to the bill.
+      await syncSession(supabase, saved, row.group_id, saved.summed_total_cents);
+    });
     if (bill) {
       // Learning prices is a bonus: the bill is already in.
       await applyReceiptLearning(supabase, row.group_id, bill, items).catch((e: unknown) =>
@@ -250,7 +275,7 @@ export async function undoFileAction(supabase: SupabaseClient, row: Pick<Documen
   const cost = done.kind === 'cost';
   // The money goes first: a failure after it leaves only a link to nothing.
   if (cost) await removeCost(supabase, done.id);
-  else await takeBillOffShop(supabase, row.group_id, done);
+  else await inShopTurn(() => takeBillOffShop(supabase, row.group_id, done));
   await unlinkDocument(supabase, { document_id: row.id, entity_type: cost ? 'cost_item' : 'grocery_session', entity_id: done.id });
 }
 

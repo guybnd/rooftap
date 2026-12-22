@@ -5,9 +5,9 @@
 // documents store, so a chip changed anywhere (the edit sheet, another
 // device, the read coming back) shows on the card at once.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { use$ } from '@legendapp/state/react';
-import type { Observable } from '@legendapp/state';
+import { observable, type Observable } from '@legendapp/state';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Document } from '../../types';
 import { documents$ } from '../../data/stores';
@@ -18,7 +18,7 @@ import { reportError } from '../../report';
 import { todayISO } from '../../date-utils';
 import { useModules } from '../../modules-store';
 import type { ApiClient } from '../../api-client';
-import { fileActionDonePatch, fileActionRefused, fileActions, fileActionsDone, runFileAction, undoFileAction, type FileActionDone, type FileActionKind } from './file-actions';
+import { fileActionDonePatch, fileActionRefused, fileActions, fileActionsDone, runFileAction, undoFileAction, undoOrder, type FileActionDone, type FileActionKind } from './file-actions';
 import {
   answeredPatch,
   closeFiled,
@@ -48,6 +48,13 @@ export interface FiledEntry {
   busy: FileActionKind | null;
 }
 
+// Outside the hook, like the card itself: a bill can be read for a minute, and
+// a person who leaves Documents and comes back must not be able to add it again.
+/** Suggestions and offers being done right now, so a second tap never does one twice. */
+const pending = new Set<string>();
+/** The offer being done now, by file. */
+const busy$ = observable<Record<string, FileActionKind>>({});
+
 export function useFiledCard({
   supabase,
   api,
@@ -68,7 +75,7 @@ export function useFiledCard({
   onFailed: (message: string) => void;
 }) {
   const { feature } = useModules();
-  const [busy, setBusy] = useState<Record<string, FileActionKind>>({});
+  const busy = use$(busy$);
   const stored = use$(filedBatch$);
   // A card from another household (the person switched) is closed, never shown here.
   const batch = stored && stored.groupId === groupId ? stored : null;
@@ -112,9 +119,6 @@ export function useFiledCard({
     [current, patchRow],
   );
 
-  /** Suggestions being taken right now, so a second tap does not make a second reminder. */
-  const pending = useMemo(() => new Set<string>(), []);
-
   /** Turns the file into something else with one tap. False when it could not. */
   const act = useCallback(
     async (docId: string, kind: FileActionKind, known?: { amount: number | null; date: string | null }): Promise<boolean> => {
@@ -123,7 +127,7 @@ export function useFiledCard({
       const key = `act:${docId}`;
       if (!row || row.deleted || filedWasUndone(docId) || pending.has(key) || fileActionRefused(row, kind)) return false;
       pending.add(key);
-      setBusy((b) => ({ ...b, [docId]: kind }));
+      busy$.set({ ...busy$.peek(), [docId]: kind });
       try {
         if (kind === 'listing') {
           await onListing?.(row);
@@ -148,10 +152,11 @@ export function useFiledCard({
         return false;
       } finally {
         pending.delete(key);
-        setBusy(({ [docId]: _done, ...rest }) => rest);
+        const { [docId]: _done, ...rest } = busy$.peek();
+        busy$.set(rest);
       }
     },
-    [api, supabase, current, patchRow, pending, onListing, onFailed],
+    [api, supabase, current, patchRow, onListing, onFailed],
   );
 
   /** Does what a suggestion says, then marks it taken. A failed write leaves it open; Undo meanwhile wins. */
@@ -192,7 +197,7 @@ export function useFiledCard({
         pending.delete(key);
       }
     },
-    [groupId, supabase, current, answer, pending, act],
+    [groupId, supabase, current, answer, act],
   );
 
   const dismiss = useCallback((entry: FiledEntry, s: OpenSuggestion) => answer(entry.row.id, [s.index]), [answer]);
@@ -206,23 +211,31 @@ export function useFiledCard({
     if (!batch || !groupId) return;
     markFiledUndone(batch.files.map((f) => f.docId));
     closeFiled();
+    const failed = (e: unknown) => reportError('[documents] could not undo a filed file', e instanceof Error ? e.message : String(e));
+    type Saved = Pick<Document, 'id' | 'group_id' | 'metadata' | 'deleted'>;
+    const saved: { file: FiledFile; row: Saved; inStore: boolean }[] = [];
+    // One file that fails is reported; the rest are still put back.
     for (const file of batch.files) {
-      // One file that fails is reported; the rest are still put back.
       try {
         const inStore = current(file.docId);
-        const row =
-          inStore ??
-          ((await supabase.from('documents').select('id, group_id, metadata, deleted').eq('id', file.docId).maybeSingle()).data as Pick<Document, 'id' | 'group_id' | 'metadata' | 'deleted'> | null);
-        if (!row || row.deleted) continue;
+        const row = inStore ?? ((await supabase.from('documents').select('id, group_id, metadata, deleted').eq('id', file.docId).maybeSingle()).data as Saved | null);
+        if (row && !row.deleted) saved.push({ file, row, inStore: !!inStore });
+      } catch (e) {
+        failed(e);
+      }
+    }
+    // Across all files, not file by file: two bills of one shop come off in the opposite order.
+    for (const { row, done } of undoOrder(saved.flatMap(({ row }) => fileActionsDone(row).map((done) => ({ row, done }))))) {
+      // The file itself still goes back when its cost can't be reached (offline).
+      await undoFileAction(supabase, row, done).catch((e: unknown) => {
+        reportError('[documents] could not take back a file action', e instanceof Error ? e.message : String(e));
+        onFailed(done.kind === 'cost' ? 'Could not remove the cost. Delete it in Costs.' : done.kind === 'grocery' ? "Could not take the bill off today's shop. Change it in Groceries." : 'Could not remove the reminder. Delete it in Tasks.');
+      });
+    }
+    for (const { file, row, inStore } of saved) {
+      try {
         const taken = takenReminders(row);
         if (taken.length) await deleteReminders(supabase, groupId, taken.map((i) => readReminderKey(file.docId, i)));
-        for (const done of fileActionsDone(row)) {
-          // The file itself still goes back when its cost can't be reached (offline).
-          await undoFileAction(supabase, row, done).catch((e: unknown) => {
-            reportError('[documents] could not take back a file action', e instanceof Error ? e.message : String(e));
-            onFailed(done.kind === 'cost' ? 'Could not remove the cost. Delete it in Costs.' : done.kind === 'grocery' ? "Could not take the bill off today's shop. Change it in Groceries." : 'Could not remove the reminder. Delete it in Tasks.');
-          });
-        }
         const patch = undoPatch(file, row);
         if (inStore) patchRow(file.docId, patch);
         else {
@@ -230,7 +243,7 @@ export function useFiledCard({
           if (error) reportError('[documents] could not undo a filed file', error.message);
         }
       } catch (e) {
-        reportError('[documents] could not undo a filed file', e instanceof Error ? e.message : String(e));
+        failed(e);
       }
     }
   }, [batch, groupId, supabase, current, patchRow, onFailed]);
