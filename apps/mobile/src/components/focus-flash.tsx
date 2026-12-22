@@ -9,7 +9,7 @@ import * as React from 'react';
 import { View, type ScrollView } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useLocalSearchParams } from 'expo-router';
-import { MOTION_DURATIONS_MS } from '@homeup/core';
+import { MOTION_DURATIONS_MS, setFocusReveal } from '@homeup/core';
 import { cn, useStillMotion } from '@homeup/ui';
 
 /** How long the flash holds before its slow fade. */
@@ -46,7 +46,18 @@ function useFlash(focused: boolean, afterMs = 0) {
 /** The item id this screen was opened at (`?focus=<id>`), or null. */
 export function useFocusId(): string | null {
   const { focus } = useLocalSearchParams<{ focus?: string }>();
-  return typeof focus === 'string' && focus ? focus : null;
+  const id = typeof focus === 'string' && focus ? focus : null;
+  // Capped list cards show every row while the link opens (core focus-reveal.ts); they keep them once shown.
+  React.useEffect(() => {
+    if (!id) return;
+    setFocusReveal(id);
+    const done = setTimeout(() => setFocusReveal(null), FOCUS_SCROLL_MS + 1000);
+    return () => {
+      clearTimeout(done);
+      setFocusReveal(null);
+    };
+  }, [id]);
+  return id;
 }
 
 const ScrollContext = React.createContext<React.RefObject<ScrollView | null> | null>(null);

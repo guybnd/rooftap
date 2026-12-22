@@ -12,6 +12,7 @@
 import { looksNearby, type WebHere } from './web-lookup';
 import type { ProposalPick } from './proposal-picks';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAwakeInterval } from '../../hooks/use-awake-interval';
 import { announceAnswer, setAssistantCounts, type AnsweredElsewhere } from './assistant-answers';
 import {
   AssistantApiError,
@@ -382,13 +383,13 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
 
   // The household thread is a chat room: while it is on screen, what other members write shows up.
   const householdId = kind === 'household' ? conversation?.id ?? null : null;
-  useEffect(() => {
-    if (!householdId) return;
-    const timer = setInterval(() => {
+  useAwakeInterval(
+    () => {
       if (hostRef.current.presence() === 'here') void reload({ quiet: true });
-    }, HOUSEHOLD_POLL_MS);
-    return () => clearInterval(timer);
-  }, [householdId, reload]);
+    },
+    HOUSEHOLD_POLL_MS,
+    !!householdId,
+  );
 
   const send = useCallback(
     async (text: string, photos: readonly OutgoingPhoto[] = []) => {

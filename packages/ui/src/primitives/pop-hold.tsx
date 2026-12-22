@@ -16,6 +16,7 @@
 // hold and not decoration.
 import * as React from 'react';
 import { Easing, cancelAnimation, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useOnce } from '../lib/row-kit';
 import { POP_HOLD, askHoldZipperMs, springPhysics } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { holdPop, zipper } from '../lib/haptics';
@@ -78,51 +79,58 @@ export function popHoldUnwind(clock: SharedValue<number>, shake: SharedValue<num
  */
 export function usePopHold(values: () => PopHoldValues | null): PopHold {
   const still = useStillMotion();
-  const timers = React.useRef<ReturnType<typeof setTimeout>[]>([]);
-  const get = React.useRef(values);
-  get.current = values;
+  // Made once per row and kept up to date (HOUP-1036): every row of a list builds this, and only
+  // the held one uses it, so it costs two hooks, not one per piece.
+  const hold = useOnce(makePopHold);
+  hold.get = values;
+  hold.still = still;
+  React.useEffect(() => hold.clear, [hold]);
+  return hold;
+}
 
-  const clear = React.useCallback(() => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-  }, []);
-  React.useEffect(() => clear, [clear]);
+type PopHoldBox = PopHold & { get: () => PopHoldValues | null; timers: ReturnType<typeof setTimeout>[]; clear: () => void };
 
-  // What is left for the JS thread: the buzz.
-  const begin = React.useCallback(() => {
-    clear();
-    if (still) return;
-    askHoldZipperMs(POP_HOLD.ms).forEach((at, step) => {
-      timers.current.push(setTimeout(() => zipper(step), at));
-    });
-  }, [clear, still]);
-
-  const pop = React.useCallback(() => {
-    clear();
-    holdPop();
-  }, [clear]);
-
-  const end = React.useCallback(() => {
-    clear();
-    const v = get.current();
-    if (!v) return;
-    // A lift that closes from the JS side (a move was picked) lets the row down here.
-    cancelAnimation(v.clock);
-    v.shake.value = withTiming(0, { duration: POP_HOLD.unwindMs, easing: UNWIND });
-    v.lift.value = still ? 0 : withSpring(0, LIFT);
-  }, [clear, still]);
-
-  const rest = React.useCallback(() => {
-    clear();
-    const v = get.current();
-    if (!v) return;
-    cancelAnimation(v.clock);
-    cancelAnimation(v.shake);
-    cancelAnimation(v.lift);
-    v.clock.value = 0;
-    v.shake.value = 0;
-    v.lift.value = 0;
-  }, [clear]);
-
-  return React.useMemo(() => ({ still, begin, pop, end, rest }), [still, begin, pop, end, rest]);
+function makePopHold(): PopHoldBox {
+  const h: PopHoldBox = {
+    still: false,
+    get: () => null,
+    timers: [],
+    clear: () => {
+      h.timers.forEach(clearTimeout);
+      h.timers = [];
+    },
+    // What is left for the JS thread: the buzz.
+    begin: () => {
+      h.clear();
+      if (h.still) return;
+      askHoldZipperMs(POP_HOLD.ms).forEach((at, step) => {
+        h.timers.push(setTimeout(() => zipper(step), at));
+      });
+    },
+    pop: () => {
+      h.clear();
+      holdPop();
+    },
+    end: () => {
+      h.clear();
+      const v = h.get();
+      if (!v) return;
+      // A lift that closes from the JS side (a move was picked) lets the row down here.
+      cancelAnimation(v.clock);
+      v.shake.value = withTiming(0, { duration: POP_HOLD.unwindMs, easing: UNWIND });
+      v.lift.value = h.still ? 0 : withSpring(0, LIFT);
+    },
+    rest: () => {
+      h.clear();
+      const v = h.get();
+      if (!v) return;
+      cancelAnimation(v.clock);
+      cancelAnimation(v.shake);
+      cancelAnimation(v.lift);
+      v.clock.value = 0;
+      v.shake.value = 0;
+      v.lift.value = 0;
+    },
+  };
+  return h;
 }

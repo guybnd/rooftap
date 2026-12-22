@@ -19,6 +19,7 @@ export * from './primitives/hold-fill-overlay';
 export * from './primitives/use-hold-fill';
 export * from './primitives/use-row-exit';
 export * from './primitives/use-loop';
+export * from './primitives/touch-layer';
 export * from './primitives/use-first-move';
 export * from './primitives/glow-svg';
 export * from './hooks/use-keyboard-offset';

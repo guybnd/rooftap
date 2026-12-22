@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureDocumentStorage } from '../modules/documents/document-storage';
-import { gateAvailable, gateFileUrl, gateFileUrls, gateRemoveFile, gateUpload, putToUploadLink } from './file-gate-client';
+import { setErrorSink } from '../report';
+import { gateAvailable, gateFileUrl, gateFileUrls, gateRemoveFile, gateUpload, putToUploadLink, UPLOAD_FAILED_ERROR } from './file-gate-client';
 
 // The apps' side of the file gate (HOUP-849): what each answer of
 // POST /api/storage means, and when the apps fall back to Supabase Storage
@@ -15,7 +16,10 @@ function server(answer: (body: Record<string, unknown>) => unknown, putStatus = 
   return { postJson, putFile };
 }
 
-afterEach(() => configureDocumentStorage(null));
+afterEach(() => {
+  configureDocumentStorage(null);
+  setErrorSink(null);
+});
 
 describe('file gate client', () => {
   it('is not asked when no server is registered', async () => {
@@ -74,4 +78,20 @@ describe('file gate client', () => {
     await expect(gateUpload('home-photo', { groupId: 'g', itemId: 'h', filename: 'x.jpg', mimeType: 'image/jpeg', sizeBytes: 1 })).rejects.toThrow();
     await expect(putToUploadLink('https://put', {}, { body: 'x' })).rejects.toThrow();
   });
+
+  // HOUP-1051: a browser that blocks the PUT (the store's CORS rules) only
+  // says "Failed to fetch". The person gets one clear message; we get a report.
+  it('turns an upload that never reached the store into a clear message, and reports it', async () => {
+    const reports: string[] = [];
+    setErrorSink((where) => reports.push(where));
+    const { putFile } = server(() => ({ path: 'p', url: 'https://put' }));
+    putFile.mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(gateUpload('document', { groupId: 'g', itemId: 'd', filename: 'f.pdf', mimeType: 'application/pdf', sizeBytes: 1 })).rejects.toThrow(UPLOAD_FAILED_ERROR);
+    await expect(putToUploadLink('https://put', {}, { body: 'x' })).rejects.toThrow(UPLOAD_FAILED_ERROR);
+    expect(reports).toHaveLength(2);
+    // The phone's uploader throws plain errors, offline or not: same words.
+    putFile.mockRejectedValue(new Error('file not found'));
+    await expect(putToUploadLink('https://put', {}, { uri: 'file:///gone' })).rejects.toThrow(UPLOAD_FAILED_ERROR);
+  });
 });
+

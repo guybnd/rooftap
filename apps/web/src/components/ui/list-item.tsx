@@ -1,10 +1,11 @@
 import * as React from "react"
 import { cva } from "class-variance-authority"
 
-import { LIST_TITLE_LINES } from "@homeup/core"
+import { LIST_ROWS, LIST_TITLE_LINES, capRows, listShowMoreLabel, useFocusReveal, useLatched } from "@homeup/core"
 import { cn } from "@/lib/utils"
 import { EdgeLight } from "./edge-light"
 import { HoldFillOverlay } from "@/components/ui/hold-fill-overlay"
+import { ShowMoreRow } from "@/components/ui/show-more-row"
 
 // Minimal `asChild` composition helper (no dependency exists in this repo yet).
 // Clones the single child element, merging className/style and composing
@@ -121,7 +122,17 @@ function ListItem({
  * rounded-3xl card every list and tile shares.
  */
 /** `sectionId`: the list's section, whose hue lights the card under the edge light (Graphite). */
-function ListGroup({ className, sectionId, children, ...props }: React.ComponentProps<"div"> & { sectionId?: string }) {
+/**
+ * `cap`: rows shown before a "Show N more items" row (HOUP-1030), core LIST_ROWS
+ * by default. A number sets the list's own cap; `false` shows every row, for a
+ * list that is short by nature (a guard counts these).
+ */
+function ListGroup({ className, sectionId, children, cap = LIST_ROWS, ...props }: React.ComponentProps<"div"> & { sectionId?: string; cap?: number | false }) {
+  const [showAll, setShowAll] = React.useState(false)
+  // A focus link opening at a row behind the cut (useFocusReveal): show all, and keep them shown.
+  const revealed = useLatched(useFocusReveal())
+  const all = React.Children.toArray(children)
+  const { shown, hidden } = cap === false ? { shown: all, hidden: 0 } : capRows(all, cap, showAll || revealed)
   return (
     <div
       data-slot="list-group"
@@ -133,7 +144,8 @@ function ListGroup({ className, sectionId, children, ...props }: React.Component
       {...props}
     >
       {sectionId && <EdgeLight sectionId={sectionId} />}
-      {children}
+      {shown}
+      {hidden > 0 && <ShowMoreRow label={listShowMoreLabel(hidden)} onPress={() => setShowAll(true)} />}
     </div>
   )
 }

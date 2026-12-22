@@ -81,8 +81,8 @@ export interface NowCardDeckSlot {
   press: PopPress;
   /** How far the face sinks: the stack's step, since the cards under it stand where its drop would. */
   travel: { dx: number; dy: number };
-  /** The height of the card's content (inside its padding) as it changes. */
-  onContentHeight?: (height: number) => void;
+  /** The height of the card's content (inside its padding) as it changes, and how far into the card it starts (border and padding). */
+  onContentHeight?: (height: number, top: number) => void;
   /** For the content: a card that shows only its edge hides it. */
   contentStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
   /** The card fills the box the stack gives it (a card under the top one). */
@@ -299,8 +299,9 @@ export function NowCardFrame({
       >
         <Animated.View
           className="gap-3"
-          style={deck.contentStyle}
-          onLayout={onContent ? (e) => onContent(Math.round(e.nativeEvent.layout.height)) : undefined}
+          // Its own height whatever the box the stack gives it: the stack reads this to size the box.
+          style={[CONTENT_KEEPS_HEIGHT, deck.contentStyle]}
+          onLayout={onContent ? (e) => onContent(Math.round(e.nativeEvent.layout.height), e.nativeEvent.layout.y) : undefined}
         >
           {inside}
         </Animated.View>
@@ -344,6 +345,7 @@ const BOX_FACE_FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom:
 const CARD = 'gap-3 rounded-3xl border border-border/60 bg-card p-4';
 const STRIP_CLIP = { overflow: 'hidden' } as const;
 /** A stack card: the same card, with its gap on the content box inside it. */
+const CONTENT_KEEPS_HEIGHT = { flexShrink: 0 } as const;
 const DECK_CARD = 'rounded-3xl border border-border/60 bg-card p-4';
 const DECK_FACE = { boxShadow: 'none' } as const;
 // The card under the top one fills the stack's box and is cut to it. Pinned

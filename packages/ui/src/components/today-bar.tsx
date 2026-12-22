@@ -9,7 +9,7 @@ import * as React from 'react';
 import { PixelRatio, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, runOnUI, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
-import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarPickHoldMs, todayBarScrubAt, todayBarSnap, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from '@homeup/core';
+import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarPickHoldMs, todayBarScrubAt, todayBarSnap, nowStackScrubQueue, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
@@ -75,6 +75,11 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
     [segments, onPick, pickable]
   );
   const ids = React.useMemo(() => segments.map((s) => s.id), [segments]);
+  // With the phone stack's link, a drag along the bar steers the stack on the UI thread: the cards fly
+  // through under the finger (Guy, Dec 21: "i expect the cards to fly through as i swipe").
+  const ranks = React.useSyncExternalStore(link?.subscribe ?? noSubscribe, link?.get ?? noRanks, link?.get ?? noRanks);
+  const steer = ranks?.steer ?? null;
+  const queueSegs = React.useMemo(() => (ranks?.queue ?? []).map((id) => ids.indexOf(id)), [ranks, ids]);
   /** 0 to 1 while the mark goes back from where the finger left it to the card (`from`), -1 otherwise. */
   const back = useSharedValue(-1);
   const from = useSharedValue(0);
@@ -124,11 +129,13 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
           const p = todayBarScrubAt(e.x, width, count);
           scrub.value = p;
           crossed.value = Math.round(p);
+          if (steer) steer.to.value = nowStackScrubQueue(p, queueSegs);
         })
         .onUpdate((e) => {
           'worklet';
           const p = todayBarScrubAt(e.x, width, count);
           scrub.value = p;
+          if (steer) steer.to.value = nowStackScrubQueue(p, queueSegs);
           const seg = Math.round(p);
           if (seg !== crossed.value) {
             crossed.value = seg;
@@ -141,13 +148,23 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
           const target = to >= 0 ? to : rider.value;
           hold.value = target;
           scrub.value = withSpring(target, STEP);
+          // The stack lands on that card itself, from where the finger left it; the pick below finds it there.
+          if (steer) {
+            steer.end.value = to >= 0 ? queueSegs.indexOf(to) : -1;
+            steer.to.value = -1;
+          }
           runOnJS(letGoLatest)(to);
         })
         .onFinalize(() => {
           'worklet';
           dragging.value = 0;
+          // Taken away mid-drag: the stack goes to the nearest card.
+          if (steer && steer.to.value >= 0) {
+            steer.end.value = -1;
+            steer.to.value = -1;
+          }
         }),
-    [width, count, markAt, open, scrub, hold, back, dragging, crossed, rider, clearCap, letGoLatest]
+    [width, count, markAt, open, scrub, hold, back, dragging, crossed, rider, clearCap, letGoLatest, steer, queueSegs]
   );
   if (segments.length === 0) return null;
   const done = segments.filter((s) => s.state === 'done').length;
@@ -340,45 +357,6 @@ function TodayBarKey({ night, showCurrent }: { night: boolean; showCurrent: bool
           </Text>
         </View>
       ))}
-    </View>
-  );
-}
-
-/**
- * The row under Home's card (round 4 G): Back, where the card is ("3 of 8 left"), Next card.
- * With nothing due it says so, and the buttons step aside. Web twin: today-bar.tsx.
- */
-export function NowCardNav({ index, count, doneToday, onBack, onNext }: { index: number; count: number; /** Finished today: with nothing left the row says "All done today". */ doneToday?: number; onBack: () => void; onNext: () => void }) {
-  const night = !!usePopPage().night;
-  const N = POP_TODAY_BAR.nav;
-  const ink = night ? VAPOR.text : POP_INK;
-  const soft = night ? VAPOR.sub : N.ink;
-  const many = count > 1;
-  const button = (label: string, onPress: () => void, hint: string) => (
-    <Pressable
-      onPress={() => {
-        haptics.tick();
-        onPress();
-      }}
-      disabled={!many}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      hitSlop={8}
-      style={{ paddingVertical: 4, paddingHorizontal: 2, opacity: many ? 1 : 0 }}
-    >
-      <Text className="font-semibold underline" style={{ fontSize: N.px, color: ink }}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-  return (
-    <View className="flex-row items-center justify-between" style={{ marginTop: N.gap }}>
-      {button('Back', onBack, 'Shows the card before')}
-      <Text className="font-semibold" style={{ fontSize: N.px, color: soft, fontVariant: ['tabular-nums'] }} accessibilityLiveRegion="polite">
-        {todayBarPlace(index, count, doneToday)}
-      </Text>
-      {button(todayBarNextLabel(index, count), onNext, index === count - 1 ? 'Shows the first card again' : 'Shows the next card')}
     </View>
   );
 }

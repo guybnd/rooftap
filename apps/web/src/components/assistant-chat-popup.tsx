@@ -56,6 +56,7 @@ import { LeadingTile } from "@/components/ui/leading-tile";
 import { sectionIconFor } from "@/lib/section-icons";
 import { useSpectrumEdge } from "@/components/spectrum-edge";
 import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
+import { useAwakeInterval } from "@homeup/core";
 
 const popupToast = { error: (m: string) => toast.error(m), message: (m: string) => toast(m) };
 
@@ -208,11 +209,7 @@ function PopupThread({
   const [listening, setListening] = useState(false);
   // Re-read each minute so a quick ask's "more min" counts down while the pop-up is open.
   const [, setMinute] = useState(0);
-  useEffect(() => {
-    if (!open || conversation?.kind !== "quick") return;
-    const timer = setInterval(() => setMinute((n) => n + 1), 60_000);
-    return () => clearInterval(timer);
-  }, [open, conversation?.kind]);
+  useAwakeInterval(() => setMinute((n) => n + 1), 60_000, open && conversation?.kind === "quick");
   const status = showChats ? null : listening ? "Listening" : popupStatus(conversation, target.id, new Date(), helper);
   const iconButton =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";

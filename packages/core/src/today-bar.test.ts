@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickNowQueue, todayProgress } from "./feed";
 import type { HeroItem } from "./hero";
-import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarNextLabel, todayBarPickHoldMs, todayBarPlace, todayBarSegments } from "./today-bar";
+import { POP_TODAY_BAR, nextUpAfter, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarPickHoldMs, todayBarSegments } from "./today-bar";
 
 const TODAY = "2026-10-18";
 
@@ -52,21 +52,12 @@ describe("todayBarSegments", () => {
   });
 });
 
-describe("todayBarPlace", () => {
-  it("says where the card is, or that nothing is due", () => {
-    expect(todayBarPlace(0, 8)).toBe("1 of 8 left");
-    expect(todayBarPlace(2, 3)).toBe("3 of 3 left");
-    expect(todayBarPlace(0, 0)).toBe("Nothing due today");
-  });
+describe("nextUpAfter", () => {
   it('next up is the soonest open item after today, whatever the store order', () => {
     const it2 = (id: string, dueDate: string, dueTime?: string, done = false) => ({ id, dueDate, dueTime, done }) as unknown as HeroItem;
     const items = [it2('far', '2026-12-31'), it2('done', '2026-12-12', '08:00', true), it2('late', '2026-12-12', '15:00'), it2('soon', '2026-12-12', '09:00'), it2('today', '2026-12-11')];
     expect(nextUpAfter(items, '2026-12-11')?.id).toBe('soon');
     expect(nextUpAfter([], '2026-12-11')).toBeNull();
-  });
-  it('the place text on a day with nothing left', () => {
-    expect(todayBarPlace(0, 0, 3)).toBe('All done today');
-    expect(todayBarPlace(0, 0)).toBe('Nothing due today');
   });
 });
 
@@ -94,14 +85,6 @@ describe("todayBarMarkBox (HOUP-916)", () => {
   it("puts the pointer tip on the card: the bar's gap under it", () => {
     const M = POP_TODAY_BAR.mark;
     expect(M.rise - M.pointer.overlap + M.pointer.h).toBe(POP_TODAY_BAR.cardGap);
-  });
-});
-
-describe("todayBarNextLabel (HOUP-917)", () => {
-  it("says Back to first on the last card, as the pick page's E1", () => {
-    expect(todayBarNextLabel(7, 8)).toBe("Back to first");
-    expect(todayBarNextLabel(6, 8)).toBe("Next card");
-    expect(todayBarNextLabel(0, 1)).toBe("Next card");
   });
 });
 

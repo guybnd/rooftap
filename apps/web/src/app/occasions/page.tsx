@@ -181,7 +181,7 @@ export default function OccasionsPage() {
                       {api.occasions.length > 0 && (
                         <div className="space-y-1.5">
                           <p className={MICRO}>Occasions</p>
-                          <ListGroup>
+                          <ListGroup cap={false}>
                             {occasionRows.shown.map((o) => (
                               <ListItem key={o.id} asChild className={cn('cursor-pointer hover:bg-muted/50', focus?.id === o.id && 'bg-muted/40')}>
                                 <button type="button" onClick={() => setFocusId(o.id)} className="text-left" data-focus-id={o.id} aria-current={focus?.id === o.id ? 'true' : undefined}>
@@ -210,7 +210,7 @@ export default function OccasionsPage() {
                           <p className={MICRO}>My wishlist</p>
                           <span className="px-1 text-[11px] text-muted-foreground">Everyone can see this</span>
                         </div>
-                        <ListGroup>
+                        <ListGroup cap={false}>
                           {mineRows.shown.map((w) => (
                             <ListItem key={w.id} asChild className="cursor-pointer hover:bg-muted/50">
                               <button type="button" onClick={() => setEditingWish({ id: w.id })} className="text-left">
@@ -356,7 +356,7 @@ function FocusBlock({
           <p className="text-sm text-muted-foreground">Nothing to see here. Your wishlist is where you can drop hints.</p>
         </div>
       ) : (
-        <ListGroup>
+        <ListGroup cap={false}>
           {head && (
             <div className="px-3.5 py-2 text-xs text-muted-foreground">{head}</div>
           )}

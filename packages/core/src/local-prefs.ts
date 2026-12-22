@@ -59,6 +59,8 @@ export const LOCAL_PREFS = {
   'server.seenUpdate': { key: SEEN_SERVER_UPDATE_KEY, purpose: 'Server update already announced' },
   'boot.recent': { key: 'rooftap.boot-recent', purpose: 'The last few cold starts, step by step, for Settings > About' },
   'sounds.on': { key: 'rooftap-sounds', purpose: 'The Sounds switch: the app plays its sounds', fallback: 'on' },
+  'reads.last': { key: 'rooftap.last-read.', purpose: 'Last server read per page, household and person, for first paint (useServerRead)', dynamic: true },
+  'reads.kept': { key: 'rooftap.last-read-keys', purpose: 'Which last server reads this device keeps, so a sign-out removes them' },
   'localPrefs.oldCopyDropped': { key: 'rooftap.old-copy-dropped.', purpose: 'Preferences whose old SecureStore copy is already deleted, by preference name', dynamic: true },
 } as const satisfies Record<string, LocalPrefSpec>;
 

@@ -7,6 +7,7 @@ import "./globals.css";
 // side effect only, here, not per-route.
 import "@/lib/legend/environment";
 import "@/lib/sound-player";
+import "@/lib/app-awake";
 import { Geist, Geist_Mono, Bricolage_Grotesque, Fraunces, Fredoka, Shantell_Sans, Archivo_Black } from "next/font/google";
 import { cn } from "@/lib/utils";
 import {

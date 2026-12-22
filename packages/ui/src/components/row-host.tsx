@@ -13,6 +13,7 @@ import * as React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { RowPos } from '../lib/virtual-list';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { useOnce } from '../lib/row-kit';
 
 
 export interface RowCorners {
@@ -180,33 +181,45 @@ interface Measured {
 export function useRowPlace(row: React.RefObject<View | null>, off = false, reaches = true): RowPlace {
   const host = React.useContext(RowHostContext);
   const [got, setGot] = React.useState<Measured | null>(null);
-  const applied = React.useRef<RowReach>({ left: 0, right: 0 });
-  applied.current = reaches && got ? got.reach : { left: 0, right: 0 };
-  const active = !!host && !off;
-  const measure = React.useCallback(() => {
-    if (!active) return;
-    const node = row.current;
-    if (!node?.measureInWindow) return;
-    // The reach the row's box had when it was measured: the gap is on top of it (and is negative if the box
-    // reaches past the host, which puts a reach that went too far back).
-    const base = applied.current;
-    host!.place(({ x: hx, y: hy, width: hw, height: hh }) => {
-      node.measureInWindow((rx, ry, rw, rh) => {
-        if (!hw || !rw) return;
-        const side = (v: number) => Math.min(MAX_REACH, Math.max(0, v));
-        const next: Measured = {
-          reach: { left: side(Math.round(rx - hx) + base.left), right: side(Math.round(hx + hw - (rx + rw)) + base.right) },
-          top: Math.abs(ry - hy) < 1.5,
-          bottom: Math.abs(ry + rh - (hy + hh)) < 1.5,
-        };
-        setGot((was) =>
-          was && was.reach.left === next.reach.left && was.reach.right === next.reach.right && was.top === next.top && was.bottom === next.bottom
-            ? was
-            : next
-        );
+  // Every row of a list builds this: its parts are made once per row and kept up to date (HOUP-1036).
+  const box = useOnce(() => ({
+    applied: { left: 0, right: 0 } as RowReach,
+    active: false,
+    host: null as RowHostValue | null,
+    row,
+    corners: null as RowCorners | null,
+    cornersFrom: [undefined, undefined] as [RowCorners | undefined, Measured | null | undefined],
+    measure: () => {
+      if (!box.active) return;
+      const node = box.row.current;
+      if (!node?.measureInWindow) return;
+      // The reach the row's box had when it was measured: the gap is on top of it (and is negative if the box
+      // reaches past the host, which puts a reach that went too far back).
+      const base = box.applied;
+      box.host!.place(({ x: hx, y: hy, width: hw, height: hh }) => {
+        node.measureInWindow((rx, ry, rw, rh) => {
+          if (!hw || !rw) return;
+          const side = (v: number) => Math.min(MAX_REACH, Math.max(0, v));
+          const next: Measured = {
+            reach: { left: side(Math.round(rx - hx) + base.left), right: side(Math.round(hx + hw - (rx + rw)) + base.right) },
+            top: Math.abs(ry - hy) < 1.5,
+            bottom: Math.abs(ry + rh - (hy + hh)) < 1.5,
+          };
+          setGot((was) =>
+            was && was.reach.left === next.reach.left && was.reach.right === next.reach.right && was.top === next.top && was.bottom === next.bottom
+              ? was
+              : next
+          );
+        });
       });
-    });
-  }, [active, host, row]);
+    },
+  }));
+  box.applied = reaches && got ? got.reach : { left: 0, right: 0 };
+  const active = !!host && !off;
+  box.active = active;
+  box.host = host;
+  box.row = row;
+  const measure = box.measure;
   // Once drawn, as well as on each layout of the row (SwipeActions' onLayout).
   React.useEffect(() => {
     if (!active) return;
@@ -218,10 +231,11 @@ export function useRowPlace(row: React.RefObject<View | null>, off = false, reac
     };
   }, [active, measure, host]);
   const hc = host?.corners;
-  const corners = React.useMemo<RowCorners | null>(
-    () => (hc && got ? { tl: got.top ? hc.tl : 0, tr: got.top ? hc.tr : 0, br: got.bottom ? hc.br : 0, bl: got.bottom ? hc.bl : 0 } : null),
-    [hc, got]
-  );
+  // The same corners object while the host's corners and the measure stay (effects read it as a dep).
+  if (box.cornersFrom[0] !== hc || box.cornersFrom[1] !== got) {
+    box.cornersFrom = [hc, got];
+    box.corners = hc && got ? { tl: got.top ? hc.tl : 0, tr: got.top ? hc.tr : 0, br: got.bottom ? hc.br : 0, bl: got.bottom ? hc.bl : 0 } : null;
+  }
   if (!active || !got) return { reach: null, corners: null, measure };
-  return { reach: got.reach, corners, ground: host!.ground, measure };
+  return { reach: got.reach, corners: box.corners, ground: host!.ground, measure };
 }

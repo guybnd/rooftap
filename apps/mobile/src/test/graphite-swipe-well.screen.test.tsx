@@ -40,7 +40,7 @@ vi.mock('react-native-gesture-handler', async () => {
   );
 });
 
-const { SwipeActions, Text, ThemeProvider, RowHost, rowReach, rowSliceCorners } = await import('@homeup/ui');
+const { SwipeActions, Text, ThemeProvider, RowHost, rowReach, rowSliceCorners, touchLayersByName } = await import('@homeup/ui');
 const { View } = await import('react-native');
 
 const CFG = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Text>icon</Text>, label: 'Go' };
@@ -147,11 +147,14 @@ describe("Graphite's lit well swipe (HOUP-731)", () => {
   it('shows the side\'s word in the well while pulled', async () => {
     const log: string[] = [];
     const view = render(<TaskRow log={log} />);
+    // HOUP-1031: the well is a touch layer: none at rest, mounted once the row is pulled.
+    expect(touchLayersByName()['swipe-well']).toBeUndefined();
     await act(async () => {
       pans[0].onStart?.({ translationX: 0, velocityX: 0 });
       pans[0].onUpdate?.({ translationX: -(T + 4), velocityX: 0 });
     });
     expect(view.getByLabelText('Tomorrow')).toBeTruthy();
+    expect(touchLayersByName()['swipe-well']).toBe(1);
   });
 
   it('runs a move that keeps the row (no line) and does not fly it', async () => {

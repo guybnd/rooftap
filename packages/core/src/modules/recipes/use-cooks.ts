@@ -10,6 +10,7 @@
 
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
+import { useAwakeInterval } from '../../hooks/use-awake-interval';
 import { getStoreEnvironment, envRandomUUID } from '../../data/store-environment';
 import { cookSessions$ } from '../../data/stores/cook-sessions-store';
 import { recipes$ } from '../../data/stores/recipes-store';
@@ -80,17 +81,17 @@ export function cookHasRunningTimer(
  * clock's own `now` (e.g. `(now) => cookHasRunningTimer(sessions, now)`), so
  * the clock stops on the tick where the last running timer ends.
  */
-export function useCookClock(active: boolean | ((now: number) => boolean)): number {
+export function useCookClock(active: boolean | ((now: number) => boolean), options: { whileHidden?: boolean } = {}): number {
   const [now, setNow] = useState(() => Date.now());
   const on = typeof active === 'function' ? active(now) : active;
   // Before paint, so a clock that starts again (a timer resumed, the cook
   // heads back from cook mode) never shows a stale time for a frame.
   useLayoutEffect(() => {
-    if (!on) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    if (on) setNow(Date.now());
   }, [on]);
+  // Holds while its page is out of sight, and reads the time once it shows again.
+  // `whileHidden`: the web's tab title counts down while you use another tab.
+  useAwakeInterval(() => setNow(Date.now()), 1000, on, options);
   return now;
 }
 

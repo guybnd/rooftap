@@ -122,7 +122,7 @@ function OpenGroup({
   const drawn = useDrawInSteps(rows.length);
   // The rows are ListGroup's direct children, so it draws its dividers between them.
   return (
-    <ListGroup bordered={false} className={className} style={style}>
+    <ListGroup cap={false} bordered={false} className={className} style={style}>
       {rows.slice(0, drawn).map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}

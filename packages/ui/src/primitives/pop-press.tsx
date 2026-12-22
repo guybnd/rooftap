@@ -44,6 +44,8 @@ import { POP_PRESS, springPhysics } from '@homeup/core';
 import { flattenKeeping, hardShadow, splitBox, splitSticker } from '../lib/pop-drop';
 import { notePopGrowSource, type PopGrowSource } from './pop-grow-source';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { useTouchLayer } from './touch-layer';
+import { useOnce } from '../lib/row-kit';
 
 const DOWN = springPhysics(POP_PRESS.down);
 const UP = springPhysics(POP_PRESS.up);
@@ -205,6 +207,7 @@ function useUnderStyle(sink: SharedValue<number> | null) {
 }
 
 function UnderFill({ sink, style }: { sink: SharedValue<number>; style: StyleProp<ViewStyle> }) {
+  useTouchLayer('press-under');
   const underStyle = useUnderStyle(sink);
   return <Animated.View pointerEvents="none" style={[style, underStyle]} />;
 }
@@ -277,14 +280,17 @@ export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, styl
   const dx = drop?.dx ?? travel?.dx ?? 0;
   const dy = drop?.dy ?? travel?.dy ?? 0;
   const sinkStyle = useSinkStyle(press ? press.sink : null, dx, dy);
-  const under = React.useMemo(() => ({ position: 'absolute' as const, left: dx, top: dy, right: -dx, bottom: -dy }), [dx, dy]);
+  // Drawn only under a touch (PressUnder mounts on touch), so it is not kept between draws.
+  const under = { position: 'absolute' as const, left: dx, top: dy, right: -dx, bottom: -dy };
   // Round 2 "open": a sheet this sticker's tap opens grows out of it, and the sticker is hidden while the sheet is out.
-  const faceRef = React.useRef<View>(null);
+  // The face's ref and what a grow shows, in one hook for the row (HOUP-1036).
+  const box = useOnce(() => ({ faceRef: { current: null as View | null }, latest: { current: { children: undefined as React.ReactNode, face: undefined as unknown, corners: undefined as unknown } } }));
+  const faceRef = box.faceRef;
   const shown = useSharedValue(1);
   // With motion turned off, the sheet slides up as usual: nothing grows out of the sticker.
   const still = useStillMotion();
   const shownStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
-  const latest = React.useRef({ children, face, corners });
+  const latest = box.latest;
   latest.current = { children: growClone ?? children, face, corners };
   React.useEffect(() => {
     if (!press) return;
@@ -313,7 +319,7 @@ export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, styl
     return () => {
       press.grow = undefined;
     };
-  }, [press, shown, still]);
+  }, [press, shown, still, faceRef, latest]);
   return (
     <Animated.View style={[wrapperStyle, shownStyle]} className={wrapperClassName}>
       {drop ? <View pointerEvents="none" style={[REST, corners as ViewStyle, { boxShadow: hardShadow(drop) }]} /> : null}

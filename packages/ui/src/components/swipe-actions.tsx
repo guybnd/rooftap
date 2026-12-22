@@ -26,6 +26,8 @@ import { SwipeWell, wellIcon, type SwipeWellSide } from './swipe-well';
 import { cornerStyle, useRowPlace } from './row-host';
 import { CLIP_PAD_X, CLIP_PAD_Y, SwipeLaneProvider, TOUCH_HOLD, TOUCH_PAN, dropSlot, freeSlot, redrawSlot, resetSlot, slotOf, takeSlot, useSwipeLane, type SwipeLane, type SwipeSlotValues } from './swipe-lane';
 import { kitFaceStyle } from '../lib/kit-face';
+import { useTouchLayer } from '../primitives/touch-layer';
+import { depsGate, ref, useFields, useOnce, useStableFns } from '../lib/row-kit';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -154,6 +156,46 @@ export function SwipeActions(props: SwipeActionsProps) {
 
 let rowIds = 0;
 
+/** A row's refs, made once per row (HOUP-1036: one hook for all of them, not one each). */
+function makeRowRefs() {
+  return {
+    /** Who this row is to the lane's slots (never 0, which is a free slot). */
+    me: ++rowIds,
+    restGate: depsGate(),
+    tickGate: depsGate(),
+    wellGate: depsGate(),
+    vRef: ref<SwipeSlotValues | null>(null),
+    slotIdx: ref(-1),
+    attachedGen: ref(-1),
+    pendingFree: ref<{ i: number; gen: number } | null>(null),
+    mounted: ref(true),
+    crossedTrigger: ref(false),
+    rootRef: ref<View | null>(null),
+    closeLineRef: ref<() => void>(() => {}),
+    carryRef: ref<(act: LiftAct) => boolean>(() => false),
+    hitGuard: ref<ReturnType<typeof setTimeout> | null>(null),
+    hitOnce: ref(false),
+    stampHitRef: ref<(d: number, at: number) => void>(() => {}),
+    // The move a choice will run, kept from the render that chose it: the stamp lands later, and a
+    // recycled cell (FlashList) may hold another item's props by then (HOUP-1036 review).
+    chosenFire: ref<((d: number, at: number) => void) | null>(null),
+    flyCmd: ref<{ cmd: PeelCommand | undefined } | null>(null),
+    giveUp: ref<ReturnType<typeof setTimeout> | null>(null),
+    lastTapAt: ref(0),
+    flyOnce: ref(false),
+    flyNet: ref<ReturnType<typeof setTimeout> | null>(null),
+    flyBack: ref<ReturnType<typeof setTimeout> | null>(null),
+    flyDoneRef: ref<(d: number) => void>(() => {}),
+    keepNet: ref<ReturnType<typeof setTimeout> | null>(null),
+    keepSide: ref(0),
+    attachRef: ref<(i: number, gen: number) => void>(() => {}),
+    liftHandle: ref<LiftHandle | null>(null),
+    heldAt: ref<{ x: number; y: number; width: number; height: number } | null>(null),
+    ahead: ref<{ handle: LiftHandle | null; timer: ReturnType<typeof setTimeout> | null }>({ handle: null, timer: null }),
+    lastEntryRef: ref<{ cfg: SwipeConfig; positive: boolean } | undefined>(undefined),
+  };
+}
+
 function SwipeRow({
   children,
   onSwipeRight,
@@ -174,37 +216,56 @@ function SwipeRow({
   ...props
 }: SwipeActionsProps & { lane: SwipeLane }) {
   const values = lane.values;
-  // Who this row is to the lane's slots (never 0, which is a free slot).
-  const [me] = React.useState(() => ++rowIds);
+  // The row's touch machinery is held in a few hooks for the whole row (HOUP-1036, lib/row-kit.ts):
+  // only the row under the finger uses it, and every row of every list builds it.
+  const refs = useOnce(makeRowRefs);
+  const fn = useStableFns();
+  const me = refs.me;
   // The slot this row holds, -1 at rest. `vRef` is the same, at once: JS work that runs right after
   // the gesture took the slot (in the same batch as the attach) must see it before the redraw.
   // `tick` makes every let-go a new state, so a take and a let-go in one batch still run the free.
-  const [view, setView] = React.useState({ slot: -1, tick: 0 });
+  const [ui, set] = useFields(() => ({
+    view: { slot: -1, tick: 0 },
+    rowW: 0,
+    displayOffset: 0,
+    wellOut: false,
+    faceBox: { w: 0, h: 0 },
+    peelSide: null as 'right' | 'left' | null,
+    primed: false,
+    openSide: null as 'right' | 'left' | null,
+    lifted: false,
+  }));
+  const view = ui.view;
+  const setView = set.view;
   const slot = view.slot;
-  const vRef = React.useRef<SwipeSlotValues | null>(null);
-  const slotIdx = React.useRef(-1);
+  const vRef = refs.vRef;
+  const slotIdx = refs.slotIdx;
   /** The touch the row's views are on the slot for. */
-  const attachedGen = React.useRef(-1);
+  const attachedGen = refs.attachedGen;
   /** A let-go whose views come off in the next commit: then the slot is freed. */
-  const pendingFree = React.useRef<{ i: number; gen: number } | null>(null);
-  const mounted = React.useRef(true);
+  const pendingFree = refs.pendingFree;
+  const mounted = refs.mounted;
   const st = slot >= 0 ? lane.styles[slot] : undefined;
   const peel = slot >= 0 ? lane.peel[slot] : undefined;
   // The row's own sizes, handed to its slot on the UI thread as it takes one (the gesture's worklets
   // read them right away: a quick flick can end before the JS side has answered). Only a well row's
   // width is state: the well's fly and clamp are the only readers, and every other row skips a redraw.
-  const [rowW, setRowW] = React.useState(0);
+  const rowW = ui.rowW;
+  const setRowW = set.rowW;
 
-  const [displayOffset, setDisplayOffset] = React.useState(0);
-  const crossedTrigger = React.useRef(false);
+  const displayOffset = ui.displayOffset;
+  const setDisplayOffset = set.displayOffset;
+  const crossedTrigger = refs.crossedTrigger;
 
-  const syncDisplayOffset = React.useCallback((value: number) => setDisplayOffset(value), []);
-  const fireTick = React.useCallback(() => tick(), []);
-  const fireRight = React.useCallback(() => (rightLine?.[0] ? rightLine[0].onPress() : onSwipeRight?.()), [onSwipeRight, rightLine]);
-  const fireLeft = React.useCallback(() => (leftLine?.[0] ? leftLine[0].onPress() : onSwipeLeft?.()), [onSwipeLeft, leftLine]);
-  const fireLongPress = React.useCallback(() => onLongPress?.(), [onLongPress]);
-  const fireHoldStart = React.useCallback(() => onHoldStart?.(), [onHoldStart]);
-  const fireHoldEnd = React.useCallback(() => onHoldEnd?.(), [onHoldEnd]);
+  const syncDisplayOffset = fn('syncDisplayOffset', (value: number) => setDisplayOffset(value));
+  const fireTick = fn('fireTick', () => tick());
+  // Plain functions on purpose, as each render made them: a move chosen now runs with this render's
+  // props even if it runs after a recycled cell is handed another item (HOUP-1036 review).
+  const fireRight = () => (rightLine?.[0] ? rightLine[0].onPress() : onSwipeRight?.());
+  const fireLeft = () => (leftLine?.[0] ? leftLine[0].onPress() : onSwipeLeft?.());
+  const fireLongPress = fn('fireLongPress', () => onLongPress?.());
+  const fireHoldStart = fn('fireHoldStart', () => onHoldStart?.());
+  const fireHoldEnd = fn('fireHoldEnd', () => onHoldEnd?.());
 
   // In a Home row sticker the row spans the whole sticker and carries its pill.
   const frame = usePopRowFrame();
@@ -216,27 +277,22 @@ function SwipeRow({
   // Pop: holding a sticker shakes it, buzzes up and pops it free, in place
   // of the fill the other themes draw (Guy's pick "hold" A).
   const popRow = !!frame;
-  const rootRef = React.useRef<View>(null);
+  const rootRef = refs.rootRef;
   // Graphite: the row slides over a lit well and flies out on a finish (swipe-well.tsx).
   const material = useThemeMaterial();
   const well = !popRow && material.kit.swipe === 'well';
   const trigger = well ? GRAPHITE_SWIPE.threshold : TRIGGER;
   /** The row is out of its place (pulled, flying or springing home): the root lets it show past its edge. */
-  const [wellOut, setWellOut] = React.useState(false);
+  const wellOut = ui.wellOut;
+  const setWellOut = set.wellOut;
   const flyRight = well && WELL_LEAVES.includes(rightLine?.[0]?.kind ?? '');
   const flyLeft = well && WELL_LEAVES.includes(leftLine?.[0]?.kind ?? '');
   const hasRight = !!onSwipeRight;
   const hasLeft = !!onSwipeLeft;
   // The commands each side shows under the peel. The first is what the row
   // already does on a swipe; a second one keeps the line open for a tap.
-  const lineRight = React.useMemo<PeelCommand[]>(
-    () => rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, kind: 'done' }] : []),
-    [rightLine, right, onSwipeRight]
-  );
-  const lineLeft = React.useMemo<PeelCommand[]>(
-    () => leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, kind: 'more' }] : []),
-    [leftLine, left, onSwipeLeft]
-  );
+  const lineRight: PeelCommand[] = rightLine ?? (right && onSwipeRight ? [{ label: right.label ?? 'Done', onPress: onSwipeRight, kind: 'done' }] : []);
+  const lineLeft: PeelCommand[] = leftLine ?? (left && onSwipeLeft ? [{ label: left.label ?? 'Later', onPress: onSwipeLeft, kind: 'more' }] : []);
   const peels = popRow && (lineRight.length > 0 || lineLeft.length > 0);
   // The row's place in the box that holds it (HOUP-774): every fill and the sliding face reach out to the
   // box's sides with the box's corners. A Home sticker (frame not flat) owns its place.
@@ -251,24 +307,28 @@ function SwipeRow({
 
   // The same size as the face on the JS side: the lip's drawing box is sized in numbers. A "100%" box took the row's
   // own height from its top 6 dp up, so the strip was cut off flat above the row's foot (Guy, Dec 10).
-  const [faceBox, setFaceBox] = React.useState({ w: 0, h: 0 });
+  const faceBox = ui.faceBox;
+  const setFaceBox = set.faceBox;
   /** Which side's tray is drawn, on the JS side: only while a row is pulled. */
-  const [peelSide, setPeelSide] = React.useState<'right' | 'left' | null>(null);
+  const peelSide = ui.peelSide;
+  const setPeelSide = set.peelSide;
   /** The finger is down on a peeling row: its tray and lip are drawn ahead, so
    *  a pull shows them from its first frame, not after a busy JS thread
    *  answers which side it is. Cleared when the finger lifts with no pull. */
-  const [primed, setPrimed] = React.useState(false);
+  const primed = ui.primed;
+  const setPrimed = set.primed;
   /** Which side's line is open for a tap, if any. */
-  const [openSide, setOpenSide] = React.useState<'right' | 'left' | null>(null);
-  const showSide = React.useCallback((d: number) => {
+  const openSide = ui.openSide;
+  const setOpenSide = set.openSide;
+  const showSide = fn('showSide', (d: number) => {
     setPeelSide(d > 0 ? 'right' : d < 0 ? 'left' : null);
     if (d === 0) {
       setOpenSide(null);
       setPrimed(false);
     }
-  }, []);
-  const closeLineRef = React.useRef<() => void>(() => {});
-  const closeLine = React.useCallback(() => {
+  });
+  const closeLineRef = refs.closeLineRef;
+  const closeLine = fn('closeLine', () => {
     if (openLineNow === closeLineRef.current) openLineNow = null;
     setPopPeelCatch(null, closeLineRef.current);
     setOpenSide(null);
@@ -285,9 +345,9 @@ function SwipeRow({
       });
     }
     s.offset.value = withSpring(0, FOLD_BACK);
-  }, [showSide]);
+  });
   closeLineRef.current = closeLine;
-  const openLine = React.useCallback((d: number) => {
+  const openLine = fn('openLine', (d: number) => {
     // Only one line is open anywhere, so opening this one puts the last away.
     closeOpenPeelLine();
     openLineNow = closeLineRef.current;
@@ -297,20 +357,11 @@ function SwipeRow({
     rootRef.current?.measureInWindow((x, y, width, height) => {
       if (openLineNow === close) setPopPeelCatch({ rect: { x, y, width, height }, close }, close);
     });
-  }, []);
-  // A line that is open is put away when the list under it moves.
-  React.useEffect(
-    () => () => {
-      if (openLineNow === closeLineRef.current) openLineNow = null;
-      setPopPeelCatch(null, closeLineRef.current);
-    },
-    []
-  );
+  });
 
   /** Lifts the row bare and runs a carrying move at once. False when there is no lift host. */
-  const carryRef = React.useRef<(act: LiftAct) => boolean>(() => false);
-  const fireAt = React.useCallback(
-    (d: number, at: number) => {
+  const carryRef = refs.carryRef;
+  const fireAt = (d: number, at: number) => {
       const line = d > 0 ? lineRight : lineLeft;
       const command = line[at];
       // A move the held row carries (Tomorrow): the row is lifted and carried there, as the mock's swipeDo does.
@@ -318,44 +369,36 @@ function SwipeRow({
       if (carried && carryRef.current(carried)) return;
       if (at === 0 && !command) (d > 0 ? onSwipeRight : onSwipeLeft)?.();
       else (command?.onPeel ?? command?.onPress)?.();
-    },
-    [lineLeft, lineRight, onSwipeLeft, onSwipeRight, liftActs]
-  );
+    };
   // A carry's place is asked for as soon as the move is chosen, not when the sticker is back down:
   // a screen that has to put its day line up (a whole redraw on a busy phone) does so while the
   // fold goes back, and the carry does not wait on it after (film 848e: 6.5 s from let-go to carry).
-  const callCarryPlace = React.useCallback(
-    (d: number, at: number) => {
+  const callCarryPlace = (d: number, at: number) => {
       const command = (d > 0 ? lineRight : lineLeft)[at];
       const carried = command?.kind ? liftActs?.find((a) => a.kind === command.kind && a.leave === 'carry') : undefined;
       if (carried) callPopLiftPlace(carried.carryTo, liftId);
-    },
-    [lineLeft, lineRight, liftActs, liftId]
-  );
+    };
   // Chosen at the let-go: the line is drawn if it was not yet (a quick flick), and if its stamp
   // never hits (the line could not draw in time) the move is done anyway, so the row is never left gone.
-  const hitGuard = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hitOnce = React.useRef(false);
-  const stampHitRef = React.useRef<(d: number, at: number) => void>(() => {});
-  React.useEffect(() => () => { if (hitGuard.current) clearTimeout(hitGuard.current); }, []);
-  const noteChosen = React.useCallback(
-    (d: number) => {
+  const hitGuard = refs.hitGuard;
+  const hitOnce = refs.hitOnce;
+  const chosenFire = refs.chosenFire;
+  const flyCmd = refs.flyCmd;
+  const stampHitRef = refs.stampHitRef;
+  const noteChosen = fn('noteChosen', (d: number) => {
       hitOnce.current = false;
+      chosenFire.current = fireAt;
       showSide(d);
       if (hitGuard.current) clearTimeout(hitGuard.current);
       hitGuard.current = setTimeout(() => {
         hitGuard.current = null;
         stampHitRef.current(d, 0);
       }, CHOSEN_HIT_GUARD_MS);
-    },
-    [showSide]
-  );
+    });
   // Done: the stamp's hit. The count goes, the rows round it nudge, and the
   // place stays a beat with the stamp on it before it closes (the mock's swipeDo).
-  const giveUp = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  React.useEffect(() => () => { if (giveUp.current) clearTimeout(giveUp.current); }, []);
-  const stampHit = React.useCallback(
-    (d: number, at: number) => {
+  const giveUp = refs.giveUp;
+  const stampHit = fn('stampHit', (d: number, at: number) => {
       if (hitGuard.current) clearTimeout(hitGuard.current);
       hitGuard.current = null;
       // Once per choice: the guard and a late stamp must never finish it twice (a second finish undoes it).
@@ -364,7 +407,8 @@ function SwipeRow({
       commit();
       if (liftId) holdPopRowLeave(liftId, PF.offRaceMs + PF.goneWaitMs);
       rootRef.current?.measureInWindow((x, y, width, height) => nudgeRowsAround({ x, y, width, height }, { px: -3, waitMs: 0 }, [{ px: 4, waitMs: 0 }]));
-      fireAt(d, at);
+      (chosenFire.current ?? fireAt)(d, at);
+      chosenFire.current = null;
       if (giveUp.current) clearTimeout(giveUp.current);
       // Still here long after: the finish did not take, so the sticker comes back down.
       giveUp.current = setTimeout(() => {
@@ -378,15 +422,12 @@ function SwipeRow({
         setPeelSide(null);
         setOpenSide(null);
       }, DONE_GIVE_UP_MS);
-    },
-    [fireAt, liftId]
-  );
+    });
   stampHitRef.current = stampHit;
 
   /** A command on an open line, tapped. */
-  const lastTapAt = React.useRef(0);
-  const chooseTapped = React.useCallback(
-    (at: number) => {
+  const lastTapAt = refs.lastTapAt;
+  const chooseTapped = fn('chooseTapped', (at: number) => {
       const s = vRef.current;
       if (!s) return;
       const d = s.side.value;
@@ -402,6 +443,7 @@ function SwipeRow({
       setOpenSide(null);
       const stamps = d > 0 ? stampRight[at] : stampLeft[at];
       if (stamps) {
+        chosenFire.current = fireAt;
         s.chosen.value = at;
         s.fold.value = withSpring(s.face.value.w + PF.offPastPx, FOLD_OFF);
         return;
@@ -416,24 +458,20 @@ function SwipeRow({
         }
         runOnJS(fireAt)(d, at);
       });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fireAt, showSide, callCarryPlace, stampLeft.join(), stampRight.join()]
-  );
+    });
   // Graphite: a finish flies the row out, then its move runs: the line's first command, as the
   // peel runs it (Done's onPeel marks it done with no second exit, the row is already gone).
-  const flyOnce = React.useRef(false);
-  const flyNet = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flyBack = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clearFly = React.useCallback(() => {
+  const flyOnce = refs.flyOnce;
+  const flyNet = refs.flyNet;
+  const flyBack = refs.flyBack;
+  const clearFly = fn('clearFly', () => {
     if (flyNet.current) clearTimeout(flyNet.current);
     if (flyBack.current) clearTimeout(flyBack.current);
     flyNet.current = flyBack.current = null;
     const s = vRef.current;
     if (s) s.wellFlying.value = 0;
-  }, []);
-  const flyDone = React.useCallback(
-    (d: number) => {
+  });
+  const flyDone = fn('flyDone', (d: number) => {
       if (flyNet.current) clearTimeout(flyNet.current);
       flyNet.current = null;
       const s = vRef.current;
@@ -442,7 +480,9 @@ function SwipeRow({
       flyOnce.current = true;
       if (s) s.wellGone.value = 1;
       commit();
-      const command = (d > 0 ? rightLine : leftLine)?.[0];
+      const kept = flyCmd.current;
+      flyCmd.current = null;
+      const command = kept ? kept.cmd : (d > 0 ? rightLine : leftLine)?.[0];
       (command?.onPeel ?? command?.onPress)?.();
       // Still here long after: the move did not take, so the row comes back.
       flyBack.current = setTimeout(() => {
@@ -460,32 +500,24 @@ function SwipeRow({
           }
         });
       }, DONE_GIVE_UP_MS);
-    },
-    [rightLine, leftLine]
-  );
-  const flyDoneRef = React.useRef(flyDone);
+    });
+  const flyDoneRef = refs.flyDoneRef;
   flyDoneRef.current = flyDone;
-  const flyStart = React.useCallback(
-    (d: number) => {
+  const flyStart = fn('flyStart', (d: number) => {
       if (flyNet.current) clearTimeout(flyNet.current);
+      flyCmd.current = { cmd: (d > 0 ? rightLine : leftLine)?.[0] };
       flyNet.current = setTimeout(() => flyDone(d), WELL_FLY_NET_MS);
-    },
-    [flyDone]
-  );
+    });
   // A move that keeps the row runs once it is back, or after `WELL_KEEP_MS` (the row is nearly home by then).
-  const keepNet = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keepSide = React.useRef(0);
-  const keepDone = React.useCallback(
-    (d: number) => {
+  const keepNet = refs.keepNet;
+  const keepSide = refs.keepSide;
+  const keepDone = (d: number) => {
       if (!keepNet.current) return;
       clearTimeout(keepNet.current);
       keepNet.current = null;
       (d > 0 ? fireRight : fireLeft)();
-    },
-    [fireRight, fireLeft]
-  );
-  const keepStart = React.useCallback(
-    (d: number) => {
+    };
+  const keepStart = (d: number) => {
       // A move still waiting (a second swipe inside the wait) runs now: it is never dropped.
       if (keepNet.current) {
         const was = keepNet.current;
@@ -495,14 +527,11 @@ function SwipeRow({
       }
       keepSide.current = d;
       keepNet.current = setTimeout(() => keepDone(d), WELL_KEEP_MS);
-    },
-    [keepDone, fireRight, fireLeft]
-  );
-  React.useEffect(() => () => { if (keepNet.current) clearTimeout(keepNet.current); }, []);
+    };
 
   // Taking and letting go of a slot (swipe-lane.tsx).
-  const attachRef = React.useRef<(i: number, gen: number) => void>(() => {});
-  const attach = React.useCallback((i: number, gen: number) => attachRef.current(i, gen), []);
+  const attachRef = refs.attachRef;
+  const attach = fn('attach', (i: number, gen: number) => attachRef.current(i, gen));
   const letGo = (i: number, gen: number) => {
     if (slotIdx.current !== i || attachedGen.current !== gen) {
       // Its views are not on the slot for this touch (none, or a newer touch's attach is on its way): free
@@ -538,19 +567,29 @@ function SwipeRow({
     if (!p) return;
     pendingFree.current = null;
     freeSlot(lane, p.i, me, p.gen);
-  }, [view, lane, values, me]);
+  }, [view, lane, values, me, pendingFree]);
   // A row that goes away while it holds a slot puts it back, and nothing it left running (a lift's
-  // close, a timer) can move the slot once another row has it.
+  // close, a timer) can move the slot once another row has it. One effect for all the row's
+  // going-away work (HOUP-1036), in the order the separate effects ran.
   React.useEffect(() => {
     mounted.current = true;
     return () => {
+      // A line that is open is put away when the list under it moves.
+      if (openLineNow === closeLineRef.current) openLineNow = null;
+      setPopPeelCatch(null, closeLineRef.current);
+      if (hitGuard.current) clearTimeout(hitGuard.current);
+      if (giveUp.current) clearTimeout(giveUp.current);
+      if (keepNet.current) clearTimeout(keepNet.current);
       mounted.current = false;
       const i = slotIdx.current >= 0 ? slotIdx.current : pendingFree.current?.i ?? -1;
       vRef.current = null;
       slotIdx.current = -1;
       pendingFree.current = null;
       if (i >= 0) dropSlot(lane, i, me);
+      clearFly();
+      dropAhead();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lane, me]);
 
   // A list that hands this row to another item (a recycled cell) gets it back in its place.
@@ -559,6 +598,8 @@ function SwipeRow({
     clearFly();
     flyOnce.current = false;
     hitOnce.current = false;
+    flyCmd.current = null;
+    chosenFire.current = null;
     if (hitGuard.current) clearTimeout(hitGuard.current);
     if (giveUp.current) clearTimeout(giveUp.current);
     hitGuard.current = giveUp.current = null;
@@ -575,13 +616,12 @@ function SwipeRow({
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liftId, well]);
-  React.useEffect(() => clearFly, [clearFly]);
 
   const hold = usePopHold(() => vRef.current);
   const holdStill = hold.still;
-  const holdBegin = React.useCallback(() => hold.begin(), [hold]);
-  const holdPopNow = React.useCallback(() => hold.pop(), [hold]);
-  const holdEnd = React.useCallback(() => hold.end(), [hold]);
+  const holdBegin = fn('holdBegin', () => hold.begin());
+  const holdPopNow = fn('holdPopNow', () => hold.pop());
+  const holdEnd = fn('holdEnd', () => hold.end());
   // The row's kind, told to the slot as the row takes it.
   const peelsN = peels ? 1 : 0;
   const wellN = well ? 1 : 0;
@@ -834,17 +874,17 @@ function SwipeRow({
   // is a pan that only starts once the finger has rested, so the same finger
   // can slide onto one of the stickers and let go there.
   const lifts = popRow && !!liftActs && liftActs.length > 0;
-  const [lifted, setLifted] = React.useState(false);
+  const lifted = ui.lifted;
+  const setLifted = set.lifted;
   // Before the row is painted: the copy's room closes in the same frame the row shows, not a few
   // frames after (film 848h: the row and its carried copy showed one under the other for 0.1 s).
   React.useLayoutEffect(() => notePopRowArrived(liftId), [liftId]);
-  const liftHandle = React.useRef<LiftHandle | null>(null);
+  const liftHandle = refs.liftHandle;
   // Where the row is, measured as the finger lands: the pop must not wait for a measure.
-  const heldAt = React.useRef<{ x: number; y: number; width: number; height: number } | null>(null);
+  const heldAt = refs.heldAt;
   // The lift drawn ahead while the hold still shakes, so the pop does not wait for its first draw.
-  const ahead = React.useRef<{ handle: LiftHandle | null; timer: ReturnType<typeof setTimeout> | null }>({ handle: null, timer: null });
-  const openLift = React.useCallback(
-    (x: number, y: number, width: number, height: number, waitFor?: SwipeSlotValues['liftGo'], pickNow?: LiftAct) => {
+  const ahead = refs.ahead;
+  const openLift = fn('openLift', (x: number, y: number, width: number, height: number, waitFor?: SwipeSlotValues['liftGo'], pickNow?: LiftAct) => {
       const sits = frame && !frame.flat;
       // The root keeps room for the sticker's drop (FRAME_ROOM): the sticker itself is inside it.
       const rect = sits ? { x: x + 1, y: y + 1, width: width - 4, height: height - 5 } : { x, y, width, height };
@@ -868,10 +908,7 @@ function SwipeRow({
           else setLifted(false);
         },
       });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [children, frame, hold, liftActs, liftId]
-  );
+    });
   carryRef.current = (act: LiftAct) => {
     const node = rootRef.current;
     if (!node) return false;
@@ -884,14 +921,14 @@ function SwipeRow({
     });
     return true;
   };
-  const dropAhead = React.useCallback(() => {
+  const dropAhead = fn('dropAhead', () => {
     const a = ahead.current;
     if (a.timer) clearTimeout(a.timer);
     a.timer = null;
     a.handle?.cancel();
     a.handle = null;
-  }, []);
-  const liftBegin = React.useCallback(() => {
+  });
+  const liftBegin = fn('liftBegin', () => {
     hold.begin();
     heldAt.current = null;
     dropAhead();
@@ -903,8 +940,8 @@ function SwipeRow({
       // Turns 1 on the UI thread's frame of the pop: a lift drawn ahead shows then.
       ahead.current.handle = openLift(at.x, at.y, at.width, at.height, vRef.current?.liftGo);
     }, POP_LIFT.aheadMs);
-  }, [dropAhead, hold, openLift]);
-  const liftNow = React.useCallback(() => {
+  });
+  const liftNow = fn('liftNow', () => {
     hold.pop();
     const a = ahead.current;
     if (a.timer) clearTimeout(a.timer);
@@ -929,17 +966,16 @@ function SwipeRow({
     const at = heldAt.current;
     if (at) open(at.x, at.y, at.width, at.height);
     else rootRef.current?.measureInWindow(open);
-  }, [hold, onLongPress, openLift]);
-  const liftCancel = React.useCallback(() => {
+  });
+  const liftCancel = fn('liftCancel', () => {
     dropAhead();
     hold.end();
-  }, [dropAhead, hold]);
-  React.useEffect(() => dropAhead, [dropAhead]);
-  const liftHover = React.useCallback((x: number, y: number) => liftHandle.current?.hover(x, y), []);
-  const liftRelease = React.useCallback(() => {
+  });
+  const liftHover = fn('liftHover', (x: number, y: number) => liftHandle.current?.hover(x, y));
+  const liftRelease = fn('liftRelease', () => {
     if (liftHandle.current) liftHandle.current.release();
     else hold.end();
-  }, [hold]);
+  });
   const liftPan = Gesture.Pan()
     .enabled(!disabled && lifts)
     .activateAfterLongPress(POP_HOLD.ms)
@@ -985,7 +1021,7 @@ function SwipeRow({
   const inSheet = !!useBottomSheetContext();
   const section = useSectionId();
   const trays = !popRow && !inSheet && kitHold === 'tray' && !!liftActs && liftActs.length > 0;
-  const openTray = React.useCallback(() => {
+  const openTray = fn('openTray', () => {
     const acts = trayActsFrom(liftActs ?? []);
     const node = rootRef.current;
     if (!node) return onLongPress?.();
@@ -997,7 +1033,7 @@ function SwipeRow({
       if (!opened) return onLongPress?.();
       setLifted(true);
     });
-  }, [children, liftActs, onLongPress, section]);
+  });
   const trayPress = Gesture.LongPress()
     .enabled(!disabled && trays)
     .minDuration(GRAPHITE_HOLD.holdMs)
@@ -1016,30 +1052,13 @@ function SwipeRow({
   // redraw from the store, Mine's avatar coming in, put the fold's clip and face back to an old answer,
   // 848u-848w logs). A plain row: once it is back at rest, and when its place changes (a Graphite Home
   // row stuck open, HOUP-774).
-  const redraw = React.useCallback((which: 'tray' | 'lip' | 'well' | 'all') => {
+  const redraw = fn('redraw', (which: 'tray' | 'lip' | 'well' | 'all') => {
     const s = vRef.current;
     if (s) redrawSlot(s, which);
-  }, []);
-  const trayOnScreen = React.useCallback(() => redraw('tray'), [redraw]);
-  const lipOnScreen = React.useCallback(() => redraw('lip'), [redraw]);
-  React.useEffect(() => {
-    if (!peels || !vRef.current) return;
-    redraw('tray');
-    redraw('lip');
   });
-  // A plain row: once it is back at rest (not on every drag frame's redraw), and when its place changes.
+  const trayOnScreen = fn('trayOnScreen', () => redraw('tray'));
+  const lipOnScreen = fn('lipOnScreen', () => redraw('lip'));
   const atRest = displayOffset === 0;
-  React.useEffect(() => {
-    if (!peels && atRest) redraw('tray');
-  }, [peels, atRest, place.reach, place.corners, redraw]);
-
-  React.useEffect(() => {
-    const past = Math.abs(displayOffset) >= trigger;
-    // Arming clicks firm; pulling back under the line clicks softer (disarmed).
-    if (past && !crossedTrigger.current) fireTick();
-    else if (!past && crossedTrigger.current && displayOffset !== 0) select();
-    crossedTrigger.current = past;
-  }, [displayOffset, fireTick, trigger]);
 
   const abs = Math.abs(displayOffset);
   const active = abs >= trigger;
@@ -1049,7 +1068,7 @@ function SwipeRow({
   // state, but the underlay must *disappear* the instant offset.value
   // returns to 0 on the UI thread — retain the last-shown cfg/direction so
   // the opacity-driven unmount below never races an empty render.
-  const lastEntryRef = React.useRef<{ cfg: SwipeConfig; positive: boolean } | undefined>(undefined);
+  const lastEntryRef = refs.lastEntryRef;
   if (cfg) lastEntryRef.current = { cfg, positive: displayOffset > 0 };
   const entry = lastEntryRef.current;
 
@@ -1060,35 +1079,44 @@ function SwipeRow({
   const inPlace = place.reach != null;
   // The root takes the place's whole width and corners and clips to them: the fills fill it, and a row that
   // slides is cut at its place's edges, never past its card (HOUP-774).
-  const placeRoot = React.useMemo(
-    () =>
-      place.reach && place.corners && peels
-        ? // A peeling row keeps its own width, but its box wears the place's corners (a coloured Tasks row
-          // is square where its slice is): never the root's own round corners.
-          cornerStyle(place.corners)
-        : place.reach && place.corners
-        ? {
-            marginLeft: -place.reach.left,
-            marginRight: -place.reach.right,
-            paddingLeft: place.reach.left,
-            paddingRight: place.reach.right,
-            overflow: 'hidden' as const,
-            ...cornerStyle(place.corners),
-          }
-        : null,
-    [place.reach, place.corners, peels]
-  );
-  const placeStyle = React.useMemo(() => (place.corners && inPlace ? { overflow: 'hidden' as const, ...cornerStyle(place.corners) } : null), [place.corners, inPlace]);
+  const placeRoot =
+    place.reach && place.corners && peels
+      ? // A peeling row keeps its own width, but its box wears the place's corners (a coloured Tasks row
+        // is square where its slice is): never the root's own round corners.
+        cornerStyle(place.corners)
+      : place.reach && place.corners
+      ? {
+          marginLeft: -place.reach.left,
+          marginRight: -place.reach.right,
+          paddingLeft: place.reach.left,
+          paddingRight: place.reach.right,
+          overflow: 'hidden' as const,
+          ...cornerStyle(place.corners),
+        }
+      : null;
+  const placeStyle = place.corners && inPlace ? { overflow: 'hidden' as const, ...cornerStyle(place.corners) } : null;
   // The sliding row's own ground, as wide as its place (it sits inside the root's side room).
-  const faceReach = React.useMemo(
-    () => (place.reach && placeStyle && !peels ? { ...placeStyle, left: -place.reach.left, right: -place.reach.right } : null),
-    [place.reach, placeStyle, peels]
-  );
+  const faceReach = place.reach && placeStyle && !peels ? { ...placeStyle, left: -place.reach.left, right: -place.reach.right } : null;
+  // One effect for the row's redraws and its arming click (HOUP-1036): each piece runs when its own
+  // deps change, as its own effect did, in the same order.
   React.useEffect(() => {
-    if (wellShown) redraw('well');
+    // A peeling row: on every redraw while it holds a slot.
+    if (peels && vRef.current) {
+      redraw('tray');
+      redraw('lip');
+    }
+    // A plain row: once it is back at rest (not on every drag frame's redraw), and when its place changes.
+    if (refs.restGate([peels, atRest, place.reach, place.corners]) && !peels && atRest) redraw('tray');
+    if (refs.tickGate([displayOffset, trigger])) {
+      const past = Math.abs(displayOffset) >= trigger;
+      // Arming clicks firm; pulling back under the line clicks softer (disarmed).
+      if (past && !crossedTrigger.current) fireTick();
+      else if (!past && crossedTrigger.current && displayOffset !== 0) select();
+      crossedTrigger.current = past;
+    }
     // The well's styles are worked out again when it mounts or turns to the other side, not on every drag frame.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wellShown, wellSideNow]);
+    if (refs.wellGate([wellShown, wellSideNow]) && wellShown) redraw('well');
+  });
   const wellSide = (positive: boolean, c: SwipeConfig): SwipeWellSide => {
     const command = (positive ? rightLine : leftLine)?.[0];
     const draw = command?.icon;
@@ -1149,6 +1177,9 @@ function SwipeRow({
             what={wellSide(entry.positive, entry.cfg)}
           />
         </Animated.View>
+      )}
+      {!peels && !well && entry && st && (
+        <TouchLayerMark name="swipe-underlay" />
       )}
       {!peels && !well && entry && st && (
         <Animated.View
@@ -1323,3 +1354,9 @@ const isWhite = (c: unknown) => c == null || (typeof c === 'string' && /^#fff(ff
 // A peeling sticker lets its strip hang past its foot, over the gap and the next row (drawn after it).
 const PEELING_ROOT = { overflow: 'visible', zIndex: 2 } as const;
 const LIP_BOX = { position: 'absolute', left: -LIP_ROOM, top: -LIP_ROOM, right: -LIP_ROOM, bottom: -LIP_ROOM } as const;
+
+/** Marks a layer drawn inline (not its own component) as a touch layer while it is mounted (HOUP-1031). */
+function TouchLayerMark({ name }: { name: string }) {
+  useTouchLayer(name);
+  return null;
+}

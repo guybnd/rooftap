@@ -14,6 +14,7 @@ import type { AssistantTelegramCode, AssistantTelegramStatus } from "@homeup/cor
 import { assistantApi } from "@/lib/assistant-client";
 import { Button } from "@/components/ui/button";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
+import { useAwakeInterval } from "@homeup/core";
 
 export function AssistantTelegram() {
   const [status, setStatus] = useState<AssistantTelegramStatus | null>(null);
@@ -31,14 +32,15 @@ export function AssistantTelegram() {
   }, []);
   useEffect(load, [load]);
 
-  useEffect(() => {
-    if (!code) return;
-    const timer = setInterval(() => {
+  useAwakeInterval(
+    () => {
+      if (!code) return;
       if (Date.parse(code.expiresAt) < Date.now()) setCode(null);
       else load();
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [code, load]);
+    },
+    4000,
+    !!code,
+  );
 
   const makeCode = async () => {
     setBusy(true);

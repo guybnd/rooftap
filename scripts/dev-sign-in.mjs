@@ -107,12 +107,20 @@ function findEnvFile() {
   }
   return null;
 }
-const envFile = findEnvFile();
-if (!envFile || !existsSync(envFile)) fail('no .env.local found. Set DEV_SIGN_IN_ENV to its path.');
+// With no env file (a CI job), the same names come from the environment (HOUP-1041: the devbox phone
+// job passes them as Actions secrets). A value in the file wins over the environment.
+const ENV_KEYS = ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'DEMO_ACCOUNT_EMAIL', 'CRON_SECRET', 'DEV_SIGN_IN_SERVER'];
+const foundEnvFile = findEnvFile();
+const envFile = foundEnvFile && existsSync(foundEnvFile) ? foundEnvFile : 'the environment';
 const env = {};
-for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
-  const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-  if (m) env[m[1]] = m[2].trim().replace(/^"|"$/g, '');
+for (const k of ENV_KEYS) if (process.env[k]) env[k] = process.env[k];
+if (envFile !== 'the environment') {
+  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m) env[m[1]] = m[2].trim().replace(/^"|"$/g, '');
+  }
+} else if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+  fail('no .env.local found and no SUPABASE_SERVICE_ROLE_KEY in the environment. Set DEV_SIGN_IN_ENV to the file.');
 }
 const supabaseUrl = (env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '');
 const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;

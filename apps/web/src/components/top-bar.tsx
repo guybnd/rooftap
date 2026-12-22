@@ -16,7 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Image from "next/image";
 import Link from "next/link";
 import { LogOut, Settings, User } from "@/components/ui/icons";
-import { clearThreadCache, clearUpOverviewCache, openAssistantPopup, sectionHue, setAssistantCounts, useAssistantPending, type Section } from "@homeup/core";
+import { clearServerReads, clearThreadCache, clearUpOverviewCache, openAssistantPopup, sectionHue, setAssistantCounts, useAssistantPending, useAwakeInterval, type Section } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { PromptBadge } from "@/components/ui/prompt-badge";
 import { cn } from "@/lib/utils";
@@ -64,19 +64,12 @@ export function TopBar({
   // and every few minutes; the chat refreshes it after each decision.
   const hasAssistant = sections.some((s) => s.id === "assistant");
   const assistantPending = useAssistantPending();
+  // The timer holds while the tab is hidden and reads once when it shows again.
+  const refreshAssistant = () => void assistantApi.status().then(setAssistantCounts).catch(() => {});
   useEffect(() => {
-    if (!hasAssistant) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") void assistantApi.status().then(setAssistantCounts).catch(() => {});
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 3 * 60_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
+    if (hasAssistant) refreshAssistant();
   }, [hasAssistant]);
+  useAwakeInterval(refreshAssistant, 3 * 60_000, hasAssistant);
   const headerRef = useRef<HTMLElement>(null);
   // The chip keeps its last place while it fades out.
   const [tip, setTip] = useState<TabDripState>({ label: "", x: 0, y: 0, w: 0, h: 0, hue: "", on: false, seq: 0, slide: false });
@@ -228,7 +221,7 @@ export function TopBar({
               )}
               <ThemeSwitcher compact />
               <div className="my-1 h-px bg-border/60" />
-              <form action="/logout" method="POST" onSubmit={() => { clearThreadCache(); clearUpOverviewCache(); }}>
+              <form action="/logout" method="POST" onSubmit={() => { clearThreadCache(); clearUpOverviewCache(); clearServerReads(); }}>
                 <button
                   type="submit"
                   role="menuitem"

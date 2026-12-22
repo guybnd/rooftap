@@ -235,7 +235,7 @@ export default function OccasionsScreen() {
                   {api.occasions.length > 0 && (
                     <View className="gap-1.5">
                       <GroupLabel className="mx-1">Occasions</GroupLabel>
-                      <ListGroup>
+                      <ListGroup cap={false}>
                         {occasionRows.shown.map((o) => (
                           <ListItem
                             key={o.id}
@@ -266,7 +266,7 @@ export default function OccasionsScreen() {
                       <GroupLabel>My wishlist</GroupLabel>
                       <Text className="text-[11px] text-muted-foreground">Everyone can see this</Text>
                     </View>
-                    <ListGroup>
+                    <ListGroup cap={false}>
                       {mineRows.shown.map((w) => (
                         <ListItem key={w.id} onPress={() => wishSheet.show({ id: w.id })} accessibilityRole="button">
                           <ListItemContent>
@@ -409,7 +409,7 @@ function FocusBlock({
           <Text className="text-center text-sm text-muted-foreground">Nothing to see here. Your wishlist is where you can drop hints.</Text>
         </View>
       ) : (
-        <ListGroup>
+        <ListGroup cap={false}>
           {!!head && <Text className="px-3.5 py-2 text-xs text-muted-foreground">{head}</Text>}
           {ideaRows.shown.map((idea) => (
             <ListItem key={idea.id} onPress={() => onOpenIdea(idea)} onLongPress={() => onHoldIdea(idea)} accessibilityRole="button">

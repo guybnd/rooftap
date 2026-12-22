@@ -53,7 +53,8 @@ export function CookAlarms() {
   const { group, currentUserId } = useDataCache();
   const cooks = useCooks(group?.id, currentUserId);
   const hasTimers = cooks.cooks.some((c) => c.session.timers.length > 0);
-  const now = useCookClock(hasTimers);
+  // Counts down in the tab title, which shows while you use another tab, so it ticks while hidden.
+  const now = useCookClock(hasTimers, { whileHidden: true });
   const rung = useRef(new Set<string>());
 
   // Ring the timers this browser started, at their end time.

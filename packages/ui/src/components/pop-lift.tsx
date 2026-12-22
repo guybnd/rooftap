@@ -46,6 +46,7 @@ import { PopMoveSticker } from './pop-move-sticker';
 import * as haptics from '../lib/haptics';
 import { cornersOf, flattenKeeping, parseHardShadow } from '../lib/pop-drop';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
+import { useOnce } from '../lib/row-kit';
 
 export type LiftKind = keyof typeof POP_LIFT.actFill;
 
@@ -173,16 +174,25 @@ export function popNudgeRowCount(): number {
  * a Pop row draws a plain Animated.View instead, with no nudge to run.
  */
 export const PopNudgeView = React.forwardRef<View, React.ComponentProps<typeof Animated.View>>(function PopNudgeView({ style, ...props }, given) {
-  const ref = React.useRef<View | null>(null);
+  // The view's ref and its ref callback, made once for the row (HOUP-1036); the callback hands
+  // the node to the latest `given`.
+  const box = useOnce(() => {
+    const b = {
+      ref: { current: null as View | null },
+      given: null as React.ForwardedRef<View>,
+      setRef: (node: View | null) => {
+        b.ref.current = node;
+        const g = b.given;
+        if (typeof g === 'function') g(node);
+        else if (g) g.current = node;
+      },
+    };
+    return b;
+  });
+  box.given = given;
+  const ref = box.ref;
   const nudge = usePopNudge(ref);
-  const setRef = React.useCallback(
-    (node: View | null) => {
-      ref.current = node;
-      if (typeof given === 'function') given(node);
-      else if (given) (given as React.MutableRefObject<View | null>).current = node;
-    },
-    [given]
-  );
+  const setRef = box.setRef;
   return <Animated.View ref={setRef} {...props} style={[style, nudge]} />;
 });
 
@@ -1298,14 +1308,16 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
           });
           return;
         }
-        const finish = () => {
-          act.onPress();
-          close(false);
-        };
-        if (still) return finish();
+        // The move starts as the sticker drops back, not once the drop has come to rest. Opening a sheet
+        // (More, Comment) takes the JS thread a second on a phone, and the settle spring only reports
+        // done about a second after the pick: waiting for it put that second in front of every sheet
+        // (Guy, Dec 21: "pressing More ... takes a significant time to load", 2 s tap to sheet). The drop
+        // runs on the UI thread, so the sheet's work does not hold it up.
+        act.onPress();
+        if (still) return close(false);
         up.value = withSpring(0, SETTLE, (finished) => {
           'worklet';
-          if (finished) runOnJS(finish)();
+          if (finished) runOnJS(closeBack)();
         });
       }, POP_LIFT.pickWaitMs);
     },

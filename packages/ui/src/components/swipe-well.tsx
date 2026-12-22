@@ -9,6 +9,7 @@ import { StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { GRAPHITE_SWIPE, hexAlpha, swipeLeakCss } from '@homeup/core';
 import { Text } from './text';
+import { useTouchLayer } from '../primitives/touch-layer';
 
 const W = GRAPHITE_SWIPE;
 
@@ -40,6 +41,7 @@ export interface SwipeWellProps {
 }
 
 export function SwipeWell({ offset, armed, hop, labelOn, drawn, side, active, what, square }: SwipeWellProps) {
+  useTouchLayer('swipe-well');
   const color = active ? (side > 0 ? W.colors.right : W.colors.left) : W.icon.dim;
   const accent = side > 0 ? W.colors.right : W.colors.left;
   // The mock's `--p`: how far along to the line the pull is, 0 to 1.

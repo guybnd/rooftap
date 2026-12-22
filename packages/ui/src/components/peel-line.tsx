@@ -29,6 +29,7 @@ import { InkDust } from './ink-dust';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
 import { PopMoveSticker, type PopMoveKind } from './pop-move-sticker';
 import { useStillMotion } from '../theme/theme-provider';
+import { useTouchLayer } from '../primitives/touch-layer';
 
 export interface PeelCommand {
   /** One word, the way the stickers in the mocks are lettered. */
@@ -199,6 +200,7 @@ export function PeelTray({ state, ink, night, corners, reachPx = 0 }: {
   /** How much wider than the row the tray is drawn (its place in a card): the peel still works on the row's width. */
   reachPx?: number;
 }) {
+  useTouchLayer('peel-tray');
   return (
     <View
       pointerEvents="none"

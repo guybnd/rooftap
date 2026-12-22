@@ -105,7 +105,8 @@ describe('useGroceryAux', () => {
     });
     const { result, rerender } = renderHook(({ g }) => useGroceryAux(g, getClient), { initialProps: { g: null as string | null } });
     expect(getClient).not.toHaveBeenCalled();
-    rerender({ g: 'g1' });
+    // A household with no last answer (the test above read g1's).
+    rerender({ g: 'g2' });
     await waitFor(() => expect(getClient).toHaveBeenCalled());
     expect(result.current.customAisles).toEqual([]);
   });

@@ -22,7 +22,7 @@ import { kitFaceStyle } from '../lib/kit-face';
 import { EdgeLight } from './edge-light';
 import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
-import { LIST_TITLE_LINES, POP_INK, POP_LIFT, POP_PRESS, VAPOR } from '@homeup/core';
+import { LIST_ROWS, LIST_TITLE_LINES, POP_INK, POP_LIFT, POP_PRESS, VAPOR, capRows, listShowMoreLabel, useFocusReveal, useLatched } from '@homeup/core';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { PopPressContext, PopSinkBox, usePopPress, usePopPressScope } from '../primitives/pop-press';
 import { notePopGrowSource } from '../primitives/pop-grow-source';
@@ -35,6 +35,7 @@ import { Pill } from './pill';
 import { ArriveView } from './arrive';
 import { RowHost } from './row-host';
 import { ScratchOffDoneContext } from './scratch-off';
+import { ShowMoreRow } from './show-more-row';
 
 // H4: the outer `ListGroup` owns the single border level per view; rows
 // inside it are never individually bordered cards.
@@ -150,6 +151,13 @@ export interface ListGroupProps extends ViewProps {
    * one section's tile takes that tile's colour, and a sheet's list changed colour as its rows loaded (HOUP-934).
    */
   plain?: boolean;
+  /**
+   * Rows shown before a "Show N more items" row (HOUP-1030): core LIST_ROWS by
+   * default. A number sets the list's own cap; `false` shows every row, for a
+   * list that is short by nature (a guard counts these: a long list is a
+   * virtual list instead).
+   */
+  cap?: number | false;
 }
 
 /**
@@ -168,8 +176,14 @@ const POP_DIVIDER_NIGHT = { height: 2, backgroundColor: '#43236B' };
 
 const GROUP_CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 
-function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, plain = false, ...props }: ListGroupProps) {
-  const items = React.Children.toArray(children);
+function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, plain = false, cap = LIST_ROWS, ...props }: ListGroupProps) {
+  const all = React.Children.toArray(children);
+  // A long list shows its first rows and a Show more row (core capped-list.ts, HOUP-1030).
+  const [showAll, setShowAll] = React.useState(false);
+  // A focus link opening at a row behind the cut (useFocusReveal): show all, and keep them shown.
+  const revealed = useLatched(useFocusReveal());
+  const { shown, hidden } = cap === false ? { shown: all, hidden: 0 } : capRows(all, cap, showAll || revealed);
+  const items = hidden > 0 ? [...shown, <ShowMoreRow key="show-more" label={listShowMoreLabel(hidden)} onPress={() => setShowAll(true)} />] : shown;
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a block in the rows' section hue; at
   // night the dividers go faint white on the plum card.

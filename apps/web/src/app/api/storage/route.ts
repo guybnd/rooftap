@@ -65,7 +65,7 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   try {
-    if (body.kind !== undefined) return await byItem(admin, user.id, op, body);
+    if (body.kind !== undefined) return await byItem(admin, user.id, op, body, request.headers.get("origin") ?? undefined);
     if (body.v === 2) return await byFile(admin, user.id, op, body);
     return await byPath(admin, user.id, op, body);
   } catch (err) {
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   }
 }
 
-async function byItem(admin: Admin, userId: string, op: Op, body: Body) {
+async function byItem(admin: Admin, userId: string, op: Op, body: Body, origin?: string) {
   const { kind } = body;
   if (!isFileKind(kind)) return bad("Unknown kind of file");
   const gate = fileGate(admin, userId);
@@ -86,6 +86,7 @@ async function byItem(admin: Admin, userId: string, op: Op, body: Body) {
       filename: typeof body.filename === "string" ? body.filename : "file",
       mimeType: String(body.mimeType ?? ""),
       sizeBytes: Number(body.sizeBytes),
+      origin,
     });
     if (!res.ok) return NextResponse.json({ error: res.error, refused: res.status === 400 }, { status: res.status });
     return NextResponse.json({ path: res.path, url: res.url, headers: res.headers, store: res.store });

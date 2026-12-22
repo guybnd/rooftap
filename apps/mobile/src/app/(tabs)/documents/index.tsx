@@ -1,6 +1,6 @@
 // HOUP-83: native Documents — offline-first list, capture, preview, edit.
 // Mirrors apps/web/src/app/documents/page.tsx's data path (documents$ +
-// listUnifiedDocuments read-merge) and its filter/sort/grouping logic, which
+// core useDocumentsPage read-merge) and its filter/sort/grouping logic, which
 // both share through @homeup/core's useDocumentListView. Faithful-but-focused per the approved plan:
 // capture now also routes Invoice→Costs and Grocery Bill→Groceries, plus
 // multi-file batch upload (HOUP-94), on top of the original Document/Photo/
@@ -12,7 +12,7 @@
 // web-only); and `document_links` changes now trigger a debounced refetch via
 // core `useGroupTableRefetch` (data/group-realtime.ts, the one realtime hook
 // both apps share since HOUP-911).
-import { listDocumentReminderTasks, reportError } from '@homeup/core';
+import { reportError } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
@@ -25,7 +25,7 @@ import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } fr
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
-import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, unifiedStoreDocuments, useRows, useStoreHelpers, listCostItems, listDocumentTags, listLinksForGroup, listUnifiedDocuments, listDocumentFolders, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, documentReminderMap, groupDocumentsByCost, useDocumentListView, isFilable, MY_FILES_VIEW, setDocumentJustMe, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref, type CostItem, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
+import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useDocumentsPage, useRows, useStoreHelpers, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, groupDocumentsByCost, useDocumentListView, isFilable, MY_FILES_VIEW, setDocumentJustMe, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -90,31 +90,9 @@ export default function DocumentsSectionScreen() {
   // Drawable once the copy saved on this device loads, not only after the
   // server pull (HOUP-968).
   const storeLoaded = useStoreDrawable(documents$(groupId));
-  // useRows hands back the same array until a row changes, so `load`, which
-  // depends on it, runs again only for a real change (a fresh array on every
-  // render looped load about twice a second). It replaced a JSON copy of
-  // every file on every render (HOUP-968).
+  // useRows hands back the same array, and the same row objects, until a row
+  // changes, so an unchanged file keeps its row (HOUP-968, HOUP-1042).
   const nativeDocs = useRows(documents$(groupId));
-
-  // Null until the first load lands; the store's files draw meanwhile.
-  const [fetchedDocs, setFetchedDocs] = React.useState<UnifiedDocument[] | null>(null);
-  const [links, setLinks] = React.useState<DocumentLink[]>([]);
-  const [costItems, setCostItems] = React.useState<CostItem[]>([]);
-  const [reminderByDoc, setReminderByDoc] = React.useState<Record<string, string>>({});
-  const [groupTags, setGroupTags] = React.useState<string[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  // HOUP-968: until the first load lands (six server reads, legacy bill and
-  // receipt files among them), draw the files this device already holds, so
-  // a first open shows the list at once. A change made before it lands (a
-  // delete, a Just me switch) patches that list and shows at once too.
-  const storeDocs = React.useMemo(() => unifiedStoreDocuments(nativeDocs), [nativeDocs]);
-  const docs = fetchedDocs ?? storeDocs;
-  const storeDocsRef = React.useRef(storeDocs);
-  storeDocsRef.current = storeDocs;
-  const setDocs = React.useCallback(
-    (next: (list: UnifiedDocument[]) => UnifiedDocument[]) => setFetchedDocs((prev) => next(prev ?? storeDocsRef.current)),
-    []
-  );
 
   // Modules: bill links, cost grouping and legacy bill files need documents and
   // costs; legacy grocery receipts need documents and groceries; "Open reminder"
@@ -127,10 +105,37 @@ export default function DocumentsSectionScreen() {
   const calendarOn = modules.feature('calendar.event-documents');
   // HOUP-851: "Just me" files need a server with 20261211150000_just_me_files.
   const justMeOn = modules.server('documents.just-me');
+
+  // The legacy files, links, cost lines, reminders, tags and folders: core's
+  // one reader for both apps, which starts from the last answer and draws
+  // again only when the server's differs (HOUP-1042). The store's own files
+  // draw at once and are never read again because a store row changed.
+  const {
+    docs,
+    setDocs,
+    links,
+    costItems,
+    reminderByDoc,
+    tags: groupTags,
+    folders,
+    setFolders,
+    loading,
+    readFailed,
+    load,
+  } = useDocumentsPage({
+    groupId,
+    userId: currentUserId,
+    storeRows: nativeDocs,
+    storeReady: storeLoaded,
+    getClient: getCurrentSupabaseClient,
+    costs: costsOn,
+    groceries: groceriesOn,
+    onError: (e) => reportError('Documents load failed:', e),
+  });
+
   const [calendarDoc, setCalendarDoc] = React.useState<UnifiedDocument | null>(null);
 
   const [sortSheetOpen, setSortSheetOpen] = React.useState(false);
-  const [folders, setFolders] = React.useState<DocumentFolder[]>([]);
   const [folderId, setFolderId] = React.useState<string | null>(null);
   // Search, filters and sort, and the folders and sections they leave
   // (shared with web's documents page).
@@ -196,55 +201,9 @@ export default function DocumentsSectionScreen() {
 
   const costNames = React.useMemo(() => Object.fromEntries(costItems.map((c) => [c.id, c.name])), [costItems]);
 
-  // Each load's number: a load that a newer one overtook drops its result,
-  // so the read made on the device copy at startup never lands over the one
-  // made after the server pull.
-  const fetchedOnce = React.useRef(false);
-  const loadSeq = React.useRef(0);
-  const load = React.useCallback(async () => {
-    // A read before the store opens merges an empty store, then reads it all
-    // again once the store does: wait for it.
-    if (!groupId || !storeLoaded) return;
-    const seq = ++loadSeq.current;
-    const supabase = getCurrentSupabaseClient();
-    const [d, l, c, reminders, tags, f] = await Promise.all([
-      listUnifiedDocuments(supabase, groupId, nativeDocs, { costs: costsOn, groceries: groceriesOn }),
-      listLinksForGroup(supabase, groupId),
-      costsOn ? listCostItems(supabase, groupId) : Promise.resolve([] as CostItem[]),
-      listDocumentReminderTasks(supabase, groupId),
-      listDocumentTags(supabase, groupId),
-      listDocumentFolders(supabase, groupId),
-    ]);
-    if (seq !== loadSeq.current) return;
-    fetchedOnce.current = true;
-    setFetchedDocs(d);
-    setLinks(l);
-    setCostItems(c);
-    setGroupTags(tags);
-    setFolders(f);
-    setReminderByDoc(documentReminderMap(reminders));
-    setLoading(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupId, storeLoaded, nativeDocs, costsOn, groceriesOn]);
-
-  React.useEffect(() => {
-    // A failed read (no network) stops waiting: the device's own files stay
-    // on screen and the empty states may speak again. The next store change
-    // or realtime nudge reads again.
-    load().catch((e) => {
-      reportError('Documents load failed:', e);
-      setLoading(false);
-      // A change made before any load landed patched a copy of the store's
-      // files; drop it so later store changes draw.
-      if (!fetchedOnce.current) setFetchedDocs(null);
-    });
-  }, [load]);
-
-  // Live-refresh when document LINKS change in this group (mirrors web's
-  // useGroupTableRefetch at apps/web/src/app/documents/page.tsx:212) — native
-  // document rows already repaint reactively via `nativeDocs`/`load`'s
-  // dependency on it, so only the legacy-adjacent `document_links` table
-  // needs a realtime-triggered refetch here.
+  // Live-refresh when document LINKS change in this group (same on web).
+  // The store's own rows repaint by themselves (useRows), so only the
+  // `document_links` table needs a realtime-triggered read.
   useGroupTableRefetch({ table: 'document_links', groupId, refetch: () => void load() });
 
   // Folder mutations reload rather than patching local state: the document
@@ -312,7 +271,7 @@ export default function DocumentsSectionScreen() {
       setDocs((prev) => prev.filter((d) => !inside(d)));
       void deleteDocuments(doomed);
     } else {
-      setDocs((prev) => prev.map((d) => (inside(d) ? { ...d, folderId: null } : d)));
+      setDocs((prev) => prev.map((d) => (inside(d) ? { ...d, folderId: null } : d)), { inStore: true });
     }
     void deleteDocumentFolder(getCurrentSupabaseClient(), folders, id).catch((e) => {
       reportError('Folder operation failed:', e);
@@ -367,7 +326,7 @@ export default function DocumentsSectionScreen() {
       patchRow(target.id, { folder_id: destination });
       // docs is load()'s merged list; patch it now rather than wait out
       // load's network round trip for the row to change folder.
-      setDocs((prev) => prev.map((d) => (d.storeId === target.id ? { ...d, folderId: destination } : d)));
+      setDocs((prev) => prev.map((d) => (d.storeId === target.id ? { ...d, folderId: destination } : d)), { inStore: true });
       return;
     }
     setFolders((prev) => prev.map((f) => (f.id === target.id ? { ...f, parent_id: destination } : f)));
@@ -597,7 +556,7 @@ export default function DocumentsSectionScreen() {
       patchRow(d.storeId, { folder_id: destination });
     }
     const movedKeys = new Set(picked.filter((d) => d.storeId).map((d) => d.key));
-    setDocs((prev) => prev.map((d) => (movedKeys.has(d.key) ? { ...d, folderId: destination } : d)));
+    setDocs((prev) => prev.map((d) => (movedKeys.has(d.key) ? { ...d, folderId: destination } : d)), { inStore: true });
     haptics.commit();
     if (destination !== null && childFolders.some((f) => f.id === destination)) {
       setReceivingFolderId(destination);
@@ -621,8 +580,10 @@ export default function DocumentsSectionScreen() {
           animateReflow();
           const fromById = new Map(moved.map((m) => [m.id, m.from]));
           for (const m of moved) patchRow(m.id, { folder_id: m.from });
-          setDocs((prev) =>
-            prev.map((d) => (d.storeId && fromById.has(d.storeId) ? { ...d, folderId: fromById.get(d.storeId) ?? null } : d))
+          setDocs(
+            (prev) =>
+              prev.map((d) => (d.storeId && fromById.has(d.storeId) ? { ...d, folderId: fromById.get(d.storeId) ?? null } : d)),
+            { inStore: true }
           );
         },
       },
@@ -877,7 +838,7 @@ export default function DocumentsSectionScreen() {
     () => (
       <DocumentsListHeader
         lede={
-          loading && !storeLoaded
+          !storeLoaded && !readFailed
             ? null
             : {
                 value: ledeDocs.length,
@@ -914,7 +875,7 @@ export default function DocumentsSectionScreen() {
         browsing={browsing}
       />
     ),
-    [loading, storeLoaded, ledeDocs.length, openFolder, docs.length, expiryCounts, search, setSearch, expiryFilter, setExpiryFilter, sort, categoryFilters, setCategoryFilters, toggleCategory, typesOpen, setTypesExpanded, tagFilters, setTagFilters, toggleTagFilter, folders, folderId, browsing]
+    [loading, storeLoaded, readFailed, ledeDocs.length, openFolder, docs.length, expiryCounts, search, setSearch, expiryFilter, setExpiryFilter, sort, categoryFilters, setCategoryFilters, toggleCategory, typesOpen, setTypesExpanded, tagFilters, setTagFilters, toggleTagFilter, folders, folderId, browsing]
   );
 
   // Hearth §11 empty states: centered on the ground, one headline, one line.
@@ -922,7 +883,7 @@ export default function DocumentsSectionScreen() {
   // instead of stacking a second primary button under it (H5).
   // While the first fetch is out a store with no files may still have legacy
   // ones on the way, so nothing claims the list is empty yet.
-  const emptyComponent = loading ? null : !browsing ? (
+  const emptyComponent = loading || (!storeLoaded && !readFailed) ? null : !browsing ? (
     <EmptyState
       icon={SearchX}
       title="Nothing matches"
@@ -939,7 +900,10 @@ export default function DocumentsSectionScreen() {
     </EmptyState>
   );
 
-  if (cacheLoading || (!storeLoaded && loading)) {
+  // The skeleton holds until the store's own files can draw (the reads may
+  // already have their last answer, which must not draw alone, HOUP-1042),
+  // or offline, until a read fails.
+  if (cacheLoading || (!storeLoaded && !readFailed)) {
     return (
       <SkeletonPage />
     );

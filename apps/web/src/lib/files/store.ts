@@ -23,6 +23,12 @@ export interface FileStore {
   readonly name: "s3" | "supabase";
   /** A one-time upload URL, pinned to this content type and size where the provider allows. */
   uploadUrl(key: string, mimeType: string, sizeBytes: number, expiresIn: number): Promise<{ url: string; headers: Record<string, string> }>;
+  /**
+   * Whether a browser on `origin` may PUT to this store's upload links (the
+   * store's CORS rules). Missing when the store needs no such rule. A store
+   * that can't be asked throws, so an outage is never read as a refusal.
+   */
+  allowsBrowserUploads?(origin: string): Promise<boolean>;
   /** A short-lived link to view the file, or null when the store can't make one. */
   viewUrl(key: string, expiresIn: number): Promise<string | null>;
   /** True when the object is there. An outage throws, so it is never read as "missing". */
@@ -72,6 +78,21 @@ export function s3Store(config: S3Config, fetchImpl: typeof fetch = fetch): File
     async uploadUrl(key, mimeType, sizeBytes, expiresIn) {
       const headers = { "content-type": mimeType, "content-length": String(sizeBytes) };
       return { url: sign("PUT", key, expiresIn, { headers }), headers: { "Content-Type": mimeType } };
+    },
+    async allowsBrowserUploads(origin) {
+      // The preflight a browser sends before it PUTs an upload link. Needs no
+      // signature, so it asks exactly what the browser will ask.
+      const res = await fetchImpl(`https://${config.host}/${config.bucket}/cors-check`, {
+        method: "OPTIONS",
+        headers: { Origin: origin, "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "content-type" },
+        signal: AbortSignal.timeout(5_000),
+      });
+      // A refusal is a 2xx without this origin, or the 403 R2 and AWS answer when
+      // no rule matches. Anything else (rate limit, proxy, outage) is no answer.
+      if (res.status === 403) return false;
+      if (!res.ok) throw new Error(`file store CORS check failed: ${res.status}`);
+      const allowed = res.headers.get("access-control-allow-origin");
+      return allowed === "*" || allowed === origin;
     },
     async viewUrl(key, expiresIn) {
       return sign("GET", key, expiresIn);

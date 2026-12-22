@@ -13,7 +13,7 @@ import { stubModule } from './stub-module';
 // The gesture handler is stubbed for every screen test, which leaves a
 // gesture's own callbacks unreachable. Here they are recorded instead, so a
 // test can land the card's slide the way a finger does.
-type Made = Record<string, (event: unknown, success?: boolean) => void>;
+type Made = Record<string, (event: unknown, success?: boolean) => void> & { cfg?: Record<string, unknown[]> };
 /** Every pan made, by a number its detector writes on the page (`data-pan`), so a test can find a card's own. */
 const pans: Made[] = [];
 vi.mock('react-native-gesture-handler', async () => {
@@ -26,6 +26,7 @@ vi.mock('react-native-gesture-handler', async () => {
         get(_t, key: string) {
           if (key === 'panId') return seen ? seen.indexOf(made) : -1;
           return (...args: unknown[]) => {
+            made.cfg = { ...made.cfg, [key]: args };
             if (key.startsWith('on') && typeof args[0] === 'function') {
               made[key] = args[0] as (event: unknown, success?: boolean) => void;
               if (seen && !seen.includes(made)) seen.push(made);
@@ -125,6 +126,20 @@ const finish = async () => {
   });
 };
 
+/** The stack's own pan on a card's head (every card has one; they all move the stack). */
+const headPan = (): Made => {
+  const pan = pans.find((p) => JSON.stringify(p.cfg?.activeOffsetX) === '[[-12,12]]' && JSON.stringify(p.cfg?.failOffsetY) === '[[-12,12]]');
+  expect(pan?.onEnd).toBeTypeOf('function');
+  return pan as Made;
+};
+/** A finger flick on the head: -1 toward the next card, 1 back to the card before. */
+const flickWith = (pan: Made, dir: -1 | 1) => {
+  pan.onStart?.({});
+  pan.onUpdate?.({ translationX: 100 * dir });
+  pan.onEnd?.({ translationX: 100 * dir, velocityX: 1000 * dir });
+  pan.onFinalize?.({}, true);
+};
+
 /** A tap on a Pressable: react-native-web turns a click into one. */
 const press = async (el: Element) => {
   await act(async () => {
@@ -133,17 +148,35 @@ const press = async (el: Element) => {
 };
 
 describe('the big card as a stack', () => {
-  it('draws the top card and the one under it, and no text for the cards further back', () => {
+  it('mounts every card of the queue, with the first one on top', () => {
     const r = render(<Stack n={4} />);
-    expect(r.container.textContent).toContain('Item 0');
-    // The card under the top one is a real card: it takes its place in one step.
-    expect(r.container.textContent).toContain('Item 1');
-    // The rest are edge pieces, with nothing of their own to read.
-    expect(r.container.textContent).not.toContain('Item 2');
-    // The card before this one (the last item in a queue of four) waits off
-    // the left edge as an empty slot: it draws its words once a finger lands
-    // (HOUP-999, now-card-stack-rest.screen.test.tsx).
-    expect(r.container.textContent).not.toContain('Item 3');
+    // Every card is there, so the stack can move through them on the UI thread with no React in between.
+    for (let i = 0; i < 4; i++) expect(r.container.textContent).toContain(`Item ${i}`);
+    // Only the top card is in reach: the rest are hidden from a screen reader.
+    expect(topCard().textContent).toContain('Item 0');
+    expect(topCard().textContent).not.toContain('Item 1');
+    expect(r.container.querySelectorAll('[data-testid="now-card-top"]')).toHaveLength(1);
+  });
+
+  it('takes a second flick at once, with no wait for the first to settle (Guy, Dec 21)', async () => {
+    render(<Stack n={4} />);
+    const pan = headPan();
+    // Two flicks back to back on the same pan, as fast as a finger: the stack never refuses the second.
+    await act(async () => {
+      flickWith(pan, -1);
+      flickWith(pan, -1);
+    });
+    await settle();
+    expect(topCard().textContent).toContain('Item 2');
+  });
+
+  it('pulls the card before back on top, also round the end of the queue', async () => {
+    render(<Stack n={4} />);
+    await act(async () => {
+      flickWith(headPan(), 1);
+    });
+    await settle();
+    expect(topCard().textContent).toContain('Item 3');
   });
 
   it('is one card with nothing under it, and nothing at all when the queue is empty', () => {
@@ -195,26 +228,27 @@ describe('the big card as a stack', () => {
     // One segment per card in the queue.
     expect(strip.children).toHaveLength(4);
     await press(strip.children[2]);
-    // Two cards on: the third is on top and the fourth waits under it.
-    await until(() => !!r.container.textContent?.includes('Item 2'));
-    expect(r.container.textContent).toContain('Item 2');
-    expect(r.container.textContent).toContain('Item 3');
-    expect(r.container.textContent).not.toContain('Item 0');
+    // Two cards on: the third is on top.
+    expect(await until(() => !!topCard().textContent?.includes('Item 2'))).toBe(true);
+    expect(r.container.textContent).toContain('Item 0');
   });
 
   it('tells the today bar where it is, also while a finished card leaves (HOUP-932)', async () => {
     const link = createNowCardLink<never>();
     const r = render(<Stack n={3} link={link} />);
-    // The card before, the top card, then a whole turn and one more.
-    expect(link.get()?.rank0).toBe(-1);
-    expect(link.get()?.ids).toEqual(['i2', 'i0', 'i1', 'i2', 'i0']);
+    // Whole turns of the queue round the top card, so the mark rides a run of flicks or a drag along the bar.
+    const at = (rank: number) => link.get()!.ids[rank - link.get()!.rank0];
+    expect(link.get()?.rank0).toBe(-3);
+    expect([at(-1), at(0), at(1), at(2), at(3)]).toEqual(['i2', 'i0', 'i1', 'i2', 'i0']);
+    expect(link.get()?.queue).toEqual(['i0', 'i1', 'i2']);
+    expect(link.get()?.steer).toBeDefined();
     expect(link.get()?.pos).toBeDefined();
     await finish();
     // The finished card stays on top while it leaves, the queue under it.
     expect(link.get()?.ids).toEqual([null, 'i0', 'i1', 'i2', 'i1']);
     await until(() => !r.container.textContent?.includes('Item 0'));
-    expect(link.get()?.rank0).toBe(0);
-    expect(link.get()?.ids).toEqual(['i2', 'i1', 'i2', 'i1']);
+    // Landed on the next card, on the rank after the finished one.
+    expect([at(0), at(1), at(2)]).toEqual(['i2', 'i1', 'i2']);
     r.unmount();
     expect(link.get()).toBeNull();
   });

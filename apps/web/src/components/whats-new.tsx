@@ -111,7 +111,7 @@ function OpenGroup({ entries, onOpen, cut }: { entries: readonly WhatsNewEntry[]
   const [showAll, setShowAll] = React.useState(!cut);
   const { shown, hidden } = historyRows(entries, showAll);
   return (
-    <ListGroup className={INSET_GROUP}>
+    <ListGroup cap={false} className={INSET_GROUP}>
       {shown.map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}

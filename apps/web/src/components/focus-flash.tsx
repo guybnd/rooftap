@@ -8,7 +8,7 @@
 // apps/mobile/src/components/focus-flash.tsx.
 import { Suspense, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { focusParam } from '@homeup/core';
+import { focusParam, setFocusReveal } from '@homeup/core';
 
 /** How long to look for the row while the page's data arrives. */
 const FIND_MS = 5000;
@@ -31,6 +31,8 @@ function FocusFlashInner({ onFocus }: { onFocus?: (id: string) => void }) {
   useEffect(() => {
     if (!id) return;
     onFocusRef.current?.(id);
+    // Capped list cards show every row while the link opens (core focus-reveal.ts).
+    setFocusReveal(id);
     let flashed: HTMLElement | null = null;
     let clear: ReturnType<typeof setTimeout> | undefined;
     const started = Date.now();
@@ -43,6 +45,7 @@ function FocusFlashInner({ onFocus }: { onFocus?: (id: string) => void }) {
       const row = find();
       if (!row && Date.now() - started < FIND_MS) return;
       clearInterval(timer);
+      setFocusReveal(null);
       if (!row) return;
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       row.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
@@ -52,6 +55,7 @@ function FocusFlashInner({ onFocus }: { onFocus?: (id: string) => void }) {
     }, 150);
     return () => {
       clearInterval(timer);
+      setFocusReveal(null);
       if (clear) clearTimeout(clear);
       flashed?.removeAttribute('data-flash');
     };

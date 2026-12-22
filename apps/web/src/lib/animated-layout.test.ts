@@ -31,7 +31,7 @@ const BASELINE: Record<string, number> = {
   'packages/ui/src/components/drop-in.tsx': 1,
   'packages/ui/src/components/item-form-sheet.tsx': 1,
   'packages/ui/src/components/list-item.tsx': 1,
-  'packages/ui/src/components/now-card-stack.tsx': 4,
+  'packages/ui/src/components/now-card-stack.tsx': 3,
   'packages/ui/src/components/now-card.tsx': 1,
   'packages/ui/src/components/pop-lift.tsx': 1,
   'packages/ui/src/components/pop-marker.tsx': 1,

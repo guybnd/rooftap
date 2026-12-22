@@ -6,9 +6,14 @@
 // This counts the hooks each extra row builds, under each kind of swipe (plain, Pop's peel with its
 // hold lift, Graphite's well with its tray), with a ListItem inside as the lists draw it. Raise a
 // limit only with a reason on the ticket: the cost of a row is paid on every row of every page.
+//
+// HOUP-1028 (speed rule 1): every React hook a row builds counts too, not only
+// Reanimated's (a state, a memo, an effect each run on every row of every list). ROW_HOOKS holds what
+// each kind of row cost when the rule arrived; it only shrinks (scripts/guard-baseline.mjs).
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
+import { checkBaseline } from '../../../../scripts/guard-baseline.mjs';
 
 const built = { n: 0 };
 vi.mock('react-native-reanimated', async () => {
@@ -94,6 +99,54 @@ function List({ themeId, rows, framed }: { themeId: 'ember-day' | 'pop-day' | 'g
   return <ThemeProvider themeId={themeId}>{framed ? <PopRowFrameContext.Provider value={FRAME}>{list}</PopRowFrameContext.Provider> : list}</ThemeProvider>;
 }
 
+/** Every React hook in the tree under `container`: the length of each component's hook list. */
+function reactHooks(container: HTMLElement): number {
+  const key = Object.keys(container).find((k) => k.startsWith('__reactContainer$'));
+  if (!key) throw new Error('No React root on the container');
+  type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedState: unknown; tag: number; stateNode: { current: Fiber } };
+  let n = 0;
+  const walk = (fiber: Fiber | null) => {
+    for (let f = fiber; f; f = f.sibling) {
+      // Function components (0), forwardRef (11) and memo (14, 15) keep their hooks as a list.
+      if (f.tag === 0 || f.tag === 11 || f.tag === 14 || f.tag === 15) {
+        for (let h = f.memoizedState as { next: unknown } | null; h; h = h.next as { next: unknown } | null) n++;
+      }
+      walk(f.child);
+    }
+  };
+  // The container keeps the root's first fiber; the committed tree hangs off the root's `current`.
+  walk((container as unknown as Record<string, Fiber>)[key].stateNode.current);
+  return n;
+}
+
+/** Every React hook built by `rows` rows, less those of one row: what each further row costs. */
+function allHooksPerRow(themeId: 'ember-day' | 'pop-day' | 'graphite', framed: boolean): number {
+  const count = (rows: number) => {
+    let container: HTMLElement | null = null;
+    act(() => {
+      container = render(<List themeId={themeId} rows={rows} framed={framed} />).container;
+    });
+    const n = reactHooks(container!);
+    cleanup();
+    return n;
+  };
+  return (count(11) - count(1)) / 10;
+}
+
+/**
+ * Every hook a row of each look builds (HOUP-1028), with its swipe, press, ListItem and text. Only
+ * shrinks. On 2026-12-21 a plain row built 195 and a Pop row 248: most come from the row's shared
+ * parts (press, sticker face, row host, list item), so trimming them pays on every list. Context
+ * reads (useContext, use) keep no entry in React 19's hook list, so they are not counted.
+ *
+ * HOUP-1036 cut them to 105 and 155: the swipe row's touch machinery (its refs, callbacks and
+ * states, 111 hooks) is held in a few hooks for the whole row (packages/ui lib/row-kit.ts), and so
+ * are the hold, the row's place, the sticker face and the nudge. Most of what is left is
+ * react-native-web's View, Pressable and Text, which this test draws with: about 9 hooks a View,
+ * where a phone's native View builds none.
+ */
+const ROW_HOOKS: Record<string, number> = { graphite: 105, plain: 105, pop: 155 };
+
 /** Hooks built by `rows` rows, less those of one row: what each further row costs. */
 function perRow(themeId: 'ember-day' | 'pop-day' | 'graphite', framed: boolean): number {
   const count = (rows: number) => {
@@ -115,6 +168,23 @@ describe('a resting swipe row (HOUP-964)', () => {
     ["Graphite's well row with its tray", 'graphite', false, 2],
   ] as const)('%s builds at most a few Reanimated hooks', (_name, themeId, framed, limit) => {
     expect(perRow(themeId, framed)).toBeLessThanOrEqual(limit);
+  });
+});
+
+describe('every hook a row builds (HOUP-1028)', () => {
+  it('stays within each kind of row budget', () => {
+    const counts = {
+      plain: allHooksPerRow('ember-day', false),
+      pop: allHooksPerRow('pop-day', true),
+      graphite: allHooksPerRow('graphite', false),
+    };
+    if (process.env.SCREEN_BUDGET_PRINT) console.log(JSON.stringify(counts));
+    checkBaseline({
+      name: 'swipe-row-hooks ROW_HOOKS',
+      counts,
+      baseline: ROW_HOOKS,
+      fix: 'A row builds its hooks on every row of every list: move the work to the list, the swipe lane or the moment of touch (the speed rules). Never raise a budget for a feature.',
+    });
   });
 });
 

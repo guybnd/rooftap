@@ -58,7 +58,7 @@ function SuggestSection({ section, state }: { section: BriefSection; state: Help
   const rows = all ? section.rows : section.rows.slice(0, SHOWN_ITEMS_FOLD);
   const hidden = section.rows.length - rows.length;
   return (
-    <ListGroup>
+    <ListGroup cap={false}>
       {rows.map((row) =>
         row.kind === 'item' && !row.action ? (
           <InfoLine key={row.id} row={row} />

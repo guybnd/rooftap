@@ -10,9 +10,10 @@ import '@/lib/legend/environment';
 
 let groups = 0;
 
-export async function renderScreen(Screen: React.ComponentType, opts: { tables?: Tables; modules?: string[] } = {}) {
+export async function renderScreen(Screen: React.ComponentType, opts: { tables?: Tables; modules?: string[]; sameHousehold?: boolean } = {}) {
   // A new household per render: stores are cached per group, so no rows leak between tests.
-  screenState.groupId = `group-${++groups}`;
+  // `sameHousehold` opens the page again in the last one, as a second visit does.
+  if (!opts.sameHousehold || groups === 0) screenState.groupId = `group-${++groups}`;
   const tables = withGroup(opts.tables ?? {}, screenState.groupId);
   screenState.tables = tables;
   screenState.supabase = fakeSupabase(tables);

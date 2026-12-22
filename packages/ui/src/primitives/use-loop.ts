@@ -13,6 +13,11 @@
 // from there when the page shows again. The rest happens while the page is
 // hidden, so the move is the same as before.
 //
+// The rule itself (useLoopsAwake, ScreenActiveProvider, useAwakeInterval)
+// lives in core (hooks/use-awake-interval.ts), so core hooks and the web app
+// hold their timers the same way (HOUP-1029). This file tells core when the
+// phone app is in front, and re-exports the rule for the UI kit's users.
+//
 // Frame callbacks and other loop kinds read useLoopsAwake() and stop with it.
 // The guard apps/web/src/lib/animation-loops.test.ts fails a withRepeat
 // outside this file, and a frame callback or Animated.loop in a file that
@@ -20,8 +25,11 @@
 import * as React from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { cancelAnimation, withRepeat, type AnimatableValue, type SharedValue } from 'react-native-reanimated';
+import { setAppAwakeSource, useLoopsAwake } from '@homeup/core';
 
-// ---- The app's state, read once for every loop ---------------------------
+export { ScreenActiveProvider, useAwakeInterval, useLoopsAwake, useScreenActive } from '@homeup/core';
+
+// ---- The app's state, read once for every timer and loop -----------------
 
 // Read live, not cached: the listener below exists only while a loop is
 // mounted, so a copy could miss a return to the foreground and hold every
@@ -51,60 +59,7 @@ function subscribeApp(listener: () => void): () => void {
   };
 }
 
-const readApp = isAwake;
-
-// ---- The screen's state ---------------------------------------------------
-
-const ScreenActiveContext = React.createContext(true);
-
-/** Marks whether the screen below is the one on screen. Loops below it hold while it is not. */
-export function ScreenActiveProvider({ active, children }: { active: boolean; children: React.ReactNode }) {
-  return React.createElement(ScreenActiveContext.Provider, { value: active }, children);
-}
-
-/** Whether this part's screen is the one on screen (true outside any ScreenActiveProvider). */
-export function useScreenActive(): boolean {
-  return React.useContext(ScreenActiveContext);
-}
-
-/** Whether a loop here can be seen: the app is in front and its screen is on screen. */
-export function useLoopsAwake(): boolean {
-  const app = React.useSyncExternalStore(subscribeApp, readApp, readApp);
-  return useScreenActive() && app;
-}
-
-/**
- * A repeating timer that holds while nobody can see its part: the app is in
- * the background or its screen is off screen (useLoopsAwake). Use it for any
- * polling or drift check instead of a bare setInterval, which kept waking the
- * JS thread on hidden tabs (Pop batch 4). `callback` may change on every
- * render; the timer keeps running and calls the latest one. After a pause it
- * runs once as soon as its part can be seen again.
- */
-export function useAwakeInterval(callback: () => void, ms: number, enabled = true): void {
-  const awake = useLoopsAwake();
-  const latest = React.useRef(callback);
-  React.useEffect(() => {
-    latest.current = callback;
-  });
-  const paused = React.useRef(false);
-  React.useEffect(() => {
-    if (!enabled) return;
-    if (!awake) {
-      paused.current = true;
-      return;
-    }
-    // Back from a pause (the app came to the front, the page came back): run
-    // once at once, so a poll does not wait a whole beat (a Telegram link sent
-    // while the app was away shows as soon as you return).
-    if (paused.current) {
-      paused.current = false;
-      latest.current();
-    }
-    const timer = setInterval(() => latest.current(), ms);
-    return () => clearInterval(timer);
-  }, [enabled, awake, ms]);
-}
+setAppAwakeSource({ subscribe: subscribeApp, read: isAwake });
 
 // ---- The loop ------------------------------------------------------------
 

@@ -9,12 +9,40 @@
 // still guard it. A server that predates the gate answers these requests in
 // its older { provider } shape, which is how it is told apart.
 
-import { getDocumentStorage } from '../modules/documents/document-storage';
+import { getDocumentStorage, type DocumentStorageEnvironment } from '../modules/documents/document-storage';
+import { reportError } from '../report';
 
 /** Where an app registers its server (shared with Documents' storage). */
 export { configureDocumentStorage } from '../modules/documents/document-storage';
 
 type Reply = Record<string, unknown>;
+
+/**
+ * What a person sees when the file did not get to the store. Platforms fail
+ * differently (a browser's TypeError, Expo's coded errors for both offline
+ * and an unreadable file), so one plain message fits every case.
+ */
+export const UPLOAD_FAILED_ERROR = "Couldn't send the file. Check your connection and try again.";
+
+/**
+ * PUTs a file to an upload link. Every upload through the gate goes through
+ * here, so a request that never gets an answer (offline, or a browser that
+ * blocks it, which only says "Failed to fetch") becomes one clear message
+ * and one report, never the browser's raw words (HOUP-1051).
+ */
+async function sendToUploadLink(
+  env: DocumentStorageEnvironment,
+  url: string,
+  headers: Record<string, string>,
+  file: { body?: unknown; uri?: string }
+): Promise<number> {
+  try {
+    return await env.putFile(url, headers, file);
+  } catch (e) {
+    reportError('[files] upload did not reach the file store:', e);
+    throw new Error(UPLOAD_FAILED_ERROR);
+  }
+}
 
 /** Whether an app registered its server, so the gate can be asked at all. */
 export function gateAvailable(): boolean {
@@ -113,7 +141,7 @@ export async function gateUpload(kind: GateFileKind, file: GateUpload): Promise<
     return { error: typeof reply.error === 'string' ? reply.error : 'That file could not be uploaded.' };
   }
   if (!reply || typeof reply.path !== 'string' || typeof reply.url !== 'string') return undefined;
-  const status = await env.putFile(reply.url, (reply.headers as Record<string, string>) ?? {}, { body: file.body, uri: file.uri });
+  const status = await sendToUploadLink(env, reply.url, (reply.headers as Record<string, string>) ?? {}, { body: file.body, uri: file.uri });
   if (status < 200 || status >= 300) throw new Error('Upload failed. Please try again.');
   return { path: reply.path };
 }
@@ -129,7 +157,7 @@ export async function putToUploadLink(
 ): Promise<boolean> {
   const env = getDocumentStorage();
   if (!env) return false;
-  const status = await env.putFile(url, headers, file);
+  const status = await sendToUploadLink(env, url, headers, file);
   if (status < 200 || status >= 300) throw new Error(`upload failed (${status})`);
   return true;
 }

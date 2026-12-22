@@ -118,3 +118,14 @@ describe('popSkyWash (round 4 "Soft" band, HOUP-883)', () => {
     expect(popSkyWash('cloud', true)).toMatch(/^#[0-9A-F]{6}33$/);
   });
 });
+
+describe('popTile cache (HOUP-1043)', () => {
+  it('hands back the same frozen object for the same hue and look, and a different one per look', () => {
+    const day = popTile(SECTION_HUE_IDS[0]);
+    expect(popTile(SECTION_HUE_IDS[0])).toBe(day);
+    expect(Object.isFrozen(day)).toBe(true);
+    expect(popTile(SECTION_HUE_IDS[0], true)).not.toBe(day);
+    expect(popTile(SECTION_HUE_IDS[0], true)).toBe(popTile(SECTION_HUE_IDS[0], true));
+    expect(popTile('#3366ff')).toBe(popTile('#3366ff'));
+  });
+});

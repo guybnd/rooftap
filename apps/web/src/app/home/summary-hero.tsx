@@ -61,7 +61,7 @@ import { memberLabel } from '@/app/setup/member-label';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { useTheme } from '@/components/theme-provider';
 import { NowCardPager, useNowCardLink, type NowCardPagerHandle, type NowCardPagerItem } from '@/components/ui/now-card';
-import { NowCardNav, TodayBar } from '@/components/ui/today-bar';
+import { TodayBar } from '@/components/ui/today-bar';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { sectionIconFor } from '@/lib/section-icons';
 import { TaskChecklistPanel } from '@/app/tasks/task-checklist-panel';
@@ -391,10 +391,6 @@ export function SummaryHero({
     (popSide || !lens) && pagerCards.length > 0 ? (
       <div>
         <NowCardPager items={pagerCards} finishAs={wide ? 'button' : 'slide'} fitActive fill={cardFill} onTop={popSide ? onCardTop : undefined} handle={pager} link={nowLink} />
-        {/* Round 4 G: Back, where the card is, Next card (the card has no dots row of its own under the bar). */}
-        {popSide && countEnabled && (
-          <NowCardNav index={cardTop.index} count={allClear ? 0 : cardTop.count} doneToday={progress.done} onBack={() => steerMark(pager.current?.back())} onNext={() => steerMark(pager.current?.next())} night={popNight} />
-        )}
       </div>
     ) : null;
   const aside = wide && (ribbonNode || nowNode || (band && beside));

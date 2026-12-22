@@ -53,6 +53,25 @@ describe("s3Store", () => {
     await expect(s3Store(CONFIG, fakeFetch(() => new Response(null, { status: 403 })).fn).exists("k/x")).rejects.toThrow(/list the bucket/);
   });
 
+  // HOUP-1051: R2 allowed only localhost, so browsers on the real site were blocked.
+  it("asks the store's CORS rules whether a browser on an origin may PUT", async () => {
+    const cors = (allow: string | null, status = 204) => fakeFetch((_u, init) => {
+      expect(init?.method).toBe("OPTIONS");
+      expect((init?.headers as Record<string, string>)["Access-Control-Request-Method"]).toBe("PUT");
+      return new Response(null, { status, headers: allow ? { "access-control-allow-origin": allow } : {} });
+    }).fn;
+    expect(await s3Store(CONFIG, cors("https://app.example")).allowsBrowserUploads!("https://app.example")).toBe(true);
+    expect(await s3Store(CONFIG, cors("*")).allowsBrowserUploads!("https://app.example")).toBe(true);
+    expect(await s3Store(CONFIG, cors(null, 403)).allowsBrowserUploads!("https://app.example")).toBe(false);
+    expect(await s3Store(CONFIG, cors("http://localhost:3000")).allowsBrowserUploads!("https://app.example")).toBe(false);
+    // No answer is not a refusal: an outage, a rate limit or a proxy throws.
+    await expect(s3Store(CONFIG, cors(null, 503)).allowsBrowserUploads!("https://app.example")).rejects.toThrow();
+    await expect(s3Store(CONFIG, cors(null, 429)).allowsBrowserUploads!("https://app.example")).rejects.toThrow();
+    const { fn, calls } = fakeFetch(() => new Response(null, { status: 204, headers: { "access-control-allow-origin": "https://app.example" } }));
+    await s3Store(CONFIG, fn).allowsBrowserUploads!("https://app.example");
+    expect(`${calls[0].url.host}${calls[0].url.pathname}`).toBe("s3.example.com/b/cors-check");
+  });
+
   it("lists every page under a prefix", async () => {
     const pages = [
       `<ListBucketResult><Contents><Key>documents/g/a&amp;b.pdf</Key><Size>10</Size></Contents><IsTruncated>true</IsTruncated><NextContinuationToken>t1</NextContinuationToken></ListBucketResult>`,

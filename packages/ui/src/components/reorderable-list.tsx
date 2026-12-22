@@ -98,7 +98,8 @@ export function ReorderableList<T>({ data, keyExtractor, renderItem, onReorder, 
       });
   if (container === 'plain') return <View className={className}>{rows}</View>;
   return (
-    <ListGroup className={className} bordered={bordered}>
+    // Every row shows: a drag needs each row's place to land on, so the list is never cut.
+    <ListGroup className={className} bordered={bordered} cap={false}>
       {rows}
     </ListGroup>
   );

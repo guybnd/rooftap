@@ -33,7 +33,7 @@ vi.mock('react-native-reanimated', async () => {
   return new Proxy(stub, { get: (t, k) => (typeof k === 'string' && k in extra ? extra[k] : Reflect.get(t, k)) });
 });
 
-const { PopSinkBox, ThemeProvider } = await import('@homeup/ui');
+const { PopSinkBox, ThemeProvider, touchLayersMounted } = await import('@homeup/ui');
 type Press = import('@homeup/ui').PopPress;
 
 const STICKER = { borderWidth: 2.5, borderColor: '#161616', borderRadius: 18, backgroundColor: '#FFE566', boxShadow: '3px 4px 0px 0px #161616' } as const;
@@ -75,7 +75,10 @@ describe('the shadow under a Pop sticker', () => {
     const { face, wrapper } = mount(press);
     // The drop, then the face.
     expect(wrapper.children).toHaveLength(2);
+    // HOUP-1031: the shadow is a touch layer, so the screen budget test sees it if it ever mounts at rest.
+    expect(touchLayersMounted()).toBe(0);
     move(press, 0.4);
+    expect(touchLayersMounted()).toBe(1);
     // The drop, the shadow under the sticker, then the same face.
     expect(wrapper.children).toHaveLength(3);
     expect(wrapper.children[2]).toBe(face);

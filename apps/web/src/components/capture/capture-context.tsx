@@ -7,6 +7,7 @@
 // so it can read the active groupId.
 
 import { createContext, useContext, useCallback, useEffect, useState } from "react";
+import { useAwakeInterval } from "@homeup/core";
 
 interface CaptureContextValue {
   open: boolean;
@@ -44,13 +45,12 @@ export function CaptureProvider({ children }: { children: React.ReactNode }) {
     const goOffline = () => setIsOnline(false);
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
-    const interval = setInterval(() => setIsOnline(navigator.onLine), 3000);
     return () => {
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
-      clearInterval(interval);
     };
   }, []);
+  useAwakeInterval(() => setIsOnline(navigator.onLine), 3000);
 
   return (
     <CaptureContext.Provider value={{ open, isOnline, openCapture, closeCapture, setOpen }}>

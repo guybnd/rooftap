@@ -8,6 +8,7 @@
 // panel asks again every few seconds. undefined = not known yet.
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { useAwakeInterval } from './hooks/use-awake-interval';
 import { cleanServerUpdate, type ServerUpdate } from './app-release';
 import { cleanServerUpdater, currentUpdaterStatus, updaterRequestStuck, UPDATER_POLL_MS, type ServerUpdater } from './server-updater';
 
@@ -102,10 +103,6 @@ export function useServerUpdater(fetchUpdate: () => Promise<unknown>, userId: st
   const updater = value?.updater;
   const busy =
     !!updater && ((updater.pending && !updaterRequestStuck(updater)) || currentUpdaterStatus(updater.status)?.state === 'running');
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => void refreshServerUpdate(fetchUpdate), UPDATER_POLL_MS);
-    return () => clearInterval(timer);
-  }, [busy, fetchUpdate]);
+  useAwakeInterval(() => void refreshServerUpdate(fetchUpdate), UPDATER_POLL_MS, busy);
   return value === undefined ? undefined : (updater ?? null);
 }

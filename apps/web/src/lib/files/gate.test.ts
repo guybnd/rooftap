@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/document-files", () => ({ documentUploadRefusal: async () => null }));
 
-import { fileGate, type GateStores } from "./gate";
+import { BROWSER_BLOCKED_ERROR, browserMayUpload, fileGate, webOrigin, type GateStores } from "./gate";
 import { FILE_KINDS, type FileKindId, type FileRef } from "./kinds";
 import type { FileStore } from "./store";
 
@@ -281,6 +281,66 @@ describe("file gate", () => {
       expect(await gate.upload(kind, { groupId: MINE, itemId: c.uploadItem, filename: "a.exe", mimeType: "application/x-msdownload", sizeBytes: 10 })).toMatchObject({ ok: false, status: 400 });
       expect(await gate.upload(kind, { groupId: MINE, itemId: c.uploadItem, filename: "a", mimeType: c.mimeType, sizeBytes: -1 })).toMatchObject({ ok: false, status: 400 });
     });
+  });
+
+  // HOUP-1051: the bucket's CORS rules let only localhost PUT, so a browser on
+  // the real site got "Failed to fetch" with no word on why.
+  it("refuses a browser upload the file store's CORS rules would block, with words for the person", async () => {
+    const { c, tables } = setup("document", ME);
+    const primary = { ...fakeStore("s3", []), allowsBrowserUploads: vi.fn(async (origin: string) => origin === "http://localhost:3000") };
+    const gate = fileGate(fakeAdmin(tables) as never, ME, { primary, fallback: null });
+    const req = { groupId: MINE, itemId: c.uploadItem, filename: "a.pdf", mimeType: c.mimeType, sizeBytes: 10 };
+    expect(await gate.upload("document", { ...req, origin: "https://app.example" })).toEqual({ ok: false, status: 400, error: BROWSER_BLOCKED_ERROR });
+    expect(await gate.upload("document", { ...req, origin: "http://localhost:3000" })).toMatchObject({ ok: true });
+    // Native apps send no Origin and never hit CORS.
+    expect(await gate.upload("document", req)).toMatchObject({ ok: true });
+    // Asked once per origin, not on every upload.
+    await gate.upload("document", { ...req, origin: "https://app.example" });
+    expect(primary.allowsBrowserUploads).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets uploads through when the CORS check fails, and asks again a minute later", async () => {
+    const store = { ...fakeStore("s3", []), allowsBrowserUploads: vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue(false) };
+    const t = 1_000_000;
+    expect(await browserMayUpload(store, "https://app.example", t)).toBe(true);
+    expect(await browserMayUpload(store, "https://app.example", t + 30_000)).toBe(true);
+    expect(store.allowsBrowserUploads).toHaveBeenCalledTimes(1);
+    expect(await browserMayUpload(store, "https://app.example", t + 61_000)).toBe(false);
+    // A store with no CORS rules to check (Supabase) always allows.
+    expect(await browserMayUpload(fakeStore("supabase", []), "https://app.example")).toBe(true);
+  });
+
+  it("asks again a few minutes after a refusal, so a fixed bucket rule works without a redeploy", async () => {
+    const store = { ...fakeStore("s3", []), allowsBrowserUploads: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true) };
+    const t = 2_000_000;
+    expect(await browserMayUpload(store, "https://app.example", t)).toBe(false);
+    expect(await browserMayUpload(store, "https://app.example", t + 60_000)).toBe(false);
+    expect(await browserMayUpload(store, "https://app.example", t + 6 * 60_000)).toBe(true);
+  });
+
+  it("holds a yes for an hour", async () => {
+    const store = { ...fakeStore("s3", []), allowsBrowserUploads: vi.fn().mockResolvedValue(true) };
+    const t = 3_000_000;
+    await browserMayUpload(store, "https://app.example", t);
+    await browserMayUpload(store, "https://app.example", t + 59 * 60_000);
+    expect(store.allowsBrowserUploads).toHaveBeenCalledTimes(1);
+    await browserMayUpload(store, "https://app.example", t + 61 * 60_000);
+    expect(store.allowsBrowserUploads).toHaveBeenCalledTimes(2);
+  });
+
+  it("never asks the store about an Origin that isn't a web origin", async () => {
+    const { c, tables } = setup("document", ME);
+    const primary = { ...fakeStore("s3", []), allowsBrowserUploads: vi.fn(async () => false) };
+    const gate = fileGate(fakeAdmin(tables) as never, ME, { primary, fallback: null });
+    const res = await gate.upload("document", { groupId: MINE, itemId: c.uploadItem, filename: "a.pdf", mimeType: c.mimeType, sizeBytes: 10, origin: "null" });
+    expect(res).toMatchObject({ ok: true });
+    expect(primary.allowsBrowserUploads).not.toHaveBeenCalled();
+  });
+
+  it("checks only a real web origin from the Origin header", () => {
+    expect(webOrigin("https://homeup.vercel.app")).toBe("https://homeup.vercel.app");
+    expect(webOrigin("http://localhost:3000")).toBe("http://localhost:3000");
+    for (const junk of [undefined, "", "null", "https://homeup.vercel.app/", "https://a.b/path", "file://x", "not a url"]) expect(webOrigin(junk)).toBeNull();
   });
 
   it("keeps a private file from a housemate who names it from a row of their own", async () => {

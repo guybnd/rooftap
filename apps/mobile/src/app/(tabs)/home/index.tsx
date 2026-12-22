@@ -63,7 +63,6 @@ import {
   POP_FACE,
   POP_LABEL_FACE,
   TodayBar,
-  NowCardNav,
   type NowCardPagerHandle,
   useNowCardLink,
   PopSkyFold,
@@ -1768,18 +1767,6 @@ function HomeSectionBody() {
           handle={pager}
           link={nowLink}
         />
-        {/* Round 4 G: Back, where the card is, Next card (the card has no strip of its own under the bar). */}
-        {popSide && countEnabled && (nowCards.length > 0 || nextUpCards.length > 0) && (
-          <View style={{ marginTop: POP_TODAY_BAR.nav.gap - COLUMN_GAP }}>
-            <NowCardNav
-              index={cardTop.index}
-              count={allClear ? 0 : cardTop.count}
-              doneToday={progress.done}
-              onBack={() => steerMark(pager.current?.back())}
-              onNext={() => steerMark(pager.current?.next())}
-            />
-          </View>
-        )}
 
         {/* Round 4 G + tiles A2 (HOUP-885): Budget, Bills and Groceries under the card, equal height; a tap
             switches the list below and the card and the bar stay. */}

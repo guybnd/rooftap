@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { reportError } from "@homeup/core";
 import { APARTMENT_PHOTO_BUCKET, RECIPE_PHOTO_BUCKET, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { documentUploadRefusal } from "@/lib/document-files";
@@ -34,6 +35,8 @@ export interface UploadRequest {
   filename: string;
   mimeType: string;
   sizeBytes: number;
+  /** The web page asking (its Origin header), when a browser asks. Native apps send none. */
+  origin?: string;
 }
 
 export type UploadAnswer =
@@ -51,6 +54,61 @@ const PHOTO_AREAS = new Set([APARTMENT_PHOTO_BUCKET, "recipe-photos", "assistant
 
 export function viewTtl(area: string): number {
   return PHOTO_AREAS.has(area) ? PHOTO_URL_TTL_SECONDS : SIGNED_URL_TTL_SECONDS;
+}
+
+/** What a person sees when the file store won't take uploads from their web address. */
+export const BROWSER_BLOCKED_ERROR =
+  "This server's file store doesn't accept uploads from this web address yet. Try the phone app, or ask whoever runs the server.";
+
+// Answers per store and origin. A yes holds an hour; a no is asked again
+// after a few minutes, so a fixed bucket rule takes effect without a
+// redeploy; a check that failed lets uploads through and is retried a
+// minute later, with one report per minute rather than one per upload.
+const ALLOWED_FOR_MS = 60 * 60_000;
+const REFUSED_FOR_MS = 5 * 60_000;
+const UNKNOWN_FOR_MS = 60_000;
+const MAX_ORIGINS = 50;
+const browserChecks = new WeakMap<FileStore, Map<string, { answer: Promise<boolean>; until: number }>>();
+
+/** The Origin header as a web origin, or null for anything else ("null", junk, a path). */
+export function webOrigin(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.origin === raw ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a browser on `origin` can PUT this store's upload links. Without
+ * this, the browser blocks the upload itself and the page only sees "Failed
+ * to fetch" (HOUP-1051). A refusal is reported for the operator, naming the
+ * origin to add. A store that can't be asked counts as allowed, so an
+ * outage never blocks uploads.
+ */
+export function browserMayUpload(store: FileStore, origin: string, now = Date.now()): Promise<boolean> {
+  if (!store.allowsBrowserUploads) return Promise.resolve(true);
+  let byOrigin = browserChecks.get(store);
+  if (!byOrigin) browserChecks.set(store, (byOrigin = new Map()));
+  const known = byOrigin.get(origin);
+  if (known && known.until > now) return known.answer;
+  if (!known && byOrigin.size >= MAX_ORIGINS) byOrigin.delete(byOrigin.keys().next().value as string);
+  const entry = { answer: Promise.resolve(true), until: now + UNKNOWN_FOR_MS };
+  entry.answer = store.allowsBrowserUploads(origin).then(
+    (ok) => {
+      entry.until = now + (ok ? ALLOWED_FOR_MS : REFUSED_FOR_MS);
+      if (!ok) reportError(`[files] the file store's CORS rules don't allow uploads from ${JSON.stringify(origin)}. Add it to the bucket's AllowedOrigins exactly, with no trailing slash (.docs/r2-storage.md).`);
+      return ok;
+    },
+    (err) => {
+      reportError("[files] could not check the file store's CORS rules:", err);
+      return true;
+    }
+  );
+  byOrigin.set(origin, entry);
+  return entry.answer;
 }
 
 export function fileGate(admin: Admin, userId: string, stores: GateStores = defaultStores(admin)) {
@@ -236,6 +294,10 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
         // Each household's cap comes from its plan (packages/core/src/entitlements.ts).
         const refusal = await documentUploadRefusal(admin, groupId, sizeBytes);
         if (refusal) return { ok: false, status: 400, error: refusal };
+      }
+      const origin = webOrigin(req.origin);
+      if (origin && !(await browserMayUpload(stores.primary, origin))) {
+        return { ok: false, status: 400, error: BROWSER_BLOCKED_ERROR };
       }
       const path = `${groupId}/${itemId}/${randomUUID()}-${safeFileName(filename)}`;
       const { url, headers } = await stores.primary.uploadUrl(`${spec.upload.area}/${path}`, mimeType, sizeBytes, UPLOAD_URL_TTL_SECONDS);

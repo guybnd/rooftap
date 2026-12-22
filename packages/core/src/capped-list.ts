@@ -7,6 +7,20 @@ import { takeRows } from './draw-steps';
 /** Rows Home's Upcoming feed shows before "Show more". */
 export const HOME_FEED_ROWS = 10;
 
+/**
+ * Rows any list card (ListGroup, phone and web) shows before "Show more", unless
+ * the list sets its own cap (HOUP-1030, speed rule 3). Every
+ * row is native views and hooks; a list past a screen or two of rows paid for
+ * rows nobody had scrolled to. A list that must show everything is a virtual
+ * list (FlashList) instead.
+ */
+export const LIST_ROWS = 25;
+
+/** The label of the "Show more" row under a capped list card. */
+export function listShowMoreLabel(hidden: number): string {
+  return showMoreLabel(hidden, 'item', 'items');
+}
+
 /** The first `cap` rows, or all of them once "Show more" is pressed; and how many wait behind the cut. */
 export function capRows<T>(rows: readonly T[], cap: number, showAll: boolean): { shown: readonly T[]; hidden: number } {
   if (showAll || rows.length <= cap) return { shown: rows, hidden: 0 };

@@ -49,6 +49,7 @@ Every hosted file is reached through one server component, the file gate (`apps/
      }
    ]
    ```
+   Write each origin as the browser sends it: scheme and host only, with no trailing slash. `https://homeup.vercel.app/` never matches, so the browser blocks every upload and the page shows "Failed to fetch". The file gate checks this rule once for each web address. A missing origin makes the gate refuse the upload with a clear message and report the origin to add.
 3. R2 → Manage API tokens → Create token: Object Read & Write, scoped to that bucket. Note the Access Key ID, the Secret Access Key, and your account id.
 4. Vercel → Project → Settings → Environment Variables (Production): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Redeploy.
 5. Check: upload a document on web and on the phone, open it, and confirm it appears in the R2 bucket under `documents/`.

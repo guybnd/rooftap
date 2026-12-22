@@ -126,8 +126,22 @@ export interface PopTile {
   stickerOpen: string;
 }
 
-/** A hue's card, tile and sticker colours under Pop. */
+// Worked out once per hue and look (HOUP-1043): every leading tile, sticker
+// and widget asks on each render, and the oklch maths was ~4% of a cold
+// Documents open. A household has a handful of hues, so the cache stays tiny.
+const popTiles = new Map<string, PopTile>();
+
+/** A hue's card, tile and sticker colours under Pop. The same object for the same hue and look. */
 export function popTile(hue: SectionHue, night = false): PopTile {
+  const key = `${night ? 'n' : 'd'}:${hue}`;
+  const held = popTiles.get(key);
+  if (held) return held;
+  const tile = Object.freeze(workOutPopTile(hue, night));
+  popTiles.set(key, tile);
+  return tile;
+}
+
+function workOutPopTile(hue: SectionHue, night: boolean): PopTile {
   const base = baseOf(hue);
   if (night) {
     // Vapor: solid blocks in one of five night colours, ink glyphs, and a

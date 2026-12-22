@@ -6,7 +6,7 @@
 // card on top. There is no key on screen: a hold on the bar shows it for a
 // moment. Numbers: core POP_TODAY_BAR. Phone twin: packages/ui today-bar.tsx.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarMarkPlace, todayBarPickHoldMs, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarNextLabel, todayBarPlace, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from "@homeup/core";
+import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarMarkPlace, todayBarPickHoldMs, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from "@homeup/core";
 import type { NowStackPos } from "./now-card";
 import { stickerAttrs } from "./sticker";
 
@@ -286,33 +286,6 @@ export function TodayBar({
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-/** The row under Home's card (round 4 G): Back, where the card is ("3 of 8 left"), Next card. Phone twin: packages/ui today-bar.tsx. */
-export function NowCardNav({ index, count, doneToday, onBack, onNext, night }: { index: number; count: number; /** Finished today: with nothing left the row says "All done today". */ doneToday?: number; onBack: () => void; onNext: () => void; night: boolean }) {
-  const N = POP_TODAY_BAR.nav;
-  const many = count > 1;
-  const ink = night ? VAPOR.text : POP_INK;
-  const button = (label: string, onClick: () => void) => (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!many}
-      className="cursor-pointer px-0.5 py-1 font-semibold underline disabled:invisible"
-      style={{ fontSize: N.px, color: ink }}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <div className="flex items-center justify-between" style={{ marginTop: N.gap }}>
-      {button("Back", onBack)}
-      <span className="font-semibold tabular-nums" aria-live="polite" style={{ fontSize: N.px, color: night ? VAPOR.sub : N.ink }}>
-        {todayBarPlace(index, count, doneToday)}
-      </span>
-      {button(todayBarNextLabel(index, count), onNext)}
     </div>
   );
 }

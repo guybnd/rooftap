@@ -2,6 +2,7 @@
 
 import { useSiteLook } from "./site-look-context";
 import { useEffect, useRef, useState } from "react";
+import { useAwakeInterval } from "@homeup/core";
 import { flushSync } from "react-dom";
 import { Maximize2 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
@@ -43,11 +44,8 @@ export function HeroPhone({ demoHref: href = null }: { demoHref?: string | null 
   }, [live, demoHref]);
   const [scale, setScale] = useState(1);
   const screen = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (live || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setInterval(() => setShown((i) => (i + 1) % count), HOLD_MS);
-    return () => window.clearInterval(id);
-  }, [live, count]);
+  const [still] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useAwakeInterval(() => setShown((i) => (i + 1) % count), HOLD_MS, !live && !still);
   useEffect(() => {
     const el = screen.current;
     if (!el || !demoHref) return;

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { authGateway } from "@homeup/core";
+import { authGateway, clearServerReads } from "@homeup/core";
 import { useState } from "react";
 import { UserXIcon } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
@@ -41,6 +41,7 @@ export function useDeleteAccount() {
         return;
       }
       await authGateway.signOut(supabase).catch(() => {});
+      clearServerReads();
       toast.success(DELETE_ACCOUNT_COPY.done);
       window.location.assign("/login");
     } catch {

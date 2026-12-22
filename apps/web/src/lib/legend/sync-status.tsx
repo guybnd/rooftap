@@ -38,6 +38,7 @@ import {
   apartmentChecklistResponses$,
   documents$,
   isStoreSynced,
+  useAwakeInterval,
   useModules,
 } from '@homeup/core';
 
@@ -94,26 +95,23 @@ const POLL_MS = 1500;
 export function useLegendPendingCount(): number {
   const [count, setCount] = useState(0);
 
+  const read = () => {
+    let n = 0;
+    for (const [state$] of getAllSyncStates()) {
+      const pending = state$.getPendingChanges();
+      if (pending) n += Object.keys(pending).length;
+    }
+    setCount(n);
+  };
   useEffect(() => {
-    const read = () => {
-      let n = 0;
-      for (const [state$] of getAllSyncStates()) {
-        const pending = state$.getPendingChanges();
-        if (pending) n += Object.keys(pending).length;
-      }
-      setCount(n);
-    };
     read();
-    const timer = setInterval(read, POLL_MS);
     const onWake = () => read();
     window.addEventListener('online', onWake);
-    document.addEventListener('visibilitychange', onWake);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('online', onWake);
-      document.removeEventListener('visibilitychange', onWake);
-    };
+    return () => window.removeEventListener('online', onWake);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read only sets state
   }, []);
+  // Holds while the tab is hidden and reads once when it shows again.
+  useAwakeInterval(read, POLL_MS);
 
   return count;
 }

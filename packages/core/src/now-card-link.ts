@@ -9,8 +9,16 @@ export interface NowCardRanks<P> {
   pos: P;
   /** The rank of `ids[0]`. */
   rank0: number;
-  /** The card at each rank from `rank0` (core nowStackRankIds). */
+  /** The card at each rank from `rank0` (core nowStackRankWindow). */
   ids: readonly (string | null)[];
+  /** The queue in its own order, for a drag along the bar (core nowStackScrubQueue). */
+  queue?: readonly string[];
+  /**
+   * The phone stack takes a drag along the bar on the UI thread: the bar writes the queue place under
+   * the finger to `to` (-1 when no finger is down), and on letting go the place to land on to `end`
+   * first (-1: back to the nearest card). The cards fly through under the finger.
+   */
+  steer?: { to: P; end: P };
 }
 
 export interface NowCardLink<P> {

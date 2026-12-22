@@ -29,8 +29,6 @@ export const POP_TODAY_BAR = {
   keyHoldMs: 450,
   keyShowMs: 2500,
   key: { gap: 6, px: 11.5, swatch: { w: 12, h: 9, line: 2, radius: 3 }, pad: { x: 9, y: 6 }, radius: 10, line: 2, drop: 's' as const },
-  /** The row under the card: Back, "n of N left", Next card. */
-  nav: { gap: 8, px: 12.5, ink: '#555555' },
   /**
    * The current card's mark (Guy's pick B, HOUP-916): a box over its segment with a thick
    * outline and a pointer down to the card, in the card's colour. It slides along the bar
@@ -80,12 +78,6 @@ export function todayBarSegments(todayItems: HeroItem[], queueIds: readonly stri
   return out;
 }
 
-/** "3 of 8 left": where the card is in the queue, for the row under it. */
-export function todayBarPlace(index: number, count: number, doneToday = 0): string {
-  if (count > 0) return `${index + 1} of ${count} left`;
-  return doneToday > 0 ? 'All done today' : 'Nothing due today';
-}
-
 /** The bar's spoken label: "2 of 5 done, 1 late", or "All clear today" for the empty day's one full segment. */
 export function todayBarWords(segments: readonly TodayBarSegment[], done: number, late: number): string {
   if (segments.length === 1 && segments[0].id === TODAY_BAR_ALL_CLEAR) return 'All clear today';
@@ -103,14 +95,6 @@ export function todayBarPickHoldMs(from: number, to: number): number {
 }
 /** The longest one card step takes: a pull back lands in 300 ms on phone and web. */
 const TODAY_BAR_STEP_MS = 320;
-
-/**
- * The Next button's words under the card (Guy's pick E1, HOUP-917): the deck still wraps,
- * so on the last card it says where Next goes, and the bar's mark slides back to the start.
- */
-export function todayBarNextLabel(index: number, count: number): string {
-  return count > 1 && index === count - 1 ? 'Back to first' : 'Next card';
-}
 
 /** The id of the empty day's one full segment. */
 export const TODAY_BAR_ALL_CLEAR = 'all-clear';

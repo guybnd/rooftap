@@ -60,3 +60,15 @@ describe('core fold worklets under the phone Babel', () => {
     }
   });
 });
+
+describe('core stack worklets under the phone Babel (stack swipe)', () => {
+  const s = load(join(coreSrc, 'now-stack')) as typeof import('@homeup/core');
+
+  it('places cards, sizes the stack and maps a drag along the bar', () => {
+    expect(s.nowStackPlace(-1, -0.5, 4)).toBe(3.5);
+    expect(s.nowStackSameCard(2, 10, 4)).toBe(true);
+    expect(s.nowStackQueueAt(-1, 0, 4)).toBe(3);
+    expect(s.nowStackHeight(-0.5, 0, [200, 120, 160], -1e9, 0)).toBe(180);
+    expect(s.nowStackScrubQueue(1.5, [1, 2, 5])).toBe(0.5);
+  });
+});

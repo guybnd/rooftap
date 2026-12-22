@@ -5,7 +5,7 @@ import { createContext, useContext, useCallback, useEffect, useLayoutEffect, use
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig, useStableState } from "@homeup/core";
+import { fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig, useAwakeInterval, useStableState } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
 import { browserStore } from '@/lib/local-prefs-web';
 
@@ -339,21 +339,21 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    // Poll navigator.onLine as a fallback (DevTools offline toggle doesn't always fire events)
-    const interval = setInterval(() => {
-      setIsOnline((prev) => {
-        const current = navigator.onLine;
-        if (!prev && current) fetchAll();
-        return current;
-      });
-    }, 3000);
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      clearInterval(interval);
     };
   }, [fetchAll]);
+
+  // Poll navigator.onLine as a fallback (DevTools offline toggle doesn't always fire events).
+  // Holds while the tab is hidden.
+  useAwakeInterval(() => {
+    setIsOnline((prev) => {
+      const current = navigator.onLine;
+      if (!prev && current) fetchAll();
+      return current;
+    });
+  }, 3000);
 
   // Revalidate on window focus — but only if the data is stale (>30s), so
   // alt-tabbing doesn't reload the entire dataset on every focus.
