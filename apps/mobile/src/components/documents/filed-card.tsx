@@ -6,13 +6,15 @@
 // in, Looks right closes the card. Suggestions from the read sit under each
 // file with one tap to do them. State and rules: core useFiledCard.
 import * as React from 'react';
-import { View } from 'react-native';
-import { documentTypeHue, LIST_ROWS, suggestionAction, type FiledChipKind, type FiledEntry, type useFiledCard } from '@homeup/core';
-import { Bell, Check, Folder, Link2, Undo2, X, type IconComponent } from '@homeup/ui/src/icons';
+import { ActivityIndicator, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, LIST_ROWS, suggestionAction, type FileActionKind, type FiledChipKind, type FiledEntry, type useFiledCard } from '@homeup/core';
+import { Bell, Check, Folder, House, Link2, Receipt, ShoppingCart, Undo2, X, type IconComponent } from '@homeup/ui/src/icons';
 import { Button, Card, FieldChip, LeadingTile, Text, memoRow, usePopBlockIconInk } from '@homeup/ui';
 import { DOC_TYPE_GLYPH } from './document-row';
 
-const SUGGESTION_GLYPH: Record<string, IconComponent> = { reminder: Bell, link: Link2 };
+const SUGGESTION_GLYPH: Record<string, IconComponent> = { reminder: Bell, link: Link2, cost: Receipt };
+const ACTION_GLYPH: Record<FileActionKind, IconComponent> = { cost: Receipt, grocery: ShoppingCart, listing: House, reminder: Bell };
 
 type FiledCardState = ReturnType<typeof useFiledCard>;
 
@@ -62,6 +64,7 @@ function FiledCardView({
 
 function FiledFileRow({ entry, card, onChip }: { entry: FiledEntry; card: FiledCardState; onChip: (docId: string, kind: FiledChipKind) => void }) {
   const { row, file } = entry;
+  const router = useRouter();
   const xInk = usePopBlockIconInk();
   return (
     <>
@@ -102,6 +105,38 @@ function FiledFileRow({ entry, card, onChip }: { entry: FiledEntry; card: FiledC
           </View>
         );
       })}
+      {entry.done.map((d) => {
+        const line = fileActionDoneLine(d);
+        const Icon = ACTION_GLYPH[d.kind];
+        return (
+          <View key={`done-${d.kind}`} className="flex-row items-center gap-2.5 border-t border-border px-3.5 py-2">
+            <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-secondary">
+              <Icon size={14} className="text-muted-foreground" />
+            </View>
+            <Text className="min-w-0 flex-1 text-[13.5px] text-foreground">{line.label}</Text>
+            <Button variant="outline" size="sm" className="rounded-full" onPress={() => router.push(line.href as Href)}>
+              Open
+            </Button>
+          </View>
+        );
+      })}
+      {entry.actions.length > 0 && (
+        <View className="flex-row flex-wrap items-center gap-2 border-t border-border px-3.5 py-2.5">
+          <Text className="text-caption text-muted-foreground">Also add</Text>
+          {entry.actions.map((kind) => (
+            <FieldChip
+              key={kind}
+              tone="ghost"
+              icon={ACTION_GLYPH[kind]}
+              label={entry.busy === kind ? 'Adding' : FILE_ACTION_LABEL[kind]}
+              accessibilityLabel={`Add as ${FILE_ACTION_LABEL[kind]}`}
+              disabled={!!entry.busy}
+              onPress={() => void card.act(row.id, kind)}
+            />
+          ))}
+          {entry.busy && <ActivityIndicator size="small" />}
+        </View>
+      )}
     </>
   );
 }

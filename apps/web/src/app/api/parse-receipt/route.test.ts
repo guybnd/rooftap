@@ -28,10 +28,19 @@ vi.mock("@/lib/ai/access", async () => {
   return {
     AiBlockedError,
     aiBlockedResponse: (e: AiBlockedError) => NextResponse.json({ error: e.message, code: e.code }, { status: 402 }),
+    memberGroupId: async () => "g1",
     resolveAiKey: (...args: unknown[]) => resolveAiKeyMock(...args),
     recordAiRead: (...args: unknown[]) => recordAiReadMock(...args),
   };
 });
+// HOUP-1063: a saved document, read by its id.
+const rowMock = vi.fn();
+const contentsMock = vi.fn();
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+vi.mock("@/lib/mcp/tool-data", () => ({ toolData: (_a: unknown, viewer: unknown) => ({ row: (...args: unknown[]) => rowMock(viewer, ...args) }) }));
+vi.mock("@/lib/document-contents", () => ({ documentContents: (...args: unknown[]) => contentsMock(...args) }));
+const DOC_ID = "11111111-1111-4111-8111-111111111111";
+
 const SERVER_KEY = { provider: "gemini", apiKey: "k", source: "server", groupId: "g1" };
 
 function req(body: unknown): Request {
@@ -67,7 +76,7 @@ describe("POST /api/parse-receipt", () => {
 
     expect(res.status).toBe(200);
     expect(json).toEqual({ total: 42.5, retailer: "Woolworths" });
-    expect(parseReceiptFromImagesMock).toHaveBeenCalledWith(["data:image/png;base64,abc"], SERVER_KEY);
+    expect(parseReceiptFromImagesMock).toHaveBeenCalledWith(["data:image/png;base64,abc"], SERVER_KEY, null);
     expect(recordAiReadMock).toHaveBeenCalledWith(SERVER_KEY);
   });
 
@@ -110,6 +119,41 @@ describe("POST /api/parse-receipt", () => {
     expect(res.status).toBe(402);
     expect((await res.json()).code).toBe("ai_requires_plus");
     expect(parseReceiptFromImagesMock).not.toHaveBeenCalled();
+    expect(recordAiReadMock).not.toHaveBeenCalled();
+  });
+
+  it("reads a saved bill by its id, from its text, with only Documents on", async () => {
+    getSessionUserMock.mockResolvedValue({ id: "user-1" });
+    rowMock.mockResolvedValue({ id: DOC_ID });
+    contentsMock.mockResolvedValue({ text: "Total $88.50", images: [], mimeType: "application/pdf" });
+    parseReceiptFromImagesMock.mockResolvedValue({ total: 88.5 });
+    const { POST } = await import("./route");
+
+    const res = await POST(req({ documentId: DOC_ID }));
+    expect(await res.json()).toEqual({ total: 88.5 });
+    expect(requireModulesMock).toHaveBeenCalledWith("user-1", "documents");
+    expect(rowMock).toHaveBeenCalledWith({ userId: "user-1", groupId: "g1", shared: false }, "documents", DOC_ID);
+    expect(parseReceiptFromImagesMock).toHaveBeenCalledWith([], SERVER_KEY, "Total $88.50");
+  });
+
+  it("404s for a document this person may not see, and for a bad id", async () => {
+    getSessionUserMock.mockResolvedValue({ id: "user-1" });
+    rowMock.mockResolvedValue(null);
+    const { POST } = await import("./route");
+
+    expect((await POST(req({ documentId: DOC_ID }))).status).toBe(404);
+    expect((await POST(req({ documentId: "x" }))).status).toBe(404);
+    expect(contentsMock).not.toHaveBeenCalled();
+    expect(parseReceiptFromImagesMock).not.toHaveBeenCalled();
+  });
+
+  it("422s when the file holds nothing to read", async () => {
+    getSessionUserMock.mockResolvedValue({ id: "user-1" });
+    rowMock.mockResolvedValue({ id: DOC_ID });
+    contentsMock.mockResolvedValue({ text: null, images: [], mimeType: null });
+    const { POST } = await import("./route");
+
+    expect((await POST(req({ documentId: DOC_ID }))).status).toBe(422);
     expect(recordAiReadMock).not.toHaveBeenCalled();
   });
 });

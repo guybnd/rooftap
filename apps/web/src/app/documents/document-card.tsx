@@ -227,7 +227,7 @@ export function DocumentCard({
       ]
     : [];
 
-  const hasOpenSuggestion = !doc.legacy && openSuggestions(doc).length > 0;
+  const hasOpenSuggestion = !doc.legacy && openSuggestions(doc).some((s) => s.kind === 'reminder');
 
   return (
     <ListItem

@@ -1,5 +1,4 @@
 import { reportError } from "@homeup/core";
-import { authGateway } from "@homeup/core";
 import { scraperRequest } from "@/lib/gateways/web-search";
 import { NextResponse } from "next/server";
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
@@ -8,7 +7,7 @@ import { extractPdfText, extractImagesFromPdf } from "@/lib/pdf-server";
 import { resolveServerKey } from "@/lib/admin-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serverFiles } from "@/lib/files/server-files";
-import { createClient as createServerSupabase } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/supabase/session";
 import { requireModules } from "@/lib/server-modules";
 import { assertPublicUrl } from "@/lib/event-page";
 import { APARTMENT_PHOTO_URL_TTL_SECONDS } from "@homeup/core";
@@ -92,8 +91,8 @@ async function fetchListingHtml(url: string): Promise<string> {
 
 export async function POST(request: Request) {
   // Gate this AI-cost endpoint behind a valid session.
-  const authClient = await createServerSupabase();
-  const { data: { user } } = await authGateway.getUser(authClient);
+  // Cookie (web) or Bearer token (phone): a cookie-only check refused every phone read.
+  const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

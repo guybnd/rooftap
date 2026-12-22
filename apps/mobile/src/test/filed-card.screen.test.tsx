@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@homeup/ui';
 import { LIST_ROWS } from '@homeup/core';
+const push = vi.fn();
+vi.mock('expo-router', () => ({ useRouter: () => ({ push }) }));
+
 import { FiledCard } from '@/components/documents/filed-card';
 
 type Card = React.ComponentProps<typeof FiledCard>['card'];
@@ -17,6 +20,9 @@ const entry = (n: number, suggestions: unknown[] = []) => ({
     { kind: 'folder', label: 'Folder', set: false },
   ],
   suggestions,
+  actions: [] as string[],
+  done: [] as unknown[],
+  busy: null as string | null,
 });
 const reminder = (index: number, label: string) => ({ kind: 'reminder', label, date: '2027-01-01', amount: null, target: null, index });
 
@@ -28,6 +34,7 @@ function show(entries: ReturnType<typeof entry>[], over: { open?: boolean } = {}
     reading: 0,
     suggestionCount: entries.reduce((n, e) => n + e.suggestions.length, 0),
     take: vi.fn(),
+    act: vi.fn(),
     dismiss: vi.fn(),
     acceptAll: vi.fn(),
     undo: vi.fn(),
@@ -76,6 +83,21 @@ describe('the phone Filed card', () => {
     expect(card.undo).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Looks right'));
     expect(card.looksRight).toHaveBeenCalledTimes(1);
+  });
+
+  it('a shared picture can become a cost, a grocery bill or a listing in one tap', () => {
+    const { card } = show([{ ...entry(1), actions: ['cost', 'grocery', 'listing'] }]);
+    for (const [label, kind] of [['Cost', 'cost'], ['Grocery bill', 'grocery'], ['Listing', 'listing']]) {
+      fireEvent.click(screen.getByText(label));
+      expect(card.act).toHaveBeenLastCalledWith('d1', kind);
+    }
+  });
+
+  it('says what was added and opens it', () => {
+    show([{ ...entry(1), done: [{ kind: 'cost', id: 'c1', amount: 12340 }] }]);
+    expect(screen.getByText(/^Added to Costs, .*123/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Open'));
+    expect(push).toHaveBeenCalledWith('/costs');
   });
 
   it('one file at night: the card stays a dark panel, with light text on its chips', () => {

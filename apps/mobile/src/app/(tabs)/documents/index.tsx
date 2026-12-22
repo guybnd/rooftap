@@ -25,10 +25,12 @@ import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } fr
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow, ROW_LEAVE_MS } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
-import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useDocumentsPage, useFiledCard, type FiledChipKind, useRows, useStoreHelpers, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, groupDocumentsByCost, useDocumentListView, isFilable, MY_FILES_VIEW, setDocumentJustMe, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
+import { adoptLegacyDocument, createManualReminder, deleteDocument, deleteDocumentReminder, deleteLegacyDocument, documents$, useDocumentsPage, useFiledCard, type FiledChipKind, useRows, useStoreHelpers, createDocumentFolder, draftDocumentFolder, renameDocumentFolder, moveDocumentFolder, deleteDocumentFolder, folderDescendantIds, documentCostIds, documentLinksByDoc, groupDocumentsByCost, useDocumentListView, isFilable, MY_FILES_VIEW, setDocumentJustMe, type DocumentFolder, type DocumentSort, reminderKey, signedDocumentUrl, documentBucket, SIGNED_URL_TTL_SECONDS, syncDocumentReminder, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref, type Document, type DocumentLink, type UnifiedDocument, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { api } from '@/lib/api-client';
+import { setPendingShareImages } from '@/lib/share-ingest';
 import { useGroupTableRefetch } from '@homeup/core';
 import { DocumentRow } from '@/components/documents/document-row';
 import { DocumentCalendarFlow } from '@/features/calendar/document-calendar-flow';
@@ -833,8 +835,19 @@ export default function DocumentsSectionScreen() {
     [flatData, cards, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, docs, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, selecting, selectedKeys, openingKey]
   );
 
+  /** HOUP-1063: a saved picture starts a listing, the way a shared one did. */
+  const startListing = async (row: Document) => {
+    const url = await signedDocumentUrl(getCurrentSupabaseClient(), row.storage_path, undefined, documentBucket(row.source));
+    if (!url || !FileSystem.cacheDirectory) throw new Error('no address for the picture');
+    const ext = row.filename.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const { uri, status } = await FileSystem.downloadAsync(url, `${FileSystem.cacheDirectory}listing-${row.id}.${ext}`);
+    if (status !== 200) throw new Error(`the picture answered ${status}`);
+    setPendingShareImages([uri]);
+    router.push('/apartment/new');
+  };
+
   // HOUP-1062: the Filed card over the list, for the files just added.
-  const filedCard = useFiledCard({ supabase: getCurrentSupabaseClient(), groupId, userId: currentUserId, folders });
+  const filedCard = useFiledCard({ supabase: getCurrentSupabaseClient(), api, groupId, userId: currentUserId, folders, onListing: startListing, onFailed: toast.error });
   // The card sits above the list, so files that just came in bring the list back to its top.
   const filedCount = filedCard.entries.length;
   React.useEffect(() => {

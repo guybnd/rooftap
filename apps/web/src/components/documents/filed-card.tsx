@@ -8,17 +8,19 @@
 // one tap to do them. State and rules: core useFiledCard (filed-card.ts).
 // Phone twin: HOUP-1057.
 
-import { documentTypeHue, type FiledChipKind, type FiledEntry } from "@homeup/core";
+import Link from "next/link";
+import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, type FileActionKind, type FiledChipKind, type FiledEntry } from "@homeup/core";
 import type { useFiledCard } from "@homeup/core";
 import { FieldChip } from "@/components/ui/field-chip";
-import { Bell, Check, Folder, Link2, Undo2, X, type IconComponent } from "@/components/ui/icons";
+import { Bell, Check, Folder, House, Link2, Receipt, ShoppingCart, Undo2, X, type IconComponent } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from "@/components/ui/list-item";
 import { DOC_TYPE_GLYPH } from "@/app/documents/document-card";
 
-const SUGGESTION_GLYPH: Record<string, IconComponent> = { reminder: Bell, link: Link2 };
+const SUGGESTION_GLYPH: Record<string, IconComponent> = { reminder: Bell, link: Link2, cost: Receipt };
+const ACTION_GLYPH: Record<FileActionKind, IconComponent> = { cost: Receipt, grocery: ShoppingCart, listing: House, reminder: Bell };
 
 export function FiledCard({
   card,
@@ -106,6 +108,35 @@ function FiledFileRow({
           </div>
         );
       })}
+      {entry.done.map((d) => {
+        const line = fileActionDoneLine(d);
+        const Icon = ACTION_GLYPH[d.kind];
+        return (
+          <div key={`done-${d.kind}`} className="flex items-center gap-2.5 border-t px-3.5 py-2 text-[13.5px]">
+            <span className="grid size-7 flex-none place-items-center rounded-[9px] bg-secondary">
+              <Icon aria-hidden className="size-3.5 text-muted-foreground" />
+            </span>
+            <span className="min-w-0 flex-1">{line.label}</span>
+            <Button variant="outline" size="sm" className="rounded-full" render={<Link href={line.href} />}>
+              Open
+            </Button>
+          </div>
+        );
+      })}
+      {entry.actions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">
+          <span className="text-xs text-muted-foreground">Also add</span>
+          {entry.actions.map((kind) => {
+            const Icon = ACTION_GLYPH[kind];
+            return (
+              <FieldChip key={kind} tone="ghost" disabled={!!entry.busy} aria-label={`Add as ${FILE_ACTION_LABEL[kind]}`} onClick={() => void card.act(row.id, kind)}>
+                <Icon aria-hidden />
+                {entry.busy === kind ? "Adding" : FILE_ACTION_LABEL[kind]}
+              </FieldChip>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

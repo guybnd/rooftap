@@ -693,7 +693,7 @@ function DocumentsView() {
   };
   // HOUP-1055: the Filed card over the list, for the files just added.
   const filedSupabase = useMemo(() => createClient(), []);
-  const filedCard = useFiledCard({ supabase: filedSupabase, groupId, userId: currentUserId, folders });
+  const filedCard = useFiledCard({ supabase: filedSupabase, api, onFailed: toast.error, groupId, userId: currentUserId, folders });
   const onFiledChip = (docId: string, kind: FiledChipKind) => {
     const doc = docs.find((d) => d.storeId === docId);
     if (!doc) return;

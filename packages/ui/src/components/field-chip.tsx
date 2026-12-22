@@ -24,11 +24,12 @@ export interface FieldChipProps {
   /** The field holds a guess or a value; false for a chip that only offers to add one. */
   set?: boolean;
   tone?: 'field' | 'ghost' | 'good';
+  disabled?: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
 }
 
-export function FieldChip({ label, icon: Icon, set = false, tone = 'field', onPress, accessibilityLabel }: FieldChipProps) {
+export function FieldChip({ label, icon: Icon, set = false, tone = 'field', disabled, onPress, accessibilityLabel }: FieldChipProps) {
   const material = useThemeMaterial();
   const page = usePopPage();
   // On a bright block (a night card with one lead tile) text turns to ink, so
@@ -41,10 +42,11 @@ export function FieldChip({ label, icon: Icon, set = false, tone = 'field', onPr
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       hitSlop={action ? 6 : { top: 9, bottom: 9, left: 3, right: 3 }}
-      className="max-w-full"
+      className={cn('max-w-full', disabled && 'opacity-50')}
     >
       <View
         className={cn(

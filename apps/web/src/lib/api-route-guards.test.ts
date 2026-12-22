@@ -205,4 +205,12 @@ describe("API route guards", () => {
     expect(gatesModule(src.replace(/requireModules\([^)]*\)/g, ""), "groceries")).toBe(false);
     expect(gatesModule(src, "recipes")).toBe(false);
   });
+
+  // The phone sends a Bearer token and has no cookie. A route that checks only
+  // the cookie answers every phone 401, as parse-listing did until HOUP-1063.
+  it("only web-only routes check the cookie alone", () => {
+    const COOKIE_ONLY = ["auth/bypass"];
+    const cookieOnly = [...found].filter(([, src]) => src.includes("@/lib/supabase/server") && !src.includes("getSessionUser")).map(([route]) => route);
+    expect(cookieOnly.sort(), "use getSessionUser (lib/supabase/session.ts), which takes the phone's token too").toEqual(COOKIE_ONLY);
+  });
 });

@@ -123,6 +123,9 @@ export interface ParsedReceipt {
 
 const RECEIPT_SYSTEM_PROMPT = `You are a receipt and invoice parser. Given photo(s) of a purchase receipt or invoice, extract structured data. Only include information explicitly visible. Output the purchase date as ISO format (yyyy-mm-dd). Output the grand total as a number in the receipt's currency (no symbols). If a single main product is identifiable, extract its model and serial number. Classify the main item into one of: appliance, electronics, furniture, other. List the purchased line items with their prices when shown.`;
 
+/** A bill states its total on its first pages. */
+const RECEIPT_TEXT_MAX_CHARS = 20_000;
+
 const RECEIPT_SCHEMA_NAME = "parsed_receipt";
 
 const RECEIPT_SCHEMA = {
@@ -157,12 +160,15 @@ const RECEIPT_SCHEMA = {
   additionalProperties: false,
 };
 
-export async function parseReceiptFromImages(dataUrls: string[], key?: AiCallKey): Promise<ParsedReceipt> {
+/** Reads a receipt or invoice from its pictures, or from `text` when the file has it (a PDF bill). */
+export async function parseReceiptFromImages(dataUrls: string[], key?: AiCallKey, text?: string | null): Promise<ParsedReceipt> {
   const provider = key?.provider ?? (await resolveParsingProvider("receipt"));
 
   const parsed = await runStructuredParse(provider, {
     systemPrompt: RECEIPT_SYSTEM_PROMPT,
-    userText: "Parse this purchase receipt / invoice from the photo(s):",
+    userText: text
+      ? `Parse this purchase receipt / invoice from its text, between the lines:\n-----\n${text.slice(0, RECEIPT_TEXT_MAX_CHARS)}\n-----`
+      : "Parse this purchase receipt / invoice from the photo(s):",
     images: dataUrls,
     schema: RECEIPT_SCHEMA,
     schemaName: RECEIPT_SCHEMA_NAME,

@@ -16,6 +16,9 @@ import { formatDate } from '../../locale';
 import { docTypeLabel } from './documents';
 import type { FileSuggestion } from './file-reading';
 import { quickUploadFields } from './file-guess';
+import { fileIsPaid } from './file-actions';
+import { getEnabledModules } from '../../modules-store';
+import { isFeatureEnabled } from '../../module-features';
 
 /** One file on the card: what it came in as, so Undo can put it back. */
 export interface FiledFile {
@@ -116,17 +119,22 @@ export interface OpenSuggestion extends FileSuggestion {
   index: number;
 }
 
-/** The suggestions on a file that nobody took or dismissed yet. Reminders only until the Assistant line (HOUP-1056) can do the rest. */
-export function openSuggestions(row: Pick<Document, 'metadata'>): OpenSuggestion[] {
+/** The suggestions on a file that nobody took or dismissed yet. Links wait for the Assistant line (HOUP-1056). */
+export function openSuggestions(row: Pick<Document, 'metadata' | 'private'>): OpenSuggestion[] {
   const meta = readMeta(row);
   const answered = new Set(meta.answered ?? []);
+  // A bill already added is not suggested again, and a Just me file never reaches the household's costs.
+  const paid = !!row.private || fileIsPaid(row);
+  // Modules: a file on a cost needs documents and costs (module-features.ts).
+  const costOn = isFeatureEnabled('documents.costs', getEnabledModules());
   return (meta.suggestions ?? [])
     .map((s, index) => ({ ...s, index }))
-    .filter((s) => !answered.has(s.index) && SUGGESTION_ACTIONS.has(s.kind) && (s.kind !== 'reminder' || !!s.date));
+    .filter((s) => {
+      if (answered.has(s.index)) return false;
+      if (s.kind === 'reminder') return !!s.date;
+      return s.kind === 'cost' && costOn && !paid;
+    });
 }
-
-/** The kinds the card can act on with one tap. */
-const SUGGESTION_ACTIONS = new Set<FileSuggestion['kind']>(['reminder']);
 
 /** The metadata change that marks suggestions as taken or dismissed. */
 export function answeredPatch(row: Pick<Document, 'metadata'>, indexes: number[]): Pick<Document, 'metadata'> {
@@ -155,7 +163,7 @@ export function takenReminders(row: Pick<Document, 'metadata'>): number[] {
 
 /** Undo for one file: back to how it came in, with no read left on it. */
 export function undoPatch(file: FiledFile, row: Pick<Document, 'metadata'>): Partial<Document> {
-  const { read: _read, ...rest } = row.metadata ?? {};
+  const { read: _read, filed: _filed, ...rest } = row.metadata ?? {};
   return {
     title: file.plain.title,
     doc_type: file.plain.docType,
