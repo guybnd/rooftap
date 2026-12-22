@@ -12,7 +12,7 @@ import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
 import { Paperclip } from '@homeup/ui/src/icons';
-import { Text, Button } from '@homeup/ui';
+import { Text, Button, toast } from '@homeup/ui';
 import {
   deleteDocument,
   documentBucket,
@@ -225,17 +225,18 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
         groupId={groupId}
-        groupTags={groupTags}
-        onUploaded={(doc) => {
+        stayHere
+        onAdded={(docs) => {
           // Modules: linking a document to this bill needs documents and costs (module-features.ts).
           if (!isFeatureEnabled('documents.costs', getEnabledModules())) return;
-          void linkDocument({
-            supabase: getCurrentSupabaseClient(),
-            documentId: doc.id,
-            groupId,
-            entityType: 'cost_item',
-            entityId: costItemId,
-          }).then(() => void loadLinks());
+          const supabase = getCurrentSupabaseClient();
+          void Promise.allSettled(
+            docs.map((doc) => linkDocument({ supabase, documentId: doc.id, groupId, entityType: 'cost_item', entityId: costItemId }))
+          ).then((links) => {
+            // One link that fails never hides the files that did link.
+            if (links.some((l) => l.status === 'rejected')) toast.error("Saved to Documents, but couldn't link it to this cost");
+            void loadLinks();
+          });
         }}
       />
 

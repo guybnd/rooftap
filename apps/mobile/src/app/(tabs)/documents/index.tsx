@@ -1000,8 +1000,10 @@ export default function DocumentsSectionScreen() {
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
         groupId={group.id}
-        groupTags={groupTags}
-        onUploaded={() => void load()}
+        onAdded={() => void load()}
+        folderId={browsing && folderId !== MY_FILES_VIEW ? folderId : null}
+        justMe={justMeOn && folderId === MY_FILES_VIEW}
+        stayHere
       />
 
       <DocumentEditSheet

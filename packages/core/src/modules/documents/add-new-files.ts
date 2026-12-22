@@ -1,6 +1,6 @@
 // HOUP-1057 (pick "where", A): the one way a file is added to Documents, for
 // every entry point (the Documents page's Add files and drop, the + button's
-// Scan doc, and the phone's capture and share-in). A file is saved at once,
+// Doc shortcut, and the phone's capture and share-in). A file is saved at once,
 // with no questions: named and filed by the rules guesser (newFileFields,
 // HOUP-1053), shown on the Filed card (HOUP-1055), then read by the server
 // and refiled by what it says (readNewFile, HOUP-1054). The person fixes a

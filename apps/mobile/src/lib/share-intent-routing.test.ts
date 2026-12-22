@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_MODULE_IDS, isFeatureEnabled, type ModuleFeatureId, type ModuleId } from '@homeup/core';
+import { ALL_MODULE_IDS, isFeatureEnabled, type ModuleFeatureId } from '@homeup/core';
 import {
-  availableShareCategories,
   resolveShareRoute as resolveWith,
   type MinimalShareIntent,
 } from './share-intent-routing';
@@ -28,7 +27,7 @@ describe('resolveShareRoute', () => {
     });
   });
 
-  it('routes one or more shared images to the media path with their full file info (HOUP-265: the share action picker needs mimeType/fileName, not just uris)', () => {
+  it('routes one or more shared images to the media path with their full file info', () => {
     const files = [
       { path: 'file:///cache/a.jpg', mimeType: 'image/jpeg', fileName: 'a.jpg' },
       { path: 'file:///cache/b.png', mimeType: 'image/png', fileName: 'b.png' },
@@ -37,7 +36,7 @@ describe('resolveShareRoute', () => {
     expect(decision).toEqual({ kind: 'media', files });
   });
 
-  it('routes a single shared image to the media path the same way (HOUP-265: single vs multi is decided by the picker, not resolveShareRoute)', () => {
+  it('routes a single shared image to the media path the same way', () => {
     const files = [{ path: 'file:///cache/a.jpg', mimeType: 'image/jpeg', fileName: 'a.jpg' }];
     const decision = resolveShareRoute(intent({ type: 'media', files }));
     expect(decision).toEqual({ kind: 'media', files });
@@ -82,14 +81,6 @@ describe('resolveShareRoute with modules switched off', () => {
   const twoPhotos = intent({ type: 'media', files: [photo, { ...photo, path: 'file:///cache/b.jpg', fileName: 'b.jpg' }] });
   const ics = intent({ type: 'file', files: [{ path: 'file:///cache/invite.ics', mimeType: 'text/calendar', fileName: 'invite.ics' }] });
 
-  // Which modules each share category writes into.
-  const CATEGORY_NEEDS: Record<string, ModuleId[]> = {
-    document: ['documents'],
-    invoice: ['costs', 'documents'],
-    grocery: ['groceries'],
-    apartment: ['search'],
-  };
-
   it.each(ALL_MODULE_IDS)('with %s off', (off) => {
     const enabled = new Set<string>(ALL_MODULE_IDS.filter((m) => m !== off));
     const feature = featuresFor(enabled);
@@ -98,31 +89,14 @@ describe('resolveShareRoute with modules switched off', () => {
     expect(resolveWith(ics, feature).kind).toBe(off === 'search' ? 'unavailable' : 'ics');
     // Several files are saved as documents.
     expect(resolveWith(twoPhotos, feature).kind).toBe(off === 'documents' ? 'unavailable' : 'media');
-    // One file opens the picker, which still has other categories to offer.
-    expect(resolveWith(onePhoto, feature).kind).toBe('media');
-
-    expect(availableShareCategories(feature)).toEqual(
-      ['document', 'invoice', 'grocery', 'apartment'].filter((c) => !CATEGORY_NEEDS[c].includes(off))
-    );
+    // One photo can still start a listing when Documents is off.
+    expect(resolveWith(onePhoto, feature)).toEqual(off === 'documents' ? { kind: 'listing', file: photo } : { kind: 'media', files: [photo] });
   });
 
-  it('offers every share category when every module is on', () => {
-    expect(availableShareCategories(featuresFor(allOn))).toEqual(['document', 'invoice', 'grocery', 'apartment']);
-  });
-
-  it('resolves a single file to unavailable when no share category is left', () => {
-    const feature = featuresFor(new Set(['household', 'calendar', 'checklists', 'recipes', 'setup']));
-    expect(availableShareCategories(feature)).toEqual([]);
+  it('never saves a shared photo into a switched-off Documents', () => {
+    const feature = featuresFor(new Set(['costs', 'groceries']));
     expect(resolveWith(onePhoto, feature)).toEqual({ kind: 'unavailable' });
-    expect(resolveWith(url, feature)).toEqual({ kind: 'unavailable' });
-    expect(resolveWith(ics, feature)).toEqual({ kind: 'unavailable' });
-  });
-
-  it('keeps a single file when only one share category is left', () => {
-    const feature = featuresFor(new Set(['groceries']));
-    expect(availableShareCategories(feature)).toEqual(['grocery']);
-    expect(resolveWith(onePhoto, feature).kind).toBe('media');
-    expect(resolveWith(twoPhotos, feature).kind).toBe('unavailable');
+    expect(resolveWith(twoPhotos, feature)).toEqual({ kind: 'unavailable' });
   });
 
   it('still ignores an unsupported share as none, whatever is switched off', () => {

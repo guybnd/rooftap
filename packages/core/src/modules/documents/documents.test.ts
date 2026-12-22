@@ -18,15 +18,12 @@ import {
   listUnifiedDocuments,
   visibleDocumentLinks,
   documentLinkHref,
-  isCaptureCategoryEnabled,
   documentExpiryCounts,
   documentListSections,
   documentTypeHue,
   documentExpiryBand,
   DOCUMENTS_HUE,
-  CAPTURE_CATEGORY_FEATURES,
   DOCUMENT_MAX_BYTES,
-  type CaptureCategoryId,
   type DocumentUploadInput,
 } from './documents';
 import { ALL_MODULE_IDS } from '../../modules';
@@ -390,27 +387,6 @@ describe('visibleDocumentLinks', () => {
       .map((l) => l.entity_type)
       .filter((t) => off !== 'documents' && NEEDS[t] !== off);
     expect(shown).toEqual(expected);
-  });
-});
-
-describe('isCaptureCategoryEnabled', () => {
-  const NEEDS: Record<CaptureCategoryId, string[]> = {
-    document: ['documents'],
-    other: ['documents'],
-    invoice: ['costs', 'documents'],
-    grocery: ['groceries'],
-    apartment: ['search'],
-  };
-  const ids = Object.keys(CAPTURE_CATEGORY_FEATURES) as CaptureCategoryId[];
-
-  it('offers every category when every module is on', () => {
-    for (const id of ids) expect(isCaptureCategoryEnabled(id, (f) => isFeatureEnabled(f, allOn)), id).toBe(true);
-  });
-
-  it.each(offEach)('with %s off, hides only the categories that write into it', (off, enabled) => {
-    for (const id of ids) {
-      expect([id, isCaptureCategoryEnabled(id, (f) => isFeatureEnabled(f, enabled))]).toEqual([id, !NEEDS[id].includes(off)]);
-    }
   });
 });
 

@@ -1040,25 +1040,3 @@ export function visibleDocumentLinks<T extends Pick<DocumentLink, 'entity_type'>
     return !!id && feature(id);
   });
 }
-
-/** The categories a capture or share can file a file under (web capture
- *  sheet, mobile CaptureFlow), each with the features it writes through.
- *  An invoice adds a cost and files the bill as a document linked to it, so
- *  it needs Documents as well as Costs. */
-export const CAPTURE_CATEGORY_FEATURES = {
-  document: ['capture.document'],
-  other: ['capture.document'],
-  invoice: ['capture.cost', 'documents.costs'],
-  grocery: ['capture.grocery-bill'],
-  apartment: ['capture.listing'],
-} as const satisfies Record<string, readonly ModuleFeatureId[]>;
-
-export type CaptureCategoryId = keyof typeof CAPTURE_CATEGORY_FEATURES;
-
-/** Whether a capture or share category is offered. `feature` is useModules().feature. */
-export function isCaptureCategoryEnabled(
-  id: CaptureCategoryId,
-  feature: (id: ModuleFeatureId) => boolean
-): boolean {
-  return CAPTURE_CATEGORY_FEATURES[id].every((f) => feature(f));
-}

@@ -31,7 +31,7 @@ import {
   ListChecks,
   ListTodo,
   Plus,
-  ScanLine,
+  FileText,
   ShoppingCart,
   Wallet,
   type IconComponent,
@@ -67,7 +67,6 @@ import {
   groceryItems$,
   hiddenWithDisabledModules,
   householdTasks$,
-  listDocumentTags,
   listSetupStores,
   looksLikeQuestion,
   openAssistantPopup,
@@ -180,7 +179,6 @@ export function CaptureSheet() {
   const openRoute = useOpenRoute();
 
   const [activeModal, setActiveModal] = React.useState<ComposeKind | null>(null);
-  const [groupTags, setGroupTags] = React.useState<string[]>([]);
 
   // Quick-create targets from a search hit or an "Add as…" chip (HOUP-147).
   // Mirrors web's editingTask/newTaskTitle triad per type — `key`-remounting
@@ -353,14 +351,6 @@ export function CaptureSheet() {
     };
   }, [groupId, setupOn, open, activeModal]);
 
-  // The Doc tile's groupTags aren't exposed by useDataCache() — fetch them the
-  // same way apps/mobile/src/app/(tabs)/documents/index.tsx does.
-  React.useEffect(() => {
-    if (activeModal !== 'doc' || !groupId) return;
-    const supabase = getCurrentSupabaseClient();
-    listDocumentTags(supabase, groupId).then(setGroupTags).catch(() => {});
-  }, [activeModal, groupId]);
-
   const openCompose = (kind: ComposeKind) => {
     if (kind === 'recipe') setRecipeMounted(true);
     setActiveModal(kind);
@@ -472,7 +462,7 @@ export function CaptureSheet() {
     { key: 'grocery', label: 'Grocery', section: 'groceries', icon: ShoppingCart, run: () => openCompose('grocery') },
     { key: 'cost', label: 'Cost', section: 'costs', icon: Wallet, run: () => openCompose('cost') },
     { key: 'setup', label: 'Setup', section: 'setup', icon: Home, run: () => { setEditingSetup(undefined); openCompose('setup'); } },
-    { key: 'doc', label: 'Scan doc', section: 'documents', icon: ScanLine, onlineOnly: true, run: () => openCompose('doc') },
+    { key: 'doc', label: 'Doc', section: 'documents', icon: FileText, onlineOnly: true, run: () => openCompose('doc') },
     { key: 'apartment', label: 'Listing', section: 'search', icon: Building2, onlineOnly: true, run: () => navigateTo('/apartment/new') },
     { key: 'checklist', label: 'Viewing checklist', section: 'search', icon: ClipboardCheck, run: () => navigateTo('/checklist') },
     { key: 'recipe', label: 'Recipe', section: 'recipes', icon: ChefHat, run: () => openCompose('recipe') },
@@ -771,8 +761,6 @@ export function CaptureSheet() {
               open={activeModal === 'doc'}
               onClose={() => setActiveModal(null)}
               groupId={groupId}
-              groupTags={groupTags}
-              onUploaded={() => setActiveModal(null)}
             />
           </SheetPresence>
         </>

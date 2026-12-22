@@ -19,8 +19,8 @@ const ALLOWED = new Set([
   "apps/web/src/lib/recipe-capture.ts",
   "apps/mobile/src/features/recipes/recipe-capture.ts",
 ]);
-/** Shrinks only: the phone flow moves onto addNewFiles next. */
-const BASELINE = new Set(["apps/mobile/src/components/documents/capture-flow.tsx"]);
+/** Shrinks only. Empty since the phone flow moved onto addNewFiles (HOUP-1057). */
+const BASELINE = new Set<string>([]);
 
 function files(dir: string): string[] {
   const out: string[] = [];

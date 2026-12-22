@@ -4,7 +4,7 @@
 // logic) is unit-testable without mocking expo-share-intent/expo-router/
 // expo-file-system — see this file's .test.ts for the "given an intent
 // shape, assert the target route" coverage the ticket's plan recommended.
-import { isCaptureCategoryEnabled, type CaptureCategoryId, type ModuleFeatureId } from '@homeup/core';
+import type { ModuleFeatureId } from '@homeup/core';
 
 export interface ShareIntentFileLike {
   path: string;
@@ -21,6 +21,8 @@ export interface MinimalShareIntent {
 export type ShareRouteDecision =
   | { kind: 'weburl'; href: string }
   | { kind: 'media'; files: ShareIntentFileLike[] }
+  /** One photo with Documents off: it starts a home search listing. */
+  | { kind: 'listing'; file: ShareIntentFileLike }
   | { kind: 'ics'; file: ShareIntentFileLike }
   /** Every place that could take this share is in a switched-off module. */
   | { kind: 'unavailable' }
@@ -30,19 +32,9 @@ export function isIcsFile(file: { mimeType: string; fileName: string }): boolean
   return file.mimeType === 'text/calendar' || file.fileName.toLowerCase().endsWith('.ics');
 }
 
-/** The share action picker's categories, in <CaptureFlow/>'s SHARE_CATEGORIES order. */
-export const SHARE_CATEGORY_IDS = ['document', 'invoice', 'grocery', 'apartment'] as const satisfies readonly CaptureCategoryId[];
-
-/** The share categories whose modules are on. `feature` answers a module-features.ts id. */
-export function availableShareCategories(feature: (id: ModuleFeatureId) => boolean): CaptureCategoryId[] {
-  return SHARE_CATEGORY_IDS.filter((id) => isCaptureCategoryEnabled(id, feature));
-}
-
-// HOUP-265: `media` carries the full file list (not just uris) so the
-// consumer can open the share action picker — <CaptureFlow/>'s "Save doc"/
-// "Add a cost"/"Add grocery bill" paths need each file's mimeType/fileName,
-// not only its uri (only the "Add apartment listing" branch needs uris).
-// Modules: a destination whose module is off is never offered; when none is
+// HOUP-1061: a shared picture is saved to Documents at once, so `media` needs
+// Documents on. With Documents off, one photo can still start a home search
+// listing. A destination in a switched-off module is never used; when none is
 // left the share resolves to `unavailable` (module-features.ts).
 export function resolveShareRoute(
   intent: MinimalShareIntent,
@@ -53,10 +45,9 @@ export function resolveShareRoute(
     return { kind: 'weburl', href: `/apartment/new?listing_url=${encodeURIComponent(intent.webUrl)}` };
   }
   if (intent.type === 'media' && intent.files?.length) {
-    // Two or more files skip the picker and are saved as documents.
-    const usable =
-      intent.files.length > 1 ? feature('capture.document') : availableShareCategories(feature).length > 0;
-    return usable ? { kind: 'media', files: intent.files } : { kind: 'unavailable' };
+    if (feature('capture.document')) return { kind: 'media', files: intent.files };
+    if (intent.files.length === 1 && feature('capture.listing')) return { kind: 'listing', file: intent.files[0] };
+    return { kind: 'unavailable' };
   }
   if (intent.type === 'file' && intent.files?.length) {
     const icsFile = intent.files.find(isIcsFile);
