@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/client';
 import { api } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
-import { deleteDocument, deleteLegacyDocument, adoptLegacyDocument, docTypeLabel, uploadDocument, DOCUMENT_ACCEPT_ATTR, type UnifiedDocument } from '@/lib/documents';
+import { deleteDocument, deleteLegacyDocument, adoptLegacyDocument, docTypeLabel, fileUploadInput, DOCUMENT_ACCEPT_ATTR, type UnifiedDocument } from '@/lib/documents';
 import { deleteDocumentReminder } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { DocumentsSectionLabel, FolderPath, NewFolderButton, ROW_LEAVE_MS } from '@/components/documents/folder-browser';
@@ -40,7 +40,6 @@ import {
   groupDocumentsByCost,
   documentExpiryCounts,
   folderBreadcrumb,
-  newFileFields,
   TYPE_FILTERS,
   PRESETS,
   sameSet,
@@ -49,7 +48,7 @@ import {
   setDocumentJustMe,
   type DocumentFolder,
 } from '@homeup/core';
-import { documents$, filedWasUndone, markFiledRead, plainFiled, readNewFile, showFiled, useFiledCard, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
+import { addNewFiles, documents$, useFiledCard, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { ListGroup } from '@/components/ui/list-item';
@@ -682,27 +681,13 @@ function DocumentsView() {
     if (!groupId || files.length === 0) return;
     const into = explorerView === 'folder' && !search.trim() && folderId !== MY_FILES_VIEW ? folderId : null;
     setUploading((n) => n + files.length);
-    const supabase = createClient();
-    let failed = 0;
-    for (const file of files) {
-      try {
-        // A file dropped on My files is filed as Just me (HOUP-851).
-        const justMe = justMeOn && folderId === MY_FILES_VIEW;
-        const guess = newFileFields({ filename: file.name, mimeType: file.type || null }, { docs, folders, folderId: into, justMe });
-        const doc = await uploadDocument({ supabase, groupId, file, source: 'capture', justMe, ...guess });
-        // The Filed card shows it at once; the server reads it next and files
-        // it by what it says (HOUP-1054). The upload never waits on the read.
-        showFiled(groupId, [plainFiled(doc, into)]);
-        void readNewFile({ api, supabase, groupId, doc, uploaded: guess, droppedFolderId: into, stillWanted: () => !filedWasUndone(doc.id) }).finally(() =>
-          markFiledRead(doc.id),
-        );
-      } catch (e) {
-        failed += 1;
-        toast.error(e instanceof Error ? e.message : "Couldn't add that file");
-      } finally {
-        setUploading((n) => n - 1);
-      }
-    }
+    // A file dropped on My files is filed as Just me (HOUP-851).
+    const justMe = justMeOn && folderId === MY_FILES_VIEW;
+    // The one way a file is added (core addNewFiles): saved at once, shown on
+    // the Filed card, then read by the server and filed by what it says.
+    const { added, failed: lost } = await addNewFiles({ api, supabase: createClient(), groupId, files: files.map(fileUploadInput), folderId: into, justMe, history: docs, folders, onEach: () => setUploading((n) => n - 1) });
+    for (const f of lost) toast.error(`${f.filename}: ${f.error}`);
+    const failed = files.length - added.length;
     if (files.length - failed > 0) hapticCommit();
     await load();
   };

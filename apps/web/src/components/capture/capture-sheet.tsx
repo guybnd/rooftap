@@ -1,11 +1,10 @@
 "use client";
 
-// FLUX-104: the global capture sheet. Two steps — pick a source (photo/file),
-// then a category (Invoice / Grocery Bill / Document / Other) — routing each
-// category into the central documents store (src/lib/documents.ts) and linking
-// it to the right service. Mounted once at shell level (inside DataCacheProvider
-// so it has the active groupId); opened from the desktop "+ Capture" and the
-// mobile raised "+".
+// FLUX-104: the global capture sheet, opened from the desktop "+ Capture" and
+// the mobile raised "+". Its Doc tile (HOUP-1057) offers Upload a file and
+// Scan or take a photo; whatever comes in is saved at once with no questions
+// (core addNewFiles) and shown on the Filed card on Documents. Mounted once at
+// shell level (inside DataCacheProvider so it has the active groupId).
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -16,18 +15,13 @@ import {
   Upload,
   FileText,
   ShoppingCart,
-  Receipt,
-  File as FileIcon,
   Loader2,
   ArrowLeft,
-  Tag,
-  Sparkles,
   Wallet,
   ChevronRight,
   ListChecks,
   ClipboardCheck,
   Building2,
-  ScanLine,
   Search,
   Plus,
   Check,
@@ -48,8 +42,8 @@ import { useDataCache } from "@/lib/data-cache";
 import { useCapture } from "@/components/capture/capture-context";
 import { getCaptureLauncherCurrentKey } from "@/components/capture/launcher-current";
 import { useSectionSettings } from "@/lib/use-section";
-import { getEnabledModules, getEnabledSections, getSectionByPath, hiddenWithDisabledModules, isCaptureCategoryEnabled, isFeatureEnabled, looksLikeQuestion, listSetupStores, openAssistantPopup, useAssistantUnread, sectionHue, syncedGroupId, useLatched, useModules, useReconnectSync, useStoreHelpers, householdTasks$, groceryItems$, costItems$, setupItems$, recipes$ as recipesStore$, checklists$ as checklistsStore$, shopperWants$ } from "@homeup/core";
-import { dialog, launcherColumns, noteJustAdded } from "@homeup/core";
+import { getEnabledSections, getSectionByPath, hiddenWithDisabledModules, looksLikeQuestion, listSetupStores, openAssistantPopup, useAssistantUnread, sectionHue, syncedGroupId, useLatched, useModules, useReconnectSync, useStoreHelpers, householdTasks$, groceryItems$, costItems$, setupItems$, recipes$ as recipesStore$, checklists$ as checklistsStore$, shopperWants$ } from "@homeup/core";
+import { launcherColumns, noteJustAdded } from "@homeup/core";
 import { useGlobalSearchIndex, resolveGlobalHitAction, type GlobalHit } from "@/hooks/use-global-search-index";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from "@/hooks/use-overdue-task-count";
@@ -65,38 +59,13 @@ import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
 import { RooftapTile } from "@/components/brand/rooftap-mark";
 import { toastItemAdded } from "@/lib/added-toast";
-import {
-  uploadDocument,
-  registerDocument,
-  linkDocument,
-  renameDocument,
-  listDocumentTags,
-  validateDocumentFile,
-  docTypeLabel,
-  DOC_TYPE_PICKER_OPTIONS,
-  DOCUMENT_ACCEPT_ATTR,
-} from "@/lib/documents";
-import { createOneOffCostItem, listCostItems, costItemsToOptions } from '@homeup/core';
-import { DOCUMENT_MAX_LABEL, syncDocumentReminder, todayISO } from '@homeup/core';
-import { SearchablePicker } from "@/components/ui/searchable-picker";
-import { TagInput } from "@/components/ui/tag-input";
-import { Switch } from "@/components/ui/switch";
-import { MetadataSubForm } from "@/components/documents/metadata-subform";
-import {
-  fetchTodaySession,
-  fetchGroceryItemsFromServer,
-  ensureSession,
-  updateSession,
-  applyReceiptLearning,
-  syncSession,
-  type ParsedReceipt,
-} from '@homeup/core';
-import { uploadReceipt } from '@/lib/grocery-sessions';
-import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
-import type { CostItem, DocType, GroceryItem, HouseholdTask, SetupItem, SetupStore, Recipe, Checklist, ShopperWant } from '@homeup/core';
-import { displayLocale } from "@homeup/core";
+import { validateDocumentFile, fileUploadInput, DOCUMENT_ACCEPT_ATTR } from "@/lib/documents";
+import { addNewFiles, DOCUMENT_MAX_LABEL, MY_FILES_VIEW } from '@homeup/core';
+import { api } from '@/lib/api-client';
 
-type Step = "launcher" | "source" | "category" | "invoice" | "details" | "multi";
+import type { CostItem, GroceryItem, HouseholdTask, SetupItem, SetupStore, Recipe, Checklist, ShopperWant } from '@homeup/core';
+
+type Step = "launcher" | "source";
 
 /** One quick-add action on the launcher grid, gated by its owning section. */
 interface LauncherAction {
@@ -109,36 +78,6 @@ interface LauncherAction {
   onlineOnly?: boolean;
   run: () => void;
 }
-type Category = "invoice" | "grocery" | "document" | "other";
-
-/** One row in the multi-file confirm step (FLUX-117). */
-interface MultiRow {
-  name: string;
-  nameEdited: boolean;
-  docType: DocType;
-  expiry: string;
-  tags: string[];
-}
-
-/** Categories where an expiry date is worth prompting for. */
-const EXPIRY_CATEGORIES = new Set<DocType>([
-  "warranty", "id_personal", "insurance", "vehicle", "lease_contract",
-]);
-
-/** Default name: "<Category> – <date>[ – <OCR title>]". */
-function defaultDocName(docType: DocType, ocrTitle?: string | null): string {
-  const datePart = new Date().toLocaleDateString(displayLocale(), { day: "numeric", month: "short", year: "numeric" });
-  const base = `${docTypeLabel(docType)} – ${datePart}`;
-  return ocrTitle ? `${base} – ${ocrTitle}` : base;
-}
-
-const CATEGORIES: { id: Category; label: string; hint: string; icon: typeof FileText }[] = [
-  { id: "invoice", label: "Invoice", hint: "Bill or receipt → Costs", icon: Receipt },
-  { id: "grocery", label: "Grocery Bill", hint: "Today's shop → Groceries", icon: ShoppingCart },
-  { id: "document", label: "Document", hint: "Warranty, manual, contract…", icon: FileText },
-  { id: "other", label: "Other", hint: "Anything else", icon: FileIcon },
-];
-
 export function CaptureSheet() {
   const { open, setOpen, closeCapture } = useCapture();
   const { group, isOnline, currentUserId, groupMembers, memberProfiles } = useDataCache();
@@ -203,12 +142,6 @@ export function CaptureSheet() {
     const hidden = new Set(hiddenOrOff);
     return new Set(getEnabledSections(modules.enabled).filter((s) => !hidden.has(s.id)).map((s) => s.id));
   }, [hiddenOrOff, modules.enabled]);
-
-  // Modules: Invoice needs costs (and documents, for the linked bill file),
-  // Grocery Bill needs groceries, Document and Other need documents; the
-  // optional cost link on a document needs documents and costs (module-features.ts).
-  const captureCategories = CATEGORIES.filter((c) => isCaptureCategoryEnabled(c.id, modules.feature));
-  const docCostLinkOn = modules.feature("documents.costs");
 
   // Legend stores backing the modal-based quick-adds and their editors.
   // Modules (store-modules.ts): a switched-off module's stores open with no
@@ -303,70 +236,22 @@ export function CaptureSheet() {
   }, [open, pathname, closeCapture]);
 
   const bumpBadge = () => window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_EVENT));
-  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("Working…");
   const [error, setError] = useState<string | null>(null);
 
-  // Invoice sub-step state
-  const [parsed, setParsed] = useState<ParsedReceipt | null>(null);
-  const [parsing, setParsing] = useState(false);
-  const [costItems, setCostItems] = useState<CostItem[]>([]);
-  const [attachMode, setAttachMode] = useState<"new" | "existing">("new");
-  const [existingId, setExistingId] = useState<string>("");
-  const [invName, setInvName] = useState("");
-  const [invAmount, setInvAmount] = useState(""); // dollars, as typed
-  const [invDate, setInvDate] = useState(todayISO); // defaults to today; parse overrides
-
-  // Document details sub-step state (FLUX-114)
-  const [docName, setDocName] = useState("");
-  const [docNameEdited, setDocNameEdited] = useState(false);
-  const [docType, setDocType] = useState<DocType>("other");
-  const [docExpiry, setDocExpiry] = useState("");
-  const [docTags, setDocTags] = useState<string[]>([]);
-  const [docMetadata, setDocMetadata] = useState<Record<string, unknown>>({});
-  const [docLinkCostId, setDocLinkCostId] = useState("");
-  const [docParse, setDocParse] = useState(false);
-  const [docParsing, setDocParsing] = useState(false);
-  const [docOcrTitle, setDocOcrTitle] = useState<string | null>(null);
-  const [docParsedData, setDocParsedData] = useState<unknown>(null);
-  const [groupTags, setGroupTags] = useState<string[]>([]);
-
-  // Multi-file confirm state (FLUX-117)
-  const [multiFiles, setMultiFiles] = useState<File[]>([]);
-  const [rows, setRows] = useState<MultiRow[]>([]);
-
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  // An upload run is dropped once the sheet closes or starts another, so a
+  // slow upload never pulls the person off a page they moved on to.
+  const addRun = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const reset = useCallback(() => {
+    addRun.current += 1;
     setStep("launcher");
     setQ("");
-    setFile(null);
     setBusy(false);
     setError(null);
-    setParsed(null);
-    setParsing(false);
-    setCostItems([]);
-    setAttachMode("new");
-    setExistingId("");
-    setInvName("");
-    setInvAmount("");
-    setInvDate(todayISO());
-    setDocName("");
-    setDocNameEdited(false);
-    setDocType("other");
-    setDocExpiry("");
-    setDocTags([]);
-    setDocMetadata({});
-    setDocLinkCostId("");
-    setDocParse(false);
-    setDocParsing(false);
-    setDocOcrTitle(null);
-    setDocParsedData(null);
-    setGroupTags([]);
-    setMultiFiles([]);
-    setRows([]);
   }, []);
 
   // Reset whenever the sheet closes so it always reopens at step 1.
@@ -484,7 +369,7 @@ export function CaptureSheet() {
   // file-capture flow (zero behavior change); page-heavy flows navigate.
   const launcherActions: LauncherAction[] = [
     { key: "cost", label: "Cost", section: "costs", icon: Wallet, run: () => openAddCost() },
-    { key: "doc", label: "Scan doc", section: "documents", icon: ScanLine, onlineOnly: true, run: () => setStep("source") },
+    { key: "doc", label: "Doc", section: "documents", icon: FileText, onlineOnly: true, run: () => setStep("source") },
     { key: "grocery", label: "Grocery", section: "groceries", icon: ShoppingCart, run: () => openAddGrocery() },
     { key: "todo", label: "To-do", section: "household", icon: ListChecks, run: () => openAddTask() },
     { key: "calendar", label: "Event", section: "calendar", icon: CalendarDays, run: () => navigateTo("/calendar?compose=event") },
@@ -503,338 +388,40 @@ export function CaptureSheet() {
     { type: "cost" as const, label: "Cost", section: "costs", icon: Wallet },
   ].filter((c) => enabledSectionIds.has(c.section));
 
-  const onFilePicked = (f: File | undefined) => {
-    if (!f) return;
-    const validationError = validateDocumentFile(f);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-    setError(null);
-    setFile(f);
-    setStep("category");
-  };
-
-  // FLUX-117: multiple files → go straight to the multi-file confirm step (filed
-  // as documents). A single file falls back to the normal category flow.
-  const onFilesPicked = (list: FileList | null) => {
-    if (!list || list.length === 0) return;
-    const all = Array.from(list);
-    if (all.length === 1) { onFilePicked(all[0]); return; }
-
+  // Every file picked here is saved at once, with no questions (core
+  // addNewFiles, HOUP-1057): the rules guesser names and files it, the Filed
+  // card on Documents shows what it did, and the server reads it next.
+  const addFiles = async (list: FileList | null) => {
+    const all = Array.from(list ?? []);
+    if (!groupId || all.length === 0) return;
     const valid = all.filter((f) => !validateDocumentFile(f));
-    const rejected = all.length - valid.length;
     if (valid.length === 0) {
-      setError(`Those files can't be uploaded (images or PDF, max ${DOCUMENT_MAX_LABEL}).`);
+      setError(`That file can't be added (images or PDF, max ${DOCUMENT_MAX_LABEL}).`);
       return;
     }
-    setError(rejected > 0 ? `${rejected} file(s) skipped (images or PDF, max ${DOCUMENT_MAX_LABEL}).` : null);
-    setMultiFiles(valid);
-    setRows(valid.map(() => ({
-      name: defaultDocName("other"), nameEdited: false, docType: "other" as DocType, expiry: "", tags: [],
-    })));
-    setStep("multi");
-    if (groupId) {
-      const supabase = createClient();
-      listDocumentTags(supabase, groupId).then(setGroupTags).catch(() => {});
-    }
-  };
-
-  const updateRow = (i: number, patch: Partial<MultiRow>) =>
-    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
-
-  const applyCategoryToAll = (dt: DocType) =>
-    setRows((prev) => prev.map((r) => ({
-      ...r, docType: dt, name: r.nameEdited ? r.name : defaultDocName(dt),
-    })));
-
-  const confirmMulti = async () => {
-    if (!groupId || multiFiles.length === 0) return;
+    setError(null);
     setBusy(true);
-    setBusyLabel(`Saving ${multiFiles.length} documents…`);
-    setError(null);
-    const supabase = createClient();
-    let ok = 0;
-    const failed: string[] = [];
-    for (let i = 0; i < multiFiles.length; i++) {
-      const f = multiFiles[i];
-      const row = rows[i];
-      try {
-        const doc = await uploadDocument({
-          supabase, groupId, file: f, docType: row.docType, source: "capture",
-          title: row.name.trim() || undefined, expiryDate: row.expiry || null, tags: row.tags,
-        });
-        if (row.expiry) {
-          await syncDocumentReminder(supabase, {
-            id: doc.id, groupId, name: row.name.trim() || f.name, expiryDate: row.expiry,
-          });
-        }
-        ok++;
-      } catch {
-        failed.push(f.name);
-      }
+    setBusyLabel(valid.length === 1 ? "Adding the file…" : `Adding ${valid.length} files…`);
+    const run = ++addRun.current;
+    // Opened over a folder on Documents, the files go into that folder (not My files, which is a view).
+    const folderParam = pathname?.startsWith("/documents") ? new URLSearchParams(window.location.search).get("folder") : null;
+    const folderId = folderParam && folderParam !== MY_FILES_VIEW ? folderParam : null;
+    const { added, failed } = await addNewFiles({ api, supabase: createClient(), groupId, files: valid.map(fileUploadInput), folderId });
+    for (const f of failed) toast.error(`${f.filename}: ${f.error}`);
+    if (all.length > valid.length) toast.error(`${all.length - valid.length} file(s) skipped (images or PDF, max ${DOCUMENT_MAX_LABEL}).`);
+    if (run !== addRun.current) {
+      // The sheet closed meanwhile: say where the files went instead of moving the person.
+      if (added.length) toast.success(added.length === 1 ? "Added to Documents" : `Added ${added.length} files to Documents`, { action: { label: "View", onClick: () => router.push("/documents") } });
+      return;
     }
-    if (ok > 0) {
-      toast.success(`${ok} document${ok === 1 ? "" : "s"} saved${failed.length ? ` · ${failed.length} failed` : ""}`, {
-        action: { label: "View", onClick: () => router.push("/documents") },
-      });
-      navigateTo("/documents");
-    } else {
-      setError("None of the documents could be saved. Please try again.");
-      setBusy(false);
-    }
+    setBusy(false);
+    if (added.length === 0) return;
+    if (pathname?.startsWith("/documents")) {
+      suppressNextSheetTidy();
+      closeCapture();
+    } else navigateTo("/documents");
   };
 
-  // ── Category routing ───────────────────────────────────────────────────────
-
-  const startInvoice = useCallback(async (f: File) => {
-    setStep("invoice");
-    setParsing(true);
-    setError(null);
-    // Best-effort parse to prefill; the file is still saved if this fails.
-    const p = await parseReceiptFile(f);
-    setParsed(p);
-    if (p?.retailer) setInvName(p.retailer);
-    if (p?.total != null) setInvAmount(String(p.total));
-    if (p?.purchase_date) setInvDate(p.purchase_date.slice(0, 10));
-    setParsing(false);
-    // Load existing cost lines for the "attach to existing" picker.
-    if (groupId) {
-      const supabase = createClient();
-      listCostItems(supabase, groupId).then(setCostItems).catch(() => {});
-    }
-  }, [groupId]);
-
-  const confirmInvoice = async () => {
-    if (!groupId || !file) return;
-    setBusy(true);
-    setBusyLabel("Saving invoice…");
-    setError(null);
-    try {
-      const supabase = createClient();
-      const doc = await uploadDocument({
-        supabase,
-        groupId,
-        file,
-        docType: "invoice",
-        source: "capture",
-        title: invName.trim() || undefined,
-        parsed: parsed ?? undefined,
-      });
-
-      let costItemId = existingId;
-      if (attachMode === "new" || !costItemId) {
-        const amountCents = invAmount ? Math.round(parseFloat(invAmount) * 100) : 0;
-        const item = await createOneOffCostItem(supabase, groupId, {
-          name: invName.trim() || "Invoice",
-          amount: Number.isFinite(amountCents) ? amountCents : 0,
-          category: "other",
-          provider: parsed?.retailer ?? null,
-          start_date: invDate || null,
-        });
-        costItemId = item.id;
-      }
-
-      await linkDocument({
-        supabase,
-        documentId: doc.id,
-        groupId,
-        entityType: "cost_item",
-        entityId: costItemId,
-        linkRole: "bill",
-      });
-
-      toast.success("Invoice saved to Costs", {
-        action: { label: "View", onClick: () => router.push("/costs") },
-      });
-      navigateTo("/costs");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save the invoice.");
-      setBusy(false);
-    }
-  };
-
-  const runGrocery = useCallback(async (f: File) => {
-    if (!groupId) return;
-    setBusy(true);
-    setBusyLabel("Adding to today's shop…");
-    setError(null);
-    try {
-      const supabase = createClient();
-
-      // Replicate the FLUX-95 pipeline. Pull today's grocery items to compute the
-      // summed total + feed price-learning (the groceries page re-syncs precisely
-      // on next visit, so an approximate summed here is corrected later).
-      const today = new Date();
-      const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      const items = await fetchGroceryItemsFromServer(supabase, groupId);
-      const summed = items
-        .filter((i) => i.status === "bought" && (i.last_purchased_at ?? "").slice(0, 10) === todayKey)
-        .reduce((s, i) => s + (i.last_price ?? i.price_cents ?? 0), 0);
-
-      let session = (await fetchTodaySession(supabase, groupId)) ?? (await ensureSession(supabase, groupId, "on", summed));
-      if (!session) throw new Error("Could not start today's grocery session.");
-
-      const up = await uploadReceipt(supabase, groupId, session.session_date, f, session.id);
-      if (!up) throw new Error("Receipt upload failed.");
-      session = (await updateSession(supabase, session.id, { receipt_path: up.path, receipt_name: up.name })) ?? session;
-
-      // Best-effort parse + learn (file already saved if this fails).
-      const p = await parseReceiptFile(f);
-      if (p) {
-        const patch: Partial<typeof session> = {};
-        if (p.total != null) patch.receipt_total_cents = Math.round(p.total * 100);
-        if (p.retailer) patch.retailer = p.retailer;
-        if (Object.keys(patch).length) session = (await updateSession(supabase, session.id, patch)) ?? session;
-        await applyReceiptLearning(supabase, groupId, p, items);
-      }
-
-      // Link the cost line + mirror the receipt onto it (FLUX-95 behavior).
-      session = await syncSession(supabase, session, groupId, summed);
-
-      // Register the SAME storage object into the documents store (no re-upload),
-      // then link it to the grocery session so it surfaces in /documents.
-      // Modules: grocery receipts as documents need documents and groceries (module-features.ts).
-      if (isFeatureEnabled("documents.groceries", getEnabledModules())) {
-        const docRow = await registerDocument({
-          supabase,
-          groupId,
-          storagePath: up.path,
-          filename: up.name,
-          docType: "receipt",
-          source: "grocery",
-          mimeType: f.type || null,
-          sizeBytes: f.size,
-          parsed: p ?? undefined,
-        });
-        await linkDocument({
-          supabase,
-          documentId: docRow.id,
-          groupId,
-          entityType: "grocery_session",
-          entityId: session.id,
-          linkRole: "receipt",
-        });
-      }
-
-      toast.success("Receipt added to today's shop", {
-        action: { label: "View", onClick: () => router.push("/groceries") },
-      });
-      navigateTo("/groceries");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not add the receipt.");
-      setBusy(false);
-    }
-  }, [groupId, router]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Document / Other → open the details step (name, category, metadata) instead
-  // of saving blindly. Loads existing tags (autocomplete) + cost items (linking).
-  const startDocument = useCallback((cat: Category) => {
-    const initialType: DocType = cat === "other" ? "photo" : "other";
-    setDocType(initialType);
-    setDocNameEdited(false);
-    setDocName(defaultDocName(initialType));
-    setDocExpiry("");
-    setDocTags([]);
-    setDocMetadata({});
-    setDocLinkCostId("");
-    setDocParse(false);
-    setDocOcrTitle(null);
-    setDocParsedData(null);
-    setStep("details");
-    if (groupId) {
-      const supabase = createClient();
-      listDocumentTags(supabase, groupId).then(setGroupTags).catch(() => {});
-      if (docCostLinkOn) listCostItems(supabase, groupId).then(setCostItems).catch(() => {});
-    }
-  }, [groupId, docCostLinkOn]);
-
-  // Parse is intrusive/slow, so it's opt-in for documents. Toggling on runs a
-  // best-effort OCR to suggest a title (revisit once a background queue exists).
-  const toggleParse = async () => {
-    const next = !docParse;
-    setDocParse(next);
-    if (next && file && docOcrTitle == null) {
-      setDocParsing(true);
-      const p = await parseReceiptFile(file);
-      setDocParsedData(p ?? null);
-      setDocOcrTitle(p?.retailer ?? "");
-      setDocParsing(false);
-    }
-  };
-
-  const renameViaPrompt = async (id: string, current: string) => {
-    const next = await dialog.prompt({ title: "Rename document", defaultValue: current, confirmLabel: "Rename" });
-    if (next && next.trim()) {
-      await renameDocument(createClient(), id, next.trim());
-      toast.success("Renamed");
-    }
-  };
-
-  const confirmDocument = async () => {
-    if (!groupId || !file) return;
-    setBusy(true);
-    setBusyLabel("Saving…");
-    setError(null);
-    try {
-      const supabase = createClient();
-      const doc = await uploadDocument({
-        supabase,
-        groupId,
-        file,
-        docType,
-        source: "capture",
-        title: docName.trim() || undefined,
-        expiryDate: docExpiry || null,
-        tags: docTags,
-        metadata: docMetadata,
-        parsed: docParse ? (docParsedData ?? undefined) : undefined,
-      });
-      if (docLinkCostId && docCostLinkOn) {
-        await linkDocument({
-          supabase, documentId: doc.id, groupId,
-          entityType: "cost_item", entityId: docLinkCostId, linkRole: "document",
-        });
-      }
-      // Auto-create an expiry reminder when a date was set (FLUX-116).
-      if (docExpiry) {
-        await syncDocumentReminder(supabase, {
-          id: doc.id, groupId, name: docName.trim() || doc.filename, expiryDate: docExpiry,
-        });
-      }
-      const savedId = doc.id;
-      const savedName = docName.trim();
-      toast.success("Saved to Documents", {
-        action: { label: "Rename", onClick: () => void renameViaPrompt(savedId, savedName) },
-      });
-      navigateTo("/documents");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save the document.");
-      setBusy(false);
-    }
-  };
-
-  const onCategory = (cat: Category) => {
-    if (!file) return;
-    if (cat === "invoice") void startInvoice(file);
-    else if (cat === "grocery") void runGrocery(file);
-    else startDocument(cat);
-  };
-
-  // Keep the default name in sync with category + OCR until the user edits it.
-  useEffect(() => {
-    if (step === "details" && !docNameEdited) {
-      setDocName(defaultDocName(docType, docParse ? docOcrTitle : null));
-    }
-  }, [step, docType, docParse, docOcrTitle, docNameEdited]);
-
-  const docNameIsWeak = !docNameEdited && !(docParse && docOcrTitle);
-  const docFileKind = useMemo(() => {
-    if (!file) return "";
-    if (file.type === "application/pdf") return "PDF";
-    if (file.type.startsWith("image/")) return "Image";
-    return file.type || "File";
-  }, [file]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -866,27 +453,19 @@ export function CaptureSheet() {
           <SheetTitle className="flex items-center gap-2">
             {step !== "launcher" && !busy && (
               <button
-                onClick={() => setStep(step === "source" ? "launcher" : step === "category" || step === "multi" ? "source" : "category")}
+                onClick={() => setStep("launcher")}
                 aria-label="Back"
                 className="-ml-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
             )}
-            {step === "launcher" ? "Add" : step === "source" ? "Capture" : step === "category" ? "What is this?" : step === "invoice" ? "Invoice details" : step === "multi" ? "Add documents" : "Document details"}
+            {step === "launcher" ? "Add" : "Add a doc"}
           </SheetTitle>
           <SheetDescription>
             {step === "launcher"
               ? canAsk ? "Add anything, ask Rooftap, or search to jump to it." : "Add anything, or search to jump to it."
-              : step === "source"
-              ? "Snap a photo or pick a file. We'll file it for you."
-              : step === "category"
-                ? file?.name
-                : step === "invoice"
-                  ? "Confirm where this lands in Costs."
-                  : step === "multi"
-                    ? `${multiFiles.length} files: name and file each.`
-                    : "Name it and file it so you can find it later."}
+              : "Rooftap names it and files it. Fix anything after, on Documents."}
           </SheetDescription>
         </SheetHeader>
 
@@ -1103,276 +682,21 @@ export function CaptureSheet() {
           ) : step === "source" ? (
             <div className="grid grid-cols-2 gap-2.5">
               <button
-                onClick={() => cameraInputRef.current?.click()}
-                className="flex flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-6 text-sm font-medium hover:bg-muted/60 active:scale-[0.99] transition"
-              >
-                <Camera className="h-6 w-6 text-primary" />
-                Take photo
-              </button>
-              <button
                 onClick={() => fileInputRef.current?.click()}
                 className="flex flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-6 text-sm font-medium hover:bg-muted/60 active:scale-[0.99] transition"
               >
                 <Upload className="h-6 w-6 text-primary" />
-                Choose file
+                Upload a file
               </button>
-            </div>
-          ) : step === "category" ? (
-            <div className="grid gap-2">
-              {captureCategories.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => onCategory(c.id)}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-left hover:bg-muted/60 active:scale-[0.99] transition"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                    <c.icon className="h-4.5 w-4.5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">{c.label}</span>
-                    <span className="block text-xs text-muted-foreground truncate">{c.hint}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : step === "invoice" ? (
-            // Invoice sub-step
-            <div className="space-y-3">
-              {parsing && (
-                <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading the invoice…
-                </p>
-              )}
-
-              <div className="flex rounded-lg border border-border p-0.5 text-sm">
-                <button
-                  onClick={() => setAttachMode("new")}
-                  className={cn("flex-1 rounded-md px-3 py-1.5 font-medium transition", attachMode === "new" ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
-                >
-                  New cost
-                </button>
-                <button
-                  onClick={() => setAttachMode("existing")}
-                  disabled={costItems.length === 0}
-                  className={cn("flex-1 rounded-md px-3 py-1.5 font-medium transition disabled:opacity-40", attachMode === "existing" ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
-                >
-                  Existing
-                </button>
-              </div>
-
-              {attachMode === "new" ? (
-                <div className="space-y-2.5">
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-muted-foreground">Name</span>
-                    <input
-                      value={invName}
-                      onChange={(e) => setInvName(e.target.value)}
-                      placeholder="e.g. Origin Energy bill"
-                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-ring"
-                    />
-                  </label>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-muted-foreground">Amount ($)</span>
-                      <input
-                        value={invAmount}
-                        onChange={(e) => setInvAmount(e.target.value)}
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-ring"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-muted-foreground">Date</span>
-                      <input
-                        type="date"
-                        value={invDate}
-                        onChange={(e) => setInvDate(e.target.value)}
-                        onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* unsupported */ } }}
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-ring"
-                      />
-                    </label>
-                  </div>
-                </div>
-              ) : (
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-muted-foreground">Attach to</span>
-                  <SearchablePicker
-                    options={costItemsToOptions(costItems)}
-                    value={existingId || null}
-                    onChange={setExistingId}
-                    placeholder="Select a cost item…"
-                    searchPlaceholder="Search cost items…"
-                    emptyText="No cost items yet"
-                    recentCount={3}
-                    ariaLabel="Attach to cost item"
-                  />
-                </label>
-              )}
-
               <button
-                onClick={() => void confirmInvoice()}
-                disabled={attachMode === "existing" && !existingId}
-                className="w-full rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
+                onClick={() => cameraInputRef.current?.click()}
+                className="flex flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-6 text-sm font-medium hover:bg-muted/60 active:scale-[0.99] transition"
               >
-                Save invoice
+                <Camera className="h-6 w-6 text-primary" />
+                Scan or take a photo
               </button>
             </div>
-          ) : step === "multi" ? (
-            // Multi-file confirm sub-step (FLUX-117)
-            <div className="space-y-3">
-              {/* Apply category to all */}
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-muted-foreground">Set all categories</span>
-                <SearchablePicker
-                  options={DOC_TYPE_PICKER_OPTIONS}
-                  value={null}
-                  onChange={(v) => applyCategoryToAll(v as DocType)}
-                  placeholder="Apply a category to all…"
-                  searchPlaceholder="Search categories…"
-                  ariaLabel="Apply category to all"
-                />
-              </label>
-
-              <div className="space-y-2.5">
-                {multiFiles.map((f, i) => (
-                  <div key={i} className="rounded-lg border border-border p-2.5 space-y-2">
-                    <p className="truncate text-[11px] text-muted-foreground">{f.name}</p>
-                    <input
-                      value={rows[i]?.name ?? ""}
-                      onChange={(e) => updateRow(i, { name: e.target.value, nameEdited: true })}
-                      placeholder="Name"
-                      className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus:border-ring"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <SearchablePicker
-                        options={DOC_TYPE_PICKER_OPTIONS}
-                        value={rows[i]?.docType ?? "other"}
-                        onChange={(v) => updateRow(i, { docType: v as DocType, ...(rows[i]?.nameEdited ? {} : { name: defaultDocName(v as DocType) }) })}
-                        placeholder="Category"
-                        searchPlaceholder="Search…"
-                        ariaLabel={`Category for ${f.name}`}
-                      />
-                      <input
-                        type="date"
-                        value={rows[i]?.expiry ?? ""}
-                        onChange={(e) => updateRow(i, { expiry: e.target.value })}
-                        onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* unsupported */ } }}
-                        className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus:border-ring"
-                      />
-                    </div>
-                    <TagInput tags={rows[i]?.tags ?? []} onChange={(t) => updateRow(i, { tags: t })} suggestions={groupTags} />
-                  </div>
-                ))}
-              </div>
-
-              <button
-                onClick={() => void confirmMulti()}
-                className="w-full rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
-              >
-                Save {multiFiles.length} documents
-              </button>
-            </div>
-          ) : (
-            // Document details sub-step (FLUX-114)
-            <div className="space-y-3">
-              {/* Name + inline nudge when it's still the generic default */}
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-muted-foreground">Name</span>
-                <input
-                  value={docName}
-                  onChange={(e) => { setDocName(e.target.value); setDocNameEdited(true); }}
-                  placeholder="e.g. Fridge warranty"
-                  className={cn(
-                    "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none transition",
-                    docNameIsWeak ? "border-warning/70 focus:border-warning" : "border-border focus:border-ring"
-                  )}
-                />
-                {docNameIsWeak && (
-                  <span className="mt-1 block text-[11px] text-warning">
-                    Give this a clear name so you can find it later.
-                  </span>
-                )}
-              </label>
-
-              {/* Category */}
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-muted-foreground">Category</span>
-                <SearchablePicker
-                  options={DOC_TYPE_PICKER_OPTIONS}
-                  value={docType}
-                  onChange={(v) => setDocType(v as DocType)}
-                  placeholder="Choose a category…"
-                  searchPlaceholder="Search categories…"
-                  ariaLabel="Document category"
-                />
-              </label>
-
-              {/* Per-category sub-fields (FLUX-133) */}
-              <MetadataSubForm docType={docType} value={docMetadata} onChange={setDocMetadata} />
-
-              {/* Expiry — emphasised for categories that expire */}
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Expiry date {EXPIRY_CATEGORIES.has(docType) ? <span className="text-warning">· recommended</span> : <span className="opacity-60">· optional</span>}
-                </span>
-                <input
-                  type="date"
-                  value={docExpiry}
-                  onChange={(e) => setDocExpiry(e.target.value)}
-                  onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* unsupported */ } }}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-ring"
-                />
-              </label>
-
-              {/* Tags */}
-              <div>
-                <span className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                  <Tag className="h-3 w-3" /> Tags
-                </span>
-                <TagInput tags={docTags} onChange={setDocTags} suggestions={groupTags} />
-              </div>
-
-              {/* Optional cost link */}
-              {docCostLinkOn && costItems.length > 0 && (
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-muted-foreground">Link to a cost (optional)</span>
-                  <SearchablePicker
-                    options={costItemsToOptions(costItems)}
-                    value={docLinkCostId || null}
-                    onChange={setDocLinkCostId}
-                    placeholder="Not linked"
-                    searchPlaceholder="Search cost items…"
-                    emptyText="No cost items"
-                    recentCount={3}
-                    ariaLabel="Link to cost item"
-                  />
-                </label>
-              )}
-
-              {/* Parse toggle + read-only file meta */}
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                <span className="flex items-center gap-2 text-sm">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  <span>
-                    Scan for a title
-                    {docParsing && <Loader2 className="ml-1.5 inline h-3 w-3 animate-spin" />}
-                    <span className="block text-[11px] text-muted-foreground">Optional OCR (takes a moment)</span>
-                  </span>
-                </span>
-                <Switch checked={docParse} onChange={() => void toggleParse()} label="Scan for a title" />
-              </div>
-
-              <p className="text-[11px] text-muted-foreground">{docFileKind} · added by you</p>
-
-              <button
-                onClick={() => void confirmDocument()}
-                className="w-full rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
-              >
-                Save document
-              </button>
-            </div>
-          )}
+          ) : null}
 
           {error && <p className="mt-3 text-xs text-destructive">{error}</p>}
         </div>
@@ -1384,7 +708,7 @@ export function CaptureSheet() {
           accept={DOCUMENT_ACCEPT_ATTR}
           capture="environment"
           className="hidden"
-          onChange={(e) => { onFilePicked(e.target.files?.[0]); e.target.value = ""; }}
+          onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
         />
         <input
           ref={fileInputRef}
@@ -1392,7 +716,7 @@ export function CaptureSheet() {
           accept={DOCUMENT_ACCEPT_ATTR}
           multiple
           className="hidden"
-          onChange={(e) => { onFilesPicked(e.target.files); e.target.value = ""; }}
+          onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
         />
       </SheetContent>
     </Sheet>

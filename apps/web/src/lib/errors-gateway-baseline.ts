@@ -101,7 +101,7 @@ export const SILENT_CATCH_BASELINE: Record<string, number> = {
   "apps/web/src/components/assistant-settings.tsx": 3,
   "apps/web/src/components/assistant-spending.tsx": 1,
   "apps/web/src/components/assistant-telegram.tsx": 1,
-  "apps/web/src/components/capture/capture-sheet.tsx": 5,
+  "apps/web/src/components/capture/capture-sheet.tsx": 1,
   "apps/web/src/components/cook/cook-alarms.tsx": 1,
   "apps/web/src/components/delete-account-settings.tsx": 1,
   "apps/web/src/components/documents/document-edit-modal.tsx": 1,

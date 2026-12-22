@@ -183,7 +183,7 @@ The tricky cases are features that **write into another module's tables**, becau
 | Shopper → Tasks, Costs | "Plan to buy" writes a household task and a one-off purchase cost (`linked_section: 'shopper'`) | Plan to buy offers only what is on; with both off the item page offers Mark bought and an alert instead (`shopper.tasks`, `shopper.costs`) |
 | Recipes → Groceries | "Add missing" writes grocery items | have and need, "Add missing" and the recipe chip on grocery items hide (`recipes.groceries`) |
 | Calendar → Tasks, Search | the calendar creates tasks and viewings; Google import writes either | the add chooser, Google import buttons and viewing suggestions offer only what is on (`calendar.tasks`, `calendar.viewings`) |
-| Capture and share | categories on mobile share and web capture | each category needs the features it writes through (`CAPTURE_CATEGORY_FEATURES` in documents.ts; an invoice needs Costs and Documents). A share nothing can take says so instead of landing on Home |
+| Capture and share | categories on mobile share (web capture saves files at once with no categories, HOUP-1057) | each category needs the features it writes through (`CAPTURE_CATEGORY_FEATURES` in documents.ts; an invoice needs Costs and Documents). A share nothing can take says so instead of landing on Home |
 
 Places that **read or link** across modules are gated the same way:
 
