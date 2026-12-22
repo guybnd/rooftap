@@ -90,12 +90,4 @@ export function documentDetailRows(
   return rows;
 }
 
-/**
- * What a file dropped straight into a folder is filed as, before anyone
- * edits it: a photo for an image, otherwise "Other", titled after its
- * filename without the extension.
- */
-export function quickUploadFields(filename: string, mimeType: string | null): { docType: 'photo' | 'other'; title: string } {
-  const title = filename.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_-]+/g, ' ').trim() || filename;
-  return { docType: mimeType?.startsWith('image/') ? 'photo' : 'other', title };
-}
+export { quickUploadFields } from './file-guess';

@@ -9,11 +9,21 @@
 // The Assistant path (HOUP-1054) starts from this guess and overrides it.
 
 import type { DocType } from '../../types';
-import { EXPIRY_CATEGORIES, type UnifiedDocument } from './documents';
+import type { UnifiedDocument } from './documents';
+import { EXPIRY_CATEGORIES } from './doc-kinds';
 import { todayISO } from '../../date-utils';
-import { quickUploadFields } from './document-explorer';
 
-export type FileGuessReason = 'name' | 'history' | 'folder' | 'text' | 'kind';
+/**
+ * What a file dropped straight into a folder is filed as, before anyone
+ * edits it: a photo for an image, otherwise "Other", titled after its
+ * filename without the extension.
+ */
+export function quickUploadFields(filename: string, mimeType: string | null): { docType: 'photo' | 'other'; title: string } {
+  const title = filename.replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[_-]+/g, ' ').trim() || filename;
+  return { docType: mimeType?.startsWith('image/') ? 'photo' : 'other', title };
+}
+
+export type FileGuessReason = 'name' | 'history' | 'folder' | 'text' | 'kind' | 'read';
 
 export interface FileGuessFolder {
   id: string;
@@ -149,6 +159,13 @@ export function expiryFromText(text: string, today: string): string | null {
   return null;
 }
 
+/** The household's folder named after a type ("Insurance" for insurance, "Invoices" for invoice), or null. */
+export function typeFolder(docType: DocType, folders: FileGuessFolder[] | undefined): string | null {
+  if (docType === 'other' || docType === 'photo' || !folders?.length) return null;
+  const want = docType.replace(/_/g, ' ');
+  return folders.find((f) => f.name.trim().toLowerCase() === want || f.name.trim().toLowerCase() === `${want}s`)?.id ?? null;
+}
+
 /** What a new file is filed as from plain rules. Never throws; falls back to today's quick fields. */
 export function guessFileFields(input: FileGuessInput): FileGuess {
   const quick = quickUploadFields(input.filename, input.mimeType);
@@ -198,13 +215,9 @@ export function guessFileFields(input: FileGuessInput): FileGuess {
   if (input.folderId) {
     folderId = input.folderId;
     reasons.folderId = 'folder';
-  } else if (!folderId && docType !== 'other' && docType !== 'photo' && input.folders?.length) {
-    const want = docType.replace(/_/g, ' ');
-    const named = input.folders.find((f) => f.name.trim().toLowerCase() === want || f.name.trim().toLowerCase() === `${want}s`);
-    if (named) {
-      folderId = named.id;
-      reasons.folderId = 'folder';
-    }
+  } else if (!folderId) {
+    folderId = typeFolder(docType, input.folders);
+    if (folderId) reasons.folderId = 'folder';
   }
 
   let expiryDate: string | null = null;

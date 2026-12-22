@@ -12,6 +12,7 @@ import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useDataCache } from '@/lib/data-cache';
 import { useGroupTableRefetch } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
 import { deleteDocument, deleteLegacyDocument, adoptLegacyDocument, docTypeLabel, uploadDocument, DOCUMENT_ACCEPT_ATTR, type UnifiedDocument } from '@/lib/documents';
@@ -47,7 +48,7 @@ import {
   setDocumentJustMe,
   type DocumentFolder,
 } from '@homeup/core';
-import { documents$, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
+import { documents$, readNewFile, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { ListGroup } from '@/components/ui/list-item';
@@ -671,7 +672,8 @@ function DocumentsView() {
 
   // Files picked or dropped from the computer go straight into the open
   // folder, filed by the rules guesser (core newFileFields, HOUP-1053): the
-  // file name, the household's earlier files and its folders.
+  // file name, the household's earlier files and its folders. Then the
+  // server reads each one and refiles it by its contents (core readNewFile).
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
   const [fileDragOver, setFileDragOver] = useState(false);
@@ -687,8 +689,10 @@ function DocumentsView() {
         // A file dropped on My files is filed as Just me (HOUP-851).
         const justMe = justMeOn && folderId === MY_FILES_VIEW;
         const guess = newFileFields({ filename: file.name, mimeType: file.type || null }, { docs, folders, folderId: into, justMe });
-        await uploadDocument({ supabase, groupId, file, source: 'capture', justMe, ...guess });
+        const doc = await uploadDocument({ supabase, groupId, file, source: 'capture', justMe, ...guess });
         placed.add(guess.folderId);
+        // The server reads it next and files it by what it says (HOUP-1054); the upload never waits on it.
+        void readNewFile({ api, supabase, groupId, doc, uploaded: guess, droppedFolderId: into });
       } catch (e) {
         failed += 1;
         toast.error(e instanceof Error ? e.message : "Couldn't add that file");

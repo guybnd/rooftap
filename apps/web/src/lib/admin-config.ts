@@ -89,7 +89,7 @@ export async function resolveServerKey(key: string): Promise<string | undefined>
 // unset (or an unrecognized value), each type falls back to its historical
 // provider so an untouched install behaves exactly as it did before this
 // setting existed.
-export type ParsingType = "listing" | "receipt" | "recipe" | "event" | "bins" | "summary";
+export type ParsingType = "listing" | "receipt" | "recipe" | "event" | "bins" | "summary" | "document";
 export type ParsingProvider = "openai" | "openrouter" | "gemini" | "anthropic";
 
 const KNOWN_PROVIDERS = new Set<string>(["openai", "openrouter", "gemini", "anthropic"]);
@@ -101,6 +101,7 @@ const LEGACY_PROVIDER: Record<ParsingType, ParsingProvider> = {
   event: "gemini",
   bins: "gemini",
   summary: "gemini",
+  document: "gemini",
 };
 
 /** The server's AI settings (Settings > AI providers); empty when never saved. */
