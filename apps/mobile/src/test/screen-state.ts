@@ -10,4 +10,6 @@ export const screenState = {
   tables: {} as Tables,
   supabase: fakeSupabase({}),
   loading: false,
+  /** The route's own values, for a page about one record. */
+  params: undefined as Record<string, string> | undefined,
 };

@@ -1,3 +1,4 @@
+import { watchedFetch } from "./data/reach";
 import { createClient as createSupabaseJsClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export interface StorageAdapter {
@@ -111,6 +112,7 @@ export interface CreateNativeClientOptions {
 // the app parses OAuth redirect URLs itself via its deep-link handler).
 export function createNativeClient({ url, anonKey, storage }: CreateNativeClientOptions): SupabaseClient {
   return createSupabaseJsClient(url, anonKey, {
+    global: { fetch: watchedFetch() },
     auth: {
       storage,
       storageKey: nativeAuthStorageKey(url),

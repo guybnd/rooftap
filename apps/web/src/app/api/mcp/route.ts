@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolvePatUser, checkPatRateLimit, resolveGroupId } from '@/lib/pat';
-import type { ModuleId } from '@homeup/core';
+import type { AppAccess, ModuleId } from '@homeup/core';
 import { MCP_TOOLS, MCP_TOOL_BY_NAME } from "@/lib/mcp-tools";
 import { getMcpSettings, toolAllowed, type McpSettings } from "@/lib/mcp-settings";
 import { getEnabledModules, moduleNotFound } from "@/lib/server-modules";
@@ -26,6 +26,7 @@ function buildServer(
   groupId: string | null,
   settings: McpSettings,
   enabled: ReadonlySet<ModuleId>,
+  access: AppAccess,
   sharedDevice = false
 ) {
   const server = new McpServer({ name: "homeup", version: "1.0.0" });
@@ -35,13 +36,13 @@ function buildServer(
   const tools = householdTools({ admin, userId, groupId, enabled, ...(sharedDevice ? { shared: true, occasionDatesOnly: true } : {}) });
 
   // Gates every tool through the household's modules (a switched-off
-  // module's tools don't exist) and the settings conjunction
-  // (mcp-settings.ts's toolAllowed).
+  // module's tools don't exist), the person's settings and this app's own
+  // level (mcp-settings.ts's toolAllowed).
   for (const t of tools) {
     const meta = MCP_TOOL_BY_NAME[t.name];
     if (!meta) throw new Error(`Unknown MCP tool "${t.name}" — add it to its module manifest's tools (packages/core/src/modules/<id>/manifest.ts)`);
     if (!enabled.has(meta.module)) continue;
-    if (!toolAllowed(settings, meta)) continue;
+    if (!toolAllowed(settings, meta, access)) continue;
     if (sharedDevice && !sharedDeviceAllows(meta)) continue;
     server.registerTool(t.name, { description: t.description, inputSchema: t.inputSchema } as never, t.handler as never);
   }
@@ -76,7 +77,7 @@ async function handleMcp(req: Request): Promise<Response> {
   const admin = createAdminClient();
   // A bot API key, or an access token from MCP sign-in.
   const authHeader = req.headers.get("authorization");
-  let identity: { userId: string; sharedDevice?: boolean };
+  let identity: { userId: string; access: AppAccess; sharedDevice?: boolean };
   if (isOAuthAccessToken(authHeader)) {
     const oauth = await resolveOAuthUser(admin, authHeader);
     if (!oauth) return unauthorized(req);
@@ -94,7 +95,7 @@ async function handleMcp(req: Request): Promise<Response> {
   const enabled = await getEnabledModules(admin, groupId);
   if (!enabled.has("mcp")) return moduleNotFound();
   const settings = await getMcpSettings(admin, identity.userId);
-  const server = buildServer(admin, identity.userId, groupId, settings, enabled, identity.sharedDevice === true);
+  const server = buildServer(admin, identity.userId, groupId, settings, enabled, identity.access, identity.sharedDevice === true);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(req);

@@ -143,7 +143,7 @@ describe('nativeStoreEnvironment', () => {
   });
 
   describe('subscribeReconnect', () => {
-    it('calls sync() on a NetInfo reconnect event', async () => {
+    it('calls sync() on a NetInfo reconnect event, through the catch-up queue', async () => {
       const { nativeStoreEnvironment } = await import('./environment');
       const sync = vi.fn();
       nativeStoreEnvironment.subscribeReconnect(sync);
@@ -152,7 +152,8 @@ describe('nativeStoreEnvironment', () => {
       expect(sync).not.toHaveBeenCalled();
 
       fireNetInfo(true);
-      expect(sync).toHaveBeenCalledTimes(1);
+      expect(sync).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
     });
 
     it('ignores NetInfo events that are not an offline-to-online change', async () => {
@@ -169,7 +170,8 @@ describe('nativeStoreEnvironment', () => {
       fireNetInfo(false);
       fireNetInfo(true);
       fireNetInfo(true);
-      expect(sync).toHaveBeenCalledTimes(1);
+      expect(sync).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
     });
 
     it('calls sync() on an AppState transition to active, staggered after the page draws', async () => {
@@ -318,8 +320,10 @@ describe('nativeStoreEnvironment', () => {
       const late = vi.fn();
       nativeStoreEnvironment.subscribeReconnect(late);
       fireNetInfo(true);
-      expect(first).toHaveBeenCalledTimes(1);
-      expect(late).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => {
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(late).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('a coordinator added while online does not sync on online events', async () => {
@@ -344,7 +348,7 @@ describe('nativeStoreEnvironment', () => {
       expect(next).not.toHaveBeenCalled();
       fireNetInfo(false);
       fireNetInfo(true);
-      expect(next).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(next).toHaveBeenCalledTimes(1));
     });
   });
 

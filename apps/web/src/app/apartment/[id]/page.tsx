@@ -25,7 +25,7 @@ import { useParams, useRouter } from "next/navigation";
 import { use$ } from "@legendapp/state/react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreLoaded, currencySymbol, updateHomeProfile } from "@homeup/core";
+import { apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreAnswered, currencySymbol, updateHomeProfile } from "@homeup/core";
 import type { Agent, Apartment, ApartmentAgent, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { cn } from "@/lib/utils";
 import { geocodeAddress } from "@/lib/gateways/maps";
@@ -105,12 +105,12 @@ export default function ApartmentPage() {
   const apartmentAgents = useRows(apartmentAgentsStore$);
   const checklistItems = useRows(checklistItemsStore$);
   const responses = useRows(checklistResponsesStore$);
-  const storeLoaded = useStoreLoaded(apts$, agentsStore$, apartmentAgentsStore$, checklistItemsStore$, checklistResponsesStore$);
+  const answered = useStoreAnswered(apts$);
 
   const [viewMode, setViewMode] = useState<"full" | "checklist">("full");
   const [settingAsHome, setSettingAsHome] = useState(false);
 
-  if (cacheLoading || !pageReady(storeLoaded, apartment)) return <ApartmentLoading />;
+  if (cacheLoading || !pageReady(answered, apartment)) return <ApartmentLoading />;
 
   if (!apartment) {
     return (

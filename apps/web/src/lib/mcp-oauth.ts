@@ -1,4 +1,4 @@
-import { reportError } from "@homeup/core";
+import { reportError, storedAppAccess, type AppAccess } from "@homeup/core";
 import { withinTokenRateLimit } from "@/lib/limits";
 import { randomBytes, createHash, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -208,6 +208,7 @@ export async function createAuthorizationCode(
   userId: string,
   request: AuthorizeRequest,
   sharedDevice = false,
+  access: AppAccess = "full",
 ): Promise<string> {
   const code = secret(CODE_PREFIX);
   const { error } = await admin.from("oauth_authorization_codes").insert({
@@ -219,6 +220,7 @@ export async function createAuthorizationCode(
     expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString(),
     // Only sent when set, so a plain sign-in works before the column exists.
     ...(sharedDevice ? { shared_device: true } : {}),
+    ...(access === "full" ? {} : { access }),
   });
   if (error) throw new Error(error.message);
   return code;
@@ -309,6 +311,8 @@ export async function exchangeAuthorizationCode(
     client_id: row.client_id,
     user_id: row.user_id,
     ...(row.shared_device === true ? { shared_device: true } : {}),
+    // The level goes with the code; an unknown one becomes the least, never full.
+    ...(storedAppAccess(row) === "full" ? {} : { access: storedAppAccess(row) }),
     ...tokens.row,
   });
   if (error) throw new Error(error.message);
@@ -347,6 +351,8 @@ export interface OAuthIdentity {
   tokenId: string;
   /** The person marked this connection as a shared device on the consent screen. */
   sharedDevice: boolean;
+  /** What the person lets this app do (core app-access.ts). */
+  access: AppAccess;
 }
 
 export function isOAuthAccessToken(authHeader: string | null): boolean {
@@ -370,7 +376,7 @@ export async function resolveOAuthUser(admin: SupabaseClient, authHeader: string
 
   // Builders are lazy: an un-awaited update never reaches the database.
   await admin.from("oauth_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
-  return { userId: row.user_id, tokenId: row.id, sharedDevice: row.shared_device === true };
+  return { userId: row.user_id, tokenId: row.id, sharedDevice: row.shared_device === true, access: storedAppAccess(row) };
 }
 
 // Same budget and fail-open rule as checkPatRateLimit.
@@ -386,6 +392,7 @@ export interface OAuthConnection {
   createdAt: string;
   lastUsedAt: string | null;
   sharedDevice: boolean;
+  access: AppAccess;
 }
 
 export async function listConnections(admin: SupabaseClient, userId: string): Promise<OAuthConnection[]> {
@@ -405,8 +412,24 @@ export async function listConnections(admin: SupabaseClient, userId: string): Pr
       createdAt: row.created_at,
       lastUsedAt: row.last_used_at,
       sharedDevice: row.shared_device === true,
+      access: storedAppAccess(row),
     };
   });
+}
+
+/** Changes what one of the person's own connected apps may do. False when there is no such connection. */
+export async function setConnectionAccess(admin: SupabaseClient, userId: string, id: string, access: AppAccess): Promise<boolean> {
+  const { data, error } = await admin
+    .from("oauth_tokens")
+    .update({ access })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .is("revoked_at", null)
+    .select("id");
+  // A malformed id is the same answer as someone else's.
+  if (error?.code === "22P02") return false;
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
 }
 
 export async function revokeConnection(admin: SupabaseClient, userId: string, id: string): Promise<void> {

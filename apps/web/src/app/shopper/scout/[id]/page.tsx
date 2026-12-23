@@ -17,6 +17,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
+import { LoadingPage } from "@/components/ui/page-loading";
 import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, MessageCircle, Sparkles, Trash2, X } from "@/components/ui/icons";
 import {
   archiveScoutRun,
@@ -74,7 +75,7 @@ export default function ScoutRunPage() {
     </Link>
   );
 
-  if (thread === undefined) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (thread === undefined) return <LoadingPage />;
   if (thread === null || !root || !latest) {
     return (
       <div className="p-6 text-muted-foreground">

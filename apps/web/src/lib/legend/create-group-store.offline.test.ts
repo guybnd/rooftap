@@ -29,6 +29,8 @@ const rowsByTable = new Map<string, Row[]>();
 // HOUP-267: every upsert (create/update) the fake "server" receives, so
 // tests can assert on OUTBOUND writes — not just the resulting row state —
 // e.g. proving a local-only removal never echoes a redundant push.
+const pullCounts = new Map<string, number>();
+const pulls = (name: string) => pullCounts.get(name) ?? 0;
 const upsertCalls: { table: string; payload: Row }[] = [];
 // Optional server-side check run before an upsert lands, e.g. a foreign key
 // that refuses a child row whose parent is not there yet.
@@ -76,6 +78,7 @@ class FakeBuilder implements PromiseLike<FakeResult> {
   }
 
   private async run(): Promise<FakeResult> {
+    if (this.op === "select") pullCounts.set(this.tableName, pulls(this.tableName) + 1);
     if (!online) {
       // Real supabase-js swallows the network TypeError and returns it as
       // `error`, not a thrown rejection — matches create-group-store.ts's
@@ -427,5 +430,60 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
     await pollUntil(() => table("checklists")[0]?.scheduled_date === "2026-10-30");
     await sleep(900);
     expect((lists$["list-1"].peek() as Row).scheduled_date).toBe("2026-10-30");
+  });
+
+  // HOUP-1116: offline, isLoaded never turns true (it waits for a server
+  // answer), so a page whose list is empty showed its loading shape for ever.
+  it("a saved list is settled with the server out of reach, empty or not; a list never read here is not", async () => {
+    const core = await importStores();
+    const seen$ = core.groceryItems$("group-a");
+    await waitForInitialLoad(seen$);
+    await sleep(300);
+
+    // A cold start with no connection.
+    vi.resetModules();
+    online = false;
+    const next = await importStores();
+    next.setDeviceOnline(false);
+    const saved$ = next.groceryItems$("group-a");
+    const never$ = next.recipes$("group-a");
+    saved$.peek();
+    never$.peek();
+    const settled = (store$: unknown) => next.storeSettled(store$ as never);
+    await pollUntil(() => settled(saved$));
+    await sleep(300);
+    expect(settled(never$)).toBe(false);
+    // Back in reach, a page drawn from its saved copy stays drawn while the
+    // server is asked, and the pull does not wait out its 30 s retry pause.
+    const asked = pulls("recipes");
+    next.setDeviceOnline(true);
+    expect(settled(saved$)).toBe(true);
+    expect(settled(never$)).toBe(false);
+    online = true;
+    // Its turn in the catch-up queue is well under a second away.
+    await pollUntil(() => pulls("recipes") > asked, 2000);
+    await pollUntil(() => settled(never$), 1000);
+  });
+
+  // The mark is on the device before the rows are (they are written later), so
+  // for a list with rows it must not count: an app closed in between would
+  // claim "nothing here yet" over rows it lost.
+  it("a list that had rows is not settled when only its mark was saved", async () => {
+    table("grocery_items").push({ id: "22222222-2222-4222-8222-222222222222", group_id: "group-a", name: "Milk", deleted: false, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
+    const core = await importStores();
+    const seen$ = core.groceryItems$("group-a");
+    await waitForInitialLoad(seen$);
+    expect(localStorage.getItem("legend:saved:grocery_items:group-a")).toMatch(/^\d+:rows$/);
+
+    // The rows never reached the disk.
+    vi.resetModules();
+    globalThis.indexedDB = new IDBFactory();
+    online = false;
+    const next = await importStores();
+    next.setDeviceOnline(false);
+    const lost$ = next.groceryItems$("group-a");
+    lost$.peek();
+    await pollUntil(() => Boolean(syncState(lost$ as never).peek()?.isPersistLoaded));
+    expect(next.storeSettled(lost$ as never)).toBe(false);
   });
 });

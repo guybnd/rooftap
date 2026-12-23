@@ -8,10 +8,9 @@
 // backend surface needed. Both platforms use the settings shell's Switch rows
 // and the app's own checkbox rows (settings-panel.tsx). MCP_TOOLS comes from
 // @homeup/core, the same list web's panel and the MCP route use.
-import { saveUserSettings, type McpConnection } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
-import { Server } from '@homeup/ui/src/icons';
+import { ChevronRight, Server } from '@homeup/ui/src/icons';
 import {
   Button,
   ListItem,
@@ -19,13 +18,31 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
   Text,
   haptics,
 } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { api, serverSession } from '@/lib/api-client';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { MCP_TOOLS, mcpToolsForModules, timeAgo, useModules, type McpToolMeta } from '@homeup/core';
+import {
+  MCP_TOOLS,
+  connectedAppMeta,
+  connectedAppName,
+  connectedAppSince,
+  mcpToolsForModules,
+  saveUserSettings,
+  useConnectedApps,
+  useModules,
+  type AppAccess,
+  type ConnectedApp,
+  type McpToolMeta,
+} from '@homeup/core';
+import { AppAccessChoices } from './app-access-choices';
 import {
   SavingHint,
   SettingsCheckbox,
@@ -161,6 +178,9 @@ export function McpSettings() {
         />
       </SettingsInset>
 
+      {/* Needs a server with MCP sign-in (core server-features.ts). */}
+      {modules.server('mcp.connected-apps') && <ConnectedApps />}
+
       <View className="gap-2">
         <SettingsLabel>Allowed tools</SettingsLabel>
         {shown.length === 0 && (
@@ -182,59 +202,24 @@ export function McpSettings() {
         )}
       </View>
 
-      {/* Needs a server with MCP sign-in (core server-features.ts). */}
-      {modules.server('mcp.connected-apps') && <ConnectedApps />}
-
       <SavingHint show={saving} />
     </SettingsPanel>
   );
 }
 
-// Signed through the phone's API client; the origin also shows as the MCP address.
-async function connectionsRequest(method: 'GET' | 'DELETE', id?: string): Promise<{ res: Response; origin: string }> {
-  const { origin, token } = await serverSession();
-  if (!token) throw new Error('Not signed in.');
-  const query = id ? `?id=${encodeURIComponent(id)}` : '';
-  const res = await api.fetch(`/api/oauth/connections${query}`, { method });
-  return { res, origin };
-}
-
 // Port of web's ConnectedApps (components/mcp-settings.tsx): apps connected
-// by signing in to Rooftap, with the address to give them.
+// by signing in to Rooftap, with the address to give them. Tapping one opens
+// what it may do and Disconnect.
 function ConnectedApps() {
-  const [connections, setConnections] = React.useState<McpConnection[] | null>(null);
+  const { apps, error, busy, setAccess, disconnect } = useConnectedApps(api);
+  const [openId, setOpenId] = React.useState<string | null>(null);
   const [origin, setOrigin] = React.useState('');
-  const [error, setError] = React.useState<string | null>(null);
-
-  const load = React.useCallback(async () => {
-    try {
-      const { res, origin: serverOrigin } = await connectionsRequest('GET');
-      setOrigin(serverOrigin);
-      if (!res.ok) throw new Error(`Server responded ${res.status}`);
-      setConnections((await res.json()).connections);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load connected apps.');
-    }
-  }, []);
+  const open = apps.find((a) => a.id === openId) ?? null;
 
   React.useEffect(() => {
-    load();
-  }, [load]);
-
-  const disconnect = React.useCallback(
-    async (id: string) => {
-      setError(null);
-      try {
-        const { res } = await connectionsRequest('DELETE', id);
-        if (!res.ok) throw new Error();
-        haptics.warn();
-      } catch {
-        setError('Could not disconnect that app.');
-      }
-      await load();
-    },
-    [load]
-  );
+    // No server yet: the list says it could not load.
+    serverSession().then((s) => setOrigin(s.origin), () => {});
+  }, []);
 
   return (
     <View className="gap-2">
@@ -245,32 +230,81 @@ function ConnectedApps() {
           {origin}/api/mcp
         </Text>
       </Text>
-      {connections && connections.length > 0 && (
+      {apps.length > 0 && (
         <SettingsInset>
-          {connections.map((c) => (
-            <ListItem key={c.id}>
+          {apps.map((app) => (
+            <ListItem key={app.id} onPress={() => setOpenId(app.id)} accessibilityLabel={connectedAppName(app)}>
               <ListItemContent>
-                <ListItemTitle>{c.sharedDevice ? `${c.clientName} (shared device)` : c.clientName}</ListItemTitle>
+                <ListItemTitle>{connectedAppName(app)}</ListItemTitle>
                 <ListItemMeta>
-                  {/* H6: one middle dot per line. */}
                   <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                    Connected {timeAgo(c.createdAt)}
-                    {' · '}
-                    {c.lastUsedAt ? `last used ${timeAgo(c.lastUsedAt)}` : 'never used'}
+                    {connectedAppMeta(app)}
                   </Text>
                 </ListItemMeta>
               </ListItemContent>
-              <ListItemTrailing className="mt-0">
-                {/* E4: destructive is danger text, no fill. */}
-                <Button size="sm" variant="ghost" onPress={() => disconnect(c.id)} textClassName="text-destructive">
-                  Disconnect
-                </Button>
+              <ListItemTrailing className="mt-0 self-center">
+                <ChevronRight size={16} className="text-muted-foreground" />
               </ListItemTrailing>
             </ListItem>
           ))}
         </SettingsInset>
       )}
-      {error && <Text className="px-1 text-caption text-destructive">{error}</Text>}
+      {error && !open && <Text className="px-1 text-caption text-destructive">{error.message}</Text>}
+      <ConnectedAppSheet
+        app={open}
+        busy={busy}
+        error={error && error.appId === openId ? error.message : null}
+        onClose={() => setOpenId(null)}
+        onAccess={setAccess}
+        onDisconnect={async (id) => {
+          if (await disconnect(id)) haptics.warn();
+        }}
+      />
     </View>
+  );
+}
+
+/** One connected app, opened: what it may do, and Disconnect. */
+function ConnectedAppSheet({
+  app,
+  busy,
+  error,
+  onClose,
+  onAccess,
+  onDisconnect,
+}: {
+  app: ConnectedApp | null;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onAccess: (id: string, access: AppAccess) => void;
+  onDisconnect: (id: string) => void;
+}) {
+  // The sheet slides away with the app it showed.
+  const [shown, setShown] = React.useState(app);
+  if (app && app !== shown) setShown(app);
+  return (
+    <Sheet open={!!app} onOpenChange={(next) => !next && onClose()}>
+      <SheetContent side="bottom">
+        {shown && (
+          <>
+            <SheetHeader>
+              <SheetTitle>{connectedAppName(shown)}</SheetTitle>
+              <SheetDescription>{connectedAppSince(shown)}</SheetDescription>
+            </SheetHeader>
+            <View className="gap-4 px-4 pb-4">
+              {shown.access && (
+                <AppAccessChoices value={shown.access} onChange={(next) => onAccess(shown.id, next)} disabled={busy} />
+              )}
+              {error && <Text className="px-1 text-caption text-destructive">{error}</Text>}
+              {/* E4: destructive is danger text, no fill. */}
+              <Button variant="ghost" disabled={busy} onPress={() => onDisconnect(shown.id)} className="border border-border/60" textClassName="text-destructive">
+                Disconnect
+              </Button>
+            </View>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }

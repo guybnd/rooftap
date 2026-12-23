@@ -153,6 +153,23 @@ describe("code exchange", () => {
     await createAuthorizationCode(plain.admin, "user-1", request);
     expect("shared_device" in plain.inserts[0]).toBe(false);
   });
+
+  it("carries the access level from the consent screen to the token, and never widens it", async () => {
+    const request = { clientId: client.id, redirectUri: client.redirect_uris[0], codeChallenge: "x", state: null };
+    const code = recordingAdmin(null);
+    await createAuthorizationCode(code.admin, "user-1", request, false, "files");
+    expect(code.inserts[0].access).toBe("files");
+    const issued = async (extra: object) => {
+      const r = recordingAdmin({ ...row, ...extra });
+      await exchangeAuthorizationCode(r.admin, params({ code: "c", code_verifier: verifier }));
+      return r.inserts[0];
+    };
+    expect((await issued({ access: "read" })).access).toBe("read");
+    expect((await issued({ access: "files" })).access).toBe("files");
+    expect((await issued({ access: "owner" })).access).toBe("read");
+    // A code from before the column existed: nothing is sent, so an older schema works.
+    expect("access" in (await issued({}))).toBe(false);
+  });
 });
 
 // A different row per table, for flows that read a code or token and then its client.

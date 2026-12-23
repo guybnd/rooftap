@@ -9,14 +9,14 @@
 // price chip is a fast path into that same sheet, pre-focused on price,
 // rather than true inline editing (Hearth M4 — sheets, not modals).
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 // HOUP-318: keyboard-aware scroll container (same swap as Home/Costs) so an
 // inline field low on the page scrolls above the on-screen keyboard.
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Clock, Eye, EyeOff, Plus, RotateCcw, Trash2 } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, Card, GroceryGlyph, Input, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, ScreenBackground, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
+import { Text, BottomSheet, Button, Card, GroceryGlyph, Input, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, LoadingPage, ScreenBackground, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
 import { AISLE_ORDER, getAisleMeta, getGroceryEmoji, canonicalizeItemName, formatMoney, formatRebuyInterval, SHELF_LIFE_DEFAULTS, type ShelfLifeOverride, type ShelfLifeSort, hasOverrideValues } from '@homeup/core';
 import { deleteItemLibraryEntry, fetchGroceryListAisles, fetchItemLibrary, upsertLibrary } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -301,11 +301,7 @@ export default function ItemLibraryScreen() {
   );
 
   if (cacheLoading || loading) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
 
   return (

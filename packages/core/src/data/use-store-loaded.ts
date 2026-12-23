@@ -3,15 +3,22 @@
 import { use$ } from '@legendapp/state/react';
 import { syncState, type Observable } from '@legendapp/state';
 import { readableRows } from './use-rows';
-import { storeRequiredFields, type GroupRecord, type SyncedRow } from './create-group-store';
+import { hasSavedCopy, storeRequiredFields, type GroupRecord, type SyncedRow } from './create-group-store';
+import { noteOpening } from './opening-copies';
+import { reachable$ } from './reach';
 
 /**
  * Replaces the ~14 duplicated `cacheLoading || (!storeLoaded && items.length === 0)`
  * guards with one hook. Accepts every Legend store a page reads from — a page is
  * "loaded" only once all of them have resolved their initial sync.
+ *
+ * With the server out of reach that sync never resolves, so there a store
+ * counts once its saved copy is open, empty or not. A store this device never
+ * got an answer for still doesn't: the page then says so (SkeletonPage) and
+ * never claims "nothing here yet".
  */
 export function useStoreLoaded(...stores: Observable[]): boolean {
-  return use$(() => stores.every((store) => syncState(store).isLoaded.get()));
+  return use$(() => stores.every(storeSettled));
 }
 
 /**
@@ -28,9 +35,43 @@ export function useStoreDrawable(...stores: Observable[]): boolean {
   return use$(() => stores.every(storeDrawable));
 }
 
-function storeDrawable(store: Observable): boolean {
+/** One store's answer for useStoreLoaded. Tracked: call it in a Legend selector, or bare to read it once. */
+export function storeSettled(store: Observable): boolean {
   const state = syncState(store);
-  if (state.isLoaded.get()) return true;
+  if (state.isLoaded.get() || drawnFromCopy.has(store)) return true;
+  noteOpening(store);
+  if (reachable$.get()) return false;
+  const saved = !!state.isPersistLoaded.get() && hasSavedCopy(store as unknown as Observable<GroupRecord<SyncedRow>>);
+  if (saved) drawnFromCopy.add(store);
+  return saved;
+}
+
+/**
+ * Stores a page has drawn from their saved copy. They stay settled when the
+ * connection returns: the pull then updates the page in place. Going back to
+ * a loading shape would close whatever the person had open on it.
+ */
+const drawnFromCopy = new WeakSet<Observable>();
+
+/**
+ * Whether the server has answered for these stores since the app started. A
+ * page about one record asks this before it says the record was not found: a
+ * saved list can lack a record that was added elsewhere since. Until then the
+ * page waits, or says it is not saved here (LoadingPage).
+ */
+export function useStoreAnswered(...stores: Observable[]): boolean {
+  return use$(() => stores.every(storeAnswered));
+}
+
+function storeAnswered(store: Observable): boolean {
+  if (syncState(store).isLoaded.get()) return true;
+  noteOpening(store);
+  return false;
+}
+
+function storeDrawable(store: Observable): boolean {
+  if (storeSettled(store)) return true;
+  const state = syncState(store);
   if (!state.isPersistLoaded.get()) return false;
   // Read once: the saved copy loads in one go, and a later server pull flips isLoaded.
   // Same rule as useRows, so a row it would drop never counts as one to draw.

@@ -15,7 +15,7 @@ import { openDatabaseSync } from 'expo-sqlite';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState, type AppStateStatus } from 'react-native';
 import { Crypto } from '@/lib/device/crypto';
-import { configureStoreEnvironment, createResumeStagger, resumeRank, type StoreEnvironment } from '@homeup/core';
+import { configureStoreEnvironment, createResumeStagger, resumeRank, setDeviceOnline, type StoreEnvironment } from '@homeup/core';
 import { getCurrentSupabaseClient } from '../supabase-client';
 import { perfMark } from '../perf-log';
 import { DeferredPersistSqlite } from './deferred-persist';
@@ -41,6 +41,7 @@ function getSqlitePersist() {
 let cachedIsConnected = true;
 NetInfo.addEventListener((state) => {
   cachedIsConnected = state.isConnected ?? false;
+  setDeviceOnline(cachedIsConnected);
 });
 
 // Back in the app, the stores catch up one by one, after the page has drawn
@@ -127,7 +128,9 @@ const nativeStoreEnvironment: StoreEnvironment = {
     // first call to a new listener would.
     let wasConnected: boolean | null = lastNetConnected;
     const unsubscribeNet = netFanOut.add((connected) => {
-      if (connected && wasConnected === false) sync();
+      // One store at a time, as on a return to the app: every store has something to catch up on now.
+      // Half a rank back: a pull that waited for the network goes before the check that would only wait for it.
+      if (connected && wasConnected === false) resumeStagger.add(sync, (collection ? resumeRank(collection) : 3) + 0.5);
       wasConnected = connected;
     });
     const unsubscribeAppState = appStateFanOut.add((nextState) => {

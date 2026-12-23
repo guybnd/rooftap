@@ -28,7 +28,7 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
-  ScreenBackground,
+  LoadingPage, ScreenBackground,
   Text,
   toast, CardBox } from '@homeup/ui';
 import {
@@ -83,11 +83,7 @@ export default function ScoutRunScreen() {
   };
 
   if (thread === undefined) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
   if (thread === null || !root || !latest) {
     return (

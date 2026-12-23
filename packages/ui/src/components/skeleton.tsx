@@ -10,11 +10,12 @@ import * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { SKELETON, skeletonInk, skeletonRowWidths } from '@homeup/core';
+import { SKELETON, skeletonInk, skeletonRowWidths, useNothingSaved } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { CardBox } from './card';
 import { useArriveOnContent } from './arrive';
+import { NotSavedPage } from './page-loading';
 import { ScreenBackground } from './screen-background';
 import { useLoop } from '../primitives/use-loop';
 
@@ -143,6 +144,8 @@ export function SkeletonPage({ hero = true, rows, className }: SkeletonPageProps
   useArriveOnContent(show);
   // Where the page's own content starts: below the status bar, as the tab screens pad their lists.
   const insets = useSafeAreaInsets();
+  const nothingSaved = useNothingSaved();
+  if (nothingSaved) return <NotSavedPage className={className} />;
   return (
     <ScreenBackground className={className}>
       {show ? (

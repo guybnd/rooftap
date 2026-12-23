@@ -1,6 +1,7 @@
 // What the web and phone screens of Settings share: labels, options, tones, prop
 // types and small helpers. One copy, so a change lands on both
 // (apps/web/src/lib/twin-code.test.ts keeps it so).
+import type { AppAccess } from './app-access';
 import type { Agent, ApartmentAgent } from './types';
 import { AI_CATALOG } from './ai-providers';
 import type { TestResult } from './key-validation';
@@ -52,15 +53,6 @@ export const AUTO_COSTS_HELP =
 
 export type HouseholdDaysColumn = 'reminder_lead_days' | 'tasks_upcoming_days';
 
-export interface McpConnection {
-  id: string;
-  clientName: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  /** Marked on the consent screen as heard by the whole household. Absent from older servers. */
-  sharedDevice?: boolean;
-}
-
 /** Short names on the set control; the full ones are in core STARTING_SETS. */
 export const STARTING_SET_LABELS: Record<StartingSetId, string> = { everyday: 'Everyday', moving: 'Moving', everything: 'Everything' };
 
@@ -83,6 +75,8 @@ export interface PatStatus {
   lastUsedAt: string | null;
   expiresAt: string | null;
   expired: boolean;
+  /** What the key may do. Absent from a server without the levels. */
+  access?: AppAccess;
 }
 
 export type PatState = { state: 'checking' } | { state: 'none' } | { state: 'active'; pat: PatStatus };

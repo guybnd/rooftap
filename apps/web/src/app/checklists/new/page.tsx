@@ -10,6 +10,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
+import { LoadingPage } from "@/components/ui/page-loading";
 import { ArrowLeft, CalendarDays, ChevronRight, Plus } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
 import { checklists$, checklistItems$, checklistTemplates$, checklistTemplateItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, compareStrings, useModules, pageReady } from '@homeup/core';
@@ -143,7 +144,7 @@ function NewChecklist() {
   const templateItemCount = (id: string) =>
     liveItems(templateItems).filter((i) => i.template_id === id).length;
 
-  if (cacheLoading || !pageReady(storeLoaded, templates)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || !pageReady(storeLoaded, templates)) return <LoadingPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   return (

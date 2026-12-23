@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useDataCache } from '@/lib/data-cache';
 import { SHELF_LIFE_DEFAULTS, canonicalizeItemName, compareStrings, formatRebuyInterval, currencySymbol, type ShelfLifeOverride, type ShelfLifeSort, hasOverrideValues } from '@homeup/core';
 import { getGroceryEmoji } from '@homeup/core';
+import { LoadingPage } from '@/components/ui/page-loading';
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { AISLE_META, AISLE_ORDER, getAisleColor } from '@homeup/core';
 import { formatMoney } from '@homeup/core';
@@ -427,7 +428,7 @@ export default function ItemLibraryPage() {
     </div>
   );
 
-  if (groupLoading || loading) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (groupLoading || loading) return <LoadingPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   return (

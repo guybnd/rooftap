@@ -29,7 +29,7 @@ import {
   Play,
 } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady, INGREDIENT_STATUS_META, upperFirst } from '@homeup/core';
+import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreAnswered, useModules, pageReady, INGREDIENT_STATUS_META, upperFirst } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import type { GroceryItem, Recipe, RecipeIngredient, RecipeShoppingLine } from '@homeup/core';
 import {
@@ -52,6 +52,7 @@ import {
   cookModeHref,
   trimQty,
 } from '@homeup/core';
+import { LoadingPage } from '@/components/ui/page-loading';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { ListGroup } from '@/components/ui/list-item';
 import { navLinkClickHandler, clearPortalMorphOnSettle } from '@/lib/view-transitions';
@@ -119,7 +120,7 @@ export default function RecipeDetailPage() {
   const { writeRow: writeGrocery, patchRow: patchGrocery } = useStoreHelpers(items$, currentUserId);
   // Recipes v2 R5: staples are always in stock and never go on the list.
   const { staples, canRemember, setStaple } = useRecipeMatch(group?.id, currentUserId);
-  const storeLoaded = useStoreLoaded(...(groceriesLinked ? [recs$, ings$, items$] : [recs$, ings$]));
+  const answered = useStoreAnswered(recs$);
 
   const recipe = use$(() => {
     const rec = (recs$.get() ?? {}) as Record<string, Recipe>;
@@ -264,7 +265,7 @@ export default function RecipeDetailPage() {
     router.push('/recipes');
   };
 
-  if (cacheLoading || !pageReady(storeLoaded, recipe)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || !pageReady(answered, recipe)) return <LoadingPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
   if (!recipe)
     return (

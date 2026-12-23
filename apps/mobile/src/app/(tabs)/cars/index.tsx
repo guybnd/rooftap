@@ -5,7 +5,7 @@
 // so this file only binds it.
 // Web twin: apps/web/src/app/cars/page.tsx.
 import * as React from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Car as CarIcon, Plus, WifiOff } from '@homeup/ui/src/icons';
@@ -20,7 +20,7 @@ import {
   ListItemLeading,
   ListItemMeta,
   ListItemTitle,
-  ScreenBackground,
+  LoadingPage, ScreenBackground,
   Text,
   toast,
   useRowMenuSheet,
@@ -53,11 +53,7 @@ export default function CarsScreen() {
   };
 
   if (loading || !pageReady(api.loaded, api.items)) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
   if (!group) return <NoGroupScreen />;
 

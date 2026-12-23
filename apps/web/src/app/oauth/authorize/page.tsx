@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { checkAuthorizeRequest } from "@/lib/mcp-oauth";
 import { resolveGroupId } from "@/lib/pat";
 import { getEnabledModules } from "@/lib/server-modules";
-import { Button } from "@/components/ui/button";
+import { ConnectChoices } from "./connect-choices";
 
 // MCP sign-in consent (lib/mcp-oauth.ts). An app such as Claude sends the
 // person here; Allow posts to /api/oauth/authorize, which hands the app a
@@ -58,9 +58,8 @@ export default async function AuthorizePage({
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        It will be able to use your household through Rooftap&apos;s MCP server, as{" "}
-        <span className="text-foreground">{user.email ?? "you"}</span>. It gets the tools allowed in Settings, under
-        MCP server, and you can disconnect it there at any time.
+        It connects as <span className="text-foreground">{user.email ?? "you"}</span>. You can change what it does, or
+        disconnect it, in Settings under MCP server.
       </p>
       {!mcpOn && (
         <p className="rounded-xl bg-warning/10 px-3.5 py-3 text-sm text-foreground">
@@ -82,24 +81,19 @@ export default async function AuthorizePage({
           </>
         )}
         {check.request.state != null && <input type="hidden" name="state" value={check.request.state} />}
-        <label className="flex items-start gap-3 rounded-xl bg-muted/50 px-3.5 py-3">
-          <input type="checkbox" name="shared_device" className="mt-0.5 size-4 shrink-0 accent-primary" />
-          <span className="space-y-0.5">
-            <span className="block text-sm text-foreground">This is a shared device</span>
-            <span className="block text-xs text-muted-foreground">
-              For a speaker or screen that anyone at home can hear. It leaves out gift plans, surprises and anything kept
-              from someone, and it can&apos;t add occasions, gift ideas or wishlist items.
+        <ConnectChoices>
+          <label className="flex items-start gap-3 rounded-xl bg-muted/50 px-3.5 py-3">
+            <input type="checkbox" name="shared_device" className="mt-0.5 size-4 shrink-0 accent-primary" />
+            <span className="space-y-0.5">
+              <span className="block text-sm text-foreground">This is a shared device</span>
+              <span className="block text-xs text-muted-foreground">
+                For a speaker or screen that anyone at home can hear. It leaves out gift plans, surprises and anything kept
+                from someone, and it can&apos;t add occasions, gift ideas or wishlist items. It never
+                opens or adds files, at any level.
+              </span>
             </span>
-          </span>
-        </label>
-        <div className="flex items-center gap-2">
-          <Button type="submit" name="decision" value="allow" size="lg" className="px-4">
-            Allow
-          </Button>
-          <Button type="submit" name="decision" value="deny" size="lg" variant="ghost" className="px-4">
-            Cancel
-          </Button>
-        </div>
+          </label>
+        </ConnectChoices>
       </form>
     </Shell>
   );

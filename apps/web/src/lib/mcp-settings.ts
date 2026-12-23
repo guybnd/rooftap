@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { appAccessAllows, type AppAccess } from "@homeup/core";
 import type { McpToolMeta } from "@/lib/mcp-tools";
 
 export interface McpSettings {
@@ -34,9 +35,11 @@ export async function getMcpSettings(admin: SupabaseClient, userId: string): Pro
 // allowlist is null/"all"), AND it's a read tool whenever read-only is on.
 // Read-only and the allowlist intersect rather than one short-circuiting
 // the other — read-only + an allowlist yields the allow-listed read tools.
-export function toolAllowed(settings: McpSettings, tool: McpToolMeta): boolean {
+// `access` is the connected app's own level (core app-access.ts). It only ever
+// takes tools away: the person's settings stay the upper limit.
+export function toolAllowed(settings: McpSettings, tool: McpToolMeta, access: AppAccess): boolean {
   if (!settings.enabled) return false;
   if (settings.allowedTools !== null && !settings.allowedTools.includes(tool.name)) return false;
   if (settings.readOnly && tool.kind !== "read") return false;
-  return true;
+  return appAccessAllows(access, tool);
 }

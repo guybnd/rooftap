@@ -34,6 +34,7 @@ import { HOME_LENS_META, earnedAllClear, heroItemOpenTarget, type HomeLensKey } 
 import { setGlowOverride } from '@/lib/glow-override';
 import { toastUndoAction } from '@/lib/undo-toast';
 import { EventModal } from '@/app/calendar/event-modal';
+import { LoadingPage } from '@/components/ui/page-loading';
 import { Moment } from '@/components/ui/moment';
 import { HouseholdTaskModal } from '@/app/tasks/household-task-modal';
 import { todayISO, addDaysISO } from '@/app/tasks/moving-tasks';
@@ -534,7 +535,7 @@ function HomeHub() {
 
   // ── Guard: loading / no group ─────────────────────────────────────────────
   if (cacheLoading) {
-    return <div className="p-6 text-muted-foreground">Loading…</div>;
+    return <LoadingPage />;
   }
   if (!group) {
     return <div className="p-6 text-muted-foreground">No group selected</div>;

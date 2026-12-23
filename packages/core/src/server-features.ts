@@ -209,6 +209,14 @@ export const SERVER_FEATURES = {
     minSchema: '20261211170000_comment_reads',
     label: 'new comments marked until you read them',
   },
+  'mcp.app-access': {
+    minSchema: '20261223083000_app_access',
+    label: 'choosing what each connected app may do',
+  },
+  'documents.folder-looks': {
+    minSchema: '20261223090000_folder_looks_and_pins',
+    label: 'choosing a folder\'s picture and colour',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

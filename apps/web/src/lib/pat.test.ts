@@ -185,6 +185,7 @@ describe("resolvePatUser DB-backed lookups", () => {
     await expect(resolvePatUser(admin, "Bearer houp_pat_abc")).resolves.toEqual({
       userId: "user-1",
       patId: "pat-1",
+      access: "full",
     });
   });
 
@@ -329,7 +330,7 @@ describe("token expiry", () => {
       data: { id: "pat-1", user_id: "user-1", revoked_at: null, expires_at: "infinity" },
       error: null,
     });
-    await expect(resolvePatUser(admin, "Bearer houp_pat_abc")).resolves.toEqual({ userId: "user-1", patId: "pat-1" });
+    await expect(resolvePatUser(admin, "Bearer houp_pat_abc")).resolves.toEqual({ userId: "user-1", patId: "pat-1", access: "full" });
   });
 });
 

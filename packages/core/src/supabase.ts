@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { watchedFetch } from "./data/reach";
 import { createClient as createServiceRoleClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // FLUX-263: mutations ride `keepalive` fetches so an in-flight write survives
@@ -32,7 +33,7 @@ export interface CreateSupabaseClientOptions {
 // its env once and calls this. Not memoized here — callers that want a
 // singleton (apps/web's `createClient()`) own that caching themselves.
 export function createSupabaseClient({ url, anonKey }: CreateSupabaseClientOptions) {
-  return createBrowserClient(url, anonKey, { global: { fetch: fetchWithKeepalive } });
+  return createBrowserClient(url, anonKey, { global: { fetch: watchedFetch(fetchWithKeepalive) } });
 }
 
 export interface CreateAdminClientOptions {

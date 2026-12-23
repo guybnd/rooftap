@@ -510,6 +510,15 @@ export interface DocumentFolder {
   created_by: string;
   created_at: string;
   updated_at: string;
+  /**
+   * HOUP-1127: the picture and colour someone chose (core folder-look.ts);
+   * null is automatic, from the name. Missing, like `shows_expiry`, on servers
+   * from before 20261223090000 (server feature documents.folder-looks).
+   */
+  icon?: string | null;
+  color?: string | null;
+  /** Whether the folder's card shows the next file in it that expires. */
+  shows_expiry?: boolean;
 }
 
 export interface DocumentLink {

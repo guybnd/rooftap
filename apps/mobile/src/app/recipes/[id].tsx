@@ -11,7 +11,7 @@
 // expo-router transitions are a plain descend here; the source-photo
 // thumbnail is scan-only (Phase 3, out of scope).
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipePhoto } from '@/features/recipes/recipe-photo';
 import { use$ } from '@legendapp/state/react';
@@ -38,7 +38,7 @@ import {
   HoldFillOverlay,
   ListGroup,
   ProgressBar,
-  ScreenBackground,
+  LoadingPage, ScreenBackground,
   SegmentedControl,
   haptics,
   toast,
@@ -52,7 +52,7 @@ import {
   groceryItems$,
   useReconnectSync,
   useStoreHelpers,
-  useStoreLoaded,
+  useStoreAnswered,
   useModules,
   methodMeta, recipeGlyph,
   ingredientMatchKey,
@@ -131,7 +131,7 @@ export default function RecipeDetailScreen() {
   // the same, so the have/need numbers below are worked out only when they change.
   const [staples, setStaples] = React.useState(stapleSet);
   if (!sameMembers(staples, stapleSet)) setStaples(stapleSet);
-  const storeLoaded = useStoreLoaded(...(groceriesLinked ? [recs$, ings$, items$] : [recs$, ings$]));
+  const answered = useStoreAnswered(recs$);
 
   const recipe = use$(() => {
     const rec = (recs$.get() ?? {}) as Record<string, Recipe>;
@@ -283,12 +283,8 @@ export default function RecipeDetailScreen() {
     return { matches, status, lines };
   }, [ingredients, groceryItems, staples, groceriesLinked, recipeTitle]);
 
-  if (cacheLoading || !pageReady(storeLoaded, recipe)) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+  if (cacheLoading || !pageReady(answered, recipe)) {
+    return <LoadingPage />;
   }
 
   if (!group) {

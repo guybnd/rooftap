@@ -16,8 +16,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useKeepAwake } from '@/lib/device/keep-awake';
 import { use$ } from '@legendapp/state/react';
 import { ArrowLeft, ChefHat, ChevronLeft, ChevronRight, Pause, Play, X } from '@homeup/ui/src/icons';
-import { Button, ScreenBackground, Text, cn, haptics, toast } from '@homeup/ui';
+import { Button, LoadingPage, ScreenBackground, Text, cn, haptics, toast } from '@homeup/ui';
 import {
+  pageReady,
   recipes$,
   recipeIngredients$,
   ingredientPillLabel,
@@ -25,6 +26,7 @@ import {
   recipeSteps,
   stepIngredients,
   useCooks,
+  useStoreAnswered,
   useReconnectSync,
   type Recipe,
   type RecipeIngredient,
@@ -52,6 +54,7 @@ export default function CookModeScreen() {
     const r = ((recs$.get() ?? {}) as Record<string, Recipe>)[recipeId];
     return r && !r.deleted ? r : null;
   });
+  const answered = useStoreAnswered(recs$);
   const allIngredients = useRows(ings$, (i) => i.recipe_id === recipeId);
   // Keyed on the method fields: a saved edit changes the row in place, so the
   // recipe object itself can stay the same.
@@ -115,10 +118,11 @@ export default function CookModeScreen() {
     leave();
   };
 
-  if (!group || !recipe) {
+  if (!group || !pageReady(answered, recipe)) return <LoadingPage />;
+  if (!recipe) {
     return (
       <ScreenBackground className="items-center justify-center p-6">
-        <Text className="text-body text-muted-foreground">{group ? 'Recipe not found.' : 'Loading…'}</Text>
+        <Text className="text-body text-muted-foreground">Recipe not found.</Text>
       </ScreenBackground>
     );
   }

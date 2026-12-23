@@ -8,6 +8,7 @@
 // Native twin: apps/mobile/src/app/(tabs)/places/index.tsx.
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { LoadingPage } from "@/components/ui/page-loading";
 import { Plus, House } from "@/components/ui/icons";
 import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -57,7 +58,7 @@ function PlacesScreen() {
     }
   };
 
-  if (loading || !pageReady(api.loaded, api.items)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (loading || !pageReady(api.loaded, api.items)) return <LoadingPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   const lede = placesLede(api.items);

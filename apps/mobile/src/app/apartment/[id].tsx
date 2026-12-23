@@ -35,7 +35,7 @@
 // outline buttons; property tiles are inset fills in two columns (H4, value
 // first with the unit muted, H6); every section shares one Title-step heading.
 import * as React from 'react';
-import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 // HOUP-318: keyboard-aware scroll container (same swap as Home/Costs) so an
 // inline field low on the page scrolls above the on-screen keyboard.
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -61,7 +61,7 @@ import {
   User,
   Wallet,
 } from '@homeup/ui/src/icons';
-import { Text, Button, Card, DatePicker, EditableText, ScreenBackground, SegmentedControl, toast } from '@homeup/ui';
+import { Text, Button, Card, DatePicker, EditableText, LoadingPage, ScreenBackground, SegmentedControl, toast } from '@homeup/ui';
 import {
   agents$,
   apartmentAgents$,
@@ -71,7 +71,7 @@ import {
   formatRelativeDay,
   useReconnectSync,
   useStoreHelpers,
-  useStoreLoaded,
+  useStoreAnswered,
   type Agent,
   type Apartment,
   type ApartmentAgent,
@@ -185,18 +185,14 @@ export default function ApartmentDetailScreen() {
   const agents = useRows(agentsStore$);
   const apartmentAgents = useRows(apartmentAgentsStore$);
   const checklistItems = useRows(checklistItemsStore$);
-  const storeLoaded = useStoreLoaded(apts$, agentsStore$, apartmentAgentsStore$, checklistItemsStore$, checklistResponsesStore$);
+  const answered = useStoreAnswered(apts$);
 
   const [viewMode, setViewMode] = React.useState<ViewMode>('full');
   const [settingAsHome, setSettingAsHome] = React.useState(false);
   const [editingMoveIn, setEditingMoveIn] = React.useState(false);
 
-  if (cacheLoading || !pageReady(storeLoaded, apartment)) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+  if (cacheLoading || !pageReady(answered, apartment)) {
+    return <LoadingPage />;
   }
 
   if (!group) {

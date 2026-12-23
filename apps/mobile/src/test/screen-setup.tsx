@@ -31,17 +31,18 @@ vi.mock('react-native-safe-area-context', () =>
   stub({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), useSafeAreaFrame: () => ({ x: 0, y: 0, width: 400, height: 800 }) }),
 );
 vi.mock('nativewind', () => stub({ useColorScheme: () => ({ colorScheme: 'light', setColorScheme: () => {} }), vars: () => ({}) }));
-vi.mock('expo-router', () =>
-  stub({
-    useLocalSearchParams: () => ({}),
+vi.mock('expo-router', async () => {
+  const { screenState } = await import('./screen-state');
+  return stub({
+    useLocalSearchParams: () => screenState.params ?? {},
     useGlobalSearchParams: () => ({}),
     usePathname: () => '/',
     useSegments: () => [],
     useFocusEffect: () => {},
     useIsFocused: () => true,
     useNavigation: () => ({ setOptions: () => {}, addListener: () => () => {} }),
-  }),
-);
+  });
+});
 vi.mock('@react-native-community/netinfo', () => stub());
 vi.mock('expo-file-system/legacy', () => stub());
 vi.mock('expo-secure-store', () => stub());

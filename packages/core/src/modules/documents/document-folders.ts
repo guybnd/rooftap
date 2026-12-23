@@ -15,6 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DocumentFolder } from '../../types';
 import { envRandomUUID } from '../../data/store-environment';
 import { compareStrings } from '../../sort';
+import type { FolderChoice } from './folder-look';
 
 export const ROOT_FOLDER_ID = null;
 
@@ -259,6 +260,11 @@ export async function listDocumentFolders(
   return (data ?? []) as DocumentFolder[];
 }
 
+/** A chosen look as columns; nothing at all when there is none, so an older server takes the row. */
+function lookColumns(look: FolderChoice | undefined): Pick<DocumentFolder, 'icon' | 'color'> {
+  return look && (look.icon || look.colour) ? { icon: look.icon, color: look.colour } : {};
+}
+
 /**
  * A new folder row built on the client with its final id, so a screen can
  * show it before the insert lands; pass the same id to createDocumentFolder.
@@ -268,6 +274,8 @@ export function draftDocumentFolder(args: {
   name: string;
   parentId: string | null;
   createdBy: string;
+  /** The picture and colour picked in the sheet; leave out on a server without documents.folder-looks. */
+  look?: FolderChoice;
 }): DocumentFolder {
   const now = new Date().toISOString();
   return {
@@ -278,12 +286,13 @@ export function draftDocumentFolder(args: {
     created_by: args.createdBy,
     created_at: now,
     updated_at: now,
+    ...lookColumns(args.look),
   };
 }
 
 export async function createDocumentFolder(
   supabase: SupabaseClient,
-  args: { groupId: string; name: string; parentId: string | null; createdBy: string; id?: string }
+  args: { groupId: string; name: string; parentId: string | null; createdBy: string; id?: string; look?: FolderChoice }
 ): Promise<DocumentFolder> {
   const name = args.name.trim();
   if (!name) throw new Error('Folder name is required');
@@ -296,6 +305,7 @@ export async function createDocumentFolder(
       name,
       parent_id: args.parentId,
       created_by: args.createdBy,
+      ...lookColumns(args.look),
     })
     .select()
     .single();
@@ -314,6 +324,31 @@ export async function renameDocumentFolder(
   const { error } = await supabase
     .from('document_folders')
     .update({ name: trimmed, updated_at: new Date().toISOString() })
+    .eq('id', folderId);
+  if (error) throw error;
+}
+
+/**
+ * Saves what the Icon and colour sheet changed (folderLookChanges). A field
+ * left out stays as it is stored; null puts it back to automatic.
+ */
+export async function updateDocumentFolderLook(
+  supabase: SupabaseClient,
+  folderId: string,
+  changes: Partial<FolderChoice & { name: string }>
+): Promise<void> {
+  const name = changes.name?.trim();
+  if (name === '') throw new Error('Folder name is required');
+  const patch = {
+    ...(name ? { name } : {}),
+    ...(changes.icon !== undefined ? { icon: changes.icon } : {}),
+    ...(changes.colour !== undefined ? { color: changes.colour } : {}),
+  };
+  if (Object.keys(patch).length === 0) return;
+
+  const { error } = await supabase
+    .from('document_folders')
+    .update({ ...patch, updated_at: new Date().toISOString() })
     .eq('id', folderId);
   if (error) throw error;
 }

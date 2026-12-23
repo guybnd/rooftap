@@ -5,7 +5,7 @@
 // @homeup/core's buildChecklist/instantiateTemplate so this and the templates
 // manager stay in lockstep.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
@@ -17,7 +17,7 @@ import {
   DatePicker,
   Input,
   LeadingTile,
-  ScreenBackground,
+  LoadingPage, ScreenBackground,
   SegmentedControl,
   Switch,
 } from '@homeup/ui';
@@ -147,11 +147,7 @@ export default function NewChecklistScreen() {
   const templateItemCount = (id: string) => liveItems(templateItems).filter((i) => i.template_id === id).length;
 
   if (cacheLoading || !pageReady(storeLoaded, templates)) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
 
   if (!group) {

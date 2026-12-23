@@ -28,7 +28,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { ArrowLeft, CheckCircle2, ExternalLink, Play, Square, XCircle } from '@homeup/ui/src/icons';
-import { Text, Button, Card, Input, ScreenBackground } from '@homeup/ui';
+import { Text, Button, Card, Input, LoadingPage, ScreenBackground } from '@homeup/ui';
 import { agents$, apartmentAgents$, apartments$, useReconnectSync, useStoreHelpers, type Agent, type BulkUrlStatus } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -160,11 +160,7 @@ export default function BulkUploadScreen() {
   const failedCount = entries.filter((e) => e.status === 'failed').length;
 
   if (cacheLoading) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
 
   if (!group) {

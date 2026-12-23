@@ -7,13 +7,13 @@
 // conventions (see apartment/new.tsx). Revives the previously-dead
 // ApartmentPicker/fuzzyMatchApartment from features/homesearch/apartment-picker.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 // HOUP-318: keyboard-aware scroll container (same swap as Home/Costs) so an
 // inline field low on the page scrolls above the on-screen keyboard.
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Calendar } from '@homeup/ui/src/icons';
-import { Text, Button, FieldRow, FormSection, ScreenBackground } from '@homeup/ui';
+import { Text, Button, FieldRow, FormSection, LoadingPage, ScreenBackground } from '@homeup/ui';
 import { appointments$, apartments$, useReconnectSync, useStoreHelpers, type Apartment, fuzzyMatchApartment } from '@homeup/core';
 import { parseIcs, type ParsedEvent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -93,11 +93,7 @@ export default function ShareCalendarScreen() {
   };
 
   if (cacheLoading) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
 
   if (!group) {

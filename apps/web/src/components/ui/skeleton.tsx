@@ -10,10 +10,11 @@
 // skeleton.ts, from the pick page's mock.
 
 import * as React from "react";
-import { SKELETON, skeletonRowWidths } from "@homeup/core";
+import { SKELETON, skeletonRowWidths, useNothingSaved } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { arriveContent } from "@/lib/view-transitions";
 import { ListGroup } from "./list-item";
+import { NotSavedPage } from "./page-loading";
 
 const breath = { animationDuration: `${SKELETON.breathMs}ms` } as React.CSSProperties;
 const bar = (width: number | string, height: number, radius: number | string = 999): React.CSSProperties => ({
@@ -87,6 +88,8 @@ export function SkeletonPage({ hero = true, rows, className }: { hero?: boolean;
       queueMicrotask(arriveContent);
     };
   }, []);
+  const nothingSaved = useNothingSaved();
+  if (nothingSaved) return <NotSavedPage />;
   if (!show) return <div className={cn("p-4", className)} aria-busy="true" />;
   return (
     <div className={cn("mx-auto flex w-full max-w-3xl flex-col gap-4 p-4", className)} role="progressbar" aria-label="Loading" aria-busy="true">

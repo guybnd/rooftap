@@ -7,3 +7,12 @@ export function useStoreLoaded(): boolean {
 export function useStoreDrawable(): boolean {
   return true;
 }
+
+// core's useStoreAnswered (HOUP-1116): the demo's data is all there is, so a record it lacks is really not found.
+export function useStoreAnswered(): boolean {
+  return true;
+}
+
+export function storeSettled(): boolean {
+  return true;
+}

@@ -88,6 +88,8 @@ export interface ManifestTable {
 export interface ManifestTool {
   name: string;
   kind: 'read' | 'write';
+  /** It only adds a file, so an app on "Read and add files" may call it (app-access.ts). */
+  addsFile?: true;
   /**
    * Its answer can hold words nobody in the household wrote (outside-text.ts).
    * Every read tool says which it is (assistant tools.test.ts).

@@ -2,7 +2,7 @@ import { withinTokenRateLimit } from "@/lib/limits";
 import { randomBytes, createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HouseholdTask, GroupEvent, GroceryItem } from '@homeup/core';
-import { visibleTo, type PatStatus } from "@homeup/core";
+import { leastAppAccess, storedAppAccess, visibleTo, type AppAccess, type PatStatus } from "@homeup/core";
 
 const TOKEN_PREFIX = "houp_pat_";
 
@@ -36,30 +36,39 @@ export async function issueToken(
   userId: string,
   label: string,
   expiresInDays: number | null,
+  access: AppAccess,
 ): Promise<string> {
   const raw = generateToken();
-  await admin.from("personal_access_tokens").insert({
+  const { error } = await admin.from("personal_access_tokens").insert({
     user_id: userId,
     token_hash: hashToken(raw),
     label,
     expires_at: expiresInDays == null ? null : new Date(Date.now() + expiresInDays * DAY_MS).toISOString(),
+    // Only sent when limited, so a plain key works before the column exists.
+    ...(access === "full" ? {} : { access }),
   });
+  if (error) throw new Error(error.message);
   return raw;
 }
 
 export interface PatIdentity {
   userId: string;
   patId: string;
+  access: AppAccess;
 }
 
-// Never selects token_hash — this is for self-service status display only.
+// Never returns token_hash: this is for self-service status display only.
 export async function getActivePat(admin: SupabaseClient, userId: string): Promise<PatStatus | null> {
-  const { data } = await admin
+  const { data, error } = await admin
     .from("personal_access_tokens")
-    .select("id,label,created_at,last_used_at,expires_at")
+    // "*" so access is read when it exists, and older schemas still work.
+    .select("*")
     .eq("user_id", userId)
     .is("revoked_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
+  if (error) throw new Error(error.message);
 
   if (!data) return null;
   const expiresAt = patExpiresAt(data);
@@ -70,17 +79,35 @@ export async function getActivePat(admin: SupabaseClient, userId: string): Promi
     lastUsedAt: data.last_used_at,
     expiresAt,
     expired: isPatExpired(expiresAt),
+    access: storedAppAccess(data),
   };
+}
+
+/** Changes what the caller's active key may do. False when there is no such key. */
+export async function setPatAccess(admin: SupabaseClient, userId: string, access: AppAccess): Promise<boolean> {
+  const { data, error } = await admin
+    .from("personal_access_tokens")
+    .update({ access })
+    .eq("user_id", userId)
+    .is("revoked_at", null)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
 }
 
 // One-active-token-per-user enforcement: revokes every non-revoked token for
 // this user (in practice at most one, but this is defensive against races).
-export async function revokePat(admin: SupabaseClient, userId: string): Promise<void> {
-  await admin
+// Answers with the least level among the keys it revoked, or null when there
+// was none, so a key that replaces them can't do more than they could.
+export async function revokePat(admin: SupabaseClient, userId: string): Promise<AppAccess | null> {
+  const { data, error } = await admin
     .from("personal_access_tokens")
     .update({ revoked_at: new Date().toISOString() })
     .eq("user_id", userId)
-    .is("revoked_at", null);
+    .is("revoked_at", null)
+    .select("*");
+  if (error) throw new Error(error.message);
+  return leastAppAccess((data ?? []).map(storedAppAccess));
 }
 
 export async function resolvePatUser(admin: SupabaseClient, authHeader: string | null): Promise<PatIdentity | null> {
@@ -91,7 +118,7 @@ export async function resolvePatUser(admin: SupabaseClient, authHeader: string |
   const hash = hashToken(token);
   const { data: row } = await admin
     .from("personal_access_tokens")
-    .select("id,user_id,revoked_at,expires_at")
+    .select("*")
     .eq("token_hash", hash)
     .single();
 
@@ -101,7 +128,7 @@ export async function resolvePatUser(admin: SupabaseClient, authHeader: string |
   // Builders are lazy: an un-awaited update never reaches the database.
   await admin.from("personal_access_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
 
-  return { userId: row.user_id, patId: row.id };
+  return { userId: row.user_id, patId: row.id, access: storedAppAccess(row) };
 }
 
 // Counts this request against the token's per-minute budget. Fails open on a

@@ -12,7 +12,7 @@
 // flagged and deferred for assignee display). Wire this once a screen
 // promotes memberProfiles into the native DataCacheProvider.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 // HOUP-318: keyboard-aware scroll container (same swap as Home/Costs) so an
 // inline field low on the page scrolls above the on-screen keyboard.
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -35,7 +35,7 @@ import {
   ListItemLeading,
   ProgressBar,
   ReorderableList,
-  ScreenBackground,
+  LoadingPage, ScreenBackground,
   SegmentedControl,
   SheetBackRow,
   SheetMenuItem,
@@ -51,7 +51,7 @@ import {
   costItems$,
   useReconnectSync,
   useStoreHelpers,
-  useStoreLoaded,
+  useStoreAnswered,
   useChecklistItemActions,
   useChecklistViewPrefs,
   useModules,
@@ -130,7 +130,7 @@ export default function ChecklistDetailScreen() {
   const { writeRow: writeList, patchRow: patchList, softDeleteRow: softDeleteList } = useStoreHelpers(lists$, currentUserId);
   const { writeRow: writeItem, patchRow: patchItem, softDeleteRow: softDeleteItem } = useStoreHelpers(items$, currentUserId);
   const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } = useStoreHelpers(tasks$, currentUserId);
-  const storeLoaded = useStoreLoaded(lists$, items$);
+  const answered = useStoreAnswered(lists$);
 
   const checklist = use$(() => {
     const rec = lists$.get() ?? {};
@@ -376,12 +376,8 @@ export default function ChecklistDetailScreen() {
     }
   };
 
-  if (cacheLoading || !pageReady(storeLoaded, checklist)) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+  if (cacheLoading || !pageReady(answered, checklist)) {
+    return <LoadingPage />;
   }
 
   if (!group) {

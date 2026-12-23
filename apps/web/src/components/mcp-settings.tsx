@@ -1,7 +1,15 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { saveUserSettings, type McpConnection } from "@homeup/core";
+import {
+  connectedAppMeta,
+  connectedAppName,
+  connectedAppSince,
+  saveUserSettings,
+  useConnectedApps,
+  type AppAccess,
+  type ConnectedApp,
+} from "@homeup/core";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -13,10 +21,12 @@ import {
   SettingsPanel,
   SettingsSwitchRow,
 } from "@/components/settings-panel";
-import { Server } from "@/components/ui/icons";
+import { ChevronRight, Server } from "@/components/ui/icons";
+import { AppAccessChoices } from "@/components/app-access-choices";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
+import { SheetTitle } from "@/components/ui/sheet";
 import { ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
-import { timeAgo } from "@homeup/core";
 import { useModules } from "@homeup/core";
 import { MCP_TOOLS, mcpToolsForModules, type McpToolMeta } from "@/lib/mcp-tools";
 
@@ -113,6 +123,9 @@ export function McpSettings() {
         />
       </SettingsInset>
 
+      {/* Needs a server with MCP sign-in (core server-features.ts). */}
+      {modules.server("mcp.connected-apps") && <ConnectedApps />}
+
       <div className="space-y-1.5">
         <SettingsLabel>Allowed tools</SettingsLabel>
         {shown.length === 0 && (
@@ -140,45 +153,21 @@ export function McpSettings() {
         )}
       </div>
 
-      {/* Needs a server with MCP sign-in (core server-features.ts). */}
-      {modules.server("mcp.connected-apps") && <ConnectedApps />}
-
       <SavingHint show={saving} />
     </SettingsPanel>
   );
 }
 
 // Apps connected by signing in to Rooftap (MCP sign-in, lib/mcp-oauth.ts),
-// with the address to give them. The bot API key panel covers key-based agents.
+// with the address to give them. Tapping one opens what it may do and
+// Disconnect. The bot API key panel covers key-based agents.
 function ConnectedApps() {
-  const [connections, setConnections] = useState<McpConnection[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { apps, error, busy, setAccess, disconnect } = useConnectedApps(api);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
+  const open = apps.find((a) => a.id === openId) ?? null;
 
-  const load = useCallback(async () => {
-    try {
-      const res = await api.fetch("/api/oauth/connections");
-      if (!res.ok) throw new Error(`Server responded ${res.status}`);
-      setConnections((await res.json()).connections);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load connected apps.");
-    }
-  }, []);
-
-  useEffect(() => {
-    setOrigin(window.location.origin);
-    load();
-  }, [load]);
-
-  const disconnect = useCallback(
-    async (id: string) => {
-      setError(null);
-      const res = await api.fetch(`/api/oauth/connections?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (!res.ok) setError("Could not disconnect that app.");
-      await load();
-    },
-    [load]
-  );
+  useEffect(() => setOrigin(window.location.origin), []);
 
   return (
     <div className="space-y-1.5">
@@ -187,36 +176,85 @@ function ConnectedApps() {
         Apps like Claude can connect by signing in. Add this address as a custom connector:{" "}
         <code className="font-mono text-foreground">{origin}/api/mcp</code>
       </p>
-      {connections && connections.length > 0 && (
+      {apps.length > 0 && (
         <SettingsInset>
-          {connections.map((c) => (
-            <ListItem key={c.id}>
-              <ListItemContent>
-                <ListItemTitle>{c.sharedDevice ? `${c.clientName} (shared device)` : c.clientName}</ListItemTitle>
-                {/* H6: one middle dot per line. */}
-                <ListItemMeta>
-                  Connected {timeAgo(c.createdAt)}
-                  {" · "}
-                  {c.lastUsedAt ? `last used ${timeAgo(c.lastUsedAt)}` : "never used"}
-                </ListItemMeta>
-              </ListItemContent>
-              <ListItemTrailing>
-                {/* E4: destructive is danger text, no fill. */}
-                <Button
-                  onClick={() => disconnect(c.id)}
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                >
-                  Disconnect
-                </Button>
-              </ListItemTrailing>
+          {apps.map((app) => (
+            <ListItem key={app.id} asChild>
+              <button type="button" onClick={() => setOpenId(app.id)}>
+                <ListItemContent>
+                  <ListItemTitle>{connectedAppName(app)}</ListItemTitle>
+                  <ListItemMeta>{connectedAppMeta(app)}</ListItemMeta>
+                </ListItemContent>
+                <ListItemTrailing>
+                  <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+                </ListItemTrailing>
+              </button>
             </ListItem>
           ))}
         </SettingsInset>
       )}
-      {error && <p className="px-1 text-xs text-destructive">{error}</p>}
+      {error && !open && <p className="px-1 text-xs text-destructive">{error.message}</p>}
+      <ConnectedAppSheet
+        app={open}
+        busy={busy}
+        error={error && error.appId === openId ? error.message : null}
+        onClose={() => setOpenId(null)}
+        onAccess={setAccess}
+        onDisconnect={disconnect}
+      />
     </div>
+  );
+}
+
+/** One connected app, opened: what it may do, and Disconnect. */
+function ConnectedAppSheet({
+  app,
+  busy,
+  error,
+  onClose,
+  onAccess,
+  onDisconnect,
+}: {
+  app: ConnectedApp | null;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onAccess: (id: string, access: AppAccess) => void;
+  onDisconnect: (id: string) => void;
+}) {
+  // The sheet slides away with the app it showed.
+  const [shown, setShown] = useState(app);
+  if (app && app !== shown) setShown(app);
+  return (
+    <BottomSheet
+      open={!!app}
+      onOpenChange={(next) => !next && onClose()}
+      overlayClassName="bg-black/40"
+      className="max-h-[88vh] overflow-y-auto rounded-t-3xl border-t border-border/60 bg-card pb-[max(1rem,env(safe-area-inset-bottom))] text-card-foreground sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border"
+      handleClassName="sm:hidden"
+    >
+      {shown && (
+        <div className="space-y-4 px-4 pt-1 sm:pt-4">
+          <div>
+            <SheetTitle className="font-semibold">{connectedAppName(shown)}</SheetTitle>
+            <p className="mt-1 text-xs text-muted-foreground">{connectedAppSince(shown)}</p>
+          </div>
+          {shown.access && (
+            <AppAccessChoices value={shown.access} onChange={(next) => onAccess(shown.id, next)} disabled={busy} />
+          )}
+          {error && <p className="px-1 text-xs text-destructive">{error}</p>}
+          {/* E4: destructive is danger text, no fill. */}
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => onDisconnect(shown.id)}
+            className="w-full border border-border/60 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            Disconnect
+          </Button>
+        </div>
+      )}
+    </BottomSheet>
   );
 }
 

@@ -4,6 +4,8 @@
 // and the same errors. The phone's client is apps/mobile/src/lib/api-client.ts;
 // apps/web api-calls.test.ts fails a hand-built signed-in request elsewhere.
 
+import { watchedFetch } from './data/reach';
+
 /** Where the server is ("" for the page's own origin) and who is calling; either may be missing (no server picked, signed out). */
 export interface ApiClientSource {
   origin(): Promise<string | null> | string | null;
@@ -35,7 +37,8 @@ export interface ApiClient {
   json<T>(path: string, init?: RequestInit, options?: ApiFetchOptions): Promise<T>;
 }
 
-export function createApiClient(source: ApiClientSource, fetchImpl: typeof fetch = (...a) => fetch(...a)): ApiClient {
+export function createApiClient(source: ApiClientSource, rawFetch?: typeof fetch): ApiClient {
+  const fetchImpl = watchedFetch(rawFetch);
   async function call(path: string, init: RequestInit = {}, { timeoutMs = API_DEFAULT_TIMEOUT_MS }: ApiFetchOptions = {}) {
     const origin = await source.origin();
     // An empty origin is the web app calling its own server (same origin, cookie session).

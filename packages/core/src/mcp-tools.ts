@@ -9,6 +9,8 @@ export interface McpToolMeta {
   kind: McpToolKind;
   /** The module whose data the tool reads or writes; it registers only while that module is on. */
   module: ModuleId;
+  /** It only adds a file (ManifestTool.addsFile). */
+  addsFile?: true;
   /** Its answer can hold words from outside the household (ManifestTool.outside). */
   outside?: OutsideWords;
 }
@@ -22,7 +24,13 @@ export interface McpToolMeta {
 // drifting apart. `module` gates registration and the checklist the same way
 // (.docs/modules.md): a switched-off module's tools don't exist.
 export const MCP_TOOLS: McpToolMeta[] = ALL_MANIFESTS.flatMap((m) =>
-  (m.tools ?? []).map((t) => ({ name: t.name, kind: t.kind, module: m.id as ModuleId, ...(t.outside ? { outside: t.outside } : {}) })),
+  (m.tools ?? []).map((t) => ({
+    name: t.name,
+    kind: t.kind,
+    module: m.id as ModuleId,
+    ...(t.addsFile ? { addsFile: t.addsFile } : {}),
+    ...(t.outside ? { outside: t.outside } : {}),
+  })),
 );
 
 export const MCP_TOOL_BY_NAME: Record<string, McpToolMeta> = Object.fromEntries(

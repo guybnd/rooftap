@@ -39,7 +39,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { AlertCircle, ArrowLeft, Check, ImagePlus, Sparkles } from '@homeup/ui/src/icons';
-import { Text, Button, FieldRow, FormSection, Input, ScreenBackground, cn } from '@homeup/ui';
+import { Text, Button, FieldRow, FormSection, Input, LoadingPage, ScreenBackground, cn } from '@homeup/ui';
 import { agents$, apartmentAgents$, apartments$, useReconnectSync, useStoreHelpers, type Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -267,11 +267,7 @@ export default function NewApartmentScreen() {
   };
 
   if (cacheLoading) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
 
   if (!group) {

@@ -78,7 +78,7 @@ import {
   Moment,
   NowCardPager,
   PulseTile,
-  ScreenBackground,
+  LoadingPage, ScreenBackground,
   TaskChecklistPanel,
   toast,
   ActionMenu,
@@ -1305,11 +1305,7 @@ function HomeSectionBody() {
     setPickedId((picked) => (picked === id ? null : picked));
   }, []);
   if (cacheLoading) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <Text className="text-body text-muted-foreground">Loading…</Text>
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
   if (!group) {
     return <NoGroupScreen />;

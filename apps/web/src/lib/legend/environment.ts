@@ -17,7 +17,7 @@ import type { PersistMetadata, PersistOptions } from '@legendapp/state/sync';
 import { observablePersistIndexedDB } from '@legendapp/state/persist-plugins/indexeddb';
 import { createClient } from '@/lib/supabase/client';
 import { browserStore } from '@/lib/local-prefs-web';
-import { STORE_MODULES, configureStoreEnvironment, createResumeStagger, resumeRank, stripSymbolKeys, type StoreEnvironment } from '@homeup/core';
+import { STORE_MODULES, configureStoreEnvironment, createResumeStagger, resumeRank, setDeviceOnline, stripSymbolKeys, type StoreEnvironment } from '@homeup/core';
 
 // Back on the tab, the stores catch up one by one after the page has drawn (core resume-stagger.ts).
 const resumeStagger = createResumeStagger();
@@ -38,6 +38,13 @@ export const INDEXEDDB_TABLES: string[] = Object.keys(STORE_MODULES);
 /** The 40 tables at version 13 (Oct 28, 2026). Tables only join after these. */
 export const INDEXEDDB_BASE = { version: 13, tables: 40 } as const;
 export const INDEXEDDB_VERSION = INDEXEDDB_BASE.version + Math.max(0, INDEXEDDB_TABLES.length - INDEXEDDB_BASE.tables);
+
+if (typeof window !== 'undefined') {
+  const noteNetwork = () => setDeviceOnline(navigator.onLine);
+  noteNetwork();
+  window.addEventListener('online', noteNetwork);
+  window.addEventListener('offline', noteNetwork);
+}
 
 let indexedDBPlugin: ReturnType<typeof observablePersistIndexedDB> | undefined;
 
@@ -122,10 +129,13 @@ const browserStoreEnvironment: StoreEnvironment = {
   },
   subscribeReconnect(sync, collection) {
     const onVisible = () => { if (document.visibilityState === 'visible') resumeStagger.add(sync, collection ? resumeRank(collection) : 3); };
-    window.addEventListener('online', sync);
+    // One store at a time, as on a return to the tab: every store has something to catch up on now.
+    // Half a rank back: a pull that waited for the network goes before the check that would only wait for it.
+    const catchUp = () => resumeStagger.add(sync, (collection ? resumeRank(collection) : 3) + 0.5);
+    window.addEventListener('online', catchUp);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      window.removeEventListener('online', sync);
+      window.removeEventListener('online', catchUp);
       document.removeEventListener('visibilitychange', onVisible);
       resumeStagger.remove(sync);
     };

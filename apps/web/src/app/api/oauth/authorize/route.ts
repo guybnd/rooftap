@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseAppAccess } from "@homeup/core";
 import { demoRefusal } from "@/lib/demo-account/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
@@ -27,6 +28,10 @@ export async function POST(req: Request) {
   }
   const refused = demoRefusal(user.id);
   if (refused) return refused;
-  const code = await createAuthorizationCode(admin, user.id, request, params.get("shared_device") === "on");
+  // The level picked on the consent screen. Without one (a page opened before
+  // the choice existed) nothing is guessed: the person starts again.
+  const access = parseAppAccess(params.get("access"));
+  if (!access) return NextResponse.json({ error: "Choose what this app may do. Go back to the app and connect again." }, { status: 400 });
+  const code = await createAuthorizationCode(admin, user.id, request, params.get("shared_device") === "on", access);
   return NextResponse.redirect(redirectWith(request.redirectUri, { code, state: request.state }), 303);
 }

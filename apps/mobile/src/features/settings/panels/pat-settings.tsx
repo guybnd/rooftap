@@ -24,11 +24,12 @@ import {
   SegmentedControl,
   haptics,
 } from '@homeup/ui';
-import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice, dialog, type PatState } from '@homeup/core';
+import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type AppAccess, type PatExpiryChoice, type PatState, dialog, useModules } from '@homeup/core';
 import { signedInFetch } from '@/lib/api-client';
+import { AppAccessChoices } from './app-access-choices';
 import { SettingsLabel, SettingsPanel } from './settings-panel';
 
-async function patRequest(method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: object): Promise<Response> {
+async function patRequest(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: object): Promise<Response> {
   return signedInFetch('/api/pat', { method, body: body ? JSON.stringify(body) : undefined });
 }
 
@@ -38,14 +39,19 @@ export function PatSettings() {
   const [error, setError] = React.useState<string | null>(null);
   const [revealToken, setRevealToken] = React.useState<string | null>(null);
   const [expiry, setExpiry] = React.useState<PatExpiryChoice>(DEFAULT_PAT_EXPIRY);
+  // A new key starts with nothing chosen, like the connect screen.
+  const [newAccess, setNewAccess] = React.useState<AppAccess | null>(null);
+  const levels = useModules().server('mcp.app-access');
 
-  const load = React.useCallback(async () => {
+  const load = React.useCallback(async (afterError = false) => {
     try {
       const res = await patRequest('GET');
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       const data = await res.json();
       setState(data.active ? { state: 'active', pat: data.pat } : { state: 'none' });
     } catch (err) {
+      // After a failed change the panel keeps the key it showed, and that error.
+      if (afterError) return;
       setError(err instanceof Error ? err.message : 'Could not load API key status.');
       setState({ state: 'none' });
     }
@@ -59,18 +65,20 @@ export function PatSettings() {
     setError(null);
     setBusy(true);
     try {
-      const res = await patRequest('POST', { expiry });
+      const res = await patRequest('POST', { expiry, access: newAccess ?? undefined });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Server responded ${res.status}`);
       haptics.success();
       setRevealToken(data.token);
+      setNewAccess(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not generate API key.');
+      await load(true);
     } finally {
       setBusy(false);
     }
-  }, [load, expiry]);
+  }, [load, expiry, newAccess]);
 
   const refresh = React.useCallback(async () => {
     setError(null);
@@ -84,10 +92,29 @@ export function PatSettings() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not refresh API key.');
+      // The old key may be gone already: show what the server holds.
+      await load(true);
     } finally {
       setBusy(false);
     }
   }, [load, expiry]);
+
+  const changeAccess = React.useCallback(
+    async (access: AppAccess) => {
+      setError(null);
+      setBusy(true);
+      try {
+        const res = await patRequest('PATCH', { access });
+        if (!res.ok) throw new Error(`Server responded ${res.status}`);
+        await load();
+      } catch {
+        setError('Could not change the key. It can still do what it could before.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [load]
+  );
 
   const doRevoke = React.useCallback(async () => {
     setError(null);
@@ -120,7 +147,7 @@ export function PatSettings() {
       <SettingsPanel
         icon={Bot}
         title="Bot API key"
-        description="A personal access token so an outside agent can read your Rooftap data."
+        description="A personal access token so an outside agent can use your Rooftap data."
       >
         {state.state === 'checking' && <Text className="text-body text-muted-foreground">Loading…</Text>}
 
@@ -136,7 +163,13 @@ export function PatSettings() {
                 accessibilityLabel="Key expiry"
               />
             </View>
-            <Button onPress={generate} disabled={busy} size="sm" variant="outline" className="self-start px-3">
+            {levels && (
+              <View className="gap-1.5">
+                <SettingsLabel>What can it do?</SettingsLabel>
+                <AppAccessChoices value={newAccess} onChange={setNewAccess} disabled={busy} />
+              </View>
+            )}
+            <Button onPress={generate} disabled={busy || (levels && !newAccess)} size="sm" variant="outline" className="self-start px-3">
               <KeyRound size={14} className="text-foreground" />
               <Text className="text-sm font-medium text-foreground">Generate API key</Text>
             </Button>
@@ -166,6 +199,12 @@ export function PatSettings() {
                 </Text>
               )}
             </View>
+            {state.pat.access && (
+              <View className="gap-1.5">
+                <SettingsLabel>What can it do?</SettingsLabel>
+                <AppAccessChoices value={state.pat.access} onChange={changeAccess} disabled={busy} />
+              </View>
+            )}
             <View className="gap-1.5">
               <SettingsLabel>Refreshed key expires</SettingsLabel>
               <SegmentedControl

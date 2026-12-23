@@ -35,6 +35,7 @@ export * from './components/button';
 export * from './components/add-button';
 export * from './components/arrive';
 export * from './components/skeleton';
+export * from './components/page-loading';
 export * from './components/list-slice';
 export * from './components/card';
 export * from './components/edge-light';

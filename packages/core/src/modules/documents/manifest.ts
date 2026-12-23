@@ -29,7 +29,7 @@ export const documentsModule = defineModule({
   tools: [
     { name: 'find_documents', kind: 'read', outside: 'names' },
     { name: 'read_document', kind: 'read', outside: 'text' },
-    { name: 'upload_document', kind: 'write' },
+    { name: 'upload_document', kind: 'write', addsFile: true },
     { name: 'link_document', kind: 'write' },
     { name: 'unlink_document', kind: 'write' },
   ],

@@ -14,8 +14,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Bot, KeyRound, Copy, Check } from "@/components/ui/icons";
-import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice, type PatState } from '@homeup/core';
-import { dialog } from '@homeup/core';
+import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type AppAccess, type PatExpiryChoice, type PatState } from '@homeup/core';
+import { dialog, useModules } from '@homeup/core';
+import { AppAccessChoices } from "@/components/app-access-choices";
 import { toast } from "@/lib/toast";
 
 export function PatSettings() {
@@ -25,14 +26,19 @@ export function PatSettings() {
   const [revealToken, setRevealToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [expiry, setExpiry] = useState<PatExpiryChoice>(DEFAULT_PAT_EXPIRY);
+  // A new key starts with nothing chosen, like the connect screen.
+  const [newAccess, setNewAccess] = useState<AppAccess | null>(null);
+  const levels = useModules().server("mcp.app-access");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (afterError = false) => {
     try {
       const res = await api.fetch("/api/pat");
       if (!res.ok) throw new Error(`Server responded ${res.status}`);
       const data = await res.json();
       setState(data.active ? { state: "active", pat: data.pat } : { state: "none" });
     } catch (err) {
+      // After a failed change the panel keeps the key it showed, and that error.
+      if (afterError) return;
       setError(err instanceof Error ? err.message : "Could not load API key status.");
       setState({ state: "none" });
     }
@@ -49,18 +55,20 @@ export function PatSettings() {
       const res = await api.fetch("/api/pat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ expiry }),
+        body: JSON.stringify({ expiry, access: newAccess ?? undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Server responded ${res.status}`);
       setRevealToken(data.token);
+      setNewAccess(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate API key.");
+      await load(true);
     } finally {
       setBusy(false);
     }
-  }, [load, expiry]);
+  }, [load, expiry, newAccess]);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -77,10 +85,33 @@ export function PatSettings() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not refresh API key.");
+      // The old key may be gone already: show what the server holds.
+      await load(true);
     } finally {
       setBusy(false);
     }
   }, [load, expiry]);
+
+  const changeAccess = useCallback(
+    async (access: AppAccess) => {
+      setError(null);
+      setBusy(true);
+      try {
+        const res = await api.fetch("/api/pat", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ access }),
+        });
+        if (!res.ok) throw new Error(`Server responded ${res.status}`);
+        await load();
+      } catch {
+        setError("Could not change the key. It can still do what it could before.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [load]
+  );
 
   const revoke = useCallback(async () => {
     const confirmed = await dialog.confirm({
@@ -120,7 +151,7 @@ export function PatSettings() {
       <SettingsPanel
         icon={Bot}
         title="Bot API key"
-        description="A personal access token so an outside agent can read your Rooftap data."
+        description="A personal access token so an outside agent can use your Rooftap data."
       >
         {state.state === "checking" && (
           <p className="text-sm text-muted-foreground">Loading…</p>
@@ -138,7 +169,13 @@ export function PatSettings() {
               size="sm"
             />
           </div>
-            <Button onClick={generate} disabled={busy} size="lg" variant="outline" className="px-3">
+            {levels && (
+              <div className="space-y-1.5">
+                <SettingsLabel>What can it do?</SettingsLabel>
+                <AppAccessChoices value={newAccess} onChange={setNewAccess} disabled={busy} />
+              </div>
+            )}
+            <Button onClick={generate} disabled={busy || (levels && !newAccess)} size="lg" variant="outline" className="px-3">
               <KeyRound className="h-4 w-4" />
               Generate API key
             </Button>
@@ -169,6 +206,12 @@ export function PatSettings() {
                     : "Never expires"}
               </p>
             </div>
+            {state.pat.access && (
+              <div className="space-y-1.5">
+                <SettingsLabel>What can it do?</SettingsLabel>
+                <AppAccessChoices value={state.pat.access} onChange={changeAccess} disabled={busy} />
+              </div>
+            )}
             <div className="space-y-1.5">
               <SettingsLabel>Refreshed key expires</SettingsLabel>
               <SegmentedControl

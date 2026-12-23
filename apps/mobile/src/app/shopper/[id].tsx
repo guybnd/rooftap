@@ -22,7 +22,7 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
-  ScreenBackground,
+  LoadingPage, ScreenBackground,
   SegmentedControl,
   cn,
   toast,
@@ -36,7 +36,9 @@ import {
   costItems$,
   syncedGroupId,
   useModules,
+  pageReady,
   useReconnectSync,
+  useStoreAnswered,
   useStoreHelpers,
   useHouseholdCurrency,
   dailyLows,
@@ -106,6 +108,7 @@ export default function ShopperItemScreen() {
     const w = wants$.get()?.[id];
     return w && !w.deleted ? (w as ShopperWant) : null;
   });
+  const answered = useStoreAnswered(wants$);
   const offers = useRows(offers$, (o) => o.want_id === id);
   const snapshots = useRows(snaps$, (s) => s.want_id === id);
 
@@ -163,13 +166,10 @@ export default function ShopperItemScreen() {
   }, [wantId, isOnline]);
 
   if (cacheLoading) {
-    return (
-      <ScreenBackground className="items-center justify-center">
-        <ActivityIndicator />
-      </ScreenBackground>
-    );
+    return <LoadingPage />;
   }
   if (!group) return <NoGroupScreen />;
+  if (!pageReady(answered, want)) return <LoadingPage />;
   if (!want) {
     return (
       <ScreenBackground className="items-center justify-center gap-3 p-6">

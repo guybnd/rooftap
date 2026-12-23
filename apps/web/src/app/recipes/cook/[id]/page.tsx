@@ -25,13 +25,16 @@ import {
   recipeSteps,
   stepIngredients,
   stepSpeech,
+  pageReady,
   useCooks,
+  useStoreAnswered,
   useReconnectSync,
   type Recipe,
   type RecipeIngredient,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
+import { LoadingPage } from '@/components/ui/page-loading';
 import { CookAsk } from '@/components/cook/cook-ask';
 import { CookStepTimers } from '@/components/cook/cook-step-timers';
 import { useRows } from '@homeup/core';
@@ -76,6 +79,7 @@ export default function CookModePage() {
     const r = ((recs$.get() ?? {}) as Record<string, Recipe>)[recipeId];
     return r && !r.deleted ? r : null;
   });
+  const answered = useStoreAnswered(recs$);
   const allIngredients = useRows(ings$, (i) => i.recipe_id === recipeId);
   // Keyed on the method fields: a saved edit changes the row in place, so the
   // recipe object itself can stay the same.
@@ -146,7 +150,7 @@ export default function CookModePage() {
   if (!group || !recipe) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6 text-muted-foreground">
-        {group && !recipe ? (
+        {group && pageReady(answered, recipe) ? (
           <span>
             Recipe not found.{' '}
             <Link href="/recipes" className="text-primary">
@@ -154,7 +158,7 @@ export default function CookModePage() {
             </Link>
           </span>
         ) : (
-          'Loading…'
+          <LoadingPage />
         )}
       </div>
     );

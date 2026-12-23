@@ -35,6 +35,7 @@ import { onChangeRemote } from '@legendapp/state/sync';
 import { syncedSupabase, configureSyncedSupabase } from '@legendapp/state/sync-plugins/supabase';
 import { useCallback, useEffect, useMemo } from 'react';
 import { getStoreEnvironment, envRandomUUID, type StoreEnvironment } from './store-environment';
+import { reachedAgain, isReachable } from './reach';
 import { reportWriteFailure } from './write-failures';
 import { cachePerson, cacheScope, onCachePersonChange, sessionIsFor } from './cache-person';
 
@@ -84,7 +85,7 @@ export function ensureLegendConfigured(): void {
 // consumer (11 stores across the app already call `useReconnectSync(store$)`).
 const storeMeta = new WeakMap<
   Observable<GroupRecord<SyncedRow>>,
-  { collection: string; groupId: string; requiredFields: readonly string[]; privateRows: boolean; mine: () => Promise<boolean> }
+  { collection: string; groupId: string; scope: string; requiredFields: readonly string[]; privateRows: boolean; mine: () => Promise<boolean> }
 >();
 
 /** Whether this store's person is the one signed in now. Another's answers must not touch it. */
@@ -98,6 +99,41 @@ async function isMine(store$: unknown): Promise<boolean> {
  */
 export function storeRequiredFields(store$: Observable<GroupRecord<SyncedRow>>): readonly string[] {
   return storeMeta.get(store$)?.requiredFields ?? [];
+}
+
+// What the server last answered for a table on this device: when, and whether
+// the list was empty. Legend's own `lastSync` can't tell: it comes from the
+// newest row, so a list that is simply empty never gets one and looked the
+// same as a list never read. A list with rows goes by `lastSync` alone, which
+// is written after its rows: this mark is on the device before they are, so
+// an app closed in between would claim an empty list.
+const SAVED_COPY_PREFIX = 'legend:saved:';
+
+/** False for the empty stand-in a page gets before its household is known: it has no saved copy to open. */
+export function isHouseholdStore(store: Observable): boolean {
+  return storeMeta.has(store as Observable<GroupRecord<SyncedRow>>);
+}
+
+/** Whether this device holds what the server last said for this store, an empty list included. */
+export function hasSavedCopy(store$: Observable<GroupRecord<SyncedRow>>): boolean {
+  const meta = storeMeta.get(store$);
+  if (!meta) return false;
+  if (syncState(store$ as Observable).lastSync.peek()) return true;
+  try {
+    return getStoreEnvironment().keyValue.getItem(`${SAVED_COPY_PREFIX}${meta.collection}:${meta.scope}`)?.endsWith(':empty') ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** `scope`: the person's own copy (cacheScope), so one person's saved list never counts as another's. */
+function markSavedCopy(collection: string, scope: string, rows: GroupRecord<SyncedRow> | null | undefined): void {
+  const empty = !Object.values(rows ?? {}).some((r) => r && !r.deleted);
+  try {
+    getStoreEnvironment().keyValue.setItem(`${SAVED_COPY_PREFIX}${collection}:${scope}`, `${Date.now()}:${empty ? 'empty' : 'rows'}`);
+  } catch {
+    // Storage off: nothing is saved here either.
+  }
 }
 
 // Fast delta cadence: caps worst-case staleness while the realtime channel is
@@ -520,9 +556,18 @@ export function createGroupStore<T extends SyncedRow>(config: {
           // before the pull and again when its answer is here.
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           filter: (async (select: any, params?: { lastSync?: number }) => {
-            if (!(await mine())) throw new Error(WRONG_PERSON);
-            const answer = await (params?.lastSync ? select.eq('group_id', groupId) : select.eq('group_id', groupId).eq('deleted', false));
-            if (!(await mine())) throw new Error(WRONG_PERSON);
+            const inGroup = select.eq('group_id', groupId);
+            const query = params?.lastSync ? inGroup : inGroup.eq('deleted', false);
+            const answer = await untilReached(
+              async () => {
+                if (!(await mine())) throw new Error(WRONG_PERSON);
+                const rows = await query;
+                if (!(await mine())) throw new Error(WRONG_PERSON);
+                return rows;
+              },
+              () => madeIn === turn,
+              collection,
+            );
             return answer;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
           }) as any,
@@ -571,11 +616,84 @@ export function createGroupStore<T extends SyncedRow>(config: {
         }),
       ) as unknown as Observable<GroupRecord<T>>;
       stores.set(scope, store);
-      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, requiredFields, privateRows: !!config.privateRows, mine });
+      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, scope, requiredFields, privateRows: !!config.privateRows, mine });
+      const made$ = store;
+      const state$ = syncState(made$ as unknown as Observable);
+      void when(state$.isLoaded, () => markSavedCopy(collection, scope, made$.peek() as GroupRecord<SyncedRow>));
     }
     return store;
   }
   return Object.assign(store$, { collection });
+}
+
+/** After the server is back, a sign-in that ran out offline may take this long to renew (auth-js waits 60 s after a failed try). */
+const SESSION_BACK_MS = 75_000;
+
+/**
+ * A pull that could not reach the server asks again the moment the server is
+ * back. Left to Legend, the next try waits out its own pause, up to 30 s after
+ * the connection returned. The pauses here (1 s, 2 s, 4 s … 30 s) are the same;
+ * they only end early. With the server in reach an error goes back to Legend.
+ *
+ * A sign-in that ran out while offline can't be renewed there, so `ask` throws
+ * as if nobody were signed in. That counts as out of reach too, and for
+ * SESSION_BACK_MS after the server is back. `current`: false once another
+ * person took over, which ends it.
+ *
+ * Every waiting pull is woken by the same return, so they go through the app's one catch-up queue
+ * (`collection` gives the place in it: the page on screen first). All at once, their answers would
+ * be read and drawn in one go, and the phone answers no tap until that is done.
+ */
+export async function untilReached<A extends { error?: unknown }>(ask: () => Promise<A>, current: () => boolean, collection?: string): Promise<A> {
+  let lastOut = -Infinity;
+  for (let pause = 1000; ; pause = Math.min(pause * 2, 30_000)) {
+    let answer: A | null = null;
+    let thrown: unknown = null;
+    try {
+      answer = await ask();
+      if (!answer.error) return answer;
+    } catch (error) {
+      thrown = error;
+    }
+    const out = !isReachable();
+    const renewing = !answer && !out && Date.now() - lastOut < SESSION_BACK_MS;
+    if (!current() || !(out || renewing)) {
+      if (answer) return answer;
+      throw thrown;
+    }
+    await reachedAgain(out ? pause : Math.min(pause, 5000));
+    if (out) lastOut = Date.now();
+    // Also when the pause ran out with no news: only an answer shows that a server is back, and stores
+    // that started together end their pauses together.
+    if (out && collection) await myTurn(collection);
+  }
+}
+
+/** A pull with no turn yet joins the queue again after this long. */
+const TURN_AGAIN_MS = 10_000;
+
+function myTurn(collection: string): Promise<void> {
+  const env = getStoreEnvironment();
+  const { staggerCatchUp } = env;
+  if (!staggerCatchUp) return Promise.resolve();
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let leave: (() => void) | undefined;
+    const go = () => {
+      clearTimeout(timer);
+      leave?.();
+      resolve();
+    };
+    // Joining twice is safe: a run that still waits is not added again.
+    const join = () => {
+      clearTimeout(timer);
+      timer = setTimeout(join, TURN_AGAIN_MS);
+      staggerCatchUp(go, collection);
+    };
+    // The queue drops who still waits when the app goes to the back, so join again on the return.
+    leave = env.subscribeForeground(join, () => {});
+    join();
+  });
 }
 
 const WRONG_PERSON = 'This copy belongs to someone who is not signed in now';

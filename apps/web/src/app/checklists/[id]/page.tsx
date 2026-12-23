@@ -12,9 +12,10 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
+import { LoadingPage } from "@/components/ui/page-loading";
 import { ArrowLeft, ChevronLeft, ChevronRight, MoreHorizontal, CalendarDays, RotateCcw, X } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { checklists$, checklistItems$, todayISO, householdTasks$, costItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useChecklistItemActions, useChecklistViewPrefs, createUndoBatchTracker, useModules, currencySymbol, pageReady, scheduledDateMeta, SCHEDULED_TONE_CLASS } from '@homeup/core';
+import { checklists$, checklistItems$, todayISO, householdTasks$, costItems$, useReconnectSync, useStoreHelpers, useStoreAnswered, useChecklistItemActions, useChecklistViewPrefs, createUndoBatchTracker, useModules, currencySymbol, pageReady, scheduledDateMeta, SCHEDULED_TONE_CLASS } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem, ChecklistRenewalMode } from '@homeup/core';
 import {
@@ -99,7 +100,7 @@ export default function ChecklistDetailPage() {
     useStoreHelpers(items$, currentUserId);
   const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } =
     useStoreHelpers(tasks$, currentUserId);
-  const storeLoaded = useStoreLoaded(lists$, items$);
+  const answered = useStoreAnswered(lists$);
 
   const checklist = use$(() => {
     const rec = lists$.get() ?? {};
@@ -365,7 +366,7 @@ export default function ChecklistDetailPage() {
     }
   };
 
-  if (cacheLoading || !pageReady(storeLoaded, checklist)) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (cacheLoading || !pageReady(answered, checklist)) return <LoadingPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
   if (!checklist)
     return (

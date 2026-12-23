@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
+import { LoadingPage } from "@/components/ui/page-loading";
 import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from "@/components/ui/icons";
 import {
   dealToneClass,
@@ -22,7 +23,9 @@ import {
   costItems$,
   syncedGroupId,
   useModules,
+  pageReady,
   useReconnectSync,
+  useStoreAnswered,
   useStoreHelpers,
   useHouseholdCurrency,
   dailyLows,
@@ -86,6 +89,7 @@ export default function ShopperItemPage() {
     const w = wants$.get()?.[id];
     return w && !w.deleted ? (w as ShopperWant) : null;
   });
+  const answered = useStoreAnswered(wants$);
   const offers = useRows(offers$, (o) => o.want_id === id);
   const snapshots = useRows(snaps$, (s) => s.want_id === id);
 
@@ -132,7 +136,7 @@ export default function ShopperItemPage() {
     shopperSources().then(setSources).catch(() => setSources([]));
   }, [wantId, isOnline]);
 
-  if (!group) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (!group || !pageReady(answered, want)) return <LoadingPage />;
   if (!want) {
     return (
       <div className="p-6 text-muted-foreground">
