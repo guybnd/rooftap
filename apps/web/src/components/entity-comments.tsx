@@ -408,7 +408,7 @@ function MentionList({
   onPick: (person: MentionOption) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-[14px] border-[2.5px] border-foreground bg-card shadow-[4px_4px_0_var(--foreground)]">
+    <div className="overflow-hidden rounded-[14px] border-[2.5px] border-foreground bg-card [box-shadow:var(--pop-drop-m)_0_0_var(--foreground)]">
       {people.length === 0 ? (
         <p className="px-3 py-2.5 text-sm text-muted-foreground">{NO_ONE_TO_TAG}</p>
       ) : (

@@ -11,6 +11,7 @@
 import * as React from 'react';
 import { FlexWidget, ListWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import {
+  POP_DROPS,
   formatTime12h,
   meterSegments,
   popMarker,
@@ -27,6 +28,7 @@ import {
   type WidgetTaskSnapshotItem,
   popWidgetDrop,
   popWidgetPalette,
+  type PopDropSize,
   type PopLook,
   type PopWidgetPalette,
 } from '@homeup/core';
@@ -80,8 +82,7 @@ function Sticker(props: {
   shadow: string;
   outline: string;
   radius: number;
-  dx?: number;
-  dy?: number;
+  drop?: PopDropSize;
   border?: number;
   width?: number | 'match_parent' | 'wrap_content';
   height?: number | 'match_parent' | 'wrap_content';
@@ -91,7 +92,8 @@ function Sticker(props: {
   clickUri?: string;
   label?: string;
 }) {
-  const { fill, shadow, outline, radius, dx = 3, dy = 3, border = 2, width = 'wrap_content', height = 'wrap_content' } = props;
+  const { fill, shadow, outline, radius, drop = 'm', border = 2, width = 'wrap_content', height = 'wrap_content' } = props;
+  const [dx, dy] = POP_DROPS[drop];
   const outer = (size: typeof width, extra: number) => (typeof size === 'number' ? size + extra : size);
   return (
     <OverlapWidget
@@ -368,13 +370,13 @@ function Tile(props: { section: string; glyph: WidgetGlyph; size: number; palett
   const tile = popTile(sectionHue(section), palette.look);
   const icon = Math.round(size * 0.52);
   return (
-    <Sticker fill={tile.tile} shadow={palette.look.dark ? tile.cardShadow : palette.ink} outline={palette.ink} radius={Math.round(size / 2)} width={size} height={size} dx={2} dy={2}>
+    <Sticker fill={tile.tile} shadow={palette.look.dark ? tile.cardShadow : palette.ink} outline={palette.ink} radius={Math.round(size / 2)} width={size} height={size} drop="s">
       <SvgWidget svg={glyphSvg(glyph, tile.glyph, icon)} style={{ width: icon, height: icon }} />
     </Sticker>
   );
 }
 
-const CARD_SHADOW = 4;
+const [CARD_DX, CARD_DY] = POP_DROPS.l;
 
 /**
  * One row of a day's card. The launcher draws each row as its own picture,
@@ -398,8 +400,8 @@ function FeedRow(props: { item: WidgetTaskSnapshotItem; today: string; first: bo
         style={{
           width: 'match_parent',
           height: 'match_parent',
-          marginLeft: CARD_SHADOW,
-          marginTop: first ? CARD_SHADOW + 1 : 0,
+          marginLeft: CARD_DX,
+          marginTop: first ? CARD_DY : 0,
           backgroundColor: palette.shadow as Hex,
           ...top,
           ...bottom,
@@ -410,8 +412,8 @@ function FeedRow(props: { item: WidgetTaskSnapshotItem; today: string; first: bo
           flexDirection: 'row',
           alignItems: 'center',
           width: 'match_parent',
-          marginRight: CARD_SHADOW,
-          marginBottom: last ? CARD_SHADOW + 1 : 0,
+          marginRight: CARD_DX,
+          marginBottom: last ? CARD_DY : 0,
           backgroundColor: palette.list as Hex,
           paddingHorizontal: 12,
           paddingVertical: 10,
@@ -532,14 +534,14 @@ export function PopTasksWidget(props: TasksWidgetProps & { look: PopLook }) {
   return (
     <OverlapWidget style={{ height: 'match_parent', width: 'match_parent' }} clickAction="OPEN_URI" clickActionData={{ uri: OPEN_HOME_URI }}>
       <FlexWidget
-        style={{ width: 'match_parent', height: 'match_parent', marginLeft: 6, marginTop: 7, borderRadius: 26, backgroundColor: palette.shadow as Hex }}
+        style={{ width: 'match_parent', height: 'match_parent', marginLeft: POP_DROPS.xxl[0], marginTop: POP_DROPS.xxl[1], borderRadius: 26, backgroundColor: palette.shadow as Hex }}
       />
       <OverlapWidget
         style={{
           width: 'match_parent',
           height: 'match_parent',
-          marginRight: 6,
-          marginBottom: 7,
+          marginRight: POP_DROPS.xxl[0],
+          marginBottom: POP_DROPS.xxl[1],
           borderRadius: 26,
           borderWidth: 2.5,
           borderColor: palette.ink as Hex,

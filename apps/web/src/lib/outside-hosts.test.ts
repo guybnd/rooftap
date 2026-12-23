@@ -74,21 +74,27 @@ describe("outside services go through their gateway", () => {
   });
 
   it("writes the addresses out only in hosts.ts and the Edge Function twins", () => {
+    // Built once: a URL and a pattern made again for every line took this test
+    // past its time limit on a busy machine.
+    const rules = Object.keys(GATEWAYS).flatMap((name) =>
+      addresses(name).map((address) => {
+        // The bare host too, so an address written without its scheme is
+        // caught (right after a quote or a slash; a host named in UI copy is fine).
+        const host = name === "GOOGLE_CALENDAR_SCOPES" ? null : new URL(address).host;
+        const bare = host ? new RegExp(`(?<=[/"'\`])${host.replace(/\./g, "\\.")}`) : null;
+        return { name, address, host, bare };
+      })
+    );
     const found: string[] = [];
     for (const [file, src] of sources) {
       if (file === HOSTS_FILE) continue;
       const kept = new Set((DENO_TWINS[file] ?? []).flatMap(addresses));
+      const named = rules.filter((r) => !kept.has(r.address) && (src.includes(r.address) || (r.host !== null && src.includes(r.host))));
+      if (named.length === 0) continue;
       src.split("\n").forEach((line, i) => {
         if (isNote(line)) return;
-        for (const name of Object.keys(GATEWAYS)) {
-          for (const address of addresses(name)) {
-            if (kept.has(address)) continue;
-            // The bare host too, so an address written without its scheme is
-            // caught (right after a quote or a slash; a host named in UI copy is fine).
-            const host = name === "GOOGLE_CALENDAR_SCOPES" ? null : new URL(address).host;
-            const bare = host && new RegExp(`(?<=[/"'\`])${host.replace(/\./g, "\\.")}`).test(line);
-            if (line.includes(address) || bare) found.push(`${file}:${i + 1} ${name}`);
-          }
+        for (const { name, address, bare } of named) {
+          if (line.includes(address) || bare?.test(line)) found.push(`${file}:${i + 1} ${name}`);
         }
       });
     }

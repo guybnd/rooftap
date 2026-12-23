@@ -340,7 +340,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 3,
-                  ...stickerStyle({ fill: fill(h), line: 2, drop: picked === i ? [1, 1] : 's' }, page.look),
+                  ...stickerStyle({ fill: fill(h), line: 2, drop: picked === i ? 'in' : 's' }, page.look),
                   transform: h.isNow ? [{ rotate: '-5deg' }] : picked === i ? [{ translateY: 2 }] : [],
                 }}
               >

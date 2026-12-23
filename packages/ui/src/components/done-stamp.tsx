@@ -105,7 +105,7 @@ function Stamp({ play = true, big = false, delayMs = DONE_STAMP.delayMs, onHit }
   const popStyle = material.pop
     ? {
         ...stickerStyle(
-          { fill: look.go, ink, line: big ? 3 : 2.5, drop: big ? 'l' : [3, 3], dropColor: look.stampDrop, shape: big ? 13 : 8 },
+          { fill: look.go, ink, line: big ? 3 : 2.5, drop: big ? 'l' : 'm', dropColor: look.stampDrop, shape: big ? 13 : 8 },
           look
         ),
       }

@@ -924,7 +924,7 @@
   font-weight: 700;
 }
 [data-theme^="marker"] button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]):active:not(:disabled) {
-  transform: translate(3px, 4px);
+  transform: translate(var(--pop-drop-m-x), var(--pop-drop-m-y));
   box-shadow: 0 0 0 0 var(--mk-ink);
 }
 [data-theme^="marker"] :is(button, a)[class~="bg-primary"]:active:not(:disabled) {
@@ -1024,7 +1024,7 @@
   --pop-font: var(--font-pop), var(--font-heading);
   --pop-card-r: 22px 26px 20px 28px / 26px 20px 28px 22px;
   --pop-drop-ink: var(--look-sticker-drop);
-  --pop-drop: 3px 4px 0 0 var(--pop-drop-ink);
+  --pop-drop: var(--pop-drop-m) 0 0 var(--pop-drop-ink);
   --pop-hatch-line: var(--look-meter-hatch);
   --pop-hatch-bg: var(--look-meter-ground);
   --pop-btn-text: var(--pop-ink);
@@ -1069,7 +1069,7 @@
   color: var(--pop-glyph);
   border: 2px solid var(--pop-ink);
   border-radius: var(--pop-blob);
-  box-shadow: 2px 2px 0 0 var(--pop-ink);
+  box-shadow: var(--pop-drop-s) 0 0 var(--pop-ink);
 }
 [data-look] .hue-tile svg {
   color: var(--pop-glyph);
@@ -1131,7 +1131,7 @@
   transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
 [data-look] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]):active:not(:disabled) {
-  transform: translate(3px, 4px);
+  transform: translate(var(--pop-drop-m-x), var(--pop-drop-m-y));
   box-shadow: 0 0 0 0 var(--pop-drop-ink);
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
@@ -1156,6 +1156,7 @@
   box-shadow: var(--sticker-dx) var(--sticker-dy) 0 0 var(--press-drop, var(--pop-drop-ink));
   transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
+[data-look] .pop-press[data-drop="in"] { --sticker-dx: var(--pop-drop-in-x); --sticker-dy: var(--pop-drop-in-y); }
 [data-look] .pop-press[data-drop="s"] { --sticker-dx: var(--pop-drop-s-x); --sticker-dy: var(--pop-drop-s-y); }
 [data-look] .pop-press[data-drop="l"] { --sticker-dx: var(--pop-drop-l-x); --sticker-dy: var(--pop-drop-l-y); }
 [data-look] .pop-press[data-drop="xl"] { --sticker-dx: var(--pop-drop-xl-x); --sticker-dy: var(--pop-drop-xl-y); }
@@ -1172,7 +1173,7 @@
   transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
 [data-look] :is(section.pop-main:has([data-press]:active), [data-slot="list-group"][data-pressable]:has(> [data-slot="list-item"]:active)) {
-  transform: translate(5px, 6px);
+  transform: translate(var(--pop-drop-xl-x), var(--pop-drop-xl-y));
   box-shadow: 0 0 0 0 var(--pop-card-shadow, var(--pop-page));
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
@@ -1255,12 +1256,12 @@
   border-radius: 9999px;
   border: var(--pop-w) solid var(--pop-ink);
   background: var(--rooftap-tile);
-  box-shadow: 3px 5px 0 0 var(--fab-drop) !important;
+  box-shadow: var(--pop-drop-l) 0 0 var(--fab-drop) !important;
   /* Its own transform carries the hold and the swipe up, so the press moves it with `translate`. */
   transition: transform var(--motion-fast) var(--motion-ease-out), translate var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
 [data-look] button[data-slot="capture-fab"]:active:not(:disabled) {
-  translate: 3px 5px;
+  translate: var(--pop-drop-l);
   box-shadow: 0 0 0 0 var(--fab-drop) !important;
   transition-duration: var(--motion-fast), var(--pop-press-down-ms), var(--pop-press-down-ms);
   transition-timing-function: var(--motion-ease-out), var(--pop-press-down), var(--pop-press-down);
@@ -1445,7 +1446,7 @@ html:not([data-look]) .rooftap-drop {
   transform: rotate(-5deg);
 }
 [data-look] .pop-wx[aria-pressed="true"] {
-  box-shadow: 1px 1px 0 0 var(--pop-ink);
+  box-shadow: var(--pop-drop-in) 0 0 var(--pop-ink);
   transform: translateY(2px);
 }
 .pop-stickers .pop-mk-label {
@@ -1501,7 +1502,7 @@ html:not([data-look]) .rooftap-drop {
 /* The press on a row sticker (Hearth section 8.2). A control inside the row
    (its tick, a chip, a link) is pressed on its own and leaves the sticker up. */
 [data-look] [data-slot="list-group"].pop-row-stickers > :active:not([data-swiping], :has(:is(button, a, input, select, textarea, label, [role="checkbox"], [role="menu"], [role="dialog"]):not([data-slot="list-item"]):active, [data-swiping])) {
-  transform: translate(3px, 4px);
+  transform: translate(var(--pop-drop-m-x), var(--pop-drop-m-y));
   box-shadow: 0 0 0 0 var(--row-drop);
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
@@ -1574,7 +1575,7 @@ html:not([data-look]) .rooftap-drop {
   border-radius: 6px;
   background: var(--row-band);
   border: 2px solid var(--pop-ink);
-  box-shadow: 2px 2px 0 var(--pop-ink);
+  box-shadow: var(--pop-drop-s) 0 var(--pop-ink);
 }
 /* Rows in a list (Guy, Dec 5: "like today but maybe slightly thicker lines"): 2px ink rules. */
 [data-look] [data-slot="list-group"]:not(.pop-row-stickers) > :not(:last-child) {
@@ -1766,7 +1767,7 @@ html:not([data-look]) .rooftap-drop {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 14px;
   background-color: var(--pop-st);
-  box-shadow: 0 0 0 2.5px var(--pop-st), 2px 3px 0 2.5px color-mix(in srgb, var(--look-black) 90%, transparent);
+  box-shadow: 0 0 0 2.5px var(--pop-st), var(--pop-drop-s) 0 2.5px color-mix(in srgb, var(--look-black) 90%, transparent);
 }
 [data-look] .topbar-tab,
 [data-look] .topbar-tab * {
@@ -1776,7 +1777,7 @@ html:not([data-look]) .rooftap-drop {
   height: 52px;
   width: 58px;
   background-color: var(--pop-st-open);
-  box-shadow: 0 0 0 2.5px var(--pop-st-open), 2px 3px 0 2.5px color-mix(in srgb, var(--look-black) 90%, transparent);
+  box-shadow: 0 0 0 2.5px var(--pop-st-open), var(--pop-drop-s) 0 2.5px color-mix(in srgb, var(--look-black) 90%, transparent);
 }
 
 /* ── Vapor: Pop's night (Guy picked Dec 5) ─────────────────────────────────
@@ -2922,7 +2923,7 @@ html:not([data-layout="classic"]) .desk-classic {
 }
 [data-look] .done-stamp {
   background: var(--look-go); color: var(--pop-ink); border: 2.5px solid var(--pop-ink); border-radius: 8px;
-  box-shadow: 3px 3px 0 var(--look-stamp-drop); font-family: var(--font-pop), var(--font-sans); font-weight: 400;
+  box-shadow: var(--pop-drop-m) 0 var(--look-stamp-drop); font-family: var(--font-pop), var(--font-sans); font-weight: 400;
 }
 /* The big stamp, on Home's card as it is finished (Hearth 8.2). */
 [data-look] .done-stamp.is-big {
@@ -2946,7 +2947,7 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-look] [data-slot="pop-menu"] { background: var(--pop-bg); backdrop-filter: none; border: 2.5px solid var(--pop-ink); }
 [data-look] .menu-chip {
   display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px;
-  background: var(--look-quiet); color: var(--pop-ink); border: 2px solid var(--pop-ink); box-shadow: 2px 2px 0 var(--look-stamp-drop);
+  background: var(--look-quiet); color: var(--pop-ink); border: 2px solid var(--pop-ink); box-shadow: var(--pop-drop-s) 0 var(--look-stamp-drop);
 }
 [data-look] [data-slot="menu-item"][data-active] { background: var(--look-today); color: var(--pop-ink); font-weight: 700; }
 [data-look] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] {
@@ -3309,9 +3310,9 @@ html:not([data-layout="classic"]) .desk-classic {
 .rent-cell-picked { border-width: 3.5px; transform: translateY(-3px); box-shadow: 0 3px 0 currentColor; }
 [data-look="dark"] .rent-cell:is([data-state="in"], [data-state="late"]) { border-color: var(--cell); color: var(--pop-ink); }
 
-/* ChoiceChips sticker={colour}: Pop day draws the chips as the mock's .chip (34 high, 2.5px ink edge, 2px 2px drop), the picked one filled. */
+/* ChoiceChips sticker={colour}: Pop day draws the chips as the mock's .chip (34 high, 2.5px ink edge, the small drop), the picked one filled. */
 [data-look="light"] .choice-sticker { gap: 10px; }
-[data-look="light"] .choice-sticker > button { height: 34px; border: 2.5px solid var(--pop-ink); background: var(--look-panel); color: var(--pop-ink); font-size: 13px; font-weight: 600; box-shadow: 2px 2px 0 0 var(--pop-ink); padding-inline: 12px; }
+[data-look="light"] .choice-sticker > button { height: 34px; border: 2.5px solid var(--pop-ink); background: var(--look-panel); color: var(--pop-ink); font-size: 13px; font-weight: 600; box-shadow: var(--pop-drop-s) 0 0 var(--pop-ink); padding-inline: 12px; }
 [data-look="light"] .choice-sticker > button[aria-checked="true"] { background: var(--chip-on); }
 
 /* ── Item sheet, Guy's pick S3 (HOUP-926) ──────────────────────────────────

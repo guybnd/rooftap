@@ -9,7 +9,7 @@
 // Graphite (same shape, no outline, soft drop, scales on press), 'plain' =
 // the Hearth themes, which keep their small switch.
 import { GRAPHITE_COLORS } from './graphite-theme';
-import { popDropShadow } from './pop-sticker';
+import { hardDropOf } from './pop-sticker';
 import type { ThemeKit } from './theme-kit';
 
 /** Sizes in px. The knob overhangs the thin track; `travel` is how far it slides when on. */
@@ -33,7 +33,7 @@ export const SWITCH_KNOB = {
   glyphMs: 120,
 } as const;
 
-/** A drop: a hard one ([right, down] in px and a colour, as POP_DROPS) or a soft CSS shadow. */
+/** A drop: a hard one (the switch's own [right, down] in px and a colour) or a soft CSS shadow. */
 export type SwitchDrop = { offset: readonly [number, number]; color: string } | { soft: string };
 
 /** What one switch state draws. */
@@ -49,7 +49,7 @@ export interface SwitchStateLook {
 
 /** A drop as a CSS box-shadow value. */
 export function switchDropCss(drop: SwitchDrop): string {
-  return 'soft' in drop ? drop.soft : popDropShadow(drop.offset, drop.color);
+  return 'soft' in drop ? drop.soft : hardDropOf(drop.offset[0], drop.offset[1], drop.color);
 }
 
 export interface SwitchLook {

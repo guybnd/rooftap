@@ -182,7 +182,7 @@ function SortableStep({ id, disabled, children }: { id: string; disabled: boolea
       className={cn(
         'relative bg-card',
         // Lifted like a sticker while it moves.
-        isDragging && 'z-10 -rotate-2 rounded-2xl border-2 border-foreground shadow-[6px_8px_0_var(--primary)] motion-reduce:rotate-0',
+        isDragging && 'z-10 -rotate-2 rounded-2xl border-2 border-foreground [box-shadow:var(--pop-drop-xxl)_0_0_var(--primary)] motion-reduce:rotate-0',
         !disabled && 'select-none [-webkit-touch-callout:none]',
       )}
       {...attributes}

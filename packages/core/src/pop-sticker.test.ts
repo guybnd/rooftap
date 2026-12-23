@@ -9,9 +9,9 @@ describe('pop stickers', () => {
 
   it('writes a drop as one hard shadow', () => {
     expect(popDropShadow('m', POP_INK)).toBe('3px 4px 0px 0px #161616');
-    expect(popDropShadow([1, 2], '#000')).toBe('1px 2px 0px 0px #000');
+    expect(popDropShadow('in', '#000')).toBe('1px 1px 0px 0px #000');
+    expect(popDropShadow('l', '#000', 0.5)).toBe('2px 2.5px 0px 0px #000');
     expect(popDropShadow('none', POP_INK)).toBe('none');
-    expect(popDropShadow([0, 0], POP_INK)).toBe('none');
     expect(popDropOffset('s')).toEqual([2, 3]);
   });
 

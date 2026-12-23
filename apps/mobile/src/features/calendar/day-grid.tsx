@@ -38,7 +38,7 @@ export function usePopEventSticker(): ((kind: string, small?: boolean) => ViewSt
   const material = useThemeMaterial();
   if (!material.pop) return null;
   return (kind, small) =>
-    stickerStyle({ fill: popEventFill(kind), line: small ? 1.5 : 2, drop: small ? [1, 2] : 's', tone: 'glow', shape: 'none' }, material.look);
+    stickerStyle({ fill: popEventFill(kind), line: small ? 1.5 : 2, drop: 's', tone: 'glow', shape: 'none' }, material.look);
 }
 
 /** A Google event's kind for its sticker: a suggestion keeps its dashed nudge. */

@@ -22,9 +22,9 @@ describe('stickerStyle', () => {
     });
   });
 
-  it('draws the + button as it was', () => {
-    expect(stickerStyle({ fill: '#FFC93D', drop: [3, 5], tone: 'glow', shape: 24 }, POP_LOOKS.night)).toEqual({
-      backgroundColor: '#FFC93D', borderWidth: 2.5, borderColor: NIGHT_INK, borderRadius: 24, boxShadow: `3px 5px 0px 0px ${PINK}`,
+  it('draws the + button', () => {
+    expect(stickerStyle({ fill: '#FFC93D', drop: 'l', tone: 'glow', shape: 24 }, POP_LOOKS.night)).toEqual({
+      backgroundColor: '#FFC93D', borderWidth: 2.5, borderColor: NIGHT_INK, borderRadius: 24, boxShadow: `4px 5px 0px 0px ${PINK}`,
     });
   });
 

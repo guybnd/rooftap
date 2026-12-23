@@ -9,8 +9,8 @@ const px = (...n: number[]) => n.map((v) => `${v}px`).join(" ");
  * A hard drop from core POP_DROPS (or an explicit [right, down] pair), with an
  * optional spread. `spread` repeats the outline width so the drop sits under it.
  */
-function drop(size: PopDrop, color: string, spread?: string): string {
-  const o = popDropOffset(size);
+function drop(size: PopDrop | readonly [number, number], color: string, spread?: string): string {
+  const o = typeof size === "string" ? popDropOffset(size) : size;
   if (!o) return "none";
   return `${px(o[0], o[1])} 0${spread ? ` ${spread}` : ""} ${color}`;
 }

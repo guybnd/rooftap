@@ -119,7 +119,7 @@ export function PopHomeChip({ chip, label, Icon, value, valueEnd, sub, meter, se
   const cls = 'flex min-w-0 flex-1 flex-col text-left shadow-[var(--chip-drop)]';
   if (!onPress) return <div role="group" aria-label={words} className={cls} style={style}>{body}</div>;
   return (
-    <button type="button" aria-label={words} aria-pressed={!!selected} onClick={onPress} className={cn(cls, 'active:translate-x-[3px] active:translate-y-[4px] active:shadow-none')} style={style}>
+    <button type="button" aria-label={words} aria-pressed={!!selected} onClick={onPress} className={cn(cls, 'active:translate-x-[var(--pop-drop-m-x)] active:translate-y-[var(--pop-drop-m-y)] active:shadow-none')} style={style}>
       {body}
     </button>
   );

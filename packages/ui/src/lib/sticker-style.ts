@@ -7,8 +7,10 @@ import { popDropShadow, popTone, softDropShadow, type PopDrop, type PopLook, typ
 export interface StickerLook {
   /** The fill. Default white. */
   fill?: string;
-  /** The hard drop: a size from core `POP_DROPS`, a [right, down] pair, or 'none'. Default 'm'. */
+  /** The hard drop: a size from core `POP_DROPS`, or 'none'. Default 'm'. */
   drop?: PopDrop;
+  /** The drop against its size, for a sticker drawn at another scale. Default 1. */
+  dropScale?: number;
   /** The outline width. Default 2.5 (Pop's line); 0 for no outline. */
   line?: number;
   /** The outline colour. Default the look's ink. */
@@ -44,7 +46,7 @@ export function stickerStyle(look: StickerLook, colours: PopLook): ViewStyle {
     ...(line > 0 ? { borderWidth: line, borderColor: ink } : null),
     ...corners,
     ...(look.fill !== undefined ? { backgroundColor: look.fill } : null),
-    boxShadow: popDropShadow(look.drop ?? 'm', dropColor),
+    boxShadow: popDropShadow(look.drop ?? 'm', dropColor, look.dropScale),
   };
 }
 

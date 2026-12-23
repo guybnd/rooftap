@@ -906,8 +906,8 @@ export function ChoiceChips<T extends string>({
               }}
               hitSlop={{ top: 4, bottom: 4 }}
               className="justify-center px-3"
-              // The mock's .chip: 34 high, 12 across, 2.5 ink edge, a 2,2 drop.
-              style={[{ height: 34 }, stickerStyle({ fill: on ? sticker : look.panel, line: 2.5, drop: [2, 2] }, look)]}
+              // The mock's .chip: 34 high, 12 across, 2.5 ink edge, on the standard small drop.
+              style={[{ height: 34 }, stickerStyle({ fill: on ? sticker : look.panel, line: 2.5, drop: 's' }, look)]}
             >
               <Text className="text-caption font-semibold" style={{ color: look.ink }}>
                 {o.label}

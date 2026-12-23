@@ -263,7 +263,7 @@ function DocumentRowView({
             top: 10,
             bottom: 12,
             width: 10,
-            ...stickerStyle({ fill: popPick(look, DOCUMENT_EXPIRY_BAND_COLOR[band]), line: 2, drop: [2, 2], shape: 6 }, look),
+            ...stickerStyle({ fill: popPick(look, DOCUMENT_EXPIRY_BAND_COLOR[band]), line: 2, drop: 's', shape: 6 }, look),
           }}
         />
       )}

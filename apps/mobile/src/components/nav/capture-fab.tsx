@@ -23,7 +23,7 @@ import { RooftapChunkyMark, RooftapMark, RooftapTile } from '@/components/brand/
 
 // Pop: the app icon as a sticker: the Chunky roof on its yellow tile, ink outline, hard ink drop.
 // The corners are spelled out here too: the drop is drawn as its own layer and takes them from the style.
-const popFab = cacheByLook((look) => stickerStyle({ fill: ROOFTAP_TILE, drop: [3, 5], tone: 'glow', shape: 24 }, look));
+const popFab = cacheByLook((look) => stickerStyle({ fill: ROOFTAP_TILE, drop: 'l', tone: 'glow', shape: 24 }, look));
 const FAB_STICKER = 'h-12 w-12 items-center justify-center rounded-full bg-primary';
 import { SpectrumOutline } from '@/components/brand/spectrum-outline';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -306,7 +306,7 @@ export function PopRoofFace({ size, look }: { size: number; look: PopLook }) {
   return (
     <View
       className="items-center justify-center"
-      style={[{ width: size, height: size }, stickerStyle({ fill: ROOFTAP_TILE, drop: [3 * k, 5 * k], tone: 'glow', shape: size / 2 }, look)]}
+      style={[{ width: size, height: size }, stickerStyle({ fill: ROOFTAP_TILE, drop: 'l', dropScale: k, tone: 'glow', shape: size / 2 }, look)]}
     >
       <RooftapChunkyMark size={size * MARK_SHARE} />
     </View>

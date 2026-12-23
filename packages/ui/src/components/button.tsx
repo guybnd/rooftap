@@ -12,7 +12,7 @@ import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, us
 import { PopOnBlock } from '../theme/pop-ink';
 import { Text as UiText } from './text';
 import { inkClassName } from '../lib/pop-ink-class';
-import { popDropShadow } from '@homeup/core';
+import { hardDropOf, popDropShadow } from '@homeup/core';
 import { cacheByLook } from '../lib/key-cache';
 import { useThemeMaterial } from '../theme/theme-provider';
 
@@ -150,7 +150,7 @@ function Button({
             ...SKETCH_PILL_CORNERS,
             // The fill goes in the style, not only the class: the shared press paints it on its face layer.
             backgroundColor: sketchKind === 'quiet' ? sketchSurface : sketchPrimary,
-            boxShadow: sketchKind === 'primary' ? popDropShadow([0, 4], sketchInk) : popDropShadow('m', sketchInk),
+            boxShadow: sketchKind === 'primary' ? hardDropOf(0, 4, sketchInk) : popDropShadow('m', sketchInk),
           }
         : null,
     [popOff, isPop, sketchKind, popFill, look, block, sketchInk, sketchSurface, sketchPrimary]

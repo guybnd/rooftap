@@ -4,7 +4,7 @@
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import { POP_BLOBS, edgeTileShadow, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, type LeadingTileSize } from '@homeup/core';
+import { POP_BLOBS, edgeTileShadow, hardDropOf, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, type LeadingTileSize } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
@@ -86,17 +86,19 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
   const sketch = React.useMemo(
     () =>
       popFill !== null
-        ? stickerStyle({ fill: popFill, line: 2, ink, drop: [2, 2], shape: blobCorners(popBlobIndex(tileHue), dims.box) }, look)
+        ? stickerStyle({ fill: popFill, line: 2, ink, drop: 's', shape: blobCorners(popBlobIndex(tileHue), dims.box) }, look)
         : sketchLook
         ? {
             ...stickerStyle(
               {
                 ink: sketchInk,
-                drop: [0, 2],
+                drop: 'none',
                 shape: { borderTopLeftRadius: dims.radius, borderTopRightRadius: dims.radius * 2.4, borderBottomRightRadius: dims.radius * 0.9, borderBottomLeftRadius: dims.radius * 2.2 },
               },
               POP_LOOKS.day
             ),
+            // Marker sketch's own short lip, not a Pop sticker's drop.
+            boxShadow: hardDropOf(0, 2, sketchInk),
             transform: [{ rotate: '-3deg' }],
           }
         : null,

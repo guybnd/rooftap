@@ -46,7 +46,7 @@ export function SheetIconChip({
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={{ ...stickerStyle({ fill, line: 2, ink, drop: [2, 2], shape: 14 }, look), width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
+      style={{ ...stickerStyle({ fill, line: 2, ink, drop: 's', shape: 14 }, look), width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
     >
       <Icon size={15} color={ink} strokeWidth={2.1} />
     </View>

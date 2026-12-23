@@ -30,7 +30,7 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
         fill: on ? page.tints.picked : page.look.panel,
         line: 2,
         ink,
-        drop: on ? [1, 1] : 'm',
+        drop: on ? 'in' : 'm',
         dropColor: on ? ink : undefined,
         tone: 'glow',
         // In the style, not only the class: the press layers copy their corners from it.

@@ -78,7 +78,7 @@ describe('soft drops', () => {
   it('has every hard drop size, each the mock resting shadow', () => {
     for (const size of Object.keys(POP_DROPS) as (keyof typeof POP_DROPS)[]) expect(SOFT_DROPS[size]).toBe(GRAPHITE_SHADOWS.rest);
     expect(softDropShadow('lift')).toBe(GRAPHITE_SHADOWS.lift);
-    expect(softDropShadow([3, 5])).toBe(GRAPHITE_SHADOWS.rest);
+    expect(softDropShadow('in')).toBe(GRAPHITE_SHADOWS.rest);
     expect(softDropShadow('none')).toBe('none');
   });
 

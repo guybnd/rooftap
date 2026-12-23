@@ -6,12 +6,13 @@
 import { POP_LOOKS, type PopLook } from './pop-look';
 
 /**
- * The named drops, as [right, down] in px. Hearth names `m` for a sticker and
- * `xl` for a card; the others are what the app wears today. A sticker that
- * needs a size not in this list passes the pair itself, and that is a smell:
- * snap it to a name when its look is next changed.
+ * The named drops, as [right, down] in px. These are the only sizes a hard
+ * drop has (Guy's pick "standard sizes", 2026-12-23): Hearth names `m` for a
+ * sticker and `xl` for a card, and `in` is a sticker that sits pressed in,
+ * such as the open tab. A new theme sets these and no part has its own.
  */
 export const POP_DROPS = {
+  in: [1, 1],
   s: [2, 3],
   m: [3, 4],
   l: [4, 5],
@@ -20,20 +21,27 @@ export const POP_DROPS = {
 } as const satisfies Record<string, readonly [number, number]>;
 
 export type PopDropSize = keyof typeof POP_DROPS;
-/** A drop: a named size, an explicit [right, down] pair, or none (a sticker that lies flat). */
-export type PopDrop = PopDropSize | readonly [number, number] | 'none';
+/** A drop: a named size, or none (a sticker that lies flat). */
+export type PopDrop = PopDropSize | 'none';
 
 /** The [right, down] offset of a drop, or null for none. */
 export function popDropOffset(drop: PopDrop): readonly [number, number] | null {
-  if (drop === 'none') return null;
-  const pair = typeof drop === 'string' ? POP_DROPS[drop] : drop;
-  return pair[0] === 0 && pair[1] === 0 ? null : pair;
+  return drop === 'none' ? null : POP_DROPS[drop];
 }
 
-/** A drop as a `boxShadow` value ("3px 4px 0px 0px #161616"), or 'none'. */
-export function popDropShadow(drop: PopDrop, color: string): string {
+/** A hard shadow as a `boxShadow` value ("3px 4px 0px 0px #161616"). A sticker takes a named drop (popDropShadow). */
+export function hardDropOf(right: number, down: number, color: string): string {
+  return `${right}px ${down}px 0px 0px ${color}`;
+}
+
+/**
+ * A drop as a `boxShadow` value, or 'none'. `scale` is for a sticker drawn
+ * bigger or smaller than its own size (the roof badge that flies into a
+ * sheet), so its drop keeps its share of it.
+ */
+export function popDropShadow(drop: PopDrop, color: string, scale = 1): string {
   const offset = popDropOffset(drop);
-  return offset ? `${offset[0]}px ${offset[1]}px 0px 0px ${color}` : 'none';
+  return offset ? hardDropOf(offset[0] * scale, offset[1] * scale, color) : 'none';
 }
 
 /**

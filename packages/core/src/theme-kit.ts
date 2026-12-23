@@ -173,6 +173,7 @@ export function themeKit(themeId: ThemeId): ThemeKit {
  * one layer's opacity.
  */
 export const SOFT_DROPS: Record<PopDropSize | 'lift' | 'pressed', string> = {
+  in: GRAPHITE_SHADOWS.rest,
   s: GRAPHITE_SHADOWS.rest,
   m: GRAPHITE_SHADOWS.rest,
   l: GRAPHITE_SHADOWS.rest,
@@ -182,10 +183,9 @@ export const SOFT_DROPS: Record<PopDropSize | 'lift' | 'pressed', string> = {
   pressed: GRAPHITE_SHADOWS.pressed,
 };
 
-/** A soft drop as a `boxShadow` value, or 'none'. An explicit [right, down] pair has no soft twin: it takes `m`. */
-export function softDropShadow(drop: PopDropSize | readonly [number, number] | 'none' | 'lift' | 'pressed'): string {
-  if (drop === 'none') return 'none';
-  return typeof drop === 'string' ? SOFT_DROPS[drop] : SOFT_DROPS.m;
+/** A soft drop as a `boxShadow` value, or 'none'. */
+export function softDropShadow(drop: PopDropSize | 'none' | 'lift' | 'pressed'): string {
+  return drop === 'none' ? 'none' : SOFT_DROPS[drop];
 }
 
 /** The soft drops as CSS custom properties for the web: `--soft-drop-m: ...`. */
