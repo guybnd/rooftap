@@ -41,7 +41,7 @@ export const searchModule = defineModule({
     warranty_asset_comments: { reach: { none: 'Left over from the retired warranties section; warranties are documents now.' } },
   },
   tools: [
-    { name: 'get_home_search', kind: 'read', outside: true },
+    { name: 'get_home_search', kind: 'read', outside: 'names' },
   ],
   settings: ['search-budget', 'search-appointments', 'search-saved', 'search-agents'],
   spaces: [{ key: 'search', label: 'Home Search', size: 'tile' }],

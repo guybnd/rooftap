@@ -99,11 +99,12 @@ function resultText(result: { content: { text: string }[] }): string {
 async function handleCall(
   call: ToolCall,
   byName: Map<string, AssistantTool>,
-  out: CallOut
+  out: CallOut,
+  hold: boolean
 ): Promise<string> {
   const tool = byName.get(call.name);
   if (!tool) return JSON.stringify({ error: `No tool called ${call.name} is available.` });
-  if (tool.gate === "propose") {
+  if (tool.gate === "propose" || (hold && !tool.lookup)) {
     out.proposals.push({ toolCallId: call.id, tool: tool.name, module: tool.module, args: call.args });
     return JSON.stringify({ status: "proposed", note: "Held for the person's OK. Tell them what you proposed; it has not happened yet." });
   }
@@ -126,11 +127,18 @@ async function handleCall(
 /**
  * Whether this conversation holds words nobody in the household wrote: a
  * photo, a file's words in the ask, or an answer from a tool that reads
- * outside text. A tool no longer offered counts too, since what it read is unknown.
+ * outside text. A tool no longer offered counts too, since what it read is
+ * unknown. `only: "text"` counts files, photos and pages, not household lists
+ * that hold a few outside names.
  */
-function readOutsideWords(input: TurnInput, conversation: ChatMessage[], byName: Map<string, AssistantTool>): boolean {
+function readOutsideWords(input: TurnInput, conversation: ChatMessage[], byName: Map<string, AssistantTool>, only?: "text"): boolean {
   if (input.outside) return true;
-  return conversation.some((m) => (m.role === "user" ? !!m.images?.length : m.role === "tool" && (byName.get(m.name)?.outside ?? !byName.has(m.name))));
+  return conversation.some((m) => {
+    if (m.role === "user") return !!m.images?.length;
+    if (m.role !== "tool") return false;
+    const tool = byName.get(m.name);
+    return tool ? (only ? tool.outside === only : !!tool.outside) : true;
+  });
 }
 
 /** What the turn read or was told, word for word: a link in it is one the model did not write. */
@@ -166,11 +174,11 @@ type CallOut = Pick<TurnResult, "proposals" | "ran" | "timing"> & { onTool?: (na
  * several at once, and each may be a round trip to Home Assistant); changes
  * run one after another, in the order asked, after the lookups.
  */
-async function handleCalls(calls: ToolCall[], byName: Map<string, AssistantTool>, out: CallOut) {
+async function handleCalls(calls: ToolCall[], byName: Map<string, AssistantTool>, out: CallOut, hold: boolean) {
   const contents = new Array<string>(calls.length);
   const lookups = calls.flatMap((c, i) => (byName.get(c.name)?.lookup && byName.get(c.name)?.gate === "run" ? [i] : []));
-  await Promise.all(lookups.map(async (i) => (contents[i] = await handleCall(calls[i], byName, out))));
-  for (let i = 0; i < calls.length; i++) if (contents[i] === undefined) contents[i] = await handleCall(calls[i], byName, out);
+  await Promise.all(lookups.map(async (i) => (contents[i] = await handleCall(calls[i], byName, out, hold))));
+  for (let i = 0; i < calls.length; i++) if (contents[i] === undefined) contents[i] = await handleCall(calls[i], byName, out, hold);
   return contents;
 }
 
@@ -242,14 +250,17 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnResult> {
     result.messages.push(assistant);
     const ranBefore = result.ran.length;
     const proposedBefore = result.proposals.length;
+    // After a file or a page every change waits for a yes, also in a household
+    // set to Act (HOUP-1087): the change could be the file's idea.
+    const hold = readOutsideWords(input, conversation, byName, "text");
     const status = toolStatus(
       res.toolCalls.flatMap((c) => {
         const tool = byName.get(c.name);
-        return tool && tool.gate === "run" ? [{ tool: tool.name, module: tool.module, lookup: tool.lookup, args: c.args }] : [];
+        return tool && tool.gate === "run" && (tool.lookup || !hold) ? [{ tool: tool.name, module: tool.module, lookup: tool.lookup, args: c.args }] : [];
       })
     );
     if (status) input.onStream?.({ type: "status", text: status });
-    const contents = await handleCalls(res.toolCalls, byName, out);
+    const contents = await handleCalls(res.toolCalls, byName, out, hold);
     res.toolCalls.forEach((call, i) => {
       const toolMessage: ChatMessage = { role: "tool", toolCallId: call.id, name: call.name, content: contents[i] };
       conversation.push(toolMessage);

@@ -87,3 +87,8 @@ export async function getMeta<T>(key: string): Promise<T | undefined> {
   const db = await getDB();
   return db.get(STORES.meta, key) as Promise<T | undefined>;
 }
+
+/** Empties every store (a sign-out): the next person starts with nothing of the last one's. */
+export async function clearAll(): Promise<void> {
+  await Promise.all(Object.values(STORES).map(clear));
+}

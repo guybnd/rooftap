@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 import { Notifications } from '@/lib/platform/notifications';
 import { SecureStore } from '@/lib/device/secure-store';
 import { Constants } from '@/lib/platform/constants';
-import type { PushEnableResult, PushState } from '@homeup/core';
+import { pushIsOn, type PushEnableResult, type PushState } from '@homeup/core';
 import { api } from '@/lib/api-client';
 
 // HOUP-174: the settings hub row reads the same key for its "On/Off" value.
@@ -32,6 +32,32 @@ export async function readPushState(): Promise<PushState> {
   }
 }
 
+function register(token: string): Promise<Response> {
+  return api.fetch('/api/push/device-token', {
+    method: 'POST',
+    body: JSON.stringify({ expoPushToken: token, platform: Platform.OS }),
+  });
+}
+
+/**
+ * Stops pushes to this phone. `other`: the token was registered by someone
+ * else than the person signed in now. The server removes a token only for its
+ * own person, so it is taken over first. Answers whether there was one;
+ * throws when the server could not be told, and then keeps the token to retry.
+ */
+export async function endPush(other = false): Promise<boolean> {
+  const token = await SecureStore.getItemAsync(TOKEN_KEY);
+  if (!token) return false;
+  if (other) {
+    const taken = await register(token);
+    if (!taken.ok) throw new Error(`Server responded ${taken.status}`);
+  }
+  const res = await api.fetch('/api/push/device-token', { method: 'DELETE', body: JSON.stringify({ expoPushToken: token }) });
+  if (!res.ok) throw new Error(`Server responded ${res.status}`);
+  await SecureStore.deleteItemAsync(TOKEN_KEY);
+  return true;
+}
+
 /** Ask the OS (if needed) and register this phone. Returns the token on success. */
 export async function enablePush(): Promise<PushEnableResult & { token?: string }> {
   const projectId = getEasProjectId();
@@ -43,12 +69,10 @@ export async function enablePush(): Promise<PushEnableResult & { token?: string 
       return { ok: false, blocked: true, message: 'Notifications are blocked. Enable them in your device settings.' };
     }
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    const res = await api.fetch('/api/push/device-token', {
-      method: 'POST',
-      body: JSON.stringify({ expoPushToken: token, platform: Platform.OS }),
-    });
+    const res = await register(token);
     if (!res.ok) throw new Error(`Server responded ${res.status}`);
     await SecureStore.setItemAsync(TOKEN_KEY, token);
+    pushIsOn();
     return { ok: true, token };
   } catch (err) {
     return { ok: false, blocked: false, message: err instanceof Error ? err.message : 'Could not turn on notifications.' };

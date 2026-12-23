@@ -56,6 +56,15 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "s1", name: "Open setup", private: false, created_by: ME, assigned_to: null, status: "needed", room: "Kitchen" },
       { ...base, id: "s2", name: "SECRET setup", private: true, created_by: OTHER, assigned_to: OTHER, status: "needed", room: "Kitchen" },
     ],
+    checklists: [
+      { ...base, id: "cl1", title: "Open list", type: "plain", private: false, private_to: null, created_by: ME, completed_at: null, linked_task_id: null },
+      // Hangs on a Just me to-do (HOUP-1085); its item has no flag of its own.
+      { ...base, id: "cl2", title: "SECRET list", type: "plain", private: true, private_to: OTHER, created_by: OTHER, completed_at: null, linked_task_id: "t2" },
+    ],
+    checklist_task_items: [
+      { ...base, id: "ci1", checklist_id: "cl1", label: "Open item", is_done: false, order: 0 },
+      { ...base, id: "ci2", checklist_id: "cl2", label: "SECRET item", is_done: false, order: 0 },
+    ],
     loyalty_cards: [
       { ...base, id: "lc1", name: "Open card", number: "6014355512345678", format: "code128", private: false, created_by: ME, user_id: ME },
       { ...base, id: "lc2", name: "SECRET card", number: "6014355599998888", format: "code128", private: true, created_by: OTHER, user_id: OTHER },

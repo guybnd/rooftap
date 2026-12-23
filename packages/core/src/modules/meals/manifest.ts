@@ -18,7 +18,7 @@ export const mealsModule = defineModule({
     meal_plan_entries: { reach: { tools: ['get_meal_plan', 'set_meal', 'get_agenda'] }, sync: ['meals'] },
   },
   tools: [
-    { name: 'get_meal_plan', kind: 'read', outside: true },
+    { name: 'get_meal_plan', kind: 'read', outside: 'names' },
     { name: 'set_meal', kind: 'write' },
   ],
 });

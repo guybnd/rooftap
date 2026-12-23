@@ -9,7 +9,7 @@
 // go out at mount. Start-up work added to the coordinator goes through
 // `staggerCatchUp` the same way; this test sees it only if it queries `id`
 // before its first await.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook } from '@testing-library/react';
 import { onChangeRemote } from '@legendapp/state/sync';
 import { configureStoreEnvironment, type StoreEnvironment } from './store-environment';
@@ -84,7 +84,7 @@ function hold(store$: unknown) {
 const idQueries = () => selects.filter((s) => s === 'id').length;
 
 describe('store start-up checks', () => {
-  it('queue on the catch-up queue with their table, and send nothing until it runs them', () => {
+  it('queue on the catch-up queue with their table, and send nothing until it runs them', async () => {
     configureStoreEnvironment(env);
     const store = createGroupStore<Row>({ collection: 'household_tasks', storageName: 'start-checks-a' } as never);
     const store$ = store('g1');
@@ -92,11 +92,12 @@ describe('store start-up checks', () => {
     renderHook(() => useReconnectSync(store$ as never));
 
     expect(queued.map((q) => q.collection)).toEqual(['household_tasks']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(idQueries()).toBe(0);
 
     queued[0].run();
     // The delete check.
-    expect(idQueries()).toBeGreaterThanOrEqual(1);
+    await vi.waitFor(() => expect(idQueries()).toBeGreaterThanOrEqual(1));
   });
 
   it('drops a queued check when its store stops before the queue reaches it', () => {
@@ -109,7 +110,7 @@ describe('store start-up checks', () => {
     expect(queued).toHaveLength(0);
   });
 
-  it('runs the checks at once on an app with no queue', () => {
+  it('runs the checks at once on an app with no queue', async () => {
     const { staggerCatchUp: _s, cancelCatchUp: _c, ...plain } = env;
     configureStoreEnvironment(plain);
     const store = createGroupStore<Row>({ collection: 'cost_items', storageName: 'start-checks-c' } as never);
@@ -117,6 +118,6 @@ describe('store start-up checks', () => {
     hold(store$);
     renderHook(() => useReconnectSync(store$ as never));
     expect(queued).toHaveLength(0);
-    expect(idQueries()).toBeGreaterThanOrEqual(1);
+    await vi.waitFor(() => expect(idQueries()).toBeGreaterThanOrEqual(1));
   });
 });

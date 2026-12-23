@@ -35,11 +35,11 @@ export const costsModule = defineModule({
     bank_links: { reach: { tools: ['set_bank_link_rule', 'merge_cost_lines', 'update_bank_payment'] } },
   },
   tools: [
-    { name: 'get_budget_summary', kind: 'read', outside: true },
+    { name: 'get_budget_summary', kind: 'read', outside: 'names' },
     { name: 'create_cost_item', kind: 'write' },
     { name: 'update_cost_item', kind: 'write' },
     { name: 'delete_cost_item', kind: 'write' },
-    { name: 'get_bank_spending', kind: 'read', outside: true },
+    { name: 'get_bank_spending', kind: 'read', outside: 'names' },
     { name: 'update_bank_payment', kind: 'write' },
     { name: 'make_cost_from_payment', kind: 'write' },
     { name: 'set_bank_link_rule', kind: 'write' },

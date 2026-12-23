@@ -16,4 +16,5 @@ export const checklists$ = createGroupStore<Checklist>({
   collection: 'checklists',
   requiredFields: ['title'],
   storageName: 'checklists',
+  privateRows: true,
 });

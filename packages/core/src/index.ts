@@ -266,6 +266,8 @@ export * from './home/home-tiles';
 export * from './widget-snapshot';
 export * from './widget-colors';
 export * from './data/store-environment';
+export * from './data/cache-person';
+export * from './data/device-person';
 export * from './data/create-group-store';
 export * from './data/write-failures';
 export * from './data/use-rows';

@@ -9,4 +9,5 @@ import type { ChecklistTaskItem } from '../../types';
 export const checklistItems$ = createGroupStore<ChecklistTaskItem>({
   collection: 'checklist_task_items',
   storageName: 'checklist_task_items',
+  privateRows: true,
 });

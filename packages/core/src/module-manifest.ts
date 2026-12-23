@@ -13,6 +13,7 @@ import type { SectionHue } from './section-hues';
 import type { SettingsPanelId } from './module-settings';
 import type { HomeLensKey } from './home-lens';
 import type { ConnectorManifest } from './connector';
+import type { OutsideWords } from './outside-text';
 
 /** How the Assistant reaches a table: the household tools that read or change it, or why none do. */
 export type Reach = { tools: readonly string[] } | { none: string };
@@ -88,11 +89,10 @@ export interface ManifestTool {
   name: string;
   kind: 'read' | 'write';
   /**
-   * Its answer can hold words nobody in the household wrote: a file, a bank
-   * feed, an invite, an imported page (outside-text.ts). Every read tool says
-   * which it is (assistant tools.test.ts).
+   * Its answer can hold words nobody in the household wrote (outside-text.ts).
+   * Every read tool says which it is (assistant tools.test.ts).
    */
-  outside?: true;
+  outside?: OutsideWords;
 }
 
 /**

@@ -1,7 +1,7 @@
 // HOUP-69: native Supabase client binding. A singleton, re-bound whenever
 // the resolved config changes (switching servers) — see `resetSupabaseClient`.
 import { authGateway } from "@homeup/core";
-import { clearServerReads, clearThreadCache, clearUpOverviewCache, createNativeClient, hasPersistedSession } from '@homeup/core';
+import { createNativeClient, hasPersistedSession, leaveDevice } from '@homeup/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { authStorageAdapter } from './secure-storage-adapter';
 import { clearStoredServer, type PublicConfig } from './server-config';
@@ -82,25 +82,26 @@ export function getCurrentSupabaseClient(): SupabaseClient {
   return client;
 }
 
-// Full local reset on a server switch (HOUP-69 AC): sign out of the
-// *previous* origin's session, then wipe the stored server selection. Local
-// data/sync-cache wiping beyond the auth session is coordinated with
-// HOUP-70's sync engine, which doesn't exist on native yet — nothing else to
-// wipe here today.
-export async function performFullReset(previousConfig: PublicConfig | null): Promise<void> {
-  if (previousConfig) {
-    try {
-      await authGateway.signOut(getSupabaseClient(previousConfig));
-    } catch {
-      // Best-effort — proceed with the local wipe regardless of network
-      // state; a stale server-side session on the old origin is harmless
-      // once nothing on-device points at it anymore.
-    }
+// The one way a session ends here: first this phone's pushes and saved answers
+// (core leaveDevice, which needs the session to still work), then the session.
+async function endSession(config: PublicConfig): Promise<void> {
+  const supabase = getSupabaseClient(config);
+  await leaveDevice();
+  try {
+    await authGateway.signOut(supabase);
+  } catch {
+    // Best-effort: go on with the local unbind whatever the network does. A
+    // stale server-side session is harmless once no client on this device
+    // points at it anymore.
   }
+}
+
+// Full local reset on a server switch (HOUP-69 AC): sign out of the
+// *previous* origin's session, then wipe the stored server selection. The
+// lists' local copies stay, filed by household and person (core cache-person.ts).
+export async function performFullReset(previousConfig: PublicConfig | null): Promise<void> {
+  if (previousConfig) await endSession(previousConfig);
   resetSupabaseClient();
-  clearThreadCache();
-  clearUpOverviewCache();
-  clearServerReads();
   await clearStoredServer();
 }
 
@@ -109,15 +110,6 @@ export async function performFullReset(previousConfig: PublicConfig | null): Pro
 // keeps the stored server selection — the next sign-in is against the same
 // origin, so /login (not /server-picker) is the right landing screen.
 export async function signOut(config: PublicConfig): Promise<void> {
-  try {
-    await authGateway.signOut(getSupabaseClient(config));
-  } catch {
-    // Best-effort — proceed with the local unbind regardless of network
-    // state; a stale server-side session is harmless once no client on this
-    // device points at it anymore.
-  }
+  await endSession(config);
   resetSupabaseClient();
-  clearThreadCache();
-  clearUpOverviewCache();
-  clearServerReads();
 }

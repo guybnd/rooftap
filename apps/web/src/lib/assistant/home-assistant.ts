@@ -395,7 +395,7 @@ export async function homeAssistantTools(
         gate,
         lookup: kind === "read",
         // A sensor or a media title can say anything.
-        ...(kind === "read" ? { outside: true } : {}),
+        ...(kind === "read" ? { outside: "names" as const } : {}),
         run: async (args) => {
           try {
             return toToolResult(

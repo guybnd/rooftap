@@ -745,6 +745,10 @@ export interface Checklist {
   completed_at: string | null;
   scheduled_date: string | null;        // YYYY-MM-DD → linked dashboard to-do
   linked_task_id: string | null;        // household_tasks row for the date
+  // Just me, for `private_to`. The database sets both from the linked to-do
+  // (HOUP-1085); absent on a server from before that.
+  private?: boolean;
+  private_to?: string | null;
   log_costs: boolean;                    // Shopping: log a cost on check
   repeat_cadence_days: number | null;    // Repeating: renewal cadence
   repeat_renewal_mode: ChecklistRenewalMode | null;

@@ -4,6 +4,7 @@
 // dialog. The app passes this device's push state and a way to turn push on;
 // the hook decides when the ask shows and keeps the answer on this device.
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { takePushBack } from './data/device-person';
 import { getStoreEnvironment } from './data/store-environment';
 import { todayISO } from './date-utils';
 import { setLaunchSheetOpen, useLaunchSheetBusy } from './launch-sheets';
@@ -51,11 +52,14 @@ export interface UseNotificationAsk {
 /**
  * `ready` is the caller's "Home has painted, signed in, no first-run step is
  * up". `push` is this device's push state; `enable` asks the OS or browser and
- * registers this device.
+ * registers this device. `person` is who is signed in: someone who had pushes
+ * on here before they signed out gets them back without being asked again.
  */
 export function useNotificationAsk(input: {
   ready: boolean;
-  push: PushState;
+  /** This device's push state. Read once for each person who signs in. */
+  readPush: () => Promise<PushState>;
+  person: string | null;
   enable: () => Promise<PushEnableResult>;
 }): UseNotificationAsk {
   const { enabled, known } = useModules();
@@ -68,10 +72,35 @@ export function useNotificationAsk(input: {
 
   useEffect(() => setRecord(readRecord()), []);
 
+  const { enable, person, ready, readPush } = input;
+  // Another person on the same running app gets their own answer.
+  const [push, setPush] = useState<{ person: string | null; state: PushState } | null>(null);
+  // A sign-out turns push off, so the last answer is stale also for the same person.
+  useEffect(() => setPush(null), [person]);
+  const pushKnown = push?.person === person;
   useEffect(() => {
-    if (showing || closed || record === undefined || !known || !input.ready || otherSheetUp) return;
-    if (shouldAskForNotifications({ push: input.push, record, today: todayISO() })) setShowing(true);
-  }, [showing, closed, record, known, input.ready, input.push, otherSheetUp]);
+    if (!ready || pushKnown) return;
+    let live = true;
+    void readPush().then((state) => {
+      if (!live) return;
+      setPush({ person, state });
+      setShowing(false);
+      setClosed(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ready, pushKnown, person, readPush]);
+
+  useEffect(() => {
+    if (showing || closed || record === undefined || !known || !ready || !push || !pushKnown || otherSheetUp) return;
+    if (push.state === 'off' && person && takePushBack(person)) {
+      setClosed(true);
+      void enable();
+      return;
+    }
+    if (shouldAskForNotifications({ push: push.state, record, today: todayISO() })) setShowing(true);
+  }, [showing, closed, record, known, ready, push, pushKnown, otherSheetUp, person, enable]);
 
   const open = showing && !closed;
   useEffect(() => {
@@ -88,7 +117,6 @@ export function useNotificationAsk(input: {
     [record]
   );
 
-  const { enable } = input;
   const turnOn = useCallback(async () => {
     setBusy(true);
     setError(null);

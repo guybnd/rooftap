@@ -71,6 +71,10 @@ const getSupabaseClient = vi.fn();
 const onSupabaseClientChange = vi.fn(() => () => {});
 vi.mock('./supabase-client', () => ({ getSupabaseClient, onSupabaseClientChange }));
 
+const arriveOnDevice = vi.fn(async (_who: string) => false);
+const sessionStarted = vi.fn();
+vi.mock('./device-person-phone', () => ({ arriveOnDevice, sessionStarted }));
+
 const readDataCacheSnapshot = vi.fn();
 const writeDataCacheSnapshot = vi.fn();
 vi.mock('./legend/data-cache-snapshot', () => ({ readDataCacheSnapshot, writeDataCacheSnapshot }));
@@ -360,6 +364,26 @@ describe('DataCacheProvider', () => {
 
     expect(getValue().currentUserId).toBe('user-1');
     expect(getValue().group).toEqual(postSignInGroup);
+  });
+
+  it('draws no household between two people of the same one (HOUP-1084), so no list stays the last person\'s', async () => {
+    const home = fixtureGroup('group-shared');
+    readDataCacheSnapshot.mockReturnValue({ group: home, userSettings: null, currentUserId: 'user-1' });
+    getStoredServer.mockResolvedValue({ origin: 'https://example.test', isOfficial: false, config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' } });
+    getSupabaseClient.mockReturnValue(fakeSupabaseClient());
+    fetchGroupData.mockResolvedValue({ ...FETCH_RESULT_DEFAULTS, currentUserId: 'user-2', hasMembership: true, group: { ...home } });
+    arriveOnDevice.mockResolvedValueOnce(true);
+
+    const { DataCacheProvider, useDataCache } = await import('./data-cache');
+    const drawn: string[] = [];
+    function Probe() {
+      const { group, currentUserId } = useDataCache();
+      React.useEffect(() => void drawn.push(`${group?.id ?? 'none'} ${currentUserId ?? 'nobody'}`), [group, currentUserId]);
+      return null;
+    }
+    await act(async () => void renderers.push(create(<DataCacheProvider><Probe /></DataCacheProvider>)));
+    await waitUntil(() => drawn.at(-1) === 'group-shared user-2');
+    expect(drawn.slice(-2)).toEqual(['none nobody', 'group-shared user-2']);
   });
 
   it('cold start (HOUP-965): the same user\'s session coming back does not fetch the household again', async () => {

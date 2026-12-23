@@ -32,7 +32,7 @@ export const householdModule = defineModule({
     { name: 'update_task', kind: 'write' },
     { name: 'complete_task', kind: 'write' },
     { name: 'delete_task', kind: 'write' },
-    { name: 'get_agenda', kind: 'read', outside: true },
+    { name: 'get_agenda', kind: 'read', outside: 'names' },
     { name: 'add_update', kind: 'write' },
   ],
   settings: ['task-defaults'],

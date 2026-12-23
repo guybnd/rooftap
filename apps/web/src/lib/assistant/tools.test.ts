@@ -65,7 +65,7 @@ describe("assistantTools", () => {
 
   // HOUP-1074: a turn that read outside words holds memories for a yes (engine.ts).
   it("marks every lookup that can answer with words from outside the household", () => {
-    // Only what members type themselves. A new read tool goes here, or gets `outside: true` in its manifest.
+    // Only what members type themselves. A new read tool goes here, or gets `outside` in its manifest.
     const OWN_WORDS = [
       "get_bin_night", "get_care_jobs", "get_cars", "get_checklist_templates", "get_checklists", "get_contacts",
       "get_grocery_items", "get_occasions", "get_places", "get_rewards", "get_setup_items", "get_tasks",
@@ -73,6 +73,8 @@ describe("assistantTools", () => {
     const reads = MCP_TOOLS.filter((t) => t.kind === "read");
     expect(reads.filter((t) => !t.outside).map((t) => t.name).sort()).toEqual(OWN_WORDS);
     const offered = assistantTools(ctx(["documents"]), { settings: DEFAULT_ASSISTANT_SETTINGS });
-    expect(offered.find((t) => t.name === "read_document")).toMatchObject({ lookup: true, outside: true });
+    expect(offered.find((t) => t.name === "read_document")).toMatchObject({ lookup: true, outside: "text" });
+    // These hold the next change for a yes (engine.ts), so a tool that reads a whole file or page goes here.
+    expect(reads.filter((t) => t.outside === "text").map((t) => t.name).sort()).toEqual(["get_scout_run", "read_document"]);
   });
 });

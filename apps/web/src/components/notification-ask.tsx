@@ -10,7 +10,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Bell } from "@/components/ui/icons";
-import { NOTIFY_ASK_COPY, getModule, getSection, useModulePicker, useNotificationAsk, type PushState } from "@homeup/core";
+import { NOTIFY_ASK_COPY, getModule, getSection, useModulePicker, useNotificationAsk } from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemTitle } from "@/components/ui/list-item";
@@ -39,11 +39,10 @@ function ReasonRow({ module, title }: { module: string; title: string }) {
 
 export function NotificationAsk() {
   const pathname = usePathname();
-  const { group, isOnline, isGroupOwner, pendingInvitations } = useDataCache();
+  const { group, currentUserId, isOnline, isGroupOwner, pendingInvitations } = useDataCache();
   const picker = useModulePicker({ isOwner: isGroupOwner, pendingInvitations: pendingInvitations.length });
   const onHome = pathname === "/home";
   const [settled, setSettled] = React.useState(false);
-  const [push, setPush] = React.useState<PushState>("unknown");
 
   React.useEffect(() => {
     if (!onHome || !group || picker.open) return;
@@ -51,18 +50,10 @@ export function NotificationAsk() {
     return () => clearTimeout(t);
   }, [onHome, group, picker.open]);
 
-  React.useEffect(() => {
-    if (!settled) return;
-    let live = true;
-    void readWebPushState().then((s) => live && setPush(s));
-    return () => {
-      live = false;
-    };
-  }, [settled]);
-
   const ask = useNotificationAsk({
     ready: settled && onHome && !picker.open && isOnline,
-    push,
+    readPush: readWebPushState,
+    person: currentUserId,
     enable: enableWebPush,
   });
 

@@ -27,8 +27,8 @@ export const documentsModule = defineModule({
     cost_documents: { reach: { none: 'Receipt files from before Documents; new receipts are documents.' } },
   },
   tools: [
-    { name: 'find_documents', kind: 'read', outside: true },
-    { name: 'read_document', kind: 'read', outside: true },
+    { name: 'find_documents', kind: 'read', outside: 'names' },
+    { name: 'read_document', kind: 'read', outside: 'text' },
     { name: 'upload_document', kind: 'write' },
     { name: 'link_document', kind: 'write' },
     { name: 'unlink_document', kind: 'write' },

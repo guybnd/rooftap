@@ -37,6 +37,7 @@ import {
   type UserSettings,
 } from '@homeup/core';
 import { redirectToLogin } from './auth-redirect';
+import { arriveOnDevice, sessionStarted } from './device-person-phone';
 import { fetchPublicConfig, getStoredServer } from './server-config';
 import { markServerReleaseFresh } from './server-release-refresh';
 import { getSupabaseClient, onSupabaseClientChange } from './supabase-client';
@@ -154,6 +155,31 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   const fetchAllRef = React.useRef<(() => Promise<void>) | null>(null);
   const router = useRouter();
 
+  // Nobody's household on screen: signed out, or about to be someone else's.
+  const [clears, setClears] = React.useState(0);
+  const onCleared = React.useRef<(() => void)[]>([]);
+  // After the empty screens are drawn, not just asked for: React would merge
+  // the empty household with the next one, and a list that keeps to the
+  // household's id would stay on the last person's.
+  React.useEffect(() => {
+    for (const done of onCleared.current.splice(0)) done();
+  }, [clears]);
+  const clearHousehold = React.useCallback((): Promise<void> => {
+    setClears((n) => n + 1);
+    setGroup(null);
+    setCurrentUserId(null);
+    setUserSettings(null);
+    setPreliminaryScores([]);
+    setMemberProfiles({});
+    setGroupMembers([]);
+    setIsGroupOwner(false);
+    setPendingInvitations([]);
+    setSentInvitations([]);
+    setModuleRows(null);
+    setError(null);
+    return new Promise((resolve) => onCleared.current.push(resolve));
+  }, [setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
+
   const fetchAllOnce = React.useCallback(async () => {
     const server = await getStoredServer();
     if (!server) {
@@ -219,22 +245,20 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       // very first fetchAll() run (cold boot) can race ahead of that
       // subscription binding; redirect here too instead of painting a
       // group-less screen.
-      setGroup(null);
-      setCurrentUserId(null);
-      setUserSettings(null);
-      setPreliminaryScores([]);
-      setMemberProfiles({});
-      setGroupMembers([]);
-      setIsGroupOwner(false);
-      setPendingInvitations([]);
-      setSentInvitations([]);
-      setModuleRows(null);
-      setError(null);
+      void clearHousehold();
       setLoading(false);
       writeDataCacheSnapshot({ group: null, userSettings: null, currentUserId: null });
       // Read at the call (lib/route-now.ts): this provider wraps every screen and no longer renders on each page change.
       redirectToLogin(router, currentPath() ?? '/');
       return;
+    }
+
+    // Before anything of this person is shown or kept: their own saved copies,
+    // and nothing left of whoever used this phone before (core device-person.ts).
+    if (await arriveOnDevice(result.currentUserId)) {
+      // Someone else's screens are still up (their session ended without a
+      // sign-out here): draw once with no household, so every list is let go.
+      await clearHousehold();
     }
 
     if (result.fetchError) {
@@ -290,7 +314,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       availableModules: getModulesSnapshot().available,
       serverSchema: getModulesSnapshot().schema,
     });
-  }, [router, snapshot, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
+  }, [router, snapshot, clearHousehold, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
   // The fetch that is running now, if any: a sign-in event that lands during it
   // waits for it and then fetches only if it was for someone else (HOUP-965).
   const inFlight = React.useRef<Promise<void> | null>(null);
@@ -424,7 +448,13 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       const {
         data: { subscription },
       } = authGateway.onAuthStateChange(supabase, (event, session) => {
-        if (event === 'SIGNED_OUT') fetchedFor.current = null;
+        if (event === 'SIGNED_OUT') {
+          fetchedFor.current = null;
+          // Screens let go of this person's lists before anyone else's arrive.
+          void clearHousehold();
+        }
+        // Their lists stop syncing for the last person at once; the fetch below draws the screens anew.
+        if (session) sessionStarted(session.user.id);
         // A sign-in as someone new (or after a sign-out) fetches; the same user's session coming back does not.
         // Session recovery on a cold start fires SIGNED_IN while the first fetch still runs: wait for that
         // fetch to say whom it was for before deciding.
@@ -445,7 +475,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       unsubscribeClientChange();
       unsubscribeAuth?.();
     };
-  }, [fetchAll, runFetch]);
+  }, [clearHousehold, fetchAll, runFetch]);
 
   React.useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {

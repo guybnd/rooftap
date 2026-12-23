@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDeleteTool, toolGate, trustFor, type AssistantScope, type AssistantSettings, type ToolGate } from "@homeup/core";
+import { isDeleteTool, toolGate, trustFor, type AssistantScope, type AssistantSettings, type OutsideWords, type ToolGate } from "@homeup/core";
 import { MCP_TOOL_BY_NAME } from "@/lib/mcp-tools";
 import { householdTools, type HouseholdToolContext, type ToolResult } from "@/lib/mcp/household-tools";
 import type { ToolSpec } from "./llm";
@@ -15,7 +15,7 @@ export interface AssistantTool extends ToolSpec {
   /** Only looks things up, so it may run alongside other lookups in the same step. */
   lookup?: boolean;
   /** Its answer can hold words from outside the household (core outside-text.ts). */
-  outside?: boolean;
+  outside?: OutsideWords;
   run: (args: Record<string, unknown>) => Promise<ToolResult>;
 }
 
@@ -59,7 +59,7 @@ export function assistantTools(ctx: HouseholdToolContext, { settings, readOnly =
         module: meta.module,
         gate,
         lookup: meta.kind === "read",
-        ...(meta.outside ? { outside: true } : {}),
+        ...(meta.outside ? { outside: meta.outside } : {}),
         // Model-written arguments are validated before they reach a handler.
         run: async (args) => {
           const parsed = schema ? schema.safeParse(args) : { success: true as const, data: {} };

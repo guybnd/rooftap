@@ -24,7 +24,6 @@ import {
   getSection,
   useModulePicker,
   useNotificationAsk,
-  type PushState,
 } from '@homeup/core';
 import { isHomePath, useRouteSelect } from '@/lib/route-now';
 import { useDataCache } from '@/lib/data-cache';
@@ -50,12 +49,11 @@ function ReasonRow({ module, title }: { module: string; title: string }) {
 }
 
 export function NotificationAsk() {
-  const { group, isOnline, isGroupOwner, pendingInvitations } = useDataCache();
+  const { group, currentUserId, isOnline, isGroupOwner, pendingInvitations } = useDataCache();
   const picker = useModulePicker({ isOwner: isGroupOwner, pendingInvitations: pendingInvitations.length });
   // Renders again only when Home comes or goes, not on every page change (lib/route-now.ts).
   const onHome = useRouteSelect(isHomePath);
   const [settled, setSettled] = React.useState(false);
-  const [push, setPush] = React.useState<PushState>('unknown');
 
   React.useEffect(() => {
     if (!onHome || !group || picker.open) return;
@@ -63,18 +61,10 @@ export function NotificationAsk() {
     return () => clearTimeout(t);
   }, [onHome, group, picker.open]);
 
-  React.useEffect(() => {
-    if (!settled) return;
-    let live = true;
-    void readPushState().then((s) => live && setPush(s));
-    return () => {
-      live = false;
-    };
-  }, [settled]);
-
   const ask = useNotificationAsk({
     ready: settled && onHome && !picker.open && isOnline,
-    push,
+    readPush: readPushState,
+    person: currentUserId,
     enable: enablePush,
   });
 

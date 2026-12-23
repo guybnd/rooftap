@@ -15,9 +15,9 @@
 // plus the household's module switches and the server's offered modules.
 // Apartments / checklist / etc. are Home Search–specific and stay in IndexedDB.
 
-import type { Group, GroupMember, GroupModuleRow, UserSettings } from '@homeup/core';
+import { DATA_SNAPSHOT_KEY, type Group, type GroupMember, type GroupModuleRow, type UserSettings } from '@homeup/core';
 
-const SNAPSHOT_KEY = 'homeup_dc_v1';
+const SNAPSHOT_KEY = DATA_SNAPSHOT_KEY;
 
 interface DataCacheSnapshot {
   group: Group | null;
@@ -41,6 +41,12 @@ export function writeDataCacheSnapshot(data: DataCacheSnapshot): void {
   } catch {
     // Storage full or private mode — degrade gracefully.
   }
+}
+
+/** Nothing of this household or person is left for the next page load. */
+export function clearDataCacheSnapshot(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(SNAPSHOT_KEY);
 }
 
 export function readDataCacheSnapshot(): DataCacheSnapshot | null {

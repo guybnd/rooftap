@@ -224,7 +224,7 @@ export async function webTools(
     module: "assistant",
     gate: "run",
     lookup: true,
-    outside: true,
+    outside: "text",
     run: async (args) => {
       const query = typeof args.query === "string" ? args.query.trim().slice(0, 200) : "";
       if (!query) return fail("The search is empty.");
@@ -289,7 +289,7 @@ function readPageTool(admin: SupabaseClient, groupId: string, capped: boolean, a
     module: "assistant",
     gate: "run",
     lookup: true,
-    outside: true,
+    outside: "text",
     run: async (args) => {
       const key = linkKey(args.url);
       if (!key) return fail("That link can't be opened.");

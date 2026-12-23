@@ -5,8 +5,9 @@ import { createContext, useContext, useCallback, useEffect, useLayoutEffect, use
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig, useAwakeInterval, useStableState } from "@homeup/core";
+import { authGateway, cachePerson, fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig, useAwakeInterval, useStableState } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
+import { arriveOnDevice, sessionStarted, startPageAgain } from "@/lib/device-person-web";
 import { browserStore } from '@/lib/local-prefs-web';
 
 // FLUX-150 slice 8: DataCacheProvider is now a slim group/identity provider.
@@ -152,6 +153,10 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
 
   const loadFromOfflineStore = useCallback(async () => {
     try {
+      // Kept for someone else than the page is showing: leave it.
+      const keptFor = await getMeta<string | null>("currentUserId");
+      const shown = cachePerson();
+      if (keptFor && shown && keptFor !== shown) return setLoading(false);
       const [prelimScores, settingsData, groupsData, membersData, invitationsData] = await Promise.all([
         getAll<ApartmentPreliminaryScore>(STORES.preliminaryScores),
         getAll<UserSettings>(STORES.userSettings),
@@ -166,8 +171,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       setGroupMembers(membersData);
       setSentInvitations(invitationsData);
 
-      const storedUserId = await getMeta<string | null>("currentUserId");
-      setCurrentUserId(storedUserId ?? null);
+      setCurrentUserId(keptFor ?? null);
 
       const storedPendingInvitations = await getMeta<GroupInvitation[]>("pendingInvitations");
       setPendingInvitations(storedPendingInvitations ?? []);
@@ -215,6 +219,13 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       // this code ever runs; this branch covers "online but auth unreachable".
       await loadFromOfflineStore();
       setRevalidating(false);
+      return;
+    }
+
+    // This browser was someone else's until now, and this page drew for them:
+    // start again, on this person's own copies (core device-person.ts).
+    if (result.currentUserId && (await arriveOnDevice(result.currentUserId))) {
+      startPageAgain();
       return;
     }
 
@@ -324,6 +335,15 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       if (refetchTimerRef.current) clearTimeout(refetchTimerRef.current);
     };
   }, [fetchAll, loadFromOfflineStore]);
+
+  // Someone else signed in in another tab: this one stops syncing the last
+  // person's lists at once, then starts again as them (fetchAll).
+  useEffect(() => {
+    const { data } = authGateway.onAuthStateChange(createClient(), (_event, session) => {
+      if (session && sessionStarted(session.user.id)) void fetchAll();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [fetchAll]);
 
   // Online/offline detection and sync on reconnect
   useEffect(() => {

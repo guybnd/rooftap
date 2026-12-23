@@ -15,7 +15,7 @@ export type PrivacyRule =
   /** Every member sees every row. */
   | { kind: 'household' }
   /** A row marked private ("Just me") is only for the member in `owner`. */
-  | { kind: 'private'; owner: 'assigned_to' | 'created_by' | 'uploaded_by' }
+  | { kind: 'private'; owner: 'assigned_to' | 'created_by' | 'uploaded_by' | 'private_to' }
   /** A row is hidden from the members in `hidden_from` (a surprise). */
   | { kind: 'kept' }
   /** Each row is one member's own, in `owner`. */
@@ -37,10 +37,12 @@ export const TABLE_PRIVACY = {
   bin_plans: HOUSEHOLD,
   bin_streams: HOUSEHOLD,
   care_jobs: HOUSEHOLD,
+  /** Seen with their list: read one only for a list already let through. */
   checklist_task_items: HOUSEHOLD,
   checklist_template_items: HOUSEHOLD,
   checklist_templates: HOUSEHOLD,
-  checklists: HOUSEHOLD,
+  /** As private as the to-do it hangs on; the database sets both columns. */
+  checklists: { kind: 'private', owner: 'private_to' },
   contact_links: HOUSEHOLD,
   contacts: { kind: 'private', owner: 'created_by' },
   cook_sessions: { kind: 'own', owner: 'user_id' },

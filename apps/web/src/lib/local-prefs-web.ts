@@ -3,7 +3,7 @@
 // plugs it into core, so web code imports the preference helpers from here.
 // It is the only web file that names localStorage, apart from the boot scripts
 // that run before any JS (settings-gateway.test.ts lists them).
-import { configureLocalPrefs, type LocalPrefsAdapter } from "@homeup/core";
+import { LOCAL_PREFS, configureLocalPrefs, type LocalPrefName, type LocalPrefsAdapter } from "@homeup/core";
 
 /** This browser's localStorage behind the adapter shape, or a store that keeps nothing on the server or with storage off. */
 export const browserStore: LocalPrefsAdapter = {
@@ -22,6 +22,13 @@ export const browserStore: LocalPrefsAdapter = {
 };
 
 configureLocalPrefs(browserStore);
+
+/** Removes every kept value of a preference whose key is a prefix (a sign-out does not know the suffixes). */
+export function removeEveryLocalPref(name: LocalPrefName): void {
+  if (typeof window === "undefined") return;
+  const prefix = LOCAL_PREFS[name].key;
+  for (const key of Object.keys(window.localStorage)) if (key.startsWith(prefix)) window.localStorage.removeItem(key);
+}
 
 export {
   readLocalPref,

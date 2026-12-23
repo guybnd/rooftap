@@ -1,5 +1,6 @@
 import type { ModuleId } from './modules';
 import { ALL_MANIFESTS } from './module-manifests';
+import type { OutsideWords } from './outside-text';
 
 export type McpToolKind = 'read' | 'write';
 
@@ -9,7 +10,7 @@ export interface McpToolMeta {
   /** The module whose data the tool reads or writes; it registers only while that module is on. */
   module: ModuleId;
   /** Its answer can hold words from outside the household (ManifestTool.outside). */
-  outside?: true;
+  outside?: OutsideWords;
 }
 
 // Every tool the Rooftap MCP server can expose, from each module's manifest

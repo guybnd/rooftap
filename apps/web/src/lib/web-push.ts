@@ -7,7 +7,7 @@ import { appEnv } from "@/lib/env";
 // browser permission prompt + PushManager subscription, saved through
 // /api/push/subscribe. iOS only delivers web push to a PWA added to the Home
 // Screen (iOS 16.4+), so an iPhone browser tab reports it can't.
-import { webDevice, type PushEnableResult, type PushState } from "@homeup/core";
+import { pushIsOn, webDevice, type PushEnableResult, type PushState } from "@homeup/core";
 
 const VAPID_PUBLIC_KEY = appEnv.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -84,6 +84,20 @@ export async function readWebPushState(): Promise<PushState> {
   return Notification.permission === "denied" ? "blocked" : "off";
 }
 
+/**
+ * Ends this browser's subscription, whoever made it. It needs no session: the
+ * push service refuses the old address from then on, and the server drops it
+ * at its next try. Answers whether there was one.
+ */
+export async function endWebPush(): Promise<boolean> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return false;
+  if (!(await sub.unsubscribe())) throw new Error("The browser kept its push subscription");
+  return true;
+}
+
 /** Ask the browser and subscribe this browser to pushes. */
 export async function enableWebPush(): Promise<PushEnableResult> {
   if (!VAPID_PUBLIC_KEY || !isPlausibleVapidKey(VAPID_PUBLIC_KEY)) {
@@ -115,6 +129,7 @@ export async function enableWebPush(): Promise<PushEnableResult> {
       body: JSON.stringify({ subscription: sub.toJSON() }),
     });
     if (!res.ok) throw new Error(`Server responded ${res.status}`);
+    pushIsOn();
     return { ok: true };
   } catch (err) {
     return { ok: false, blocked: false, message: err instanceof Error ? err.message : "Could not enable notifications." };

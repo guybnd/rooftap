@@ -16,7 +16,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Image from "next/image";
 import Link from "next/link";
 import { LogOut, Settings, User } from "@/components/ui/icons";
-import { clearServerReads, clearThreadCache, clearUpOverviewCache, openAssistantPopup, sectionHue, setAssistantCounts, useAssistantPending, useAwakeInterval, type Section } from "@homeup/core";
+import { openAssistantPopup, sectionHue, setAssistantCounts, useAssistantPending, useAwakeInterval, type Section } from "@homeup/core";
+import { SignOutForm } from "@/components/sign-out-form";
 import { assistantApi } from "@/lib/assistant-client";
 import { PromptBadge } from "@/components/ui/prompt-badge";
 import { cn } from "@/lib/utils";
@@ -221,7 +222,7 @@ export function TopBar({
               )}
               <ThemeSwitcher compact />
               <div className="my-1 h-px bg-border/60" />
-              <form action="/logout" method="POST" onSubmit={() => { clearThreadCache(); clearUpOverviewCache(); clearServerReads(); }}>
+              <SignOutForm>
                 <button
                   type="submit"
                   role="menuitem"
@@ -230,7 +231,7 @@ export function TopBar({
                   <LogOut className="h-4 w-4 text-muted-foreground" />
                   Sign out
                 </button>
-              </form>
+              </SignOutForm>
             </>
           )}
         </PopMenu>

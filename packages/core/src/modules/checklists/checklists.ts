@@ -462,8 +462,9 @@ export function buildLinkedTask(input: {
     recurrence_days: null,
     done: false,
     completed_at: null,
-    assigned_to: null,
-    private: false,
+    // The to-do of a Just me list is the same person's (HOUP-1085).
+    assigned_to: input.checklist.private ? (input.checklist.private_to ?? null) : null,
+    private: input.checklist.private === true,
     template_key: null,
     notes: null,
     sort_order: 0,
@@ -672,6 +673,8 @@ export function cloneRun(input: {
     repeatRenewalMode: input.source.repeat_renewal_mode,
     createdBy: input.createdBy ?? null,
   });
+  // The next run of a Just me list is Just me too, and so is its new to-do.
+  if (input.source.private) Object.assign(checklist, { private: true, private_to: input.source.private_to ?? null });
   const items = liveItems(input.items)
     .sort((a, b) => a.order - b.order)
     .map((it, idx) =>

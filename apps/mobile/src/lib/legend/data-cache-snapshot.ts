@@ -3,10 +3,10 @@
 // DataCacheProvider needs so `group.id` resolves on a cold, offline start.
 // Backed by expo-sqlite's synchronous kv-store (via the shared
 // nativeStoreEnvironment.keyValue) instead of localStorage.
-import type { Group, GroupMember, GroupModuleRow, UserSettings } from '@homeup/core';
+import { DATA_SNAPSHOT_KEY, type Group, type GroupMember, type GroupModuleRow, type UserSettings } from '@homeup/core';
 import { nativeStoreEnvironment } from './environment';
 
-const SNAPSHOT_KEY = 'homeup_dc_v1';
+const SNAPSHOT_KEY = DATA_SNAPSHOT_KEY;
 
 interface DataCacheSnapshot {
   group: Group | null;

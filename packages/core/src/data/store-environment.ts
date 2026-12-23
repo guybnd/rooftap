@@ -17,10 +17,11 @@ export interface StoreEnvironment {
   /**
    * Builds the `persist` block passed to `syncedSupabase`'s observable — e.g.
    * `{ name: storageName, plugin, retrySync: true, indexedDB: { prefixID: groupId } }`
-   * on web. `groupId`-keyed so two groups' local caches never share one table
-   * (the HOUP-70 group-scoping fix).
+   * on web. `scope` names the household and the person (cache-person.ts
+   * cacheScope), so neither two groups' (HOUP-70) nor two people's (HOUP-1084)
+   * local caches ever share one table.
    */
-  getPersistConfig(storageName: string, groupId: string): Record<string, unknown>;
+  getPersistConfig(storageName: string, scope: string): Record<string, unknown>;
   /** Replaces `navigator.onLine` in the write-path `onError` guard. */
   isOnline(): boolean;
   /** Replaces `document.visibilityState === 'visible'`. */

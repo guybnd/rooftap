@@ -36,6 +36,7 @@ import { syncedSupabase, configureSyncedSupabase } from '@legendapp/state/sync-p
 import { useCallback, useEffect, useMemo } from 'react';
 import { getStoreEnvironment, envRandomUUID, type StoreEnvironment } from './store-environment';
 import { reportWriteFailure } from './write-failures';
+import { cachePerson, cacheScope, onCachePersonChange, sessionIsFor } from './cache-person';
 
 // Minimum shape every synced row must have.
 export interface SyncedRow {
@@ -83,8 +84,13 @@ export function ensureLegendConfigured(): void {
 // consumer (11 stores across the app already call `useReconnectSync(store$)`).
 const storeMeta = new WeakMap<
   Observable<GroupRecord<SyncedRow>>,
-  { collection: string; groupId: string; requiredFields: readonly string[]; privateRows: boolean }
+  { collection: string; groupId: string; requiredFields: readonly string[]; privateRows: boolean; mine: () => Promise<boolean> }
 >();
+
+/** Whether this store's person is the one signed in now. Another's answers must not touch it. */
+async function isMine(store$: unknown): Promise<boolean> {
+  return (await storeMeta.get(store$ as Observable<GroupRecord<SyncedRow>>)?.mine()) ?? true;
+}
 
 /**
  * The fields a store's rows must carry to be read (see `requiredFields` on
@@ -110,11 +116,13 @@ export const HEALTHY_SYNC_INTERVAL_MS = 5 * 60_000;
 // permanent hole left by a dropped realtime event advancing `lastSync` past a
 // missed row. Group tables are small, so a daily full re-pull is trivial.
 const RESET_SYNC_THROTTLE_MS = 24 * 60 * 60 * 1000;
-const RESET_SYNC_STORAGE_PREFIX = 'legend:lastFullPull:';
+// Kept per person (cacheScope). The name changed with that (HOUP-1084), so each
+// device pulls everything once more and drops rows another person left there.
+const RESET_SYNC_STORAGE_PREFIX = 'legend:fullPull:';
 
 function dueForResetSync(collection: string, groupId: string): boolean {
   try {
-    const raw = getStoreEnvironment().keyValue.getItem(`${RESET_SYNC_STORAGE_PREFIX}${collection}:${groupId}`);
+    const raw = getStoreEnvironment().keyValue.getItem(`${RESET_SYNC_STORAGE_PREFIX}${collection}:${cacheScope(groupId)}`);
     const last = raw ? Number(raw) : 0;
     return !Number.isFinite(last) || Date.now() - last >= RESET_SYNC_THROTTLE_MS;
   } catch {
@@ -180,7 +188,7 @@ export function createCatchUp(
 
 function markResetSyncDone(collection: string, groupId: string): void {
   try {
-    getStoreEnvironment().keyValue.setItem(`${RESET_SYNC_STORAGE_PREFIX}${collection}:${groupId}`, String(Date.now()));
+    getStoreEnvironment().keyValue.setItem(`${RESET_SYNC_STORAGE_PREFIX}${collection}:${cacheScope(groupId)}`, String(Date.now()));
   } catch { /* noop — worst case the reset cadence just fires again next visit */ }
 }
 
@@ -230,7 +238,7 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
     // matches no server row, and naming it would make Postgres refuse its
     // whole batch.
     const held = Object.keys(store$.peek() ?? {}).filter((id) => UUID_SHAPE.test(id));
-    if (!held.length) return;
+    if (!held.length || !(await isMine(store$))) return;
     // One batch at a time, like reconcileHiddenRows: every store runs this on
     // each catch-up, so parallel batches made a burst of requests on resume.
     const deleted: string[] = [];
@@ -250,7 +258,7 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
     }
     const current = store$.peek() ?? {};
     const staleIds = deleted.filter((id) => id in current);
-    if (!staleIds.length) return;
+    if (!staleIds.length || !(await isMine(store$))) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const at = (id: string): any => (store$ as unknown as Record<string, Observable<T>>)[id];
     onChangeRemote(() => {
@@ -303,7 +311,7 @@ export async function reconcileHiddenRows<T extends SyncedRow>(
       .filter((row): row is T => !!row && typeof row === 'object' && !!(row as T).id && !(row as T).deleted)
       .filter((row) => (row as unknown as { created_at?: string | null }).created_at != null)
       .map((row) => row.id);
-    if (!known.length) return;
+    if (!known.length || !(await isMine(store$))) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const counted = await (env.supabase.from(collection) as any)
       .select('id', { count: 'exact', head: true })
@@ -320,7 +328,7 @@ export async function reconcileHiddenRows<T extends SyncedRow>(
       const seen = new Set((res.data as { id: string }[]).map((row) => row.id));
       for (const id of batch) if (!seen.has(id)) hidden.push(id);
     }
-    if (!hidden.length) return;
+    if (!hidden.length || !(await isMine(store$))) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const at = (id: string): any => (store$ as unknown as Record<string, Observable<T>>)[id];
     onChangeRemote(() => {
@@ -421,7 +429,19 @@ export function createGroupStore<T extends SyncedRow>(config: {
   const requiredFields: readonly string[] = config.requiredFields ?? [];
   const logTag = config.logTag ?? `[legend ${collection}]`;
 
+  // One store per household and person (cacheScope).
   const stores = new Map<string, Observable<GroupRecord<T>>>();
+  // Someone else signed in on this device: they start from their own copy, and
+  // the old stores stop listening and sending under the new session.
+  let turn = 0;
+  const clients = new Set<StoreEnvironment['supabase']>();
+  onCachePersonChange(() => {
+    turn += 1;
+    stores.clear();
+    for (const client of clients) dropStoreChannels(client);
+    clients.clear();
+    serverErrorAttempts.clear();
+  });
   // Server-error attempts per row id since its last success (see writeErrorAction).
   const serverErrorAttempts = new Map<string, number>();
   const empty$ = observable<GroupRecord<T>>({});
@@ -431,10 +451,19 @@ export function createGroupStore<T extends SyncedRow>(config: {
     ensureLegendConfigured();
     const env = getStoreEnvironment();
 
-    let store = stores.get(groupId);
+    const scope = cacheScope(groupId);
+    let store = stores.get(scope);
     if (!store) {
+      const madeIn = turn;
+      let owner = cachePerson();
+      /** False once someone else took over, or while someone else or nobody is signed in. */
+      const mine = async () => madeIn === turn && (await sessionIsFor(env.supabase, (owner ??= cachePerson())));
+      clients.add(env.supabase);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const pushRow = async (input: any): Promise<any> => {
+        // Another person's session must not send this one's unsent change: it
+        // stays in their own copy until they are back (HOUP-1084).
+        if (!(await mine())) throw new Error(WRONG_PERSON);
         const key = String(input?.id);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const res = await (env.supabase.from(collection) as any)
@@ -442,6 +471,8 @@ export function createGroupStore<T extends SyncedRow>(config: {
           .select();
         const { data, error } = res;
         if (error) {
+          // Refused because the session changed under it: not this change's fault, so it stays.
+          if (!(await mine())) throw new Error(WRONG_PERSON);
           const attempts = (serverErrorAttempts.get(key) ?? 0) + 1;
           if (res.status) serverErrorAttempts.set(key, attempts);
           // Transient failure (network drop, aborted fetch, expired JWT,
@@ -483,9 +514,18 @@ export function createGroupStore<T extends SyncedRow>(config: {
           // the app reloaded from its cache. A delta pull (lastSync set) still
           // asks for them: it runs in 'assign' mode, where a tombstone removes
           // the local row.
+          //
+          // Async, which the plugin allows (it awaits what comes back): another
+          // person's rows must not land in this copy, so the session is checked
+          // before the pull and again when its answer is here.
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          filter: (select: any, params?: { lastSync?: number }) =>
-            params?.lastSync ? select.eq('group_id', groupId) : select.eq('group_id', groupId).eq('deleted', false),
+          filter: (async (select: any, params?: { lastSync?: number }) => {
+            if (!(await mine())) throw new Error(WRONG_PERSON);
+            const answer = await (params?.lastSync ? select.eq('group_id', groupId) : select.eq('group_id', groupId).eq('deleted', false));
+            if (!(await mine())) throw new Error(WRONG_PERSON);
+            return answer;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          }) as any,
           // No hard deletes — the `deleted` tombstone (configured globally in
           // ensureLegendConfigured) is how we signal a removal to Supabase.
           actions: ['read', 'create', 'update'],
@@ -516,7 +556,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
           // HOUP-70: also where the group-scoping fix lives — the env's
           // getPersistConfig keys the local cache by groupId, not just
           // storageName, so two groups' stores can't share one local table.
-          persist: env.getPersistConfig(storageName, groupId),
+          persist: env.getPersistConfig(storageName, scope),
           // Gotcha 2: delay + maxDelay are MILLISECONDS (not seconds).
           // 1s → 2s → 4s … capped at 30s: at most ~2 retries/min while offline.
           retry: { infinite: true, backoff: 'exponential', delay: 1000, maxDelay: 30_000 },
@@ -525,17 +565,26 @@ export function createGroupStore<T extends SyncedRow>(config: {
           // (409 duplicate-key is now handled structurally by the idempotent
           // `create` above, so it never reaches here.)
           onError: (error: unknown) => {
-            if (!env.isOnline()) return;
+            if (!env.isOnline() || madeIn !== turn || (error as Error | undefined)?.message === WRONG_PERSON) return;
             console.warn(logTag, error);
           },
         }),
       ) as unknown as Observable<GroupRecord<T>>;
-      stores.set(groupId, store);
-      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, requiredFields, privateRows: !!config.privateRows });
+      stores.set(scope, store);
+      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, requiredFields, privateRows: !!config.privateRows, mine });
     }
     return store;
   }
   return Object.assign(store$, { collection });
+}
+
+const WRONG_PERSON = 'This copy belongs to someone who is not signed in now';
+
+/** Closes the channels Legend opened for its stores (topic "LS_..."); they would go on under the next person's session. */
+function dropStoreChannels(client: StoreEnvironment['supabase']): void {
+  for (const channel of client.getChannels?.() ?? []) {
+    if (channel.topic.includes('LS_')) void client.removeChannel(channel);
+  }
 }
 
 export interface FallbackScheduler {
@@ -652,7 +701,7 @@ function acquireSyncCoordinator(
   groupId: string,
   privateRows: boolean,
 ): () => void {
-  const key = `${collection}:${groupId}`;
+  const key = `${collection}:${cacheScope(groupId)}`;
   let coord = syncCoordinators.get(key);
   if (!coord) {
     const env = getStoreEnvironment();

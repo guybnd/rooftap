@@ -13,7 +13,7 @@
 // First: fills in crypto.randomUUID on plain-http self-hosted servers.
 import '@/lib/random-uuid';
 import type { Change } from '@legendapp/state';
-import type { PersistMetadata } from '@legendapp/state/sync';
+import type { PersistMetadata, PersistOptions } from '@legendapp/state/sync';
 import { observablePersistIndexedDB } from '@legendapp/state/persist-plugins/indexeddb';
 import { createClient } from '@/lib/supabase/client';
 import { browserStore } from '@/lib/local-prefs-web';
@@ -76,6 +76,21 @@ function getIndexedDBPersist() {
     const originalSetMetadata = plugin.setMetadata.bind(plugin);
     plugin.setMetadata = (table: string, metadata: PersistMetadata, config) =>
       originalSetMetadata(table, stripSymbolKeys(metadata), config);
+
+    // The plugin files a row under "<prefixID>/<id>" but deletes it by the bare
+    // id, so a deleted or hidden row came back from the saved copy at every
+    // page load. Delete it by the name it was saved under too.
+    const rows = plugin as unknown as {
+      _setItem?(table: string, key: string, value: unknown, store: IDBObjectStore, config?: PersistOptions): IDBRequest;
+    };
+    const originalSetItem = rows._setItem?.bind(plugin);
+    if (originalSetItem) {
+      rows._setItem = (table, key, value, store, config) => {
+        const prefixID = config?.indexedDB?.prefixID;
+        if (!value && prefixID) store.delete(`${prefixID}/${key}`);
+        return originalSetItem(table, key, value, store, config);
+      };
+    }
 
     indexedDBPlugin = plugin;
   }

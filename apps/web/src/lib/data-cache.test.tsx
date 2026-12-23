@@ -5,8 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STORES, clear as clearStore, putAll } from "@/lib/offline-store";
 import { DataCacheProvider, useDataCache } from "@/lib/data-cache";
-import { writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { configureStoreEnvironment, type Group } from '@homeup/core';
+import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
+import { cacheScope, configureStoreEnvironment, resetCachePersonForTests, type Group } from '@homeup/core';
 
 // FLUX-1549 fixed `fetchAll`'s auth-unavailable branch (data-cache.tsx:262-278,
 // 402-412) so a network blip keeps the cached group instead of blanking every
@@ -53,7 +53,7 @@ function makeSupabaseMock(opts: {
   };
 
   return {
-    auth: { getUser },
+    auth: { getUser, onAuthStateChange: authEvents.on },
     from: vi.fn((table: string) => (tableBuilders[table] ?? (() => makeQueryBuilder(EMPTY)))()),
     rpc: vi.fn(() => Promise.resolve({ data: [], error: null })),
     channel: vi.fn(() => {
@@ -70,16 +70,27 @@ function makeSupabaseMock(opts: {
 // `vi.mock` factories are hoisted above the rest of the file, so the mutable
 // client must live behind a `vi.hoisted` box rather than a plain `let` —
 // referencing an un-hoisted local from inside the factory is a vitest error.
+const authEvents = vi.hoisted(() => {
+  const box = { fire: (_event: string, _session: unknown) => {}, on: (cb: (event: string, session: unknown) => void) => ((box.fire = cb), { data: { subscription: { unsubscribe: () => {} } } }) };
+  return box;
+});
 const mockClient = vi.hoisted(() => ({ current: null as ReturnType<typeof makeSupabaseMock> | null }));
 
+const startPageAgain = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/device-person-web", async (original) => ({ ...(await original<typeof import("@/lib/device-person-web")>()), startPageAgain }));
+
 vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => mockClient.current,
+  createClient: () => mockClient.current ?? { auth: { onAuthStateChange: authEvents.on } },
 }));
 
 // Core's realtime hook (HOUP-908) reads the client from the store environment.
 configureStoreEnvironment({
   get supabase() {
     return mockClient.current;
+  },
+  keyValue: {
+    getItem: (key: string) => localStorage.getItem(key),
+    setItem: (key: string, value: string) => localStorage.setItem(key, value),
   },
 } as never);
 
@@ -249,5 +260,61 @@ describe("DataCacheProvider auth-unavailable fallback (FLUX-1549 fetchAll seam)"
     expect(getValue().group).toBe(before.group);
     expect(getValue().groupMembers).toBe(before.groupMembers);
     expect(getValue().memberProfiles).toBe(before.memberProfiles);
+  });
+});
+
+// Two people, one browser (HOUP-1084, HOUP-1086).
+describe("DataCacheProvider when someone else is signed in now", () => {
+  const signedInAs = (id: string, group: Group) =>
+    makeSupabaseMock({
+      getUser: () => Promise.resolve({ data: { user: { id } }, error: null }),
+      membership: { group_id: group.id, role: "member" },
+      group,
+    });
+  const home = fixtureGroup("home");
+  const drewFor = (id: string) =>
+    writeDataCacheSnapshot({ group: home, groupMembers: [], memberProfiles: { [id]: { email: "x", name: id, avatar: null } }, userSettings: null, currentUserId: id });
+  let root: Root | null = null;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    resetCachePersonForTests();
+    startPageAgain.mockClear();
+    await Promise.all(Object.values(STORES).map((store) => clearStore(store)));
+    Object.defineProperty(navigator, "onLine", { value: true, writable: true, configurable: true });
+  });
+  afterEach(() => {
+    act(() => root?.unmount());
+    mockClient.current = null;
+    resetCachePersonForTests();
+  });
+
+  it("forgets the last person's saved household and starts the page again", async () => {
+    drewFor("ann");
+    mockClient.current = signedInAs("ben", home);
+    ({ root } = await renderProvider());
+    await vi.waitFor(() => expect(startPageAgain).toHaveBeenCalledOnce());
+    expect(readDataCacheSnapshot()).toBeNull();
+    expect(cacheScope("home")).toBe("home.ben");
+  });
+
+  it("does not start again for the same person", async () => {
+    drewFor("ann");
+    mockClient.current = signedInAs("ann", home);
+    const page = await renderProvider();
+    root = page.root;
+    await vi.waitFor(() => expect(readDataCacheSnapshot()?.memberProfiles).toEqual({}));
+    expect(startPageAgain).not.toHaveBeenCalled();
+    expect(cacheScope("home")).toBe("home");
+  });
+
+  it("follows a sign-in as someone else in another tab", async () => {
+    drewFor("ann");
+    mockClient.current = signedInAs("ann", home);
+    ({ root } = await renderProvider());
+    await vi.waitFor(() => expect(readDataCacheSnapshot()?.memberProfiles).toEqual({}));
+    mockClient.current = signedInAs("ben", home);
+    await act(async () => authEvents.fire("SIGNED_IN", { user: { id: "ben" } }));
+    await vi.waitFor(() => expect(startPageAgain).toHaveBeenCalledOnce());
   });
 });

@@ -9,9 +9,19 @@
 // - a turn that read outside words holds what it wants to remember for a yes
 //   (REMEMBER_TOOL), instead of saving it silently for every later chat;
 // - a link the model wrote itself in such a turn shows as its site's name
-//   (withoutMadeUpLinks), since its address could carry household details out.
+//   (withoutMadeUpLinks), since its address could carry household details out;
+// - once it read a whole file, photo or page, every change waits for a yes,
+//   also in a household set to Act (HOUP-1087).
 //
 // outside-text.test.ts and apps/web assistant tests hold these rules.
+
+/**
+ * What a tool's answer can hold from outside: 'text' is a whole file or page,
+ * so the next change waits for a yes. 'names' is a list of the household's
+ * own rows (or devices) with a few outside words in it, such as a shop on a
+ * bank payment: it holds memories and links back, but not changes.
+ */
+export type OutsideWords = 'text' | 'names';
 
 /** Text on one line: a line break in outside words could pass for a new part of a prompt. */
 export function oneLine(text: string, max?: number): string {
