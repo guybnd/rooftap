@@ -1536,20 +1536,32 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
    pink-red, today's fill yellow; the drop takes a deep shade of the fill. */
 .pop-row { position: relative; }
 .pop-row-band { display: none; }
-[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > .pop-row[data-due] {
+/* The fill goes on every due row, on Home and inside the Tasks list card (Guy's pick, Dec 7).
+   No child combinator: a list wraps its rows (arrive slices), and a row whose fill
+   fell off kept its ink text on the dark card (HOUP-820). */
+[data-theme^="pop-"] .pop-row[data-due] {
+  background: var(--row-fill);
+}
+[data-theme="pop-night"] .pop-row[data-due] {
+  background: var(--row-fill-night);
+}
+/* A filled row is a bright block: every text role on the row itself is ink, as
+   on a bright night block (lib/pop-css.ts). Only the row's own list item: a
+   panel opened inside the row (the snooze picker) keeps the dark panel roles. */
+[data-theme="pop-night"] .pop-row[data-due] [data-slot="list-item"] {
+  --foreground: #1a0b3a;
+  --card-foreground: #1a0b3a;
+  --muted-foreground: #3b2466;
+  --pop-warn-text: #1a0b3a;
+  --pop-muted-in: rgb(26 11 58 / 0.14);
+  --pop-rule: #1a0b3a;
+  color: #1a0b3a;
+}
+[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers .pop-row[data-due] {
   --row-drop: color-mix(in srgb, var(--row-fill) 40%, var(--pop-ink));
-  background: var(--row-fill);
 }
-[data-theme="pop-night"] [data-slot="list-group"].pop-row-stickers > .pop-row[data-due] {
+[data-theme="pop-night"] [data-slot="list-group"].pop-row-stickers .pop-row[data-due] {
   --row-drop: color-mix(in srgb, var(--row-fill-night) 45%, #000);
-  background: var(--row-fill-night);
-}
-/* Tasks page rows inside a list card (Guy's pick, Dec 7): same fill as Home. */
-[data-theme^="pop-"] [data-slot="list-group"]:not(.pop-row-stickers) > .pop-row[data-due] {
-  background: var(--row-fill);
-}
-[data-theme="pop-night"] [data-slot="list-group"]:not(.pop-row-stickers) > .pop-row[data-due] {
-  background: var(--row-fill-night);
 }
 [data-theme="pop-night"] .pop-row[data-due] :is([data-slot="list-item-title"], [data-slot="list-item-meta"], [data-slot="list-item-meta"] *, [data-assignee-name]) {
   color: #1a0b3a !important;
