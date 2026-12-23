@@ -1,4 +1,3 @@
-import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
 import { DOCUMENT_ACCEPTED_TYPES, DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
 import { documentUploadRefusal } from "@/lib/document-files";
@@ -6,8 +5,8 @@ import { fileGate, UPLOAD_URL_TTL_SECONDS } from "@/lib/files/gate";
 import { isFileKind } from "@/lib/files/kinds";
 import { groupIdFromPath, isUuid, safePathParts } from "@/lib/files/paths";
 import { defaultStores } from "@/lib/files/store";
-import { getSessionUser } from "@/lib/supabase/session";
-import { createAdminClient } from "@/lib/supabase/admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 // Hosted file access for both apps (.docs/r2-storage.md), through the file
 // gate (lib/files/gate.ts), which checks the row that owns each file.
@@ -40,38 +39,26 @@ interface Body {
   sizeBytes?: number;
 }
 
-type Admin = ReturnType<typeof createAdminClient>;
+type Admin = SupabaseClient;
 
-function bad(error: string, status = 400) {
-  return NextResponse.json({ error }, { status });
-}
+const bad = (error: string, status = 400) => refuse(status, error);
 
 // "gate: true" tells the apps the gate said no, unlike the plain 404 of a
 // server that has no /api/storage route at all (core file-gate-client.ts).
-const notFound = () => NextResponse.json({ error: "Not found", gate: true }, { status: 404 });
+const notFound = () => refuse(404, "Not found", { gate: true });
 
-export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return bad("Unauthorized", 401);
-
-  let body: Body;
-  try {
-    body = (await request.json()) as Body;
-  } catch {
-    return bad("Invalid JSON");
-  }
+export const POST = sessionRoute({ onError: storageFailed }, async ({ userId, admin, request, jsonOrNull }) => {
+  const body = await jsonOrNull<Body>();
+  if (!body) return bad("Invalid JSON");
   const { op } = body;
   if (op !== "upload" && op !== "view" && op !== "delete") return bad("Unknown op");
+  if (body.kind !== undefined) return byItem(admin, userId, op, body, request.headers.get("origin") ?? undefined);
+  if (body.v === 2) return byFile(admin, userId, op, body);
+  return byPath(admin, userId, op, body);
+});
 
-  const admin = createAdminClient();
-  try {
-    if (body.kind !== undefined) return await byItem(admin, user.id, op, body, request.headers.get("origin") ?? undefined);
-    if (body.v === 2) return await byFile(admin, user.id, op, body);
-    return await byPath(admin, user.id, op, body);
-  } catch (err) {
-    reportError("storage route failed:", err);
-    return bad("Storage is unavailable right now.", 502);
-  }
+function storageFailed(): Response {
+  return bad("Storage is unavailable right now.", 502);
 }
 
 async function byItem(admin: Admin, userId: string, op: Op, body: Body, origin?: string) {
@@ -88,7 +75,7 @@ async function byItem(admin: Admin, userId: string, op: Op, body: Body, origin?:
       sizeBytes: Number(body.sizeBytes),
       origin,
     });
-    if (!res.ok) return NextResponse.json({ error: res.error, refused: res.status === 400 }, { status: res.status });
+    if (!res.ok) return refuse(res.status, res.error, { refused: res.status === 400 });
     return NextResponse.json({ path: res.path, url: res.url, headers: res.headers, store: res.store });
   }
 

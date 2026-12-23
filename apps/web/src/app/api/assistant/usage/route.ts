@@ -1,16 +1,14 @@
-import { NextResponse } from "next/server";
 import { summarizeUsage, usageMonth, type AssistantUsage, type UsageRecord } from "@homeup/core";
-import { assistantRequest, contextAllowanceCents, loadSettings, memberNames } from "@/lib/assistant/service";
+import { contextAllowanceCents, loadSettings, memberNames } from "@/lib/assistant/service";
+import { assistantRoute } from "@/lib/assistant/route";
 
 // HOUP-444: what the household spent on the assistant in a month, by person,
 // feature and model, against its budget, each person's allowance and (on
 // hosted Plus) the allowance on Rooftap's key. Everyone in the home can see it.
 const MONTH = /^\d{4}-\d{2}(-01)?$/;
 
-export async function GET(request: Request) {
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
-  const asked = new URL(request.url).searchParams.get("month");
+export const GET = assistantRoute({ allowNoAccess: true }, async (ctx) => {
+  const asked = ctx.query.get("month");
   const month = asked && MONTH.test(asked) ? `${asked.slice(0, 7)}-01` : usageMonth();
 
   const [settings, names, { data: rows }, { data: limits }] = await Promise.all([
@@ -45,5 +43,5 @@ export async function GET(request: Request) {
     })),
     isOwner: ctx.isOwner,
   };
-  return NextResponse.json(body);
-}
+  return body;
+});

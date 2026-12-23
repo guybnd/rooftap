@@ -1,8 +1,7 @@
 import { reportError } from "@homeup/core";
 import { NextResponse } from "next/server";
-import { requireCronAuth } from "@/lib/hosting/cron-auth";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { demoConfig, resetDemoHousehold } from "@/lib/demo-account/reset";
+import { cronRoute, refuse } from "@/lib/api-route";
 
 // Puts the demo household back to a fresh, current week (lib/demo-account).
 // Vercel Cron calls this every night in Australia (apps/web/vercel.json) with
@@ -11,12 +10,10 @@ import { demoConfig, resetDemoHousehold } from "@/lib/demo-account/reset";
 // a self-hosted server has no demo household.
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  const unauthorized = requireCronAuth(request);
-  if (unauthorized) return unauthorized;
+export const GET = cronRoute({}, async ({ admin }) => {
   const config = demoConfig();
-  if (!config) return NextResponse.json({ error: "No demo account on this server" }, { status: 404 });
-  const report = await resetDemoHousehold(createAdminClient(), config);
+  if (!config) return refuse(404, "No demo account on this server");
+  const report = await resetDemoHousehold(admin, config);
   if (!report.ok) reportError("[demo-reset]", report.errors);
   return NextResponse.json(report, { status: report.ok ? 200 : 500 });
-}
+});

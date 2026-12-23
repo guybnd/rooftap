@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import {
   CSV_IMPORT_MAX_ROWS,
   csvAccountId,
@@ -18,7 +17,8 @@ import {
   formatNumber,
 } from "@homeup/core";
 import { saveBankAccounts, saveBankTransactions } from "@/lib/connectors/bank-feed";
-import { applyBankLinks, saveBankFeedSettings, shareModeOf, upConnectionRow, upRequest } from "@/lib/up-bank";
+import { bankRoute, applyBankLinks, saveBankFeedSettings, shareModeOf, upConnectionRow } from "@/lib/up-bank";
+import { refuse } from "@/lib/api-route";
 
 // Bank statement import (connector 'csv-bank', .docs/connectors.md):
 // Settings > Connectors > Bank statement. The app reads the CSV on the device
@@ -66,11 +66,9 @@ async function importStatus(req: { admin: Parameters<typeof upConnectionRow>[0];
   };
 }
 
-export async function GET() {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  return NextResponse.json(await importStatus(req));
-}
+export const GET = bankRoute(async (req) => {
+  return await importStatus(req);
+});
 
 function validRow(t: unknown): t is CsvTransaction {
   if (!t || typeof t !== "object") return false;
@@ -87,19 +85,17 @@ function validRow(t: unknown): t is CsvTransaction {
   );
 }
 
-export async function POST(request: Request) {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  const body = (await request.json().catch(() => null)) as BankImportInput | null;
+export const POST = bankRoute(async (req) => {
+  const body = await req.jsonOrNull<BankImportInput>();
   const name = typeof body?.accountName === "string" ? body.accountName.replace(/\s+/g, " ").trim() : "";
-  if (!name || name.length > 60) return NextResponse.json({ error: "Give the account a name of up to 60 characters." }, { status: 400 });
-  if (typeof body?.joint !== "boolean") return NextResponse.json({ error: "Say whether it is a joint account." }, { status: 400 });
+  if (!name || name.length > 60) return refuse(400, "Give the account a name of up to 60 characters.");
+  if (typeof body?.joint !== "boolean") return refuse(400, "Say whether it is a joint account.");
   const list = Array.isArray(body.transactions) ? body.transactions : [];
-  if (!list.length) return NextResponse.json({ error: "There are no payments in that file." }, { status: 400 });
+  if (!list.length) return refuse(400, "There are no payments in that file.");
   if (list.length > CSV_IMPORT_MAX_ROWS) {
-    return NextResponse.json({ error: `One file can have up to ${formatNumber(CSV_IMPORT_MAX_ROWS)} payments. Export a shorter stretch.` }, { status: 400 });
+    return refuse(400, `One file can have up to ${formatNumber(CSV_IMPORT_MAX_ROWS)} payments. Export a shorter stretch.`);
   }
-  if (!list.every(validRow)) return NextResponse.json({ error: "Some payments in that file couldn't be read." }, { status: 400 });
+  if (!list.every(validRow)) return refuse(400, "Some payments in that file couldn't be read.");
 
   const accountId = csvAccountId(name);
   const { data: group } = await req.admin.from("groups").select("region, currency").eq("id", req.groupId).maybeSingle();
@@ -152,7 +148,7 @@ export async function POST(request: Request) {
     settled_at: `${t.date}T12:00:00.000Z`,
   }));
   const error = await saveBankTransactions(req.admin, rows);
-  if (error) return NextResponse.json({ error: `The payments couldn't be saved: ${error}` }, { status: 500 });
+  if (error) return refuse(500, `The payments couldn't be saved: ${error}`);
 
   const span = csvDateSpan(list);
   try {
@@ -162,37 +158,33 @@ export async function POST(request: Request) {
   }
   const existing = ids.filter((id) => seen.has(id)).length;
   const result: BankImportResult = { status: await importStatus(req), added: ids.length - existing, existing };
-  return NextResponse.json(result);
-}
+  return result;
+});
 
-export async function PUT(request: Request) {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  const body = ((await request.json().catch(() => null)) ?? {}) as BankImportSettings;
+export const PUT = bankRoute(async (req) => {
+  const body = await req.json<BankImportSettings>();
   if (body.shareMode !== undefined && !isBankShareMode(body.shareMode)) {
-    return NextResponse.json({ error: "Share nothing, joint accounts or everything." }, { status: 400 });
+    return refuse(400, "Share nothing, joint accounts or everything.");
   }
   if (body.autoCosts !== undefined && typeof body.autoCosts !== "boolean") {
-    return NextResponse.json({ error: "Filing payments as costs is on or off." }, { status: 400 });
+    return refuse(400, "Filing payments as costs is on or off.");
   }
   const error = await saveBankFeedSettings(req.admin, req, { shareMode: body.shareMode, autoCosts: body.autoCosts }, { up: true });
-  if (error) return NextResponse.json({ error: "Could not save that." }, { status: 500 });
+  if (error) return refuse(500, "Could not save that.");
   if (body.autoCosts === true) await applyBankLinks(req.admin, req.groupId);
-  return NextResponse.json(await importStatus(req));
-}
+  return await importStatus(req);
+});
 
-export async function DELETE(request: Request) {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  const accountId = new URL(request.url).searchParams.get("account") ?? "";
-  if (!accountId) return NextResponse.json({ error: "Say which account to remove." }, { status: 400 });
+export const DELETE = bankRoute(async (req) => {
+  const accountId = req.query.get("account") ?? "";
+  if (!accountId) return refuse(400, "Say which account to remove.");
   const { error } = await req.admin
     .from("bank_transactions")
     .delete()
     .eq("user_id", req.userId)
     .eq("source", SOURCE)
     .eq("account_id", accountId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return refuse(500, error.message);
   await req.admin.from("bank_accounts").delete().eq("user_id", req.userId).eq("source", SOURCE).eq("external_id", accountId);
-  return NextResponse.json(await importStatus(req));
-}
+  return await importStatus(req);
+});

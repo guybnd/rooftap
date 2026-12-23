@@ -1,8 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
 import { openMeteoEventForecastUrl, pickEventForecast } from "@homeup/core";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { lookupRefusal } from "@/lib/limits";
-import { getSessionUser } from "@/lib/supabase/session";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 // Calendar: the forecast for one event. `place` is the event's free-text
 // location, geocoded here (the Mapbox token stays server-side); `lat`/`lng`
@@ -31,32 +30,28 @@ async function placeCoords(place: string): Promise<{ lat: number; lng: number } 
   return coords;
 }
 
-export async function GET(request: NextRequest) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const params = request.nextUrl.searchParams;
-  const date = params.get("date") ?? "";
+export const GET = sessionRoute({}, async ({ userId, query }) => {
+  const date = query.get("date") ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return NextResponse.json({ error: "date (YYYY-MM-DD) is required" }, { status: 400 });
+    return refuse(400, "date (YYYY-MM-DD) is required");
   }
-  const hourParam = params.get("hour");
+  const hourParam = query.get("hour");
   const hour = hourParam === null ? null : Number(hourParam);
   if (hour !== null && !(Number.isInteger(hour) && hour >= 0 && hour <= 23)) {
-    return NextResponse.json({ error: "hour must be 0 to 23" }, { status: 400 });
+    return refuse(400, "hour must be 0 to 23");
   }
 
-  const refused = await lookupRefusal(user.id);
+  const refused = await lookupRefusal(userId);
   if (refused) return refused;
 
-  const place = params.get("place")?.slice(0, 300);
+  const place = query.get("place")?.slice(0, 300);
   let coords = place?.trim() ? await placeCoords(place) : null;
   if (!coords) {
-    const lat = Number(params.get("lat"));
-    const lng = Number(params.get("lng"));
-    if (params.get("lat") && params.get("lng") && Number.isFinite(lat) && Number.isFinite(lng)) coords = { lat, lng };
+    const lat = Number(query.get("lat"));
+    const lng = Number(query.get("lng"));
+    if (query.get("lat") && query.get("lng") && Number.isFinite(lat) && Number.isFinite(lng)) coords = { lat, lng };
   }
-  if (!coords) return NextResponse.json({ forecast: null });
+  if (!coords) return { forecast: null };
 
   const key = `${coords.lat.toFixed(2)},${coords.lng.toFixed(2)},${date}`;
   let raw = forecasts.get(key);
@@ -64,12 +59,12 @@ export async function GET(request: NextRequest) {
     try {
       const res = await fetch(openMeteoEventForecastUrl(coords.lat, coords.lng, date), { signal: AbortSignal.timeout(5000) });
       // Out of the forecast range Open-Meteo answers 400; that's "no forecast yet", not an error.
-      if (!res.ok) return NextResponse.json({ forecast: null });
+      if (!res.ok) return { forecast: null };
       raw = { data: await res.json(), expiresAt: Date.now() + CACHE_TTL_MS };
       remember(forecasts, key, raw);
     } catch {
-      return NextResponse.json({ forecast: null });
+      return { forecast: null };
     }
   }
-  return NextResponse.json({ forecast: pickEventForecast(raw.data, hour) });
-}
+  return { forecast: pickEventForecast(raw.data, hour) };
+});

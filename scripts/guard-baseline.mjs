@@ -10,13 +10,18 @@
 // Every guard imports this one file by relative path (plain ESM, so all four
 // vitest workspaces and node:test can load it; types in guard-baseline.d.mts).
 
-/** Turn a Map, a plain object or a list of keys into a Map of counts. */
+/**
+ * Turn a Map, a plain object or a list of keys into a Map of counts. Keys are
+ * often file paths, and baselines write them with "/", so a Windows path
+ * counts as the same key.
+ */
 export function toCounts(input) {
   const out = new Map();
   if (input == null) return out;
   const add = (key, value) => {
     const n = typeof value === "number" ? value : value ? 1 : 0;
-    if (n > 0) out.set(key, (out.get(key) ?? 0) + n);
+    const name = String(key).replaceAll("\\", "/");
+    if (n > 0) out.set(name, (out.get(name) ?? 0) + n);
   };
   if (input instanceof Map) {
     for (const [key, value] of input) add(key, value);

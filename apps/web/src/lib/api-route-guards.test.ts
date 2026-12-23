@@ -6,15 +6,16 @@ import { MODULES } from "@homeup/core";
 
 // Every API route says who may call it and which module it belongs to.
 // Each route.ts under app/api must be listed below, so a new route can't
-// ship without someone deciding both, and the checks below make sure the
-// route's source actually does what its entry says:
-// - `auth`: the guard it runs before anything else. A session route reads
-//   the signed-in person (cookie on web, Bearer on the phone); `operator` and
-//   `owner` are the admin gates; `pat` is a bot key; `cron` and `signed` check
-//   a shared secret; `public` routes say why they need no sign-in.
+// ship without someone deciding both, and the checks below make sure every
+// method the route exports is built that way (lib/api-route.ts):
+// - `auth`: the kind of builder. A session route reads the signed-in person
+//   (cookie on web, Bearer on the phone); `operator` and `owner` are the admin
+//   gates; `pat` is a bot key; `cron` and `signed` check a shared secret;
+//   `public` routes say why they need no sign-in.
 // - `module`: the module that must be on for the household, or null for a
 //   platform route (which then says why). The route answers 404 when its
-//   module is off, through requireModules or the area helper that calls it.
+//   module is off: its builder's `modules`, or an area builder's own check.
+// A handler written by hand (`export async function GET`) fails.
 
 type Auth = "session" | "operator" | "owner" | "pat" | "cron" | "signed" | "public";
 interface RouteRule {
@@ -102,7 +103,7 @@ const ROUTES: Record<string, RouteRule> = {
   "parse-recipe": { auth: "session", module: "recipes" },
   "recipe-photo": { auth: "session", module: "recipes" },
 
-  "notify/morning-summary": { auth: "signed", module: "assistant", why: "only the notify-morning-summary function calls it, with the notify secret" },
+  "notify/morning-summary": { auth: "signed", module: null, why: "only the notify-morning-summary function calls it, with the notify secret; the assistant module is checked for the person it names" },
   pat: { auth: "session", module: null, why: "the person's bot key" },
   "poi-backfill": { auth: "session", module: "search" },
   "public-config": { auth: "public", module: null, why: "what a sign-in screen needs before anyone signs in" },
@@ -142,21 +143,37 @@ const ROUTES: Record<string, RouteRule> = {
   weather: { auth: "session", module: null, why: "Home's weather" },
 };
 
-// What each guard looks like in a route's source. The area helpers
-// (assistantRequest, shopperRequest, upRequest) read the session first.
-const AUTH_PATTERNS: Record<Exclude<Auth, "public">, RegExp> = {
-  session: /\b(getSessionUser|assistantRequest|shopperRequest|upRequest|authGateway\.getUser)\(/,
-  operator: /\brequireServerOperator\(/,
-  owner: /\brequireOwner\(/,
-  pat: /\bresolvePatUser\(/,
-  cron: /const (\w+) = requireCronAuth\(request\);\s*if \(\1\) return \1;/,
-  signed: /\b(sameSecret|upSignatureValid)\(/,
+// Which builders sign a caller in which way.
+const BUILDERS: Record<string, Auth> = {
+  sessionRoute: "session",
+  memberRoute: "session",
+  aiReadRoute: "session",
+  assistantRoute: "session",
+  bankRoute: "session",
+  shopperRoute: "session",
+  wantRoute: "session",
+  operatorRoute: "operator",
+  ownerRoute: "owner",
+  cronRoute: "cron",
+  signedRoute: "signed",
+  publicRoute: "public",
 };
 
-// Helpers that gate one module for every route that calls them.
-const MODULE_HELPERS: Record<string, RegExp> = {
-  assistant: /\bassistantRequest\(/,
-  shopper: /\bshopperRequest\(/,
+// What a signed route's `check` must call.
+const SIGNATURE_CHECK = /\b(sameSecret|upSignatureValid)\(/;
+
+// Area builders that check their one module for every route.
+const BUILDER_MODULE: Record<string, string> = { assistantRoute: "assistant", shopperRoute: "shopper", wantRoute: "shopper" };
+
+// Routes that still sign their caller in by hand. The sign-in for other apps
+// answers in the shapes OAuth and MCP set, not `{ error }`. Only shrinks.
+const BY_HAND: Record<string, RegExp> = {
+  mcp: /\bresolvePatUser\(/,
+  "oauth/authorize": /\bgetSessionUser\(/,
+  "oauth/connections": /\bgetSessionUser\(/,
+  "oauth/register": /./,
+  "oauth/token": /./,
+  pat: /\bgetSessionUser\(/,
 };
 
 const API_DIR = join(fileURLToPath(new URL(".", import.meta.url)), "..", "app", "api");
@@ -173,9 +190,44 @@ const found = new Map(
   routeFiles(API_DIR).map((file) => [relative(API_DIR, file).split(sep).slice(0, -1).join("/"), readFileSync(file, "utf8")])
 );
 
+const METHODS = "GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD";
+
+// Where a builder may come from: a function of the same name in the route itself is not one.
+const BUILDER_FILES = ["@/lib/api-route", "@/lib/ai/read-route", "@/lib/assistant/route", "@/lib/shopper/route-helpers", "@/lib/up-bank"];
+
+function importsBuilder(src: string, name: string): boolean {
+  return [...src.matchAll(/^import \{([^}]*)\} from "([^"]+)";/gm)].some(([, names, from]) => BUILDER_FILES.includes(from) && names.split(",").some((n) => n.trim() === name));
+}
+
+/** Each method a route exports, with the builder that made it (null: written by hand) and that builder's options. */
+function handlers(src: string): { method: string; builder: string | null; options: string }[] {
+  const out: { method: string; builder: string | null; options: string }[] = [];
+  // `export const GET = sessionRoute(...), POST = open;` hides the second one.
+  const second = new RegExp(`\\),\\s*(?:${METHODS}) = `).test(src);
+  // Every export counts: one this reads as neither a built method nor route config or a type is by hand.
+  for (const m of src.matchAll(/^[ \t]*export\b(.*)$/gm)) {
+    if (/^ (?:type|interface) |^ const (?:maxDuration|runtime|dynamic|revalidate) = [\w"-]+;$/.test(m[1])) continue;
+    const built = new RegExp(`^ const (${METHODS}) = (\\w+)(?:<.*?>)?\\((.*)$`).exec(m[1]);
+    const known = built && !second && built[2] in BUILDERS && importsBuilder(src, built[2]);
+    const method = built?.[1] ?? new RegExp(`\\b(${METHODS})\\b`).exec(m[1])?.[1] ?? "?";
+    out.push({ method, builder: known ? built[2] : null, options: known ? built[3] : "" });
+  }
+  return out;
+}
+
 function gatesModule(src: string, module: string): boolean {
-  if (MODULE_HELPERS[module]?.test(src)) return true;
-  return [...src.matchAll(/requireModules\(([^)]*)\)/g)].some((m) => m[1].includes(`"${module}"`) || m[1].includes(`'${module}'`));
+  const all = handlers(src);
+  const named = (text: string) => text.includes(`"${module}"`);
+  return (
+    all.length > 0 &&
+    all.every(({ builder, options }) => {
+      if (builder && BUILDER_MODULE[builder] === module) return true;
+      const list = /\bmodules: (\[[^\]]*\]|\w+)/.exec(options)?.[1];
+      if (!list) return false;
+      // `modules: receiptModule`: a function in the same file picks them from the request.
+      return list.startsWith("[") ? named(list) : named(new RegExp(`function ${list}\\b[\\s\\S]*?\\n\\}`).exec(src)?.[0] ?? "");
+    })
+  );
 }
 
 describe("API route guards", () => {
@@ -191,27 +243,57 @@ describe("API route guards", () => {
     }
   });
 
-  it.each(Object.entries(ROUTES).filter(([, r]) => r.auth !== "public"))("%s runs its guard", (route, rule) => {
+  it.each(Object.entries(ROUTES).filter(([route]) => !BY_HAND[route]))("%s is built for its callers", (route, rule) => {
+    const all = handlers(found.get(route) ?? "");
+    expect(all.length, `${route} exports no method`).toBeGreaterThan(0);
+    for (const { method, builder } of all) {
+      expect(builder, `${route} ${method}: build it with one of lib/api-route.ts's builders`).not.toBeNull();
+      expect(BUILDERS[builder!], `${route} ${method} is built with ${builder}`).toBe(rule.auth);
+    }
+    if (rule.auth === "signed") expect(found.get(route), `${route} must check the signature or secret`).toMatch(SIGNATURE_CHECK);
+  });
+
+  it.each(Object.entries(BY_HAND))("%s signs its caller in by hand", (route, guard) => {
     const src = found.get(route) ?? "";
-    expect(AUTH_PATTERNS[rule.auth as Exclude<Auth, "public">].test(src)).toBe(true);
+    expect(guard.test(src)).toBe(true);
+    expect(handlers(src).some((h) => !h.builder), `${route} is on a builder now: delete its BY_HAND line`).toBe(true);
   });
 
   it.each(Object.entries(ROUTES).filter(([, r]) => r.module))("%s answers 404 when its module is off", (route, rule) => {
     expect(gatesModule(found.get(route) ?? "", rule.module!)).toBe(true);
   });
 
-  it("each module gate is real: the check fails without it", () => {
-    const src = found.get("parse-receipt") ?? "";
-    expect(gatesModule(src, "groceries")).toBe(true);
-    expect(gatesModule(src.replace(/requireModules\([^)]*\)/g, ""), "groceries")).toBe(false);
-    expect(gatesModule(src, "recipes")).toBe(false);
+  it("each check is real: it fails without its gate", () => {
+    const recipe = found.get("parse-recipe") ?? "";
+    expect(gatesModule(recipe, "recipes")).toBe(true);
+    expect(gatesModule(recipe.replace(/modules: \[[^\]]*\]/, ""), "recipes")).toBe(false);
+    expect(gatesModule(recipe, "groceries")).toBe(false);
+    expect(gatesModule(found.get("parse-receipt") ?? "", "groceries")).toBe(true);
+    // One method with the gate doesn't cover another without it.
+    expect(gatesModule(`${recipe}\nexport const GET = sessionRoute({}, async () => ({}));`, "recipes")).toBe(false);
+    const imported = 'import { sessionRoute } from "@/lib/api-route";\n';
+    expect(handlers(`${imported}export const GET = sessionRoute({}, h);`)).toMatchObject([{ method: "GET", builder: "sessionRoute" }]);
+    for (const line of [
+      "export async function GET() {",
+      "  export async function GET() {",
+      "export const GET = withAuth(async () => {",
+      "export { handler as GET };",
+      "export const { GET } = open;",
+      "export var GET = open;",
+      "const sessionRoute = (_o, h) => h;\nexport const GET = sessionRoute({}, h);",
+    ]) {
+      expect(handlers(line), line).toEqual([{ method: "GET", builder: null, options: "" }]);
+    }
+    expect(handlers('export * from "./open";')).toMatchObject([{ builder: null }]);
+    expect(handlers(`${imported}export const PUT = sessionRoute({}, h), POST = open;`)).toMatchObject([{ builder: null }]);
+    expect(handlers(`${imported}export const PUT = sessionRoute({}, async () => {\n  return {};\n}), POST = open;`)).toMatchObject([{ builder: null }]);
   });
 
   // The phone sends a Bearer token and has no cookie. A route that checks only
   // the cookie answers every phone 401, as parse-listing did until HOUP-1063.
   it("only web-only routes check the cookie alone", () => {
     const COOKIE_ONLY = ["auth/bypass"];
-    const cookieOnly = [...found].filter(([, src]) => src.includes("@/lib/supabase/server") && !src.includes("getSessionUser")).map(([route]) => route);
-    expect(cookieOnly.sort(), "use getSessionUser (lib/supabase/session.ts), which takes the phone's token too").toEqual(COOKIE_ONLY);
+    const cookieOnly = [...found].filter(([, src]) => src.includes("@/lib/supabase/server") && !handlers(src).some((h) => h.builder && BUILDERS[h.builder] === "session") && !src.includes("getSessionUser")).map(([route]) => route);
+    expect(cookieOnly.sort(), "use sessionRoute (lib/api-route.ts), which takes the phone's token too").toEqual(COOKIE_ONLY);
   });
 });

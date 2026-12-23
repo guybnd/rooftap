@@ -1,9 +1,6 @@
-import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/supabase/session";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { requireModules } from "@/lib/server-modules";
 import { decryptHouseholdKey } from "@/lib/ai/household-keys";
 import { checkHomeAssistantHost, homeAssistantGet, homeAssistantRow } from "@/lib/assistant/home-assistant";
+import { memberRoute, refuse } from "@/lib/api-route";
 
 // Bin night: read bin days from Home Assistant's Waste Collection Schedule
 // add-on, which shows each council's collections as a calendar entity. Uses
@@ -29,24 +26,15 @@ interface HaEvent {
   start?: { date?: string; dateTime?: string };
 }
 
-export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  // `bins.home-assistant` (module-features.ts): Bin night and the Assistant.
-  const off = await requireModules(user.id, "bins", "assistant");
-  if (off) return off;
-  const admin = createAdminClient();
-  const { data: membership } = await admin.from("group_members").select("group_id").eq("user_id", user.id).limit(1).maybeSingle();
-  if (!membership) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  const row = await homeAssistantRow(admin, membership.group_id);
-  if (!row) return NextResponse.json({ error: "Connect Home Assistant first, in Settings > Assistant." }, { status: 409 });
+export const POST = memberRoute({ modules: ["bins", "assistant"] }, async ({ admin, groupId, json }) => {
+  const row = await homeAssistantRow(admin, groupId);
+  if (!row) return refuse(409, "Connect Home Assistant first, in Settings > Assistant.");
   const token = decryptHouseholdKey(row.encrypted_token);
-  if (!token) return NextResponse.json({ error: "The saved Home Assistant token can't be read on this server. Paste it again in Settings > Assistant." }, { status: 409 });
+  if (!token) return refuse(409, "The saved Home Assistant token can't be read on this server. Paste it again in Settings > Assistant.");
   const refused = await checkHomeAssistantHost(row.url);
-  if (refused) return NextResponse.json({ error: refused }, { status: 422 });
+  if (refused) return refuse(422, refused);
 
-  const body = ((await request.json().catch(() => null)) ?? {}) as { entityId?: unknown };
+  const body = await json<{ entityId?: unknown }>();
   const base = row.url.replace(/\/+$/, "");
   try {
     const all = await homeAssistantGet<HaCalendar[]>(base, token, "/api/calendars");
@@ -77,9 +65,9 @@ export async function POST(request: Request) {
         }
       }
     }
-    return NextResponse.json({ calendars, collections });
+    return { calendars, collections };
   } catch (err) {
     const message = err instanceof Error && err.name !== "TimeoutError" ? err.message : "Home Assistant didn't answer in time.";
-    return NextResponse.json({ error: message }, { status: 502 });
+    return refuse(502, message);
   }
-}
+});

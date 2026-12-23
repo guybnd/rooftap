@@ -54,7 +54,7 @@ describe("/api/ai-keys", () => {
   it("lists keys by their last four only", async () => {
     stored = [{ provider: "gemini", encrypted_key: "v1:secret", last4: "abcd", created_at: "2026-10-21T00:00:00Z" }];
     const { GET } = await import("./route");
-    const json = await (await GET()).json();
+    const json = await (await GET(new Request("http://localhost/api/ai-keys"))).json();
     expect(json.keys).toEqual([{ provider: "gemini", last4: "abcd", createdAt: "2026-10-21T00:00:00Z" }]);
     expect(JSON.stringify(json)).not.toContain("v1:secret");
     expect(json).toMatchObject(FREE_BETA_ALLOWANCE ? { access: "allowance", isOwner: true, canStore: true, allowance: PLUS_AI_READS_PER_MONTH } : { access: "none", isOwner: true, canStore: true, allowance: null });
@@ -62,16 +62,16 @@ describe("/api/ai-keys", () => {
 
   it("says when the server's own keys already cover the household", async () => {
     const { GET } = await import("./route");
-    expect((await (await GET()).json()).serverKeysCover).toBe(false);
+    expect((await (await GET(new Request("http://localhost/api/ai-keys"))).json()).serverKeysCover).toBe(false);
     getSessionUserMock.mockResolvedValue({ id: "u1", email: "Op@Example.com" });
     vi.stubEnv("SERVER_OPERATOR_EMAILS", "op@example.com");
-    expect((await (await GET()).json()).serverKeysCover).toBe(true);
+    expect((await (await GET(new Request("http://localhost/api/ai-keys"))).json()).serverKeysCover).toBe(true);
     // Self-hosted: covered once someone manages the server's keys, not before.
     getSessionUserMock.mockResolvedValue({ id: "u1", email: "member@example.com" });
     vi.stubEnv("ROOFTAP_BILLING", "off");
-    expect((await (await GET()).json()).serverKeysCover).toBe(true);
+    expect((await (await GET(new Request("http://localhost/api/ai-keys"))).json()).serverKeysCover).toBe(true);
     vi.stubEnv("SERVER_OPERATOR_EMAILS", "");
-    expect((await (await GET()).json()).serverKeysCover).toBe(false);
+    expect((await (await GET(new Request("http://localhost/api/ai-keys"))).json()).serverKeysCover).toBe(false);
   });
 
   it("stores an owner's key encrypted", async () => {

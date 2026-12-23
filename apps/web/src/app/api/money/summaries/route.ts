@@ -1,9 +1,7 @@
 import { appEnv } from "@/lib/env";
-import { NextResponse } from "next/server";
-import { requireCronAuth } from "@/lib/hosting/cron-auth";
 import { parseModuleList } from "@homeup/core";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { runMoneySummaries } from "@/lib/money-summaries";
+import { cronRoute } from "@/lib/api-route";
 
 // Money summaries from the Assistant: Vercel Cron calls this every morning in
 // Australia (apps/web/vercel.json) with `Authorization: Bearer $CRON_SECRET`;
@@ -13,9 +11,6 @@ import { runMoneySummaries } from "@/lib/money-summaries";
 // (lib/money-summaries.ts). A note posts once per period, so extra runs do nothing.
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  const unauthorized = requireCronAuth(request);
-  if (unauthorized) return unauthorized;
-  const result = await runMoneySummaries(createAdminClient(), { available: parseModuleList(appEnv.HOMEUP_MODULES) });
-  return NextResponse.json(result);
-}
+export const GET = cronRoute({}, async ({ admin }) => {
+  return runMoneySummaries(admin, { available: parseModuleList(appEnv.HOMEUP_MODULES) });
+});

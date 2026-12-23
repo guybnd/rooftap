@@ -1,7 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
 import { lookupRefusal } from "@/lib/limits";
-import { getSessionUser } from "@/lib/supabase/session";
 import { openMeteoForecastUrl } from "@homeup/core";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 interface WeatherPayload {
   tempC: number;
@@ -65,33 +64,27 @@ function setCacheEntry(key: string, data: WeatherPayload): void {
   cache.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS });
 }
 
-export async function GET(request: NextRequest) {
-  // Signed-in people only: the middleware lets any request with a Bearer
-  // header through to /api, so the route checks the token itself.
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  const latParam = request.nextUrl.searchParams.get("lat");
-  const lngParam = request.nextUrl.searchParams.get("lng");
+export const GET = sessionRoute({}, async ({ userId, query }) => {
+  const latParam = query.get("lat");
+  const lngParam = query.get("lng");
 
   if (!latParam || !lngParam) {
-    return NextResponse.json({ error: "lat and lng parameters required" }, { status: 400 });
+    return refuse(400, "lat and lng parameters required");
   }
 
   const lat = Number(latParam);
   const lng = Number(lngParam);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return NextResponse.json({ error: "lat and lng must be numbers" }, { status: 400 });
+    return refuse(400, "lat and lng must be numbers");
   }
 
   const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
-    return NextResponse.json(cached.data);
+    return cached.data;
   }
 
-  const refused = await lookupRefusal(user.id);
+  const refused = await lookupRefusal(userId);
   if (refused) return refused;
 
   const url = openMeteoForecastUrl({
@@ -111,7 +104,7 @@ export async function GET(request: NextRequest) {
     res = await fetch(url, { signal: controller.signal });
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
-      return NextResponse.json({ error: "Open-Meteo request timed out" }, { status: 504 });
+      return refuse(504, "Open-Meteo request timed out");
     }
     throw err;
   } finally {
@@ -120,7 +113,7 @@ export async function GET(request: NextRequest) {
 
   if (!res.ok) {
     const text = await res.text();
-    return NextResponse.json({ error: `Open-Meteo API error: ${text}` }, { status: res.status });
+    return refuse(res.status, `Open-Meteo API error: ${text}`);
   }
 
   const raw = await res.json();
@@ -130,7 +123,7 @@ export async function GET(request: NextRequest) {
   const lowC = raw.daily?.temperature_2m_min?.[0];
 
   if (typeof tempC !== "number" || typeof weatherCode !== "number" || typeof highC !== "number" || typeof lowC !== "number") {
-    return NextResponse.json({ error: "Incomplete weather data" }, { status: 502 });
+    return refuse(502, "Incomplete weather data");
   }
 
   const data: WeatherPayload = { tempC, weatherCode, highC, lowC };
@@ -200,5 +193,5 @@ export async function GET(request: NextRequest) {
 
   setCacheEntry(cacheKey, data);
 
-  return NextResponse.json(data);
-}
+  return data;
+});

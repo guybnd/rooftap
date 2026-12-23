@@ -1,15 +1,9 @@
-import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { LOOKUPS_PER_MINUTE, lookupRefusal } from "@/lib/limits";
-import { getSessionUser } from "@/lib/supabase/session";
-import { requireModules } from "@/lib/server-modules";
 import { geocodeAddress } from "@/lib/gateways/maps";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
-export async function POST() {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const off = await requireModules(user.id, "search");
-  if (off) return off;
+export const POST = sessionRoute({ modules: ["search"] }, async ({ userId }) => {
   const supabase = await createClient();
 
   const { data: apartments, error } = await supabase
@@ -18,7 +12,7 @@ export async function POST() {
     .is("lat", null);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return refuse(500, error.message);
   }
 
   // The most this person may look up right now; the rest waits for the next
@@ -29,7 +23,7 @@ export async function POST() {
     .sort((a, b) => a.at - b.at)
     .slice(0, LOOKUPS_PER_MINUTE / 2)
     .map(({ apt }) => apt);
-  const refused = await lookupRefusal(user.id, due.length);
+  const refused = await lookupRefusal(userId, due.length);
   if (refused) return refused;
 
   let updated = 0;
@@ -48,5 +42,5 @@ export async function POST() {
     }
   }
 
-  return NextResponse.json({ total: apartments?.length ?? 0, updated, failed });
-}
+  return { total: apartments?.length ?? 0, updated, failed };
+});

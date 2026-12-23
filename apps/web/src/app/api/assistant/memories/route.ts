@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { assistantErrorResponse, assistantRequest } from "@/lib/assistant/service";
+import { assistantErrorResponse } from "@/lib/assistant/service";
+import { assistantRoute } from "@/lib/assistant/route";
 
 type MemoryRow = { id: string; text: string; source: "agent" | "manual"; created_at: string; created_by: string | null; owner_id: string | null };
 
@@ -7,9 +7,7 @@ type MemoryRow = { id: string; text: string; source: "agent" | "manual"; created
 // read or add a shared memory, and the assistant adds its own during turns.
 // A memory saved in someone's private chat or quick ask is theirs: only they
 // see it. A shared memory can be removed by whoever added it or by an owner.
-export async function GET() {
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
+export const GET = assistantRoute({ allowNoAccess: true }, async (ctx) => {
   const { data } = await ctx.admin
     .from("assistant_memories")
     .select("id, text, source, created_at, created_by, owner_id")
@@ -22,20 +20,18 @@ export async function GET() {
     onlyYou: owner_id === ctx.userId,
     canRemove: owner_id === ctx.userId || ctx.isOwner || created_by === ctx.userId,
   }));
-  return NextResponse.json({ memories });
-}
+  return { memories };
+});
 
-export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { text?: unknown };
+export const POST = assistantRoute({ allowNoAccess: true }, async (ctx) => {
+  const body = await ctx.json<{ text?: unknown }>();
   const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!text) return assistantErrorResponse(400, "text is required");
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
   const { data, error } = await ctx.admin
     .from("assistant_memories")
     .insert({ group_id: ctx.groupId, text: text.slice(0, 500), source: "manual", created_by: ctx.userId })
     .select("id, text, source, created_at")
     .single();
   if (error) return assistantErrorResponse(500, error.message);
-  return NextResponse.json({ memory: { ...data, onlyYou: false, canRemove: true } });
-}
+  return { memory: { ...data, onlyYou: false, canRemove: true } };
+});

@@ -1,37 +1,31 @@
 import { authGateway } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import { createRouteClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { NextResponse } from "next/server";
+import { publicRoute, refuse } from "@/lib/api-route";
 
-export async function POST(request: Request) {
+export const POST = publicRoute({}, async ({ admin, json }) => {
   const bypassAllowed =
     process.env.NODE_ENV !== "production" || appEnv.ALLOW_AUTH_BYPASS === "true";
   if (!bypassAllowed) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return refuse(404, "Not found");
   }
 
   const expectedUsername = appEnv.BYPASS_USERNAME;
   const expectedPassword = appEnv.BYPASS_PASSWORD;
 
   if (!expectedUsername || !expectedPassword) {
-    return NextResponse.json(
-      { error: "Bypass login is not configured on this server" },
-      { status: 503 }
-    );
+    return refuse(503, "Bypass login is not configured on this server");
   }
 
-  const { username, password } = await request.json();
+  const { username, password } = await json();
 
   if (username !== expectedUsername || password !== expectedPassword) {
-    return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    return refuse(401, "Invalid credentials");
   }
-
-  const supabaseAdmin = createAdminClient();
 
   const bypassEmail = `${expectedUsername}@homeup.local`;
 
-  const { data: existingUsers } = await authGateway.admin.listUsers(supabaseAdmin);
+  const { data: existingUsers } = await authGateway.admin.listUsers(admin);
   let userId: string;
 
   const existing = existingUsers?.users?.find((u) => u.email === bypassEmail);
@@ -39,33 +33,33 @@ export async function POST(request: Request) {
     userId = existing.id;
   } else {
     const { data: newUser, error: createError } =
-      await authGateway.admin.createUser(supabaseAdmin, {
+      await authGateway.admin.createUser(admin, {
         email: bypassEmail,
         password: expectedPassword,
         email_confirm: true,
         user_metadata: { name: "Dev Admin", bypass: true },
       });
     if (createError || !newUser.user) {
-      return NextResponse.json({ error: "Failed to create bypass user" }, { status: 500 });
+      return refuse(500, "Failed to create bypass user");
     }
     userId = newUser.user.id;
   }
 
   const { data: linkData, error: linkError } =
-    await authGateway.admin.generateLink(supabaseAdmin, {
+    await authGateway.admin.generateLink(admin, {
       type: "magiclink",
       email: bypassEmail,
     });
 
   if (linkError || !linkData) {
-    return NextResponse.json({ error: "Failed to generate session" }, { status: 500 });
+    return refuse(500, "Failed to generate session");
   }
   const supabase = await createRouteClient();
 
   const linkUrl = new URL(linkData.properties.action_link);
   const token_hash = linkUrl.searchParams.get("token_hash") ?? linkUrl.searchParams.get("token");
   if (!token_hash) {
-    return NextResponse.json({ error: "Failed to extract token" }, { status: 500 });
+    return refuse(500, "Failed to extract token");
   }
 
   const { error: verifyError } = await authGateway.verifyOtp(supabase, {
@@ -74,8 +68,8 @@ export async function POST(request: Request) {
   });
 
   if (verifyError) {
-    return NextResponse.json({ error: "Session creation failed" }, { status: 500 });
+    return refuse(500, "Session creation failed");
   }
 
-  return NextResponse.json({ success: true, redirect: "/" });
-}
+  return { success: true, redirect: "/" };
+});

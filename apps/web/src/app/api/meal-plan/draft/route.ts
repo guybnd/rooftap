@@ -1,5 +1,4 @@
 import { reportError } from "@homeup/core";
-import { NextResponse } from "next/server";
 import {
   MEAL_DRAFT_SCHEMA,
   MEAL_DRAFT_SYSTEM_PROMPT,
@@ -17,10 +16,8 @@ import {
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { runStructuredParse } from "@/lib/ai/providers";
 import { loadMealWeek, personTimeZone, todayIn } from "@/lib/meal-plan-server";
-import { resolveGroupId } from "@/lib/pat";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getSessionUser } from "@/lib/supabase/session";
-import { getEnabledModules, requireModules } from "@/lib/server-modules";
+import { getEnabledModules } from "@/lib/server-modules";
+import { memberRoute, refuse } from "@/lib/api-route";
 
 // Draft my week (Recipes > This week): the assistant's model plans the empty
 // nights from the household's own recipes, around what goes off soon in
@@ -32,39 +29,31 @@ export const maxDuration = 60;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const off = await requireModules(user.id, "recipes", "meals", "assistant");
-  if (off) return off;
+export const POST = memberRoute({ modules: ["recipes", "meals", "assistant"], noHousehold: { status: 400, error: "No household" } }, async ({ userId, admin, groupId, json }) => {
+  const body = await json<{ weekStart?: unknown }>();
 
-  const body = (await request.json().catch(() => ({}))) as { weekStart?: unknown };
-  const admin = createAdminClient();
-  const groupId = await resolveGroupId(admin, user.id);
-  if (!groupId) return NextResponse.json({ error: "No household" }, { status: 400 });
-
-  const timeZone = await personTimeZone(admin, user.id);
+  const timeZone = await personTimeZone(admin, userId);
   const today = todayIn(timeZone);
   const weekStart = typeof body.weekStart === "string" && ISO_DATE.test(body.weekStart) ? mealWeekStart(body.weekStart) : mealWeekStart(today);
 
   const enabled = await getEnabledModules(admin, groupId);
   let week: Awaited<ReturnType<typeof loadMealWeek>>;
   try {
-    week = await loadMealWeek(admin, { userId: user.id, groupId, weekStart, timeZone, enabled, shared: false });
+    week = await loadMealWeek(admin, { userId, groupId, weekStart, timeZone, enabled, shared: false });
   } catch (err) {
     reportError("meal-plan draft: reading the week failed", err);
-    return NextResponse.json({ error: "Couldn't read this week. Try again." }, { status: 503 });
+    return refuse(503, "Couldn't read this week. Try again.");
   }
   const byDate = mealEntriesByDate(week.entries);
   const dates = draftableNights(week.weekDates, byDate, week.recipesById, today);
-  if (dates.length === 0) return NextResponse.json({ nights: [] });
+  if (dates.length === 0) return { nights: [] };
   if (week.recipes.length === 0) {
-    return NextResponse.json({ error: "Add a few recipes first, then the assistant can plan with them." }, { status: 422 });
+    return refuse(422, "Add a few recipes first, then the assistant can plan with them.");
   }
 
   let aiKey: ResolvedAiKey;
   try {
-    aiKey = await resolveAiKey(user.id, "recipe", admin);
+    aiKey = await resolveAiKey(userId, "recipe", admin);
   } catch (e) {
     if (e instanceof AiBlockedError) return aiBlockedResponse(e);
     throw e;
@@ -98,9 +87,9 @@ export async function POST(request: Request) {
       aiKey.model,
     );
     await recordAiRead(aiKey, admin);
-    return NextResponse.json({ weekStart, nights: cleanMealDraft(raw, dates, new Set(week.recipesById.keys())) });
+    return { weekStart, nights: cleanMealDraft(raw, dates, new Set(week.recipesById.keys())) };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Draft failed";
-    return NextResponse.json({ error: `Could not draft the week: ${message}` }, { status: 502 });
+    return refuse(502, `Could not draft the week: ${message}`);
   }
-}
+});

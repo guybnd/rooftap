@@ -1,14 +1,14 @@
 import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
-import { NextResponse } from "next/server";
-import { isServerOperator, requireOwner } from "@/lib/admin-auth";
+import { isServerOperator } from "@/lib/admin-auth";
 import { isUsernameEmail, memberEmailAccountsAllowed } from "@/lib/member-email-accounts";
+import { ownerRoute, refuse, type RouteRequest } from "@/lib/api-route";
 
 // Owner-only group member management: create a household member account
 // directly (no SMTP invite round-trip) and manage existing members.
 // The client-side "Users" panel gates itself on isGroupOwner, but that check
-// is cosmetic — the real boundary is the shared requireOwner() gate
-// (src/lib/admin-auth.ts), which every verb calls before touching data.
+// is cosmetic — the real boundary is ownerRoute (requireOwner in
+// src/lib/admin-auth.ts), which every verb runs before touching data.
 // HOUP-242: POST/DELETE take an explicit groupId (the caller must claim
 // ownership of THAT group, not "some group") — GET has no request body to
 // source one from, so it keeps deriving the caller's owned group server-side.
@@ -23,17 +23,13 @@ function normalizeIdentifier(identifier: string): string {
   return trimmed.includes("@") ? trimmed : `${trimmed}@homeup.local`;
 }
 
-export async function GET() {
-  const gate = await requireOwner();
-  if ("error" in gate) return gate.error;
-  const { admin, groupId } = gate;
-
+export const GET = ownerRoute({}, async ({ admin, groupId }) => {
   const { data: members, error } = await admin
     .from("group_members")
     .select("user_id, role, joined_at")
     .eq("group_id", groupId);
   if (error) {
-    return NextResponse.json({ error: "Failed to load members" }, { status: 500 });
+    return refuse(500, "Failed to load members");
   }
 
   const ids = (members ?? []).map((m) => m.user_id);
@@ -53,48 +49,36 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({ members: result });
+  return { members: result };
+});
+
+/** POST and DELETE name the household in the body, so the owner check is for that one. */
+async function namedHousehold(req: RouteRequest) {
+  const { groupId } = await req.json<{ groupId?: string }>();
+  return groupId || refuse(400, "Missing groupId");
 }
 
-export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const groupId: string | undefined = body?.groupId;
-  if (!groupId) {
-    return NextResponse.json({ error: "Missing groupId" }, { status: 400 });
-  }
-
-  const gate = await requireOwner(groupId);
-  if ("error" in gate) return gate.error;
-  const { admin } = gate;
-
-  const identifier: string | undefined = body?.identifier;
-  const password: string | undefined = body?.password;
-  const displayName: string | undefined = body?.displayName;
+export const POST = ownerRoute({ household: namedHousehold }, async ({ admin, groupId, json }) => {
+  const { identifier, password, displayName } = await json<{ identifier?: string; password?: string; displayName?: string }>();
 
   if (!identifier?.trim() || !password || password.length < 6) {
-    return NextResponse.json(
-      { error: "A username or email, and a password of at least 6 characters, are required" },
-      { status: 400 }
-    );
+    return refuse(400, "A username or email, and a password of at least 6 characters, are required");
   }
 
   const email = normalizeIdentifier(identifier);
   const name = displayName?.trim() || identifier.trim();
 
   if (!isUsernameEmail(email) && !memberEmailAccountsAllowed()) {
-    return NextResponse.json(
-      { error: "On this server you can make username accounts only. To add someone with an email address, invite them from Household." },
-      { status: 403 }
-    );
+    return refuse(403, "On this server you can make username accounts only. To add someone with an email address, invite them from Household.");
   }
   // Never mint an account that would carry server operator rights.
   if (isServerOperator({ email } as Parameters<typeof isServerOperator>[0])) {
-    return NextResponse.json({ error: "A user with that username or email already exists" }, { status: 409 });
+    return refuse(409, "A user with that username or email already exists");
   }
 
   const { data: existing } = await authGateway.admin.listUsers(admin);
   if (existing?.users?.some((u) => u.email === email)) {
-    return NextResponse.json({ error: "A user with that username or email already exists" }, { status: 409 });
+    return refuse(409, "A user with that username or email already exists");
   }
 
   const { data: created, error: createError } = await authGateway.admin.createUser(admin, {
@@ -104,7 +88,7 @@ export async function POST(request: Request) {
     user_metadata: { full_name: name, username: identifier.trim() },
   });
   if (createError || !created.user) {
-    return NextResponse.json({ error: createError?.message ?? "Failed to create user" }, { status: 500 });
+    return refuse(500, createError?.message ?? "Failed to create user");
   }
 
   // handle_new_user_group() already gave the new auth user their own personal
@@ -134,32 +118,19 @@ export async function POST(request: Request) {
     .from("group_members")
     .insert({ group_id: groupId, user_id: created.user.id, role: "member" });
   if (memberError) {
-    return NextResponse.json(
-      { error: "User was created but could not be added to your group" },
-      { status: 500 }
-    );
+    return refuse(500, "User was created but could not be added to your group");
   }
 
-  return NextResponse.json({ userId: created.user.id, email, password, displayName: name });
-}
+  return { userId: created.user.id, email, password, displayName: name };
+});
 
-export async function DELETE(request: Request) {
-  const body = await request.json().catch(() => null);
-  const groupId: string | undefined = body?.groupId;
-  if (!groupId) {
-    return NextResponse.json({ error: "Missing groupId" }, { status: 400 });
-  }
-
-  const gate = await requireOwner(groupId);
-  if ("error" in gate) return gate.error;
-  const { admin, user } = gate;
-
-  const userId: string | undefined = body?.userId;
+export const DELETE = ownerRoute({ household: namedHousehold }, async ({ user, admin, groupId, json }) => {
+  const { userId } = await json<{ userId?: string }>();
   if (!userId) {
-    return NextResponse.json({ error: "Missing userId" }, { status: 400 });
+    return refuse(400, "Missing userId");
   }
   if (userId === user.id) {
-    return NextResponse.json({ error: "You cannot remove yourself" }, { status: 400 });
+    return refuse(400, "You cannot remove yourself");
   }
 
   const { data: target } = await admin
@@ -169,7 +140,7 @@ export async function DELETE(request: Request) {
     .eq("user_id", userId)
     .maybeSingle();
   if (target?.role === "owner") {
-    return NextResponse.json({ error: "Cannot remove the group owner" }, { status: 400 });
+    return refuse(400, "Cannot remove the group owner");
   }
 
   const { error } = await admin
@@ -178,8 +149,8 @@ export async function DELETE(request: Request) {
     .eq("group_id", groupId)
     .eq("user_id", userId);
   if (error) {
-    return NextResponse.json({ error: "Failed to remove member" }, { status: 500 });
+    return refuse(500, "Failed to remove member");
   }
 
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});

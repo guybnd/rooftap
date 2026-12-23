@@ -1,13 +1,14 @@
 import { reportError } from "@homeup/core";
 import { appEnv } from "@/lib/env";
-import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
 import { AiBlockedError, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { runStructuredParse } from "@/lib/ai/providers";
 import { billingMode, householdTier } from "@/lib/limits";
 import { householdKeys } from "@/lib/ai/household-keys";
 import { requireModules } from "@/lib/server-modules";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { refuse, signedRoute, type RouteRequest } from "@/lib/api-route";
+import { sameSecret } from "@/lib/same-secret";
 
 // The morning summary in the Assistant's words. Only the notify-morning-summary
 // Edge Function calls this, with the same secret the cron job and database
@@ -17,12 +18,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // servers and households with their own AI key always have it). On any
 // failure the function sends the plain list instead.
 export const maxDuration = 30;
-
-function sameSecret(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length > 0 && x.length === y.length && timingSafeEqual(x, y);
-}
 
 const SYSTEM_PROMPT = [
   "You write the morning notification for one person in a household app.",
@@ -42,30 +37,26 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-export async function POST(request: Request) {
+async function fromNotify({ request }: RouteRequest): Promise<{ admin: SupabaseClient } | Response> {
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const secrets = [appEnv.PUSH_NOTIFY_SECRET, appEnv.SUPABASE_SERVICE_ROLE_KEY].filter((s): s is string => !!s);
-  if (!secrets.some((s) => sameSecret(bearer, s))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  return secrets.some((s) => sameSecret(bearer, s)) ? { admin: createAdminClient() } : refuse(401, "Unauthorized");
+}
 
-  const input = (await request.json().catch(() => null)) as {
-    user_id?: unknown;
-    group_id?: unknown;
-    title?: unknown;
-    lines?: unknown;
-  } | null;
-  const userId = typeof input?.user_id === "string" ? input.user_id : "";
-  const groupId = typeof input?.group_id === "string" ? input.group_id : "";
-  const lines = Array.isArray(input?.lines) ? input.lines.filter((l): l is string => typeof l === "string").slice(0, 30) : [];
-  if (!userId || !groupId || lines.length === 0) return NextResponse.json({ error: "Missing the summary" }, { status: 400 });
+export const POST = signedRoute({ check: fromNotify }, async ({ admin, json }) => {
+  const input = await json<{ user_id?: unknown; group_id?: unknown; title?: unknown; lines?: unknown }>();
+  const userId = typeof input.user_id === "string" ? input.user_id : "";
+  const groupId = typeof input.group_id === "string" ? input.group_id : "";
+  const lines = Array.isArray(input.lines) ? input.lines.filter((l): l is string => typeof l === "string").slice(0, 30) : [];
+  if (!userId || !groupId || lines.length === 0) return refuse(400, "Missing the summary");
 
   const off = await requireModules(userId, "assistant");
   if (off) return off;
 
-  const admin = createAdminClient();
   if (billingMode() === "on") {
     const tier = await householdTier(admin, groupId);
     if (tier === "free" && (await householdKeys(admin, groupId)).size === 0) {
-      return NextResponse.json({ error: "The Assistant-written summary comes with Plus.", code: "plus" }, { status: 402 });
+      return refuse(402, "The Assistant-written summary comes with Plus.", { code: "plus" });
     }
   }
 
@@ -73,12 +64,12 @@ export async function POST(request: Request) {
   try {
     key = await resolveAiKey(userId, "summary", admin);
   } catch (e) {
-    if (e instanceof AiBlockedError) return NextResponse.json({ error: e.message, code: e.code }, { status: 402 });
+    if (e instanceof AiBlockedError) return refuse(402, e.message, { code: e.code });
     throw e;
   }
 
   try {
-    const plain = typeof input?.title === "string" ? input.title : "";
+    const plain = typeof input.title === "string" ? input.title : "";
     const out = await runStructuredParse(
       key.provider,
       { systemPrompt: SYSTEM_PROMPT, userText: [plain, ...lines].join("\n"), schema: SCHEMA, schemaName: "morning_summary" },
@@ -88,10 +79,10 @@ export async function POST(request: Request) {
     await recordAiRead(key, admin);
     const title = typeof out.title === "string" ? out.title.trim().slice(0, 60) : "";
     const body = typeof out.body === "string" ? out.body.trim().slice(0, 400) : "";
-    if (!body) return NextResponse.json({ error: "Empty answer" }, { status: 502 });
-    return NextResponse.json({ title: title || plain, body });
+    if (!body) return refuse(502, "Empty answer");
+    return { title: title || plain, body };
   } catch (err) {
     reportError("[morning-summary] the Assistant could not write it", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: "The Assistant could not write it" }, { status: 502 });
+    return refuse(502, "The Assistant could not write it");
   }
-}
+});

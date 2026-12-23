@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
 import type { FeedbackInbox } from "@homeup/core";
-import { requireServerOperator } from "@/lib/admin-auth";
 import { feedbackGithub, listFeedback, setFeedbackDone } from "@/lib/feedback";
 import { crashSharing, setCrashSharing } from "@/lib/crash-reports";
+import { errorText, operatorRoute, refuse } from "@/lib/api-route";
 
 // Settings > Integrations & keys > Feedback: what people sent the Rooftap
 // team through the Assistant, and crash reports from the error screen, from
@@ -15,42 +14,30 @@ async function inbox(admin: Parameters<typeof listFeedback>[0]): Promise<Feedbac
   return { items, github: !!feedbackGithub(), crashSharing: crash.sharing, crashSharingFixed: crash.fixed };
 }
 
-export async function GET() {
-  const gate = await requireServerOperator();
-  if ("error" in gate) return gate.error;
-  try {
-    return NextResponse.json(await inbox(gate.admin));
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Could not load feedback" }, { status: 500 });
-  }
-}
+export const GET = operatorRoute({ onError: (err) => refuse(500, errorText(err, "Could not load feedback")) }, async ({ admin }) => {
+  return await inbox(admin);
+});
 
 /**
  * `{ id, done }`: mark one dealt with or back to new. `{ crashSharing }`:
  * "share" or "off". Answers the inbox.
  */
-export async function PATCH(request: Request) {
-  const gate = await requireServerOperator();
-  if ("error" in gate) return gate.error;
-  const body = (await request.json().catch(() => null)) as { id?: unknown; done?: unknown; crashSharing?: unknown } | null;
+export const PATCH = operatorRoute({ onError: (err) => refuse(500, errorText(err, "Could not save that")) }, async ({ admin, jsonOrNull }) => {
+  const body = await jsonOrNull<{ id?: unknown; done?: unknown; crashSharing?: unknown }>();
   if (body && (body.crashSharing === "share" || body.crashSharing === "off")) {
     if ((await crashSharing()).fixed) {
-      return NextResponse.json({ error: "This server's settings decide where crash reports go" }, { status: 409 });
+      return refuse(409, "This server's settings decide where crash reports go");
     }
     try {
-      await setCrashSharing(gate.admin, body.crashSharing);
-      return NextResponse.json(await inbox(gate.admin));
+      await setCrashSharing(admin, body.crashSharing);
+      return await inbox(admin);
     } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Could not save that" }, { status: 500 });
+      return refuse(500, e instanceof Error ? e.message : "Could not save that");
     }
   }
   if (!body || typeof body.id !== "string" || typeof body.done !== "boolean") {
-    return NextResponse.json({ error: "Send id and done" }, { status: 400 });
+    return refuse(400, "Send id and done");
   }
-  try {
-    await setFeedbackDone(gate.admin, body.id, body.done);
-    return NextResponse.json(await inbox(gate.admin));
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Could not save that" }, { status: 500 });
-  }
-}
+  await setFeedbackDone(admin, body.id, body.done);
+  return await inbox(admin);
+});

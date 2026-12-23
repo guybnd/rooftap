@@ -1,19 +1,14 @@
-import { reportError } from "@homeup/core";
+import { aiReadRoute } from "@/lib/ai/read-route";
+import { resolveServerKey } from "@/lib/admin-config";
 import { scraperRequest } from "@/lib/gateways/web-search";
-import { NextResponse } from "next/server";
-import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { parseListingFromHtml, parseListingFromImages } from "@/lib/ai/parser";
 import { extractPdfText, extractImagesFromPdf } from "@/lib/pdf-server";
-import { resolveServerKey } from "@/lib/admin-config";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { serverFiles } from "@/lib/files/server-files";
-import { getSessionUser } from "@/lib/supabase/session";
-import { requireModules } from "@/lib/server-modules";
 import { fetchPublic, readCapped, readWhole } from "@/lib/public-fetch";
 import { APARTMENT_PHOTO_URL_TTL_SECONDS } from "@homeup/core";
+import { errorText, refuse } from "@/lib/api-route";
 
 export const maxDuration = 60;
-
 
 const LISTING_BYTES_MAX = 8_000_000;
 const PDF_BYTES_MAX = 40_000_000;
@@ -81,115 +76,80 @@ async function fetchListingHtml(url: string): Promise<string> {
   return readCapped(res, LISTING_BYTES_MAX);
 }
 
-export async function POST(request: Request) {
-  // Gate this AI-cost endpoint behind a valid session.
-  // Cookie (web) or Bearer token (phone): a cookie-only check refused every phone read.
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  // Listings belong to Home Search (.docs/modules.md).
-  const off = await requireModules(user.id, "search");
-  if (off) return off;
-  let aiKey: ResolvedAiKey;
-  try {
-    aiKey = await resolveAiKey(user.id, "listing");
-  } catch (e) {
-    if (e instanceof AiBlockedError) return aiBlockedResponse(e);
-    throw e;
-  }
+function listingFailed(e: unknown): Response {
+  const message = errorText(e, "Unknown error");
+  const status = (e as { status?: number })?.status;
+  if (message.includes("OPENAI_API_KEY")) return refuse(500, message);
+  return refuse(status === 429 ? 429 : 500, `Parse failed: ${message}`, { openaiStatus: status });
+}
 
-  const { url, html: providedHtml, text, images } = await request.json();
+export const POST = aiReadRoute("listing", { modules: ["search"], onError: listingFailed }, async ({ userId, admin, read, json }) => {
+  const { url, html: providedHtml, text, images } = await json<{ url?: string; html?: string; text?: string; images?: string[] }>();
 
   if (!url && !text && !images?.length) {
-    return NextResponse.json({ error: "URL, text, or images required" }, { status: 400 });
+    return refuse(400, "URL, text, or images required");
   }
 
   if (url) {
     try {
       new URL(url);
     } catch {
-      return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
+      return refuse(400, "Invalid URL");
     }
   }
 
-  try {
-    if (images?.length) {
-      const parsed = await parseListingFromImages(images, url, aiKey);
-      await recordAiRead(aiKey);
-      return NextResponse.json(parsed);
-    }
+  if (images?.length) {
+    return read((key) => parseListingFromImages(images, url, key));
+  }
 
-    // realestate.com.au: try PDF extraction, fall back to HTML scraping
-    if (url) {
-      const pdfUrl = toReaPdfUrl(url);
-      if (pdfUrl) {
-        try {
-          const buffer = await fetchPdf(pdfUrl);
-          const pdfImages = await extractImagesFromPdf(buffer);
-          const pdfText = await extractPdfText(buffer);
-          const parsed = await parseListingFromHtml(pdfText, url, aiKey);
-          await recordAiRead(aiKey);
-          if (pdfImages.length > 0) {
-            const admin = createAdminClient();
-            // Kept in the household's folder; the apps open them through the
-            // file gate, which checks the home each saved photo belongs to.
-            const { data: membership } = await admin
-              .from("group_members")
-              .select("group_id")
-              .eq("user_id", user.id)
-              .limit(1)
-              .maybeSingle();
-            const folder = membership?.group_id ? `pdf-extracts/${membership.group_id}` : `${user.id}/pdf-extracts`;
-            const files = serverFiles(admin);
-            const uploadedUrls: string[] = [];
-            for (const dataUrl of pdfImages) {
-              const base64 = dataUrl.split(",")[1];
-              const buf = Buffer.from(base64, "base64");
-              const path = `${folder}/${crypto.randomUUID()}.jpg`;
-              try {
-                await files.put("apartment-photos", path, buf, "image/jpeg");
-                // A short-lived link for the preview. Saved rows map it back
-                // to the path (core apartmentPhotoPath) and get fresh links.
-                const url = (await files.viewUrls("apartment-photos", [path], APARTMENT_PHOTO_URL_TTL_SECONDS)).get(path);
-                if (url) uploadedUrls.push(url);
-              } catch {
-                // One picture that can't be stored is left out.
-              }
-            }
-            if (uploadedUrls.length > 0) {
-              parsed.image_urls = uploadedUrls;
+  // realestate.com.au: try PDF extraction, fall back to HTML scraping
+  if (url) {
+    const pdfUrl = toReaPdfUrl(url);
+    if (pdfUrl) {
+      try {
+        const buffer = await fetchPdf(pdfUrl);
+        const pdfImages = await extractImagesFromPdf(buffer);
+        const pdfText = await extractPdfText(buffer);
+        const parsed = await read((key) => parseListingFromHtml(pdfText, url, key));
+        if (pdfImages.length > 0) {
+          // Kept in the household's folder; the apps open them through the
+          // file gate, which checks the home each saved photo belongs to.
+          const { data: membership } = await admin
+            .from("group_members")
+            .select("group_id")
+            .eq("user_id", userId)
+            .limit(1)
+            .maybeSingle();
+          const folder = membership?.group_id ? `pdf-extracts/${membership.group_id}` : `${userId}/pdf-extracts`;
+          const files = serverFiles(admin);
+          const uploadedUrls: string[] = [];
+          for (const dataUrl of pdfImages) {
+            const base64 = dataUrl.split(",")[1];
+            const buf = Buffer.from(base64, "base64");
+            const path = `${folder}/${crypto.randomUUID()}.jpg`;
+            try {
+              await files.put("apartment-photos", path, buf, "image/jpeg");
+              // A short-lived link for the preview. Saved rows map it back
+              // to the path (core apartmentPhotoPath) and get fresh links.
+              const url = (await files.viewUrls("apartment-photos", [path], APARTMENT_PHOTO_URL_TTL_SECONDS)).get(path);
+              if (url) uploadedUrls.push(url);
+            } catch {
+              // One picture that can't be stored is left out.
             }
           }
-          return NextResponse.json(parsed);
-        } catch {
-          // PDF fetch failed (blocked IP, etc.) — fall through to HTML scraping
+          if (uploadedUrls.length > 0) {
+            parsed.image_urls = uploadedUrls;
+          }
         }
+        return parsed;
+      } catch {
+        // PDF fetch failed (blocked IP, etc.) — fall through to HTML scraping
       }
     }
-
-    let content: string;
-    if (text) {
-      content = text;
-    } else if (providedHtml) {
-      content = providedHtml;
-    } else {
-      content = await fetchListingHtml(url);
-    }
-
-    const parsed = await parseListingFromHtml(content, url || "pasted text", aiKey);
-    await recordAiRead(aiKey);
-    return NextResponse.json(parsed);
-  } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : "Unknown error";
-    const status = (e as { status?: number })?.status;
-    reportError("[parse-listing] Error:", { message, status, name: (e as Error)?.name });
-    if (message.includes("OPENAI_API_KEY")) {
-      return NextResponse.json({ error: message }, { status: 500 });
-    }
-    return NextResponse.json(
-      { error: `Parse failed: ${message}`, openaiStatus: status },
-      { status: status === 429 ? 429 : 500 }
-    );
   }
-}
+
+  // With no text there is a link: the check above answered 400 otherwise.
+  const content = text || providedHtml || (await fetchListingHtml(url!));
+
+  return read((key) => parseListingFromHtml(content, url || "pasted text", key));
+});

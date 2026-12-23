@@ -29,7 +29,7 @@ describe("/api/admin/ai-providers", () => {
     const denied = Response.json({ error: "Forbidden" }, { status: 403 });
     gate.mockResolvedValue({ error: denied });
     const { GET, PUT } = await import("./route");
-    expect(await GET()).toBe(denied);
+    expect(await GET(new Request("http://localhost/api/admin/ai-providers"))).toBe(denied);
     expect(await PUT(put({ key: { provider: "openai", value: "sk-x" } }))).toBe(denied);
     expect(store.size).toBe(0);
   });
@@ -38,7 +38,7 @@ describe("/api/admin/ai-providers", () => {
     store.set("GEMINI_API_KEY", "g-key");
     store.set("OPENAI_API_KEY", "your-openai-key");
     const { GET } = await import("./route");
-    const json = await (await GET()).json();
+    const json = await (await GET(new Request("http://localhost/api/admin/ai-providers"))).json();
     const set = Object.fromEntries(json.providers.map((p: { id: string; isSet: boolean }) => [p.id, p.isSet]));
     expect(set).toMatchObject({ gemini: true, openai: false });
   });

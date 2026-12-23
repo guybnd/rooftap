@@ -1,6 +1,5 @@
 import { appEnv } from "@/lib/env";
-import { NextResponse, after } from "next/server";
-import { requireCronAuth } from "@/lib/hosting/cron-auth";
+import { after } from "next/server";
 import {
   autoCheckedWants,
   resolveEnabledModules,
@@ -11,9 +10,9 @@ import {
   type Group,
   type ShopperWant,
 } from "@homeup/core";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { billingMode, householdTier } from "@/lib/limits";
 import { pruneSourceCache, runLookup } from "@/lib/shopper/lookup";
+import { cronRoute, refuse } from "@/lib/api-route";
 
 // HOUP-434: the daily price check. Vercel Cron calls it (apps/web/vercel.json)
 // with `Authorization: Bearer $CRON_SECRET`; a self-hosted server schedules
@@ -36,13 +35,8 @@ interface Household {
   auto: Set<string>;
 }
 
-export async function GET(request: Request) {
-  const unauthorized = requireCronAuth(request);
-  if (unauthorized) return unauthorized;
-  const url = new URL(request.url);
-  const hop = Math.max(0, Number(url.searchParams.get("hop")) || 0);
-
-  const admin = createAdminClient();
+export const GET = cronRoute({}, async ({ admin, request, query }) => {
+  const hop = Math.max(0, Number(query.get("hop")) || 0);
   const billing = billingMode();
   const available = parseModuleList(appEnv.HOMEUP_MODULES);
   const households = new Map<string, Household>();
@@ -85,7 +79,7 @@ export async function GET(request: Request) {
       .order("last_checked_at", { ascending: true, nullsFirst: true })
       .order("id")
       .range(offset, offset + PAGE - 1);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return refuse(500, error.message);
     const wants = (page ?? []) as ShopperWant[];
     const due: { want: ShopperWant; group: Group }[] = [];
     for (const want of wants) {
@@ -123,7 +117,7 @@ export async function GET(request: Request) {
 
   // The rest in a fresh call, so one run is never cut off by the time limit.
   if (more && hop < MAX_HOPS) {
-    const next = new URL(url);
+    const next = new URL(request.url);
     next.searchParams.set("hop", String(hop + 1));
     // Only the start of the call is waited on: the next run goes on after this one hangs up.
     // It passes on this run's own cron header, which requireCronAuth just checked.
@@ -135,5 +129,5 @@ export async function GET(request: Request) {
       )
     );
   }
-  return NextResponse.json({ checked, failed, skipped, more, hop });
-}
+  return { checked, failed, skipped, more, hop };
+});

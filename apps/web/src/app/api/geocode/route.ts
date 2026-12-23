@@ -1,7 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
 import { lookupRefusal } from "@/lib/limits";
-import { getSessionUser } from "@/lib/supabase/session";
 import { geocodeAddress } from "@/lib/gateways/maps";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 // HOUP-149: native has no Mapbox token in its bundle (by design — see
 // apps/mobile/src/features/homesearch/create-apartment-from-parsed.ts), so
@@ -11,24 +10,20 @@ import { geocodeAddress } from "@/lib/gateways/maps";
 // gate geocode-backfill/route.ts uses, which would 401 every native call.
 // The Mapbox token (NEXT_PUBLIC_MAPBOX_TOKEN) only ever reads server-side
 // here; it is never returned to the client.
-export async function GET(request: NextRequest) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const { searchParams } = request.nextUrl;
-  const address = searchParams.get("address");
+export const GET = sessionRoute({}, async ({ userId, query }) => {
+  const address = query.get("address");
   if (!address) {
-    return NextResponse.json({ error: "Missing address" }, { status: 400 });
+    return refuse(400, "Missing address");
   }
-  const suburb = searchParams.get("suburb");
+  const suburb = query.get("suburb");
 
-  const refused = await lookupRefusal(user.id);
+  const refused = await lookupRefusal(userId);
   if (refused) return refused;
 
   const coords = await geocodeAddress(address, suburb);
   if (!coords) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return refuse(404, "Not found");
   }
 
-  return NextResponse.json(coords);
-}
+  return coords;
+});

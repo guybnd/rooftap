@@ -1,8 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
 import { MAPBOX_PROFILE, isTravelMode } from "@homeup/core";
 import { geocodeAddress, mapToken, routeBetween, type RouteProfile } from "@/lib/gateways/maps";
 import { lookupRefusal } from "@/lib/limits";
-import { getSessionUser } from "@/lib/supabase/session";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 // Calendar "time to leave": travel minutes from the household's home
 // (`from_lat`/`from_lng`) to an event's free-text `place`, by `mode`
@@ -15,28 +14,24 @@ const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX_SIZE = 300;
 const cache = new Map<string, { minutes: number | null; expiresAt: number }>();
 
-export async function GET(request: NextRequest) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const params = request.nextUrl.searchParams;
-  const place = params.get("place")?.trim().slice(0, 300);
-  const mode = params.get("mode");
-  const fromPlace = params.get("from")?.trim().slice(0, 300);
-  const fromLat = Number(params.get("from_lat"));
-  const fromLng = Number(params.get("from_lng"));
-  const hasCoords = !!params.get("from_lat") && Number.isFinite(fromLat) && Number.isFinite(fromLng);
+export const GET = sessionRoute({}, async ({ userId, query }) => {
+  const place = query.get("place")?.trim().slice(0, 300);
+  const mode = query.get("mode");
+  const fromPlace = query.get("from")?.trim().slice(0, 300);
+  const fromLat = Number(query.get("from_lat"));
+  const fromLng = Number(query.get("from_lng"));
+  const hasCoords = !!query.get("from_lat") && Number.isFinite(fromLat) && Number.isFinite(fromLng);
   if (!place || !isTravelMode(mode) || (!hasCoords && !fromPlace)) {
-    return NextResponse.json({ error: "place, mode and from_lat/from_lng or from are required" }, { status: 400 });
+    return refuse(400, "place, mode and from_lat/from_lng or from are required");
   }
-  if (!mapToken()) return NextResponse.json({ minutes: null });
+  if (!mapToken()) return { minutes: null };
 
   const origin = hasCoords ? `${fromLat.toFixed(3)},${fromLng.toFixed(3)}` : fromPlace!.toLowerCase();
   const key = `${place.toLowerCase()}|${mode}|${origin}`;
   const hit = cache.get(key);
-  if (hit && hit.expiresAt > Date.now()) return NextResponse.json({ minutes: hit.minutes });
+  if (hit && hit.expiresAt > Date.now()) return { minutes: hit.minutes };
 
-  const refused = await lookupRefusal(user.id);
+  const refused = await lookupRefusal(userId);
   if (refused) return refused;
 
   let minutes: number | null = null;
@@ -61,5 +56,5 @@ export async function GET(request: NextRequest) {
     if (oldest !== undefined) cache.delete(oldest);
   }
   cache.set(key, { minutes, expiresAt: Date.now() + CACHE_TTL_MS });
-  return NextResponse.json({ minutes });
-}
+  return { minutes };
+});

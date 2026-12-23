@@ -1,5 +1,5 @@
 import { reportError } from "@homeup/core";
-import { NextResponse, after } from "next/server";
+import { after } from "next/server";
 import {
   MAX_ASSISTANT_PHOTOS,
   SSE_PING,
@@ -11,8 +11,10 @@ import {
   type AssistantStreamEvent,
   type ConversationKind,
 } from "@homeup/core";
-import { assistantErrorResponse, assistantRequest, runChat, type AssistantContext, type ChatOutcome } from "@/lib/assistant/service";
+import { assistantErrorResponse, runChat, type AssistantContext, type ChatOutcome } from "@/lib/assistant/service";
 import { notifyHousehold, notifyIfAway } from "@/lib/assistant/reads";
+import { SERVER_ERROR } from "@/lib/api-route";
+import { assistantRoute } from "@/lib/assistant/route";
 
 // HOUP-443: one assistant turn. Starts a quick ask or chat, continues one,
 // or talks in the household thread, and answers with the stored messages.
@@ -39,15 +41,12 @@ function afterTurn(ctx: AssistantContext, out: Extract<ChatOutcome, { ok: true }
   ]).then(() => undefined);
 }
 
-export async function POST(request: Request) {
-  const receivedAt = Date.now();
-  const body = (await request.json().catch(() => ({}))) as { text?: unknown; conversationId?: unknown; kind?: unknown; reopen?: unknown; lastWaitMs?: unknown; cook?: unknown; screen?: unknown; here?: unknown; photos?: unknown; helper?: unknown };
+export const POST = assistantRoute({}, async (ctx) => {
+  const body = await ctx.json<{ text?: unknown; conversationId?: unknown; kind?: unknown; reopen?: unknown; lastWaitMs?: unknown; cook?: unknown; screen?: unknown; here?: unknown; photos?: unknown; helper?: unknown }>();
   const sentPhotos = Array.isArray(body.photos) ? body.photos : [];
   if (typeof body.text !== "string" || (!body.text.trim() && sentPhotos.length === 0)) return assistantErrorResponse(400, "text is required");
   if (body.text.length > 4000) return assistantErrorResponse(400, "That message is too long.");
   if (sentPhotos.length > MAX_ASSISTANT_PHOTOS) return assistantErrorResponse(400, `Up to ${MAX_ASSISTANT_PHOTOS} photos at a time.`);
-  const ctx = await assistantRequest();
-  if ("error" in ctx) return ctx.error;
   // Only photos this person uploaded for this household (from /api/assistant/photos).
   if (!sentPhotos.every((p) => isAssistantPhotoPathFor(p, ctx.groupId, ctx.userId))) return assistantErrorResponse(400, "That photo can't be sent.");
   const kind = typeof body.kind === "string" && KINDS.has(body.kind as ConversationKind) ? (body.kind as ConversationKind) : "quick";
@@ -56,7 +55,7 @@ export async function POST(request: Request) {
     conversationId: typeof body.conversationId === "string" ? body.conversationId : null,
     kind,
     reopen: body.reopen === true,
-    receivedAt,
+    receivedAt: ctx.receivedAt,
     lastWaitMs: typeof body.lastWaitMs === "number" && Number.isFinite(body.lastWaitMs) ? Math.round(body.lastWaitMs) : undefined,
     // Asked from cook mode (Recipes v2 R7): the recipe and step on screen.
     cook: parseCookAskContext(body.cook),
@@ -69,11 +68,11 @@ export async function POST(request: Request) {
     photos: [...new Set(sentPhotos as string[])],
   };
 
-  if (!request.headers.get("accept")?.includes("text/event-stream")) {
+  if (!ctx.request.headers.get("accept")?.includes("text/event-stream")) {
     const out = await runChat(ctx, input);
     if (!out.ok) return assistantErrorResponse(out.status, out.error, out.code);
     after(() => afterTurn(ctx, out));
-    return NextResponse.json({ conversation: out.conversation, messages: out.messages, budget: out.budget });
+    return { conversation: out.conversation, messages: out.messages, budget: out.budget };
   }
 
   const encoder = new TextEncoder();
@@ -91,7 +90,7 @@ export async function POST(request: Request) {
     })
     .catch((e) => {
       reportError("[assistant] streamed turn failed", e);
-      send({ type: "error", status: 500, error: "Something went wrong on Rooftap's side. Try again." });
+      send({ type: "error", status: 500, error: SERVER_ERROR });
       return null;
     })
     .finally(() => {
@@ -111,4 +110,4 @@ export async function POST(request: Request) {
       "X-Accel-Buffering": "no",
     },
   });
-}
+});

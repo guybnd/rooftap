@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { linkedPayments, type CostBankDetail } from "@homeup/core";
 import { costItemInGroup, removeBankLinkRule, setBankLinkRule } from "@/lib/bank-actions";
-import { bankLinkRows, upErrorResponse, upRequest, visibleBankTransactions, type UpRequest } from "@/lib/up-bank";
+import { bankRoute, bankLinkRows, visibleBankTransactions, type BankCaller } from "@/lib/up-bank";
+import { refuse } from "@/lib/api-route";
 
 // Up Bank connector: one cost line's link to bank payments. GET reads the
 // rule and the latest linked payments the caller can see; PUT sets the rule
@@ -10,10 +10,7 @@ import { bankLinkRows, upErrorResponse, upRequest, visibleBankTransactions, type
 
 const LOOKBACK_MS = 400 * 86_400_000;
 
-type Params = { params: Promise<{ costItemId: string }> };
-type Caller = Exclude<UpRequest, { error: unknown }>;
-
-async function detail(req: Caller, costItemId: string): Promise<CostBankDetail> {
+async function detail(req: BankCaller, costItemId: string): Promise<CostBankDetail> {
   const [rules, rows, line] = await Promise.all([
     bankLinkRows(req.admin, req.groupId),
     visibleBankTransactions(req.admin, {
@@ -35,41 +32,23 @@ async function detail(req: Caller, costItemId: string): Promise<CostBankDetail> 
   };
 }
 
-export async function GET(_request: Request, { params }: Params) {
-  const { costItemId } = await params;
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  if (!(await costItemInGroup(req, costItemId))) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  try {
-    return NextResponse.json(await detail(req, costItemId));
-  } catch (err) {
-    return upErrorResponse(err);
-  }
-}
+export const GET = bankRoute<{ costItemId: string }>(async (req) => {
+  const { costItemId } = req.params;
+  if (!(await costItemInGroup(req, costItemId))) return refuse(404, "Not found");
+  return await detail(req, costItemId);
+});
 
-export async function PUT(request: Request, { params }: Params) {
-  const { costItemId } = await params;
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  const body = (await request.json().catch(() => ({}))) as { match?: unknown; keepAmount?: unknown };
+export const PUT = bankRoute<{ costItemId: string }>(async (req) => {
+  const { costItemId } = req.params;
+  const body = await req.json<{ match?: unknown; keepAmount?: unknown }>();
   const result = await setBankLinkRule(req, costItemId, typeof body.match === "string" ? body.match : "", body.keepAmount === true);
-  if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
-  try {
-    return NextResponse.json(await detail(req, costItemId));
-  } catch (err) {
-    return upErrorResponse(err);
-  }
-}
+  if ("error" in result) return refuse(result.status, result.error);
+  return await detail(req, costItemId);
+});
 
-export async function DELETE(_request: Request, { params }: Params) {
-  const { costItemId } = await params;
-  const req = await upRequest();
-  if ("error" in req) return req.error;
+export const DELETE = bankRoute<{ costItemId: string }>(async (req) => {
+  const { costItemId } = req.params;
   const result = await removeBankLinkRule(req, costItemId);
-  if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
-  try {
-    return NextResponse.json(await detail(req, costItemId));
-  } catch (err) {
-    return upErrorResponse(err);
-  }
-}
+  if ("error" in result) return refuse(result.status, result.error);
+  return await detail(req, costItemId);
+});

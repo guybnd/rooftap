@@ -20,7 +20,7 @@ function adminStub(opts: {
   return {
     from: (table: string) => {
       if (table === "group_members") {
-        return { select: () => ({ eq: () => ({ limit: () => ({ single: async () => ({ data: membership }) }) }) }) };
+        return { select: () => ({ eq: () => ({ limit: () => ({ maybeSingle: async () => ({ data: membership }) }) }) }) };
       }
       if (table === "device_push_tokens") {
         return {

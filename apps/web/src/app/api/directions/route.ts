@@ -1,49 +1,42 @@
 import { mapToken, routeBetween } from "@/lib/gateways/maps";
-import { NextRequest, NextResponse } from "next/server";
 import { lookupRefusal } from "@/lib/limits";
-import { getSessionUser } from "@/lib/supabase/session";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
-export async function GET(request: NextRequest) {
-  // Signed-in people only: the middleware lets any request with a Bearer
-  // header through to /api, so the route checks the token itself.
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export const GET = sessionRoute({}, async ({ userId, query }) => {
   if (!mapToken()) {
-    return NextResponse.json({ error: "Mapbox token not configured" }, { status: 500 });
+    return refuse(500, "Mapbox token not configured");
   }
 
-  const coordinates = request.nextUrl.searchParams.get("coordinates");
-  const profile = request.nextUrl.searchParams.get("profile") || "walking";
+  const coordinates = query.get("coordinates");
+  const profile = query.get("profile") || "walking";
 
   if (!coordinates) {
-    return NextResponse.json({ error: "coordinates parameter required" }, { status: 400 });
+    return refuse(400, "coordinates parameter required");
   }
 
   if (profile !== "walking" && profile !== "driving" && profile !== "cycling") {
-    return NextResponse.json({ error: "profile must be 'walking', 'driving', or 'cycling'" }, { status: 400 });
+    return refuse(400, "profile must be 'walking', 'driving', or 'cycling'");
   }
 
   const points = coordinates.split(";");
   if (points.length < 2) {
-    return NextResponse.json({ error: "At least 2 coordinate pairs required" }, { status: 400 });
+    return refuse(400, "At least 2 coordinate pairs required");
   }
 
-  const refused = await lookupRefusal(user.id);
+  const refused = await lookupRefusal(userId);
   if (refused) return refused;
 
   const answer = await routeBetween(profile, coordinates, { full: true });
-  if (!answer) return NextResponse.json({ error: "Mapbox token not configured" }, { status: 500 });
+  if (!answer) return refuse(500, "Mapbox token not configured");
   if (!answer.ok) {
-    return NextResponse.json({ error: `Mapbox API error: ${answer.error}` }, { status: answer.status });
+    return refuse(answer.status, `Mapbox API error: ${answer.error}`);
   }
 
   const data = answer.data;
   const route = data.routes?.[0];
 
   if (!route) {
-    return NextResponse.json({ error: "No route found" }, { status: 404 });
+    return refuse(404, "No route found");
   }
 
   const legs = route.legs.map((leg: { duration: number; distance: number; steps: { geometry: GeoJSON.LineString }[] }) => {
@@ -64,10 +57,10 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  return NextResponse.json({
+  return {
     geometry: route.geometry,
     legs,
     totalDuration: route.duration,
     totalDistance: route.distance,
-  });
-}
+  };
+});

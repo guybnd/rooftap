@@ -1,19 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getSessionUser } from "@/lib/supabase/session";
-import { requireModules } from "@/lib/server-modules";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
-export async function POST(request: NextRequest) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const off = await requireModules(user.id, "search");
-  if (off) return off;
+export const POST = sessionRoute({ modules: ["search"] }, async ({ json }) => {
   const supabase = await createClient();
-  const body = await request.json();
-  const updates: { id: string; nearest_supermarket_m: number | null; nearest_transport_m: number | null }[] = body.updates;
+  const { updates } = await json<{ updates?: { id: string; nearest_supermarket_m: number | null; nearest_transport_m: number | null }[] }>();
 
   if (!Array.isArray(updates) || updates.length === 0) {
-    return NextResponse.json({ error: "updates array required" }, { status: 400 });
+    return refuse(400, "updates array required");
   }
 
   let updated = 0;
@@ -28,14 +21,10 @@ export async function POST(request: NextRequest) {
     if (!error) updated++;
   }
 
-  return NextResponse.json({ updated, total: updates.length });
-}
+  return { updated, total: updates.length };
+});
 
-export async function GET() {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const off = await requireModules(user.id, "search");
-  if (off) return off;
+export const GET = sessionRoute({ modules: ["search"] }, async () => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("apartments")
@@ -45,8 +34,8 @@ export async function GET() {
     .is("nearest_supermarket_m", null);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return refuse(500, error.message);
   }
 
-  return NextResponse.json({ apartments: data });
-}
+  return { apartments: data };
+});

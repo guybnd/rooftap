@@ -15,8 +15,8 @@ const admin = {
     },
   }),
 };
-vi.mock("@/lib/shopper/route-helpers", () => ({
-  shopperRequest: async () => ({ admin, userId: "u1", group: { id: "g1" }, want: null }),
+vi.mock("@/lib/shopper/route-helpers", async () => ({
+  shopperRoute: (await import("@/lib/api-route")).guardedRoute.bind(null, async () => ({ admin, userId: "u1", group: { id: "g1" } })),
   groupMemberIds: async () => ["u1", "u2"],
 }));
 

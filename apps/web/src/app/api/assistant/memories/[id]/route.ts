@@ -1,14 +1,10 @@
-import { NextResponse } from "next/server";
-import { assistantErrorResponse, assistantRequest } from "@/lib/assistant/service";
-
-type Params = { params: Promise<{ id: string }> };
+import { assistantErrorResponse } from "@/lib/assistant/service";
+import { assistantRoute } from "@/lib/assistant/route";
 
 // HOUP-443: forget one memory. Your own private memory, a shared one you
 // added, or, for an owner, any shared one.
-export async function DELETE(_request: Request, { params }: Params) {
-  const { id } = await params;
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
+export const DELETE = assistantRoute<{ id: string }>({ allowNoAccess: true }, async (ctx) => {
+  const { id } = ctx.params;
   const { data: row } = await ctx.admin
     .from("assistant_memories")
     .select("created_by, owner_id")
@@ -21,5 +17,5 @@ export async function DELETE(_request: Request, { params }: Params) {
     return assistantErrorResponse(403, "Only the person who added this memory or a household owner can remove it.");
   }
   await ctx.admin.from("assistant_memories").update({ deleted: true }).eq("id", id).eq("group_id", ctx.groupId);
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});

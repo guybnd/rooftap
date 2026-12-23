@@ -40,7 +40,7 @@ describe("GET /api/admin/keys", () => {
     requireServerOperatorMock.mockResolvedValue({ error: gateError });
     const { GET } = await import("./route");
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/keys"));
     expect(res).toBe(gateError);
   });
 
@@ -48,7 +48,7 @@ describe("GET /api/admin/keys", () => {
     getAdminConfigValueMock.mockResolvedValue("sk-super-secret-value");
     const { GET } = await import("./route");
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/keys"));
     const json = await res.json();
 
     expect(res.status).toBe(200);

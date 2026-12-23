@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import {
   fileGuessHistory,
   guessFileFields,
@@ -8,19 +7,12 @@ import {
   type DocumentFolder,
   type FileReading,
 } from "@homeup/core";
-import {
-  AiBlockedError,
-  memberGroupId,
-  recordAiRead,
-  resolveAiKey,
-} from "@/lib/ai/access";
+import { AiBlockedError, recordAiRead, resolveAiKey } from "@/lib/ai/access";
 import { readDocumentWithModel } from "@/lib/ai/document-reader";
 import { documentContents } from "@/lib/document-contents";
 import { toolData } from "@/lib/mcp/tool-data";
 import { personToday } from "@/lib/mcp/tool-kit";
-import { requireModules } from "@/lib/server-modules";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getSessionUser } from "@/lib/supabase/session";
+import { memberRoute, refuse } from "@/lib/api-route";
 
 // HOUP-1054: reads a file just added to Documents and answers what it should
 // be filed as (core FileReadResult). The household's Assistant model reads it
@@ -34,36 +26,22 @@ export const maxDuration = 60;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const off = await requireModules(user.id, "documents");
-  if (off) return off;
-
-  const body = (await request.json().catch(() => ({}))) as {
+export const POST = memberRoute({ modules: ["documents"], noHousehold: { status: 404, error: "No household" } }, async ({ userId, admin, groupId, json }) => {
+  const body = await json<{
     id?: unknown;
     folderId?: unknown;
-  };
+  }>();
   if (typeof body.id !== "string" || !UUID.test(body.id))
-    return NextResponse.json(
-      { error: "A document id is required" },
-      { status: 400 },
-    );
-
-  const admin = createAdminClient();
-  const groupId = await memberGroupId(admin, user.id);
-  if (!groupId)
-    return NextResponse.json({ error: "No household" }, { status: 404 });
-  const db = toolData(admin, { userId: user.id, groupId, shared: false });
+    return refuse(400, "A document id is required");
+  const db = toolData(admin, { userId, groupId, shared: false });
   const doc = await db.row<Document>("documents", body.id);
-  if (!doc || doc.uploaded_by !== user.id)
-    return NextResponse.json({ error: "No such document" }, { status: 404 });
+  if (!doc || doc.uploaded_by !== userId)
+    return refuse(404, "No such document");
 
   const [folderRows, docs, today] = await Promise.all([
     db.rows<DocumentFolder>("document_folders"),
     db.rows<Document>("documents"),
-    personToday(admin, user.id),
+    personToday(admin, userId),
   ]);
   const folders = folderRows.map((f) => ({ id: f.id, name: f.name }));
   const dropped =
@@ -100,7 +78,7 @@ export async function POST(request: Request) {
   let reading: FileReading | null = null;
   if (text || images.length) {
     try {
-      const key = await resolveAiKey(user.id, "document", admin);
+      const key = await resolveAiKey(userId, "document", admin);
       reading = await readDocumentWithModel(
         { filename: doc.filename, text, images, folders, today },
         key,
@@ -115,7 +93,5 @@ export async function POST(request: Request) {
         );
     }
   }
-  return NextResponse.json(
-    mergeFileReading(guess, reading, { droppedFolderId: dropped, folders }),
-  );
-}
+  return mergeFileReading(guess, reading, { droppedFolderId: dropped, folders });
+});

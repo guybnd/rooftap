@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { parseModuleList } from "@homeup/core";
 import { serverRelease } from "@/lib/app-release";
 import { serverLegalLinks } from "@/lib/legal-links";
+import { publicRoute } from "@/lib/api-route";
 
 // HOUP-69: runtime server-config endpoint for the native app's first-run
 // server picker (Official vs self-host). Deliberately reads a plain runtime
@@ -22,7 +23,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
 
-export async function GET() {
+export const GET = publicRoute({}, async () => {
   const supabaseUrl = appEnv.SUPABASE_PUBLIC_URL || appEnv.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = appEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -58,8 +59,8 @@ export async function GET() {
       },
     }
   );
-}
+});
 
-export async function OPTIONS() {
+export const OPTIONS = publicRoute({}, () => {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
-}
+});

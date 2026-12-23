@@ -68,8 +68,6 @@ import {
 } from "@homeup/core";
 import { loadHelperBrief } from "./helper-briefs";
 import { toolData } from "@/lib/mcp/tool-data";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getSessionUser } from "@/lib/supabase/session";
 import { getEnabledModules } from "@/lib/server-modules";
 import { billingMode, householdTier } from "@/lib/limits";
 import { TurnTimeoutError, executeProposals, failureReason, runAssistantTurn, type Proposal, type TurnStreamEvent } from "./engine";
@@ -116,23 +114,7 @@ export function assistantErrorResponse(status: number, error: string, code?: Ass
 export { billingMode };
 
 /**
- * The front half of every /api/assistant route: a signed-in member, the
- * assistant module on for their household, and (unless `allowNoAccess`) a
- * plan that includes it.
- */
-export async function assistantRequest(opts: { allowNoAccess?: boolean } = {}): Promise<{ error: NextResponse } | AssistantContext> {
-  const user = await getSessionUser();
-  if (!user) return { error: assistantErrorResponse(401, "Unauthorized") };
-  const ctx = await assistantContextFor(createAdminClient(), user.id);
-  if ("error" in ctx) return { error: assistantErrorResponse(ctx.status, ctx.error, ctx.code) };
-  if (ctx.access === "none" && !opts.allowNoAccess) {
-    return { error: assistantErrorResponse(402, "The assistant comes with Plus.", "assistant_requires_plus") };
-  }
-  return ctx;
-}
-
-/**
- * A member's assistant context without a web session: the routes above and
+ * A member's assistant context: the /api/assistant routes (route.ts) and
  * channels that identify the person another way (Telegram's link).
  */
 export async function assistantContextFor(

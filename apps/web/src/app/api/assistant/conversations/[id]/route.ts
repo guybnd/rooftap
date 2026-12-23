@@ -1,15 +1,11 @@
-import { NextResponse } from "next/server";
-import { assistantErrorResponse, assistantRequest, conversationMessages, findConversation, pendingCounts, toConversation } from "@/lib/assistant/service";
+import { assistantErrorResponse, conversationMessages, findConversation, pendingCounts, toConversation } from "@/lib/assistant/service";
 import { markConversationRead } from "@/lib/assistant/reads";
+import { assistantRoute } from "@/lib/assistant/route";
 
 // HOUP-443: one conversation's messages; renaming, pinning, archiving or deleting
 // your own, and taking a delete back (`deleted: false`).
-type Params = { params: Promise<{ id: string }> };
-
-export async function GET(_request: Request, { params }: Params) {
-  const { id } = await params;
-  const ctx = await assistantRequest();
-  if ("error" in ctx) return ctx.error;
+export const GET = assistantRoute<{ id: string }>({}, async (ctx) => {
+  const { id } = ctx.params;
   // All three reads at once; the messages are only returned once the access check passes.
   const [conversation, pending, messages] = await Promise.all([
     findConversation(ctx, id),
@@ -19,17 +15,15 @@ export async function GET(_request: Request, { params }: Params) {
   if (!conversation) return assistantErrorResponse(404, "Not found");
   // Opening a conversation reads it.
   await markConversationRead(ctx, conversation.id);
-  return NextResponse.json({
+  return {
     conversation: toConversation(conversation, pending.get(conversation.id) ?? 0),
     messages,
-  });
-}
+  };
+});
 
-export async function PATCH(request: Request, { params }: Params) {
-  const { id } = await params;
-  const body = (await request.json().catch(() => ({}))) as { title?: unknown; pinned?: unknown; deleted?: unknown; archived?: unknown };
-  const ctx = await assistantRequest();
-  if ("error" in ctx) return ctx.error;
+export const PATCH = assistantRoute<{ id: string }>({}, async (ctx) => {
+  const { id } = ctx.params;
+  const body = await ctx.json<{ title?: unknown; pinned?: unknown; deleted?: unknown; archived?: unknown }>();
   // Undo after a delete: the chat is gone from every list, so look it up as it was.
   if (body.deleted === false) {
     const { data, error } = await ctx.admin
@@ -57,5 +51,5 @@ export async function PATCH(request: Request, { params }: Params) {
     const { error } = await ctx.admin.from("assistant_conversations").update(patch).eq("id", id).eq("owner_id", ctx.userId);
     if (error) return assistantErrorResponse(500, error.message);
   }
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});

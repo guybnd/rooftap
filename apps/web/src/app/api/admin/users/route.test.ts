@@ -90,7 +90,7 @@ describe("GET /api/admin/users", () => {
     });
     const { GET } = await import("./route");
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/users"));
     expect(res.status).toBe(200);
     expect(requireOwnerMock).toHaveBeenCalledWith();
   });

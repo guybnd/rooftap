@@ -1,26 +1,9 @@
-import { NextResponse } from "next/server";
 import { demoRefusal } from "@/lib/demo-account/limits";
 import { isBankShareMode, upTokenLast4, upTokenLooksValid, type BankShareMode, type UpBankSaveInput, type UpBankSyncResult } from "@homeup/core";
 import { canStoreHouseholdKeys, decryptHouseholdKey, encryptHouseholdKey } from "@/lib/ai/household-keys";
-import {
-  UP_NOT_ALLOWED,
-  UP_SOURCE,
-  applyBankLinks,
-  saveBankFeedSettings,
-  checkUpToken,
-  createUpWebhook,
-  deleteUpWebhook,
-  shareModeOf,
-  syncUp,
-  upBankAllowed,
-  upBankStatus,
-  upConnectionRow,
-  upErrorResponse,
-  upRequest,
-  upWebhookUrl,
-  type UpConnectionRow,
-} from "@/lib/up-bank";
+import { bankRoute, UP_NOT_ALLOWED, UP_SOURCE, applyBankLinks, saveBankFeedSettings, checkUpToken, createUpWebhook, deleteUpWebhook, shareModeOf, syncUp, upBankAllowed, upBankStatus, upConnectionRow, upWebhookUrl, type UpConnectionRow } from "@/lib/up-bank";
 import { removeBankFeed } from "@/lib/connectors/bank-feed";
+import { refuse } from "@/lib/api-route";
 
 // Up Bank connector: Settings > Connectors > Up Bank. Each person connects their
 // own Up account; nobody else in the home can see or change it. GET reads
@@ -45,22 +28,18 @@ function sharingColumns(mode: BankShareMode, existing: UpConnectionRow | null) {
   return { shared: mode !== "none", ...(hasMode ? { share_mode: mode } : {}) };
 }
 
-export async function GET() {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  return NextResponse.json(await upBankStatus(req.admin, req.userId, req.groupId));
-}
+export const GET = bankRoute(async (req) => {
+  return await upBankStatus(req.admin, req.userId, req.groupId);
+});
 
-export async function PUT(request: Request) {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  if (!(await upBankAllowed(req.admin, req.groupId))) return NextResponse.json({ error: UP_NOT_ALLOWED }, { status: 403 });
-  const body = ((await request.json().catch(() => null)) ?? {}) as UpBankSaveInput;
+export const PUT = bankRoute(async (req) => {
+  if (!(await upBankAllowed(req.admin, req.groupId))) return refuse(403, UP_NOT_ALLOWED);
+  const body = await req.json<UpBankSaveInput>();
   if (body.shared !== undefined && typeof body.shared !== "boolean") {
-    return NextResponse.json({ error: "Sharing is on or off." }, { status: 400 });
+    return refuse(400, "Sharing is on or off.");
   }
   if (body.shareMode !== undefined && !isBankShareMode(body.shareMode)) {
-    return NextResponse.json({ error: "Share nothing, joint accounts or everything." }, { status: 400 });
+    return refuse(400, "Share nothing, joint accounts or everything.");
   }
   // The older switch maps onto the new choices: on shares everything.
   const shareMode = body.shareMode ?? (body.shared === undefined ? undefined : body.shared ? "all" : "none");
@@ -70,14 +49,14 @@ export async function PUT(request: Request) {
   if (refused) return refused;
 
   if (body.autoCosts !== undefined && typeof body.autoCosts !== "boolean") {
-    return NextResponse.json({ error: "Filing payments as costs is on or off." }, { status: 400 });
+    return refuse(400, "Filing payments as costs is on or off.");
   }
   if (body.weeklyDigest !== undefined && typeof body.weeklyDigest !== "boolean") {
-    return NextResponse.json({ error: "The weekly digest is on or off." }, { status: 400 });
+    return refuse(400, "The weekly digest is on or off.");
   }
 
   if (!pasted) {
-    if (!existing) return NextResponse.json({ error: "Paste your personal access token from api.up.com.au." }, { status: 400 });
+    if (!existing) return refuse(400, "Paste your personal access token from api.up.com.au.");
     // auto_costs only goes in once the server has it (the row read back carries it).
     const autoCosts = body.autoCosts !== undefined && existing.auto_costs !== undefined ? { auto_costs: body.autoCosts } : {};
     const digest = body.weeklyDigest !== undefined && existing.weekly_digest !== undefined ? { weekly_digest: body.weeklyDigest } : {};
@@ -91,7 +70,7 @@ export async function PUT(request: Request) {
           updated_at: new Date().toISOString(),
         })
         .eq("user_id", req.userId);
-      if (error) return NextResponse.json({ error: "Could not save that." }, { status: 500 });
+      if (error) return refuse(500, "Could not save that.");
       // One choice for every bank connector: an imported statement follows it too.
       if (shareMode !== undefined || body.autoCosts !== undefined) {
         await saveBankFeedSettings(req.admin, req, { shareMode, autoCosts: body.autoCosts });
@@ -99,20 +78,16 @@ export async function PUT(request: Request) {
       // Turning filing on files what's there now; sharing changes who can see what.
       if (body.autoCosts === true) await applyBankLinks(req.admin, req.groupId);
     }
-    return NextResponse.json(await upBankStatus(req.admin, req.userId, req.groupId));
+    return await upBankStatus(req.admin, req.userId, req.groupId);
   }
 
   if (!upTokenLooksValid(pasted)) {
-    return NextResponse.json({ error: "That isn't an Up token. They start with up:yeah: and come from api.up.com.au." }, { status: 400 });
+    return refuse(400, "That isn't an Up token. They start with up:yeah: and come from api.up.com.au.");
   }
   if (!canStoreHouseholdKeys()) {
-    return NextResponse.json({ error: "This server isn't set up to store tokens yet (HOUSEHOLD_KEYS_SECRET)." }, { status: 503 });
+    return refuse(503, "This server isn't set up to store tokens yet (HOUSEHOLD_KEYS_SECRET).");
   }
-  try {
-    await checkUpToken(pasted);
-  } catch (err) {
-    return upErrorResponse(err);
-  }
+  await checkUpToken(pasted);
 
   // A new token replaces the old webhook: it belongs to the old token.
   const oldToken = existing ? decryptHouseholdKey(existing.encrypted_token) : null;
@@ -135,11 +110,11 @@ export async function PUT(request: Request) {
     })
     .select("*")
     .single();
-  if (error || !saved) return NextResponse.json({ error: `The connection couldn't be saved: ${error?.message}` }, { status: 500 });
+  if (error || !saved) return refuse(500, `The connection couldn't be saved: ${error?.message}`);
 
   // Live updates when Up can reach this server; without them, transactions
   // arrive whenever someone opens Costs.
-  const hookUrl = upWebhookUrl(origin(request), saved.hook_id as string);
+  const hookUrl = upWebhookUrl(origin(req.request), saved.hook_id as string);
   if (hookUrl) {
     try {
       const hook = await createUpWebhook(pasted, hookUrl);
@@ -158,36 +133,27 @@ export async function PUT(request: Request) {
   } catch (err) {
     console.warn("[up-bank] first sync failed", err instanceof Error ? err.message : err);
   }
-  return NextResponse.json(await upBankStatus(req.admin, req.userId, req.groupId));
-}
+  return await upBankStatus(req.admin, req.userId, req.groupId);
+});
 
-export async function POST() {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
-  if (!(await upBankAllowed(req.admin, req.groupId))) return NextResponse.json({ error: UP_NOT_ALLOWED }, { status: 403 });
+export const POST = bankRoute(async (req) => {
+  if (!(await upBankAllowed(req.admin, req.groupId))) return refuse(403, UP_NOT_ALLOWED);
   const row = await upConnectionRow(req.admin, req.userId);
-  if (!row) return NextResponse.json({ error: "Up isn't connected." }, { status: 404 });
-  let saved: number | null;
-  try {
-    saved = await syncUp(req.admin, row);
-  } catch (err) {
-    return upErrorResponse(err);
-  }
+  if (!row) return refuse(404, "Up isn't connected.");
+  const saved = await syncUp(req.admin, row);
   const result: UpBankSyncResult = { status: await upBankStatus(req.admin, req.userId, req.groupId), saved: saved ?? 0 };
-  return NextResponse.json(result);
-}
+  return result;
+});
 
-export async function DELETE() {
-  const req = await upRequest();
-  if ("error" in req) return req.error;
+export const DELETE = bankRoute(async (req) => {
   const row = await upConnectionRow(req.admin, req.userId);
   if (row?.webhook_id) {
     const token = decryptHouseholdKey(row.encrypted_token);
     if (token) await deleteUpWebhook(token, row.webhook_id);
   }
   const error = await removeBankFeed(req.admin, req.userId, UP_SOURCE);
-  if (error) return NextResponse.json({ error }, { status: 500 });
+  if (error) return refuse(500, error);
   const gone = await req.admin.from("up_bank_connections").delete().eq("user_id", req.userId);
-  if (gone.error) return NextResponse.json({ error: gone.error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
-}
+  if (gone.error) return refuse(500, gone.error.message);
+  return { ok: true };
+});

@@ -133,3 +133,9 @@ export async function extractPdfTextPages(
     await task.destroy();
   }
 }
+
+/** The bytes of a PDF an app sent as base64, with or without a data URL's prefix. */
+export function pdfBytes(pdf: unknown): ArrayBuffer {
+  const buf = Buffer.from(String(pdf).replace(/^data:[^;]+;base64,/, ""), "base64");
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+}

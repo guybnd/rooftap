@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
 import { helperCanShare, isTrustLevel, isModuleId, moduleHelper, parseAssistantSettings, parseHelperSettings, type AssistantSettings } from "@homeup/core";
 import { resolveServerKeys } from "@/lib/admin-config";
 import { householdKeys } from "@/lib/ai/household-keys";
 import { SERVER_BRAIN_KEYS, assistantModelChoices, isAllowedModelPick } from "@/lib/assistant/provider";
-import { assistantErrorResponse, assistantRequest, loadSettings } from "@/lib/assistant/service";
+import { assistantErrorResponse, loadSettings } from "@/lib/assistant/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { assistantRoute } from "@/lib/assistant/route";
 
 async function modelChoices(admin: SupabaseClient, groupId: string) {
   const [keys, lookup] = await Promise.all([householdKeys(admin, groupId), resolveServerKeys(SERVER_BRAIN_KEYS)]);
@@ -12,19 +12,15 @@ async function modelChoices(admin: SupabaseClient, groupId: string) {
 }
 
 // HOUP-443: the household's assistant settings. Everyone reads them; owners change them.
-export async function GET() {
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
+export const GET = assistantRoute({ allowNoAccess: true }, async (ctx) => {
   const [settings, models] = await Promise.all([loadSettings(ctx.admin, ctx.groupId), modelChoices(ctx.admin, ctx.groupId)]);
-  return NextResponse.json({ settings, isOwner: ctx.isOwner, models });
-}
+  return { settings, isOwner: ctx.isOwner, models };
+});
 
 const AT_LIMIT = new Set(["warn", "cheap", "stop"]);
 
-export async function PUT(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as Partial<AssistantSettings>;
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
+export const PUT = assistantRoute({ allowNoAccess: true }, async (ctx) => {
+  const body = await ctx.json<Partial<AssistantSettings>>();
   if (!ctx.isOwner) return assistantErrorResponse(403, "Only household owners can change the assistant.");
 
   const current = await loadSettings(ctx.admin, ctx.groupId);
@@ -71,5 +67,5 @@ export async function PUT(request: Request) {
 
   const { data, error } = await ctx.admin.from("assistant_settings").upsert(row, { onConflict: "group_id" }).select("*").single();
   if (error) return assistantErrorResponse(500, error.message);
-  return NextResponse.json({ settings: parseAssistantSettings(data) });
-}
+  return { settings: parseAssistantSettings(data) };
+});

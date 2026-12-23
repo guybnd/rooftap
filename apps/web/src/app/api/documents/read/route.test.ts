@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getSessionUserMock = vi.fn();
 vi.mock("@/lib/supabase/session", () => ({ getSessionUser: getSessionUserMock }));
 vi.mock("@/lib/server-modules", () => ({ requireModules: async () => null }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+const member = { select: () => member, eq: () => member, limit: () => member, maybeSingle: async () => ({ data: { group_id: "g1", role: "member" } }) };
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: () => member }) }));
 vi.mock("@/lib/mcp/tool-kit", () => ({ personToday: async () => "2026-12-22" }));
 
 const resolveAiKeyMock = vi.fn();
@@ -14,7 +15,7 @@ vi.mock("@/lib/ai/access", async () => {
       super(code);
     }
   }
-  return { AiBlockedError, memberGroupId: async () => "g1", resolveAiKey: resolveAiKeyMock, recordAiRead: recordAiReadMock };
+  return { AiBlockedError, resolveAiKey: resolveAiKeyMock, recordAiRead: recordAiReadMock };
 });
 
 const readWithModelMock = vi.fn();

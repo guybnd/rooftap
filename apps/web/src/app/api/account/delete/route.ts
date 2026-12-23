@@ -1,14 +1,12 @@
 import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
-import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getSessionUser } from "@/lib/supabase/session";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { apartmentPhotoPath, documentBucket, type DocumentSource } from "@homeup/core";
 import { homePhotoGroups, isLegacyPdfPath } from "@/lib/files/kinds";
 import { safePathParts } from "@/lib/files/paths";
 import { serverFiles } from "@/lib/files/server-files";
 import { isDemoUser } from "@/lib/demo-account/reset";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 // Deletes the signed-in person's account (Play Store: in the app and on the
 // web page /delete-account). prepare_account_deletion hands each shared
@@ -24,32 +22,29 @@ import { isDemoUser } from "@/lib/demo-account/reset";
 // sit under the uploader's id or in pdf-extracts/, found through their rows.
 const BUCKETS = ["documents", "cost-documents", "assistant-photos", "apartment-photos", "recipe-photos"];
 
-export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
-  if (isDemoUser(user.id)) return NextResponse.json({ error: "The demo account can't be deleted" }, { status: 403 });
+export const POST = sessionRoute({}, async (req) => {
+  const { userId, request, json } = req;
+  if (isDemoUser(userId)) return refuse(403, "The demo account can't be deleted");
 
   // JSON only: a cross-site form can send a text/plain body with the same
   // words, but not this content type without a CORS preflight.
   if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
-    return NextResponse.json({ error: "Send JSON" }, { status: 415 });
+    return refuse(415, "Send JSON");
   }
-  const body = await request.json().catch(() => null);
-  if (body?.confirm !== "delete") return NextResponse.json({ error: "Confirm the delete" }, { status: 400 });
+  if ((await json()).confirm !== "delete") return refuse(400, "Confirm the delete");
 
-  const admin = createAdminClient();
-
+  const { admin } = req;
   // Files the going households' rows name outside their own folders (older
   // home search photos), read before the rows cascade away.
-  const { data: plan, error: planError } = await admin.rpc("account_deletion_plan_for", { p_user: user.id });
-  if (planError) return NextResponse.json({ error: "Could not read your households" }, { status: 500 });
+  const { data: plan, error: planError } = await admin.rpc("account_deletion_plan_for", { p_user: userId });
+  if (planError) return refuse(500, "Could not read your households");
   const goingIds = ((plan ?? []) as { group_id: string; outcome: string }[]).filter((r) => r.outcome === "deleted").map((r) => r.group_id);
   let homePhotoPaths: string[] = [];
   try {
     if (goingIds.length > 0) homePhotoPaths = await homePhotoPathsOf(admin, goingIds);
   } catch (e) {
     reportError("[account/delete] could not read home search photos:", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "Could not read your households" }, { status: 500 });
+    return refuse(500, "Could not read your households");
   }
 
   // HOUP-851: the person's own "Just me" files leave with them, also from
@@ -57,30 +52,30 @@ export async function POST(request: Request) {
   const { data: justMeRows, error: justMeError } = await admin
     .from("documents")
     .select("storage_path, source")
-    .eq("uploaded_by", user.id)
+    .eq("uploaded_by", userId)
     .eq("private", true);
-  if (justMeError) return NextResponse.json({ error: "Could not read your files" }, { status: 500 });
+  if (justMeError) return refuse(500, "Could not read your files");
   const { data: justMeReceipts, error: receiptError } = await admin
     .from("cost_documents")
     .select("storage_path")
-    .eq("uploaded_by", user.id)
+    .eq("uploaded_by", userId)
     .eq("private", true);
-  if (receiptError) return NextResponse.json({ error: "Could not read your files" }, { status: 500 });
+  if (receiptError) return refuse(500, "Could not read your files");
   const justMeFiles = [
     ...((justMeRows ?? []) as { storage_path: string; source: DocumentSource }[]).map((r) => ({ bucket: documentBucket(r.source), path: r.storage_path })),
     ...((justMeReceipts ?? []) as { storage_path: string }[]).map((r) => ({ bucket: "cost-documents", path: r.storage_path })),
   ];
 
-  const { data: deleted, error: prepError } = await admin.rpc("prepare_account_deletion", { p_user: user.id });
+  const { data: deleted, error: prepError } = await admin.rpc("prepare_account_deletion", { p_user: userId });
   if (prepError) {
     reportError("[account/delete] prepare failed:", prepError.message);
-    return NextResponse.json({ error: "Could not delete your account" }, { status: 500 });
+    return refuse(500, "Could not delete your account");
   }
 
-  const { error: deleteError } = await authGateway.admin.deleteUser(admin, user.id);
+  const { error: deleteError } = await authGateway.admin.deleteUser(admin, userId);
   if (deleteError) {
     reportError("[account/delete] auth delete failed:", deleteError.message);
-    return NextResponse.json({ error: "Could not delete your account" }, { status: 500 });
+    return refuse(500, "Could not delete your account");
   }
 
   await removeHouseholdFiles(admin, (deleted ?? []) as string[], homePhotoPaths).catch((err) =>
@@ -92,8 +87,8 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});
 
 async function removeHouseholdFiles(admin: SupabaseClient, groupIds: string[], homePhotoPaths: string[]) {
   const files = serverFiles(admin);

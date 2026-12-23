@@ -1,9 +1,8 @@
 import { reportError } from "@homeup/core";
-import { NextRequest, NextResponse } from "next/server";
 import { lookupRefusal } from "@/lib/limits";
-import { getSessionUser } from "@/lib/supabase/session";
 import { queryOverpass } from "@/lib/gateways/overpass";
 import type { NearbyPOI } from '@homeup/core';
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 const cache = new Map<string, { pois: NearbyPOI[]; expires: number }>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -55,41 +54,27 @@ function parseElements(elements: OverpassElement[], south: number, west: number,
   return pois;
 }
 
-
-export async function GET(request: NextRequest) {
-  // Signed-in people only: the middleware lets any request with a Bearer
-  // header through to /api, so the route checks the token itself.
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  const { searchParams } = request.nextUrl;
-  const south = parseFloat(searchParams.get("south") ?? "");
-  const west = parseFloat(searchParams.get("west") ?? "");
-  const north = parseFloat(searchParams.get("north") ?? "");
-  const east = parseFloat(searchParams.get("east") ?? "");
+export const GET = sessionRoute({}, async ({ userId, query }) => {
+  const south = parseFloat(query.get("south") ?? "");
+  const west = parseFloat(query.get("west") ?? "");
+  const north = parseFloat(query.get("north") ?? "");
+  const east = parseFloat(query.get("east") ?? "");
 
   if ([south, west, north, east].some(isNaN)) {
-    return NextResponse.json(
-      { error: "south, west, north, east query parameters are required" },
-      { status: 400 }
-    );
+    return refuse(400, "south, west, north, east query parameters are required");
   }
 
   if (north - south > 0.2 || east - west > 0.2) {
-    return NextResponse.json(
-      { error: "Bounding box too large (max ~20km)" },
-      { status: 400 }
-    );
+    return refuse(400, "Bounding box too large (max ~20km)");
   }
 
   const cacheKey = `${south.toFixed(3)},${west.toFixed(3)},${north.toFixed(3)},${east.toFixed(3)}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expires > Date.now()) {
-    return NextResponse.json({ pois: cached.pois });
+    return { pois: cached.pois };
   }
 
-  const refused = await lookupRefusal(user.id);
+  const refused = await lookupRefusal(userId);
   if (refused) return refused;
 
   try {
@@ -99,12 +84,9 @@ export async function GET(request: NextRequest) {
     const pois = parseElements(elements, south, west, north, east);
 
     cache.set(cacheKey, { pois, expires: Date.now() + CACHE_TTL_MS });
-    return NextResponse.json({ pois });
+    return { pois };
   } catch (err) {
     reportError("Overpass proxy error:", err);
-    return NextResponse.json(
-      { error: "Failed to fetch POI data" },
-      { status: 502 }
-    );
+    return refuse(502, "Failed to fetch POI data");
   }
-}
+});

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/supabase/session", () => ({ getSessionUser: async () => ({ id: "u1" }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/assistant/service", () => ({
-  assistantRequest: vi.fn(async () => ({ userId: "u1", groupId: "g1" })),
+  assistantContextFor: vi.fn(async () => ({ userId: "u1", groupId: "g1" })),
   assistantErrorResponse: (status: number, error: string) => Response.json({ error }, { status }),
   decideProposal: vi.fn(async () => ({ ok: true, message: { id: "m1" }, outcome: null })),
 }));

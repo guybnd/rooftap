@@ -39,14 +39,14 @@ describe("GET /api/admin/parsing-provider", () => {
     requireServerOperatorMock.mockResolvedValue({ error: gateError });
     const { GET } = await import("./route");
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/parsing-provider"));
     expect(res).toBe(gateError);
   });
 
   it("a server operator gets the provider status", async () => {
     const { GET } = await import("./route");
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/parsing-provider"));
     const json = await res.json();
     expect(res.status).toBe(200);
     expect(json.provider).toBe("");

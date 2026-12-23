@@ -26,6 +26,12 @@ describe("checkBaseline", () => {
     );
   });
 
+  it("reads a Windows path as the baseline's path", () => {
+    const warn = vi.fn();
+    checkBaseline({ name: "T", counts: ["apps\\web\\src\\a.ts: X"], baseline: { "apps/web/src/a.ts: X": 1 }, warn });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("warns, and does not fail, when a count shrinks or a key goes away", () => {
     const warn = vi.fn();
     const result = checkBaseline({ name: "T", counts: { a: 1 }, baseline: { a: 3, gone: 2 }, warn });

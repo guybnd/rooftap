@@ -1,7 +1,6 @@
 import { envValue } from "@/lib/env";
-import { NextResponse } from "next/server";
-import { requireServerOperator } from "@/lib/admin-auth";
 import { getAdminConfigValue, setAdminConfigValue } from "@/lib/admin-config";
+import { operatorRoute, refuse } from "@/lib/api-route";
 
 // HOUP-43/HOUP-242: server-operator-only setting for which AI provider
 // handles all parsing (listing/receipt/recipe) — server-global, so the gate
@@ -23,10 +22,7 @@ const PROVIDERS: ProviderDefinition[] = [
 
 const PROVIDER_IDS = new Set(PROVIDERS.map((p) => p.id));
 
-export async function GET() {
-  const gate = await requireServerOperator();
-  if ("error" in gate) return gate.error;
-
+export const GET = operatorRoute({}, async () => {
   const provider = (await getAdminConfigValue("AI_PARSING_PROVIDER")) ?? "";
 
   const providers = await Promise.all(
@@ -37,21 +33,17 @@ export async function GET() {
     })
   );
 
-  return NextResponse.json({ provider, providers });
-}
+  return { provider, providers };
+});
 
-export async function PUT(request: Request) {
-  const gate = await requireServerOperator();
-  if ("error" in gate) return gate.error;
-
-  const body = await request.json().catch(() => null);
-  const provider: string | undefined = body?.provider;
+export const PUT = operatorRoute({}, async ({ json }) => {
+  const { provider } = await json<{ provider?: string }>();
 
   // "" clears back to the no-regression default (legacy per-type split).
   if (provider !== "" && (!provider || !PROVIDER_IDS.has(provider))) {
-    return NextResponse.json({ error: "A valid provider is required" }, { status: 400 });
+    return refuse(400, "A valid provider is required");
   }
 
   await setAdminConfigValue("AI_PARSING_PROVIDER", provider);
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});

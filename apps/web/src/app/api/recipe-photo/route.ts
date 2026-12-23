@@ -1,10 +1,7 @@
-import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
 import { storeRecipeJpeg } from "@/lib/recipe-photo-server";
-import { getSessionUser } from "@/lib/supabase/session";
-import { requireModules } from "@/lib/server-modules";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { refuse, sessionRoute } from "@/lib/api-route";
 
 // A recipe picture from the phone (core recipes/photos.ts). The phone has no
 // way to shrink a photo before it uploads, so it sends the camera or gallery
@@ -14,30 +11,23 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const BODY_MAX = 15_000_000;
 
-export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const off = await requireModules(user.id, "recipes");
-  if (off) return off;
-
-  const recipeId = new URL(request.url).searchParams.get("recipe") ?? "";
-  if (!/^[0-9a-f-]{36}$/i.test(recipeId)) return NextResponse.json({ error: "Which recipe?" }, { status: 400 });
+export const POST = sessionRoute({ modules: ["recipes"] }, async ({ userId, admin, request, query }) => {
+  const recipeId = query.get("recipe") ?? "";
+  if (!/^[0-9a-f-]{36}$/i.test(recipeId)) return refuse(400, "Which recipe?");
   const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > BODY_MAX) return NextResponse.json({ error: "That picture is too big." }, { status: 413 });
-
-  const admin = createAdminClient();
+  if (length > BODY_MAX) return refuse(413, "That picture is too big.");
   const { data: recipe } = await admin.from("recipes").select("group_id").eq("id", recipeId).maybeSingle();
-  if (!recipe) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!recipe) return refuse(404, "Not found");
   const { data: member } = await admin
     .from("group_members")
     .select("user_id")
     .eq("group_id", recipe.group_id)
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
-  if (!member) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!member) return refuse(404, "Not found");
 
   const bytes = Buffer.from(await request.arrayBuffer());
-  if (!bytes.byteLength || bytes.byteLength > BODY_MAX) return NextResponse.json({ error: "That picture is too big." }, { status: 413 });
+  if (!bytes.byteLength || bytes.byteLength > BODY_MAX) return refuse(413, "That picture is too big.");
   let jpeg: Buffer;
   try {
     jpeg = await sharp(bytes, { failOn: "none" })
@@ -47,9 +37,9 @@ export async function POST(request: Request) {
       .jpeg({ quality: 80 })
       .toBuffer();
   } catch {
-    return NextResponse.json({ error: "That file isn't a picture." }, { status: 400 });
+    return refuse(400, "That file isn't a picture.");
   }
   const path = recipePhotoPath(recipe.group_id, recipeId, "image/jpeg");
-  if (!(await storeRecipeJpeg(admin, path, jpeg))) return NextResponse.json({ error: "The picture couldn't be stored." }, { status: 500 });
-  return NextResponse.json({ path });
-}
+  if (!(await storeRecipeJpeg(admin, path, jpeg))) return refuse(500, "The picture couldn't be stored.");
+  return { path };
+});

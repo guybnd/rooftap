@@ -30,9 +30,7 @@ import {
 } from "@homeup/core";
 import { billingMode, householdTier } from "@/lib/limits";
 import { canStoreHouseholdKeys, decryptHouseholdKey } from "@/lib/ai/household-keys";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getSessionUser } from "@/lib/supabase/session";
-import { resolveGroupId } from "@/lib/pat";
+import { guardedRoute, memberCaller, type Handler, type MemberCaller, type RouteHandler, type RouteParams } from "@/lib/api-route";
 import { saveBankAccounts, saveBankTransactions } from "@/lib/connectors/bank-feed";
 
 // Up Bank connector: talking to Up's API for one person (packages/core
@@ -1002,21 +1000,23 @@ export async function visibleBankTransactions(
 
 // ── Route front half ─────────────────────────────────────────────────────
 
-export type UpRequest = { error: NextResponse } | { admin: SupabaseClient; userId: string; groupId: string; /** Only the person asking reads the answer. */ shared: false };
+/** What a bank route works with. `shared: false`: only the person asking reads the answer. */
+export type BankCaller = MemberCaller & { shared: false };
 
-/** A signed-in user (cookie or Bearer) in a household. */
-export async function upRequest(): Promise<UpRequest> {
-  const user = await getSessionUser();
-  if (!user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  const admin = createAdminClient();
-  const groupId = await resolveGroupId(admin, user.id);
-  if (!groupId) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
-  return { admin, userId: user.id, groupId, shared: false };
+/** An /api/up-bank or /api/bank-import route: a signed-in person in a household. An error from Up answers with its own words. */
+export function bankRoute<P extends RouteParams = RouteParams>(handler: Handler<BankCaller, P>): RouteHandler<P> {
+  return guardedRoute<BankCaller, P>(
+    async (req) => {
+      const caller = await memberCaller(req, {});
+      return caller instanceof Response ? caller : { ...caller, shared: false };
+    },
+    { onError: upErrorResponse },
+    handler
+  );
 }
 
-export function upErrorResponse(err: unknown) {
-  if (err instanceof UpApiError) {
-    return NextResponse.json({ error: err.message }, { status: err.status === 401 ? 400 : err.status });
-  }
-  return NextResponse.json({ error: err instanceof Error ? err.message : "Something went wrong." }, { status: 500 });
+/** Up's own refusals, in its words. Anything else is ours: the route builder reports it and answers for it. */
+function upErrorResponse(err: unknown) {
+  if (!(err instanceof UpApiError)) return undefined;
+  return NextResponse.json({ error: err.message }, { status: err.status === 401 ? 400 : err.status });
 }

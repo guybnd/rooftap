@@ -8,11 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const pkg = require.resolve('react-native-svg/package.json');
 const brush = path.join(path.dirname(pkg), 'android/src/main/java/com/horcrux/svg/Brush.java');
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 describe('react-native-svg radial gradient patch', () => {
   it('is applied: a radial gradient with no radius paints a plain colour', () => {

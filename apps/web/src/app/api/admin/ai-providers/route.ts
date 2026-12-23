@@ -1,5 +1,4 @@
 import { reportError } from "@homeup/core";
-import { NextResponse } from "next/server";
 import {
   AI_CATALOG,
   AI_PROVIDER_ORDER,
@@ -10,9 +9,9 @@ import {
   isBuiltInProvider,
   type AiProvidersStatus,
 } from "@homeup/core";
-import { requireServerOperator } from "@/lib/admin-auth";
 import { getAdminConfigValue, loadAiServerSettings, resolveServerKey, setAdminConfigValue } from "@/lib/admin-config";
 import { usable } from "@/lib/assistant/provider";
+import { operatorRoute, refuse } from "@/lib/api-route";
 
 // Settings > AI providers: the server operator's keys, custom providers,
 // the models households may pick and the model for each job (core
@@ -35,22 +34,18 @@ async function status(): Promise<AiProvidersStatus> {
   return { settings, providers: [...builtIn, ...custom], models: allAiModels(settings) };
 }
 
-export async function GET() {
-  const gate = await requireServerOperator();
-  if ("error" in gate) return gate.error;
-  return NextResponse.json(await status());
-}
+export const GET = operatorRoute({}, async () => {
+  return await status();
+});
 
 /**
  * Body: `{ settings }` to replace the AI settings (anything invalid is
  * dropped), or `{ key: { provider, value } }` to store a provider's key.
  * A custom provider's key may be cleared with an empty value.
  */
-export async function PUT(request: Request) {
-  const gate = await requireServerOperator();
-  if ("error" in gate) return gate.error;
-  const body = (await request.json().catch(() => null)) as { settings?: unknown; key?: { provider?: unknown; value?: unknown } } | null;
-  if (!body) return NextResponse.json({ error: "Nothing to save" }, { status: 400 });
+export const PUT = operatorRoute({}, async ({ jsonOrNull }) => {
+  const body = await jsonOrNull<{ settings?: unknown; key?: { provider?: unknown; value?: unknown } }>();
+  if (!body) return refuse(400, "Nothing to save");
 
   try {
     if (body.settings !== undefined) {
@@ -66,18 +61,18 @@ export async function PUT(request: Request) {
       const provider = typeof body.key.provider === "string" ? body.key.provider : "";
       const value = typeof body.key.value === "string" ? body.key.value.trim() : "";
       if (isBuiltInProvider(provider)) {
-        if (!value) return NextResponse.json({ error: "Paste a key first" }, { status: 400 });
+        if (!value) return refuse(400, "Paste a key first");
         await setAdminConfigValue(AI_CATALOG[provider].keyName, value);
       } else {
         const settings = await loadAiServerSettings();
-        if (!settings.custom.some((c) => c.id === provider)) return NextResponse.json({ error: "Unknown provider" }, { status: 400 });
+        if (!settings.custom.some((c) => c.id === provider)) return refuse(400, "Unknown provider");
         await setAdminConfigValue(customProviderKeyName(provider), value);
       }
     }
   } catch (err) {
     reportError("[admin/ai-providers] save failed", err);
     const reason = err instanceof Error ? err.message : "unknown error";
-    return NextResponse.json({ error: `The server couldn't save that: ${reason}` }, { status: 500 });
+    return refuse(500, `The server couldn't save that: ${reason}`);
   }
-  return NextResponse.json(await status());
-}
+  return await status();
+});

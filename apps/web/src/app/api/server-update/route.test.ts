@@ -33,28 +33,28 @@ describe("GET /api/server-update", () => {
   it("needs a sign-in", async () => {
     getSessionUserMock.mockResolvedValue(null);
     const { GET } = await import("./route");
-    expect((await GET()).status).toBe(401);
+    expect((await GET(new Request("http://localhost/api/server-update"))).status).toBe(401);
   });
 
   it("tells a server operator", async () => {
     vi.stubEnv("SERVER_OPERATOR_EMAILS", "me@example.com");
     const { GET } = await import("./route");
-    expect(await (await GET()).json()).toEqual({ update: UPDATE, updater: UPDATER });
+    expect(await (await GET(new Request("http://localhost/api/server-update"))).json()).toEqual({ update: UPDATE, updater: UPDATER });
   });
 
   it("tells nobody else on a server with operators, and asks GitHub nothing", async () => {
     vi.stubEnv("SERVER_OPERATOR_EMAILS", "admin@example.com");
     owners = 1;
     const { GET } = await import("./route");
-    expect(await (await GET()).json()).toEqual({ update: null, updater: null });
+    expect(await (await GET(new Request("http://localhost/api/server-update"))).json()).toEqual({ update: null, updater: null });
     expect(serverUpdateMock).not.toHaveBeenCalled();
     expect(readUpdaterMock).not.toHaveBeenCalled();
   });
 
   it("tells household owners on a server with no operators, but not members", async () => {
     const { GET } = await import("./route");
-    expect(await (await GET()).json()).toEqual({ update: null, updater: null });
+    expect(await (await GET(new Request("http://localhost/api/server-update"))).json()).toEqual({ update: null, updater: null });
     owners = 1;
-    expect(await (await GET()).json()).toEqual({ update: UPDATE, updater: UPDATER });
+    expect(await (await GET(new Request("http://localhost/api/server-update"))).json()).toEqual({ update: UPDATE, updater: UPDATER });
   });
 });

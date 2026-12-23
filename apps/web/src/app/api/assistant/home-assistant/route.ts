@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { demoRefusal } from "@/lib/demo-account/limits";
 import {
   homeAssistantBaseUrl,
@@ -8,7 +7,7 @@ import {
   type HomeAssistantStatus,
   type HomeAssistantToolInfo,
 } from "@homeup/core";
-import { assistantErrorResponse, assistantRequest, type AssistantContext } from "@/lib/assistant/service";
+import { assistantErrorResponse, type AssistantContext } from "@/lib/assistant/service";
 import { canStoreHouseholdKeys, decryptHouseholdKey, encryptHouseholdKey } from "@/lib/ai/household-keys";
 import {
   checkHomeAssistantHost,
@@ -17,6 +16,7 @@ import {
   homeAssistantToolInfo,
   toConnection,
 } from "@/lib/assistant/home-assistant";
+import { assistantRoute } from "@/lib/assistant/route";
 
 // HOUP-449: Settings > Assistant > Home Assistant. Everyone in the home sees
 // whether it is connected (address and the token's last four characters);
@@ -32,35 +32,29 @@ async function status(ctx: AssistantContext): Promise<HomeAssistantStatus> {
 
 const OWNERS_ONLY = "Only household owners can change the Home Assistant connection.";
 
-export async function GET() {
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
-  return NextResponse.json(await status(ctx));
-}
+export const GET = assistantRoute({ allowNoAccess: true }, async (ctx) => {
+  return await status(ctx);
+});
 
 /** Lists what Home Assistant offers, with the saved connection. */
-export async function POST() {
-  const ctx = await assistantRequest();
-  if ("error" in ctx) return ctx.error;
+export const POST = assistantRoute({}, async (ctx) => {
   if (!ctx.isOwner) return assistantErrorResponse(403, OWNERS_ONLY);
   const row = await homeAssistantRow(ctx.admin, ctx.groupId);
   if (!row) return assistantErrorResponse(404, "Home Assistant isn't connected.");
   const token = decryptHouseholdKey(row.encrypted_token);
   if (!token) return assistantErrorResponse(409, "The saved token can't be read on this server. Paste it again.");
   try {
-    return NextResponse.json({ tools: await homeAssistantToolInfo(row.url, token) });
+    return { tools: await homeAssistantToolInfo(row.url, token) };
   } catch (err) {
     return assistantErrorResponse(502, err instanceof Error ? err.message : "Couldn't reach Home Assistant.");
   }
-}
+});
 
-export async function PUT(request: Request) {
-  const ctx = await assistantRequest();
-  if ("error" in ctx) return ctx.error;
+export const PUT = assistantRoute({}, async (ctx) => {
   if (!ctx.isOwner) return assistantErrorResponse(403, OWNERS_ONLY);
   const demo = demoRefusal(ctx.userId);
   if (demo) return demo;
-  const body = ((await request.json().catch(() => null)) ?? {}) as HomeAssistantSaveInput;
+  const body = await ctx.json<HomeAssistantSaveInput>();
   const existing = await homeAssistantRow(ctx.admin, ctx.groupId);
 
   const url = body.url !== undefined ? homeAssistantBaseUrl(body.url) : existing?.url ?? null;
@@ -108,15 +102,13 @@ export async function PUT(request: Request) {
   });
   if (error) return assistantErrorResponse(500, `The connection couldn't be saved: ${error.message}`);
   forgetHomeAssistantTools(ctx.groupId);
-  return NextResponse.json({ status: await status(ctx), tools });
-}
+  return { status: await status(ctx), tools };
+});
 
-export async function DELETE() {
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
+export const DELETE = assistantRoute({ allowNoAccess: true }, async (ctx) => {
   if (!ctx.isOwner) return assistantErrorResponse(403, OWNERS_ONLY);
   const { error } = await ctx.admin.from("assistant_home_assistant").delete().eq("group_id", ctx.groupId);
   if (error) return assistantErrorResponse(500, error.message);
   forgetHomeAssistantTools(ctx.groupId);
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});

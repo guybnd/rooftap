@@ -1,17 +1,12 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { appEnv } from "@/lib/env";
+import { sameSecret } from "@/lib/same-secret";
 
 // The one check for scheduled-job routes (HOUP-860, gateway audit). The
 // hosted server's scheduler (Vercel Cron, apps/web/vercel.json) and a
 // self-hosted crontab both send `Authorization: Bearer $CRON_SECRET`.
-// api-route-guards.test.ts fails a `cron` route that doesn't call this.
-
-function sameSecret(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length > 0 && x.length === y.length && timingSafeEqual(x, y);
-}
+// api-route-guards.test.ts fails a `cron` route that isn't built with cronRoute
+// (lib/api-route.ts), which calls this.
 
 /** A 401 response when the request lacks the cron secret (or none is set), otherwise null. */
 export function requireCronAuth(request: Request): NextResponse | null {

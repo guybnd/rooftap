@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
-import { requireServerOperator } from "@/lib/admin-auth";
 import { resolveServerKey } from "@/lib/admin-config";
 import { KEY_VALIDATORS, testGoogleOAuthPair, type TestResult } from '@homeup/core';
 import { RUNTIME_KEY_NAMES, BUILD_TIME_KEY_NAMES } from "@/lib/admin-keys";
+import { operatorRoute, refuse } from "@/lib/api-route";
 
 // HOUP-46/HOUP-242: server-operator-only, on-demand key test — this config
 // is server-global, so the gate is requireServerOperator(), not group
@@ -14,15 +13,11 @@ import { RUNTIME_KEY_NAMES, BUILD_TIME_KEY_NAMES } from "@/lib/admin-keys";
 
 const NOT_SET: TestResult = { status: "unsupported", detail: "Not set" };
 
-export async function POST(request: Request): Promise<NextResponse> {
-  const gate = await requireServerOperator();
-  if ("error" in gate) return gate.error;
-
-  const body = await request.json().catch(() => null);
-  const key: string | undefined = body?.key;
+export const POST = operatorRoute({}, async ({ json }) => {
+  const { key } = await json<{ key?: string }>();
 
   if (!key || (!RUNTIME_KEY_NAMES.has(key) && !BUILD_TIME_KEY_NAMES.has(key))) {
-    return NextResponse.json({ error: "Unknown key" }, { status: 400 });
+    return refuse(400, "Unknown key");
   }
 
   if (key === "GOOGLE_CLIENT_ID") {
@@ -30,17 +25,17 @@ export async function POST(request: Request): Promise<NextResponse> {
       resolveServerKey("GOOGLE_CLIENT_ID"),
       resolveServerKey("GOOGLE_CLIENT_SECRET"),
     ]);
-    if (!clientId || !clientSecret) return NextResponse.json(NOT_SET);
+    if (!clientId || !clientSecret) return NOT_SET;
     const result = await testGoogleOAuthPair(clientId, clientSecret);
-    return NextResponse.json(result);
+    return result;
   }
 
   const value = await resolveServerKey(key);
-  if (!value) return NextResponse.json(NOT_SET);
+  if (!value) return NOT_SET;
 
   const validator = KEY_VALIDATORS[key];
-  if (!validator) return NextResponse.json({ status: "unsupported" } satisfies TestResult);
+  if (!validator) return { status: "unsupported" } satisfies TestResult;
 
   const result = await validator(value);
-  return NextResponse.json(result);
-}
+  return result;
+});

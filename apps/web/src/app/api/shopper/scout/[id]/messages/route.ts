@@ -1,11 +1,11 @@
 import { reportError } from "@homeup/core";
-import { NextResponse } from "next/server";
 import { aiBlockedMessage, isKeptFrom, parseScoutFollowUp, scoutAsksUsed, scoutBriefChanges, scoutLatestRun, scoutRefineLine, SCOUT_THREAD_MAX_ASKS, type ScoutMessage } from "@homeup/core";
 import { AiBlockedError, aiBlockedResponse } from "@/lib/ai/access";
 import { llmClient } from "@/lib/assistant/llm";
-import { shopperRequest } from "@/lib/shopper/route-helpers";
 import { scoutBrain, sourceSearch, startScoutRun } from "@/lib/shopper/scout";
 import { readThread, runFollowUp, threadRoot } from "@/lib/shopper/scout-thread";
+import { refuse } from "@/lib/api-route";
+import { shopperRoute } from "@/lib/shopper/route-helpers";
 
 // A follow-up in a Scout thread. The person's message is saved first, then
 // Scout either answers in words or, when the person changed what they want,
@@ -14,20 +14,16 @@ import { readThread, runFollowUp, threadRoot } from "@/lib/shopper/scout-thread"
 // the monthly Scout runs; a new search spends one like any other run.
 export const maxDuration = 60;
 
-type Params = { params: Promise<{ id: string }> };
-
-export async function POST(request: Request, { params }: Params) {
-  const { id } = await params;
-  const parsed = parseScoutFollowUp(await request.json().catch(() => null));
-  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
-  const req = await shopperRequest();
-  if ("error" in req) return req.error;
+export const POST = shopperRoute<{ id: string }>({}, async (req) => {
+  const { id } = req.params;
+  const parsed = parseScoutFollowUp(await req.jsonOrNull());
+  if ("error" in parsed) return refuse(400, parsed.error);
 
   const thread = await readThread(req.admin, id);
-  if (!thread || threadRoot(thread).group_id !== req.group.id || isKeptFrom(threadRoot(thread), req.userId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!thread || threadRoot(thread).group_id !== req.group.id || isKeptFrom(threadRoot(thread), req.userId)) return refuse(404, "Not found");
   const root = threadRoot(thread);
   if (scoutAsksUsed(thread.messages) >= SCOUT_THREAD_MAX_ASKS) {
-    return NextResponse.json({ error: "This search has had a lot of questions. Start a new Scout search to keep going." }, { status: 429 });
+    return refuse(429, "This search has had a lot of questions. Start a new Scout search to keep going.");
   }
   const pick = parsed.pick_id ? (thread.picks.find((p) => p.id === parsed.pick_id) ?? null) : null;
 
@@ -45,7 +41,7 @@ export async function POST(request: Request, { params }: Params) {
   };
 
   const asked = await save({ role: "user", text: parsed.text, pick_id: pick?.id ?? null });
-  if (!asked) return NextResponse.json({ error: "Could not send that. Try again." }, { status: 500 });
+  if (!asked) return refuse(500, "Could not send that. Try again.");
 
   let outcome: Awaited<ReturnType<typeof runFollowUp>>;
   try {
@@ -61,7 +57,7 @@ export async function POST(request: Request, { params }: Params) {
 
   if (outcome.kind !== "refine") {
     const answer = await save({ role: "scout", text: outcome.text });
-    return NextResponse.json({ messages: [asked, answer].filter(Boolean) });
+    return { messages: [asked, answer].filter(Boolean) };
   }
 
   // A new search spends a run, so it checks the plan's allowance this time.
@@ -72,14 +68,14 @@ export async function POST(request: Request, { params }: Params) {
         ? "This month's Scout searches on Rooftap's key are used up. Add your household's own AI key in Settings > AI keys to keep going."
         : aiBlockedMessage(forRun.blocked);
     const answer = await save({ role: "scout", text: `I can't search again right now. ${why}` });
-    return NextResponse.json({ messages: [asked, answer].filter(Boolean) });
+    return { messages: [asked, answer].filter(Boolean) };
   }
   const previous = (scoutLatestRun(thread) ?? root).brief;
   const run = await startScoutRun(req.admin, req.group, req.userId, outcome.brief, forRun.brain, { threadId: root.id, hiddenFrom: root.hidden_from ?? [] });
   if (!run) {
     const answer = await save({ role: "scout", text: "I couldn't start the new search. Try again." });
-    return NextResponse.json({ messages: [asked, answer].filter(Boolean) });
+    return { messages: [asked, answer].filter(Boolean) };
   }
   const answer = await save({ role: "scout", text: scoutRefineLine(outcome.summary, scoutBriefChanges(previous, outcome.brief)), search_id: run.id });
-  return NextResponse.json({ messages: [asked, answer].filter(Boolean), search: run });
-}
+  return { messages: [asked, answer].filter(Boolean), search: run };
+});

@@ -31,7 +31,7 @@ describe("GET /api/public-config", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://localhost:8000";
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/public-config"));
     const json = await res.json();
 
     expect(json).toEqual({
@@ -51,7 +51,7 @@ describe("GET /api/public-config", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://official.example.com";
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/public-config"));
     const json = await res.json();
 
     expect(json).toEqual({
@@ -72,7 +72,7 @@ describe("GET /api/public-config", () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
     process.env.HOMEUP_MODULES = "household, calendar,typo";
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/public-config"));
     const json = await res.json();
 
     expect(json.modules).toEqual(["household", "calendar"]);
@@ -84,7 +84,7 @@ describe("GET /api/public-config", () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
     process.env.HOMEUP_SCHEMA_VERSION = "20261020050000_mcp_oauth";
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/public-config"));
     const json = await res.json();
 
     expect(json.schemaVersion).toBe("20261020050000_mcp_oauth");
@@ -97,7 +97,7 @@ describe("GET /api/public-config", () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-secret";
     process.env.BYPASS_PASSWORD = "hunter2";
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/public-config"));
     const json = await res.json();
 
     expect(Object.keys(json).sort()).toEqual(["latestApp", "legal", "minAppRuntime", "modules", "schemaVersion", "supabaseAnonKey", "supabaseUrl", "version"]);
@@ -110,7 +110,7 @@ describe("GET /api/public-config", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://official.example.com";
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/public-config"));
 
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
   });
@@ -119,7 +119,7 @@ describe("GET /api/public-config", () => {
     resetEnv();
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
 
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/public-config"));
     const json = await res.json();
 
     expect(res.status).toBe(503);

@@ -1,13 +1,11 @@
-import { NextResponse } from "next/server";
-import { assistantErrorResponse, assistantRequest } from "@/lib/assistant/service";
+import { assistantErrorResponse } from "@/lib/assistant/service";
+import { assistantRoute } from "@/lib/assistant/route";
 
 // HOUP-444: an owner sets one person's monthly allowance or limits them to
 // lookups. The allowance follows the person everywhere they use the
 // assistant (the app now, Telegram later).
-export async function PUT(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { userId?: unknown; monthlyBudgetCents?: unknown; readOnly?: unknown };
-  const ctx = await assistantRequest({ allowNoAccess: true });
-  if ("error" in ctx) return ctx.error;
+export const PUT = assistantRoute({ allowNoAccess: true }, async (ctx) => {
+  const body = await ctx.json<{ userId?: unknown; monthlyBudgetCents?: unknown; readOnly?: unknown }>();
   if (!ctx.isOwner) return assistantErrorResponse(403, "Only household owners can change allowances.");
   if (typeof body.userId !== "string") return assistantErrorResponse(400, "userId is required");
 
@@ -30,5 +28,5 @@ export async function PUT(request: Request) {
 
   const { error } = await ctx.admin.from("assistant_member_limits").upsert(row, { onConflict: "group_id,user_id" });
   if (error) return assistantErrorResponse(500, error.message);
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});
