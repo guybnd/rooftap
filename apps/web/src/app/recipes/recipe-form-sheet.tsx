@@ -26,11 +26,8 @@ import {
   UNITS,
   stepForUnit,
   ingredientNameSuggestions,
-  itemMatchLibrary,
   ingredientStatus,
   ingredientMatchKey,
-  ingredientScanMatch,
-  stapleKeys,
   buildRecipe,
   buildRecipeIngredient,
   recipeCuisines,
@@ -42,6 +39,10 @@ import {
   useModules,
   type StepFormRow,
   type RecipeStepTimer,
+  type IngredientReviewState,
+  DEFAULT_STAPLE_KEYS,
+  type RecipeFormRow,
+  ingredientReviewState,
 } from '@homeup/core';
 import { EntityPhotoThumbnail } from '@/components/documents/entity-photo-thumbnail';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
@@ -53,34 +54,6 @@ import { Input } from '@/components/ui/input';
 import { IngredientQuickEditorSheet } from './ingredient-quick-editor-sheet';
 import { cn } from '@/lib/utils';
 
-// ── FLUX-205 (P2): draft-review row states ──────────────────────────────────────
-// During a scanned-draft review (recipe?.draft === true) only, each row's match
-// state is computed LIVE from the reactive `ingredients`/`allIngredients` props —
-// NOT from local `form.rows`, which only mirrors an unsaved name/qty/unit draft
-// and won't reactively reflect a quick-editor's direct store write.
-type ReviewState =
-  | { kind: 'silent' }
-  | { kind: 'suggestion'; candidate: { name: string } }
-  | { kind: 'new' }
-  | { kind: 'staple' };
-
-function computeReviewState(
-  ing: RecipeIngredient,
-  groceryItems: GroceryItem[],
-  allIngredients: RecipeIngredient[],
-  staples: ReadonlySet<string>,
-  aliases: ReadonlyMap<string, string>,
-): ReviewState {
-  // Recipes v2 R5: the same classifier as the match step, so staples and
-  // taught names agree with it.
-  const m = ingredientScanMatch(ing, { library: itemMatchLibrary(groceryItems, allIngredients), staples, aliases });
-  if (m.kind === 'staple') return { kind: 'staple' };
-  if (m.kind === 'matched') return { kind: 'silent' };
-  if (m.kind === 'check') return { kind: 'suggestion', candidate: { name: m.item } };
-  return { kind: 'new' };
-}
-
-const DEFAULT_STAPLE_KEYS = stapleKeys([]);
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
 
 interface RecipeFormSheetProps {
@@ -124,21 +97,10 @@ interface RecipeFormSheetProps {
   ) => void;
 }
 
-interface Row {
-  key: string;
-  id?: string;        // set for rows that already exist (edit)
-  name: string;
-  /** Linked canonical grocery item (FLUX-205) — round-tripped so a full-recipe
-   *  edit save doesn't silently drop an existing link. Chip/re-pick UI is P2/P3. */
-  itemName: string | null;
-  quantity: number | null;
-  unit: string;
-}
-
 let rowSeq = 0;
 const freshRowKey = () => `row-${rowSeq++}`;
 
-function emptyRow(): Row {
+function emptyRow(): RecipeFormRow {
   return { key: freshRowKey(), name: '', itemName: null, quantity: null, unit: '' };
 }
 
@@ -162,7 +124,7 @@ export function RecipeFormSheet({
   onRemember,
 }: RecipeFormSheetProps) {
   const buildInitial = useCallback(() => {
-    const rows: Row[] = (ingredients ?? [])
+    const rows: RecipeFormRow[] = (ingredients ?? [])
       .filter((i) => !i.deleted)
       .sort((a, b) => a.position - b.position)
       .map((i) => ({
@@ -226,7 +188,7 @@ export function RecipeFormSheet({
     [groceryItems],
   );
 
-  const setRow = (key: string, patch: Partial<Row>) =>
+  const setRow = (key: string, patch: Partial<RecipeFormRow>) =>
     setForm((f) => ({ ...f, rows: f.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) }));
   const addRow = () => setForm((f) => ({ ...f, rows: [...f.rows, emptyRow()] }));
   const removeRow = (key: string) =>
@@ -260,7 +222,7 @@ export function RecipeFormSheet({
     onPatchIngredient?.(id, patch);
     const row = form.rows.find((r) => r.id === id);
     if (!row) return;
-    const rowPatch: Partial<Row> = {};
+    const rowPatch: Partial<RecipeFormRow> = {};
     if (patch.name !== undefined) rowPatch.name = patch.name;
     if (patch.quantity !== undefined) rowPatch.quantity = patch.quantity;
     if (patch.unit !== undefined) rowPatch.unit = patch.unit ?? '';
@@ -294,7 +256,7 @@ export function RecipeFormSheet({
     ? form.rows.filter((row) => {
         if (!row.id || dismissedSuggestions.has(row.id)) return false;
         const live = (ingredients ?? []).find((i) => i.id === row.id);
-        return !!live && computeReviewState(live, groceryItems, allIngredients, staples, aliases).kind === 'suggestion';
+        return !!live && ingredientReviewState(live, groceryItems, allIngredients, staples, aliases).kind === 'suggestion';
       }).length
     : 0;
 
@@ -499,9 +461,9 @@ export function RecipeFormSheet({
           {form.rows.map((row) => {
             const liveIngredient = isDraftReview && row.id ? (ingredients ?? []).find((i) => i.id === row.id) : undefined;
             const rejected = !!row.id && dismissedSuggestions.has(row.id);
-            const rawState = liveIngredient ? computeReviewState(liveIngredient, groceryItems, allIngredients, staples, aliases) : null;
+            const rawState = liveIngredient ? ingredientReviewState(liveIngredient, groceryItems, allIngredients, staples, aliases) : null;
             // A rejected suggestion falls back to being treated as new/unlinked.
-            const reviewState: ReviewState | null =
+            const reviewState: IngredientReviewState | null =
               rawState?.kind === 'suggestion' && rejected ? { kind: 'new' } : rawState;
 
             return (

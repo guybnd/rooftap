@@ -20,12 +20,12 @@
 // a card that leaves is animated with the Web Animations API, which the
 // pager already uses for a card arriving.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
-import { POP_CARD_STAMP, POP_STACK, nowQueueIndex, nowStackRankIds, nowStackSteps, popTile, sectionHue, type NowCardLink, type PopLook } from '@homeup/core';
+import { POP_CARD_STAMP, POP_STACK, nowQueueIndex, nowStackRankIds, nowStackSteps, popTile, sectionHue, type NowCardLink, type PopLook, type NowCardPagerHandle } from '@homeup/core';
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from './slide-to-complete';
 import { DoneStamp } from '@/components/done-stamp';
-import { NowCardFrame, PagerButton, type NowCardPagerHandle, type NowCardPagerItem, type NowCardProps, type NowStackPos } from './now-card';
+import { NowCardFrame, PagerButton, type NowCardPagerItem, type NowCardProps, type NowStackPos } from './now-card';
 
 /** A card's step down the stack: where its hard drop would be. */
 const DAY_STEP = { dx: 5, dy: 6 };

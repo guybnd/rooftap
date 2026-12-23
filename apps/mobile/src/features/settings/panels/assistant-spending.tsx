@@ -24,6 +24,8 @@ import {
   type AssistantUsage,
   type AtLimit,
   type UsageSlice,
+  SPENDING_METER_CLASS,
+  budgetCentsText,
 } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { SettingsInset, SettingsLabel, SettingsPanel } from './settings-panel';
@@ -34,17 +36,12 @@ const AT_LIMIT: { value: AtLimit; label: string }[] = [
   { value: 'stop', label: 'Stop' },
 ];
 
-const METER_TONE = { ok: 'bg-success', warn: 'bg-warning', over: 'bg-destructive' } as const;
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
-
-function centsText(cents: number | null): string {
-  return cents === null ? '' : (cents / 100).toFixed(2);
-}
 
 function BudgetMeter({ spentMicros, budgetCents, warnAtPercent }: { spentMicros: number; budgetCents: number | null; warnAtPercent: number }) {
   if (budgetCents === null) return null;
   const tone = checkBudget(microsToCents(spentMicros), budgetCents, 'warn', warnAtPercent).status;
-  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={METER_TONE[tone]} status={tone === 'ok' ? 'fine' : undefined} />;
+  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={SPENDING_METER_CLASS[tone]} status={tone === 'ok' ? 'fine' : undefined} />;
 }
 
 function NumberRow({
@@ -103,8 +100,8 @@ function MoneyInput({
   disabled: boolean;
   onSave: (cents: number | null) => void;
 }) {
-  const [text, setText] = useState(centsText(value));
-  useEffect(() => setText(centsText(value)), [value]);
+  const [text, setText] = useState(budgetCentsText(value));
+  useEffect(() => setText(budgetCentsText(value)), [value]);
   return (
     <View className="w-28 flex-row items-center rounded-lg border border-input pl-2.5">
       <Text className="text-sm text-muted-foreground">$</Text>
@@ -118,7 +115,7 @@ function MoneyInput({
         onEndEditing={() => {
           const cents = text.trim() ? parsePriceInput(text) : null;
           if (cents !== value) onSave(cents);
-          else setText(centsText(cents));
+          else setText(budgetCentsText(cents));
         }}
         className="h-11 flex-1 border-0 text-right"
         style={TABULAR}

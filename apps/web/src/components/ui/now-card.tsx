@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
 import { usePopLook } from "@/hooks/use-pop-look";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "@/components/ui/icons";
-import { MOTION_DURATIONS_MS, MOTION_EASE, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink, type PopLook } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink, type PopLook, type NowCardPagerHandle } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
 import { NowCardStack } from "./now-card-stack";
@@ -224,14 +224,6 @@ function paintVars({ fill, look }: { fill: string; look: PopLook }): CSSProperti
     });
   }
   return vars as CSSProperties;
-}
-
-/** Steers the Pop stack from outside (Home's today bar and the row under the card, HOUP-884). */
-export interface NowCardPagerHandle {
-  /** Each move returns the id of the card it heads for, or null when the stack refuses it, so the today bar's mark sets off with the move (HOUP-916). */
-  goTo: (id: string) => string | null;
-  next: () => string | null;
-  back: () => string | null;
 }
 
 export interface NowCardPagerItem extends Omit<NowCardProps, "className"> {

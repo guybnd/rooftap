@@ -106,9 +106,8 @@ import {
   feedRowTone,
   memberColors,
   blockBandCss,
+  type MemberProfiles,
 } from '@homeup/core';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 type TypeFilter = HeroTypeFilter;
 

@@ -33,6 +33,7 @@ import {
   writtenWhileWaiting,
   type CommentItemPrivacy,
   type MentionOption,
+  type MemberProfiles,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import * as haptics from '../lib/haptics';
@@ -43,8 +44,6 @@ import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
 import Animated from 'react-native-reanimated';
 import { CommentMotionRow, useCommentSend } from './comment-send-motion';
 import { CachedImage } from './cached-image';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 export interface EntityCommentsProps {
   /** Comments table, e.g. "household_task_comments" */

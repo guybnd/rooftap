@@ -4,7 +4,7 @@
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import { POP_BLOBS, edgeTileShadow, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS } from '@homeup/core';
+import { POP_BLOBS, edgeTileShadow, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, type LeadingTileSize } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
@@ -31,8 +31,6 @@ export function usePopKeywordGlyph(text: string | null | undefined): LeadingTile
 
 // A title's keyword is the same every draw: scan the keyword list once per title.
 const keywordIconOf = cacheByKey((text: string) => popKeywordIcon(text), 1000);
-
-export type LeadingTileSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 /** A tile's box and corner radius for a size, e.g. for a layer drawn over it. */
 export function leadingTileShape(size: LeadingTileSize = 'lg'): { size: number; radius: number } {

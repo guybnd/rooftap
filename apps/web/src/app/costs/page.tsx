@@ -20,6 +20,7 @@ import {
   setupCostLine,
   type NewCostLine,
   pageReady,
+  memberLabel,
 } from '@homeup/core';
 import { COSTS_PANELS, useScreenPanels, type ScreenPanelsPrefs, deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, saveUserSettings, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -28,7 +29,6 @@ import { sectionIconFor } from '@/lib/section-icons';
 import { toastUndoAction } from '@/lib/undo-toast';
 import { CostModal } from './cost-modal';
 import { CostsOverview } from './costs-overview';
-import { memberLabel } from '../setup/member-label';
 import { MoneyView } from './money-view';
 import { upBankApi } from '@/lib/up-bank-client';
 import { useWideLayout } from '@/lib/desktop-layout';

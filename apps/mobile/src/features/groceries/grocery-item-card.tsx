@@ -57,10 +57,9 @@ import {
   unitQtyStep,
   type GroceryCustomAisle,
   type GroceryItem,
+  type MemberProfiles,
 } from '@homeup/core';
 import { GroceryItemQuickMenu } from './grocery-item-quick-menu';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 interface GroceryItemCardProps {
   item: GroceryItem;

@@ -19,15 +19,13 @@ import {
   type HomeAssistantStatus,
   type HomeAssistantToolInfo,
   type TrustLevel,
+  HOME_ASSISTANT_HELP,
 } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-
-const SETUP_HELP =
-  "In Home Assistant, add the Model Context Protocol Server integration, then make a long-lived access token on your profile page. The assistant sees what you expose to Assist.";
 
 function hostOf(url: string): string {
   try {
@@ -130,7 +128,7 @@ export function AssistantHomeAssistant() {
         connection
           ? "The assistant can check and control the devices you expose to Assist. Home Assistant changes can't be undone from Rooftap."
           : owner
-            ? SETUP_HELP
+            ? HOME_ASSISTANT_HELP
             : "An owner can connect Home Assistant so the assistant can check and control your home."
       }
     >
@@ -195,7 +193,7 @@ export function AssistantHomeAssistant() {
               onChange={(e) => setToken(e.target.value)}
               disabled={busy}
             />
-            {connection && <p className="px-1 text-xs text-muted-foreground">{SETUP_HELP}</p>}
+            {connection && <p className="px-1 text-xs text-muted-foreground">{HOME_ASSISTANT_HELP}</p>}
             <div className="flex gap-2">
               <Button disabled={busy || !url.trim() || (!connection && !token.trim())} onClick={() => void connect()}>
                 {busy ? "Connecting…" : connection ? "Save" : "Connect"}

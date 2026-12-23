@@ -52,6 +52,7 @@ import {
   useSetupRowPortals,
   useSetupStores,
   pageReady,
+  setupMoney,
 } from '@homeup/core';
 import { useLocalSearchParams } from 'expo-router';
 import { useDataCache } from '@/lib/data-cache';
@@ -64,7 +65,7 @@ import { QuickAddRow } from '@/features/setup/quick-add-row';
 import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { BulkActionsSheet } from '@/features/setup/bulk-actions-sheet';
 import { ListSlice, type RowPos } from '@homeup/ui';
-import { SetupListHeader, SetupBudgetFooter, money } from '@/features/setup/list-header';
+import { SetupListHeader, SetupBudgetFooter } from '@/features/setup/list-header';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 
 // HOUP-207: the browse-path flattened row union — one room produces a
@@ -320,7 +321,7 @@ export default function SetupSectionScreen() {
               <SegmentedBar counts={row.counts} />
             </View>
             <Text className="ml-auto text-xs tabular-nums text-muted-foreground">
-              <Text className="font-medium text-foreground">{money(row.est)}</Text>
+              <Text className="font-medium text-foreground">{setupMoney(row.est)}</Text>
               {row.outstanding > 0 && <Text> · {row.outstanding} to buy</Text>}
             </Text>
           </Pressable>
@@ -508,7 +509,7 @@ export default function SetupSectionScreen() {
                         <SegmentedBar counts={roll.counts} />
                       </View>
                       <Text className="ml-auto text-xs tabular-nums text-muted-foreground">
-                        <Text className="font-medium text-foreground">{money(roll.est)}</Text>
+                        <Text className="font-medium text-foreground">{setupMoney(roll.est)}</Text>
                         {roll.outstanding > 0 && <Text> · {roll.outstanding} to buy</Text>}
                       </Text>
                     </Pressable>

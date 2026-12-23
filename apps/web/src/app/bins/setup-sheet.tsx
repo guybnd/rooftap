@@ -9,6 +9,7 @@
 import { useRef, useState } from 'react';
 import { Camera, Plus, Trash2, X } from "@/components/ui/icons";
 import {
+ 
   BIN_LIDS,
   binChangeDraftDetail,
   binDraftWeekOffset,
@@ -21,29 +22,21 @@ import {
   type BinsApi,
   type BinStreamDraft,
   type GroupMember,
+  BIN_WEEKDAY_OPTIONS,
+  BIN_EVERY_OPTIONS,
+  memberLabel,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
 import { TimePicker } from '@/components/time-picker';
-import { memberLabel } from '@/app/setup/member-label';
 import { readCouncilCalendar, readHomeAssistantBins } from '@/lib/bins-api';
 import { cn } from '@/lib/utils';
 
 const BINS_SECTION = { id: 'bins', Icon: Trash2 };
 const CHIP = 'min-h-9 rounded-full bg-muted px-3 text-[12.5px] font-medium text-muted-foreground hover:text-foreground';
 const CHIP_ON = 'bg-primary/15 text-primary hover:text-primary';
-
-const WEEKDAY_OPTIONS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, i) => ({ value: String(i), label }));
-const EVERY_OPTIONS = [
-  { value: '1', label: 'Weekly' },
-  { value: '2', label: 'Fortnightly' },
-  { value: '3', label: '3 weeks' },
-  { value: '4', label: '4 weeks' },
-];
-
-type Method = 'manual' | 'council' | 'home-assistant';
 
 export function BinSetupSheet({
   isOpen,
@@ -186,7 +179,7 @@ export function BinSetupSheet({
                 size="sm"
                 value={String(s.weekday)}
                 onChange={(v) => updateStream(s.key, { weekday: Number(v), anchor_date: nextWeekdayISO(today, Number(v), weekOffset) })}
-                options={WEEKDAY_OPTIONS}
+                options={BIN_WEEKDAY_OPTIONS}
               />
             </FieldRow>
             <FieldRow label="How often">
@@ -195,7 +188,7 @@ export function BinSetupSheet({
                 size="sm"
                 value={String(s.every_weeks)}
                 onChange={(v) => updateStream(s.key, { every_weeks: Number(v), anchor_date: nextWeekdayISO(today, s.weekday) })}
-                options={EVERY_OPTIONS}
+                options={BIN_EVERY_OPTIONS}
               />
             </FieldRow>
             {s.every_weeks > 1 && (

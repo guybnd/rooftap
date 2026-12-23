@@ -1,5 +1,6 @@
 import { resolveParsingProvider } from "@/lib/admin-config";
 import { runStructuredParse, type AiCallKey } from "@/lib/ai/providers";
+import type { ParsedRecipeIngredient } from "@homeup/core";
 
 // HOUP-43: parsing now routes through `runStructuredParse`, which resolves
 // the owner's selected provider (`resolveParsingProvider`) and translates
@@ -202,14 +203,6 @@ export async function parseReceiptFromImages(dataUrls: string[], key?: AiCallKey
 }
 
 // ── Recipe parsing (FLUX-202) ─────────────────────────────────────────────────
-
-export interface ParsedRecipeIngredient {
-  name: string;
-  /** FLUX-205: the canonical grocery item this ingredient would be bought as. */
-  item: string;
-  quantity?: number;
-  unit?: string;
-}
 
 /** Recipes v2: one structured step; `ingredients` are positions in the ingredients list. */
 export interface ParsedRecipeStep {

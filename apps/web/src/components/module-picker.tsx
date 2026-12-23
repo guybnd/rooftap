@@ -33,6 +33,8 @@ import {
   type ModuleDef,
   type StartingSetId,
   type WelcomeGetJson,
+  STARTING_SET_LABELS,
+  firstStepSection,
 } from "@homeup/core";
 import { api } from "@/lib/api-client";
 
@@ -60,9 +62,6 @@ const locate = () =>
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 }
     );
   });
-
-/** Short names on the set control; the full ones are in core STARTING_SETS. */
-const SET_LABELS: Record<StartingSetId, string> = { everyday: "Everyday", moving: "Moving", everything: "Everything" };
 
 export function ModulePicker() {
   const { group, isGroupOwner, currentUserId, pendingInvitations, memberProfiles, groupMembers, refresh } = useDataCache();
@@ -211,7 +210,7 @@ export function ModulePicker() {
               <>
                 <SegmentedControl
                   ariaLabel="Starting sets"
-                  options={flow.sets.map((s) => ({ value: s.id, label: SET_LABELS[s.id] }))}
+                  options={flow.sets.map((s) => ({ value: s.id, label: STARTING_SET_LABELS[s.id] }))}
                   value={flow.set ?? ("" as StartingSetId)}
                   onChange={(id) => flow.chooseSet(id)}
                 />
@@ -317,7 +316,7 @@ export function ModulePicker() {
                 {flow.readySteps.map((s) => (
                   <ListItem key={s.id} asChild className="gap-3 p-3">
                     <Link href={s.href ?? "/home"} onClick={flow.finish}>
-                      <LeadingTile sectionId={stepSection(s.id)} Icon={sectionIconFor(stepSection(s.id))} size="sm" />
+                      <LeadingTile sectionId={firstStepSection(s.id)} Icon={sectionIconFor(firstStepSection(s.id))} size="sm" />
                       <ListItemContent>
                         <ListItemTitle>{s.title}</ListItemTitle>
                         <span className="text-xs text-muted-foreground">{s.meta}</span>
@@ -375,7 +374,3 @@ export function ModulePicker() {
   );
 }
 
-/** The section whose tile a First week step wears on Ready. */
-function stepSection(id: string): string {
-  return id === "dinner" ? "meals" : id === "bill" ? "costs" : "home";
-}

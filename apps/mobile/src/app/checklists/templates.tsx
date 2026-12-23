@@ -45,19 +45,13 @@ import {
   type ChecklistTemplateItem,
   type ChecklistType,
   dialog,
+  type TemplateDraftItem,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { randomUUID } from '@/lib/uuid';
 import { checklistTypeIcon } from '@/features/checklists/checklist-ui';
 import { useRows } from '@homeup/core';
-
-interface DraftItem {
-  key: string;
-  existingId: string | null;
-  label: string;
-  costDollars: string;
-}
 
 export default function ChecklistTemplatesScreen() {
   const insets = useSafeAreaInsets();
@@ -147,7 +141,7 @@ export default function ChecklistTemplatesScreen() {
   );
 
   const handleSave = React.useCallback(
-    (draft: { title: string; defaultType: ChecklistType; cadenceDays: number | null; items: DraftItem[] }) => {
+    (draft: { title: string; defaultType: ChecklistType; cadenceDays: number | null; items: TemplateDraftItem[] }) => {
       if (!group?.id) return;
       const cadence = draft.defaultType === 'repeating' ? draft.cadenceDays : null;
 
@@ -289,7 +283,7 @@ function TemplateEditor({
   template: ChecklistTemplate | null;
   items: ChecklistTemplateItem[];
   onClose: () => void;
-  onSave: (draft: { title: string; defaultType: ChecklistType; cadenceDays: number | null; items: DraftItem[] }) => void;
+  onSave: (draft: { title: string; defaultType: ChecklistType; cadenceDays: number | null; items: TemplateDraftItem[] }) => void;
   /** E4: delete sits alone at the end of the editor (existing templates only). */
   onDelete?: () => void;
 }) {
@@ -304,12 +298,12 @@ function TemplateEditor({
       logCosts: modules.feature('costs.from-checklists'),
     });
   const [cadence, setCadence] = React.useState<string>(template?.default_cadence_days != null ? String(template.default_cadence_days) : '7');
-  const [draftItems, setDraftItems] = React.useState<DraftItem[]>(() =>
+  const [draftItems, setDraftItems] = React.useState<TemplateDraftItem[]>(() =>
     items.map((it) => ({ key: it.id, existingId: it.id, label: it.label, costDollars: centsToDollars(it.default_cost_cents) }))
   );
 
   const addItem = () => setDraftItems((prev) => [...prev, { key: randomUUID(), existingId: null, label: '', costDollars: '' }]);
-  const updateItem = (key: string, patch: Partial<DraftItem>) =>
+  const updateItem = (key: string, patch: Partial<TemplateDraftItem>) =>
     setDraftItems((prev) => prev.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const removeItem = (key: string) => setDraftItems((prev) => prev.filter((d) => d.key !== key));
   const moveItem = (key: string, dir: -1 | 1) =>

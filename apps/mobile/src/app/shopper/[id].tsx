@@ -28,6 +28,7 @@ import {
   toast,
 } from '@homeup/ui';
 import {
+  dealToneClass,
   shopperWants$,
   shopperOffers$,
   shopperPriceSnapshots$,
@@ -59,12 +60,15 @@ import {
   type ShopperPriceSnapshot,
   type ShopperWant,
   type SourceDeal,
+  type PriceRange,
+  PRICE_RANGES,
+  type ShopperSourceInfo,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { randomUUID } from '@/lib/uuid';
-import { PriceChart, dealToneClass } from '@/features/shopper/price-chart';
+import { PriceChart } from '@/features/shopper/price-chart';
 import { WantFormSheet } from '@/features/shopper/want-form-sheet';
 import {
   addManualPrice,
@@ -72,16 +76,8 @@ import {
   removeManualPrice,
   shopperSources,
   wantDeals,
-  type ShopperSourceInfo,
 } from '@/features/shopper/shopper-api';
 import { useRows } from '@homeup/core';
-
-type Range = '30' | '90' | '365';
-const RANGES: { value: Range; label: string }[] = [
-  { value: '30', label: '30d' },
-  { value: '90', label: '90d' },
-  { value: '365', label: '1y' },
-];
 
 export default function ShopperItemScreen() {
   const insets = useSafeAreaInsets();
@@ -117,7 +113,7 @@ export default function ShopperItemScreen() {
   const series = React.useMemo(() => dailyLows(snapshots), [snapshots]);
   const verdict = React.useMemo(() => dealVerdict(want?.best_cents ?? null, series, today), [want?.best_cents, series, today]);
   const sortedOffers = React.useMemo(() => sortOffers(offers), [offers]);
-  const [range, setRange] = React.useState<Range>('90');
+  const [range, setRange] = React.useState<PriceRange>('90');
   const shownSeries = React.useMemo(() => priceWindow(series, today, Number(range)), [series, today, range]);
 
   const [checking, setChecking] = React.useState(false);
@@ -278,7 +274,7 @@ export default function ShopperItemScreen() {
         <Card className="gap-3 rounded-3xl px-4">
           <View className="flex-row items-center justify-between gap-3">
             <Text className="text-micro-label uppercase text-muted-foreground">Price history</Text>
-            <SegmentedControl accessibilityLabel="Range" size="sm" fitContent value={range} onChange={setRange} options={RANGES} />
+            <SegmentedControl accessibilityLabel="Range" size="sm" fitContent value={range} onChange={setRange} options={PRICE_RANGES} />
           </View>
           <PriceChart series={shownSeries} usual={usual} rating={verdict.rating} currency={currency} />
         </Card>

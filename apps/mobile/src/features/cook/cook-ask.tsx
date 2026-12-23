@@ -6,16 +6,13 @@
 import * as React from 'react';
 import { AppState, Pressable, View } from 'react-native';
 import { Sparkles } from '@homeup/ui/src/icons';
-import { cookDeviceId, useAssistantThread, useModules } from '@homeup/core';
+import { cookDeviceId, useAssistantThread, useModules, COOK_SUGGESTIONS } from '@homeup/core';
 import { BottomSheet, BottomSheetScrollView, Text, haptics, toast } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { ThreadFooter, ThreadMessages } from '@/features/assistant/thread-body';
 
 const askToast = { error: (m: string) => toast.error(m), message: (m: string) => toast.message(m) };
-
-/** Example asks for an empty sheet; tapping one sends it. */
-const SUGGESTIONS = ['What can I use instead?', 'Make it for 2', 'Add what I am missing to the list'];
 
 /** The header button and its sheet. While the Assistant module is off, a spacer keeps the header centred. */
 export function CookAsk({ recipeId, step }: { recipeId: string; step: number }) {
@@ -77,7 +74,7 @@ function CookAskSheet({
         <View className="px-4 py-2">
           {empty ? (
             <View className="flex-row flex-wrap gap-2 py-2">
-              {SUGGESTIONS.map((s) => (
+              {COOK_SUGGESTIONS.map((s) => (
                 <Pressable
                   key={s}
                   disabled={!isOnline}

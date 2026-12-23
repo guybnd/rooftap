@@ -14,6 +14,7 @@ import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
 import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from "@/components/ui/icons";
 import {
+  dealToneClass,
   shopperWants$,
   shopperOffers$,
   shopperPriceSnapshots$,
@@ -44,25 +45,21 @@ import {
   type ShopperPriceSnapshot,
   type ShopperWant,
   type SourceDeal,
+  type PriceRange,
+  PRICE_RANGES,
+  type ShopperSourceInfo,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { addManualPrice, lookupWhenSynced, removeManualPrice, shopperSources, wantDeals, type ShopperSourceInfo } from '@/lib/shopper-api';
+import { addManualPrice, lookupWhenSynced, removeManualPrice, shopperSources, wantDeals } from '@/lib/shopper-api';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { PriceChart, dealToneClass } from '../price-chart';
+import { PriceChart } from '../price-chart';
 import { WantFormSheet } from '../want-form-sheet';
 import { useRows } from '@homeup/core';
-
-type Range = '30' | '90' | '365';
-const RANGES: { value: Range; label: string }[] = [
-  { value: '30', label: '30d' },
-  { value: '90', label: '90d' },
-  { value: '365', label: '1y' },
-];
 
 export default function ShopperItemPage() {
   const router = useRouter();
@@ -96,7 +93,7 @@ export default function ShopperItemPage() {
   const series = useMemo(() => dailyLows(snapshots), [snapshots]);
   const verdict = useMemo(() => dealVerdict(want?.best_cents ?? null, series, today), [want?.best_cents, series, today]);
   const sortedOffers = useMemo(() => sortOffers(offers), [offers]);
-  const [range, setRange] = useState<Range>('90');
+  const [range, setRange] = useState<PriceRange>('90');
   const shownSeries = useMemo(() => priceWindow(series, today, Number(range)), [series, today, range]);
 
   const [checking, setChecking] = useState(false);
@@ -230,7 +227,7 @@ export default function ShopperItemPage() {
       <section className="space-y-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)]">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Price history</h2>
-          <SegmentedControl ariaLabel="Range" size="sm" value={range} onChange={setRange} options={RANGES} className="w-auto" />
+          <SegmentedControl ariaLabel="Range" size="sm" value={range} onChange={setRange} options={PRICE_RANGES} className="w-auto" />
         </div>
         <PriceChart series={shownSeries} usual={usual} rating={verdict.rating} currency={currency} />
       </section>

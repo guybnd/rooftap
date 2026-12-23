@@ -16,12 +16,11 @@ import {
   type GroupMember,
   type Occasion,
   type OccasionsApi,
+  type MemberProfiles,
 } from '@homeup/core';
 import { Chip } from './chip';
 
 const OCCASIONS_SECTION = { id: 'occasions', Icon: Gift };
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 export function OccasionFormSheet({
   open,

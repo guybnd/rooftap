@@ -7,15 +7,9 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Check, Plus } from '@homeup/ui/src/icons';
 import { Text, haptics, usePopInk, usePopKeywordGlyph, usePopPage, useThemeMaterial, cn } from '@homeup/ui';
-import { type GroceryItem, type GroceryQuickAddMatches, type LibraryOverride } from '@homeup/core';
+import type { QuickAddMatchesProps } from '@homeup/core';
 
 const CHIP_CLASS = 'min-h-9 flex-row items-center gap-1 rounded-full border border-border bg-muted px-3 py-1.5';
-
-interface QuickAddMatchesProps {
-  matches: GroceryQuickAddMatches<GroceryItem>;
-  onNeedAgain: (item: GroceryItem) => void;
-  onAddLibrary: (entry: LibraryOverride) => void;
-}
 
 export function QuickAddMatches({ matches, onNeedAgain, onAddLibrary }: QuickAddMatchesProps) {
   if (matches.items.length === 0 && matches.library.length === 0) return null;

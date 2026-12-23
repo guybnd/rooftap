@@ -6,10 +6,8 @@
 import { DocumentPicker } from '@/lib/device/document-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
-import { normalizeParsedEvent, parseIcs, parsedEventFromIcs, type DocumentUploadInput, type ParsedEventDetails } from '@homeup/core';
+import { normalizeParsedEvent, parseIcs, parsedEventFromIcs, type DocumentUploadInput, type EventParseResult } from '@homeup/core';
 import { AI_TIMEOUT_MS, api, isNoServerError } from '@/lib/api-client';
-
-export type EventParseResult = { ok: true; details: ParsedEventDetails } | { ok: false; error: string };
 
 async function post(body: Record<string, unknown>): Promise<EventParseResult> {
   try {

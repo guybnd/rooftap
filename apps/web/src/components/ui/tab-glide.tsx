@@ -13,18 +13,12 @@
 // Native twin: packages/ui/src/components/tab-glide.tsx.
 
 import { useEffect, useRef } from "react";
-import { NAV_SPEED_MS, TAB_GLIDE_SIZE, getNavSpeed, motionEaseOut, tabBlobPath, tabGlideEdges } from "@homeup/core";
+import { NAV_SPEED_MS, TAB_GLIDE_SIZE, getNavSpeed, motionEaseOut, tabBlobPath, tabGlideEdges, type TabGlideTarget } from "@homeup/core";
 import { navShiftElapsedMs } from "@/lib/view-transitions";
 import { prefersStillMotion } from "@/lib/still-motion";
 
 // The page shift's duration: the device's navigation speed (core nav-speed.ts).
 const glideMs = () => NAV_SPEED_MS[getNavSpeed()];
-
-export interface TabGlideTarget {
-  /** Centre of the active tab's face, in the bar's own coordinates. */
-  cx: number;
-  cy: number;
-}
 
 interface Glide {
   /** The trip in flight: from one tab centre to the next. */

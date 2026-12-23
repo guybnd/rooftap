@@ -11,16 +11,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { ChevronDown, Plus, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
-import { agents$, useReconnectSync, useStoreHelpers } from '@homeup/core';
+import { agents$, useReconnectSync, useStoreHelpers, type AgentSelectorProps } from '@homeup/core';
 import type { Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { randomUUID } from '@/lib/uuid';
 import { pickAgentColor, useRows } from '@homeup/core';
-
-interface AgentSelectorProps {
-  value: string | null;
-  onChange: (agentId: string | null) => void;
-}
 
 export function AgentSelector({ value, onChange }: AgentSelectorProps) {
   const { group, currentUserId } = useDataCache();

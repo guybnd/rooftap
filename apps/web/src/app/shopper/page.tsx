@@ -35,6 +35,7 @@ import {
   type ShopperPriceSnapshot,
   type ScoutPrefill,
   pageReady,
+  SHOPPER_TABS,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { lookupWhenSynced, shopperSources } from '@/lib/shopper-api';
@@ -56,12 +57,6 @@ import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { compareStrings } from '@homeup/core';
 import { SkeletonPage } from "@/components/ui/skeleton";
-
-const TABS: { value: ShopperWantStatus; label: string }[] = [
-  { value: 'watching', label: 'Watching' },
-  { value: 'idea', label: 'Ideas' },
-  { value: 'bought', label: 'Bought' },
-];
 
 export default function ShopperPage() {
   const { group, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
@@ -226,7 +221,7 @@ export default function ShopperPage() {
       ) : (
         <div className="space-y-3">
           <div className={cn(wide && 'max-w-xl')}>
-            <SegmentedControl ariaLabel="Show" value={tab} onChange={setTab} options={TABS} />
+            <SegmentedControl ariaLabel="Show" value={tab} onChange={setTab} options={SHOPPER_TABS} />
           </div>
           {shown.length === 0 ? (
             <p className="px-1 py-8 text-center text-sm text-muted-foreground">

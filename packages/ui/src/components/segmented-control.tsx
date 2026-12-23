@@ -7,16 +7,10 @@ import { Check } from '../icons';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
-import { popDropShadow, type PopLook } from '@homeup/core';
+import { popDropShadow, type PopLook, type SegmentOption } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopPressable } from '../primitives/pop-press';
 import { cacheByLook } from '../lib/key-cache';
-
-export interface SegmentOption<T extends string> {
-  value: T;
-  label: string;
-  icon?: React.ReactNode;
-}
 
 export interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[];
@@ -220,3 +214,5 @@ export function SegmentedControl<T extends string>({
     </View>
   );
 }
+
+export type { SegmentOption } from '@homeup/core';

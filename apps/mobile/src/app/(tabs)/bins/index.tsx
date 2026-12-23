@@ -43,13 +43,12 @@ import {
   weekdayOfISO,
   type BinCollection,
   pageReady,
+  type MemberProfiles,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { BinLidMark, BinLids } from '@/features/bins/bin-lids';
 import { BinSetupSheet } from '@/features/bins/setup-sheet';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 function memberName(userId: string | null, profiles: MemberProfiles): string {
   if (!userId) return 'Nobody';

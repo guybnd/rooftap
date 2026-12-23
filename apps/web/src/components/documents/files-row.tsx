@@ -7,26 +7,12 @@
 import { useCallback } from 'react';
 import { toast } from '@/lib/toast';
 import { FileText, Paperclip } from "@/components/ui/icons";
-import { useEntityFiles, useModules, type EntityFiles, type Document, type DocumentEntityType, type ModuleFeatureId } from '@homeup/core';
+import { useEntityFiles, useModules, type EntityFiles, type Document, type DocumentEntityType, FILES_ROW_FEATURE, FILES_ROW_ITEM_WORD } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { fileUploadInput, signedUrlForDocument, validateDocumentFile } from '@/lib/documents';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { PropertyDetailChips, PropertyGroup, PropertyRow } from '@/components/ui/item-sheet';
 import { LinkedFileList } from './linked-file-list';
-
-const FEATURE: Partial<Record<DocumentEntityType, ModuleFeatureId>> = {
-  household_task: 'documents.tasks',
-  insurance_policy: 'documents.insurance',
-  place: 'places.documents',
-  car: 'cars.documents',
-};
-
-const ITEM_WORD: Partial<Record<DocumentEntityType, string>> = {
-  household_task: 'to-do',
-  insurance_policy: 'policy',
-  place: 'place',
-  car: 'car',
-};
 
 export function FilesRow({
   groupId,
@@ -53,7 +39,7 @@ export function FilesRow({
   privateItem?: boolean;
 }) {
   const modules = useModules();
-  const feature = FEATURE[entityType];
+  const feature = FILES_ROW_FEATURE[entityType];
   const enabled = !!feature && modules.feature(feature) && modules.server('documents.entity-files');
   const getClient = useCallback(() => createClient(), []);
   const own = useEntityFiles({ groupId, entityType, entityId, getClient, enabled: enabled && !files });
@@ -96,7 +82,7 @@ export function FilesRow({
         busy={f.busy}
         onOpen={(d) => void open(d)}
         onRemove={(d) => void f.unlink(d).catch(() => toast.error('Could not remove the file.'))}
-        removeLabel={`Remove from this ${ITEM_WORD[entityType] ?? 'item'}`}
+        removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? 'item'}`}
         candidates={f.candidates}
         onPick={pick}
         note={privateItem ? 'Files here are kept in Documents, where everyone in the household can see them.' : undefined}

@@ -28,7 +28,7 @@
 import { api } from "@/lib/api-client";
 import imageCompression from 'browser-image-compression';
 import type { createClient } from '@/lib/supabase/client';
-import type { GroceryItem, Recipe, RecipeIngredient } from '@homeup/core';
+import type { GroceryItem, RecipeIngredient } from '@homeup/core';
 import {
   buildRecipe,
   buildRecipeIngredient,
@@ -38,6 +38,7 @@ import {
   stapleKeys,
   methodFields,
   stepsFromParsed,
+  type CaptureRecipeResult,
 } from '@homeup/core';
 import { uploadDocument, linkDocument, listDocumentsForEntity, deleteDocument } from '@/lib/documents';
 import type { ParsedRecipe } from '@/lib/ai/parser';
@@ -59,11 +60,6 @@ function fileToDataUrl(file: File | Blob): Promise<string> {
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
-}
-
-export interface CaptureRecipeResult {
-  recipe: Recipe;
-  ingredients: RecipeIngredient[];
 }
 
 export interface CaptureRecipeFromPhotoArgs {

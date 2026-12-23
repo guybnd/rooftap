@@ -9,6 +9,7 @@ import { useRouter, type Href } from 'expo-router';
 import { Sparkles } from '@homeup/ui/src/icons';
 import { ItemFormSheet, FormSection, FieldRow, Input, SegmentedControl, Text, cn } from '@homeup/ui';
 import {
+  ShopperApiError,
   SCOUT_BRIEF_MAX,
   SCOUT_NEED_BY_OPTIONS,
   SCOUT_WHERE_LABELS,
@@ -19,14 +20,14 @@ import {
   todayISO,
   type ScoutPrefill,
   type ScoutWhere,
+  SCOUT_WHERE_OPTIONS,
+  type ScoutNeedBy,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { KeepFromField } from './keep-from-field';
-import { ShopperApiError, startScout } from './shopper-api';
+import { startScout } from './shopper-api';
 
 const SCOUT_SECTION = { id: 'shopper', Icon: Sparkles };
-const WHERE: ScoutWhere[] = ['nearby', 'online', 'secondhand'];
-type NeedBy = (typeof SCOUT_NEED_BY_OPTIONS)[number]['value'];
 
 export function ScoutBriefSheet({
   open,
@@ -44,7 +45,7 @@ export function ScoutBriefSheet({
   const [text, setText] = React.useState(prefill?.text ?? '');
   const [from, setFrom] = React.useState('');
   const [upTo, setUpTo] = React.useState(prefill?.upTo ?? '');
-  const [needBy, setNeedBy] = React.useState<NeedBy>('none');
+  const [needBy, setNeedBy] = React.useState<ScoutNeedBy>('none');
   const [where, setWhere] = React.useState<ScoutWhere[]>(['nearby', 'online']);
   const [hiddenFrom, setHiddenFrom] = React.useState<string[]>([]);
   const [saving, setSaving] = React.useState(false);
@@ -119,7 +120,7 @@ export function ScoutBriefSheet({
         </FieldRow>
         <FieldRow label="Where">
           <View className="flex-row flex-wrap gap-2" accessibilityRole="none">
-            {WHERE.map((w) => {
+            {SCOUT_WHERE_OPTIONS.map((w) => {
               const on = where.includes(w);
               return (
                 <Pressable

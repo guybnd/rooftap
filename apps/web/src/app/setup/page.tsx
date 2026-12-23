@@ -9,7 +9,6 @@ import {
   useModules,
   SETUP_STATUS_LABEL,
   SETUP_STATUS_SEGMENTS,
-  currencySymbol,
   filterSetupItems,
   groupSetupByRoom,
   moveInRoom,
@@ -25,6 +24,7 @@ import {
   useSetupRowPortals,
   useSetupStores,
   pageReady,
+  setupMoney,
 } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { ListGroup } from '@/components/ui/list-item';
@@ -80,8 +80,6 @@ const VIEW_SEGMENTS: { value: SetupView; label: string }[] = [
   { value: 'setup', label: 'Setting up' },
   { value: 'care', label: 'Care' },
 ];
-
-const money = (n: number) => `${currencySymbol()}${n.toLocaleString()}`;
 
 export default function SetupPage() {
   const { group, loading: cacheLoading, currentUserId, groupMembers, memberProfiles } = useDataCache();
@@ -258,7 +256,7 @@ export default function SetupPage() {
           value={overall.outstanding}
           label="to get"
           meter={doneCount > 0 ? { done: doneCount, total: overall.total } : undefined}
-          caption={setupHeroCaption(overall, money)}
+          caption={setupHeroCaption(overall, setupMoney)}
         />
         <div className="flex items-center gap-2">
           {reorderMode ? (
@@ -323,7 +321,7 @@ export default function SetupPage() {
             ))}
           <PulseTile
             label="Budget left"
-            value={money(Math.max(0, overall.est - overall.spent))}
+            value={setupMoney(Math.max(0, overall.est - overall.spent))}
             meter={{ value: overall.spent, total: overall.est }}
             tone={overall.spent > overall.est ? 'danger' : 'neutral'}
           />
@@ -422,7 +420,7 @@ export default function SetupPage() {
                 </div>
               </div>
               <div className="shrink-0 text-right tabular-nums">
-                <span className="text-sm font-semibold text-foreground">{money(trip.est)}</span>
+                <span className="text-sm font-semibold text-foreground">{setupMoney(trip.est)}</span>
                 <span className="ml-1 text-xs text-muted-foreground">est</span>
               </div>
             </div>
@@ -475,7 +473,7 @@ export default function SetupPage() {
                     <SegmentedBar counts={roll.counts} />
                   </span>
                   <span className="ml-auto text-xs tabular-nums text-muted-foreground flex-shrink-0">
-                    <span className="text-foreground font-medium">{money(roll.est)}</span>
+                    <span className="text-foreground font-medium">{setupMoney(roll.est)}</span>
                     {roll.outstanding > 0 && (
                       <span className="text-muted-foreground"> · {roll.outstanding} to buy</span>
                     )}

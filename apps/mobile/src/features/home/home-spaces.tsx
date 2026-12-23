@@ -3,23 +3,11 @@
 // TypeScript fails until every Space has an entry here.
 // Web twin: apps/web/src/app/home/home-spaces.tsx.
 import * as React from 'react';
-import type { Appointment, ApartmentWithScore, CostItem, Group, HomeSpaceKey } from '@homeup/core';
+import type { HomeSpaceKey } from '@homeup/core';
 import { GroceriesWidget } from './groceries-widget';
 import { BudgetSpace, BillsSpace } from './money-spaces';
 import { AssistantTile, HomeSearchTile, SetupTile, ShopperTile } from './section-tiles';
-
-/** What Home hands every Space. */
-export interface HomeSpaceProps {
-  group: Group;
-  currentUserId: string | null;
-  /** Filtered to its shortcut, it shows everything. */
-  expanded: boolean;
-  costItems: CostItem[];
-  budgetCents: number | null;
-  apartments: ApartmentWithScore[];
-  appointments: Appointment[];
-  now: Date;
-}
+import type { HomeSpaceProps } from '@homeup/core';
 
 export const HOME_SPACE_VIEWS: Record<HomeSpaceKey, (props: HomeSpaceProps) => React.ReactNode> = {
   groceries: (p) => <GroceriesWidget group={p.group} currentUserId={p.currentUserId} expanded={p.expanded} />,

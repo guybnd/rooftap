@@ -14,7 +14,7 @@
 //    for pre-sync paint) is dropped — native has no localStorage and
 //    `userSettings` already round-trips through the DataCacheProvider
 //    snapshot for the equivalent cold-start behavior.
-import { fetchCustomAisles, saveUserSettings } from "@homeup/core";
+import { fetchCustomAisles, saveUserSettings, GROCERY_UNIT_SUGGESTIONS } from "@homeup/core";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronUp, GripVertical, RotateCcw, ShoppingCart } from '@homeup/ui/src/icons';
@@ -44,8 +44,6 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { SettingsLabel, SettingsPanel } from './settings-panel';
-
-const UNIT_SUGGESTIONS = ['kg', 'g', 'L', 'ml', 'pack', 'bunch', 'dozen', 'can', 'box', 'bottle'];
 
 export function GroceriesSettings() {
   const { userSettings, group, refresh } = useDataCache();
@@ -216,7 +214,7 @@ export function GroceriesSettings() {
                     <IngredientNameInput
                       value={units[aisle] ?? ''}
                       onChange={(v) => setUnit(aisle, v)}
-                      suggestions={UNIT_SUGGESTIONS}
+                      suggestions={GROCERY_UNIT_SUGGESTIONS}
                       placeholder="Default unit"
                       className="w-32"
                     />

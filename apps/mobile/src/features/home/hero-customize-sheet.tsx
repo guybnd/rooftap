@@ -8,11 +8,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Text, BottomSheet, BottomSheetScrollView, FormSection, FieldRow, Input, DatePicker, Switch, withSheetPresence } from '@homeup/ui';
-import type { UserSettings } from '@homeup/core';
-import { availableHeroModules, isModuleEnabled, HERO_GROUP_LABELS, HERO_GROUP_ORDER, useModules } from '@homeup/core';
-
-type Countdown = UserSettings['home_hero_countdown'];
-
+import { availableHeroModules, isModuleEnabled, HERO_GROUP_LABELS, HERO_GROUP_ORDER, useModules, type HeroCountdown } from '@homeup/core';
 
 function HeroCustomizeSheetBody({
   open,
@@ -27,8 +23,8 @@ function HeroCustomizeSheetBody({
   onOpenChange: (open: boolean) => void;
   config: Record<string, boolean>;
   onToggle: (key: string, on: boolean) => void;
-  countdown: Countdown;
-  onCountdownChange: (next: Countdown) => void;
+  countdown: HeroCountdown;
+  onCountdownChange: (next: HeroCountdown) => void;
   onCountdownFlush: () => void;
 }) {
   // Modules: a hero module whose module is off isn't offered (module-features.ts);
@@ -85,8 +81,8 @@ function CountdownFields({
   onChange,
   description,
 }: {
-  countdown: Countdown;
-  onChange: (next: Countdown) => void;
+  countdown: HeroCountdown;
+  onChange: (next: HeroCountdown) => void;
   description: string;
 }) {
   const label = countdown?.label ?? '';

@@ -24,27 +24,16 @@ import {
   SegmentedControl,
   haptics,
 } from '@homeup/ui';
-import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice, dialog } from '@homeup/core';
+import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice, dialog, type PatState } from '@homeup/core';
 import { signedInFetch } from '@/lib/api-client';
 import { SettingsLabel, SettingsPanel } from './settings-panel';
-
-interface PatStatus {
-  id: string;
-  label: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  expired: boolean;
-}
-
-type State = { state: 'checking' } | { state: 'none' } | { state: 'active'; pat: PatStatus };
 
 async function patRequest(method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: object): Promise<Response> {
   return signedInFetch('/api/pat', { method, body: body ? JSON.stringify(body) : undefined });
 }
 
 export function PatSettings() {
-  const [state, setState] = React.useState<State>({ state: 'checking' });
+  const [state, setState] = React.useState<PatState>({ state: 'checking' });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [revealToken, setRevealToken] = React.useState<string | null>(null);

@@ -12,7 +12,7 @@
 // web-only); and `document_links` changes now trigger a debounced refetch via
 // core `useGroupTableRefetch` (data/group-realtime.ts, the one realtime hook
 // both apps share since HOUP-911).
-import { reportError } from '@homeup/core';
+import { reportError, type DocumentMoveTarget } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import * as React from 'react';
 import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
@@ -43,8 +43,6 @@ import { DocumentPreview, isPdfFilename, openDocumentExternally } from '@/compon
 import { DocumentsListHeader } from '@/components/documents/list-header';
 import { FirstSteps } from '@/components/first-steps';
 
-/** A document or folder being filed, with where it sits now and its name. */
-type MoveTarget = { kind: 'document' | 'folder'; id: string; from: string | null; name: string };
 const SORT_OPTIONS: { value: DocumentSort; label: string }[] = [
   { value: 'recent', label: 'Newest' },
   { value: 'expiry', label: 'Soonest' },
@@ -171,9 +169,9 @@ export default function DocumentsSectionScreen() {
   } = useDocumentListView(docs, folders, folderId, currentUserId);
   // What the move sheet is filing, and where it sits now. Kept after the
   // sheet closes so its title doesn't change mid-dismiss; moveOpen drives it.
-  const [moving, setMoving] = React.useState<MoveTarget | null>(null);
+  const [moving, setMoving] = React.useState<DocumentMoveTarget | null>(null);
   const [moveOpen, setMoveOpen] = React.useState(false);
-  const startMove = (target: MoveTarget) => {
+  const startMove = (target: DocumentMoveTarget) => {
     setMoving(target);
     setMoveOpen(true);
   };
@@ -326,7 +324,7 @@ export default function DocumentsSectionScreen() {
   // so folder moves still go direct.
   const { patchRow, seedRow } = useStoreHelpers(documents$(groupId), null);
 
-  const applyMove = (target: MoveTarget, destination: string | null) => {
+  const applyMove = (target: DocumentMoveTarget, destination: string | null) => {
     if (target.kind === 'document') {
       patchRow(target.id, { folder_id: destination });
       // docs is load()'s merged list; patch it now rather than wait out
@@ -353,7 +351,7 @@ export default function DocumentsSectionScreen() {
   // (MoveMotion), then the data changes and the list breathes up; a folder
   // tile on screen that receives it swells and washes so the eye lands where
   // it went. The toast says where it went and offers the way back.
-  const confirmMove = (target: MoveTarget, destination: string | null, destinationName: string) => {
+  const confirmMove = (target: DocumentMoveTarget, destination: string | null, destinationName: string) => {
     const rowKey = target.kind === 'folder' ? `folder:${target.id}` : docs.find((d) => d.storeId === target.id)?.key;
     const onScreen =
       target.kind === 'folder'

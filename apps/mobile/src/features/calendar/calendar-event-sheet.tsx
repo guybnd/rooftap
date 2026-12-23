@@ -7,16 +7,7 @@ import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Building2, Clock, ExternalLink, EyeOff, ListPlus, MapPin, Search, Share2 } from '@homeup/ui/src/icons';
 import type { Apartment, GoogleCalendarEventWithAttribution } from '@homeup/core';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
-import { displayLocale } from '@homeup/core';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
-function memberLabel(userId: string | null, profiles: MemberProfiles): string {
-  if (!userId) return 'Unassigned';
-  const profile = profiles[userId];
-  if (!profile) return 'Former member';
-  return profile.name || profile.email || 'Member';
-}
+import { displayLocale, type MemberProfiles, memberLabel } from '@homeup/core';
 
 function formatTimeRange(ev: GoogleCalendarEventWithAttribution): string {
   const start = new Date(ev.starts_at);

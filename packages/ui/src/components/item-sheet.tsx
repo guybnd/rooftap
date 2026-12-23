@@ -46,6 +46,11 @@ import {
   weekStripMonth,
   weekStripOffsetFor,
   ITEM_SHEET_NOT_SET,
+  type ItemSheetQuickField,
+  type ItemSheetTitleMark,
+  type PropertyRowProps,
+  type ChoiceOption,
+  type PersonOption,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { stickerStyle } from '../lib/sticker-style';
@@ -82,28 +87,6 @@ interface TitlePopShot {
   /** The word's key (core wordPopKey): its twin in the field hides while it pops. */
   key: string;
   title: string;
-  start: number;
-  end: number;
-}
-
-/** A chip on the quick line. Its editor opens in the tray. */
-export interface ItemSheetQuickField {
-  id: string;
-  /** The chip's words: the field's value ("Tomorrow", "Guy"). */
-  label: string;
-  /** Small leading glyph or face. */
-  icon?: React.ReactNode;
-  /** The value differs from "nothing set" (draws the chip in its set state). */
-  set?: boolean;
-  /** Words in the title set this value: the chip lights with them. */
-  lit?: boolean;
-  /** The tray's heading ("Due"). */
-  trayLabel: string;
-  editor: React.ReactNode;
-}
-
-/** Words in the title that set a field: lit in place (core matchTitleWords). */
-export interface ItemSheetTitleMark {
   start: number;
   end: number;
 }
@@ -727,30 +710,6 @@ export function useClosePropertyRow(): () => void {
   }, [ctx, tray]);
 }
 
-export interface PropertyRowProps {
-  id: string;
-  /** A PropertyIcon or a face. */
-  leading: React.ReactNode;
-  label: string;
-  /** Right-aligned value words (E2). */
-  value?: string;
-  /** False draws the value muted ("Never", "None"). Default true. */
-  valueSet?: boolean;
-  /** A small problem with this value, said under the label. */
-  error?: string | null;
-  /** A control that lives in the row itself (a three-way segment). The row then never opens. */
-  control?: React.ReactNode;
-  /** The editor that opens under the row. */
-  children?: React.ReactNode;
-  /**
-   * The value said in full under the label while the row is closed and set
-   * (the whole note, the files, the latest comment), in place of the short value (S3).
-   */
-  detail?: React.ReactNode;
-  /** While the value is still loading, the row stays in the list it is in, so it never moves (and reloads) on its first empty frame. */
-  pending?: boolean;
-}
-
 /** A line item that states one property and opens its editor in place (E2, E3). */
 export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children, detail, pending }: PropertyRowProps) {
   const ctx = React.useContext(PropertyGroupContext);
@@ -909,11 +868,6 @@ export function JustMeRow({ checked, onChange, disabled }: { checked: boolean; o
 
 // ── Editors ─────────────────────────────────────────────────────────────
 
-export interface ChoiceOption<T extends string> {
-  value: T;
-  label: string;
-}
-
 /** Quick choices as chips. Picking fires tick(). */
 export function ChoiceChips<T extends string>({
   options,
@@ -1053,13 +1007,6 @@ export function WeekStrip({
   );
 }
 
-export interface PersonOption {
-  /** '' for Anyone. */
-  id: string;
-  name: string;
-  face: React.ReactNode;
-}
-
 /** Faces to tap (Who editor). */
 /** The face for "Anyone" in a people picker: a muted circle with a person outline. */
 export function AnyoneFace({ size = 34 }: { size?: number }) {
@@ -1194,3 +1141,7 @@ export function TimeEditor({ value, onChange }: { value: string; onChange: (valu
     </View>
   );
 }
+
+export type { ItemSheetQuickField } from '@homeup/core';
+
+export type { PersonOption } from '@homeup/core';

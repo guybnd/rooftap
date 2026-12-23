@@ -3,14 +3,7 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { ChevronDown } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import type { Agent, ApartmentAgent } from '@homeup/core';
-
-interface AgentFilterProps {
-  agents: Agent[];
-  apartmentAgents: ApartmentAgent[];
-  value: string[];
-  onChange: (ids: string[]) => void;
-}
+import type { AgentFilterProps } from "@homeup/core";
 
 export function AgentFilter({ agents, apartmentAgents, value, onChange }: AgentFilterProps) {
   const [expanded, setExpanded] = useState(false);

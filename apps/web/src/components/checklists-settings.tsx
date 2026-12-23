@@ -1,6 +1,6 @@
 "use client";
 
-import { saveUserSettings, type UserSettings } from "@homeup/core";
+import { saveUserSettings, type UserSettings, CHECKLIST_SORT_OPTIONS } from "@homeup/core";
 // HOUP-327: account-wide checklist defaults — sink completed items to a
 // collapsible band (default on), start that band collapsed (default off),
 // and a default sort mode. Persist-then-refresh upsert exactly like
@@ -11,15 +11,8 @@ import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-import { CHECKLIST_SORT_MODES, CHECKLIST_SORT_LABELS, type ChecklistSortMode } from "@homeup/core";
+import { type ChecklistSortMode } from "@homeup/core";
 import { ListChecks } from "@/components/ui/icons";
-
-// F: four segments share a phone-width row, so the long "Recently checked"
-// label is shortened here (the list's own sort menu keeps the full label).
-const SORT_OPTIONS = CHECKLIST_SORT_MODES.map((mode) => ({
-  value: mode,
-  label: mode === "recent" ? "Recent" : CHECKLIST_SORT_LABELS[mode],
-}));
 
 async function persist(payload: Partial<UserSettings>) {
   await saveUserSettings(createClient(), payload);
@@ -69,7 +62,7 @@ export function ChecklistsSettings() {
         <SettingsLabel>Default sort</SettingsLabel>
         <SegmentedControl
           ariaLabel="Default sort"
-          options={SORT_OPTIONS}
+          options={CHECKLIST_SORT_OPTIONS}
           value={defaultSort}
           onChange={changeDefaultSort}
         />

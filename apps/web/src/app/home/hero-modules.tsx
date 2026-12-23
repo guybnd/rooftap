@@ -26,7 +26,7 @@ import {
   Wind,
   type IconComponent,
 } from "@/components/ui/icons";
-import { homeChipBills, homeChipBudget, homeChipGroceries } from '@homeup/core';
+import { homeChipBills, homeChipBudget, homeChipGroceries, type MemberProfiles } from '@homeup/core';
 import { PopHomeChip } from '@/components/ui/pulse-tile';
 import type { HeroTipGlyph, HeroModuleMeta, HomeLensKey, HouseholdTask, CostItem, ModuleFeatureId, WeatherData } from '@homeup/core';
 import {
@@ -45,7 +45,7 @@ import {
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { usePressable, PRESSABLE_SCALE_CLASSNAME } from '@/components/ui/use-pressable';
 import { cn } from '@/lib/utils';
-import { localDateISO, type HeroItem, type MemberProfiles } from './hub-shared';
+import { localDateISO, type HeroItem } from './hub-shared';
 
 export interface HeroModuleContext {
   todayCount: number;

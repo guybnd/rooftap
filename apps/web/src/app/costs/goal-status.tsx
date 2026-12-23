@@ -6,8 +6,7 @@
 
 import type { GoalStatusLine } from '@homeup/core';
 import { cn } from '@/lib/utils';
-
-const DOT: Record<GoalStatusLine['tone'], string> = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', neutral: 'bg-muted-foreground' };
+import { GOAL_STATUS_DOT_CLASS } from '@homeup/core';
 
 /** `hover` replaces the first line (the Costs spend bar's hovered segment). */
 export function GoalStatusLines({ lines, hover }: { lines: readonly GoalStatusLine[]; hover?: string | null }) {
@@ -15,7 +14,7 @@ export function GoalStatusLines({ lines, hover }: { lines: readonly GoalStatusLi
     <div className="space-y-1 pt-0.5 text-sm tabular-nums">
       {lines.map((l, i) => (
         <p key={i} className="flex items-center gap-2">
-          <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', DOT[l.tone])} />
+          <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', GOAL_STATUS_DOT_CLASS[l.tone])} />
           {i === 0 && hover ? (
             <span className="font-semibold text-foreground">{hover}</span>
           ) : (

@@ -33,33 +33,13 @@ import {
   pickerDayLabel,
   type CalendarMode,
   todayISO,
+  type DatePickerProps,
 } from "@homeup/core";
 import { PickerChips } from "@/components/time-picker";
 import { tick } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
 const C = PICKER_CALENDAR;
-
-export interface DatePickerProps {
-  /** "YYYY-MM-DD", or '' for no date (the calendar opens on this month). */
-  value: string;
-  onChange: (value: string) => void;
-  /** The field's name, shown left of the picked day in words. */
-  label?: string;
-  /** The first and last day that may be picked ("YYYY-MM-DD"). */
-  min?: string | null;
-  max?: string | null;
-  /** Year bounds, for callers that think in years. */
-  minYear?: number;
-  maxYear?: number;
-  /** The field may be empty: a "No date" chip clears it, and this reads in place of a day. */
-  emptyLabel?: string;
-  /** Leave out the quick chips. Shown by default. */
-  chips?: boolean;
-  /** Marks days that have something on them with a small dot. */
-  hasItems?: (iso: string) => boolean;
-  className?: string;
-}
 
 export function DatePicker({ value, onChange, label, min, max, minYear, maxYear, emptyLabel, chips = true, hasItems, className }: DatePickerProps) {
   const today = todayISO();

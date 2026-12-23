@@ -8,11 +8,8 @@ import { Input } from "@/components/ui/input";
 import { KeyRound, Loader2 } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { AI_CATALOG, type TestResult } from '@homeup/core';
+import { type TestResult, AI_KEY_NAMES, KEY_TEST_LABEL } from '@homeup/core';
 import { hasAiProvidersPanel } from "@/components/ai-providers-settings";
-
-// The AI providers panel owns the AI keys and the parsing provider on servers that have it.
-const AI_KEY_NAMES = new Set(Object.values(AI_CATALOG).map((p) => p.keyName));
 
 interface KeyStatus {
   key: string;
@@ -60,18 +57,12 @@ const RESULT_TONE: Record<Exclude<TestResult["status"], "unsupported">, "success
   "no-credit": "warning",
   unreachable: "warning",
 };
-const RESULT_LABEL: Record<Exclude<TestResult["status"], "unsupported">, string> = {
-  valid: "Valid",
-  invalid: "Invalid",
-  "no-credit": "No credit",
-  unreachable: "Unreachable",
-};
 
 function ResultChip({ result, isSet }: { result: TestResult | undefined; isSet: boolean }) {
   if (!result || result.status === "unsupported") {
     return isSet ? <StatusWord tone="success" label="Set" /> : <StatusWord tone="muted" label="Not set" />;
   }
-  return <StatusWord tone={RESULT_TONE[result.status]} label={RESULT_LABEL[result.status]} />;
+  return <StatusWord tone={RESULT_TONE[result.status]} label={KEY_TEST_LABEL[result.status]} />;
 }
 
 // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are one logical row (a single

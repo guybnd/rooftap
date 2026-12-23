@@ -15,32 +15,9 @@ import { Input } from './input';
 import { useSearchPill } from '../theme/sketch';
 import { BottomSheet } from './bottom-sheet';
 import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
+import { type SearchablePickerProps, type PickerSection, pickerMatches } from '@homeup/core';
 
 export type { PickerOption };
-
-export interface SearchablePickerProps {
-  options: PickerOption[];
-  value: string | null;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  searchPlaceholder?: string;
-  emptyText?: string;
-  /** Pin the top N options (in input order) under a "Recent" header when not searching. */
-  recentCount?: number;
-  disabled?: boolean;
-  className?: string;
-  ariaLabel?: string;
-}
-
-interface Section {
-  header: { label: string; color?: string } | null;
-  options: PickerOption[];
-}
-
-function matches(opt: PickerOption, q: string): boolean {
-  const hay = `${opt.primary} ${opt.secondary ?? ''} ${opt.searchText ?? ''}`.toLowerCase();
-  return hay.includes(q);
-}
 
 export function SearchablePicker({
   options,
@@ -60,20 +37,20 @@ export function SearchablePicker({
 
   const selected = useMemo(() => options.find((o) => o.value === value) ?? null, [options, value]);
 
-  const sections = useMemo((): Section[] => {
+  const sections = useMemo((): PickerSection[] => {
     const q = query.trim().toLowerCase();
     if (q) {
-      return [{ header: null, options: options.filter((o) => matches(o, q)) }];
+      return [{ header: null, options: options.filter((o) => pickerMatches(o, q)) }];
     }
 
-    const out: Section[] = [];
+    const out: PickerSection[] = [];
     let rest = options;
     if (recentCount > 0 && options.length > recentCount) {
       out.push({ header: { label: 'Recent' }, options: options.slice(0, recentCount) });
       rest = options.slice(recentCount);
     }
 
-    const grouped = new Map<string, Section>();
+    const grouped = new Map<string, PickerSection>();
     const order: string[] = [];
     for (const o of rest) {
       const key = o.group?.key ?? '__none';

@@ -19,6 +19,11 @@ import {
   type CareJobEdit,
   type CareUnit,
   type GroupMember,
+  type MemberProfiles,
+  CARE_UNIT_OPTIONS,
+  blankCareJob,
+  careJobDraft,
+  memberLabel,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -26,44 +31,13 @@ import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { sectionIconFor } from '@/lib/section-icons';
-import { memberLabel } from '../member-label';
 
 const SETUP_SECTION = { id: 'setup', Icon: sectionIconFor('setup') };
 
-type Profiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
 type Cadence = 'interval' | 'season';
-
-const UNIT_OPTIONS: { value: CareUnit; label: string }[] = [
-  { value: 'day', label: 'Days' },
-  { value: 'week', label: 'Weeks' },
-  { value: 'month', label: 'Months' },
-  { value: 'year', label: 'Years' },
-];
 
 const SELECT =
   'h-9 w-full min-w-0 rounded-lg border border-input bg-input px-3 text-sm text-foreground focus:outline-none focus:border-ring';
-
-function blank(): CareJobEdit {
-  return {
-    title: '',
-    area: 'other',
-    room: null,
-    every_n: 3,
-    every_unit: 'month',
-    season_month: null,
-    next_due: null,
-    assigned_to: null,
-    remind: true,
-    remind_days_before: 0,
-    notes: null,
-  };
-}
-
-function fromJob(job: CareJob): CareJobEdit {
-  const { title, area, room, every_n, every_unit, season_month, next_due, assigned_to, remind, remind_days_before, notes } = job;
-  return { title, area, room, every_n, every_unit, season_month, next_due, assigned_to, remind, remind_days_before, notes };
-}
 
 export function CareJobSheet({
   isOpen,
@@ -81,15 +55,15 @@ export function CareJobSheet({
   southern: boolean;
   rooms: string[];
   groupMembers: GroupMember[];
-  memberProfiles: Profiles;
+  memberProfiles: MemberProfiles;
   onClose: () => void;
   onSave: (edit: CareJobEdit) => void;
   onDelete?: () => void;
 }) {
-  const [form, setForm] = useState<CareJobEdit>(() => (job ? fromJob(job) : blank()));
+  const [form, setForm] = useState<CareJobEdit>(() => (job ? careJobDraft(job) : blankCareJob()));
   const wasOpen = useRef(isOpen);
   useEffect(() => {
-    if (isOpen && !wasOpen.current) setForm(job ? fromJob(job) : blank());
+    if (isOpen && !wasOpen.current) setForm(job ? careJobDraft(job) : blankCareJob());
     wasOpen.current = isOpen;
   }, [isOpen, job]);
 
@@ -182,7 +156,7 @@ export function CareJobSheet({
                 value={form.every_unit}
                 onChange={(e) => set({ every_unit: e.target.value as CareUnit })}
               >
-                {UNIT_OPTIONS.map((u) => (
+                {CARE_UNIT_OPTIONS.map((u) => (
                   <option key={u.value} value={u.value}>
                     {u.label}
                   </option>

@@ -60,9 +60,14 @@ import {
   type HouseholdTask,
   type TaskRepeatFields,
   type TitleMatch,
+  type TaskPriority,
+  TASK_PRIORITY_OPTIONS,
+  type TaskDraft,
+  memberLabel,
+  type ItemSheetQuickField,
+  type PersonOption,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { memberLabel } from '../setup/member-label';
 import { Avatar, AvatarStack } from '../setup/assignee-picker';
 import {
   ChoiceChips,
@@ -78,8 +83,6 @@ import {
   PropertyDetailText,
   TimeEditor,
   useClosePropertyRow,
-  type ItemSheetQuickField,
-  type PersonOption,
 } from '@/components/ui/item-sheet';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ItemMoves, type ItemMove } from '@/components/ui/item-moves';
@@ -95,26 +98,6 @@ import { sectionIconFor } from '@/lib/section-icons';
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
 const HOUSEHOLD_SECTION = { id: 'household', Icon: sectionIconFor('household') };
 const DRAFT_KEY = 'household-task';
-
-type Priority = 'low' | 'medium' | 'high';
-const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Normal' },
-  { value: 'high', label: 'High' },
-];
-
-interface Draft {
-  title: string;
-  dueDate: string;
-  dueTime: string;
-  priority: Priority;
-  /** Who it is for, first picked first; [] = anyone. */
-  assignees: string[];
-  /** "Just me": only you can see it (assignees is then just you). */
-  private: boolean;
-  repeat: TaskRepeatFields;
-  notes: string;
-}
 
 interface HouseholdTaskModalProps {
   isOpen: boolean;
@@ -145,14 +128,14 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
   const startPrivate = newTaskStartsPrivate(userSettings?.tasks_default_private, modules.server('tasks.default-private'));
   const today = todayISO();
 
-  const buildInitialForm = useCallback((): Draft => {
+  const buildInitialForm = useCallback((): TaskDraft => {
     if (task) {
       return {
         title: task.title,
         dueDate: task.due_date ?? '',
         // Postgres `time` returns HH:MM:SS; the form keeps HH:MM. '' = all-day.
         dueTime: task.due_time ? task.due_time.slice(0, 5) : '',
-        priority: (task.priority ?? 'medium') as Priority,
+        priority: (task.priority ?? 'medium') as TaskPriority,
         assignees: assigneesOf(task),
         private: !!task.private,
         // repeat_rule rides along only when the task has one, so an older server never sees it.
@@ -164,7 +147,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
       };
     }
     const prefilled = defaultTitle != null || defaultDueDate != null || defaultDueTime != null;
-    const kept = prefilled ? undefined : itemSheetDrafts.get<Draft>(DRAFT_KEY);
+    const kept = prefilled ? undefined : itemSheetDrafts.get<TaskDraft>(DRAFT_KEY);
     return (
       kept ?? {
         title: defaultTitle ?? '',
@@ -180,7 +163,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     );
   }, [task, defaultTitle, defaultDueDate, defaultDueTime, currentUserId, startPrivate]);
 
-  const [form, setForm] = useState<Draft>(buildInitialForm);
+  const [form, setForm] = useState<TaskDraft>(buildInitialForm);
   const initial = useRef(form);
   const [attempted, setAttempted] = useState(false);
   const [nudge, setNudge] = useState(0);
@@ -213,7 +196,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     wasOpen.current = isOpen;
   }, [isOpen, buildInitialForm, task?.linked_checklist_id]);
 
-  const set = (patch: Partial<Draft>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<TaskDraft>) => setForm((f) => ({ ...f, ...patch }));
 
   // Title words (Hearth §13.14): a date, time or "@sam" in the title sets
   // Due, Time or Who while it stays in the title, lit, and Add takes it out.
@@ -224,8 +207,8 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
   );
   const words =
     form.title !== initial.current.title ? matchTitleWords(form.title, { today, people: wordPeople, ignore: ignored, justMe: !!currentUserId }) : [];
-  const withWords = (f: Draft): Draft => {
-    let next: Draft = words.length ? { ...f, title: stripTitleWords(f.title, words) } : f;
+  const withWords = (f: TaskDraft): TaskDraft => {
+    let next: TaskDraft = words.length ? { ...f, title: stripTitleWords(f.title, words) } : f;
     for (const w of words) {
       if (w.kind === 'due') {
         next = { ...next, dueDate: w.value, repeat: repeatFollowDue(next.repeat, next.dueDate || null, w.value, today, rules) };
@@ -279,7 +262,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     snoozedDue.current = dueDate;
   };
 
-  const build = (f: Draft): HouseholdTask => {
+  const build = (f: TaskDraft): HouseholdTask => {
     // A repeating task with no date starts on its rule's first day.
     const { due_date, ...repeat } = repeatSaveFields(f.repeat, f.dueDate || null, todayISO());
     const fields = {
@@ -467,7 +450,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
             leading={<PropertyIcon Icon={Flag} />}
             label="Priority"
             valueSet={form.priority !== 'medium'}
-            control={<SegmentedControl options={PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" ariaLabel="Priority" />}
+            control={<SegmentedControl options={TASK_PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" ariaLabel="Priority" />}
           />
           {/* Snooze has no row of its own any more: the Later move opens it (S3). */}
           {task && !task.done && openRow === 'snooze' && (
@@ -533,8 +516,6 @@ function WhoEditor({
     />
   );
 }
-
-
 
 /** Snooze: the shared presets as chips. A pick moves Due and closes the row. */
 function SnoozeEditor({ onPick }: { onPick: (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => void }) {

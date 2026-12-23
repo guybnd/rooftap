@@ -15,6 +15,7 @@ import {
   useCar,
   type AssignableItem,
   type Car,
+  CAR_FACT_EMPTY,
 } from "@homeup/core";
 import { PropertyGroup, PropertyIcon, PropertyRow } from "@homeup/ui";
 import { getCurrentSupabaseClient } from "@/lib/supabase-client";
@@ -32,11 +33,6 @@ const FACT_ICON = {
   rego: KeyRound,
   warranty: Shield,
   service: CalendarDays,
-} as const;
-const FACT_EMPTY = {
-  rego: "Link a rego paper with an end date",
-  warranty: "Link a warranty with an end date",
-  service: "Assign a service care job",
 } as const;
 const getClient = () => getCurrentSupabaseClient();
 
@@ -101,7 +97,7 @@ export function CarSheet({
             id={`fact-${f.id}`}
             leading={<PropertyIcon Icon={FACT_ICON[f.id]} />}
             label={f.label}
-            value={f.value ?? FACT_EMPTY[f.id]}
+            value={f.value ?? CAR_FACT_EMPTY[f.id]}
             valueSet={f.value != null}
           >
             {f.id === "service" && service ? (

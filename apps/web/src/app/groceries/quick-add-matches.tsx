@@ -5,19 +5,13 @@
 // only says it is already there. Matches come from core's
 // groceryQuickAddMatches. Mirrors apps/mobile/src/features/groceries/quick-add-matches.tsx.
 import { Check, Plus } from "@/components/ui/icons";
-import { popKeywordIcon, type GroceryItem, type GroceryQuickAddMatches, type LibraryOverride } from '@homeup/core';
+import { popKeywordIcon, type QuickAddMatchesProps } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { tick } from '@/lib/haptics';
 
 const CHIP_CLASS =
   'relative inline-flex min-h-[36px] items-center gap-1 overflow-hidden rounded-full border border-border px-3 py-1.5 text-sm';
-
-interface QuickAddMatchesProps {
-  matches: GroceryQuickAddMatches<GroceryItem>;
-  onNeedAgain: (item: GroceryItem) => void;
-  onAddLibrary: (entry: LibraryOverride) => void;
-}
 
 export function QuickAddMatches({ matches, onNeedAgain, onAddLibrary }: QuickAddMatchesProps) {
   if (matches.items.length === 0 && matches.library.length === 0) return null;

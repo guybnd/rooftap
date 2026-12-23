@@ -71,9 +71,10 @@ import {
   type GroupEvent,
   type Document,
   type ParsedEventDetails,
+  type EventParseResult,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
-import { parseEventLink, pickAndParseTicket, type EventParseResult } from './event-parse-api';
+import { parseEventLink, pickAndParseTicket } from './event-parse-api';
 import { useEventForecast } from './use-event-forecast';
 import { useEventTravel } from './use-event-travel';
 import { useDataCache } from '@/lib/data-cache';

@@ -7,25 +7,24 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import type { TaskPriority } from "@homeup/core";
 
-export type Priority = "low" | "medium" | "high";
-
-const ORDER: Priority[] = ["low", "medium", "high"];
-const LABEL: Record<Priority, string> = { low: "Low", medium: "Med", high: "High" };
-const ACTIVE_COLOR: Record<Priority, string> = {
+const ORDER: TaskPriority[] = ["low", "medium", "high"];
+const LABEL: Record<TaskPriority, string> = { low: "Low", medium: "Med", high: "High" };
+const ACTIVE_COLOR: Record<TaskPriority, string> = {
   low: "text-muted-foreground",
   medium: "text-warning",
   high: "text-destructive",
 };
-const ACCENT: Record<Priority, string> = {
+const ACCENT: Record<TaskPriority, string> = {
   low: "accent-muted-foreground",
   medium: "accent-warning",
   high: "accent-destructive",
 };
 
 interface PrioritySliderProps {
-  value: Priority;
-  onChange: (value: Priority) => void;
+  value: TaskPriority;
+  onChange: (value: TaskPriority) => void;
   ariaLabel?: string;
   className?: string;
   id?: string;

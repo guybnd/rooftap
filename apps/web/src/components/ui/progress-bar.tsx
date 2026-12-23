@@ -4,24 +4,8 @@
 // have" bar; reusable by any "N of M" progress surface. No shared bar existed
 // before (every prior bar was bespoke inline markup).
 
-import { popStatusOfClass, type PopStatus } from "@homeup/core";
+import { popStatusOfClass, type ProgressBarProps } from "@homeup/core";
 import { cn } from "@/lib/utils";
-
-interface ProgressBarProps {
-  /** Numerator (e.g. ingredients you have). */
-  value: number;
-  /** Denominator (e.g. total ingredients). 0 renders an empty bar (no NaN). */
-  total: number;
-  /** Where the value is expected to end up (e.g. paid so far, then what is still to come). Drawn faint past `value`. */
-  expected?: number;
-  /** Bar fill colour class. Default success (theme token). */
-  fillClassName?: string;
-  /** Track background class. */
-  trackClassName?: string;
-  className?: string;
-  /** Pop: what the fill means (fine, low, over). A status fill keeps one colour day and night. */
-  status?: PopStatus;
-}
 
 export function ProgressBar({
   value,

@@ -8,7 +8,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Check } from '@homeup/ui/src/icons';
 import { BottomSheet, Switch, Text, cn, haptics } from '@homeup/ui';
-import { CATEGORY_META, type CostCategory } from '@homeup/core';
+import { CATEGORY_META, type CostCategory, type CategoryPick } from '@homeup/core';
 import { CategoryChip } from './cost-card';
 
 const LABEL = 'text-micro-label uppercase text-muted-foreground';
@@ -38,15 +38,6 @@ export function CategoryGrid({ choices, current, onPick }: { choices: readonly C
       })}
     </View>
   );
-}
-
-export interface CategoryPick {
-  title: string;
-  current: CostCategory | null;
-  likely: CostCategory[];
-  /** For one payment: whether its shop's other payments move with it. */
-  scope?: { label: string; hint: string } | null;
-  onPick: (category: CostCategory, wholeShop: boolean) => void;
 }
 
 export function CategoryPickerSheet({ pick, choices, onClose }: { pick: CategoryPick | null; choices: readonly CostCategory[]; onClose: () => void }) {

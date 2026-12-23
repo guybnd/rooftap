@@ -24,6 +24,7 @@ import {
   snoozeUntilISO,
   type GroceryDismissAction,
   type SuggestReAddItem,
+  type ReAddSuggestionsProps,
 } from '@homeup/core';
 import { dialog, popKeywordIcon } from '@homeup/core';
 import { cn } from '@/lib/utils';
@@ -40,21 +41,6 @@ const CHIP_CLASS =
 
 const FOOTER_BUTTON_CLASS =
   'min-h-[36px] rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors';
-
-interface ReAddSuggestionsProps {
-  runningLow: SuggestReAddItem[];
-  onAdd: (item: SuggestReAddItem) => void;
-  onAddAll: () => void;
-  onSnooze: (item: SuggestReAddItem, untilISO: string) => void;
-  /** The remembered X choice; null = offer both Not now and Archive. */
-  dismissAction: GroceryDismissAction | null;
-  onDismiss: (item: SuggestReAddItem, action: GroceryDismissAction) => void;
-  /** Chips shown before "Show N more"; the Home card passes a smaller cap. */
-  cap?: number;
-  /** "group": the Groceries list's "Running low" group header. Default: the
-   *  standalone block the Home card uses. */
-  variant?: 'default' | 'group';
-}
 
 // M2: the group header's text verbs whisper visually but keep a 44px hit.
 const GROUP_VERB_CLASS =

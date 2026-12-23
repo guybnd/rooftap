@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight, Check } from "@/components/ui/icons";
-import { MOTION_DURATIONS_MS, MOTION_EASE, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, isPopTheme } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, isPopTheme, SLIDE_SPARKS } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 import { pop, zipper } from "@/lib/haptics";
@@ -27,8 +27,6 @@ const TRACK = 56;
 const FINISH_AT = SLIDE_FINISH_AT;
 /** The zipper step the threshold buzzes as: one past the last, so its hardest. */
 const ARM_STEP = SLIDE_ZIPPER_STEPS.length;
-/** Sparks around the landed thumb: angle (deg) and size (px), alternating so the burst doesn't read as a stamp. */
-const SPARKS = [0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => ({ deg: deg + 22.5, size: i % 2 ? 5 : 7 }));
 const SPARK_FROM = THUMB / 2 - 2;
 const SPARK_TO = THUMB / 2 + 26;
 
@@ -204,7 +202,7 @@ export function SlideToComplete({
             className="absolute rounded-full border-2 border-primary opacity-0"
             style={{ left: -THUMB / 2, top: -THUMB / 2, width: THUMB, height: THUMB }}
           />
-          {SPARKS.map((spark) => (
+          {SLIDE_SPARKS.map((spark) => (
             <span
               key={spark.deg}
               data-burst-spark={spark.deg}

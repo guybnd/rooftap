@@ -95,18 +95,17 @@ import {
   useCostCategoryChoices,
   monthLabel,
   type CostCategory,
-  type CostCadence,
   type CostItem,
   type HueScheme,
   hueSchemeTone,
   type GroupMember,
   currencySymbol,
   POP_COST_FILL,
+  type MemberProfiles,
+  COST_CADENCE_OPTIONS,
 } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { CostDocuments } from './cost-documents';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 interface CostRowProps {
   item: CostItem;
@@ -131,8 +130,7 @@ interface CostRowProps {
 // HOUP-219: matches task/setup long-press timing (Hearth E1-E4/M3) and drives
 // the shared hold-fill overlay instead of an ad-hoc timer.
 const LONG_PRESS_MS = 500;
-const CADENCE_OPTIONS: CostCadence[] = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'yearly', 'one_off'];
-const CADENCE_SEGMENTS = CADENCE_OPTIONS.map((c) => ({ value: c, label: CADENCE_LABEL[c] }));
+const CADENCE_SEGMENTS = COST_CADENCE_OPTIONS.map((c) => ({ value: c, label: CADENCE_LABEL[c] }));
 
 // One lucide glyph per category, in a chip tinted with the category's pastel
 // (the same hues the chart keys its series with). The group title takes the

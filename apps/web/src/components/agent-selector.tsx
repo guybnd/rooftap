@@ -2,17 +2,12 @@
 
 import { useState } from "react";
 import { useDataCache } from "@/lib/data-cache";
-import { agents$, useReconnectSync, useStoreHelpers } from "@homeup/core";
+import { agents$, useReconnectSync, useStoreHelpers, type AgentSelectorProps } from "@homeup/core";
 import type { Agent } from '@homeup/core';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, PlusIcon, XIcon } from "@/components/ui/icons";
 import { pickAgentColor, useRows } from '@homeup/core';
-
-interface AgentSelectorProps {
-  value: string | null;
-  onChange: (agentId: string | null) => void;
-}
 
 export function AgentSelector({ value, onChange }: AgentSelectorProps) {
   const { group, currentUserId } = useDataCache();

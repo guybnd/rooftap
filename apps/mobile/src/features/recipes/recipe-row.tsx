@@ -19,6 +19,7 @@ import {
   type GroceryItem,
   type Recipe,
   type RecipeIngredient,
+  upperFirst,
 } from '@homeup/core';
 import {
   groceryMatchIndex,
@@ -42,10 +43,6 @@ function HaveMeter({ have, total }: { have: number; total: number }) {
       <View className="h-full rounded-full bg-success" style={[{ width: `${pct}%` }, fill]} />
     </MeterTrack>
   );
-}
-
-function capitalize(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 export interface RecipeRowProps {
@@ -103,7 +100,7 @@ function RecipeRowView({
   const ready = groceriesLinked && counted.canMake;
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines. Same line on web.
-  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
+  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
   // Who added it ("From Guy", "From Guy's Assistant"), so a new recipe is easy to place.
   const addedBy = recipeAddedBy(recipe, memberProfiles);
   const photoUrl = useRecipePhotoUrl(recipe.photo_path);

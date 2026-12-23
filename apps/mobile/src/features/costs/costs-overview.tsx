@@ -89,20 +89,26 @@ import {
   type CategoryTrend,
   type ScreenPanelsApi,
   POP_COST_FILL,
+  COST_SCOPE_OPTIONS,
+  COST_LINE_SHADES,
+  type CategoryPick,
+  type CostRowSheetState,
+  type CostInsightsCardProps,
+  latestCategory,
+  useHelperOn,
 } from '@homeup/core';
-import { CategoryPickerSheet, type CategoryPick } from './category-picker';
-import { CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
+import { CategoryPickerSheet } from './category-picker';
+import { CostRowSheet } from './cost-row-sheet';
 import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
 import { TransactionSheet } from './money-view';
 import { upBankApi } from './up-bank-api';
-import type { CostInsightsCardProps } from './cost-insights';
-import { CostsGlanceCard, latestCategory } from './costs-glance';
+import { CostsGlanceCard } from './costs-glance';
 import { GoalStatusLines } from './goal-status';
 import { ChangeChip, CostKpiGrid } from './cost-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { ToSortCard } from './to-sort-card';
 import { useOpenRoute } from '@/lib/tab-routes';
-import { HelperMenuRow, useHelperOn } from '@/components/helper-button';
+import { HelperMenuRow } from '@/components/helper-button';
 import { FocusTarget } from '@/components/focus-flash';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -289,7 +295,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       <ArriveView className="flex-row items-center gap-1">
         {scope ? (
           <View accessibilityRole="radiogroup" accessibilityLabel="Whose costs" className="flex-1 flex-row items-center gap-4">
-            {SCOPES.map((o) => {
+            {COST_SCOPE_OPTIONS.map((o) => {
               const on = scope === o.value;
               return (
                 <Pressable
@@ -482,12 +488,6 @@ export function CostsOverview(props: CostsOverviewProps) {
   );
 }
 
-const SCOPES = [
-  { value: 'household', label: 'Household' },
-  { value: 'mine', label: 'Personal' },
-] as const;
-
-
 function Hero({
   month,
   kept,
@@ -652,7 +652,7 @@ const MonthChart = React.memo(function MonthChart({
                   : bar.segments.map((seg) => (
                       <View
                         key={seg.key}
-                        className={cn(fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')}
+                        className={cn(fillOf(seg.category), focus && COST_LINE_SHADES[seg.shade % COST_LINE_SHADES.length], focus && 'border-t border-background/40')}
                         style={[{ height: Math.max(1, h(seg.cents)) }, pop && { backgroundColor: POP_COST_FILL[seg.category ?? 'rest'] }]}
                       />
                     ))}
@@ -681,9 +681,6 @@ const MonthChart = React.memo(function MonthChart({
     </ArriveView>
   );
 });
-
-/** Shades for a category's lines, so neighbours in a bar stand apart. */
-const SHADES = ['opacity-100', 'opacity-70', 'opacity-50', 'opacity-85', 'opacity-60', 'opacity-40'];
 
 function fillOf(category: CostCategory | null): string {
   return category ? CATEGORY_BAR_FILL[category] : 'bg-muted-foreground/60';

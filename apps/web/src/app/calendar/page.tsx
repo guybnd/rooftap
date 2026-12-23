@@ -39,7 +39,6 @@ import {
 import { AppointmentModal } from "@/components/appointment-modal";
 import { ScrollField } from "@/components/scroll-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { memberLabel } from "@/app/setup/member-label";
 import { useLongPress } from "@/hooks/use-long-press";
 import { HouseholdTaskModal } from "@/app/tasks/household-task-modal";
 import { EventModal } from "@/app/calendar/event-modal";
@@ -85,6 +84,7 @@ import {
   mapsDirectionsUrl,
   dialog,
   type RowMenu,
+  memberLabel,
 } from '@homeup/core';
 import { MonthDatePicker } from "@/components/month-date-picker";
 import type { Agent, Apartment, Appointment, CalendarAgendaItem, CalendarEntry, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from '@homeup/core';

@@ -9,25 +9,9 @@
 import { type CSSProperties, type ReactNode } from 'react';
 import { usePopLook } from "@/hooks/use-pop-look";
 import type { IconComponent } from "@/components/ui/icons";
-import { POP_HOME_CHIP, popCalm, type HomeChipKey } from '@homeup/core';
+import { POP_HOME_CHIP, popCalm, type HomeChipKey, type PulseTileTone, PULSE_VALUE_CLASS, PULSE_FILL_CLASS } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { ProgressBar } from './progress-bar';
-
-export type PulseTileTone = 'neutral' | 'success' | 'warning' | 'danger';
-
-const TONE_VALUE_CLASS: Record<PulseTileTone, string> = {
-  neutral: 'text-foreground',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-};
-
-const TONE_FILL_CLASS: Record<PulseTileTone, string> = {
-  neutral: 'bg-primary',
-  success: 'bg-success',
-  warning: 'bg-warning',
-  danger: 'bg-destructive',
-};
 
 export interface PulseTileProps {
   /** Micro-label (T4: 10.5px uppercase +0.1em). */
@@ -46,12 +30,12 @@ export function PulseTile({ label, value, meter, tone = 'neutral', className }: 
       <span className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground truncate">
         {label}
       </span>
-      <span className={cn('text-sm font-semibold tabular-nums', TONE_VALUE_CLASS[tone])}>{value}</span>
+      <span className={cn('text-sm font-semibold tabular-nums', PULSE_VALUE_CLASS[tone])}>{value}</span>
       {meter && (
         <ProgressBar
           value={meter.value}
           total={meter.total}
-          fillClassName={TONE_FILL_CLASS[tone]}
+          fillClassName={PULSE_FILL_CLASS[tone]}
           status={tone === 'success' ? 'fine' : undefined}
           className="h-[3px]"
         />

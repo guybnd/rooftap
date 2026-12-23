@@ -18,7 +18,7 @@ import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { GroceryItem, Recipe, RecipeIngredient } from '@homeup/core';
+import type { GroceryItem, RecipeIngredient } from '@homeup/core';
 import {
   buildRecipe,
   buildRecipeIngredient,
@@ -33,6 +33,7 @@ import {
   listDocumentsForEntity,
   deleteDocument,
   validateDocumentMeta,
+  type CaptureRecipeResult,
 } from '@homeup/core';
 import { parseRecipeFromImages, type ParsedRecipe } from './parse-recipe-api';
 
@@ -67,11 +68,6 @@ async function pickPhoto(source: CaptureSource): Promise<PickResult> {
       mimeType: asset.mimeType ?? 'image/jpeg',
     },
   };
-}
-
-export interface CaptureRecipeResult {
-  recipe: Recipe;
-  ingredients: RecipeIngredient[];
 }
 
 export interface CaptureRecipeFromPhotoArgs {

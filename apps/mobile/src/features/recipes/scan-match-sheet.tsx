@@ -32,7 +32,9 @@ import {
   type GroceryItem,
   type MatchContext,
   type RecipeIngredient,
-  type ScanMatchRow,
+  scanFreshName,
+  scanDotClass,
+  scanStatusWord,
 } from '@homeup/core';
 
 const MATCHED_SHOWN = 6;
@@ -100,7 +102,7 @@ export function ScanMatchSheet({
 
   const finish = () => {
     if (adding.length > 0) haptics.commit();
-    for (const r of adding) onAddToList(r.ingredient, freshName(r));
+    for (const r of adding) onAddToList(r.ingredient, scanFreshName(r));
     setToList(new Set());
     onDone();
   };
@@ -178,7 +180,7 @@ export function ScanMatchSheet({
               {summary.fresh.map((r) => (
                 <ListItem key={r.ingredient.id} className="items-center">
                   <ListItemContent>
-                    <ListItemTitle>{freshName(r)}</ListItemTitle>
+                    <ListItemTitle>{scanFreshName(r)}</ListItemTitle>
                     <ListItemMeta>
                       <Text numberOfLines={1} className="text-caption text-muted-foreground">
                         {r.ingredient.name}
@@ -192,7 +194,7 @@ export function ScanMatchSheet({
                         size="sm"
                         onPress={() => {
                           haptics.tick();
-                          onSetStaple(freshName(r), true);
+                          onSetStaple(scanFreshName(r), true);
                         }}
                       >
                         <Text className="text-xs font-medium text-muted-foreground">Staple</Text>
@@ -201,7 +203,7 @@ export function ScanMatchSheet({
                     <Switch
                       checked={toList.has(r.ingredient.id)}
                       onChange={(on) => toggle(toList, setToList, r.ingredient.id, on)}
-                      label={`Add ${freshName(r)} to the list`}
+                      label={`Add ${scanFreshName(r)} to the list`}
                     />
                   </ListItemTrailing>
                 </ListItem>
@@ -216,10 +218,10 @@ export function ScanMatchSheet({
                   <View
                     key={r.ingredient.id}
                     accessible
-                    accessibilityLabel={`${r.match.kind === 'matched' ? r.match.item : ''}${statusWord(r)}`}
+                    accessibilityLabel={`${r.match.kind === 'matched' ? r.match.item : ''}${scanStatusWord(r)}`}
                     className="h-7 flex-row items-center gap-1.5 rounded-full bg-muted px-2.5"
                   >
-                    <View className={cn('h-1.5 w-1.5 rounded-full', dotClass(r))} />
+                    <View className={cn('h-1.5 w-1.5 rounded-full', scanDotClass(r))} />
                     <Text className="text-xs font-medium text-foreground">{r.match.kind === 'matched' ? r.match.item : ''}</Text>
                   </View>
                 ))}
@@ -315,19 +317,3 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-/** A new row's item name: what to buy, not the whole line. */
-function freshName(r: ScanMatchRow): string {
-  return r.match.kind === 'new' ? r.match.item : ingredientMatchKey(r.ingredient);
-}
-
-function dotClass(r: ScanMatchRow): string {
-  if (r.grocery?.status === 'have') return 'bg-success';
-  if (r.grocery?.status === 'needed') return 'bg-warning';
-  return 'bg-muted-foreground/40';
-}
-
-function statusWord(r: ScanMatchRow): string {
-  if (r.grocery?.status === 'have') return ', have it';
-  if (r.grocery?.status === 'needed') return ', on the list';
-  return '';
-}

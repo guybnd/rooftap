@@ -13,7 +13,7 @@
 // costs/groceries/setup KPI strips) omit it and stay a plain View.
 import { type ComponentType, type ReactNode } from 'react';
 import { View, type PressableProps, type ViewProps, type ViewStyle } from 'react-native';
-import { POP_HOME_CHIP, popCalm, type HomeChipKey } from '@homeup/core';
+import { POP_HOME_CHIP, popCalm, type HomeChipKey, type PulseTileTone, PULSE_VALUE_CLASS, PULSE_FILL_CLASS } from '@homeup/core';
 import { Text } from './text';
 import { cn } from '../lib/cn';
 import { ProgressBar } from './progress-bar';
@@ -24,22 +24,6 @@ import { PopOnBlock, usePopBlockIconInk } from '../theme/pop-ink';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 export type PulseTileIcon = ComponentType<{ size?: number; className?: string }>;
-
-export type PulseTileTone = 'neutral' | 'success' | 'warning' | 'danger';
-
-const TONE_VALUE_CLASS: Record<PulseTileTone, string> = {
-  neutral: 'text-foreground',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-};
-
-const TONE_FILL_CLASS: Record<PulseTileTone, string> = {
-  neutral: 'bg-primary',
-  success: 'bg-success',
-  warning: 'bg-warning',
-  danger: 'bg-destructive',
-};
 
 export interface PulseTileProps extends ViewProps {
   /** Micro-label (T4: 10.5px uppercase +0.1em). */
@@ -88,7 +72,7 @@ function PlainPulseTile({ label, Icon, value, meter, tone = 'neutral', className
         </Text>
       </View>
       {typeof value === 'string' || typeof value === 'number' ? (
-        <Text className={cn('text-sm font-semibold tabular-nums', TONE_VALUE_CLASS[tone])}>{value}</Text>
+        <Text className={cn('text-sm font-semibold tabular-nums', PULSE_VALUE_CLASS[tone])}>{value}</Text>
       ) : (
         value
       )}
@@ -96,7 +80,7 @@ function PlainPulseTile({ label, Icon, value, meter, tone = 'neutral', className
         <ProgressBar
           value={meter.value}
           total={meter.total}
-          fillClassName={TONE_FILL_CLASS[tone]}
+          fillClassName={PULSE_FILL_CLASS[tone]}
           status={tone === 'success' ? 'fine' : undefined}
           className="h-[3px]"
         />

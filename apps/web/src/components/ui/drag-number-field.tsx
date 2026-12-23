@@ -17,6 +17,7 @@
 import * as React from "react";
 import { MoveHorizontal } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { dragNumberText } from "@homeup/core";
 
 interface DragNumberFieldProps {
   value: number | null;
@@ -48,12 +49,6 @@ function clampRound(n: number, min: number, max: number, precision: number): num
   const clamped = Math.min(max, Math.max(min, n));
   const factor = Math.pow(10, precision);
   return Math.round(clamped * factor) / factor;
-}
-
-function format(value: number, precision: number, trim = false): string {
-  if (precision <= 0) return String(value);
-  const fixed = value.toFixed(precision);
-  return trim ? String(parseFloat(fixed)) : fixed;
 }
 
 export function DragNumberField({
@@ -99,7 +94,7 @@ export function DragNumberField({
   }, [draft, allowEmpty, min, max, precision, onChange]);
 
   const enterEdit = React.useCallback(() => {
-    setDraft(value != null ? format(value, precision, trimTrailingZeros) : "");
+    setDraft(value != null ? dragNumberText(value, precision, trimTrailingZeros) : "");
     setEditing(true);
   }, [value, precision, trimTrailingZeros]);
 
@@ -155,7 +150,7 @@ export function DragNumberField({
     dragState.current = null;
   };
 
-  const display = value != null ? `${prefix ?? ""}${format(value, precision, trimTrailingZeros)}${suffix ? ` ${suffix}` : ""}` : placeholder;
+  const display = value != null ? `${prefix ?? ""}${dragNumberText(value, precision, trimTrailingZeros)}${suffix ? ` ${suffix}` : ""}` : placeholder;
 
   if (editing) {
     return (

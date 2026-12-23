@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useDataCache } from '@/lib/data-cache';
-import { SHELF_LIFE_DEFAULTS, canonicalizeItemName, compareStrings, formatRebuyInterval, currencySymbol } from '@homeup/core';
+import { SHELF_LIFE_DEFAULTS, canonicalizeItemName, compareStrings, formatRebuyInterval, currencySymbol, type ShelfLifeOverride, type ShelfLifeSort, hasOverrideValues } from '@homeup/core';
 import { getGroceryEmoji } from '@homeup/core';
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { AISLE_META, AISLE_ORDER, getAisleColor } from '@homeup/core';
@@ -27,15 +27,6 @@ import {
 import { cn } from '@/lib/utils';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
-interface Override {
-  item_name: string;
-  shelf_life_days: number | null;
-  typical_price_cents: number | null;
-  aisle: string | null;
-  hidden: boolean | null;
-  created_at: string | null;
-}
-
 interface ListItem {
   name: string;
   aisle: string;
@@ -55,21 +46,17 @@ type MergedEntry = {
 };
 
 type EditField = 'days' | 'price';
-type SortMode = 'section' | 'name' | 'added';
 
 const canon = (s: string) => canonicalizeItemName(s);
-/** An override carries real user data (not just a hidden tombstone). */
-const hasOverrideValues = (o: Override) =>
-  o.shelf_life_days != null || o.typical_price_cents != null || (o.aisle != null && o.aisle !== '');
 
 export default function ItemLibraryPage() {
   const router = useRouter();
   const { group, loading: groupLoading } = useDataCache();
-  const [overrides, setOverrides] = useState<Override[]>([]);
+  const [overrides, setOverrides] = useState<ShelfLifeOverride[]>([]);
   const [listItems, setListItems] = useState<ListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<SortMode>('section');
+  const [sort, setSort] = useState<ShelfLifeSort>('section');
   const [customOnly, setCustomOnly] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [editing, setEditing] = useState<{ name: string; field: EditField } | null>(null);
@@ -89,7 +76,7 @@ export default function ItemLibraryPage() {
     if (!group?.id) return;
     const supabase = createClient();
     const [overrideRows, itemRows] = await Promise.all([fetchItemLibrary(supabase, group.id), fetchGroceryListAisles(supabase, group.id)]);
-    setOverrides(overrideRows as Override[]);
+    setOverrides(overrideRows as ShelfLifeOverride[]);
     setListItems(itemRows as ListItem[]);
     setLoading(false);
   }, [group?.id]);

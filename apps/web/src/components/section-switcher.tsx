@@ -29,11 +29,12 @@ import {
   useRecentSectionIds,
   useResumeContext,
   type Section,
+  type TabGlideTarget,
 } from "@homeup/core";
 import { sectionIcons } from "@/lib/section-icons";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { MobileCaptureFab } from "@/components/capture/capture-buttons";
-import { TabGlide, type TabGlideTarget } from "@/components/ui/tab-glide";
+import { TabGlide } from "@/components/ui/tab-glide";
 import { suppressNextSheetTidy } from "@/hooks/use-sheet-gestures";
 import {
   Sheet,

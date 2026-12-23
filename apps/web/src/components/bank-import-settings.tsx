@@ -19,15 +19,13 @@ import {
   formatMoney,
   useBankImport,
   useModules,
+  BANK_IMPORT_OLD_SERVER,
+  AUTO_COSTS_HELP,
 } from "@homeup/core";
 import { bankImportApi } from "@/lib/up-bank-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-
-const OLD_SERVER = "Your Rooftap server needs an update before it can import bank statements.";
-const AUTO_COSTS_HELP =
-  "Each payee in your joint accounts gets a cost line, and new payments land on it. Move a line to another category and later payments follow it.";
 
 export function BankImportSettings() {
   const modules = useModules();
@@ -35,7 +33,7 @@ export function BankImportSettings() {
   const s = useBankImport(bankImportApi, { enabled: supported, notify: (m) => toast.success(m) });
   const fileRef = useRef<HTMLInputElement>(null);
 
-  if (!supported) return <SettingsPanel icon={FileText} title="Bank statement" description={OLD_SERVER} />;
+  if (!supported) return <SettingsPanel icon={FileText} title="Bank statement" description={BANK_IMPORT_OLD_SERVER} />;
   if (!s.status) return null;
   const { status, draft, preview } = s;
 

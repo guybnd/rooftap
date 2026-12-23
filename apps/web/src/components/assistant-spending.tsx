@@ -26,6 +26,8 @@ import {
   type AssistantUsage,
   type AtLimit,
   type UsageSlice,
+  SPENDING_METER_CLASS,
+  budgetCentsText,
 } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { Input } from "@/components/ui/input";
@@ -40,17 +42,11 @@ const AT_LIMIT: { value: AtLimit; label: string }[] = [
   { value: "stop", label: "Stop" },
 ];
 
-const METER_TONE = { ok: "bg-success", warn: "bg-warning", over: "bg-destructive" } as const;
-
-function centsText(cents: number | null): string {
-  return cents === null ? "" : (cents / 100).toFixed(2);
-}
-
 /** A meter for spend against one budget, or nothing when there is no budget. */
 function BudgetMeter({ spentMicros, budgetCents, warnAtPercent }: { spentMicros: number; budgetCents: number | null; warnAtPercent: number }) {
   if (budgetCents === null) return null;
   const tone = checkBudget(microsToCents(spentMicros), budgetCents, "warn", warnAtPercent).status;
-  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={METER_TONE[tone]} status={tone === 'ok' ? 'fine' : undefined} />;
+  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={SPENDING_METER_CLASS[tone]} status={tone === 'ok' ? 'fine' : undefined} />;
 }
 
 function NumberRow({
@@ -128,7 +124,7 @@ export function AssistantSpending() {
       .then((res) => {
         setSettings(res.settings);
         setIsOwner(res.isOwner);
-        setBudgetText(centsText(res.settings.monthlyBudgetCents));
+        setBudgetText(budgetCentsText(res.settings.monthlyBudgetCents));
       })
       .catch(() => {});
   }, []);
@@ -145,11 +141,11 @@ export function AssistantSpending() {
     try {
       const next = (await assistantApi.saveSettings(patch)).settings;
       setSettings(next);
-      setBudgetText(centsText(next.monthlyBudgetCents));
+      setBudgetText(budgetCentsText(next.monthlyBudgetCents));
       if ("monthlyBudgetCents" in patch || "warnAtPercent" in patch) loadUsage();
     } catch (err) {
       setSettings(before);
-      setBudgetText(centsText(before.monthlyBudgetCents));
+      setBudgetText(budgetCentsText(before.monthlyBudgetCents));
       toast.error(err instanceof Error ? err.message : "Could not save that.");
     }
   };
@@ -203,7 +199,7 @@ export function AssistantSpending() {
                     onBlur={() => {
                       const cents = budgetText.trim() ? parsePriceInput(budgetText) : null;
                       if (cents !== settings.monthlyBudgetCents) void save({ monthlyBudgetCents: cents });
-                      else setBudgetText(centsText(cents));
+                      else setBudgetText(budgetCentsText(cents));
                     }}
                     className="pl-6 text-right tabular-nums"
                   />
@@ -332,8 +328,8 @@ function MemberRow({
   warnAtPercent: number;
   onSave: (patch: { monthlyBudgetCents?: number | null; readOnly?: boolean }) => void;
 }) {
-  const [text, setText] = useState(centsText(member.budgetCents));
-  useEffect(() => setText(centsText(member.budgetCents)), [member.budgetCents]);
+  const [text, setText] = useState(budgetCentsText(member.budgetCents));
+  useEffect(() => setText(budgetCentsText(member.budgetCents)), [member.budgetCents]);
   return (
     <div className="space-y-2 px-3.5 py-3">
       <div className="flex items-center gap-3">
@@ -354,7 +350,7 @@ function MemberRow({
             onBlur={() => {
               const cents = text.trim() ? parsePriceInput(text) : null;
               if (cents !== member.budgetCents) onSave({ monthlyBudgetCents: cents });
-              else setText(centsText(cents));
+              else setText(budgetCentsText(cents));
             }}
             className="h-9 pl-6 text-right tabular-nums"
           />

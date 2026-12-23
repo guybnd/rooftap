@@ -10,14 +10,9 @@ import { useEffect, useState } from 'react';
 import { FileImage } from "@/components/ui/icons";
 import { createClient } from '@/lib/supabase/client';
 import { listDocumentsForEntity, signedUrlForDocument } from '@/lib/documents';
-import type { Document, DocumentEntityType } from '@homeup/core';
+import type { Document } from '@homeup/core';
 import { DocumentPreview } from './document-preview';
-
-interface EntityPhotoThumbnailProps {
-  entityType: DocumentEntityType;
-  entityId: string;
-  label?: string;
-}
+import type { EntityPhotoThumbnailProps } from '@homeup/core';
 
 export function EntityPhotoThumbnail({ entityType, entityId, label = 'View photo' }: EntityPhotoThumbnailProps) {
   const [doc, setDoc] = useState<Document | null>(null);

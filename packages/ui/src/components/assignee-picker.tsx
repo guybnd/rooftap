@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Check, Lock, Search, UserPlus } from '../icons';
-import { GRAPHITE_HEAD, popPersonColour, type GroupMember } from '@homeup/core';
+import { GRAPHITE_HEAD, popPersonColour, type GroupMember, type MemberProfiles, memberLabel, isFormerMember, memberAvatar } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';
 import { CachedImage } from './cached-image';
@@ -16,28 +16,10 @@ import { BottomSheet, withSheetPresence } from './bottom-sheet';
 import { Input } from './input';
 import { useSearchPill } from '../theme/sketch';
 
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
-export function memberLabel(userId: string | null, profiles: MemberProfiles): string {
-  if (!userId) return 'Unassigned';
-  const profile = profiles[userId];
-  if (!profile) return 'Former member';
-  return profile.name || profile.email || 'Member';
-}
-
-function isFormerMember(userId: string | null, profiles: MemberProfiles): boolean {
-  return !!userId && !profiles[userId];
-}
-
 function matchesQuery(member: GroupMember, profiles: MemberProfiles, q: string): boolean {
   const profile = profiles[member.user_id];
   const haystack = `${profile?.name ?? ''} ${profile?.email ?? ''}`.toLowerCase();
   return haystack.includes(q);
-}
-
-function memberAvatar(userId: string | null, profiles: MemberProfiles): string | null {
-  if (!userId) return null;
-  return profiles[userId]?.avatar ?? null;
 }
 
 /**
@@ -351,3 +333,5 @@ function AssigneeSheetView({ open, onOpenChange, value, groupMembers, memberProf
 }
 
 const AssigneeSheet = withSheetPresence(AssigneeSheetView);
+
+export { memberLabel } from '@homeup/core';

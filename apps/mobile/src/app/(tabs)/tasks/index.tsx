@@ -29,7 +29,7 @@
 // measure()'s page-relative delta into a content-relative scroll target, a
 // non-issue once the target is addressed by flattened-data index instead of a
 // live-measured ref.
-import { reportError, pageReady } from '@homeup/core';
+import { reportError, pageReady, memberLabel, type TaskGroupBy, useHelperOn } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
@@ -130,7 +130,6 @@ import { isWaitingHeld, useWaitingStickers, wasJustAdded } from '@homeup/core';
 import { ArriveView, DropIn, ListSlice, RowHost, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, useListCards, type SectionRow, type SectionTone } from '@homeup/ui';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
-import { useHelperOn } from '@/components/helper-button';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
 // FLUX-193 parity: the move-in countdown is one-time info once you've moved
@@ -141,11 +140,8 @@ import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 // ported from apps/web/src/app/tasks/page.tsx's pinNewTask/newTaskIds.
 const PIN_MS = 15000;
 
-type GroupBy = 'date' | 'person';
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
 const WHO_OPTIONS: SegmentOption<TaskWhoFilter>[] = TASK_WHO_FILTERS.map((o) => ({ value: o.value, label: o.label }));
-const GROUP_OPTIONS: SegmentOption<GroupBy>[] = [
+const GROUP_OPTIONS: SegmentOption<TaskGroupBy>[] = [
   { value: 'date', label: 'Date', icon: <CalendarDays size={13} className="text-muted-foreground" /> },
   { value: 'person', label: 'Person', icon: <Users size={13} className="text-muted-foreground" /> },
 ];
@@ -167,16 +163,6 @@ const TONE_CLASS: Record<SectionTone, string> = {
 // pass explicit overrides to `rowSpacingClassName` rather than its defaults.
 const ROW_SPACING = { groupGap: 'mt-5', headerGap: 'mt-2' };
 
-// FLUX-60: same tiny resolver duplicated in task-quick-menu.tsx and
-// document-row.tsx rather than centralized — matches this codebase's
-// established convention for this one-off lookup.
-function memberLabel(userId: string | null, profiles: MemberProfiles): string {
-  if (!userId) return 'Unassigned';
-  const profile = profiles[userId];
-  if (!profile) return 'Former member';
-  return profile.name || profile.email || 'Member';
-}
-
 interface TasksListHeaderProps {
   openCount: number;
   overdueCount: number;
@@ -196,8 +182,8 @@ interface TasksListHeaderProps {
   onSearchChange: (value: string) => void;
   whoFilter: TaskWhoFilter;
   onWhoFilterChange: (filter: TaskWhoFilter) => void;
-  groupBy: GroupBy;
-  onGroupByChange: (groupBy: GroupBy) => void;
+  groupBy: TaskGroupBy;
+  onGroupByChange: (groupBy: TaskGroupBy) => void;
   effectiveShowDone: boolean;
   onToggleShowDone: () => void;
   groupId: string | undefined;
@@ -462,7 +448,7 @@ export default function TasksSectionScreen() {
   const [whoFilter, setWhoFilter] = React.useState<TaskWhoFilter>('all');
   const [search, setSearch] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
-  const [groupBy, setGroupBy] = React.useState<GroupBy>('date');
+  const [groupBy, setGroupBy] = React.useState<TaskGroupBy>('date');
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingTask, setEditingTask] = React.useState<HouseholdTask | undefined>();
 

@@ -43,6 +43,8 @@ import {
   type ModuleDef,
   type StartingSetId,
   type WelcomeGetJson,
+  STARTING_SET_LABELS,
+  firstStepSection,
 } from '@homeup/core';
 import { RooftapHero } from '@/components/brand/rooftap-mark';
 import { useDataCache } from '@/lib/data-cache';
@@ -51,9 +53,6 @@ import { api } from '@/lib/api-client';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { getStoredServer } from '@/lib/server-config';
 import { sectionIconFor, sectionIcons } from '@/lib/section-icons';
-
-/** Short names on the set control; the full ones are in core STARTING_SETS. */
-const SET_LABELS: Record<StartingSetId, string> = { everyday: 'Everyday', moving: 'Moving', everything: 'Everything' };
 
 /** A GET to the household's server with the session's token, through the phone's API client. */
 const getJson: WelcomeGetJson = async (path) => {
@@ -66,11 +65,6 @@ const getJson: WelcomeGetJson = async (path) => {
     return null;
   }
 };
-
-/** The section whose tile a First week step wears on Ready. */
-function stepSection(id: string): string {
-  return id === 'dinner' ? 'meals' : id === 'bill' ? 'costs' : 'home';
-}
 
 function TileCard({ module: m, on, locked, onPress }: { module: ModuleDef; on: boolean; locked: boolean; onPress: () => void }) {
   const pop = usePopSmallCard(m.id, false);
@@ -241,7 +235,7 @@ export function ModulePicker() {
           {step === 'tiles' && (
             <>
               <SegmentedControl
-                options={flow.sets.map((s) => ({ value: s.id, label: SET_LABELS[s.id] }))}
+                options={flow.sets.map((s) => ({ value: s.id, label: STARTING_SET_LABELS[s.id] }))}
                 value={flow.set ?? ('' as StartingSetId)}
                 onChange={(id) => flow.chooseSet(id)}
               />
@@ -320,7 +314,7 @@ export function ModulePicker() {
                     if (s.href) router.push(s.href as Href);
                   }}
                 >
-                  <LeadingTile sectionId={stepSection(s.id)} Icon={sectionIconFor(stepSection(s.id))} size="sm" />
+                  <LeadingTile sectionId={firstStepSection(s.id)} Icon={sectionIconFor(firstStepSection(s.id))} size="sm" />
                   <ListItemContent>
                     <ListItemTitle>{s.title}</ListItemTitle>
                     <Text className="text-caption text-muted-foreground">{s.meta}</Text>

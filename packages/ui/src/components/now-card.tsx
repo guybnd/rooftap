@@ -29,7 +29,7 @@ import { Pressable, View, type LayoutChangeEvent, type StyleProp, type ViewStyle
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type AnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { ChevronDown, ChevronLeft, ChevronRight } from '../icons';
-import { MOTION_DURATIONS_MS, createNowCardLink, nowQueueIndex, type NowCardLink } from '@homeup/core';
+import { MOTION_DURATIONS_MS, createNowCardLink, nowQueueIndex, type NowCardLink, type NowCardPagerHandle } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
 import { useLatestCallback } from '../lib/use-latest-callback';
@@ -402,18 +402,6 @@ export interface NowCardPagerItem extends Omit<NowCardProps, 'className'> {
   id: string;
 }
 
-/** Steers the Pop stack from outside (Home's today bar and the row under the card, HOUP-884). */
-export interface NowCardPagerHandle {
-  /**
-   * Brings this item's card on top, along the today bar. Each move returns the id of the
-   * card it heads for, or null when the stack refuses it (a card is in flight), so the bar's
-   * mark can set off with the move and not wait for the card to land (HOUP-916).
-   */
-  goTo: (id: string) => string | null;
-  next: () => string | null;
-  back: () => string | null;
-}
-
 /** Home's link from the card stack to its today bar (HOUP-932): pass it to both. */
 export function useNowCardLink(): NowCardLink<SharedValue<number>> {
   const [link] = React.useState(() => createNowCardLink<SharedValue<number>>());
@@ -769,3 +757,5 @@ function PagerControls({
     </View>
   );
 }
+
+export type { NowCardPagerHandle } from '@homeup/core';

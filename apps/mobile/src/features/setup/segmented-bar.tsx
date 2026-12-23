@@ -5,11 +5,7 @@
 import { View } from 'react-native';
 import { cn, MeterTrack } from '@homeup/ui';
 import { STATUS_FILL } from './setup-status';
-
-interface SegmentedBarProps {
-  counts: Record<string, number>;
-  className?: string;
-}
+import type { SegmentedBarProps } from '@homeup/core';
 
 export function SegmentedBar({ counts, className }: SegmentedBarProps) {
   const done = counts.installed ?? 0;

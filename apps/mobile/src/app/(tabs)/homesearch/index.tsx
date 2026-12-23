@@ -79,25 +79,25 @@ import {
   type ChecklistItem,
   type ChecklistResponse,
   pageReady,
+  type ApartmentQuickFilter,
+  type ApartmentSort,
 } from '@homeup/core';
 import { useDebounce } from '@homeup/core/src/hooks/use-debounce';
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
-import { ApartmentGrid, SortPicker, type SortOption } from '@/features/homesearch/apartment-grid';
+import { ApartmentGrid, SortPicker } from '@/features/homesearch/apartment-grid';
 import { SavedSearchPicker } from '@/features/homesearch/saved-search-picker';
 import { DashboardStats, type DashboardStatTone } from '@/features/homesearch/dashboard-stats';
 import { InvitationBanner } from '@/features/settings/panels/invitation-banner';
 import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet';
 import { useRows } from '@homeup/core';
 
-type QuickFilter = 'all' | 'has-appointment' | 'to-book' | 'viewed' | 'needs-score' | 'skipped' | 'rebook';
-
 // Hearth v2 pass (H1/H2): no All tile (the Hero counts the listings in play;
 // "all" is the unfiltered list, reached by tapping the active tile again).
 // Coral marks only the active tile; Rebook's value is the one status tint.
 // Mirrors apps/web/src/components/dashboard-stats.tsx.
-const QUICK_FILTERS: { key: Exclude<QuickFilter, 'all'>; label: string; icon: typeof Bookmark; tone?: DashboardStatTone }[] = [
+const QUICK_FILTERS: { key: Exclude<ApartmentQuickFilter, 'all'>; label: string; icon: typeof Bookmark; tone?: DashboardStatTone }[] = [
   { key: 'to-book', label: 'To book', icon: Bookmark },
   { key: 'has-appointment', label: 'Booked', icon: CalendarDays },
   { key: 'viewed', label: 'Visited', icon: Eye },
@@ -201,7 +201,7 @@ export default function HomeSearchScreen() {
   const [agentFilter, setAgentFilter] = React.useState<string[]>([]);
   const [agentsExpanded, setAgentsExpanded] = React.useState(false);
   const [showArchived, setShowArchived] = React.useState(false);
-  const [quickFilter, setQuickFilter] = React.useState<QuickFilter>('all');
+  const [quickFilter, setQuickFilter] = React.useState<ApartmentQuickFilter>('all');
   const debouncedSearch = useDebounce(search, 300);
 
   const appointmentsByApartment = React.useMemo(() => {
@@ -249,7 +249,7 @@ export default function HomeSearchScreen() {
   // Quick-filter chip counts, computed off non-archived apartments — mirrors
   // the web original's DashboardStats (fed `apartments.filter(a => !a.archived)`).
   const statsBase = React.useMemo(() => apartments.filter((a) => !a.archived), [apartments]);
-  const quickFilterCounts = React.useMemo<Record<QuickFilter, number>>(
+  const quickFilterCounts = React.useMemo<Record<ApartmentQuickFilter, number>>(
     () => ({
       all: statsBase.length,
       'to-book': statsBase.filter((a) => a.disposition === 'to_book').length,
@@ -283,11 +283,11 @@ export default function HomeSearchScreen() {
     [quickFilterCounts]
   );
 
-  const handleQuickFilterSelect = (key: QuickFilter) => {
+  const handleQuickFilterSelect = (key: ApartmentQuickFilter) => {
     setQuickFilter((prev) => (prev === key ? 'all' : key));
   };
 
-  const [sortBy, setSortBy] = React.useState<SortOption>('newest');
+  const [sortBy, setSortBy] = React.useState<ApartmentSort>('newest');
 
   const sortedAgents = React.useMemo(() => {
     const countMap: Record<string, number> = {};

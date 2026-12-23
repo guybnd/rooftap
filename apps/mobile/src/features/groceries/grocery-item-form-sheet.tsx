@@ -38,15 +38,9 @@ import {
   type GroceryItem,
   type LibraryOverride,
   currencySymbol,
+  GROCERY_STATUS_OPTIONS,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
-
-// FLUX-182/HOUP-227: display Need / Have / Got mapped onto the existing enum.
-const STATUS_OPTIONS = [
-  { value: 'needed' as const, label: 'Need' },
-  { value: 'have' as const, label: 'Have' },
-  { value: 'bought' as const, label: 'Got' },
-];
 
 interface GroceryItemFormSheetProps {
   open: boolean;
@@ -243,7 +237,7 @@ function GroceryItemFormSheetBody({
         {/* Stacked (web parity): Need / Have / Got overflowed a half-width
             cell at 390px. */}
         <FieldRow label="Status">
-          <SegmentedControl options={STATUS_OPTIONS} value={status} onChange={setStatus} accessibilityLabel="Status" />
+          <SegmentedControl options={GROCERY_STATUS_OPTIONS} value={status} onChange={setStatus} accessibilityLabel="Status" />
         </FieldRow>
         <FieldRow label="Aisle">
           <SearchablePicker

@@ -15,20 +15,16 @@ import {
   ItemFormSheet,
 } from "@homeup/ui";
 import {
-  PLACE_ROLE_LABEL,
   contactCountryChoices,
   regionsToOptions,
   usePlaceForm,
   type Place,
   type PlaceInput,
   type PlaceRole,
+  PLACE_ROLE_OPTIONS,
 } from "@homeup/core";
 
 const SECTION = { id: "places", Icon: House };
-const ROLES = (["we_are_paid", "we_pay"] as const).map((value) => ({
-  value,
-  label: PLACE_ROLE_LABEL[value],
-}));
 
 export function PlaceFormSheet({
   open,
@@ -93,7 +89,7 @@ export function PlaceFormSheet({
         </FieldRow>
         <FieldRow label="Money">
           <ChoiceChips<PlaceRole>
-            options={ROLES}
+            options={PLACE_ROLE_OPTIONS}
             value={f.role}
             onChange={f.setRole}
             accessibilityLabel="Money"

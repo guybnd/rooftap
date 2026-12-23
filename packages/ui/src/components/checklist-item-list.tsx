@@ -23,11 +23,11 @@ import {
   sortItems,
   partitionDone,
   type Checklist,
-  type ChecklistSortMode,
   type ChecklistTaskItem,
   formatPastDay,
   currencySymbol,
   useScratchHold,
+  type ChecklistItemListViewPrefs,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, tick } from '../lib/haptics';
@@ -79,13 +79,6 @@ function usePopCheckbox(): ((done: boolean) => object) | undefined {
 const DONE_CFG: SwipeConfig = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Check size={18} className="text-success-foreground" />, label: 'Done' };
 const UNCHECK_CFG: SwipeConfig = { bg: 'bg-muted-foreground/15', activeBg: 'bg-muted-foreground', icon: <RotateCcw size={18} className="text-background" />, label: 'Uncheck' };
 const DELETE_CFG: SwipeConfig = { bg: 'bg-destructive/15', activeBg: 'bg-destructive', icon: <Trash2 size={18} className="text-white" />, label: 'Delete' };
-
-export interface ChecklistItemListViewPrefs {
-  sortMode: ChecklistSortMode;
-  completedToBottom: boolean;
-  collapsed: boolean;
-  setCollapsed: (on: boolean) => void;
-}
 
 export interface ChecklistItemListProps {
   checklist: Checklist;

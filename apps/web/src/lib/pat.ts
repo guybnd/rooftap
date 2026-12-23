@@ -2,7 +2,7 @@ import { withinTokenRateLimit } from "@/lib/limits";
 import { randomBytes, createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HouseholdTask, GroupEvent, GroceryItem } from '@homeup/core';
-import { visibleTo } from "@homeup/core";
+import { visibleTo, type PatStatus } from "@homeup/core";
 
 const TOKEN_PREFIX = "houp_pat_";
 
@@ -50,15 +50,6 @@ export async function issueToken(
 export interface PatIdentity {
   userId: string;
   patId: string;
-}
-
-export interface PatStatus {
-  id: string;
-  label: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  expired: boolean;
 }
 
 // Never selects token_hash — this is for self-service status display only.

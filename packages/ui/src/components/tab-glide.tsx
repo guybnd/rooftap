@@ -25,7 +25,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { NAV_EASE_POINTS, TAB_GLIDE_SIZE, navEase, tabGlideEdges, tabPebbleMetrics, useNavShiftMs } from '@homeup/core';
+import { NAV_EASE_POINTS, TAB_GLIDE_SIZE, navEase, tabGlideEdges, tabPebbleMetrics, useNavShiftMs, type TabGlideTarget } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 
 // The page shift's curve ((tabs) navigator transitionSpec), Glide (core navEase); its
@@ -36,12 +36,6 @@ const REST_W = TAB_GLIDE_SIZE.width;
 const REST_H = TAB_GLIDE_SIZE.height;
 // Degrees of forward lean at full stretch: the top runs ahead of the base.
 const LEAN_DEG = 10;
-
-export interface TabGlideTarget {
-  /** Centre of the active tab's face, in the bar's own coordinates. */
-  cx: number;
-  cy: number;
-}
 
 export interface TabGlideProps {
   /** Null hides the pebble (nothing in the bar is active, or not measured yet). */

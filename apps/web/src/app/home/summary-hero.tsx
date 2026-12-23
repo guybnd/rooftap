@@ -57,17 +57,19 @@ import {
   todayBarSegments,
   feedDayLabel,
   type TodayBarSegment,
+  memberLabel,
+  type NowCardPagerHandle,
+  type MemberProfiles,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
-import { memberLabel } from '@/app/setup/member-label';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { useTheme } from '@/components/theme-provider';
-import { NowCardPager, useNowCardLink, type NowCardPagerHandle, type NowCardPagerItem } from '@/components/ui/now-card';
+import { NowCardPager, useNowCardLink, type NowCardPagerItem } from '@/components/ui/now-card';
 import { TodayBar } from '@/components/ui/today-bar';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { sectionIconFor } from '@/lib/section-icons';
 import { TaskChecklistPanel } from '@/app/tasks/task-checklist-panel';
-import { AvatarBubble, formatTime12h, type HeroItem, type MemberProfiles } from './hub-shared';
+import { AvatarBubble, formatTime12h, type HeroItem } from './hub-shared';
 import { iconAndLabelForCode, useWeather } from './use-weather';
 import { PeopleRow, PersonChip } from '@/components/ui/person-chip';
 import { WeatherPill, WeatherPillPlace } from '@/components/ui/weather-pill';

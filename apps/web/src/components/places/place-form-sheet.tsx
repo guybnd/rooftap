@@ -6,14 +6,13 @@
 // Phone twin: apps/mobile/src/components/places/place-form-sheet.tsx.
 import { useMemo } from 'react';
 import { House } from "@/components/ui/icons";
-import { PLACE_ROLE_LABEL, regionsToOptions, usePlaceForm, type Place, type PlaceInput, type PlaceRole } from '@homeup/core';
+import { regionsToOptions, usePlaceForm, type Place, type PlaceInput, type PlaceRole, PLACE_ROLE_OPTIONS } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { ChoiceChips } from '@/components/ui/item-sheet';
 import { Input } from '@/components/ui/input';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 
 const SECTION = { id: 'places', Icon: House };
-const ROLES = (['we_are_paid', 'we_pay'] as const).map((value) => ({ value, label: PLACE_ROLE_LABEL[value] }));
 
 export function PlaceFormSheet({
   isOpen,
@@ -51,7 +50,7 @@ export function PlaceFormSheet({
           <Input id="place-name" value={f.name} onChange={(e) => f.setName(e.target.value)} placeholder="Tel Aviv flat" maxLength={120} autoFocus={!place} />
         </FieldRow>
         <FieldRow label="Money">
-          <ChoiceChips<PlaceRole> options={ROLES} value={f.role} onChange={f.setRole} ariaLabel="Money" />
+          <ChoiceChips<PlaceRole> options={PLACE_ROLE_OPTIONS} value={f.role} onChange={f.setRole} ariaLabel="Money" />
         </FieldRow>
         <FieldRow label="Country">
           <SearchablePicker options={countryOptions} value={f.country || ''} onChange={f.setCountry} placeholder="None" searchPlaceholder="Search countries" ariaLabel="Country" />

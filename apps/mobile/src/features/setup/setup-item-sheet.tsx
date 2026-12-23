@@ -30,6 +30,7 @@ import {
   setupItemForm,
   setupItemFromForm,
   setupRoomOptions,
+  SETUP_STATUS_OPTIONS,
 } from '@homeup/core';
 import { StoreSelect } from './store-select';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -50,11 +51,6 @@ interface SetupItemSheetProps {
   onStoreCreated?: (store: SetupStore) => void;
 }
 
-
-const STATUS_OPTIONS = [
-  { value: 'needed' as const, label: 'Needed' },
-  { value: 'installed' as const, label: 'Got it' },
-];
 
 const PRIORITY_OPTIONS = [
   { value: 'low' as const, label: 'Low' },
@@ -188,7 +184,7 @@ export function SetupItemSheet({
         </FieldRow>
 
         <FieldRow label="Status">
-          <SegmentedControl options={STATUS_OPTIONS} value={form.status} onChange={(status) => setForm((f) => ({ ...f, status }))} wrap size="sm" accessibilityLabel="Status" />
+          <SegmentedControl options={SETUP_STATUS_OPTIONS} value={form.status} onChange={(status) => setForm((f) => ({ ...f, status }))} wrap size="sm" accessibilityLabel="Status" />
         </FieldRow>
 
         <FieldRow label="Priority">

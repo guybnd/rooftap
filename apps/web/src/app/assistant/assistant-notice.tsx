@@ -7,32 +7,9 @@
 import type { AssistantErrorCode } from '@homeup/core';
 import { RooftapGlyph } from '@/components/brand/rooftap-mark';
 import { EmptyState } from '@/components/ui/empty-state';
-
-const COPY: Record<AssistantErrorCode, { title: string; description: string }> = {
-  assistant_requires_plus: {
-    title: 'The assistant comes with Plus',
-    description: 'Rooftap Plus includes the assistant, with a monthly allowance. Self-hosted servers always include it.',
-  },
-  assistant_not_configured: {
-    title: 'No AI model set up yet',
-    description:
-      'Whoever runs this server can add a model key (Gemini, OpenRouter, OpenAI, Anthropic) or point it at a local model. See the self-hosting guide.',
-  },
-  assistant_budget_reached: {
-    title: "This month's assistant budget is used up",
-    description: "It starts again next month. An owner can raise the household budget in Settings > Assistant, or add the household's own AI key in Settings > AI keys.",
-  },
-  assistant_conversation_closed: {
-    title: 'This quick ask has closed',
-    description: 'Start a new one from the Assistant.',
-  },
-  assistant_photos_unsupported: {
-    title: "This model can't look at photos",
-    description: 'An owner can pick a model that reads photos in Settings > Assistant.',
-  },
-};
+import { ASSISTANT_ERROR_COPY } from '@homeup/core';
 
 export function AssistantNotice({ code }: { code: AssistantErrorCode }) {
-  const copy = COPY[code];
+  const copy = ASSISTANT_ERROR_COPY[code];
   return <EmptyState icon={RooftapGlyph} title={copy.title} description={copy.description} />;
 }

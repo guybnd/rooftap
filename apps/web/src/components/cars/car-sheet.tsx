@@ -11,7 +11,7 @@
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, Car as CarIcon, Clock, KeyRound, Shield } from "@/components/ui/icons";
-import { ASSET_COST_ROLES, useCar, type AssignableItem, type Car } from '@homeup/core';
+import { ASSET_COST_ROLES, useCar, type AssignableItem, type Car, CAR_FACT_EMPTY } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { PropertyGroup, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';
 import { FilesRow } from '@/components/documents/files-row';
@@ -21,7 +21,6 @@ import { AssetSheet, AssignedSection } from '@/components/assets/asset-sheet';
 
 // The mock's glyphs: a key, a shield, a calendar.
 const FACT_ICON = { rego: KeyRound, warranty: Shield, service: CalendarDays } as const;
-const FACT_EMPTY = { rego: 'Link a rego paper with an end date', warranty: 'Link a warranty with an end date', service: 'Assign a service care job' } as const;
 
 export function CarSheet({
   open,
@@ -73,7 +72,7 @@ export function CarSheet({
     >
       <PropertyGroup>
         {v.facts.map((f) => (
-          <PropertyRow key={f.id} id={`fact-${f.id}`} leading={<PropertyIcon Icon={FACT_ICON[f.id]} />} label={f.label} value={f.value ?? FACT_EMPTY[f.id]} valueSet={f.value != null}>
+          <PropertyRow key={f.id} id={`fact-${f.id}`} leading={<PropertyIcon Icon={FACT_ICON[f.id]} />} label={f.label} value={f.value ?? CAR_FACT_EMPTY[f.id]} valueSet={f.value != null}>
             {f.id === 'service' && service ? <ItemActions onOpen={() => go(service.href)} onRemove={() => api.unassign('care_job', service.id)} /> : undefined}
           </PropertyRow>
         ))}

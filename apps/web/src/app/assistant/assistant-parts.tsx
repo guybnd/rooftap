@@ -33,13 +33,14 @@ import {
   type OutgoingPhoto,
   type PickedPhoto,
   type ProposalPick,
-  type ProposalState,
   type ReplySpan,
   isFreshReply,
   approvedChanges,
   replyChanges,
   reportReplyAndTell,
   REPORT_REPLY_COPY,
+  PROPOSAL_STATE_LABEL,
+  REPLY_ITEM_LABEL,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -108,8 +109,6 @@ export function ReplyText({ text }: { text: string }) {
     </div>
   );
 }
-
-const STATE_LABEL: Record<ProposalState, string> = { pending: 'Waiting', confirmed: 'Approved', declined: 'Not done', expired: 'Expired' };
 
 export function ProposalCard({
   message,
@@ -226,7 +225,7 @@ export function ProposalCard({
         ) : (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             {proposal.state === 'confirmed' ? <Check className="h-3.5 w-3.5 text-success" /> : <X className="h-3.5 w-3.5" />}
-            {STATE_LABEL[proposal.state]}
+            {PROPOSAL_STATE_LABEL[proposal.state]}
           </span>
         )}
       </div>
@@ -318,14 +317,6 @@ export function MessageBubble({
   );
 }
 
-const ITEM_KIND_LABEL: Record<ReplyItemRow['kind'], string> = {
-  recipe: 'Recipe',
-  checklist: 'Checklist',
-  watch: 'Watch',
-  scout: 'Scout',
-  listing: 'Listing',
-};
-
 /**
  * The items a reply links to, as line-item rows under it (H6), read live from
  * the household's stores: a ticked list item or a recipe kept from To try
@@ -350,7 +341,7 @@ function ReplyItemLine({ row, onToggleToTry }: { row: ReplyItemRow; onToggleToTr
   const Icon = sectionIconFor(row.module);
   const rowMenu = useRowContextMenu(() => ({
     title: row.title,
-    kind: ITEM_KIND_LABEL[row.kind],
+    kind: REPLY_ITEM_LABEL[row.kind],
     actions: [
       { id: 'open', label: 'Open', group: 'open', icon: 'open', run: () => router.push(row.href) },
       { id: 'copy', label: 'Copy link', group: 'share', icon: 'copy', run: () => void navigator.clipboard?.writeText(new URL(row.href, window.location.href).toString()) },

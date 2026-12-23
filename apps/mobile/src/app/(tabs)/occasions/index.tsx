@@ -53,6 +53,7 @@ import {
   type OccasionsApi,
   type WishlistItem,
   pageReady,
+  type MemberProfiles,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -66,7 +67,6 @@ import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { OccasionsKpiGrid, OccasionsRibbon, PeopleCards } from '@/features/occasions/occasions-desk';
 import { useFocusId } from '@/components/focus-flash';
 
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type Previews = ReturnType<typeof useListPreviews>;
 
 /**

@@ -2,14 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { ClipboardCheck } from "@/components/ui/icons";
-
-interface ScoreBadgeProps {
-  percentage: number;
-  hasDealbreakers?: boolean;
-  size?: "sm" | "md";
-  /** On a photo: a theme-ground glass chip so the status hue stays legible. */
-  overlay?: boolean;
-}
+import type { ScoreBadgeProps } from "@homeup/core";
 
 /** Hearth data tints: >= 80% success, 60-79% warning, < 60% or a dealbreaker danger. */
 export function checklistScoreTone(percentage: number, hasDealbreakers?: boolean) {

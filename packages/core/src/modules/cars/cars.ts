@@ -213,3 +213,10 @@ export function carCostsValue(rows: readonly LinkedCost[], money: (minor: number
     })
     .join(', ');
 }
+
+/** What to do about a car's fact that is still empty. */
+export const CAR_FACT_EMPTY = {
+  rego: 'Link a rego paper with an end date',
+  warranty: 'Link a warranty with an end date',
+  service: 'Assign a service care job',
+} as const;

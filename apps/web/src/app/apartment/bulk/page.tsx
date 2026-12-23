@@ -1,6 +1,6 @@
 "use client";
 
-import { addListingPhotos } from "@homeup/core";
+import { addListingPhotos, type BulkUrlStatus } from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useState, useRef, useCallback } from "react";
 import Link from "next/link";
@@ -15,11 +15,9 @@ import { Button } from "@/components/ui/button";
 import { useBulkUploadSession } from "@/hooks/use-bulk-upload-session";
 import { pickAgentColor, useRows } from '@homeup/core';
 
-type UrlStatus = "queued" | "parsing" | "saving" | "done" | "failed";
-
 interface UrlEntry {
   url: string;
-  status: UrlStatus;
+  status: BulkUrlStatus;
   address?: string;
   thumbnail?: string;
   apartmentId?: string;
@@ -328,7 +326,7 @@ export default function BulkUploadPage() {
   );
 }
 
-function StatusIcon({ status }: { status: UrlStatus }) {
+function StatusIcon({ status }: { status: BulkUrlStatus }) {
   switch (status) {
     case "queued":
       return <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30 shrink-0" aria-label="Queued" />;

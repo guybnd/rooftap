@@ -1,24 +1,16 @@
 "use client";
 
-import { setPreliminaryScore } from '@homeup/core';
+import { setPreliminaryScore, type PreliminaryScorePillProps, type ScoreStarsProps, type PreliminaryScoreInputProps, type PreliminaryScoreDetailProps } from '@homeup/core';
 import { useState } from "react";
 import { Star } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { cn } from "@/lib/utils";
-import type { ApartmentPreliminaryScore } from '@homeup/core';
 
 function getScoreColor(score: number) {
   if (score >= 8) return "text-success";
   if (score >= 5) return "text-warning";
   return "text-destructive";
-}
-
-interface PreliminaryScorePillProps {
-  averageScore: number;
-  count: number;
-  /** On a photo: a theme-ground glass chip so the status hue stays legible. */
-  overlay?: boolean;
 }
 
 // H2: the average is a state, so its hue tints the value and star only, never
@@ -41,13 +33,6 @@ export function PreliminaryScorePill({ averageScore, count, overlay = false }: P
       )}
     </span>
   );
-}
-
-interface ScoreStarsProps {
-  value: number | null;
-  onChange: (score: number | null) => void;
-  disabled?: boolean;
-  max?: number;
 }
 
 function ScoreStars({ value, onChange, disabled, max = 10 }: ScoreStarsProps) {
@@ -119,11 +104,6 @@ function UserScoreRow({ name, avatar, score, isCurrentUser }: UserScoreRowProps)
   );
 }
 
-interface PreliminaryScoreInputProps {
-  apartmentId: string;
-  scores: ApartmentPreliminaryScore[];
-}
-
 export function PreliminaryScoreInput({ apartmentId, scores }: PreliminaryScoreInputProps) {
   const { refresh, currentUserId, memberProfiles } = useDataCache();
   const [saving, setSaving] = useState(false);
@@ -143,11 +123,6 @@ export function PreliminaryScoreInput({ apartmentId, scores }: PreliminaryScoreI
       <ScoreStars value={myScore?.score ?? null} onChange={handleChange} disabled={saving} />
     </div>
   );
-}
-
-interface PreliminaryScoreDetailProps {
-  apartmentId: string;
-  scores: ApartmentPreliminaryScore[];
 }
 
 export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScoreDetailProps) {

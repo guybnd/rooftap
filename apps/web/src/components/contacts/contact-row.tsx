@@ -18,6 +18,7 @@ import {
   useEntityContacts,
   useModules,
   type ContactEntityType,
+  CONTACT_ITEM_WORD,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -25,8 +26,6 @@ import { PropertyGroup, PropertyRow } from '@/components/ui/item-sheet';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-
-const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place', car: 'car' };
 
 export function ContactRow({
   groupId,
@@ -105,8 +104,8 @@ export function ContactRow({
                 type="button"
                 onClick={() => c.unlink(contact)}
                 className="shrink-0 p-1 text-muted-foreground hover:text-destructive"
-                aria-label={`Remove from this ${ITEM_WORD[entityType]}`}
-                title={`Remove from this ${ITEM_WORD[entityType]}`}
+                aria-label={`Remove from this ${CONTACT_ITEM_WORD[entityType]}`}
+                title={`Remove from this ${CONTACT_ITEM_WORD[entityType]}`}
               >
                 <X className="h-3.5 w-3.5" />
               </button>

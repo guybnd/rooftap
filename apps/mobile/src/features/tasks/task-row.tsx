@@ -106,22 +106,16 @@ import {
   commentLineParts,
   useCommentsUnread,
   type LatestComment,
+  type MemberProfiles,
+  type TaskPriority,
+  TASK_PRIORITY_LABEL,
+  TASK_PRIORITY_CLASS,
 } from '@homeup/core';
 import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
 import { WaitingSticker } from '@/components/waiting/waiting-sticker';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 import { displayLocale } from '@homeup/core';
-
-type Priority = 'low' | 'medium' | 'high';
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
-const PRIORITY_META: Record<string, string> = {
-  low: 'text-muted-foreground',
-  medium: 'text-warning',
-  high: 'text-destructive',
-};
-const PRIORITY_LABEL: Record<string, string> = { low: 'Low', medium: 'Med', high: 'High' };
 
 // HOUP-144: mirrors apps/web/src/hooks/use-long-press.ts's trackProgress fill —
 // a 100ms grace before the fill starts counting up, reaching 1 exactly as the
@@ -223,7 +217,7 @@ interface TaskRowProps {
   onReassign: (task: HouseholdTask, userId: string | null) => void;
   /** Switches a to-do between Just me and shared (use-task-privacy.ts); omit to hide it. */
   onTogglePrivate?: (task: HouseholdTask) => void;
-  onPriorityChange: (task: HouseholdTask, priority: Priority) => void;
+  onPriorityChange: (task: HouseholdTask, priority: TaskPriority) => void;
   onRecurrenceChange: (task: HouseholdTask, repeat: TaskRepeatFields) => void;
   onFieldChange: (task: HouseholdTask, field: 'title' | 'due_date' | 'notes', value: string) => void;
   /** HOUP-123: task.linked_checklist_id → checklist, for the inline "Checklist N/M" chip + panel. */
@@ -266,7 +260,7 @@ function TaskRowView({
   onCommentsChanged,
 }: TaskRowProps) {
   const router = useRouter();
-  const priority = (task.priority ?? 'medium') as Priority;
+  const priority = (task.priority ?? 'medium') as TaskPriority;
   // The shared day clock (core useToday): "Today" turns to "1d overdue" at midnight, though the row is memoised.
   const today = useToday();
   const due = !task.done && task.due_date ? dueMeta(task.due_date, today, isWaitingHeld(task)) : null;
@@ -469,7 +463,7 @@ function TaskRowView({
           )}
           {/* Medium is the default, so the row only names High or Low. */}
           {priority !== 'medium' ? (
-            <Text className={`text-caption font-medium ${PRIORITY_META[priority]}`}>{PRIORITY_LABEL[priority]}</Text>
+            <Text className={`text-caption font-medium ${TASK_PRIORITY_CLASS[priority]}`}>{TASK_PRIORITY_LABEL[priority]}</Text>
           ) : null}
           {reminderOrigin ? (
             <Pressable onPress={() => router.push(reminderOrigin.route)} className="flex-row items-center gap-1">
@@ -623,7 +617,7 @@ export interface HeroTaskRowProps {
   onReassign: (task: HouseholdTask, userId: string | null) => void;
   /** Switches a to-do between Just me and shared (use-task-privacy.ts); omit to hide it. */
   onTogglePrivate?: (task: HouseholdTask) => void;
-  onPriorityChange: (task: HouseholdTask, priority: Priority) => void;
+  onPriorityChange: (task: HouseholdTask, priority: TaskPriority) => void;
   onRecurrenceChange: (task: HouseholdTask, repeat: TaskRepeatFields) => void;
   onFieldChange: (task: HouseholdTask, field: 'title' | 'due_date' | 'notes', value: string) => void;
   /** FLUX-1565 parity: task.linked_checklist_id → checklist, for the inline expand panel. */
@@ -650,7 +644,7 @@ function HeroTaskRowView({
 }: HeroTaskRowProps) {
   const router = useRouter();
   const task = item.task!;
-  const priority = (task.priority ?? 'medium') as Priority;
+  const priority = (task.priority ?? 'medium') as TaskPriority;
 
   const [showChecklist, setShowChecklist] = React.useState(false);
   const [showSnooze, setShowSnooze] = React.useState(false);
@@ -697,7 +691,6 @@ function HeroTaskRowView({
     if (exit.phase === 'snoozing') exit.cancelComplete();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.due_date, task.due_time]);
-
 
   const tileSection = heroItemSectionId(item);
   const Icon = heroRowIcon(item, tileSection);
@@ -775,7 +768,7 @@ function HeroTaskRowView({
                 </Pressable>
               )}
               {priority !== 'medium' ? (
-                <Text className={cn('text-caption font-medium', PRIORITY_META[priority])}>{PRIORITY_LABEL[priority]}</Text>
+                <Text className={cn('text-caption font-medium', TASK_PRIORITY_CLASS[priority])}>{TASK_PRIORITY_LABEL[priority]}</Text>
               ) : null}
             </>
           )}

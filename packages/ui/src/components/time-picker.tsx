@@ -46,6 +46,7 @@ import {
   timeDrumIndexes,
   type PickerLook,
   usePickerTime,
+  type TimePickerProps,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
@@ -70,15 +71,6 @@ export function usePickerLook(): PickerLook | null {
 function faceStyle(look: PickerLook | null, size: number): TextStyle {
   if (look?.face === 'pop') return { fontFamily: 'ArchivoBlack_400Regular', fontSize: size };
   return { fontFamily: 'Geist_600SemiBold', fontWeight: '600', fontSize: size };
-}
-
-export interface TimePickerProps {
-  /** "HH:MM" 24 h (or "HH:MM:SS"); the drums start on 9:00 when it is empty. */
-  value: string;
-  onChange: (value: string) => void;
-  /** Quick chips over the drums, as "HH:MM" ("07:30"). None by default. */
-  presets?: readonly string[];
-  className?: string;
 }
 
 export function TimePicker({ value, onChange, presets, className }: TimePickerProps) {

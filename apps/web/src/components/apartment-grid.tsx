@@ -6,19 +6,9 @@ import Link from "next/link";
 import { ApartmentCard } from "@/components/apartment-card";
 import { cn } from "@/lib/utils";
 import type { Agent, Apartment, ApartmentAgent, ApartmentWithScore } from '@homeup/core';
-import { useTableRealtime } from '@homeup/core';
+import { useTableRealtime, type ApartmentSort, APARTMENT_SORT_OPTIONS } from '@homeup/core';
 
-export type SortOption = "newest" | "prelim" | "score" | "rent-asc" | "rent-desc";
-
-const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: "newest", label: "Newest" },
-  { value: "prelim", label: "Prelim score" },
-  { value: "score", label: "Checklist score" },
-  { value: "rent-asc", label: "Rent (low → high)" },
-  { value: "rent-desc", label: "Rent (high → low)" },
-];
-
-export function SortDropdown({ value, onChange }: { value: SortOption; onChange: (v: SortOption) => void }) {
+export function SortDropdown({ value, onChange }: { value: ApartmentSort; onChange: (v: ApartmentSort) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -44,14 +34,14 @@ export function SortDropdown({ value, onChange }: { value: SortOption; onChange:
   }, [open]);
 
   const handleKeyNav = (e: React.KeyboardEvent) => {
-    const idx = SORT_OPTIONS.findIndex((o) => o.value === value);
+    const idx = APARTMENT_SORT_OPTIONS.findIndex((o) => o.value === value);
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      const next = SORT_OPTIONS[(idx + 1) % SORT_OPTIONS.length];
+      const next = APARTMENT_SORT_OPTIONS[(idx + 1) % APARTMENT_SORT_OPTIONS.length];
       onChange(next.value);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      const prev = SORT_OPTIONS[(idx - 1 + SORT_OPTIONS.length) % SORT_OPTIONS.length];
+      const prev = APARTMENT_SORT_OPTIONS[(idx - 1 + APARTMENT_SORT_OPTIONS.length) % APARTMENT_SORT_OPTIONS.length];
       onChange(prev.value);
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -59,7 +49,7 @@ export function SortDropdown({ value, onChange }: { value: SortOption; onChange:
     }
   };
 
-  const current = SORT_OPTIONS.find((o) => o.value === value)!;
+  const current = APARTMENT_SORT_OPTIONS.find((o) => o.value === value)!;
 
   return (
     <div className="relative" ref={ref}>
@@ -83,7 +73,7 @@ export function SortDropdown({ value, onChange }: { value: SortOption; onChange:
           onKeyDown={handleKeyNav}
           className="absolute right-0 top-full mt-1 z-50 min-w-[180px] rounded-lg border bg-popover p-1 shadow-md animate-in fade-in-0 zoom-in-95 outline-none"
         >
-          {SORT_OPTIONS.map((opt) => (
+          {APARTMENT_SORT_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               id={`sort-opt-${opt.value}`}
@@ -123,7 +113,7 @@ interface ApartmentGridProps {
   narrowed?: boolean;
   /** Controlled sort: the page renders `SortDropdown` in its search row (H5:
    * the control sits with the other list controls) and passes the value here. */
-  sortBy?: SortOption;
+  sortBy?: ApartmentSort;
   onClearFilters?: () => void;
 }
 
@@ -146,7 +136,7 @@ export function ApartmentGrid({ initialApartments, agents, apartmentAgents, comm
     return map;
   }, [apartmentAgents, agentMap]);
   const [apartments, setApartments] = useState(initialApartments);
-  const [localSort, setLocalSort] = useState<SortOption>("newest");
+  const [localSort, setLocalSort] = useState<ApartmentSort>("newest");
   const sortBy = controlledSort ?? localSort;
 
   useEffect(() => {

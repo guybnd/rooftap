@@ -6,17 +6,11 @@
 // apps/mobile/src/components/waiting/updates-row.tsx.
 import { useMemo } from 'react';
 import { ListChecks } from "@/components/ui/icons";
-import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy } from '@homeup/core';
+import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy, UPDATES_TABLE } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { PropertyDetailQuote, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { EntityComments } from '@/components/entity-comments';
-
-/** The comments table behind each kind of item. */
-export const UPDATES_TABLE = {
-  household_task: { table: 'household_task_comments', fkColumn: 'household_task_id' },
-  insurance_policy: { table: 'insurance_policy_comments', fkColumn: 'insurance_policy_id' },
-} as const;
 
 export function UpdatesRow({
   kind,

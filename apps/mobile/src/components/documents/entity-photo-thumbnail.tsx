@@ -9,15 +9,9 @@ import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { ImageIcon } from '@homeup/ui/src/icons';
 import { PortalChip } from '@homeup/ui';
-import { listDocumentsForEntity, signedUrlForDocument, type Document, type DocumentEntityType } from '@homeup/core';
+import { listDocumentsForEntity, signedUrlForDocument, type Document, type EntityPhotoThumbnailProps } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { DocumentPreview } from './document-preview';
-
-interface EntityPhotoThumbnailProps {
-  entityType: DocumentEntityType;
-  entityId: string;
-  label?: string;
-}
 
 export function EntityPhotoThumbnail({ entityType, entityId, label = 'View photo' }: EntityPhotoThumbnailProps) {
   const [doc, setDoc] = useState<Document | null>(null);

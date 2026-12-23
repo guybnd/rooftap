@@ -21,7 +21,7 @@ import {
   Text,
   haptics,
 } from '@homeup/ui';
-import { trimQty, type RecipeIngredient, type RecipeShoppingLine } from '@homeup/core';
+import { type RecipeIngredient, type RecipeShoppingLine, shoppingLineDetail } from '@homeup/core';
 
 export function shoppingLineKey(line: RecipeShoppingLine): string {
   return line.match ? `item:${line.match.id}` : `name:${line.name.toLowerCase()}`;
@@ -92,7 +92,7 @@ export function AddMissingSheet({
                     <ListItemTitle>{line.name}</ListItemTitle>
                     <ListItemMeta>
                       <Text numberOfLines={2} className="text-caption text-muted-foreground">
-                        {lineDetail(line)}
+                        {shoppingLineDetail(line)}
                       </Text>
                     </ListItemMeta>
                   </ListItemContent>
@@ -159,9 +159,3 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-/** "2 count blood orange, 9 tbsp blood orange juice": each recipe line behind the row. */
-function lineDetail(line: RecipeShoppingLine): string {
-  return line.ingredients
-    .map((i) => [i.quantity != null ? trimQty(i.quantity) : null, i.unit, i.name].filter(Boolean).join(' '))
-    .join(', ');
-}

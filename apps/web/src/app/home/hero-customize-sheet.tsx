@@ -9,12 +9,8 @@ import { FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { DatePicker } from '@/components/date-picker';
-import type { UserSettings } from '@homeup/core';
-import { HERO_GROUP_LABELS, HERO_GROUP_ORDER, isModuleEnabled, useModules } from '@homeup/core';
+import { HERO_GROUP_LABELS, HERO_GROUP_ORDER, isModuleEnabled, useModules, type HeroCountdown } from '@homeup/core';
 import { availableHeroModules } from './hero-modules';
-
-type Countdown = UserSettings['home_hero_countdown'];
-
 
 export function HeroCustomizeSheet({
   open,
@@ -29,8 +25,8 @@ export function HeroCustomizeSheet({
   onOpenChange: (open: boolean) => void;
   config: Record<string, boolean>;
   onToggle: (key: string, on: boolean) => void;
-  countdown: Countdown;
-  onCountdownChange: (next: Countdown) => void;
+  countdown: HeroCountdown;
+  onCountdownChange: (next: HeroCountdown) => void;
   onCountdownFlush: () => void;
 }) {
   // Modules: a hero module whose module is off isn't offered (module-features.ts);
@@ -90,8 +86,8 @@ function CountdownFields({
   onChange,
   description,
 }: {
-  countdown: Countdown;
-  onChange: (next: Countdown) => void;
+  countdown: HeroCountdown;
+  onChange: (next: HeroCountdown) => void;
   description: string;
 }) {
   const label = countdown?.label ?? '';

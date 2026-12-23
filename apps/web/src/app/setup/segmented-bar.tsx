@@ -1,9 +1,5 @@
 import { STATUS_FILL } from './setup-status';
-
-interface SegmentedBarProps {
-  counts: Record<string, number>;
-  className?: string;
-}
+import type { SegmentedBarProps } from '@homeup/core';
 
 // A left-to-right progress meter (H3, ~3px): what's been bought fills from
 // the left in the done hue, and the track carries what is still needed.

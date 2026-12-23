@@ -22,7 +22,7 @@ import { toastItemAdded } from '@/lib/added-toast';
 import { toastUndoDelete } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/app/tasks/use-task-snooze-undo';
 import { useSectionSettings } from '@/lib/use-section';
-import { useHomeData, useStoreHelpers, useEventSave, createUndoBatchTracker } from '@homeup/core';
+import { useHomeData, useStoreHelpers, useEventSave, createUndoBatchTracker, type HomeSpaceProps } from '@homeup/core';
 import type {
   HouseholdTask,
   GoogleCalendarEventWithAttribution,
@@ -45,7 +45,7 @@ import { CostModal } from '@/app/costs/cost-modal';
 import { SummaryHero } from './summary-hero';
 import { useWeather } from './use-weather';
 import { useWideLayout } from '@/lib/desktop-layout';
-import { HOME_SPACE_VIEWS, type HomeSpaceProps } from './home-spaces';
+import { HOME_SPACE_VIEWS } from './home-spaces';
 import { TonightMeal } from './tonight-meal';
 import { FirstWeek } from './first-week';
 import { DeskHome } from './desk-home';

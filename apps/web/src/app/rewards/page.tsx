@@ -36,6 +36,7 @@ import {
   type RewardScheme,
   type StoreMatch,
   pageReady,
+  MICRO_LABEL_CLASS,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -57,8 +58,6 @@ import { PanelsSheet } from '@/components/panels-sheet';
 import { createClient } from '@/lib/supabase/client';
 import { BestCardPanel, RewardsKpiStrip, WalletItem } from './wallet-desk';
 import { SkeletonPage } from "@/components/ui/skeleton";
-
-const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
 export default function RewardsPage() {
   const { group, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
@@ -410,13 +409,13 @@ function PerksList({
     <div className={wide ? 'grid grid-cols-2 items-start gap-5 xl:grid-cols-3' : 'space-y-4'}>
       {ending.length > 0 && (
         <div className="space-y-1.5">
-          <p className={MICRO}>Ending soon</p>
+          <p className={MICRO_LABEL_CLASS}>Ending soon</p>
           <ListGroup>{ending.map((p) => row(p, true))}</ListGroup>
         </div>
       )}
       {groups.map((g) => (
         <div key={g.scheme.id} className="space-y-1.5">
-          <p className={MICRO}>{g.scheme.name}</p>
+          <p className={MICRO_LABEL_CLASS}>{g.scheme.name}</p>
           <ListGroup>{g.perks.map((p) => row(p, false))}</ListGroup>
         </div>
       ))}

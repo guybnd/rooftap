@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError } from '@homeup/core';
+import { reportError, type CostDocumentsProps } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -19,12 +19,6 @@ const COST_DOC_TYPE_TO_DOC_TYPE: Record<CostDocument['doc_type'], DocType> = {
   receipt: 'receipt',
   other: 'other',
 };
-
-interface CostDocumentsProps {
-  costItemId: string;
-  groupId: string;
-  onCountChange?: (count: number) => void;
-}
 
 const BUCKET = 'cost-documents';
 

@@ -37,6 +37,7 @@ import {
   type CostInsightMarks,
   type CostItem,
   type Group,
+  MONEY_SPACE_FILL_CLASS,
 } from '@homeup/core';
 import { CostModal } from '@/features/costs/cost-modal';
 import { CATEGORY_BAR_FILL, CategoryChip } from '@/features/costs/cost-card';
@@ -45,8 +46,6 @@ import { GoalStatusLines } from '@/features/costs/goal-status';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { TileHeader } from './section-tiles';
-
-const TONE_FILL = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', neutral: 'bg-foreground/45' } as const;
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
 
@@ -111,7 +110,7 @@ export function BudgetSpace({
             )}
             {!month ? null : budgetCents != null ? (
               // Solid: paid so far. Faint: what is still to come this month.
-              <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={TONE_FILL[tone]} status={tone === 'success' ? 'fine' : undefined} className="h-[3px]" />
+              <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={MONEY_SPACE_FILL_CLASS[tone]} status={tone === 'success' ? 'fine' : undefined} className="h-[3px]" />
             ) : (
               <Text className="text-caption text-muted-foreground">Set a monthly budget in Costs to track spend against it.</Text>
             )}

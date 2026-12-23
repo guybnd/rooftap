@@ -24,6 +24,8 @@ import {
   weekdayOfISO,
   type BinCollection,
   pageReady,
+  MICRO_LABEL_CLASS,
+  memberLabel,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -34,15 +36,12 @@ import { Button } from '@/components/ui/button';
 import { Hop } from '@/components/ui/hop';
 import { OfflineHint } from '@/components/offline-hint';
 import { BinLids, BinLidMark } from '@/components/bin-lids';
-import { memberLabel } from '@/app/setup/member-label';
 import { AvatarBubble } from '@/app/home/hub-shared';
 import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { BinSetupSheet } from './setup-sheet';
 import { SkeletonPage } from "@/components/ui/skeleton";
-
-const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
 export default function BinsPage() {
   const { group, currentUserId, groupMembers, memberProfiles, isOnline, loading: cacheLoading } = useDataCache();
@@ -151,7 +150,7 @@ export default function BinsPage() {
             )}
 
             <div className="space-y-1.5">
-              <p className={MICRO}>Next two weeks</p>
+              <p className={MICRO_LABEL_CLASS}>Next two weeks</p>
               <div className="space-y-1 rounded-3xl bg-card p-3">
                 {stripDays.map((week, w) => (
                   <div key={w} className="grid grid-cols-7 gap-1 text-center">
@@ -175,7 +174,7 @@ export default function BinsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <p className={MICRO}>Coming up</p>
+              <p className={MICRO_LABEL_CLASS}>Coming up</p>
               <ListGroup>
                 {upcoming.map((c) => (
                   <CollectionRow
@@ -194,7 +193,7 @@ export default function BinsPage() {
           <div className="space-y-4">
             {comingChanges.length > 0 && (
               <div className="space-y-1.5">
-                <p className={MICRO}>Changes</p>
+                <p className={MICRO_LABEL_CLASS}>Changes</p>
                 <ListGroup>
                   {comingChanges.map((c) => (
                     <ListItem key={c.id} className="gap-3">
@@ -225,7 +224,7 @@ export default function BinsPage() {
             )}
 
             <div className="space-y-1.5">
-              <p className={MICRO}>Your bins</p>
+              <p className={MICRO_LABEL_CLASS}>Your bins</p>
               <ListGroup>
                 {streams.map((s) => (
                   <ListItem key={s.id} asChild className="cursor-pointer gap-3 hover:bg-muted/50">

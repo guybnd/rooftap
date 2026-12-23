@@ -28,44 +28,17 @@ import {
   type CareArea,
   type CareJob,
   type CareJobEdit,
-  type CareUnit,
   type GroupMember,
+  type MemberProfiles,
+  CARE_UNIT_OPTIONS,
+  blankCareJob,
+  careJobDraft,
 } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 
 const SETUP_SECTION = { id: 'setup', Icon: sectionIconFor('setup') };
 
-type Profiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
-const UNIT_OPTIONS: { value: CareUnit; label: string }[] = [
-  { value: 'day', label: 'Days' },
-  { value: 'week', label: 'Weeks' },
-  { value: 'month', label: 'Months' },
-  { value: 'year', label: 'Years' },
-];
-
-function blank(): CareJobEdit {
-  return {
-    title: '',
-    area: 'other',
-    room: null,
-    every_n: 3,
-    every_unit: 'month',
-    season_month: null,
-    next_due: null,
-    assigned_to: null,
-    remind: true,
-    remind_days_before: 0,
-    notes: null,
-  };
-}
-
-function fromJob(job: CareJob): CareJobEdit {
-  const { title, area, room, every_n, every_unit, season_month, next_due, assigned_to, remind, remind_days_before, notes } = job;
-  return { title, area, room, every_n, every_unit, season_month, next_due, assigned_to, remind, remind_days_before, notes };
-}
-
-function memberName(userId: string, profiles: Profiles): string {
+function memberName(userId: string, profiles: MemberProfiles): string {
   const p = profiles[userId];
   return p ? p.name || p.email || 'Member' : 'Former member';
 }
@@ -87,14 +60,14 @@ export function CareJobSheet({
   southern: boolean;
   rooms: string[];
   groupMembers: GroupMember[];
-  memberProfiles: Profiles;
+  memberProfiles: MemberProfiles;
   onSave: (edit: CareJobEdit) => void;
   onDelete?: () => void;
 }) {
-  const [form, setForm] = React.useState<CareJobEdit>(() => (job ? fromJob(job) : blank()));
+  const [form, setForm] = React.useState<CareJobEdit>(() => (job ? careJobDraft(job) : blankCareJob()));
   const wasOpen = React.useRef(open);
   React.useEffect(() => {
-    if (open && !wasOpen.current) setForm(job ? fromJob(job) : blank());
+    if (open && !wasOpen.current) setForm(job ? careJobDraft(job) : blankCareJob());
     wasOpen.current = open;
   }, [open, job]);
 
@@ -180,7 +153,7 @@ export function CareJobSheet({
             </View>
             <View className="flex-1">
               <FieldRow label="Unit">
-                <SegmentedControl options={UNIT_OPTIONS} value={form.every_unit} onChange={(every_unit) => set({ every_unit })} size="sm" accessibilityLabel="Unit" />
+                <SegmentedControl options={CARE_UNIT_OPTIONS} value={form.every_unit} onChange={(every_unit) => set({ every_unit })} size="sm" accessibilityLabel="Unit" />
               </FieldRow>
             </View>
           </View>

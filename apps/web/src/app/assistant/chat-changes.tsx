@@ -47,6 +47,9 @@ import {
   type SetupStore,
   type ShopperWant,
   type SuggestGroup,
+  UNDOABLE_CHANGE_KINDS,
+  type ChangeGroupAction,
+  type LiveRowRef,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -57,24 +60,15 @@ import { toast } from '@/lib/toast';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { useGroceryAux } from '@/app/groceries/use-grocery-aux';
-import { useLiveRowRenderer, type LiveRowRef } from '@/components/capture/capture-search-results';
+import { useLiveRowRenderer } from '@/components/capture/capture-search-results';
 import { useRows } from '@homeup/core';
-
-const UNDOABLE_ROWS = new Set(['tasks', 'groceries', 'costs', 'setup']);
-
-/** `fresh`: the reply just arrived, so its cards arrive with one turn of the spectrum edge (Hearth §8 "Spectrum once"). */
-/** A titled group's header link ("Re-add all"), for the helper's brief. */
-export interface GroupAction {
-  label: string;
-  run: () => void;
-}
 
 /**
  * `action`: a titled group's header link. `rowExtra`: what one row adds to
  * its module's own row (the brief's "Not now"). Both only for the brief.
  */
 export interface ChatChangesExtras {
-  action?: (group: ChangeGroup) => GroupAction | null;
+  action?: (group: ChangeGroup) => ChangeGroupAction | null;
   rowExtra?: (group: ChangeGroup, id: string) => Partial<LiveRowRef>;
 }
 
@@ -211,7 +205,7 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
           renderRow={renderRow}
           action={extras?.action?.(g) ?? null}
           rowExtra={extras?.rowExtra ? (id) => extras.rowExtra!(g, id) : undefined}
-          onUndo={!g.title && UNDOABLE_ROWS.has(g.rowKind ?? '') && g.changes.every((c) => c.verb === 'added' && c.id) ? () => undoAdded(g) : undefined}
+          onUndo={!g.title && UNDOABLE_CHANGE_KINDS.has(g.rowKind ?? '') && g.changes.every((c) => c.verb === 'added' && c.id) ? () => undoAdded(g) : undefined}
         />
       ))}
     </>
@@ -228,7 +222,7 @@ function ChangeCard({
 }: {
   group: ChangeGroup;
   renderRow: ((ref: LiveRowRef) => ReactNode | null) | null;
-  action?: GroupAction | null;
+  action?: ChangeGroupAction | null;
   rowExtra?: (id: string) => Partial<LiveRowRef>;
   onUndo?: () => void;
 }) {

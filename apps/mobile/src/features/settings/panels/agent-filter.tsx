@@ -9,14 +9,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { ChevronDown, ChevronUp } from '@homeup/ui/src/icons';
 import { Text, cn } from '@homeup/ui';
-import type { Agent, ApartmentAgent } from '@homeup/core';
-
-interface AgentFilterProps {
-  agents: Agent[];
-  apartmentAgents: ApartmentAgent[];
-  value: string[];
-  onChange: (ids: string[]) => void;
-}
+import type { AgentFilterProps } from '@homeup/core';
 
 const VISIBLE_COUNT = 5;
 

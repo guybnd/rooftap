@@ -6,7 +6,7 @@
 // here, just tracker <-> toast wiring — each screen owns its own instance
 // and its own `restore` callback.
 import { dismissToast, toast } from '@homeup/ui';
-import { createUndoBatchTracker, revertPatch, type UndoBatchTracker } from '@homeup/core';
+import { createUndoBatchTracker, revertPatch, type UndoBatchTracker, type UndoablePatch } from '@homeup/core';
 
 export interface UndoToastPresenter<T> {
   tracker: UndoBatchTracker<T>;
@@ -74,12 +74,6 @@ export function createUndoToastPresenter<T>(options: {
       present();
     },
   };
-}
-
-/** One row's undo record: its id and the fields to write back on Undo. */
-export interface UndoablePatch<Row> {
-  id: string;
-  revert: Partial<Row>;
 }
 
 /**

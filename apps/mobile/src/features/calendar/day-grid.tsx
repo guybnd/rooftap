@@ -61,10 +61,7 @@ export function calendarEventTextClasses(ev: GoogleCalendarEventWithAttribution)
   return 'text-secondary-foreground';
 }
 
-// A group event's colour, by category. Spelled out here rather than read
-// from core's EVENT_CATEGORY_META: NativeWind only builds classes it finds in
-// this app and packages/ui, so core's strings never existed on the phone and
-// every block rendered as a bare outline. Text stays foreground (RN Text never
+// A group event's colour, by category. Text stays foreground (RN Text never
 // inherits a View's colour).
 const EVENT_BLOCK_CLASSES: Record<string, string> = {
   general: 'bg-slate-500/30 border-slate-400/40 border-l-slate-400',

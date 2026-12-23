@@ -17,7 +17,9 @@ import {
   type GroceryItem,
   type MatchContext,
   type RecipeIngredient,
-  type ScanMatchRow,
+  scanFreshName,
+  scanDotClass,
+  scanStatusWord,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -90,7 +92,7 @@ export function ScanMatchSheet({
   };
 
   const finish = () => {
-    for (const r of adding) onAddToList(r.ingredient, freshName(r));
+    for (const r of adding) onAddToList(r.ingredient, scanFreshName(r));
     setToList(new Set());
     onDone();
   };
@@ -171,7 +173,7 @@ export function ScanMatchSheet({
                   <ListItem key={r.ingredient.id} className="items-center">
                     <ListItemContent>
                       <ListItemTitle>
-                        <ListItemTitleText>{freshName(r)}</ListItemTitleText>
+                        <ListItemTitleText>{scanFreshName(r)}</ListItemTitleText>
                       </ListItemTitle>
                       <ListItemMeta>
                         <span className="truncate">{r.ingredient.name}</span>
@@ -181,7 +183,7 @@ export function ScanMatchSheet({
                       {canRemember && (
                         <button
                           type="button"
-                          onClick={() => onSetStaple(freshName(r), true)}
+                          onClick={() => onSetStaple(scanFreshName(r), true)}
                           className="inline-flex h-9 items-center rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                         >
                           Staple
@@ -190,7 +192,7 @@ export function ScanMatchSheet({
                       <Switch
                         checked={toList.has(r.ingredient.id)}
                         onChange={(on) => toggle(toList, setToList, r.ingredient.id, on)}
-                        label={`Add ${freshName(r)} to the list`}
+                        label={`Add ${scanFreshName(r)} to the list`}
                       />
                     </ListItemTrailing>
                   </ListItem>
@@ -203,9 +205,9 @@ export function ScanMatchSheet({
                 <div className="flex flex-wrap gap-1.5 p-3">
                   {matchedShown.map((r) => (
                     <span key={r.ingredient.id} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-medium text-foreground">
-                      <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', dotClass(r))} />
+                      <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', scanDotClass(r))} />
                       {r.match.kind === 'matched' ? r.match.item : ''}
-                      <span className="sr-only">{statusWord(r)}</span>
+                      <span className="sr-only">{scanStatusWord(r)}</span>
                     </span>
                   ))}
                   {summary.matched.length > MATCHED_SHOWN && (
@@ -302,19 +304,3 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-/** A new row's item name: what to buy, not the whole line. */
-function freshName(r: ScanMatchRow): string {
-  return r.match.kind === 'new' ? r.match.item : ingredientMatchKey(r.ingredient);
-}
-
-function dotClass(r: ScanMatchRow): string {
-  if (r.grocery?.status === 'have') return 'bg-success';
-  if (r.grocery?.status === 'needed') return 'bg-warning';
-  return 'bg-muted-foreground/40';
-}
-
-function statusWord(r: ScanMatchRow): string {
-  if (r.grocery?.status === 'have') return ', have it';
-  if (r.grocery?.status === 'needed') return ', on the list';
-  return '';
-}

@@ -38,6 +38,9 @@ import {
   type SetupItem,
   type SetupStore,
   type TaskSnooze,
+  type MemberProfiles,
+  type RowPatch,
+  type LiveRowRef,
 } from "@homeup/core";
 import { dialog } from "@homeup/core";
 import { resolveGlobalHitAction, type GlobalHit } from "@/hooks/use-global-search-index";
@@ -61,9 +64,6 @@ import { useRows } from '@homeup/core';
 /** Results cap across all sections (FLUX-176: the sheet and keyboard always fit). */
 const RESULT_LIMIT = 3;
 
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-type Patch<T> = (id: string, patch: Partial<T>) => void;
-
 /** What a live row needs: the records, the store writes and the editors. */
 export interface LiveRowSources {
   groupId: string;
@@ -84,13 +84,13 @@ export interface LiveRowSources {
   libraryPriceFor?: (name: string) => number | null;
   // The capture sheet's store writes (the same helpers each page binds).
   writeTask: (task: HouseholdTask) => void;
-  patchTask: Patch<HouseholdTask>;
+  patchTask: RowPatch<HouseholdTask>;
   softDeleteTask: (id: string) => void;
   writeGrocery: (item: GroceryItem) => void;
   softDeleteGrocery: (id: string) => void;
-  patchCost: Patch<CostItem>;
+  patchCost: RowPatch<CostItem>;
   softDeleteCost: (id: string) => void;
-  patchSetup: Patch<SetupItem>;
+  patchSetup: RowPatch<SetupItem>;
   softDeleteSetup: (id: string) => void;
   // Editors the capture sheet owns (each closes the sheet and opens a form).
   onEditTask: (task: HouseholdTask) => void;
@@ -108,16 +108,6 @@ export interface CaptureSearchResultsProps extends LiveRowSources {
   docsLoading?: boolean;
   /** A plain row's click (core's resolveGlobalHitAction decides nav vs sheet). */
   onHitClick: (hit: GlobalHit) => void;
-}
-
-/** An item to draw as its section's own row. */
-export interface LiveRowRef {
-  section: string;
-  id: string;
-  /** A Have it grocery row offered back (the helper's brief): swiping it right hides it for now. */
-  onNotNow?: (item: GroceryItem) => void;
-  /** A have or bought grocery row gets a one-tap "Need again". */
-  needAgain?: boolean;
 }
 
 /** A hit with no row of its own: section tile, title, one meta line, chevron. */

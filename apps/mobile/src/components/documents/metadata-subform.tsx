@@ -5,13 +5,7 @@
 // fields use the universal DatePicker instead of a text Input.
 import { View } from 'react-native';
 import { Text, Input, DatePicker } from '@homeup/ui';
-import { CATEGORY_FIELDS, docTypeLabel, type DocType } from '@homeup/core';
-
-interface MetadataSubFormProps {
-  docType: DocType;
-  value: Record<string, unknown>;
-  onChange: (next: Record<string, unknown>) => void;
-}
+import { CATEGORY_FIELDS, docTypeLabel, type MetadataSubFormProps } from '@homeup/core';
 
 export function MetadataSubForm({ docType, value, onChange }: MetadataSubFormProps) {
   const fields = CATEGORY_FIELDS[docType];

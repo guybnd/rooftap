@@ -55,3 +55,25 @@ export function findMember(names: ReadonlyMap<string, string>, text: string, me?
     };
   return { error: `No household member is called "${raw}". The household members are ${everyone}.` };
 }
+
+/** Each member's name and photo by user id, as the profiles query returns them. */
+export type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
+
+/** A member's name for a row: "Unassigned" with nobody set, "Former member" for someone who left. */
+export function memberLabel(userId: string | null, profiles: MemberProfiles): string {
+  if (!userId) return 'Unassigned';
+  const profile = profiles[userId];
+  if (!profile) return 'Former member';
+  return profile.name || profile.email || 'Member';
+}
+
+/** True when the assignee is set but no longer a member of the group. */
+export function isFormerMember(userId: string | null, profiles: MemberProfiles): boolean {
+  return !!userId && !profiles[userId];
+}
+
+/** Avatar URL for a user, or null to fall back to initials. */
+export function memberAvatar(userId: string | null, profiles: MemberProfiles): string | null {
+  if (!userId) return null;
+  return profiles[userId]?.avatar ?? null;
+}

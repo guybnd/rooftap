@@ -14,7 +14,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { ArrowLeft, ChevronLeft, ChevronRight, MoreHorizontal, CalendarDays, RotateCcw, X } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { checklists$, checklistItems$, todayISO, householdTasks$, costItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useChecklistItemActions, useChecklistViewPrefs, createUndoBatchTracker, useModules, currencySymbol, pageReady } from '@homeup/core';
+import { checklists$, checklistItems$, todayISO, householdTasks$, costItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useChecklistItemActions, useChecklistViewPrefs, createUndoBatchTracker, useModules, currencySymbol, pageReady, scheduledDateMeta, SCHEDULED_TONE_CLASS } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem, ChecklistRenewalMode } from '@homeup/core';
 import {
@@ -47,7 +47,7 @@ import { DatePicker } from '@/components/date-picker';
 import { ChecklistItemList } from '@/components/checklist-item-list';
 import { cn } from '@/lib/utils';
 import { useWideLayout } from '@/lib/desktop-layout';
-import { checklistTypeIcon, scheduledDateMeta, SCHEDULED_TONE_CLASS } from '../checklist-ui';
+import { checklistTypeIcon } from '../checklist-ui';
 
 // Hearth §7 (E3): every sub-panel opens with a way back to the property list
 // without closing the sheet — same idiom as apps/web/src/app/tasks/task-row.tsx's

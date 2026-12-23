@@ -89,6 +89,10 @@ import {
   type HouseholdTask,
   type TaskRepeatFields,
   type TitleMatch,
+  type MemberProfiles,
+  type TaskPriority,
+  TASK_PRIORITY_OPTIONS,
+  type TaskDraft,
 } from '@homeup/core';
 import { FilesRow } from '@/components/documents/files-row';
 import { ContactRow } from '@/components/contacts/contact-row';
@@ -102,28 +106,6 @@ import { sectionIconFor } from '@/lib/section-icons';
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
 const HOUSEHOLD_SECTION = { id: 'household', Icon: sectionIconFor('household') };
 const DRAFT_KEY = 'household-task';
-
-type Priority = 'low' | 'medium' | 'high';
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
-const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Normal' },
-  { value: 'high', label: 'High' },
-];
-
-interface Draft {
-  title: string;
-  dueDate: string;
-  dueTime: string;
-  priority: Priority;
-  /** Who it is for, first picked first; [] = anyone. */
-  assignees: string[];
-  /** "Just me": only you can see it (assignees is then just you). */
-  private: boolean;
-  repeat: TaskRepeatFields;
-  notes: string;
-}
 
 interface HouseholdTaskModalProps {
   open: boolean;
@@ -175,13 +157,13 @@ function HouseholdTaskSheet({
 
   // The caller remounts this component on `task?.id ?? 'new'`, so the
   // initializer alone seeds the form. A blank add picks up a kept draft.
-  const [form, setForm] = React.useState<Draft>(() => {
+  const [form, setForm] = React.useState<TaskDraft>(() => {
     if (task) {
       return {
         title: task.title,
         dueDate: task.due_date ?? '',
         dueTime: task.due_time?.slice(0, 5) ?? '',
-        priority: (task.priority ?? 'medium') as Priority,
+        priority: (task.priority ?? 'medium') as TaskPriority,
         // An edited task that is Unassigned stays Unassigned.
         assignees: assigneesOf(task),
         private: !!task.private,
@@ -190,7 +172,7 @@ function HouseholdTaskSheet({
       };
     }
     const prefilled = defaultTitle != null || initialDueDate != null || initialDueTime != null;
-    const kept = prefilled ? undefined : itemSheetDrafts.get<Draft>(DRAFT_KEY);
+    const kept = prefilled ? undefined : itemSheetDrafts.get<TaskDraft>(DRAFT_KEY);
     return (
       kept ?? {
         title: defaultTitle ?? '',
@@ -220,7 +202,7 @@ function HouseholdTaskSheet({
   const [attempted, setAttempted] = React.useState(false);
   const [nudge, setNudge] = React.useState(0);
 
-  const set = (patch: Partial<Draft>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<TaskDraft>) => setForm((f) => ({ ...f, ...patch }));
 
   // Title words (Hearth §13.14): a date, time or "@sam" in the title sets
   // Due, Time or Who while it stays in the title, lit, and Add takes it out.
@@ -232,8 +214,8 @@ function HouseholdTaskSheet({
   );
   const words =
     form.title !== initial.current.title ? matchTitleWords(form.title, { today, people: wordPeople, ignore: ignored, justMe: !!currentUserId }) : [];
-  const withWords = (f: Draft): Draft => {
-    let next: Draft = words.length ? { ...f, title: stripTitleWords(f.title, words) } : f;
+  const withWords = (f: TaskDraft): TaskDraft => {
+    let next: TaskDraft = words.length ? { ...f, title: stripTitleWords(f.title, words) } : f;
     for (const w of words) {
       if (w.kind === 'due') {
         next = { ...next, dueDate: w.value, repeat: repeatFollowDue(next.repeat, next.dueDate || null, w.value, today, rules) };
@@ -286,7 +268,7 @@ function HouseholdTaskSheet({
     setForm((f) => ({ ...f, dueDate, dueTime: patch.due_time ?? view.dueTime }));
   };
 
-  const build = (f: Draft): HouseholdTask => {
+  const build = (f: TaskDraft): HouseholdTask => {
     // A repeating task with no date starts on its rule's first day.
     const { due_date, ...repeatFields } = repeatSaveFields(f.repeat, f.dueDate || null, today);
     const due_time = due_date ? f.dueTime || null : null;
@@ -485,7 +467,7 @@ function HouseholdTaskSheet({
             label="Priority"
             valueSet={form.priority !== 'medium'}
             control={
-              <SegmentedControl options={PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" accessibilityLabel="Priority" />
+              <SegmentedControl options={TASK_PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" accessibilityLabel="Priority" />
             }
           />
           {/* Snooze has no row of its own any more: the Later move opens it (S3). */}
@@ -563,8 +545,6 @@ function WhoEditor({
     />
   );
 }
-
-
 
 /** Snooze: the shared presets as chips. A pick moves Due and closes the row. */
 function SnoozeEditor({ onPick }: { onPick: (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => void }) {

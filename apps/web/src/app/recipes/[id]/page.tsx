@@ -29,7 +29,7 @@ import {
   Play,
 } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady } from '@homeup/core';
+import { recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady, INGREDIENT_STATUS_META, upperFirst } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import type { GroceryItem, Recipe, RecipeIngredient, RecipeShoppingLine } from '@homeup/core';
 import {
@@ -282,7 +282,7 @@ export default function RecipeDetailPage() {
   const shoppingLines = groceriesLinked ? recipeShoppingLines(ingredients, groceryItems, recipe.title, staples) : [];
   const missingCount = shoppingLines.filter((l) => !l.onList).length;
 
-  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
+  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
   const hasStats = recipe.servings != null || recipe.prep_minutes != null || recipe.cook_minutes != null;
 
   return (
@@ -587,12 +587,6 @@ export default function RecipeDetailPage() {
   );
 }
 
-const STATUS_LABEL: Record<GroceryItem['status'], { label: string; className: string }> = {
-  have: { label: 'Have', className: 'text-primary' },
-  needed: { label: 'Need', className: 'text-warning' },
-  bought: { label: 'Got', className: 'text-success' },
-};
-
 function IngredientRow({
   ingredient,
   groceriesLinked,
@@ -656,7 +650,7 @@ function IngredientRow({
           ) : (
             <RotateCcw className="h-3.5 w-3.5" />
           )}
-          <span className={STATUS_LABEL[match.status].className}>{STATUS_LABEL[match.status].label}</span>
+          <span className={INGREDIENT_STATUS_META[match.status].className}>{INGREDIENT_STATUS_META[match.status].label}</span>
         </button>
       ) : (
         <button
@@ -701,6 +695,3 @@ function IngredientRow({
   );
 }
 
-function capitalize(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
-}

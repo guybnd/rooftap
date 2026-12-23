@@ -4,7 +4,7 @@
 // reminder consumer reads this column yet (apps/mobile/src/app/setup is still
 // a Phase 2 placeholder), but persisting it here already unblocks that screen
 // once it ships.
-import { saveUserSettings } from "@homeup/core";
+import { saveUserSettings, type HouseholdDaysColumn } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { BellRing } from '@homeup/ui/src/icons';
@@ -16,10 +16,8 @@ import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from './s
 
 const DEFAULT_LEAD_DAYS = 14;
 
-type DaysColumn = 'reminder_lead_days' | 'tasks_upcoming_days';
-
 /** A whole-days user_settings field edited as text and debounce-saved. */
-function useDaysSetting(column: DaysColumn, fallback: number, min: number) {
+function useDaysSetting(column: HouseholdDaysColumn, fallback: number, min: number) {
   const { userSettings, refresh } = useDataCache();
   const [days, setDays] = React.useState('');
   const [saving, setSaving] = React.useState(false);

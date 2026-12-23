@@ -11,7 +11,7 @@
 // while the write is in flight. `PreliminaryScoreDetail` reuses
 // `PreliminaryScoreInput` for "your rating" instead of duplicating the star
 // row a second time (the web original duplicates the whole handler).
-import { setPreliminaryScore } from '@homeup/core';
+import { setPreliminaryScore, type PreliminaryScorePillProps, type ScoreStarsProps, type PreliminaryScoreInputProps, type PreliminaryScoreDetailProps } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Star } from '@homeup/ui/src/icons';
@@ -24,13 +24,6 @@ function scoreTextClassName(score: number): string {
   if (score >= 8) return 'text-success';
   if (score >= 5) return 'text-warning';
   return 'text-destructive';
-}
-
-export interface PreliminaryScorePillProps {
-  averageScore: number;
-  count: number;
-  /** On a listing photo: a theme-ground glass chip so the tint stays legible. */
-  overlay?: boolean;
 }
 
 // Hearth v2 pass (H2): the average is a state, so its hue tints the value and
@@ -51,13 +44,6 @@ export function PreliminaryScorePill({ averageScore, count, overlay = false }: P
       {count > 1 && <Text className="text-xs font-medium text-muted-foreground">({count})</Text>}
     </View>
   );
-}
-
-interface ScoreStarsProps {
-  value: number | null;
-  onChange: (score: number | null) => void;
-  disabled?: boolean;
-  max?: number;
 }
 
 function ScoreStars({ value, onChange, disabled, max = 10 }: ScoreStarsProps) {
@@ -103,11 +89,6 @@ async function persistScore(
   await setPreliminaryScore(getCurrentSupabaseClient(), apartmentId, myScore, score);
 }
 
-export interface PreliminaryScoreInputProps {
-  apartmentId: string;
-  scores: ApartmentPreliminaryScore[];
-}
-
 export function PreliminaryScoreInput({ apartmentId, scores }: PreliminaryScoreInputProps) {
   const { refresh, currentUserId } = useDataCache();
   const [saving, setSaving] = React.useState(false);
@@ -131,11 +112,6 @@ export function PreliminaryScoreInput({ apartmentId, scores }: PreliminaryScoreI
   };
 
   return <ScoreStars value={displayValue} onChange={handleChange} disabled={saving} />;
-}
-
-export interface PreliminaryScoreDetailProps {
-  apartmentId: string;
-  scores: ApartmentPreliminaryScore[];
 }
 
 export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScoreDetailProps) {

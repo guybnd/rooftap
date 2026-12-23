@@ -16,8 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { UserPlusIcon, Copy, Check } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
-
-type CreatedAccount = { email: string; password: string; displayName: string };
+import type { CreatedAccount } from "@homeup/core";
 
 export function UsersManager() {
   const { group, isGroupOwner, refresh } = useDataCache();

@@ -76,6 +76,8 @@ import {
   dialog,
   readableRows,
   pageReady,
+  INGREDIENT_STATUS_META,
+  upperFirst,
 } from '@homeup/core';
 import {
   groceryMatchIndex,
@@ -314,7 +316,7 @@ export default function RecipeDetailScreen() {
     setMissingOpen(true);
   };
 
-  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
+  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
   const hasStats = recipe.servings != null || recipe.prep_minutes != null || recipe.cook_minutes != null;
 
   return (
@@ -623,12 +625,6 @@ export default function RecipeDetailScreen() {
   );
 }
 
-const STATUS_LABEL: Record<GroceryItem['status'], { label: string; className: string }> = {
-  have: { label: 'Have', className: 'text-primary' },
-  needed: { label: 'Need', className: 'text-warning' },
-  bought: { label: 'Got', className: 'text-success' },
-};
-
 const LONG_PRESS_MS = 500;
 
 // Redraws only when its own ingredient, match or toggle state changes (memoRow
@@ -716,8 +712,8 @@ function IngredientRowView({
             ) : (
               <RotateCcw size={13} className="text-foreground" />
             )}
-            <Text className={cn('text-xs font-medium', STATUS_LABEL[match.status].className)}>
-              {STATUS_LABEL[match.status].label}
+            <Text className={cn('text-xs font-medium', INGREDIENT_STATUS_META[match.status].className)}>
+              {INGREDIENT_STATUS_META[match.status].label}
             </Text>
           </Pressable>
         ) : (
@@ -750,6 +746,3 @@ function IngredientRowView({
   );
 }
 
-function capitalize(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
-}

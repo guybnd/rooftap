@@ -6,7 +6,7 @@
 // holdChoices), and the screen's More menu carries a row for it with the
 // brief's count. Null while the Assistant is off or the server is too old for
 // helper chats. Native twin: apps/mobile/src/components/helper-button.tsx.
-import { briefCount, helperAvailable, moduleHelper, openAssistantPopup, useHelperBrief, useModules } from "@homeup/core";
+import { briefCount, moduleHelper, openAssistantPopup, useHelperBrief, useHelperOn } from "@homeup/core";
 import type * as React from "react";
 import { useRouter } from "next/navigation";
 import { RooftapTile } from "@/components/brand/rooftap-mark";
@@ -18,12 +18,6 @@ export interface HelperEntry {
   /** "5 to look at", or null when the brief has nothing new. */
   detail: string | null;
   open: () => void;
-}
-
-/** Whether the page has a helper row at all: cheap, no brief is read. */
-export function useHelperOn(module: string): boolean {
-  const modules = useModules();
-  return helperAvailable(module, (id) => modules.isEnabled(id)) && modules.server("assistant.helpers") && !!moduleHelper(module);
 }
 
 /**

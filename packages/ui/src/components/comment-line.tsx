@@ -4,20 +4,10 @@
 // item's comments sheet. Web twin: apps/web/src/components/comment-line.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { COMMENT_LOOK } from '@homeup/core';
+import { COMMENT_LOOK, type CommentLineProps } from '@homeup/core';
 import { Text } from './text';
 import { cn } from '../lib/cn';
 import * as haptics from '../lib/haptics';
-
-export interface CommentLineProps {
-  name: string;
-  text: string;
-  /** How many comments beyond the one shown. */
-  more: number;
-  unread: boolean;
-  onOpen: () => void;
-  className?: string;
-}
 
 export function CommentLine({ name, text, more, unread, onOpen, className }: CommentLineProps) {
   return (

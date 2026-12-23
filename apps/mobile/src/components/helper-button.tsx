@@ -4,7 +4,7 @@
 // and the screen's More menu carries a row for it with the brief's count.
 // Null while the Assistant is off or the server is too old for helper chats.
 // Web twin: apps/web/src/components/helper-button.tsx.
-import { briefCount, helperAvailable, moduleHelper, openAssistantPopup, useHelperBrief, useModules } from '@homeup/core';
+import { briefCount, moduleHelper, openAssistantPopup, useHelperBrief, useHelperOn } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { ActionMenu, SheetLinkRow, memoRow, type ActionMenuProps } from '@homeup/ui';
@@ -18,12 +18,6 @@ export interface HelperEntry {
   /** The label with its count, for a menu row that has one text slot. */
   menuLabel: string;
   open: () => void;
-}
-
-/** Whether the screen has a helper row at all: cheap, no brief is read. */
-export function useHelperOn(module: string): boolean {
-  const modules = useModules();
-  return helperAvailable(module, (id) => modules.isEnabled(id)) && modules.server('assistant.helpers') && !!moduleHelper(module);
 }
 
 /**

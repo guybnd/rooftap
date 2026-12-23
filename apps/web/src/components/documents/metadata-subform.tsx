@@ -5,14 +5,7 @@
 // modal. Values are stored in documents.metadata (a flexible JSONB bag).
 
 import { docTypeLabel } from '@/lib/documents';
-import { CATEGORY_FIELDS } from '@homeup/core';
-import type { DocType } from '@homeup/core';
-
-interface MetadataSubFormProps {
-  docType: DocType;
-  value: Record<string, unknown>;
-  onChange: (next: Record<string, unknown>) => void;
-}
+import { CATEGORY_FIELDS, type MetadataSubFormProps } from '@homeup/core';
 
 export function MetadataSubForm({ docType, value, onChange }: MetadataSubFormProps) {
   const fields = CATEGORY_FIELDS[docType];

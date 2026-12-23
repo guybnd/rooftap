@@ -23,21 +23,8 @@ import {
   todayISO,
   type RepeatDraft,
   type TaskRepeatFields,
+  type RepeatFieldProps,
 } from '@homeup/core';
-
-interface RepeatFieldProps {
-  value: TaskRepeatFields;
-  dueDate: string | null;
-  /** False on a server without calendar rules: the old day-count list, no Custom. */
-  rules: boolean;
-  onChange: (value: TaskRepeatFields) => void;
-  /**
-   * The item sheet's Repeat row: the choices show as chips at once (the row
-   * itself is the trigger and already states the value), then the Custom
-   * builder and the "Next:" line.
-   */
-  inline?: boolean;
-}
 
 export function RepeatField({ value, dueDate, rules, onChange, inline = false }: RepeatFieldProps) {
   const today = todayISO();

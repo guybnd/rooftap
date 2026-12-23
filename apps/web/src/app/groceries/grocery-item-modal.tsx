@@ -3,7 +3,7 @@
 import { DatePicker } from "@/components/date-picker";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GroceryItem, GroceryAisle, GroceryCustomAisle } from '@homeup/core';
-import { AISLE_META, AISLE_ORDER, getAisleMeta, currencySymbol } from '@homeup/core';
+import { AISLE_META, AISLE_ORDER, getAisleMeta, currencySymbol, GROCERY_STATUS_OPTIONS } from '@homeup/core';
 import { clearRecipeNoteOnLeaveNeeded } from '@homeup/core';
 import { getGroceryEmoji } from '@homeup/core';
 import { GroceryGlyph } from '@/components/grocery-glyph';
@@ -35,13 +35,6 @@ interface GroceryItemModalProps {
    *  semantics as the row card's Archive, see `page.tsx`'s `handleArchive`). */
   onArchive?: (item: GroceryItem) => void;
 }
-
-// FLUX-182: display Need / Have / Got mapped onto the existing enum.
-const STATUS_OPTIONS = [
-  { value: 'needed' as const, label: 'Need' },
-  { value: 'have' as const, label: 'Have' },
-  { value: 'bought' as const, label: 'Got' },
-];
 
 export function GroceryItemModal({
   isOpen,
@@ -236,7 +229,7 @@ export function GroceryItemModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FieldRow label="Status">
             <SegmentedControl
-              options={STATUS_OPTIONS}
+              options={GROCERY_STATUS_OPTIONS}
               value={form.status}
               onChange={(status) => setForm({ ...form, status })}
               ariaLabel="Status"

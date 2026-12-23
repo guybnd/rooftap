@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Clock, Eye, EyeOff, Plus, RotateCcw, Trash2 } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Card, GroceryGlyph, Input, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Pill, ScreenBackground, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
-import { AISLE_ORDER, getAisleMeta, getGroceryEmoji, canonicalizeItemName, formatMoney, formatRebuyInterval, SHELF_LIFE_DEFAULTS } from '@homeup/core';
+import { AISLE_ORDER, getAisleMeta, getGroceryEmoji, canonicalizeItemName, formatMoney, formatRebuyInterval, SHELF_LIFE_DEFAULTS, type ShelfLifeOverride, type ShelfLifeSort, hasOverrideValues } from '@homeup/core';
 import { deleteItemLibraryEntry, fetchGroceryListAisles, fetchItemLibrary, upsertLibrary } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -31,38 +31,25 @@ import {
   type MergedEntry,
 } from '@/features/groceries/shelf-life-logic';
 
-interface Override {
-  item_name: string;
-  shelf_life_days: number | null;
-  typical_price_cents: number | null;
-  aisle: string | null;
-  hidden: boolean | null;
-  created_at: string | null;
-}
-
 interface ListEntry {
   name: string;
   aisle: string;
 }
 
-type SortMode = 'section' | 'name' | 'added';
-
 const canon = canonicalizeItemName;
-const hasOverrideValues = (o: Override) =>
-  o.shelf_life_days != null || o.typical_price_cents != null || (o.aisle != null && o.aisle !== '');
 
 export default function ItemLibraryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, loading: cacheLoading } = useDataCache();
 
-  const [overrides, setOverrides] = React.useState<Override[]>([]);
+  const [overrides, setOverrides] = React.useState<ShelfLifeOverride[]>([]);
   const [listItems, setListItems] = React.useState<ListEntry[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState('');
   const [showHidden, setShowHidden] = React.useState(false);
   const [customOnly, setCustomOnly] = React.useState(false);
-  const [sortMode, setSortMode] = React.useState<SortMode>('section');
+  const [sortMode, setSortMode] = React.useState<ShelfLifeSort>('section');
   const [aisleFilter, setAisleFilter] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<MergedEntry | null>(null);
   const [focusField, setFocusField] = React.useState<'price' | null>(null);
@@ -75,7 +62,7 @@ export default function ItemLibraryScreen() {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
     const [overrideRows, itemRows] = await Promise.all([fetchItemLibrary(supabase, group.id), fetchGroceryListAisles(supabase, group.id)]);
-    setOverrides(overrideRows as Override[]);
+    setOverrides(overrideRows as ShelfLifeOverride[]);
     setListItems(itemRows as ListEntry[]);
     setLoading(false);
   }, [group]);
@@ -179,7 +166,7 @@ export default function ItemLibraryScreen() {
     return [...AISLE_ORDER.filter((a) => present.has(a)), ...[...present].filter((a) => !(AISLE_ORDER as string[]).includes(a)).sort()];
   }, [merged]);
 
-  const upsert = async (name: string, patch: Partial<Omit<Override, 'item_name'>>) => {
+  const upsert = async (name: string, patch: Partial<Omit<ShelfLifeOverride, 'item_name'>>) => {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
     await upsertLibrary(supabase, group.id, name, patch);

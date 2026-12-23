@@ -78,13 +78,15 @@ import {
   currencySymbol,
   dialog,
   pageReady,
+  scheduledDateMeta,
+  SCHEDULED_TONE_CLASS,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useOpenRoute } from '@/lib/tab-routes';
-import { checklistTypeIcon, scheduledDateMeta, SCHEDULED_TONE_CLASS } from '@/features/checklists/checklist-ui';
+import { checklistTypeIcon } from '@/features/checklists/checklist-ui';
 
 // HOUP-174 (E2): micro-label group headers, same class combo as
 // apps/mobile/src/app/settings/index.tsx's GroupLabel — not exported from

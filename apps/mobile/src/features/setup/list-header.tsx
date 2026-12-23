@@ -1,12 +1,10 @@
 import { Pressable, View } from 'react-native';
 import { ChevronDown, Plus, RotateCw, Sparkles, Store as StoreIcon } from '@homeup/ui/src/icons';
 import { Text, Button, Card, HeroLede, LeadingTile, PulseTile, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
-import { SETUP_STATUS_SEGMENTS, setupHeroCaption, type SetupItem, type SetupStore, type SetupSummary, type SetupStatusSegment, currencySymbol } from '@homeup/core';
+import { SETUP_STATUS_SEGMENTS, setupHeroCaption, type SetupItem, type SetupStore, type SetupSummary, type SetupStatusSegment, setupMoney } from '@homeup/core';
 import { BudgetSummary } from '@/features/setup/budget-summary';
 import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet';
-
-export const money = (n: number) => `${currencySymbol()}${n.toLocaleString()}`;
 
 // Filter chips: neutral at rest, the interactive accent when on (H2).
 export const chipClass = (active: boolean) =>
@@ -120,7 +118,7 @@ export function SetupListHeader({
         value={overall.outstanding}
         label="to get"
         meter={doneCount > 0 ? { done: doneCount, total: overall.total } : undefined}
-        caption={setupHeroCaption(overall, money)}
+        caption={setupHeroCaption(overall, setupMoney)}
       />
 
       {/* Pulse strip: with a single room its tile would restate the Hero
@@ -140,7 +138,7 @@ export function SetupListHeader({
             ))}
           <PulseTile
             label="Budget left"
-            value={money(Math.max(0, overall.est - overall.spent))}
+            value={setupMoney(Math.max(0, overall.est - overall.spent))}
             meter={{ value: overall.spent, total: overall.est }}
             tone={overall.spent > overall.est ? 'danger' : 'neutral'}
             className="flex-1"
@@ -226,7 +224,7 @@ export function SetupListHeader({
               </Text>
             </View>
             <Text className="shrink-0" style={{ fontVariant: ['tabular-nums'] }}>
-              <Text className="text-sm font-semibold text-foreground">{money(storeTrip.est)}</Text>
+              <Text className="text-sm font-semibold text-foreground">{setupMoney(storeTrip.est)}</Text>
               <Text className="text-xs text-muted-foreground"> est</Text>
             </Text>
           </View>

@@ -49,7 +49,6 @@ import {
   useTransactionSheet,
   bankRowMeta,
   type BankTransactionPatch,
-  type MakeCostPreview,
   type BankTransactionView,
   type CostItem,
   costPaymentMenu,
@@ -58,15 +57,17 @@ import {
   useModules,
   type CostCategory,
   useToday,
+  type CostsView,
+  MAKE_COST_CADENCE_WORD,
+  type CategoryPick,
+  type CostRowSheetState,
 } from '@homeup/core';
 import { upBankApi } from './up-bank-api';
-import { CategoryGrid, CategoryPickerSheet, type CategoryPick } from './category-picker';
-import { CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
+import { CategoryGrid, CategoryPickerSheet } from './category-picker';
+import { CostRowSheet } from './cost-row-sheet';
 
 const AUD = { currency: 'AUD' };
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
-
-export type CostsView = 'plan' | 'money';
 
 export function CostsViewSwitch({ value, onChange }: { value: CostsView; onChange: (v: CostsView) => void }) {
   const connected = useUpConnected();
@@ -356,15 +357,6 @@ export function MoneyView({
   );
 }
 
-const CADENCE_WORD: Record<MakeCostPreview['cadence'], string> = {
-  weekly: 'a week',
-  fortnightly: 'a fortnight',
-  monthly: 'a month',
-  quarterly: 'a quarter',
-  yearly: 'a year',
-  one_off: 'once',
-};
-
 function MoneyRowView({
   t,
   line,
@@ -586,7 +578,7 @@ export function TransactionSheet({
                 <Input value={costName} maxLength={200} onChangeText={setCostName} accessibilityLabel="Cost name" className="h-10 rounded-xl" />
                 <Text className="text-xs text-muted-foreground" style={TABULAR}>
                   {[
-                    `${making.estimate ? 'About ' : ''}${formatMoney(making.amountCents)} ${CADENCE_WORD[making.cadence]}`,
+                    `${making.estimate ? 'About ' : ''}${formatMoney(making.amountCents)} ${MAKE_COST_CADENCE_WORD[making.cadence]}`,
                     CATEGORY_META[making.category]?.label ?? making.category,
                     making.seen > 1 ? `${making.seen} payments in the last year` : null,
                   ]

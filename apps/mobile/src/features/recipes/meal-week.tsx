@@ -42,11 +42,11 @@ import {
   type MealDraftNight,
   type MealNight,
   type MealPick,
+  type MemberProfiles,
+  missingPreview,
 } from '@homeup/core';
 import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
 import { MealNightSheet } from './meal-night-sheet';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 export function MealWeek({
   groupId,
@@ -272,11 +272,6 @@ export function MealWeek({
       />
     </View>
   );
-}
-
-function missingPreview(names: string[]): string {
-  const shown = names.slice(0, 4).join(', ');
-  return names.length > 4 ? `${shown} and ${names.length - 4} more` : shown;
 }
 
 /** A row's meta line; ListItemMeta puts the dots between the parts. */

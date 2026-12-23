@@ -32,9 +32,8 @@ import {
   type GiftIdea,
   type GroupMember,
   type OccasionsApi,
+  type MemberProfiles,
 } from '@homeup/core';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const IdeaCard = memoRow(IdeaCardView);

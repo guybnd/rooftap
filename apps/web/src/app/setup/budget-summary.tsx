@@ -1,11 +1,7 @@
 'use client';
 
-import { formatMoney, type SetupItem } from '@homeup/core';
+import { formatMoney, type SetupBudgetSummaryProps } from '@homeup/core';
 import { PulseTile } from '@/components/ui/pulse-tile';
-
-interface BudgetSummaryProps {
-  items: SetupItem[];
-}
 
 // Setup prices are whole dollars; formatMoney takes minor units.
 const formatCurrency = (amount: number) => formatMoney(Math.round(amount * 100));
@@ -15,7 +11,7 @@ const formatCurrency = (amount: number) => formatMoney(Math.round(amount * 100))
 // lede, so nothing is set at display size, and money stays neutral: coral is
 // for controls and green for state (H2). "To buy" is the estimate of what is
 // still needed, which is also what a per-status split used to repeat.
-export function BudgetSummary({ items }: BudgetSummaryProps) {
+export function BudgetSummary({ items }: SetupBudgetSummaryProps) {
   const totalEstimated = items.reduce((sum, item) => sum + (item.est_price || 0), 0);
 
   const totalSpent = items

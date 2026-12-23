@@ -6,16 +6,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Plus, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
-import { agents$, useReconnectSync, useStoreHelpers } from '@homeup/core';
+import { agents$, useReconnectSync, useStoreHelpers, type MultiAgentSelectorProps } from '@homeup/core';
 import type { Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { randomUUID } from '@/lib/uuid';
 import { pickAgentColor, useRows } from '@homeup/core';
-
-interface MultiAgentSelectorProps {
-  value: string[];
-  onChange: (agentIds: string[]) => void;
-}
 
 export function MultiAgentSelector({ value, onChange }: MultiAgentSelectorProps) {
   const { group, currentUserId } = useDataCache();

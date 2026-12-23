@@ -2,11 +2,9 @@
 // packages/ui's LeadingTile. A rounded square in a section's identity hue
 // holding that section's glyph; with the section glow, the only place a
 // section hue may appear. Colours come from `data-hue` (lib/section-hue-css.ts).
-import { popKeywordIcon, sectionHue, type SectionHue } from "@homeup/core";
+import { popKeywordIcon, sectionHue, type SectionHue, type LeadingTileSize } from "@homeup/core";
 import { KeywordGlyph } from "@/components/pop/keyword-glyph";
 import { cn } from "@/lib/utils";
-
-export type LeadingTileSize = "xs" | "sm" | "md" | "lg" | "xl";
 
 // lg is the feed row's 42px tile; xl heads an item sheet; xs is a strip of a
 // set's tiles in the first-run picker.

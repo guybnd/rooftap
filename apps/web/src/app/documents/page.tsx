@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError, type FiledChipKind } from '@homeup/core';
+import { reportError, type FiledChipKind, type DocumentMoveTarget, type SegmentOption } from '@homeup/core';
 import { authGateway } from "@homeup/core";
 // FLUX-105 + FLUX-106: the documents store browse view, now showing a UNIFIED
 // list — store documents (full controls: open, rename, delete, link management)
@@ -56,7 +56,7 @@ import { useFileDropTarget } from '@/components/documents/file-drop-host';
 import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SectionSearchBar } from '@/components/section-search-bar';
-import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   ArrowDown,
   ChevronDown,
@@ -121,9 +121,6 @@ export default function DocumentsPage() {
     </Suspense>
   );
 }
-
-/** A document or folder being filed, with where it sits now and its name. */
-type MoveTarget = { kind: 'document' | 'folder'; id: string; from: string | null; name: string };
 
 function DocumentsView() {
   const { group, memberProfiles, currentUserId, loading: cacheLoading } = useDataCache();
@@ -216,9 +213,9 @@ function DocumentsView() {
   };
   // What the move sheet is filing, and where it sits now. Kept after the
   // sheet closes so its title doesn't change mid-dismiss; moveOpen drives it.
-  const [moving, setMoving] = useState<MoveTarget | null>(null);
+  const [moving, setMoving] = useState<DocumentMoveTarget | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
-  const startMove = (target: MoveTarget) => {
+  const startMove = (target: DocumentMoveTarget) => {
     setMoving(target);
     setMoveOpen(true);
   };
@@ -361,7 +358,7 @@ function DocumentsView() {
   // so folder moves still go direct.
   const { patchRow, seedRow } = useStoreHelpers(documents$(groupId), null);
 
-  const applyMove = (target: MoveTarget, destination: string | null) => {
+  const applyMove = (target: DocumentMoveTarget, destination: string | null) => {
     if (target.kind === 'document') {
       patchRow(target.id, { folder_id: destination });
       // docs is load()'s merged list; patch it now rather than wait out
@@ -382,7 +379,7 @@ function DocumentsView() {
   // data changes; a folder row on screen that receives it swells and washes so
   // the eye lands where it went. The toast says where it went and offers the
   // way back.
-  const confirmMove = (target: MoveTarget, destination: string | null, destinationName: string) => {
+  const confirmMove = (target: DocumentMoveTarget, destination: string | null, destinationName: string) => {
     const rowKey = target.kind === 'folder' ? `folder:${target.id}` : docs.find((d) => d.storeId === target.id)?.key;
     // A search spans the whole tree, so there a moved row stays where it is.
     // In My files a filed document stays in view (HOUP-851).

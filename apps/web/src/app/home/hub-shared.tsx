@@ -14,7 +14,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight } from "@/components/ui/icons";
-import { popPersonColour } from '@homeup/core';
+import { popPersonColour, type MemberProfiles, memberLabel, memberAvatar } from '@homeup/core';
 import {
   pad2,
   currentHHMM,
@@ -30,7 +30,6 @@ import {
 } from '@homeup/core';
 import { EdgeLight } from '@/components/ui/edge-light';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { memberLabel, memberAvatar } from '@/app/setup/member-label';
 
 // HOUP-77: buildHeroItems + HeroItem/HeroRange derivation now live in
 // @homeup/core (packages/core/src/hero.ts) so apps/mobile can build the same
@@ -46,8 +45,6 @@ export const HUB = {
   /** How long a just-marked 'have' row lingers before fading out of the hub list. */
   HAVE_LINGER_MS: 10_000,
 } as const;
-
-export type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 // ── Avatar bubble ───────────────────────────────────────────────────────────────
 // Mirrors the initials-bubble in src/app/setup/assignee-picker.tsx so the hero rows

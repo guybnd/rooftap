@@ -29,8 +29,7 @@ import { TimePicker } from '@/components/time-picker';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
-import { AnyoneFace, PeoplePicker, type PersonOption } from '@/components/ui/item-sheet';
-import { memberLabel } from '../setup/member-label';
+import { AnyoneFace, PeoplePicker } from '@/components/ui/item-sheet';
 import { Avatar } from '../setup/assignee-picker';
 import {
   EVENT_CATEGORY_PICKER_OPTIONS,
@@ -63,12 +62,15 @@ import {
   currencySymbol,
   localDateTimeToISO,
   type TravelMode,
+  type PersonOption,
+  memberLabel,
+  type EventParseResult,
 } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { isCalendarFile, parseEventFile, parseEventLink, type EventParseResult } from '@/lib/event-parse';
+import { isCalendarFile, parseEventFile, parseEventLink } from '@/lib/event-parse';
 import { useEventForecast } from '@/lib/use-event-forecast';
 import { useEventTravel } from '@/lib/use-event-travel';
 import { useDataCache } from '@/lib/data-cache';

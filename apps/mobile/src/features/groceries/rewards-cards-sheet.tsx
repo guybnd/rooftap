@@ -33,11 +33,10 @@ import {
   type LoyaltyCard,
   type LoyaltyCardFormat,
   dialog,
+  type RewardsCardsView,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { useKeepAwakeWhile } from '@/lib/device/keep-awake-while';
-
-type SheetView = { kind: 'list' } | { kind: 'show'; id: string } | { kind: 'edit'; id: string | null };
 
 interface RewardsCardsSheetProps {
   open: boolean;
@@ -52,7 +51,7 @@ interface RewardsCardsSheetProps {
 
 function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCardId, onSave, onDelete }: RewardsCardsSheetProps) {
   // The sheet mounts as it opens (withSheetPresence below), so its first view is already the right one.
-  const [view, setView] = React.useState<SheetView>(() =>
+  const [view, setView] = React.useState<RewardsCardsView>(() =>
     initialCardId ? { kind: 'show', id: initialCardId } : cards.length === 0 ? { kind: 'edit', id: null } : { kind: 'list' }
   );
 

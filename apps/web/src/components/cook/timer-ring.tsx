@@ -6,8 +6,7 @@
 // not started.
 
 import { cn } from '@/lib/utils';
-
-export type TimerRingTone = 'running' | 'paused' | 'done' | 'idle';
+import type { TimerRingTone } from '@homeup/core';
 
 const STROKE: Record<TimerRingTone, string> = {
   running: 'stroke-primary',

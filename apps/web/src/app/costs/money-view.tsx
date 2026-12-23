@@ -37,7 +37,6 @@ import {
   useTransactionSheet,
   bankRowMeta,
   type BankTransactionPatch,
-  type MakeCostPreview,
   type BankTransactionView,
   type CostItem,
   costPaymentMenu,
@@ -46,9 +45,13 @@ import {
   useModules,
   type CostCategory,
   type RowMenu,
+  type CostsView,
+  MAKE_COST_CADENCE_WORD,
+  type CategoryPick,
+  type CostRowSheetState,
 } from '@homeup/core';
-import { CategoryGrid, CategoryPickerSheet, type CategoryPick } from './category-picker';
-import { CostRowShell, CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
+import { CategoryGrid, CategoryPickerSheet } from './category-picker';
+import { CostRowShell, CostRowSheet } from './cost-row-sheet';
 import { commit, tick } from '@/lib/haptics';
 import { upBankApi } from '@/lib/up-bank-client';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -60,8 +63,6 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 const AUD = { currency: 'AUD' };
-
-export type CostsView = 'plan' | 'money';
 
 export function CostsViewSwitch({ value, onChange }: { value: CostsView; onChange: (v: CostsView) => void }) {
   const connected = useUpConnected();
@@ -346,15 +347,6 @@ export function MoneyView({
   );
 }
 
-const CADENCE_WORD: Record<MakeCostPreview['cadence'], string> = {
-  weekly: 'a week',
-  fortnightly: 'a fortnight',
-  monthly: 'a month',
-  quarterly: 'a quarter',
-  yearly: 'a year',
-  one_off: 'once',
-};
-
 function MoneyRow({
   t,
   line,
@@ -574,7 +566,7 @@ export function TransactionSheet({
                 <Input value={costName} maxLength={200} onChange={(e) => setCostName(e.target.value)} aria-label="Cost name" className="h-10 rounded-xl" />
                 <p className="text-xs tabular-nums text-muted-foreground">
                   {[
-                    `${making.estimate ? 'About ' : ''}${formatMoney(making.amountCents)} ${CADENCE_WORD[making.cadence]}`,
+                    `${making.estimate ? 'About ' : ''}${formatMoney(making.amountCents)} ${MAKE_COST_CADENCE_WORD[making.cadence]}`,
                     CATEGORY_META[making.category]?.label ?? making.category,
                     making.seen > 1 ? `${making.seen} payments in the last year` : null,
                   ]

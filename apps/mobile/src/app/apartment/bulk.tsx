@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { ArrowLeft, CheckCircle2, ExternalLink, Play, Square, XCircle } from '@homeup/ui/src/icons';
 import { Text, Button, Card, Input, ScreenBackground } from '@homeup/ui';
-import { agents$, apartmentAgents$, apartments$, useReconnectSync, useStoreHelpers, type Agent } from '@homeup/core';
+import { agents$, apartmentAgents$, apartments$, useReconnectSync, useStoreHelpers, type Agent, type BulkUrlStatus } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createApartmentFromParsed, resolveParsedAgents } from '@/features/homesearch/create-apartment-from-parsed';
@@ -37,17 +37,15 @@ import { parseListing } from '@/features/homesearch/parse-listing-api';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { useRows } from '@homeup/core';
 
-type UrlStatus = 'queued' | 'parsing' | 'saving' | 'done' | 'failed';
-
 interface UrlEntry {
   url: string;
-  status: UrlStatus;
+  status: BulkUrlStatus;
   address?: string;
   apartmentId?: string;
   error?: string;
 }
 
-function StatusIcon({ status }: { status: UrlStatus }) {
+function StatusIcon({ status }: { status: BulkUrlStatus }) {
   switch (status) {
     case 'queued':
       return <View className="h-5 w-5 rounded-full border-2 border-muted-foreground/30" />;

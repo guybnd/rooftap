@@ -75,7 +75,6 @@ import {
   apartmentComments$,
   apartmentPhotoUrlsFor,
   apartments$,
-  formatRelativeDay,
   formatMoney,
   timeAgo,
   useToday,
@@ -86,6 +85,8 @@ import {
   type ApartmentComment,
   type ApartmentWithScore,
   dialog,
+  rentTone,
+  bookingDay,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -95,28 +96,6 @@ import { ScoreBadge } from './score-badge';
 import { PreliminaryScorePill, PreliminaryScoreInput } from './preliminary-score';
 import { MapPlaceholderTile } from './map-placeholder-tile';
 import { ApartmentAppointment } from './apartment-appointment';
-import { displayLocale } from '@homeup/core';
-
-/**
- * Where the rent sits in the household's range, as a status dot (H2: a dot,
- * not the retired coloured rail). Low third success, middle warning, top
- * third danger. Mirrors web's apartment-card.tsx.
- */
-function rentTone(rent: number, min: number, max: number): { dot: string; label: string } {
-  const t = min >= max ? 0 : Math.max(0, Math.min(1, (rent - min) / (max - min)));
-  if (t < 1 / 3) return { dot: 'bg-success', label: 'Low in your rent range' };
-  if (t < 2 / 3) return { dot: 'bg-warning', label: 'Mid rent range' };
-  return { dot: 'bg-destructive', label: 'High in your rent range' };
-}
-
-/** H6: a booking day as a fragment: "tomorrow", "Tuesday", "Oct 25". */
-function bookingDay(dateStr: string): string {
-  const d = new Date(dateStr);
-  const rel = formatRelativeDay(d);
-  if (rel === 'Today' || rel === 'Tomorrow') return rel.toLowerCase();
-  if (!rel.includes(',')) return rel;
-  return d.toLocaleDateString(displayLocale(), { month: 'short', day: 'numeric' });
-}
 
 function getScoreColor(score: number): string {
   if (score >= 8) return 'text-success';

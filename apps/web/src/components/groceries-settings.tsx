@@ -1,6 +1,6 @@
 "use client";
 
-import { fetchCustomAisles, saveUserSettings } from "@homeup/core";
+import { fetchCustomAisles, saveUserSettings, GROCERY_UNIT_SUGGESTIONS } from "@homeup/core";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   DndContext,
@@ -36,8 +36,6 @@ import type { GroceryCustomAisle } from '@homeup/core';
 import { ShoppingCart, RotateCcw, GripVertical } from "@/components/ui/icons";
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { removeLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
-
-const UNIT_SUGGESTIONS = ["kg", "g", "L", "ml", "pack", "bunch", "dozen", "can", "box", "bottle"];
 
 /**
  * FLUX-65: Groceries aisle settings. Drag the rows to reorder how aisles group on
@@ -203,7 +201,7 @@ export function GroceriesSettings() {
       </div>
 
       <datalist id="grocery-unit-suggestions">
-        {UNIT_SUGGESTIONS.map((u) => (
+        {GROCERY_UNIT_SUGGESTIONS.map((u) => (
           <option key={u} value={u} />
         ))}
       </datalist>

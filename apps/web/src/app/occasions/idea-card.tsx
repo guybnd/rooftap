@@ -19,6 +19,7 @@ import {
   type GiftIdea,
   type GroupMember,
   type OccasionsApi,
+  type MemberProfiles,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
@@ -26,8 +27,6 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 const MICRO = 'text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 

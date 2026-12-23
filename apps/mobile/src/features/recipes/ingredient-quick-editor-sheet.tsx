@@ -39,13 +39,8 @@ import {
   UNITS,
   type GroceryItem,
   type RecipeIngredient,
+  INGREDIENT_STATUS_META,
 } from '@homeup/core';
-
-const STATUS_META: Record<GroceryItem['status'], { label: string; className: string }> = {
-  have: { label: 'Have', className: 'text-primary' },
-  needed: { label: 'Need', className: 'text-warning' },
-  bought: { label: 'Got', className: 'text-success' },
-};
 
 const UNIT_OPTIONS: PickerOption[] = UNITS.map((u) => ({ value: u.value, primary: u.label }));
 
@@ -140,7 +135,7 @@ export function IngredientQuickEditorSheet({
     });
   };
 
-  const previewStatusMeta = match ? STATUS_META[match.status] : null;
+  const previewStatusMeta = match ? INGREDIENT_STATUS_META[match.status] : null;
 
   return (
     <ItemFormSheet
@@ -192,8 +187,8 @@ export function IngredientQuickEditorSheet({
                   match.status === 'have' ? 'border-primary/40 bg-primary/10' : 'border-border bg-muted',
                 )}
               >
-                <Text className={cn('text-sm font-medium', STATUS_META[match.status].className)}>
-                  {STATUS_META[match.status].label}
+                <Text className={cn('text-sm font-medium', INGREDIENT_STATUS_META[match.status].className)}>
+                  {INGREDIENT_STATUS_META[match.status].label}
                 </Text>
               </Pressable>
             ) : (
@@ -228,8 +223,8 @@ export function IngredientQuickEditorSheet({
                     {c.name}
                   </Text>
                   {status !== 'none' && (
-                    <Text className={cn('shrink-0 text-xs font-medium', STATUS_META[status].className)}>
-                      {STATUS_META[status].label}
+                    <Text className={cn('shrink-0 text-xs font-medium', INGREDIENT_STATUS_META[status].className)}>
+                      {INGREDIENT_STATUS_META[status].label}
                     </Text>
                   )}
                 </Pressable>

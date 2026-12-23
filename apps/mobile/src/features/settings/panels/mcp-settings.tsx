@@ -8,7 +8,7 @@
 // backend surface needed. Both platforms use the settings shell's Switch rows
 // and the app's own checkbox rows (settings-panel.tsx). MCP_TOOLS comes from
 // @homeup/core, the same list web's panel and the MCP route use.
-import { saveUserSettings } from "@homeup/core";
+import { saveUserSettings, type McpConnection } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Server } from '@homeup/ui/src/icons';
@@ -190,15 +190,6 @@ export function McpSettings() {
   );
 }
 
-interface Connection {
-  id: string;
-  clientName: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  /** Marked on the consent screen as heard by the whole household. Absent from older servers. */
-  sharedDevice?: boolean;
-}
-
 // Signed through the phone's API client; the origin also shows as the MCP address.
 async function connectionsRequest(method: 'GET' | 'DELETE', id?: string): Promise<{ res: Response; origin: string }> {
   const { origin, token } = await serverSession();
@@ -211,7 +202,7 @@ async function connectionsRequest(method: 'GET' | 'DELETE', id?: string): Promis
 // Port of web's ConnectedApps (components/mcp-settings.tsx): apps connected
 // by signing in to Rooftap, with the address to give them.
 function ConnectedApps() {
-  const [connections, setConnections] = React.useState<Connection[] | null>(null);
+  const [connections, setConnections] = React.useState<McpConnection[] | null>(null);
   const [origin, setOrigin] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
 

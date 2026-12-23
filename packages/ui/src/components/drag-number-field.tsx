@@ -18,6 +18,7 @@ import { MoveHorizontal } from '../icons';
 import { cn } from '../lib/cn';
 import { useLatestCallback } from '../lib/use-latest-callback';
 import { useSheetDismissBlock } from './bottom-sheet';
+import { dragNumberText } from '@homeup/core';
 
 export interface DragNumberFieldProps {
   value: number | null;
@@ -51,12 +52,6 @@ function clampRound(n: number, min: number, max: number, precision: number): num
   return Math.round(clamped * factor) / factor;
 }
 
-function format(value: number, precision: number, trim = false): string {
-  if (precision <= 0) return String(value);
-  const fixed = value.toFixed(precision);
-  return trim ? String(parseFloat(fixed)) : fixed;
-}
-
 export function DragNumberField({
   value,
   onChange,
@@ -81,7 +76,7 @@ export function DragNumberField({
   const lastEmittedRef = React.useRef<number | null>(value);
 
   const enterEdit = React.useCallback(() => {
-    setDraft(value != null ? format(value, precision, trimTrailingZeros) : '');
+    setDraft(value != null ? dragNumberText(value, precision, trimTrailingZeros) : '');
     setEditing(true);
   }, [value, precision, trimTrailingZeros]);
 
@@ -177,7 +172,7 @@ export function DragNumberField({
     );
   }
 
-  const display = value != null ? `${prefix ?? ''}${format(value, precision, trimTrailingZeros)}${suffix ? ` ${suffix}` : ''}` : placeholder;
+  const display = value != null ? `${prefix ?? ''}${dragNumberText(value, precision, trimTrailingZeros)}${suffix ? ` ${suffix}` : ''}` : placeholder;
 
   return (
     <GestureDetector gesture={gesture}>

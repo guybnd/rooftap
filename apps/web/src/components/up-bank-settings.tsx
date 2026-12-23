@@ -10,26 +10,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 import { Landmark } from "@/components/ui/icons";
-import { timeAgo, useModules, type BankShareMode, type UpBankStatus } from "@homeup/core";
+import { timeAgo, useModules, type BankShareMode, type UpBankStatus, AUTO_COSTS_HELP, UP_BANK_HELP, UP_BANK_OLD_SERVER, UP_BANK_NOT_ALLOWED, BANK_SHARE_CHOICES } from "@homeup/core";
 import { upBankApi } from "@/lib/up-bank-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsChoiceRow, SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-
-const SETUP_HELP =
-  "Make a personal access token at api.up.com.au and paste it here. Rooftap reads your transactions and never moves money.";
-const OLD_SERVER = "Your Rooftap server needs an update before it can connect Up Bank.";
-const NOT_ALLOWED =
-  "Up allows its API for personal use only, so Up Bank works on self-hosted Rooftap servers, where your token stays on your own server.";
-
-const AUTO_COSTS_HELP =
-  "Each payee in your joint accounts gets a cost line, and new payments land on it. Move a line to another category and later payments follow it.";
-
-const SHARE_CHOICES: { mode: BankShareMode; title: string; description: string }[] = [
-  { mode: "joint", title: "Share joint accounts", description: "The household sees your 2Up accounts. Your own accounts stay under Mine." },
-  { mode: "all", title: "Share everything", description: "The household sees all your Up accounts." },
-  { mode: "none", title: "Keep it to myself", description: "Only you see your Up money." },
-];
 
 export function UpBankSettings() {
   const modules = useModules();
@@ -132,7 +117,7 @@ export function UpBankSettings() {
   };
 
   if (!supported) {
-    return <SettingsPanel icon={Landmark} title="Up Bank" description={OLD_SERVER} />;
+    return <SettingsPanel icon={Landmark} title="Up Bank" description={UP_BANK_OLD_SERVER} />;
   }
   if (!status) return null;
   const showForm = status.allowed && status.canStore && (!connection || editing);
@@ -144,10 +129,10 @@ export function UpBankSettings() {
       title="Up Bank"
       description={
         !status.allowed
-          ? NOT_ALLOWED
+          ? UP_BANK_NOT_ALLOWED
           : connection
             ? "Your Up spending shows in Costs, and the assistant can answer questions about it. Disconnecting removes the transactions Rooftap read from Up."
-            : SETUP_HELP
+            : UP_BANK_HELP
       }
     >
       <div className="space-y-3">
@@ -170,7 +155,7 @@ export function UpBankSettings() {
               </Button>
             </div>
             {modes ? (
-              SHARE_CHOICES.map((c) => (
+              BANK_SHARE_CHOICES.map((c) => (
                 <SettingsChoiceRow
                   key={c.mode}
                   selected={(connection.shareMode ?? (connection.shared ? "all" : "none")) === c.mode}
@@ -221,7 +206,7 @@ export function UpBankSettings() {
               onChange={(e) => setToken(e.target.value)}
               disabled={busy}
             />
-            {connection && <p className="px-1 text-xs text-muted-foreground">{SETUP_HELP}</p>}
+            {connection && <p className="px-1 text-xs text-muted-foreground">{UP_BANK_HELP}</p>}
             <div className="flex gap-2">
               <Button disabled={busy || !token.trim()} onClick={() => void connect()}>
                 {busy ? "Connecting…" : connection ? "Save" : "Connect"}

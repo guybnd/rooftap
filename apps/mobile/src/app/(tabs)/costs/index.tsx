@@ -47,6 +47,7 @@ import {
   useInsightMarks,
   useCostItems,
   pageReady,
+  memberLabel,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -60,15 +61,6 @@ import { useModuleSettingsSheet } from '@/features/settings/module-settings-shee
 import { sectionIconFor } from '@/lib/section-icons';
 import { useRows } from '@homeup/core';
 import { FocusScroll, useFocusId } from '@/components/focus-flash';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
-function memberLabel(userId: string | null, profiles: MemberProfiles): string {
-  if (!userId) return 'Unassigned';
-  const profile = profiles[userId];
-  if (!profile) return 'Former member';
-  return profile.name || profile.email || 'Member';
-}
 
 // The bank overview wraps the whole screen so every figure can read the payments.
 export default function CostsSectionScreen() {

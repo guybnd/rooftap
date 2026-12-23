@@ -7,16 +7,8 @@ import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
 
-/** The row's meta: "realestate.com.au", not the whole query URL. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
 import { useDataCache } from "@/lib/data-cache";
-import { savedSearches$, useReconnectSync, useStoreHelpers } from "@homeup/core";
+import { savedSearches$, useReconnectSync, useStoreHelpers, searchHost } from "@homeup/core";
 import type { SavedSearch } from '@homeup/core';
 import { useRows } from '@homeup/core';
 
@@ -77,7 +69,7 @@ export function SavedSearchesSettings() {
                   <span className="truncate">{s.name}</span>
                   <ExternalLink aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground" />
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{hostOf(s.url)}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{searchHost(s.url)}</span>
               </a>
               <Button
                 size="icon"

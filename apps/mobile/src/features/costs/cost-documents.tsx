@@ -31,6 +31,7 @@ import {
   type UnifiedDocument,
   dialog,
   pageReady,
+  type CostDocumentsProps,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -60,12 +61,6 @@ function toUnified(d: Document): UnifiedDocument {
     uploadedBy: d.uploaded_by,
     private: d.private === true,
   };
-}
-
-interface CostDocumentsProps {
-  costItemId: string;
-  groupId: string;
-  onCountChange?: (count: number) => void;
 }
 
 export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocumentsProps) {

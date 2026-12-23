@@ -21,9 +21,8 @@ import {
   type GroceryCustomAisle,
   type GroceryItem,
   dialog,
+  type MemberProfiles,
 } from '@homeup/core';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 function memberLabel(userId: string | null, profiles: MemberProfiles): string {
   if (!userId) return 'Unassigned';

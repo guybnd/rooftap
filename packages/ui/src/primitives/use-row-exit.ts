@@ -9,14 +9,12 @@
 // mutation pattern — any row wired to `SwipeActions` can reuse it.
 import * as React from 'react';
 import { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { GRAPHITE_DONE } from '@homeup/core';
+import { GRAPHITE_DONE, type RowExitPhase } from '@homeup/core';
 import { success } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 
 const COMPLETE_BEAT_MS = 1200;
 const ROW_EXIT_MS = 240;
-
-export type RowExitPhase = 'idle' | 'done-settling' | 'collapsing' | 'snoozing';
 
 export function useRowExit<TSnoozeReason = void>(onComplete: () => void, onSnoozed: (reason: TSnoozeReason) => void) {
   const [phase, setPhase] = React.useState<RowExitPhase>('idle');

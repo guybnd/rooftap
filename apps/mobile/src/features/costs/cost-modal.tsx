@@ -28,10 +28,10 @@ import {
   useCostCategoryChoices,
   syncCostReminders,
   useModules,
-  type CostCadence,
   type CostCategory,
   type CostItem,
   currencySymbol,
+  COST_CADENCE_OPTIONS,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -43,10 +43,7 @@ import { sectionIconFor } from '@/lib/section-icons';
 // Hearth v2 (E1): the sheet header wears the section's identity tile.
 const COSTS_SECTION = { id: 'costs', Icon: sectionIconFor('costs') };
 
-const CADENCE_OPTIONS: CostCadence[] = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'yearly', 'one_off'];
-
-
-const CADENCE_SEGMENTS = CADENCE_OPTIONS.map((c) => ({ value: c, label: CADENCE_LABEL[c] }));
+const CADENCE_SEGMENTS = COST_CADENCE_OPTIONS.map((c) => ({ value: c, label: CADENCE_LABEL[c] }));
 
 interface CostModalProps {
   open: boolean;

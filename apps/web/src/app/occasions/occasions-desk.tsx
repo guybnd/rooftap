@@ -5,11 +5,9 @@
 // maths is core occasions-dashboard.ts. Marks are neutral ink; the next one is
 // drawn larger, not in a status hue (Hearth H2).
 // Phone twin: apps/mobile/src/features/occasions/occasions-desk.tsx.
-import { POP_SOFT_FILL, formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark } from '@homeup/core';
+import { POP_SOFT_FILL, formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark, MICRO_LABEL_CLASS, GIFT_WORD } from '@homeup/core';
 import { StatTile } from '@/components/ui/stat-tile';
 import { cn } from '@/lib/utils';
-
-const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
 /** Pop (Guy's pick A, Dec 7): stat tiles filled in soft colours. */
 const OCC_FILL = POP_SOFT_FILL;
@@ -39,7 +37,7 @@ export function OccasionsKpiStrip({ kpis, nameOf }: { kpis: OccasionsKpis; nameO
 export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: RibbonMark[]; months: number[]; labelOf: (m: RibbonMark) => string; onOpen: (m: RibbonMark) => void }) {
   return (
     <section className="space-y-1.5">
-      <p className={MICRO}>The year</p>
+      <p className={MICRO_LABEL_CLASS}>The year</p>
       <div className="rounded-2xl bg-card px-4 pb-3 pt-8 shadow-[var(--card-shadow)]">
         <div className="relative h-6">
           <span className="absolute inset-x-0 top-1/2 h-px bg-border" />
@@ -72,13 +70,11 @@ export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: Rib
   );
 }
 
-const GIFT_WORD = { bought: 'bought', booked: 'booked', watching: 'watching', idea: 'idea' } as const;
-
 export function PeopleCards({ people, onOpen, className }: { people: PersonCard[]; onOpen: (p: PersonCard) => void; className?: string }) {
   if (people.length === 0) return null;
   return (
     <section className={cn('space-y-1.5', className)}>
-      <p className={MICRO}>People</p>
+      <p className={MICRO_LABEL_CLASS}>People</p>
       <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {people.map((p) => {
           return (

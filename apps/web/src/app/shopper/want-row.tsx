@@ -7,12 +7,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShoppingBag } from "@/components/ui/icons";
-import { DEAL_META, formatMoney, hitTarget, type ShopperRowSummary } from '@homeup/core';
+import { formatMoney, hitTarget, wantStatusWord, type ShopperRowSummary } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
-import { Sparkline, dealToneClass } from './price-chart';
+import { Sparkline } from './price-chart';
 
 export function WantRow({
   row,
@@ -31,7 +31,7 @@ export function WantRow({
   const router = useRouter();
   const { want, verdict, trend } = row;
   const href = `/shopper/${want.id}`;
-  const status = statusWord(row);
+  const status = wantStatusWord(row);
   const fragment =
     want.status === 'bought'
       ? want.bought_at
@@ -103,14 +103,4 @@ export function WantRow({
     </ListItem>
     </>
   );
-}
-
-function statusWord(row: ShopperRowSummary): { text: string; className: string } | null {
-  const { want, verdict } = row;
-  if (want.status === 'bought') return null;
-  if (want.status === 'idea') return { text: 'Idea', className: 'text-muted-foreground' };
-  if (want.best_cents == null) return { text: want.last_checked_at ? 'No prices found' : 'Checking', className: 'text-muted-foreground' };
-  if (hitTarget(want)) return { text: 'Hit target', className: 'text-success' };
-  if (!verdict.rating) return null;
-  return { text: DEAL_META[verdict.rating].label, className: dealToneClass(verdict.rating) };
 }

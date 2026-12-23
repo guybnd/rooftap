@@ -7,10 +7,9 @@ import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { cssInterop } from 'nativewind';
 import { cn } from '@homeup/ui';
+import type { TimerRingTone } from '@homeup/core';
 
 cssInterop(Svg, { className: { target: 'style', nativeStyleToProp: { color: true } } });
-
-export type TimerRingTone = 'running' | 'paused' | 'done' | 'idle';
 
 const TONE: Record<TimerRingTone, string> = {
   running: 'text-primary',

@@ -22,6 +22,7 @@ import {
   type WeatherData,
   type WeatherTipKind,
 } from '../weather-tips';
+import { memberLabel, type MemberProfiles } from '../household-people';
 import { compareStrings } from '../sort';
 
 export type HeroModuleGroup = 'header' | 'day' | 'home' | 'tips' | 'spaces';
@@ -250,15 +251,6 @@ export function nowCardTiming(item: Pick<HeroItem, 'dueTime' | 'overdue'>, now: 
   return { countdown, dueSoon, eyebrow };
 }
 
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
-// Same label the apps show for an assignee, so the people line sorts the way it reads.
-function assigneeLabel(userId: string, profiles: MemberProfiles): string {
-  const profile = profiles[userId];
-  if (!profile) return 'Former member';
-  return profile.name || profile.email || 'Member';
-}
-
 // "On the hook" = actionable items only, not appointments or calendar events,
 // so whosOnHook and unassignedNudge agree.
 function isHookable(item: HeroItem): boolean {
@@ -279,7 +271,7 @@ export function whosOnHookBuckets(
     .sort((a, b) => {
       if (a === currentUserId) return -1;
       if (b === currentUserId) return 1;
-      return assigneeLabel(a, memberProfiles).localeCompare(assigneeLabel(b, memberProfiles));
+      return memberLabel(a, memberProfiles).localeCompare(memberLabel(b, memberProfiles));
     });
   return { assigneeIds, countFor: (id) => buckets.get(id) ?? 0 };
 }

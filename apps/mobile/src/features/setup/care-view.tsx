@@ -54,6 +54,9 @@ import {
   useCarePicker,
   type CareJob,
   type GroupMember,
+  type MemberProfiles,
+  type CareMode,
+  CARE_MODES,
 } from '@homeup/core';
 import { getStoreEnvironment } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -64,15 +67,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { FocusScroll, FocusTarget, useFocusId } from '@/components/focus-flash';
 
-type Profiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-type CareMode = 'due' | 'seasons' | 'rooms';
-
 const MODE_KEY = 'homeup-care-mode';
-const MODES: { value: CareMode; label: string }[] = [
-  { value: 'due', label: 'Due' },
-  { value: 'seasons', label: 'Seasons' },
-  { value: 'rooms', label: 'Rooms' },
-];
 const DUE_TONE = { overdue: 'text-destructive', soon: 'text-warning', later: 'text-muted-foreground' } as const;
 const SETUP_SECTION = { id: 'setup', Icon: sectionIconFor('setup') };
 
@@ -148,7 +143,7 @@ export function CareView({
   currentUserId: string | null;
   region: string | null | undefined;
   groupMembers: GroupMember[];
-  memberProfiles: Profiles;
+  memberProfiles: MemberProfiles;
   setupRooms: string[];
 }) {
   const insets = useSafeAreaInsets();
@@ -360,7 +355,7 @@ export function CareView({
               <CareYearStrip key="year" weeks={year.weeks} from={year.from} />
             ) : (
               <View key="jobs" className="gap-5">
-              <SegmentedControl options={MODES} value={mode} onChange={setMode} size="sm" accessibilityLabel="Show jobs" />
+              <SegmentedControl options={CARE_MODES} value={mode} onChange={setMode} size="sm" accessibilityLabel="Show jobs" />
 
               {overview.active === 0 && (
                 <Text className="rounded-3xl bg-card px-4 py-3 text-body text-muted-foreground">Nothing is scheduled. Add a job, or bring one back from the paused list.</Text>

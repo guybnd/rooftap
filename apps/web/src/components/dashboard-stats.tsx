@@ -3,14 +3,13 @@
 import { CalendarDays, Eye, ClipboardCheck, SkipForward, RotateCcw, Bookmark } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import type { ApartmentWithScore, Appointment } from '@homeup/core';
-
-export type QuickFilter = "all" | "has-appointment" | "to-book" | "viewed" | "needs-score" | "skipped" | "rebook";
+import type { ApartmentQuickFilter } from '@homeup/core';
 
 interface DashboardStatsProps {
   apartments: ApartmentWithScore[];
   appointments: Appointment[];
-  activeFilter: QuickFilter;
-  onFilterChange: (filter: QuickFilter) => void;
+  activeFilter: ApartmentQuickFilter;
+  onFilterChange: (filter: ApartmentQuickFilter) => void;
 }
 
 // Hearth v2: the quick-filter tiles under the Home search Hero lede.
@@ -29,7 +28,7 @@ export function DashboardStats({ apartments, appointments, activeFilter, onFilte
   const rebookCount = apartments.filter((a) => a.disposition === "rebook").length;
   const unscoredCount = apartments.filter((a) => a.score === null && a.preliminaryAvg == null).length;
 
-  const stats: { key: QuickFilter; icon: typeof Bookmark; label: string; value: number; valueClassName?: string }[] = [
+  const stats: { key: ApartmentQuickFilter; icon: typeof Bookmark; label: string; value: number; valueClassName?: string }[] = [
     { key: "to-book", icon: Bookmark, label: "To book", value: toBookCount },
     { key: "has-appointment", icon: CalendarDays, label: "Booked", value: scheduledCount },
     { key: "viewed", icon: Eye, label: "Visited", value: viewedCount },

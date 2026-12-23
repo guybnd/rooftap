@@ -12,7 +12,6 @@ import { ArriveView, CardBox, PopOnBlock, PopPressable, SegmentedControl, sticke
 import {
   popBlockFill,
   DEFAULT_RECENT_SPEND,
-  costCategoryFromUp,
   formatMoney,
   hasUnseenInsights,
   markInsightsSeen,
@@ -32,9 +31,13 @@ import {
   type RecentSpendState,
   type SpendingTransaction,
   POP_COST_FILL,
+  GLANCE_BARE_CLASS,
+  latestCategory,
+  SPEND_VERDICT_CLASS,
+  type CostInsightsCardProps,
 } from '@homeup/core';
 import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
-import { CostInsightsCard, type CostInsightsCardProps } from './cost-insights';
+import { CostInsightsCard } from './cost-insights';
 import { upBankApi } from './up-bank-api';
 
 const LABEL = 'text-micro-label uppercase text-muted-foreground';
@@ -42,10 +45,8 @@ const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 
 /** The glance's box: bare on Home's Space, else a card (outlined with a hard drop under Pop). */
 function GlanceBox({ bare, ...props }: ViewProps & { bare?: boolean }) {
-  return bare ? <View className={BARE} {...props} /> : <CardBox className={CARD} {...props} />;
+  return bare ? <View className={GLANCE_BARE_CLASS} {...props} /> : <CardBox className={CARD} {...props} />;
 }
-/** Inside another card: a rule above instead of a frame. */
-const BARE = 'overflow-hidden border-y border-border/60';
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 export interface GlancePage {
@@ -256,11 +257,6 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
   );
 }
 
-/** A latest payment's category: its cost line's, else the bank's. */
-export function latestCategory(t: SpendingTransaction, line: CostItem | undefined): CostCategory | null {
-  return line?.category ?? (t.category ? costCategoryFromUp(t.category) : null);
-}
-
 /** The last few payments, as rows. */
 export function LatestRows({
   payments,
@@ -334,8 +330,6 @@ function windowSticker(on: boolean, page: ReturnType<typeof usePopPage>, ink: st
   };
 }
 
-const VERDICT_TONE = { under: 'text-success', usual: 'text-muted-foreground', over: 'text-warning' } as const;
-
 /**
  * The Latest page with recent spending on top (Guy, 2026-10-24): a box per
  * window (today, 3 days, 7 days by default), each against a usual stretch.
@@ -392,7 +386,7 @@ export function LatestPage({
                   {formatMoney(w.cents)}
                 </Text>
                 {verdict ? (
-                  <Text numberOfLines={1} className={cn('text-[11px]', pop ? 'font-semibold text-foreground' : VERDICT_TONE[w.verdict!])} style={TABULAR}>
+                  <Text numberOfLines={1} className={cn('text-[11px]', pop ? 'font-semibold text-foreground' : SPEND_VERDICT_CLASS[w.verdict!])} style={TABULAR}>
                     {verdict}
                   </Text>
                 ) : null}

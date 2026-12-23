@@ -1,6 +1,6 @@
 "use client";
 
-import { addListingPhotos, insertAgent, insertApartment, setApartmentCoords } from '@homeup/core';
+import { addListingPhotos, insertAgent, insertApartment, setApartmentCoords, fuzzyMatchApartment } from '@homeup/core';
 import { api } from "@/lib/api-client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,7 +12,7 @@ import { renderPdfToImages } from "@/lib/pdf-utils";
 import { useDataCache } from "@/lib/data-cache";
 import { parseIcs, type ParsedEvent, apartments$, agents$, appointments$, getEnabledModules, isFeatureEnabled, syncedGroupId, useModules, useReconnectSync, useStoreHelpers } from '@homeup/core';
 import type { Agent, Apartment } from '@homeup/core';
-import { ApartmentPicker, fuzzyMatchApartment } from "@/components/apartment-picker";
+import { ApartmentPicker } from "@/components/apartment-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AgentSelector } from "@/components/agent-selector";

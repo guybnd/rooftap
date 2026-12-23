@@ -179,6 +179,8 @@ import {
   GRAPHITE_SKY_CHART,
   weatherWaiting,
   todayBarCardFill,
+  type MemberProfiles,
+  type HomeSpaceProps,
 } from '@homeup/core';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
@@ -202,7 +204,7 @@ import { FeedControls, type FeedTypeOption } from '@/features/home/feed-heading'
 import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowContext, ShowMoreRow } from '@homeup/ui';
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
-import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
+import { HomeSpace } from '@/features/home/home-spaces';
 import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
@@ -221,10 +223,6 @@ import { displayLocale } from '@homeup/core';
 
 // Startup timeline: Home's code and every module it imports has run (often early, lib/boot-warm.ts).
 markBoot('homeCode');
-
-// The people line's helpers (whosOnHookBuckets, unassignedCount) and the
-// lede's countdown come from core's home/hero-modules.ts, shared with web.
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 function memberLabel(userId: string | null, profiles: MemberProfiles): string {
   if (!userId) return 'Unassigned';

@@ -18,6 +18,7 @@ import {
   sameTime,
   timeChipLabel,
   timeDrumIndexes,
+  type TimePickerProps,
 } from "@homeup/core";
 import { tick } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -27,15 +28,6 @@ const HEIGHT = ROW * ROWS;
 const [FADE_A, FADE_B] = PICKER_DRUM.fade;
 const SNAP = "y mandatory";
 const MASK = `linear-gradient(transparent, #000 ${FADE_A * 100}%, #000 ${FADE_B * 100}%, transparent)`;
-
-export interface TimePickerProps {
-  /** "HH:MM" 24 h (or "HH:MM:SS"); the drums start on 9:00 when it is empty. */
-  value: string;
-  onChange: (value: string) => void;
-  /** Quick chips over the drums, as "HH:MM" ("07:30"). None by default. */
-  presets?: readonly string[];
-  className?: string;
-}
 
 export function TimePicker({ value, onChange, presets, className }: TimePickerProps) {
   // Time state, echo rule and reporting: core use-picker-time.ts (shared with the phone).

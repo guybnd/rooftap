@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
 import { Sparkles } from "@/components/ui/icons";
-import { cookDeviceId, useAssistantThread, useModules } from '@homeup/core';
+import { cookDeviceId, useAssistantThread, useModules, COOK_SUGGESTIONS } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { assistantApi } from '@/lib/assistant-client';
@@ -17,9 +17,6 @@ import { ThreadFooter, ThreadMessages } from '@/app/assistant/thread-body';
 import { cn } from '@/lib/utils';
 
 const askToast = { error: (m: string) => toast.error(m), message: (m: string) => toast(m) };
-
-/** Example asks for an empty sheet; tapping one sends it. */
-const SUGGESTIONS = ['What can I use instead?', 'Make it for 2', 'Add what I am missing to the list'];
 
 /** The header button and its sheet. Renders nothing while the Assistant module is off. */
 export function CookAsk({ recipeId, step, className }: { recipeId: string; step: number; className?: string }) {
@@ -87,7 +84,7 @@ function CookAskSheet({
           <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
             {empty ? (
               <div className="flex flex-wrap gap-2 py-2">
-                {SUGGESTIONS.map((s) => (
+                {COOK_SUGGESTIONS.map((s) => (
                   <button
                     key={s}
                     type="button"

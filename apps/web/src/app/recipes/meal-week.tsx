@@ -30,11 +30,13 @@ import {
   type MealDraftNight,
   type MealNight,
   type MealPick,
+  missingPreview,
+  type MemberProfiles,
 } from '@homeup/core';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { Button } from '@/components/ui/button';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
-import { AvatarBubble, type MemberProfiles } from '@/app/home/hub-shared';
+import { AvatarBubble } from '@/app/home/hub-shared';
 import { cn } from '@/lib/utils';
 import { MealNightSheet } from './meal-night-sheet';
 import { api } from "@/lib/api-client";
@@ -282,11 +284,6 @@ export function MealWeek({
       />
     </div>
   );
-}
-
-function missingPreview(names: string[]): string {
-  const shown = names.slice(0, 4).join(', ');
-  return names.length > 4 ? `${shown} and ${names.length - 4} more` : shown;
 }
 
 /** The night's date block: weekday micro label over the day number, in an inset tile. */

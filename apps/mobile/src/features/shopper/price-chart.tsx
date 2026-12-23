@@ -10,16 +10,10 @@ import { View } from 'react-native';
 import Svg, { Circle, G, Polyline, Rect } from 'react-native-svg';
 import { cssInterop } from 'nativewind';
 import { Text } from '@homeup/ui';
-import { formatMoney, priceChartScale, priceDayLabel, type DailyPrice, type DealRating } from '@homeup/core';
+import { dealToneClass, formatMoney, priceChartScale, priceDayLabel, type DailyPrice, type DealRating } from '@homeup/core';
 
 cssInterop(Svg, { className: { target: 'style', nativeStyleToProp: { color: true } } });
 cssInterop(G, { className: { target: false, nativeStyleToProp: { color: true } } });
-
-export function dealToneClass(rating: DealRating | null): string {
-  if (rating === 'great' || rating === 'good') return 'text-success';
-  if (rating === 'wait') return 'text-warning';
-  return 'text-muted-foreground';
-}
 
 /** 52 x 18 trend for a row; nothing for fewer than two days. */
 export function Sparkline({ series, rating }: { series: readonly DailyPrice[]; rating: DealRating | null }) {

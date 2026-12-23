@@ -3,7 +3,7 @@
 // BottomSheet. Its Today chip replaces the old "Jump to today" link.
 import * as React from 'react';
 import { View } from 'react-native';
-import { toISODate } from '@homeup/core';
+import { toISODate, calendarDateOf } from '@homeup/core';
 import { BottomSheet, withSheetPresence } from './bottom-sheet';
 import { DatePicker } from './date-picker';
 
@@ -22,19 +22,14 @@ export interface MonthDatePickerProps {
   min?: string;
 }
 
-function dateOf(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
 function MonthDatePickerSheet({ open, initialDate, onClose, onSelect, hasItems, title = 'Pick a date', min }: MonthDatePickerProps) {
   const value = toISODate(initialDate);
-  const marks = React.useMemo(() => (hasItems ? (iso: string) => hasItems(dateOf(iso)) : undefined), [hasItems]);
+  const marks = React.useMemo(() => (hasItems ? (iso: string) => hasItems(calendarDateOf(iso)) : undefined), [hasItems]);
   return (
     <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <View className="gap-3 px-4 pb-4 pt-1">
         {/* The mock's row: the sheet's name on the left, the picked day in words on the right. */}
-        <DatePicker label={title} value={value} onChange={(iso) => iso && onSelect(dateOf(iso))} min={min} hasItems={marks} />
+        <DatePicker label={title} value={value} onChange={(iso) => iso && onSelect(calendarDateOf(iso))} min={min} hasItems={marks} />
       </View>
     </BottomSheet>
   );

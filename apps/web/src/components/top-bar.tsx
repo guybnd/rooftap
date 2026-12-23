@@ -16,7 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Image from "next/image";
 import Link from "next/link";
 import { LogOut, Settings, User } from "@/components/ui/icons";
-import { openAssistantPopup, sectionHue, setAssistantCounts, useAssistantPending, useAwakeInterval, type Section } from "@homeup/core";
+import { openAssistantPopup, sectionHue, setAssistantCounts, useAssistantPending, useAwakeInterval, type Section, type TabGlideTarget } from "@homeup/core";
 import { SignOutForm } from "@/components/sign-out-form";
 import { assistantApi } from "@/lib/assistant-client";
 import { PromptBadge } from "@/components/ui/prompt-badge";
@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { sectionIcons } from "@/lib/section-icons";
 import { RooftapMark } from "@/components/brand/rooftap-mark";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { TabGlide, type TabGlideTarget } from "@/components/ui/tab-glide";
+import { TabGlide } from "@/components/ui/tab-glide";
 import { TabDrip, type TabDripState } from "@/components/ui/tab-drip";
 import { PopMenu } from "@/app/setup/pop-menu";
 

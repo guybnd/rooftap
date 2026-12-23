@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-
-type UrlStatus = "queued" | "parsing" | "saving" | "done" | "failed";
+import type { BulkUrlStatus } from "@homeup/core";
 
 interface UrlEntry {
   url: string;
-  status: UrlStatus;
+  status: BulkUrlStatus;
   address?: string;
   thumbnail?: string;
   apartmentId?: string;

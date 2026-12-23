@@ -9,13 +9,7 @@
 import { View } from 'react-native';
 import { ClipboardCheck } from '@homeup/ui/src/icons';
 import { Text, cn } from '@homeup/ui';
-
-export interface ScoreBadgeProps {
-  percentage: number;
-  hasDealbreakers?: boolean;
-  size?: 'sm' | 'md';
-  overlay?: boolean;
-}
+import type { ScoreBadgeProps } from '@homeup/core';
 
 /** Hearth data tints: >= 80% success, 60-79% warning, < 60% or a dealbreaker danger. */
 export function checklistScoreTone(percentage: number, hasDealbreakers?: boolean): string {

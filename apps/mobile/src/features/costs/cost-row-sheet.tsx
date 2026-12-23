@@ -7,18 +7,9 @@
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
 import { BottomSheet, RowMenuItem, Text, cn, haptics } from '@homeup/ui';
-import { arrangeRowActions, type CostCategory, type RowAction, type RowMenu } from '@homeup/core';
+import { arrangeRowActions, type CostCategory, type RowAction, type CostRowSheetState } from '@homeup/core';
 import { CategoryChip } from './cost-card';
 import { CategoryGrid } from './category-picker';
-
-export interface CostRowSheetState {
-  menu: RowMenu;
-  category: CostCategory | null;
-  /** The figure on the right of the header. */
-  amount?: string;
-  /** One caption under the title. */
-  meta?: string;
-}
 
 export function CostRowSheet({ state, choices, onClose }: { state: CostRowSheetState | null; choices: readonly CostCategory[]; onClose: () => void }) {
   const groups = state ? arrangeRowActions(state.menu.actions) : [];

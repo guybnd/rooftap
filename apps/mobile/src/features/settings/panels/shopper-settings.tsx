@@ -6,8 +6,8 @@
 import * as React from 'react';
 import { ShoppingBag } from '@homeup/ui/src/icons';
 import { Text, toast } from '@homeup/ui';
-import { sourceCapabilityLabel, useModules } from '@homeup/core';
-import { setSourceEnabled, shopperSources, type ShopperSourceInfo } from '@/features/shopper/shopper-api';
+import { sourceCapabilityLabel, useModules, type ShopperSourceInfo } from '@homeup/core';
+import { setSourceEnabled, shopperSources } from '@/features/shopper/shopper-api';
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
 export function ShopperSettings() {

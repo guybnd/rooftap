@@ -2,17 +2,12 @@
 
 import { useState } from "react";
 import { useDataCache } from "@/lib/data-cache";
-import { agents$, useReconnectSync, useStoreHelpers } from "@homeup/core";
+import { agents$, useReconnectSync, useStoreHelpers, type MultiAgentSelectorProps } from "@homeup/core";
 import type { Agent } from '@homeup/core';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PlusIcon, XIcon } from "@/components/ui/icons";
 import { pickAgentColor, useRows } from '@homeup/core';
-
-interface MultiAgentSelectorProps {
-  value: string[];
-  onChange: (agentIds: string[]) => void;
-}
 
 export function MultiAgentSelector({ value, onChange }: MultiAgentSelectorProps) {
   const { group, currentUserId } = useDataCache();

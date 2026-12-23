@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { GroceryItem, GroceryCustomAisle, GroupMember } from '@homeup/core';
-import { getAisleMeta, getAisleColor, AISLE_ORDER, qtyLabel, freshnessWindow, daysUntilISO, currencySymbol, unitQtyMax, unitQtyStep } from '@homeup/core';
+import { getAisleMeta, getAisleColor, AISLE_ORDER, qtyLabel, freshnessWindow, daysUntilISO, currencySymbol, unitQtyMax, unitQtyStep, type MemberProfiles, memberLabel } from '@homeup/core';
 import { clearRecipeNoteOnLeaveNeeded, useModules } from '@homeup/core';
 import { runNavTransition } from '@/lib/view-transitions';
 import { getGroceryEmoji } from '@homeup/core';
@@ -34,7 +34,6 @@ import {
   EyeOff,
 } from "@/components/ui/icons";
 import { AssigneePicker } from '../setup/assignee-picker';
-import { memberLabel } from '../setup/member-label';
 import { PopMenu, MenuItem, MenuLabel, MenuDivider } from '../setup/pop-menu';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import {
@@ -52,8 +51,6 @@ import { learnItemPrice } from '@homeup/core';
 import { timeAgo } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 interface GroceryItemCardProps {
   item: GroceryItem;

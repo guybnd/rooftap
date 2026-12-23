@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Sparkles } from "@/components/ui/icons";
 import {
+  ShopperApiError,
   SCOUT_BRIEF_MAX,
   SCOUT_NEED_BY_OPTIONS,
   SCOUT_WHERE_LABELS,
@@ -20,17 +21,17 @@ import {
   todayISO,
   type ScoutPrefill,
   type ScoutWhere,
+  SCOUT_WHERE_OPTIONS,
+  type ScoutNeedBy,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { ShopperApiError, startScout } from '@/lib/shopper-api';
+import { startScout } from '@/lib/shopper-api';
 import { cn } from '@/lib/utils';
 import { KeepFromField } from './keep-from-field';
 
 const SCOUT_SECTION = { id: 'shopper', Icon: Sparkles };
-const WHERE: ScoutWhere[] = ['nearby', 'online', 'secondhand'];
-type NeedBy = (typeof SCOUT_NEED_BY_OPTIONS)[number]['value'];
 
 export function ScoutBriefSheet({
   isOpen,
@@ -48,7 +49,7 @@ export function ScoutBriefSheet({
   const [text, setText] = useState(prefill?.text ?? '');
   const [from, setFrom] = useState('');
   const [upTo, setUpTo] = useState(prefill?.upTo ?? '');
-  const [needBy, setNeedBy] = useState<NeedBy>('none');
+  const [needBy, setNeedBy] = useState<ScoutNeedBy>('none');
   const [where, setWhere] = useState<ScoutWhere[]>(['nearby', 'online']);
   const [hiddenFrom, setHiddenFrom] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -124,7 +125,7 @@ export function ScoutBriefSheet({
         </FieldRow>
         <FieldRow label="Where">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Where">
-            {WHERE.map((w) => {
+            {SCOUT_WHERE_OPTIONS.map((w) => {
               const on = where.includes(w);
               return (
                 <button

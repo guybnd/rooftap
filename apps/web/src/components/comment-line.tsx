@@ -4,18 +4,8 @@
 // shows the newest comment ("Noa: Monday works"), pink with a dot while it has
 // comments you have not opened, grey with "+N" once read. A tap opens the
 // item's comments sheet. Phone twin: @homeup/ui CommentLine.
-import { COMMENT_LOOK } from "@homeup/core";
+import { COMMENT_LOOK, type CommentLineProps } from "@homeup/core";
 import { cn } from "@/lib/utils";
-
-export interface CommentLineProps {
-  name: string;
-  text: string;
-  /** How many comments beyond the one shown. */
-  more: number;
-  unread: boolean;
-  onOpen: () => void;
-  className?: string;
-}
 
 export function CommentLine({ name, text, more, unread, onOpen, className }: CommentLineProps) {
   return (

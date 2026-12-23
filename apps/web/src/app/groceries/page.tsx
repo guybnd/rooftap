@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError } from '@homeup/core';
+import { reportError, memberLabel } from '@homeup/core';
 import { saveUserSettings } from "@homeup/core";
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SpectrumSweep } from '@/components/ui/spectrum-sweep';
@@ -81,7 +81,6 @@ import { GroceryItemModal } from './grocery-item-modal';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PopMenu, MenuItem, MenuLabel } from '../setup/pop-menu';
-import { memberLabel } from '../setup/member-label';
 import { getRegionProvider, groceryItems$, loyaltyCards$, sortLoyaltyCards, type LoyaltyCard, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker, pageReady } from '@homeup/core';
 import { fetchCustomAisles, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle, fetchItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, type LibraryOverride } from '@homeup/core';
 import { TrackShopPrompt, ShopTrackingPill, FinishShopSheet, TrackShopLink } from './grocery-session-panel';

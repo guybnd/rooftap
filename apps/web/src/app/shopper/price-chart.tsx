@@ -5,19 +5,7 @@
 // screen's history card. Both draw the daily lows from core dailyLows(), in
 // the foreground ink with today's point in the deal's status hue.
 // Native twin: apps/mobile/src/features/shopper/price-chart.tsx.
-import { formatMoney, priceChartScale, priceDayLabel, type DailyPrice, type DealRating } from '@homeup/core';
-
-const TONE_CLASS: Record<'success' | 'muted' | 'warning', string> = {
-  success: 'text-success',
-  muted: 'text-muted-foreground',
-  warning: 'text-warning',
-};
-
-export function dealToneClass(rating: DealRating | null): string {
-  if (rating === 'great' || rating === 'good') return TONE_CLASS.success;
-  if (rating === 'wait') return TONE_CLASS.warning;
-  return TONE_CLASS.muted;
-}
+import { dealToneClass, formatMoney, priceChartScale, priceDayLabel, type DailyPrice, type DealRating } from '@homeup/core';
 
 /** 52 x 18 trend for a row; nothing for fewer than two days. */
 export function Sparkline({ series, rating }: { series: readonly DailyPrice[]; rating: DealRating | null }) {

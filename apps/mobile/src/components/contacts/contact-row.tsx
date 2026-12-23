@@ -18,11 +18,10 @@ import {
   useEntityContacts,
   useModules,
   type ContactEntityType,
+  CONTACT_ITEM_WORD,
 } from '@homeup/core';
 import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyRow, Text, haptics, memoRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
-
-const ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place', car: 'car' };
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const ContactRow = memoRow(ContactRowView);
@@ -111,7 +110,7 @@ function ContactRowView({
               )}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Remove from this ${ITEM_WORD[entityType]}`}
+                accessibilityLabel={`Remove from this ${CONTACT_ITEM_WORD[entityType]}`}
                 onPress={() => {
                   haptics.remove();
                   c.unlink(contact);

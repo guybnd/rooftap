@@ -10,7 +10,7 @@
 
 import { type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Archive, ArrowRight, ArrowUpRight, EyeOff, MessageSquare, Pencil, type IconComponent } from "@/components/ui/icons";
-import { arrangeRowActions, type CostCategory, type RowAction, type RowActionIcon, type RowMenu } from '@homeup/core';
+import { arrangeRowActions, type CostCategory, type RowAction, type RowActionIcon, type RowMenu, type CostRowSheetState } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { SwipeActions } from '@/components/ui/swipe-actions';
@@ -27,13 +27,6 @@ const ICONS: Partial<Record<RowActionIcon, IconComponent>> = {
   archive: Archive,
   hide: EyeOff,
 };
-
-export interface CostRowSheetState {
-  menu: RowMenu;
-  category: CostCategory | null;
-  amount?: string;
-  meta?: string;
-}
 
 export function CostRowSheet({ state, choices, onClose }: { state: CostRowSheetState | null; choices: readonly CostCategory[]; onClose: () => void }) {
   const groups = state ? arrangeRowActions(state.menu.actions) : [];

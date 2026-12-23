@@ -28,6 +28,8 @@ import {
   type AssistantSettings as Settings,
   type ModuleId,
   type TrustLevel,
+  type HelperShare,
+  HELPER_SHARE_OPTIONS,
 } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
@@ -265,12 +267,6 @@ export function AssistantMemories() {
   );
 }
 
-type HelperShare = 'me' | 'home';
-const SHARE_OPTIONS: { value: HelperShare; label: string }[] = [
-  { value: 'me', label: 'Just me' },
-  { value: 'home', label: 'Household' },
-];
-
 /**
  * Helpers tab (core module-helpers.ts): who sees each helper's chat, and the
  * household's own notes for it. Owners set both; notes only add to the
@@ -316,7 +312,7 @@ export function AssistantHelpers() {
                     <SegmentedControl<HelperShare>
                       accessibilityLabel={`Who sees the ${h.label} chat`}
                       value={current.shared ? 'home' : 'me'}
-                      options={SHARE_OPTIONS}
+                      options={HELPER_SHARE_OPTIONS}
                       onChange={(v) => {
                         if (isOwner) void saveHelper(h.id, { shared: v === 'home' });
                       }}

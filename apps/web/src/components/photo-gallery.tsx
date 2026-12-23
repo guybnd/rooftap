@@ -1,6 +1,6 @@
 "use client";
 
-import { authGateway } from "@homeup/core";
+import { authGateway, type PhotoGalleryProps } from "@homeup/core";
 import { useState, useEffect, useCallback, useRef, type TouchEvent as ReactTouchEvent } from "react";
 import { Camera, ImagePlus, Trash2, X, ChevronLeft, ChevronRight, Loader2, Star, AlertCircle } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,6 @@ import {
   updateApartmentPhotoRoom,
   uploadApartmentPhoto,
 } from '@homeup/core';
-
-interface PhotoGalleryProps {
-  apartmentId: string;
-}
 
 const COMPRESSION_OPTIONS = {
   maxSizeMB: 1,

@@ -17,7 +17,7 @@ import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, commentLineParts, commentRowAction, useCommentsUnread, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields } from '@homeup/core';
+import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, commentLineParts, commentRowAction, useCommentsUnread, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields, type RowExitPhase, TASK_PRIORITY_CLASS, memberLabel, TASK_PRIORITY_LABEL, type TaskPriority, type MemberProfiles } from '@homeup/core';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { LeadingTile, leadingTileShape } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -55,13 +55,12 @@ import { AssigneePicker } from '../setup/assignee-picker';
 import { GRAPHITE_DONE, blockBandCss, memberColors, popDueFill, taskDueTone } from '@homeup/core';
 import type { CSSProperties } from 'react';
 import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
-import { memberLabel } from '../setup/member-label';
 import { SwipeActions, type SwipeConfig } from '@/components/ui/swipe-actions';
 import { useLongPress as useSharedLongPress, HOLD_FILL_DELAY_MS } from '@/hooks/use-long-press';
 import { AvatarBubble, formatTime12h, stopNav, type HeroItem } from '../home/hub-shared';
 import { success } from '@/lib/haptics';
 import { toastUndoAction } from '@/lib/undo-toast';
-import { dueMeta, PRIORITY_LABEL, SNOOZE_PRESETS, SnoozeDateInput, type Priority, type MemberProfiles, type SnoozeDuration } from './task-meta';
+import { dueMeta, SNOOZE_PRESETS, SnoozeDateInput, type SnoozeDuration } from './task-meta';
 export type { SnoozeDuration } from './task-meta';
 import { WaitingSticker } from '@/components/waiting/waiting-sticker';
 
@@ -96,8 +95,6 @@ const UNDO_CFG: SwipeConfig = {
 // ease-in) per Hearth's choreography spec.
 const COMPLETE_BEAT_MS = 1200;
 const ROW_EXIT_MS = 240; // mirrors --motion-settle
-
-type RowExitPhase = 'idle' | 'done-settling' | 'collapsing' | 'snoozing';
 
 // The Home row's icon tile is its tick: the done face covers it (theme kit `done: 'flare'`).
 const TILE_FACE = leadingTileShape('lg');
@@ -266,14 +263,6 @@ function formatTime(time: string): string {
   return formatTime12h(time) || time;
 }
 
-// Hearth §3/§6: priority is a tinted meta word, never a filled pill. Reused
-// by both the row meta line and the hold-menu preview (`previewContent`).
-const PRIORITY_META: Record<string, string> = {
-  low: 'text-muted-foreground',
-  medium: 'text-warning',
-  high: 'text-destructive',
-};
-
 // Hearth §13.7 "Row menu": the right-click menu for a task, from the same
 // row's values. Hold opens the to-do sheet instead (HOUP-741). "Pick a date"
 // hands over to that sheet.
@@ -285,7 +274,7 @@ interface TaskRowMenuInput {
   /** The server keeps calendar repeat rules (tasks.repeat-rules). */
   repeatRules: boolean;
   assignedTo: string | null;
-  priority: Priority;
+  priority: TaskPriority;
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
   commentCount: number;
@@ -301,7 +290,7 @@ interface TaskRowMenuInput {
   isPrivate?: boolean;
   /** Switches it between Just me and shared. */
   onTogglePrivate?: () => void;
-  onPriorityChange?: (priority: Priority) => void;
+  onPriorityChange?: (priority: TaskPriority) => void;
   onAddChecklist?: () => void;
   onOpenChecklist?: () => void;
   onOpenComments?: () => void;
@@ -310,7 +299,7 @@ interface TaskRowMenuInput {
   onDelete?: () => void;
 }
 
-const PRIORITY_SWATCH: Record<Priority, string> = {
+const PRIORITY_SWATCH: Record<TaskPriority, string> = {
   low: 'var(--muted-foreground)',
   medium: 'var(--warning)',
   high: 'var(--destructive)',
@@ -408,10 +397,10 @@ function taskRowMenu(t: TaskRowMenuInput): RowMenu {
         label: 'Priority',
         group: 'set',
         icon: 'priority',
-        value: PRIORITY_LABEL[t.priority],
+        value: TASK_PRIORITY_LABEL[t.priority],
         options: (['high', 'medium', 'low'] as const).map((p) => ({
           id: p,
-          label: p === 'medium' ? 'Medium' : PRIORITY_LABEL[p],
+          label: p === 'medium' ? 'Medium' : TASK_PRIORITY_LABEL[p],
           swatch: PRIORITY_SWATCH[p],
           checked: t.priority === p,
           run: () => onPriority(p),
@@ -576,7 +565,7 @@ export function TaskRow({
 
   // Hearth §7 (E3): Priority is now a quick-edit property, same shape as
   // recurrence — inline update, no modal round-trip.
-  const handlePriorityChange = (nextPriority: Priority) => {
+  const handlePriorityChange = (nextPriority: TaskPriority) => {
     onUpdate({ ...task, priority: nextPriority });
   };
 
@@ -785,8 +774,8 @@ export function TaskRow({
           {/* Hearth §6: priority is a tinted meta word, never a filled pill.
               Medium is the default, so the row only names High or Low. */}
           {priority !== 'medium' && (
-            <span className={cn('font-medium', PRIORITY_META[priority])}>
-              {PRIORITY_LABEL[priority]}
+            <span className={cn('font-medium', TASK_PRIORITY_CLASS[priority])}>
+              {TASK_PRIORITY_LABEL[priority]}
             </span>
           )}
         </ListItemMeta>
@@ -1176,8 +1165,8 @@ export function HeroTaskRow({
               {item.task && (item.task.priority ?? 'medium') !== 'medium' && (
                 <>
                   {hasLeadMeta && <span>·</span>}
-                  <span className={cn('font-medium', PRIORITY_META[item.task.priority ?? 'medium'])}>
-                    {PRIORITY_LABEL[item.task.priority ?? 'medium']}
+                  <span className={cn('font-medium', TASK_PRIORITY_CLASS[item.task.priority ?? 'medium'])}>
+                    {TASK_PRIORITY_LABEL[item.task.priority ?? 'medium']}
                   </span>
                 </>
               )}

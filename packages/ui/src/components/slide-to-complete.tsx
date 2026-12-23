@@ -28,7 +28,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { ArrowRight, Check } from '../icons';
-import { MOTION_DURATIONS_MS, POP_CARD_STAMP, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, springPhysics } from '@homeup/core';
+import { MOTION_DURATIONS_MS, POP_CARD_STAMP, SLIDE_FINISH_AT, SLIDE_ZIPPER_STEPS, springPhysics, SLIDE_SPARKS } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { pop as popHaptic, zipper } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -39,8 +39,6 @@ const INSET = 4;
 const TRACK = 56;
 const FINISH_AT = SLIDE_FINISH_AT;
 const SWIFT_OUT = Easing.bezier(0.16, 1, 0.3, 1);
-/** Sparks around the landed thumb: angle (deg) and size (px), alternating so the burst doesn't read as a stamp. */
-const SPARKS = [0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => ({ deg: deg + 22.5, size: i % 2 ? 5 : 7 }));
 const SPARK_FROM = THUMB / 2 - 2;
 const SPARK_TO = THUMB / 2 + 26;
 const ZIPPER_AT = [...SLIDE_ZIPPER_STEPS];
@@ -198,7 +196,7 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
           style={{ position: 'absolute', left: trackWidth - INSET - THUMB / 2, top: TRACK / 2, width: 0, height: 0 }}
         >
           <BurstRing progress={burst} />
-          {SPARKS.map((spark) => (
+          {SLIDE_SPARKS.map((spark) => (
             <BurstSpark key={spark.deg} progress={burst} deg={spark.deg} size={spark.size} />
           ))}
         </View>

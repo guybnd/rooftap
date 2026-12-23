@@ -1,5 +1,5 @@
 import { toast } from '@/lib/toast';
-import { createUndoBatchTracker, revertPatch } from '@homeup/core';
+import { createUndoBatchTracker, revertPatch, type UndoablePatch } from '@homeup/core';
 
 // HOUP-245: undo pill shown after a soft-delete, mirroring added-toast.ts's style.
 // A fixed toast id means a delete that lands while the pill is already showing
@@ -39,11 +39,6 @@ export function toastUndoAction(label: string, onUndo: () => void) {
 // createUndoBatchTracker); each presenter owns its own toast id, so an
 // "added to list" pill and a "snoozed" pill never overwrite each other.
 let nextPresenterId = 0;
-
-export interface UndoablePatch<Row> {
-  id: string;
-  revert: Partial<Row>;
-}
 
 /**
  * @param apply The page's row writer (useStoreHelpers' `patchRow`, which is

@@ -34,11 +34,10 @@ import {
   withInsightMark,
   withoutInsightMark,
   withSubscriptionDecision,
-  type CostCategory,
   type CostInsight,
-  type CostInsightMarks,
-  type CostItem,
   type SubscriptionLine,
+  INSIGHT_TONE_CLASS,
+  type CostInsightsCardProps,
 } from '@homeup/core';
 import { useOpenRoute } from '@/lib/tab-routes';
 
@@ -64,22 +63,6 @@ const ICON: Record<CostInsight['kind'], IconComponent> = {
   under: Sparkles,
   goal: Sparkles,
 };
-
-const TONE = { warning: 'text-warning', success: 'text-success', muted: 'text-muted-foreground' } as const;
-
-export interface CostInsightsCardProps {
-  items: readonly CostItem[];
-  goalCents: number | null;
-  marks: CostInsightMarks;
-  /** Changes this person's marks from the latest ones. */
-  onMarks: (update: (cur: CostInsightMarks) => CostInsightMarks) => void;
-  onOpenItem: (item: CostItem) => void;
-  onOpenCategory: (category: CostCategory | null) => void;
-  /** Adds a "Cancel it?" reminder task; null when Tasks is off. */
-  onRemind: ((sub: SubscriptionLine) => void) | null;
-  /** Just the rows, for a page of the Costs glance card (which draws the label and frame). */
-  bare?: boolean;
-}
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const CostInsightsCard = memoRow(CostInsightsCardView);
@@ -173,7 +156,7 @@ function InsightRow({ insight: i, divided, expanded, onPress }: { insight: CostI
         <Text className="text-caption text-muted-foreground" numberOfLines={1} style={TABULAR}>{i.detail}</Text>
       </View>
       {i.figure ? (
-        <Text className={cn('text-caption font-semibold', TONE[i.figure.tone])} style={TABULAR}>{i.figure.text}</Text>
+        <Text className={cn('text-caption font-semibold', INSIGHT_TONE_CLASS[i.figure.tone])} style={TABULAR}>{i.figure.text}</Text>
       ) : null}
     </Pressable>
   );

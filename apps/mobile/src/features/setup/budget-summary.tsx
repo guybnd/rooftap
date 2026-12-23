@@ -6,16 +6,12 @@
 // which is also what a per-status split used to repeat.
 import { View } from 'react-native';
 import { Card, PulseTile, Text, cn } from '@homeup/ui';
-import { formatMoney, type SetupItem } from '@homeup/core';
-
-interface BudgetSummaryProps {
-  items: SetupItem[];
-}
+import { formatMoney, type SetupBudgetSummaryProps } from '@homeup/core';
 
 // Setup prices are whole dollars; formatMoney takes minor units.
 const money = (n: number) => formatMoney(Math.round(n * 100));
 
-export function BudgetSummary({ items }: BudgetSummaryProps) {
+export function BudgetSummary({ items }: SetupBudgetSummaryProps) {
   const totalEstimated = items.reduce((sum, item) => sum + (item.est_price || 0), 0);
   const totalSpent = items.filter((i) => i.status === 'installed').reduce((sum, i) => sum + (i.actual_price || 0), 0);
   const remainingEstimated = items.filter((i) => i.status === 'needed').reduce((sum, i) => sum + (i.est_price || 0), 0);

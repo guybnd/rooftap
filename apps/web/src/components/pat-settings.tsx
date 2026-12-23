@@ -14,23 +14,12 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Bot, KeyRound, Copy, Check } from "@/components/ui/icons";
-import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice } from '@homeup/core';
+import { timeAgo, timeUntil, DEFAULT_PAT_EXPIRY, PAT_EXPIRY_OPTIONS, type PatExpiryChoice, type PatState } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { toast } from "@/lib/toast";
 
-interface PatStatus {
-  id: string;
-  label: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  expired: boolean;
-}
-
-type State = { state: "checking" } | { state: "none" } | { state: "active"; pat: PatStatus };
-
 export function PatSettings() {
-  const [state, setState] = useState<State>({ state: "checking" });
+  const [state, setState] = useState<PatState>({ state: "checking" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealToken, setRevealToken] = useState<string | null>(null);

@@ -12,20 +12,12 @@ import * as React from 'react';
 import { Pressable, View, type GestureResponderEvent } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { POP_PRESS, POP_SPRING, SWITCH_KNOB, springPhysics, switchLook, switchSink, type SwitchDrop, type SwitchLook } from '@homeup/core';
+import { POP_PRESS, POP_SPRING, SWITCH_KNOB, springPhysics, switchLook, switchSink, type SwitchDrop, type SwitchLook, type SwitchProps } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { usePopPress } from '../primitives/pop-press';
 import { usePopPage } from '../theme/sketch';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
-
-export interface SwitchProps {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label?: string;
-  disabled?: boolean;
-  className?: string;
-}
 
 /** Flipping fires select() itself (Hearth §9), so callers never add their own pulse. */
 export function Switch(props: SwitchProps) {

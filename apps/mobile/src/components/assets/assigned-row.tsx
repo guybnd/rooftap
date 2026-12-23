@@ -7,10 +7,8 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { X } from '@homeup/ui/src/icons';
-import { ASSET_LINK_ROLE_LABEL, assignablePickerChoices, placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
+import { assignablePickerChoices, placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue, assetRoleChoices } from '@homeup/core';
 import { ChoiceChips, Input, LeadingTile, PropertyRow, Text, haptics, type LeadingTileIcon, memoRow } from '@homeup/ui';
-
-const roleChoices = (roles: readonly AssetLinkRole[]) => [{ value: '' as const, label: 'Other' }, ...roles.map((r) => ({ value: r, label: ASSET_LINK_ROLE_LABEL[r] }))];
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const AssignedRow = memoRow(AssignedRowView);
@@ -81,7 +79,7 @@ function AssignedRowView({
                 <X size={16} className="text-muted-foreground" />
               </Pressable>
             </View>
-            {onRole && <ChoiceChips sticker={placeChipFill('role')} options={roleChoices(roles)} value={item.role ?? ''} onChange={(r) => onRole(item, r || null)} accessibilityLabel={`What ${item.title} is for`} />}
+            {onRole && <ChoiceChips sticker={placeChipFill('role')} options={assetRoleChoices(roles)} value={item.role ?? ''} onChange={(r) => onRole(item, r || null)} accessibilityLabel={`What ${item.title} is for`} />}
           </View>
         ))}
         {candidates.length > 0 ? (

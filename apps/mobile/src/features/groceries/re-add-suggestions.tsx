@@ -17,29 +17,13 @@ import {
   GROCERY_DISMISS_ACTIONS,
   GROCERY_DISMISS_LABELS,
   snoozeUntilISO,
-  type GroceryDismissAction,
   type SuggestReAddItem,
   dialog,
+  type ReAddSuggestionsProps,
 } from '@homeup/core';
 import { SuggestReAddSection } from './suggest-re-add-section';
 
 const CHIP_CLASS = 'relative min-h-9 flex-row overflow-hidden items-center gap-1 rounded-full border border-border bg-muted px-3 py-1.5';
-
-interface ReAddSuggestionsProps {
-  runningLow: SuggestReAddItem[];
-  onAdd: (item: SuggestReAddItem) => void;
-  onAddAll: () => void;
-  onSnooze: (item: SuggestReAddItem, untilISO: string) => void;
-  /** The remembered X choice; null = offer both Not now and Archive. */
-  dismissAction: GroceryDismissAction | null;
-  onDismiss: (item: SuggestReAddItem, action: GroceryDismissAction) => void;
-  /** Chips shown before "Show N more"; the Home card passes a smaller cap. */
-  cap?: number;
-  /** 'group' (Groceries screen) heads the chips like an aisle: "Running low n"
-   *  with Add all and Review as text buttons on that line, so the block reads
-   *  as the list's first group instead of three rows of chrome. */
-  variant?: 'default' | 'group';
-}
 
 export function ReAddSuggestions({
   runningLow,

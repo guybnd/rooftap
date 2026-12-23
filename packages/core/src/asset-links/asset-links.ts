@@ -143,3 +143,6 @@ export function assignablePickerChoices(candidates: readonly AssignableItem[], q
   const q = query.trim().toLowerCase();
   return (q ? candidates.filter((c) => c.title.toLowerCase().includes(q)) : candidates).slice(0, limit);
 }
+
+/** The choices of what a place or a car is to the thing it is linked to, "Other" first. */
+export const assetRoleChoices = (roles: readonly AssetLinkRole[]) => [{ value: '' as const, label: 'Other' }, ...roles.map((r) => ({ value: r, label: ASSET_LINK_ROLE_LABEL[r] }))];

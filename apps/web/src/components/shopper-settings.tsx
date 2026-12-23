@@ -8,8 +8,8 @@
 import { useEffect, useState } from "react";
 import { ShoppingBag } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
-import { sourceCapabilityLabel, useModules } from "@homeup/core";
-import { setSourceEnabled, shopperSources, type ShopperSourceInfo } from "@/lib/shopper-api";
+import { sourceCapabilityLabel, useModules, type ShopperSourceInfo } from "@homeup/core";
+import { setSourceEnabled, shopperSources } from "@/lib/shopper-api";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 
 export function ShopperSettings() {

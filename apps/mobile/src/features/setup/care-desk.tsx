@@ -6,9 +6,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { StatTile, Text, cn, MeterTrack, CardBox } from '@homeup/ui';
-import { monthShort, type CareKpis, type CareWear } from '@homeup/core';
-
-const WEAR_FILL = { ok: 'bg-foreground/55', soon: 'bg-warning', overdue: 'bg-destructive' } as const;
+import { monthShort, type CareKpis, type CareWear, CARE_WEAR_FILL_CLASS } from '@homeup/core';
 
 /** A thin bar: how far a job is through its interval. */
 export function WearBar({ wear, className }: { wear: CareWear; className?: string }) {
@@ -19,7 +17,7 @@ export function WearBar({ wear, className }: { wear: CareWear; className?: strin
       accessibilityValue={{ min: 0, max: 100, now: Math.round(wear.worn * 100) }}
       className={cn('h-[3px] w-full max-w-40 overflow-hidden rounded-full bg-foreground/10', className)}
     >
-      <View className={cn('h-full rounded-full', WEAR_FILL[wear.tone])} style={{ width: `${Math.max(4, wear.worn * 100)}%` }} />
+      <View className={cn('h-full rounded-full', CARE_WEAR_FILL_CLASS[wear.tone])} style={{ width: `${Math.max(4, wear.worn * 100)}%` }} />
     </MeterTrack>
   );
 }

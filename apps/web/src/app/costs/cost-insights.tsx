@@ -35,11 +35,10 @@ import {
   withInsightMark,
   withoutInsightMark,
   withSubscriptionDecision,
-  type CostCategory,
   type CostInsight,
-  type CostInsightMarks,
-  type CostItem,
   type SubscriptionLine,
+  INSIGHT_TONE_CLASS,
+  type CostInsightsCardProps,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -69,22 +68,6 @@ const ICON: Record<CostInsight['kind'], ComponentType<{ className?: string }>> =
   under: Sparkles,
   goal: Sparkles,
 };
-
-const TONE = { warning: 'text-warning', success: 'text-success', muted: 'text-muted-foreground' } as const;
-
-export interface CostInsightsCardProps {
-  items: readonly CostItem[];
-  goalCents: number | null;
-  marks: CostInsightMarks;
-  /** Changes this person's marks from the latest ones. */
-  onMarks: (update: (cur: CostInsightMarks) => CostInsightMarks) => void;
-  onOpenItem: (item: CostItem) => void;
-  onOpenCategory: (category: CostCategory | null) => void;
-  /** Adds a "Cancel it?" reminder task; null when Tasks is off. */
-  onRemind: ((sub: SubscriptionLine) => void) | null;
-  /** Just the rows, for a page of the Costs glance card (which draws the label and frame). */
-  bare?: boolean;
-}
 
 export function CostInsightsCard(props: CostInsightsCardProps) {
   const { items, goalCents, marks, onMarks } = props;
@@ -176,7 +159,7 @@ function InsightRow({ insight: i, divided, expanded, onClick }: { insight: CostI
         <span className="block truncate text-sm font-medium">{i.title}</span>
         <span className="block truncate text-xs text-muted-foreground tabular-nums">{i.detail}</span>
       </span>
-      {i.figure && <span className={cn('shrink-0 text-xs font-semibold tabular-nums', TONE[i.figure.tone])}>{i.figure.text}</span>}
+      {i.figure && <span className={cn('shrink-0 text-xs font-semibold tabular-nums', INSIGHT_TONE_CLASS[i.figure.tone])}>{i.figure.text}</span>}
     </button>
   );
 }

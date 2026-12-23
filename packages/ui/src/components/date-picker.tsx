@@ -45,6 +45,7 @@ import {
   springPhysics,
   todayISO,
   type PickerLook,
+  type DatePickerProps,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { tick } from '../lib/haptics';
@@ -54,27 +55,6 @@ import { PickerChip, usePickerLook } from './time-picker';
 
 const C = PICKER_CALENDAR;
 const POP_BACK = springPhysics(POP_PRESS.up);
-
-export interface DatePickerProps {
-  /** "YYYY-MM-DD", or '' for no date (the calendar opens on this month). */
-  value: string;
-  onChange: (value: string) => void;
-  /** The field's name, shown left of the picked day in words. */
-  label?: string;
-  /** The first and last day that may be picked ("YYYY-MM-DD"). */
-  min?: string | null;
-  max?: string | null;
-  /** Year bounds, for callers that think in years (birthdays, renewals). */
-  minYear?: number;
-  maxYear?: number;
-  /** The field may be empty: a "No date" chip clears it, and this reads in place of a day. */
-  emptyLabel?: string;
-  /** Leave out the quick chips (a sheet that has its own). Shown by default. */
-  chips?: boolean;
-  /** Marks days that have something on them with a small dot. */
-  hasItems?: (iso: string) => boolean;
-  className?: string;
-}
 
 function face(look: PickerLook | null, size: number): TextStyle {
   if (look?.face === 'pop') return { fontFamily: 'ArchivoBlack_400Regular', fontSize: size };

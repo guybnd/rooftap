@@ -7,13 +7,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, RotateCcw, Check } from "@/components/ui/icons";
-import { typeMeta, completion, type Checklist, type ChecklistTaskItem } from '@homeup/core';
+import { typeMeta, completion, type Checklist, type ChecklistTaskItem, scheduledDateMeta, SCHEDULED_TONE_CLASS } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { ListItem, ListItemContent, ListItemTitle, ListItemTitleText, ListItemMeta, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { cn } from '@/lib/utils';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
-import { checklistTypeIcon, scheduledDateMeta, SCHEDULED_TONE_CLASS, InlineMeter } from './checklist-ui';
+import { checklistTypeIcon, InlineMeter } from './checklist-ui';
 
 export function ChecklistRow({
   list,

@@ -18,6 +18,7 @@ import {
   normalizeLoyaltyNumber,
   type LoyaltyCard,
   type LoyaltyCardFormat,
+  type RewardsCardsView,
 } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
@@ -35,8 +36,6 @@ import {
 import { CardCode } from '@/components/card-code';
 import { success } from '@/lib/haptics';
 import { useWakeLock } from '@/lib/wake-lock';
-
-type SheetView = { kind: 'list' } | { kind: 'show'; id: string } | { kind: 'edit'; id: string | null };
 
 export function RewardsCardsSheet({
   open,
@@ -56,7 +55,7 @@ export function RewardsCardsSheet({
   onSave: (card: LoyaltyCard) => void;
   onDelete: (card: LoyaltyCard) => void;
 }) {
-  const [view, setView] = useState<SheetView>({ kind: 'list' });
+  const [view, setView] = useState<RewardsCardsView>({ kind: 'list' });
 
   // Each opening starts where the caller points: a card, the add form when
   // there are none yet, otherwise the list.

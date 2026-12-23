@@ -7,12 +7,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-
-export interface SegmentOption<T extends string> {
-  value: T;
-  label: string;
-  icon?: React.ReactNode;
-}
+import type { SegmentOption } from "@homeup/core";
 
 interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[];

@@ -16,6 +16,7 @@ import {
   type GroceryItem,
   type Recipe,
   type RecipeIngredient,
+  upperFirst,
 } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { useDataCache } from '@/lib/data-cache';
@@ -74,7 +75,7 @@ export function RecipeRow({
   const addedBy = recipeAddedBy(recipe, memberProfiles ?? {});
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines.
-  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(capitalize)].join(', ');
+  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
   const photoUrl = useRecipePhotoUrl(recipe.photo_path);
 
   // Hearth §13.7 "Row menu": right-click with a mouse.
@@ -157,6 +158,3 @@ export function RecipeRow({
   );
 }
 
-function capitalize(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
-}

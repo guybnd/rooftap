@@ -6,9 +6,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { StatTile, Text, cn, MeterTrack, CardBox, useThemeMaterial, GroupLabel, useSketchSmall } from '@homeup/ui';
-import { formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark, POP_GOOD_FILL, POP_SOFT_FILL } from '@homeup/core';
-
-const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
+import { formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark, POP_GOOD_FILL, POP_SOFT_FILL, GIFT_WORD } from '@homeup/core';
 
 function Meter({ value, max }: { value: number; max: number }) {
   const over = value > max;
@@ -84,9 +82,6 @@ export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: Rib
     </View>
   );
 }
-
-/** Pop: gift chips are small ink-outlined stickers, readable on any card colour. */
-const GIFT_WORD = { bought: 'bought', booked: 'booked', watching: 'watching', idea: 'idea' } as const;
 
 export function PeopleCards({ people, onOpen }: { people: PersonCard[]; onOpen: (p: PersonCard) => void }) {
   const { pop: giftPop, look } = useThemeMaterial();

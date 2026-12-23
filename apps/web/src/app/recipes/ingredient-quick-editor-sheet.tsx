@@ -27,18 +27,13 @@ import {
   norm,
   stepForUnit,
   UNITS,
+  INGREDIENT_STATUS_META,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { DragNumberField } from '@/components/ui/drag-number-field';
 import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-
-const STATUS_META: Record<GroceryItem['status'], { label: string; className: string }> = {
-  have: { label: 'Have', className: 'text-primary' },
-  needed: { label: 'Need', className: 'text-warning' },
-  bought: { label: 'Got', className: 'text-success' },
-};
 
 const UNIT_OPTIONS: PickerOption[] = UNITS.map((u) => ({ value: u.value, primary: u.label }));
 
@@ -132,7 +127,7 @@ export function IngredientQuickEditorSheet({
     });
   };
 
-  const previewStatusMeta = match ? STATUS_META[match.status] : null;
+  const previewStatusMeta = match ? INGREDIENT_STATUS_META[match.status] : null;
 
   return (
     <ItemFormSheet
@@ -186,7 +181,7 @@ export function IngredientQuickEditorSheet({
                     : 'border-border bg-muted text-foreground hover:bg-accent',
                 )}
               >
-                {STATUS_META[match.status].label}
+                {INGREDIENT_STATUS_META[match.status].label}
               </button>
             ) : (
               <span className="text-sm text-muted-foreground">No linked item yet. Pick or create one below.</span>
@@ -219,8 +214,8 @@ export function IngredientQuickEditorSheet({
               >
                 <span className="truncate">{c.name}</span>
                 {status !== 'none' && (
-                  <span className={cn('shrink-0 text-xs font-medium', STATUS_META[status].className)}>
-                    {STATUS_META[status].label}
+                  <span className={cn('shrink-0 text-xs font-medium', INGREDIENT_STATUS_META[status].className)}>
+                    {INGREDIENT_STATUS_META[status].label}
                   </span>
                 )}
               </button>

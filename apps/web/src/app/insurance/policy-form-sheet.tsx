@@ -22,13 +22,14 @@ import {
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
+  type PersonOption,
+  memberLabel,
   PRIVATE_POLICY_COSTS_NOTE,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { PeoplePicker, type PersonOption } from '@/components/ui/item-sheet';
+import { PeoplePicker } from '@/components/ui/item-sheet';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Avatar } from '../setup/assignee-picker';
-import { memberLabel } from '../setup/member-label';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';

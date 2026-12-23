@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import { Check } from "@/components/ui/icons";
-import { CATEGORY_META, type CostCategory } from '@homeup/core';
+import { CATEGORY_META, type CostCategory, type CategoryPick } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Switch } from '@/components/ui/switch';
 import { tick } from '@/lib/haptics';
@@ -46,15 +46,6 @@ export function CategoryGrid({ choices, current, onPick }: { choices: readonly C
       })}
     </div>
   );
-}
-
-export interface CategoryPick {
-  title: string;
-  current: CostCategory | null;
-  likely: CostCategory[];
-  /** For one payment: whether its shop's other payments move with it. */
-  scope?: { label: string; hint: string } | null;
-  onPick: (category: CostCategory, wholeShop: boolean) => void;
 }
 
 export function CategoryPickerSheet({ pick, choices, onClose }: { pick: CategoryPick | null; choices: readonly CostCategory[]; onClose: () => void }) {

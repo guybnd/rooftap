@@ -10,7 +10,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { use$ } from '@legendapp/state/react';
-import { checklistTemplates$, checklistTemplateItems$, useReconnectSync, useStoreHelpers, useModules, currencySymbol } from '@homeup/core';
+import { checklistTemplates$, checklistTemplateItems$, useReconnectSync, useStoreHelpers, useModules, currencySymbol, type TemplateDraftItem } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import type { ChecklistTemplate, ChecklistTemplateItem, ChecklistType } from '@homeup/core';
@@ -37,16 +37,6 @@ import {
   ListItemTrailing,
 } from '@/components/ui/list-item';
 import { checklistTypeIcon } from '../checklist-ui';
-
-// A local draft row inside the editor. `existingId` is the store row id when the
-// item already exists (so save can patch/soft-delete it); null for a fresh item.
-interface DraftItem {
-  key: string;
-  existingId: string | null;
-  label: string;
-  /** Dollars as typed in the input; converted to integer cents on save. */
-  costDollars: string;
-}
 
 export default function ChecklistTemplatesPage() {
   const { group, currentUserId } = useDataCache();
@@ -161,7 +151,7 @@ export default function ChecklistTemplatesPage() {
       title: string;
       defaultType: ChecklistType;
       cadenceDays: number | null;
-      items: DraftItem[];
+      items: TemplateDraftItem[];
     }) => {
       if (!group?.id) return;
       const cadence = draft.defaultType === 'repeating' ? draft.cadenceDays : null;
@@ -343,7 +333,7 @@ function TemplateEditor({
     title: string;
     defaultType: ChecklistType;
     cadenceDays: number | null;
-    items: DraftItem[];
+    items: TemplateDraftItem[];
   }) => void;
   /** E4: delete sits alone at the end of the editor (existing templates only). */
   onDelete?: () => void;
@@ -361,7 +351,7 @@ function TemplateEditor({
   const [cadence, setCadence] = useState<string>(
     template?.default_cadence_days != null ? String(template.default_cadence_days) : '7',
   );
-  const [draftItems, setDraftItems] = useState<DraftItem[]>(() =>
+  const [draftItems, setDraftItems] = useState<TemplateDraftItem[]>(() =>
     items.map((it) => ({
       key: it.id,
       existingId: it.id,
@@ -379,7 +369,7 @@ function TemplateEditor({
       ...prev,
       { key: crypto.randomUUID(), existingId: null, label: '', costDollars: '' },
     ]);
-  const updateItem = (key: string, patch: Partial<DraftItem>) =>
+  const updateItem = (key: string, patch: Partial<TemplateDraftItem>) =>
     setDraftItems((prev) => prev.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const removeItem = (key: string) =>
     setDraftItems((prev) => prev.filter((d) => d.key !== key));

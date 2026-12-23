@@ -30,12 +30,11 @@ import { useDataCache } from "@/lib/data-cache";
 import { AppointmentModal } from "@/components/appointment-modal";
 import { cn } from "@/lib/utils";
 import { useRowContextMenu } from "@/components/ui/row-context-menu";
-import { apartmentPhotoUrlsFor, formatRelativeDay, formatMoney, mapsDirectionsUrl, appointments$, apartments$, apartmentComments$, useReconnectSync, useStoreHelpers } from '@homeup/core';
+import { apartmentPhotoUrlsFor, formatMoney, mapsDirectionsUrl, appointments$, apartments$, apartmentComments$, useReconnectSync, useStoreHelpers, rentTone, bookingDay } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { toast } from "@/lib/toast";
 import type { Agent, ApartmentWithScore, Appointment } from '@homeup/core';
 import { useRows } from '@homeup/core';
-import { displayLocale } from "@homeup/core";
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -50,27 +49,6 @@ function timeAgo(dateStr: string): string {
   if (weeks < 5) return `${weeks}w ago`;
   const months = Math.floor(days / 30);
   return `${months}mo ago`;
-}
-
-/**
- * Where the rent sits in the household's range, as a status dot (H2: a dot,
- * not a coloured rail; the old 3px left rail was a retired pattern). Low
- * third success, middle warning, top third danger.
- */
-function rentTone(rent: number, min: number, max: number): { dot: string; label: string } {
-  const t = min >= max ? 0 : Math.max(0, Math.min(1, (rent - min) / (max - min)));
-  if (t < 1 / 3) return { dot: "bg-success", label: "Low in your rent range" };
-  if (t < 2 / 3) return { dot: "bg-warning", label: "Mid rent range" };
-  return { dot: "bg-destructive", label: "High in your rent range" };
-}
-
-/** H6: a booking day as a fragment: "tomorrow", "Tuesday", "Oct 25". */
-function bookingDay(dateStr: string): string {
-  const d = new Date(dateStr);
-  const rel = formatRelativeDay(d);
-  if (rel === "Today" || rel === "Tomorrow") return rel.toLowerCase();
-  if (!rel.includes(",")) return rel;
-  return d.toLocaleDateString(displayLocale(), { month: "short", day: "numeric" });
 }
 
 function getScoreColor(score: number) {

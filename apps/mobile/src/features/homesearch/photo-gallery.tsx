@@ -23,7 +23,7 @@
 // buttons at 36px, one grid ordered by room with the room as a caption on
 // the photo (no header per room), neutral main-photo mark, plain destructive
 // error text (never a filled block), and a neutral empty card.
-import { authGateway } from "@homeup/core";
+import { authGateway, type PhotoGalleryProps } from "@homeup/core";
 import * as React from 'react';
 import {
   ActivityIndicator,
@@ -55,11 +55,6 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { randomUUID } from '@/lib/uuid';
-
-export interface PhotoGalleryProps {
-  apartmentId: string;
-}
-
 
 function extensionFor(asset: ImagePicker.ImagePickerAsset): string {
   const fromName = asset.fileName?.split('.').pop();

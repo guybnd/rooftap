@@ -11,12 +11,13 @@ import {
   setupItemForm,
   setupItemFromForm,
   setupRoomOptions,
+  SETUP_STATUS_OPTIONS,
 } from '@homeup/core';
 import { StoreSelect } from '@/components/store-select';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { DragNumberField } from '@/components/ui/drag-number-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { PrioritySlider, type Priority } from '@/components/ui/priority-slider';
+import { PrioritySlider } from '@/components/ui/priority-slider';
 import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -39,11 +40,6 @@ interface SetupItemModalProps {
   onStoreCreated?: (store: SetupStore) => void;
 }
 
-
-const STATUS_OPTIONS = [
-  { value: 'needed' as const, label: 'Needed' },
-  { value: 'installed' as const, label: 'Got it' },
-];
 
 export function SetupItemModal({ isOpen, item, groupId, existingRooms = [], stores = [], defaultRoom = '', onClose, onSave, onDelete, onStoreCreated }: SetupItemModalProps) {
   const buildInitialForm = useCallback(() => setupItemForm(item, defaultRoom), [item, defaultRoom]);
@@ -178,7 +174,7 @@ export function SetupItemModal({ isOpen, item, groupId, existingRooms = [], stor
 
         <FieldRow label="Status">
           <SegmentedControl
-            options={STATUS_OPTIONS}
+            options={SETUP_STATUS_OPTIONS}
             value={formData.status}
             onChange={(status) => setFormData({ ...formData, status })}
             wrap

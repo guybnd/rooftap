@@ -5,10 +5,10 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Archive, MapPin, Plus } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
-import { calculateScore, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady } from '@homeup/core';
+import { calculateScore, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady, type ApartmentSort, type ApartmentQuickFilter } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent, ApartmentComment, Appointment, ApartmentWithScore, ChecklistItem, ChecklistResponse } from '@homeup/core';
-import { ApartmentGrid, SortDropdown, type SortOption } from "@/components/apartment-grid";
-import { DashboardStats, type QuickFilter } from "@/components/dashboard-stats";
+import { ApartmentGrid, SortDropdown } from "@/components/apartment-grid";
+import { DashboardStats } from "@/components/dashboard-stats";
 import { AgentFilter } from "@/components/agent-filter";
 import { SavedSearchPicker } from "@/components/saved-search-picker";
 import { InvitationBanner } from "@/components/invitation-banner";
@@ -115,8 +115,8 @@ export default function HomeSearchPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [showMaps, setShowMaps] = useState(false);
-  const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
-  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [quickFilter, setQuickFilter] = useState<ApartmentQuickFilter>("all");
+  const [sortBy, setSortBy] = useState<ApartmentSort>("newest");
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   const handleAgentFilterChange = (ids: string[]) => {

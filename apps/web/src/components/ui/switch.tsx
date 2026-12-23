@@ -10,16 +10,8 @@
 // from core's switch-look.ts through lib/switch-css.ts, keyed on
 // `data-slot="switch"`, so the classes below are only the Hearth switch.
 
-import { SWITCH_KNOB } from "@homeup/core";
+import { SWITCH_KNOB, type SwitchProps } from "@homeup/core";
 import { cn } from "@/lib/utils";
-
-export interface SwitchProps {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label?: string;
-  disabled?: boolean;
-  className?: string;
-}
 
 const G = SWITCH_KNOB.glyph;
 

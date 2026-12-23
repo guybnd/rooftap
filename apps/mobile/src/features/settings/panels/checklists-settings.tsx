@@ -5,22 +5,15 @@
 // section-preferences.tsx; applies live, no Save (M4). Each list can still
 // override these on this device from its own header menu
 // (use-checklist-view-prefs.ts) — these are just the starting point.
-import { saveUserSettings } from "@homeup/core";
+import { saveUserSettings, CHECKLIST_SORT_OPTIONS } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { ListChecks } from '@homeup/ui/src/icons';
 import { SegmentedControl } from '@homeup/ui';
-import { CHECKLIST_SORT_MODES, CHECKLIST_SORT_LABELS, type ChecklistSortMode } from '@homeup/core';
+import { type ChecklistSortMode } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
-
-// Four short labels fit one row at phone width (F): "Recently checked" is
-// the only long one, so it reads "Recent" here.
-const SORT_OPTIONS = CHECKLIST_SORT_MODES.map((mode) => ({
-  value: mode,
-  label: mode === 'recent' ? 'Recent' : CHECKLIST_SORT_LABELS[mode],
-}));
 
 async function persist(payload: Record<string, unknown>) {
   try {
@@ -75,7 +68,7 @@ export function ChecklistsSettings() {
         <SettingsLabel>Default sort</SettingsLabel>
         <SegmentedControl
           accessibilityLabel="Default sort"
-          options={SORT_OPTIONS}
+          options={CHECKLIST_SORT_OPTIONS}
           value={defaultSort}
           onChange={changeDefaultSort}
         />

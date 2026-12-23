@@ -3,11 +3,8 @@
 import { useState, useRef, useEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { UserPlus, Check, Lock } from "@/components/ui/icons";
-import { popPersonColour, type GroupMember } from '@homeup/core';
+import { popPersonColour, type GroupMember, type MemberProfiles, memberLabel, memberAvatar, isFormerMember } from '@homeup/core';
 import { cn } from '@/lib/utils';
-import { memberLabel, memberAvatar, isFormerMember } from './member-label';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 export function Avatar({
   userId,

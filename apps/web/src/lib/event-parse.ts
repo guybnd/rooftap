@@ -1,10 +1,8 @@
 import { api } from "@/lib/api-client";
-import { normalizeParsedEvent, parseIcs, parsedEventFromIcs, type ParsedEventDetails } from "@homeup/core";
+import { normalizeParsedEvent, parseIcs, parsedEventFromIcs, type EventParseResult } from "@homeup/core";
 
 // Calendar: fill an event from a link or a ticket. Links, photos and PDFs go
 // to /api/parse-event (AI); a calendar file (.ics) is read right here.
-
-export type EventParseResult = { ok: true; details: ParsedEventDetails } | { ok: false; error: string };
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

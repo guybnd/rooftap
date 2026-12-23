@@ -5,11 +5,9 @@
 // wear bar on each job. The maths is core care-dashboard.ts. Bars are neutral
 // ink; only "soon" and "overdue" take a status hue (Hearth H2).
 // Phone twin: apps/mobile/src/features/setup/care-desk.tsx.
-import { monthShort, type CareKpis, type CareWear } from '@homeup/core';
+import { monthShort, type CareKpis, type CareWear, CARE_WEAR_FILL_CLASS } from '@homeup/core';
 import { StatTile } from '@/components/ui/stat-tile';
 import { cn } from '@/lib/utils';
-
-const WEAR_FILL = { ok: 'bg-foreground/55', soon: 'bg-warning', overdue: 'bg-destructive' } as const;
 
 /** A thin bar: how far a job is through its interval. */
 export function WearBar({ wear, className }: { wear: CareWear; className?: string }) {
@@ -22,7 +20,7 @@ export function WearBar({ wear, className }: { wear: CareWear; className?: strin
       aria-valuenow={Math.round(wear.worn * 100)}
       className={cn('relative block h-[3px] w-full max-w-40 overflow-hidden rounded-full bg-foreground/10', className)}
     >
-      <span className={cn('absolute inset-y-0 left-0 rounded-full', WEAR_FILL[wear.tone])} style={{ width: `${Math.max(4, wear.worn * 100)}%` }} />
+      <span className={cn('absolute inset-y-0 left-0 rounded-full', CARE_WEAR_FILL_CLASS[wear.tone])} style={{ width: `${Math.max(4, wear.worn * 100)}%` }} />
     </span>
   );
 }

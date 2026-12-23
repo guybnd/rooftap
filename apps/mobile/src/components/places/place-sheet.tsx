@@ -14,7 +14,6 @@ import { useRouter } from "expo-router";
 import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound } from '@homeup/ui/src/icons';
 import {
   ASSET_COST_ROLES,
-  PLACE_ROLE_LABEL,
   placeChipFill,
   rentLastDay,
   rentDefaultDay,
@@ -25,6 +24,8 @@ import {
   type PlaceRole,
   type RentCell,
   type RentStatus,
+  RENT_CHOICES,
+  PLACE_ROLE_OPTIONS,
 } from "@homeup/core";
 import {
   ChoiceChips,
@@ -47,15 +48,6 @@ const FACT_ICON = {
   lease: KeyRound,
   tenants: UserRound,
 } as const;
-const ROLES = (["we_are_paid", "we_pay"] as const).map((value) => ({
-  value,
-  label: PLACE_ROLE_LABEL[value],
-}));
-const RENT_CHOICES: { value: RentStatus | "missing"; label: string }[] = [
-  { value: "in", label: "In" },
-  { value: "late", label: "Late" },
-  { value: "missing", label: "Not in" },
-];
 const getClient = () => getCurrentSupabaseClient();
 
 export function PlaceSheet({
@@ -123,7 +115,7 @@ export function PlaceSheet({
     >
         <ChoiceChips<PlaceRole>
           sticker={placeChipFill("role")}
-          options={ROLES}
+          options={PLACE_ROLE_OPTIONS}
           value={place.role}
           onChange={(r) => onRole(place, r)}
           accessibilityLabel="Money"

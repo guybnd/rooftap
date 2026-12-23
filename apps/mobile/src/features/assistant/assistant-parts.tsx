@@ -63,13 +63,14 @@ import {
   type AssistantDraft,
   type AssistantMessage,
   type ProposalPick,
-  type ProposalState,
   type ReplySpan,
   isFreshReply,
   approvedChanges,
   replyChanges,
   reportReplyAndTell,
   REPORT_REPLY_COPY,
+  PROPOSAL_STATE_LABEL,
+  REPLY_ITEM_LABEL,
 } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useDataCache } from '@/lib/data-cache';
@@ -127,8 +128,6 @@ export function ReplyText({ text }: { text: string }) {
     </View>
   );
 }
-
-const STATE_LABEL: Record<ProposalState, string> = { pending: 'Waiting', confirmed: 'Approved', declined: 'Not done', expired: 'Expired' };
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const ProposalCard = memoRow(ProposalCardView);
@@ -241,7 +240,7 @@ function ProposalCardView({
             ) : (
               <X size={14} className="text-muted-foreground" />
             )}
-            <Text className="text-xs text-muted-foreground">{STATE_LABEL[proposal.state]}</Text>
+            <Text className="text-xs text-muted-foreground">{PROPOSAL_STATE_LABEL[proposal.state]}</Text>
           </View>
         )}
       </View>
@@ -486,14 +485,6 @@ function PhotoSourceSheet({ open, onOpenChange, onPick }: { open: boolean; onOpe
   );
 }
 
-const ITEM_KIND_LABEL: Record<ReplyItemRow['kind'], string> = {
-  recipe: 'Recipe',
-  checklist: 'Checklist',
-  watch: 'Watch',
-  scout: 'Scout',
-  listing: 'Listing',
-};
-
 /**
  * The items a reply links to, as line-item rows under it (H6), read live from
  * the household's stores: a ticked list item or a recipe kept from To try
@@ -510,7 +501,7 @@ function ReplyItems({ text }: { text: string }) {
     if (row.kind !== 'recipe' || !toggleToTry) return null;
     return {
       title: row.title,
-      kind: ITEM_KIND_LABEL[row.kind],
+      kind: REPLY_ITEM_LABEL[row.kind],
       actions: [
         { id: 'open', label: 'Open', group: 'open', icon: 'open', run: () => router.push(row.href as Href) },
         { id: 'to-try', label: row.toTry ? 'Remove To try tag' : 'Tag as To try', group: 'edit', icon: 'move', run: () => toggleToTry(row.id) },

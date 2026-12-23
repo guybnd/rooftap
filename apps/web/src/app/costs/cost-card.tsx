@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import type { CostItem, CostCadence, CostCategory, GroupMember } from '@homeup/core';
-import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, commentLineParts, commentRowAction, useCommentsUnread, type StepBackResult, currencySymbol } from '@homeup/core';
+import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, commentLineParts, commentRowAction, useCommentsUnread, type StepBackResult, currencySymbol, type MemberProfiles, COST_CADENCE_OPTIONS, memberLabel, type SegmentOption } from '@homeup/core';
 import { monthLabel, timeAgo, useCostActual, useCostBankLink, useCostCategoryChoices } from '@homeup/core';
 import { CATEGORY_ICON, CategoryGlyph } from './category-glyph';
 import { EditableText } from '@/components/ui/editable-text';
@@ -24,7 +24,6 @@ import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
 import { MessageSquare, Paperclip, Pencil, Trash2, CalendarClock, Landmark, MoreHorizontal } from "@/components/ui/icons";
 import { AssigneePicker } from '../setup/assignee-picker';
 import { PopMenu, MenuItem, MenuLabel, MenuDivider } from '../setup/pop-menu';
-import { memberLabel } from '../setup/member-label';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { CostDocuments } from './cost-documents';
 
@@ -34,7 +33,7 @@ import { syncCostReminders } from '@homeup/core';
 import { findReminderTaskId, reminderKey, useModules } from '@homeup/core';
 import { useLongPress as useSharedLongPress, HOLD_FILL_DELAY_MS } from '@/hooks/use-long-press';
 import { DragNumberField } from '@/components/ui/drag-number-field';
-import { SegmentedControl, type SegmentOption } from '@/components/ui/segmented-control';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SearchablePicker,} from '@/components/ui/searchable-picker';
 
 // FLUX-198: elements that own their own pointer interaction never start a hold
@@ -75,8 +74,6 @@ function useRowLongPress(onFire: () => void) {
   };
 }
 
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
 interface CostCardProps {
   item: CostItem;
   groupId: string;
@@ -96,11 +93,9 @@ interface CostCardProps {
   onEdit: (item: CostItem) => void;
 }
 
-const CADENCE_OPTIONS: CostCadence[] = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'yearly', 'one_off'];
-
 // FLUX-239: the hold menu's Amount/Cadence/Category quick-editors reuse the
 // same option shapes as the full edit modal (cost-modal.tsx).
-const CADENCE_SEGMENTS: SegmentOption<CostCadence>[] = CADENCE_OPTIONS.map((c) => ({
+const CADENCE_SEGMENTS: SegmentOption<CostCadence>[] = COST_CADENCE_OPTIONS.map((c) => ({
   value: c,
   label: CADENCE_LABEL[c],
 }));
@@ -227,7 +222,7 @@ export function CostCard({
         group: 'set',
         icon: 'repeat',
         value: CADENCE_LABEL[item.cadence],
-        options: CADENCE_OPTIONS.map((c) => ({ id: c, label: CADENCE_LABEL[c], checked: item.cadence === c, run: () => patch({ cadence: c }) })),
+        options: COST_CADENCE_OPTIONS.map((c) => ({ id: c, label: CADENCE_LABEL[c], checked: item.cadence === c, run: () => patch({ cadence: c }) })),
       },
       {
         id: 'category',
@@ -483,7 +478,7 @@ export function CostCard({
               {(close) => (
                 <>
                   <MenuLabel>Frequency</MenuLabel>
-                  {CADENCE_OPTIONS.map((c) => (
+                  {COST_CADENCE_OPTIONS.map((c) => (
                     <MenuItem
                       key={c}
                       active={item.cadence === c}

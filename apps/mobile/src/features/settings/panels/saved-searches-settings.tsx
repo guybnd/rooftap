@@ -22,19 +22,11 @@ import {
   ListItemTitle,
   ListItemTrailing,
 } from '@homeup/ui';
-import { savedSearches$, useReconnectSync, useStoreHelpers, type SavedSearch } from '@homeup/core';
+import { savedSearches$, useReconnectSync, useStoreHelpers, type SavedSearch, searchHost } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { randomUUID } from '@/lib/uuid';
 import { SettingsInset, SettingsPanel } from './settings-panel';
 import { useRows } from '@homeup/core';
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}
 
 export function SavedSearchesSettings() {
   const { group, currentUserId } = useDataCache();
@@ -96,7 +88,7 @@ export function SavedSearchesSettings() {
                 </ListItemTitle>
                 <ListItemMeta>
                   <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                    {hostOf(s.url)}
+                    {searchHost(s.url)}
                   </Text>
                 </ListItemMeta>
               </ListItemContent>

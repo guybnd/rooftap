@@ -9,10 +9,6 @@ import { TASK_SNOOZE_PRESETS, wasDueLabel, type TaskSnooze } from '@homeup/core'
 import { daysBetweenISO, todayISO, addDaysISO } from './moving-tasks';
 import { displayLocale } from '@homeup/core';
 
-export type Priority = 'low' | 'medium' | 'high';
-
-export type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-
 export type SnoozeDuration = TaskSnooze;
 
 export const SNOOZE_PRESETS: readonly { dur: SnoozeDuration; label: string }[] = TASK_SNOOZE_PRESETS;
@@ -64,4 +60,3 @@ export function dueMeta(dueDate: string, held = false): { label: string; classNa
   return { label, className: 'text-muted-foreground' };
 }
 
-export const PRIORITY_LABEL: Record<string, string> = { low: 'Low', medium: 'Med', high: 'High' };

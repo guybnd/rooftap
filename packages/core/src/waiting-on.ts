@@ -99,3 +99,9 @@ export function wasDueLabel(dueDate: string): string {
   const [, m, d] = dueDate.split('-').map(Number);
   return `Was due ${MONTHS[(m ?? 1) - 1]} ${d}`;
 }
+
+/** The comments table behind each kind of item. */
+export const UPDATES_TABLE = {
+  household_task: { table: 'household_task_comments', fkColumn: 'household_task_id' },
+  insurance_policy: { table: 'insurance_policy_comments', fkColumn: 'insurance_policy_id' },
+} as const;

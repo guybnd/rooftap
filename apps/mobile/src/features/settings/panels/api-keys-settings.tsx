@@ -30,7 +30,7 @@ import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { KeyRound } from '@homeup/ui/src/icons';
 import { Text, Button, FieldRow, FormSection, Input, cn } from '@homeup/ui';
-import { AI_CATALOG, KEY_VALIDATORS, testGoogleOAuthPair, type TestResult } from '@homeup/core';
+import { KEY_VALIDATORS, testGoogleOAuthPair, type TestResult, AI_KEY_NAMES, KEY_TEST_LABEL } from '@homeup/core';
 import { hasAiProvidersPanel } from '../ai-keys-api';
 import { useDataCache } from '@/lib/data-cache';
 import { signedInFetch } from '@/lib/api-client';
@@ -61,9 +61,6 @@ const KEY_ROWS: KeyRow[] = [
   { key: 'ANTHROPIC_API_KEY', label: 'Anthropic API key', purpose: 'Alternate parsing provider for listings, receipts, and recipes.' },
   { key: 'SCRAPER_API_KEY', label: 'ScraperAPI key', purpose: 'Fetches listing pages that block direct requests.' },
 ];
-
-// The AI providers panel owns the AI keys on servers that have it.
-const AI_KEY_NAMES = new Set(Object.values(AI_CATALOG).map((p) => p.keyName));
 
 // Build-time keys are inlined at `next build` and rejected by the PUT route
 // (BUILD_TIME_KEY_NAMES), so this row is test-and-view only, never savable.
@@ -108,12 +105,6 @@ const RESULT_TONE: Record<Exclude<TestResult['status'], 'unsupported'>, Tone> = 
   'no-credit': 'warning',
   unreachable: 'warning',
 };
-const RESULT_LABEL: Record<Exclude<TestResult['status'], 'unsupported'>, string> = {
-  valid: 'Valid',
-  invalid: 'Invalid',
-  'no-credit': 'No credit',
-  unreachable: 'Unreachable',
-};
 
 // Falls back to the server's stored isSet status until a test is run in this
 // session — mirrors apps/web's ResultChip (StatusWord-or-TestResult).
@@ -121,7 +112,7 @@ function ResultChip({ result, isSet }: { result: TestResult | undefined; isSet: 
   if (!result || result.status === 'unsupported') {
     return isSet ? <StatusWord tone="success" label="Set" /> : <StatusWord tone="muted" label="Not set" />;
   }
-  return <StatusWord tone={RESULT_TONE[result.status]} label={RESULT_LABEL[result.status]} />;
+  return <StatusWord tone={RESULT_TONE[result.status]} label={KEY_TEST_LABEL[result.status]} />;
 }
 
 export function ApiKeysSettings() {

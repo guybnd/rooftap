@@ -19,11 +19,11 @@ import {
   toggleQuickPrivate,
   useModules,
   type HouseholdTask,
+  memberLabel,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
 import { tick } from '@/lib/haptics';
-import { memberLabel } from '../setup/member-label';
 
 export function TaskQuickAdd({
   groupId,

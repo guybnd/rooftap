@@ -11,7 +11,8 @@ import {
   type Document,
   type DocumentEntityType,
   type EntityFiles,
-  type ModuleFeatureId,
+  FILES_ROW_FEATURE,
+  FILES_ROW_ITEM_WORD,
 } from "@homeup/core";
 import {
   LeadingTile,
@@ -26,20 +27,6 @@ import { getCurrentSupabaseClient } from "@/lib/supabase-client";
 import { openDocumentExternally } from "./document-preview";
 import { LinkedFileList } from "./linked-file-list";
 import { pickDocumentFile } from "./pick-document-file";
-
-const FEATURE: Partial<Record<DocumentEntityType, ModuleFeatureId>> = {
-  household_task: "documents.tasks",
-  insurance_policy: "documents.insurance",
-  place: "places.documents",
-  car: "cars.documents",
-};
-
-const ITEM_WORD: Partial<Record<DocumentEntityType, string>> = {
-  household_task: "to-do",
-  insurance_policy: "policy",
-  place: "place",
-  car: "car",
-};
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const FilesRow = memoRow(FilesRowView);
@@ -69,7 +56,7 @@ function FilesRowView({
   privateItem?: boolean;
 }) {
   const modules = useModules();
-  const feature = FEATURE[entityType];
+  const feature = FILES_ROW_FEATURE[entityType];
   const enabled =
     !!feature &&
     modules.feature(feature) &&
@@ -137,7 +124,7 @@ function FilesRowView({
         busy={f.busy}
         onOpen={open}
         onRemove={remove}
-        removeLabel={`Remove from this ${ITEM_WORD[entityType] ?? "item"}`}
+        removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? "item"}`}
         candidates={f.candidates}
         onPick={pick}
         note={

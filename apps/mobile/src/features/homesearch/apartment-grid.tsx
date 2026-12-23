@@ -39,22 +39,12 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowUpDown, Check, Plus, Search } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, EmptyState, ListItem, ListItemContent, ListItemTitle } from '@homeup/ui';
-import { createdAtSortValue, type Agent, type ApartmentAgent, type ApartmentComment, type ApartmentWithScore, type Appointment } from '@homeup/core';
+import { createdAtSortValue, type Agent, type ApartmentAgent, type ApartmentComment, type ApartmentWithScore, type Appointment, type ApartmentSort, APARTMENT_SORT_OPTIONS } from '@homeup/core';
 import { ApartmentCard } from './apartment-card';
 
-export type SortOption = 'newest' | 'prelim' | 'score' | 'rent-asc' | 'rent-desc';
-
-const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: 'newest', label: 'Newest' },
-  { value: 'prelim', label: 'Prelim score' },
-  { value: 'score', label: 'Checklist score' },
-  { value: 'rent-asc', label: 'Rent (low → high)' },
-  { value: 'rent-desc', label: 'Rent (high → low)' },
-];
-
-export function SortPicker({ value, onChange }: { value: SortOption; onChange: (v: SortOption) => void }) {
+export function SortPicker({ value, onChange }: { value: ApartmentSort; onChange: (v: ApartmentSort) => void }) {
   const [open, setOpen] = React.useState(false);
-  const current = SORT_OPTIONS.find((o) => o.value === value)!;
+  const current = APARTMENT_SORT_OPTIONS.find((o) => o.value === value)!;
 
   return (
     <>
@@ -72,7 +62,7 @@ export function SortPicker({ value, onChange }: { value: SortOption; onChange: (
       <BottomSheet open={open} onOpenChange={setOpen}>
         <View className="px-2 pb-2">
           <Text className="px-2 py-1 text-micro-label uppercase text-muted-foreground">Sort by</Text>
-          {SORT_OPTIONS.map((opt) => (
+          {APARTMENT_SORT_OPTIONS.map((opt) => (
             <ListItem
               key={opt.value}
               onPress={() => {
@@ -107,7 +97,7 @@ export interface ApartmentGridProps {
   /** A search / quick filter / agent filter narrows the list: show "N shown". */
   narrowed?: boolean;
   /** Controlled sort: the screen renders `SortPicker` in its search row (H5). */
-  sortBy?: SortOption;
+  sortBy?: ApartmentSort;
   onClearFilters?: () => void;
 }
 
@@ -127,7 +117,7 @@ export function ApartmentGrid({
   onClearFilters,
 }: ApartmentGridProps) {
   const router = useRouter();
-  const [localSort, setLocalSort] = React.useState<SortOption>('newest');
+  const [localSort, setLocalSort] = React.useState<ApartmentSort>('newest');
   const sortBy = controlledSort ?? localSort;
 
   const agentMap = React.useMemo(() => {

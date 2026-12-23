@@ -7,12 +7,10 @@
 // core usePlace; this only draws them.
 // Phone twin: apps/mobile/src/components/assets/assigned-row.tsx.
 import { X, type IconComponent } from "@/components/ui/icons";
-import { ASSET_LINK_ROLE_LABEL, placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue } from '@homeup/core';
+import { placeChipFill, type AssetLinkRole, type AssignableItem, type SectionHue, assetRoleChoices } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ChoiceChips, PropertyRow } from '@/components/ui/item-sheet';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
-
-const roleChoices = (roles: readonly AssetLinkRole[]) => [{ value: '' as const, label: 'Other' }, ...roles.map((r) => ({ value: r, label: ASSET_LINK_ROLE_LABEL[r] }))];
 
 export function AssignedRow({
   id,
@@ -73,7 +71,7 @@ export function AssignedRow({
               <ChoiceChips
                 // The picked role wears the same lime sticker as the place's own chips.
                 sticker={placeChipFill('role')}
-                options={roleChoices(roles)}
+                options={assetRoleChoices(roles)}
                 value={item.role ?? ''}
                 onChange={(r) => onRole(item, r || null)}
                 ariaLabel={`What ${item.title} is for`}

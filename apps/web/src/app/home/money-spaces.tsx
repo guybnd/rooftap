@@ -35,6 +35,7 @@ import {
   useModules,
   useMonthTotals,
   useStoreHelpers,
+  MONEY_SPACE_FILL_CLASS,
 } from '@homeup/core';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { CostModal } from '@/app/costs/cost-modal';
@@ -44,8 +45,6 @@ import { GoalStatusLines } from '@/app/costs/goal-status';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { HubTile, TileHeader, stopNav } from './hub-shared';
-
-const TONE_FILL = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', neutral: 'bg-foreground/45' } as const;
 
 export function BudgetSpace({
   group,
@@ -105,7 +104,7 @@ export function BudgetSpace({
           )}
           {!month ? null : budgetCents != null ? (
             // Solid: paid so far. Faint: what is still to come this month.
-            <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={TONE_FILL[tone]} status={tone === "success" ? "fine" : undefined} className="h-[3px]" />
+            <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={MONEY_SPACE_FILL_CLASS[tone]} status={tone === "success" ? "fine" : undefined} className="h-[3px]" />
           ) : (
             <p className="text-xs text-muted-foreground">Set a monthly budget in Costs to track spend against it.</p>
           )}

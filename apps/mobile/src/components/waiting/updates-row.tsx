@@ -5,16 +5,10 @@
 import * as React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ListChecks } from '@homeup/ui/src/icons';
-import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy } from '@homeup/core';
+import { commentLineParts, useEntityCommentCount, type CommentItemPrivacy, UPDATES_TABLE } from '@homeup/core';
 import { EntityComments, PropertyDetailQuote, PropertyIcon, PropertyRow, memoRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-
-/** The comments table behind each kind of item. */
-export const UPDATES_TABLE = {
-  household_task: { table: 'household_task_comments', fkColumn: 'household_task_id' },
-  insurance_policy: { table: 'insurance_policy_comments', fkColumn: 'insurance_policy_id' },
-} as const;
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const UpdatesRow = memoRow(UpdatesRowView);

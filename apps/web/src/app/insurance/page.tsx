@@ -30,6 +30,7 @@ import {
   type InsuranceKind,
   type InsurancePolicy,
   pageReady,
+  memberLabel,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -50,7 +51,6 @@ import { PolicyFormSheet } from './policy-form-sheet';
 import { RenewalSheet } from './renewal-sheet';
 import { PolicyCardSheet } from './policy-card-sheet';
 import { GapsSheet } from './gaps-sheet';
-import { memberLabel } from '../setup/member-label';
 import { CoverMapCard, KpiStrip, OutgoingsCard, PolicyTable, SpendCard, TimelineCard } from './dashboard';
 import { SkeletonPage } from "@/components/ui/skeleton";
 

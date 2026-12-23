@@ -52,6 +52,7 @@ import {
   type ShopperPriceSnapshot,
   type ScoutPrefill,
   pageReady,
+  SHOPPER_TABS,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -64,12 +65,6 @@ import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet'
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { compareStrings } from '@homeup/core';
-
-const TABS: { value: ShopperWantStatus; label: string }[] = [
-  { value: 'watching', label: 'Watching' },
-  { value: 'idea', label: 'Ideas' },
-  { value: 'bought', label: 'Bought' },
-];
 
 export default function ShopperScreen() {
   const insets = useSafeAreaInsets();
@@ -255,7 +250,7 @@ export default function ShopperScreen() {
         </EmptyState>
       ) : (
         <>
-          <SegmentedControl accessibilityLabel="Show" value={tab} onChange={setTab} options={TABS} />
+          <SegmentedControl accessibilityLabel="Show" value={tab} onChange={setTab} options={SHOPPER_TABS} />
           {shown.length === 0 && (
             <Text className="px-1 py-8 text-center text-sm text-muted-foreground">
               {tab === 'watching' ? 'Nothing being watched.' : tab === 'idea' ? 'No ideas saved.' : 'Nothing bought yet.'}

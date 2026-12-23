@@ -13,7 +13,7 @@
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound } from "@/components/ui/icons";
-import { ASSET_COST_ROLES, PLACE_ROLE_LABEL, placeChipFill, rentLastDay, rentDefaultDay, todayISO, usePlace, type AssignableItem, type Place, type PlaceRole, type RentCell, type RentStatus } from '@homeup/core';
+import { ASSET_COST_ROLES, placeChipFill, rentLastDay, rentDefaultDay, todayISO, usePlace, type AssignableItem, type Place, type PlaceRole, type RentCell, type RentStatus, RENT_CHOICES, PLACE_ROLE_OPTIONS } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { DatePicker } from '@/components/date-picker';
 import { ChoiceChips, PropertyGroup, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';
@@ -25,12 +25,6 @@ import { MonthGrid } from './month-grid';
 
 // The mock's glyphs: a bank, a key, a person.
 const FACT_ICON = { mortgage: Landmark, lease: KeyRound, tenants: UserRound } as const;
-const ROLES = (['we_are_paid', 'we_pay'] as const).map((value) => ({ value, label: PLACE_ROLE_LABEL[value] }));
-const RENT_CHOICES: { value: RentStatus | 'missing'; label: string }[] = [
-  { value: 'in', label: 'In' },
-  { value: 'late', label: 'Late' },
-  { value: 'missing', label: 'Not in' },
-];
 
 export function PlaceSheet({
   open,
@@ -84,7 +78,7 @@ export function PlaceSheet({
       heroLine={v.hero.value ? `${v.hero.label} · ${v.heroLine}` : `Assign a Costs line as Rent · ${v.heroLine}`}
     >
         <ChoiceChips<PlaceRole>
-          sticker={placeChipFill('role')} options={ROLES} value={place.role} onChange={(r) => onRole(place, r)} ariaLabel="Money" />
+          sticker={placeChipFill('role')} options={PLACE_ROLE_OPTIONS} value={place.role} onChange={(r) => onRole(place, r)} ariaLabel="Money" />
 
         <PropertyGroup>
           {v.facts.map((f) => (

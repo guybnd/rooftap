@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { saveUserSettings } from "@homeup/core";
+import { saveUserSettings, type McpConnection } from "@homeup/core";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -148,19 +148,10 @@ export function McpSettings() {
   );
 }
 
-interface Connection {
-  id: string;
-  clientName: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  /** Marked on the consent screen as heard by the whole household. Absent from older servers. */
-  sharedDevice?: boolean;
-}
-
 // Apps connected by signing in to Rooftap (MCP sign-in, lib/mcp-oauth.ts),
 // with the address to give them. The bot API key panel covers key-based agents.
 function ConnectedApps() {
-  const [connections, setConnections] = useState<Connection[] | null>(null);
+  const [connections, setConnections] = useState<McpConnection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
 

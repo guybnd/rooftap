@@ -9,13 +9,10 @@
 import { View } from 'react-native';
 import { FileText } from '@homeup/ui/src/icons';
 import { Button, Input, Text, toast } from '@homeup/ui';
-import { BANK_IMPORT_HELP, BANK_IMPORT_SHARE_CHOICES, csvSpanLabel, formatMoney, useBankImport, useModules } from '@homeup/core';
+import { BANK_IMPORT_HELP, BANK_IMPORT_SHARE_CHOICES, csvSpanLabel, formatMoney, useBankImport, useModules, BANK_IMPORT_OLD_SERVER, AUTO_COSTS_HELP } from '@homeup/core';
 import { bankImportApi, pickStatementFile } from '@/features/costs/up-bank-api';
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
-const OLD_SERVER = 'Your Rooftap server needs an update before it can import bank statements.';
-const AUTO_COSTS_HELP =
-  'Each payee in your joint accounts gets a cost line, and new payments land on it. Move a line to another category and later payments follow it.';
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 export function BankImportSettings() {
@@ -23,7 +20,7 @@ export function BankImportSettings() {
   const supported = modules.server('connectors.bank-import');
   const s = useBankImport(bankImportApi, { enabled: supported, notify: (m) => toast.success(m) });
 
-  if (!supported) return <SettingsPanel icon={FileText} title="Bank statement" description={OLD_SERVER} />;
+  if (!supported) return <SettingsPanel icon={FileText} title="Bank statement" description={BANK_IMPORT_OLD_SERVER} />;
   if (!s.status) return null;
   const { status, draft, preview } = s;
 

@@ -32,6 +32,11 @@ import {
   weekStrip,
   weekStripMonth,
   weekStripOffsetFor,
+  type ItemSheetQuickField,
+  type ItemSheetTitleMark,
+  type PropertyRowProps,
+  type ChoiceOption,
+  type PersonOption,
 } from "@homeup/core";
 
 import { cn } from "@/lib/utils";
@@ -63,24 +68,6 @@ const WOBBLE_FRAMES = wordPopWobbleFrames();
 const PILL_FRAMES = WORD_POP_PILL_KEYS.at.map((offset, i) => ({ transform: `scale(${WORD_POP_PILL_KEYS.scale[i]})`, offset }));
 
 type SectionIcon = React.ComponentType<{ className?: string; strokeWidth?: number }>;
-
-/** A chip on the quick line. Its editor opens in the tray under the line. */
-export interface ItemSheetQuickField {
-  id: string;
-  label: string;
-  icon?: React.ReactNode;
-  set?: boolean;
-  /** Words in the title set this value: the chip lights with them. */
-  lit?: boolean;
-  trayLabel: string;
-  editor: React.ReactNode;
-}
-
-/** Words in the title that set a field: lit in place (core matchTitleWords). */
-export interface ItemSheetTitleMark {
-  start: number;
-  end: number;
-}
 
 export interface ItemSheetProps {
   open: boolean;
@@ -620,21 +607,6 @@ export function useClosePropertyRow(): () => void {
   }, [ctx, trayCtx]);
 }
 
-export interface PropertyRowProps {
-  id: string;
-  leading: React.ReactNode;
-  label: string;
-  value?: string;
-  valueSet?: boolean;
-  error?: string | null;
-  control?: React.ReactNode;
-  children?: React.ReactNode;
-  /** The value said in full under the label while the row is closed and set (the whole note, the files, the latest comment) (S3). */
-  detail?: React.ReactNode;
-  /** While the value is still loading, the row stays in the list it is in, so it never moves (and reloads) on its first empty frame. */
-  pending?: boolean;
-}
-
 /** A line item that states one property and opens its editor in place (E2, E3). */
 export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children, detail, pending }: PropertyRowProps) {
   const ctx = React.useContext(PropertyGroupContext);
@@ -776,11 +748,6 @@ export function JustMeRow({ checked, onChange, disabled }: { checked: boolean; o
 }
 
 // ── Editors ─────────────────────────────────────────────────────────────
-
-export interface ChoiceOption<T extends string> {
-  value: T;
-  label: string;
-}
 
 /** Quick choices as chips. Arrow keys move between them. */
 export function ChoiceChips<T extends string>({
@@ -925,12 +892,6 @@ export function TimeEditor({ value, onChange }: { value: string; onChange: (valu
       </div>
     </div>
   );
-}
-
-export interface PersonOption {
-  id: string;
-  name: string;
-  face: React.ReactNode;
 }
 
 /** Faces to tap (Who editor). */

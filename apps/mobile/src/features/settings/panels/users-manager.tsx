@@ -21,8 +21,7 @@ import { Text, BottomSheet, Button, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 import { api } from '@/lib/api-client';
 import { SettingsPanel } from './settings-panel';
-
-type CreatedAccount = { email: string; password: string; displayName: string };
+import type { CreatedAccount } from '@homeup/core';
 
 async function callAdminUsersApi(method: 'POST', body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const res = await api.fetch('/api/admin/users', { method, body: JSON.stringify(body) });

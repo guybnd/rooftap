@@ -39,6 +39,8 @@ import {
   type OccasionsApi,
   type WishlistItem,
   pageReady,
+  MICRO_LABEL_CLASS,
+  type MemberProfiles,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -61,9 +63,6 @@ import { AddButton } from '@/components/ui/add-button';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
-const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 type Previews = ReturnType<typeof useListPreviews>;
 
 export default function OccasionsPage() {
@@ -180,7 +179,7 @@ export default function OccasionsPage() {
 
                       {api.occasions.length > 0 && (
                         <div className="space-y-1.5">
-                          <p className={MICRO}>Occasions</p>
+                          <p className={MICRO_LABEL_CLASS}>Occasions</p>
                           <ListGroup cap={false}>
                             {occasionRows.shown.map((o) => (
                               <ListItem key={o.id} asChild className={cn('cursor-pointer hover:bg-muted/50', focus?.id === o.id && 'bg-muted/40')}>
@@ -207,7 +206,7 @@ export default function OccasionsPage() {
                     <div className="space-y-5">
                       <div className="space-y-1.5">
                         <div className="flex items-baseline justify-between gap-2">
-                          <p className={MICRO}>My wishlist</p>
+                          <p className={MICRO_LABEL_CLASS}>My wishlist</p>
                           <span className="px-1 text-[11px] text-muted-foreground">Everyone can see this</span>
                         </div>
                         <ListGroup cap={false}>
@@ -345,7 +344,7 @@ function FocusBlock({
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <p className={MICRO}>{heading}</p>
+        <p className={MICRO_LABEL_CLASS}>{heading}</p>
         <button type="button" onClick={onEditOccasion} className="min-h-9 px-1 text-[12.5px] font-medium text-primary hover:underline">
           Edit
         </button>
@@ -476,7 +475,7 @@ function OtherWishlist({
   const rows = previews.rows(`wishes:${userId}`, items, OCCASIONS_PREVIEW.wishes);
   return (
     <div className="space-y-1.5">
-      <p className={MICRO}>{name}&apos;s wishlist</p>
+      <p className={MICRO_LABEL_CLASS}>{name}&apos;s wishlist</p>
       <ListGroup>
         {rows.shown.map((w) => {
           const taken = takenBy(w, api.ideas);

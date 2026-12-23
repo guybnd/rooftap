@@ -32,6 +32,10 @@ import {
   useCarePicker,
   type CareJob,
   type GroupMember,
+  type MemberProfiles,
+  type CareMode,
+  CARE_MODES,
+  memberLabel,
 } from '@homeup/core';
 import { HeroLede, SegmentMeter } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
@@ -46,17 +50,7 @@ import { CareKpiStrip, CareYearStrip, WearBar } from './care-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { memberLabel } from '../member-label';
 import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
-
-type Profiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
-type CareMode = 'due' | 'seasons' | 'rooms';
-
-const MODES: { value: CareMode; label: string }[] = [
-  { value: 'due', label: 'Due' },
-  { value: 'seasons', label: 'Seasons' },
-  { value: 'rooms', label: 'Rooms' },
-];
 
 const DUE_TONE = { overdue: 'text-destructive', soon: 'text-warning', later: '' } as const;
 
@@ -79,7 +73,7 @@ export function CareView({
   currentUserId: string | null;
   region: string | null | undefined;
   groupMembers: GroupMember[];
-  memberProfiles: Profiles;
+  memberProfiles: MemberProfiles;
   setupRooms: string[];
 }) {
   const care = useCareJobs(groupId, currentUserId, region);
@@ -279,7 +273,7 @@ export function CareView({
             <CareYearStrip key="year" weeks={year.weeks} from={year.from} />
           ) : (
             <div key="jobs" className="space-y-5">
-            <SegmentedControl options={MODES} value={mode} onChange={setMode} size="sm" ariaLabel="Show jobs" className="w-full sm:w-auto" />
+            <SegmentedControl options={CARE_MODES} value={mode} onChange={setMode} size="sm" ariaLabel="Show jobs" className="w-full sm:w-auto" />
 
             {overview.active === 0 && (
               <p className="rounded-3xl bg-card px-4 py-3 text-sm text-muted-foreground">

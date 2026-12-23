@@ -16,13 +16,12 @@ import {
   type GroupEvent,
   type HouseholdTask,
   type EventLeg,
+  type MemberProfiles,
 } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useEventForecast } from './use-event-forecast';
 import { useLegTravel } from './use-event-travel';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 function memberLabel(userId: string, profiles: MemberProfiles | undefined): string {
   const profile = profiles?.[userId];

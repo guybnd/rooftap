@@ -16,7 +16,7 @@
 import { Fragment, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/lib/toast';
-import { WithHelperEntry, useHelperOn } from '@/components/helper-button';
+import { WithHelperEntry } from '@/components/helper-button';
 import { CommentLine } from '@/components/comment-line';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
@@ -91,6 +91,13 @@ import {
   costKpis,
   type CategoryTrend,
   type ScreenPanelsApi,
+  COST_SCOPE_OPTIONS,
+  COST_LINE_SHADES,
+  useHelperOn,
+  type CostInsightsCardProps,
+  latestCategory,
+  type CategoryPick,
+  type CostRowSheetState,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { upBankApi } from '@/lib/up-bank-client';
@@ -99,13 +106,12 @@ import { useTheme } from '@/components/theme-provider';
 import { CategoryGlyph } from './category-glyph';
 import { ChangeChip, CostKpiStrip, Spark } from './cost-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
-import type { CostInsightsCardProps } from './cost-insights';
 import { ToSortCard } from './to-sort-card';
-import { CostsGlanceCard, latestCategory } from './costs-glance';
+import { CostsGlanceCard } from './costs-glance';
 import { GoalStatusLines } from './goal-status';
 import { TransactionSheet } from './money-view';
-import { CategoryPickerSheet, type CategoryPick } from './category-picker';
-import { CostRowShell, CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
+import { CategoryPickerSheet } from './category-picker';
+import { CostRowShell, CostRowSheet } from './cost-row-sheet';
 import { commit, success } from '@/lib/haptics';
 import { Cheer, CheerGlow } from '@/components/ui/cheer-burst';
 import { AddButton } from '@/components/ui/add-button';
@@ -408,7 +414,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       <div className="flex items-center gap-1">
         {scope ? (
           <div role="radiogroup" aria-label="Whose costs" className="flex flex-1 items-center gap-4">
-            {SCOPES.map((o) => (
+            {COST_SCOPE_OPTIONS.map((o) => (
               <button
                 key={o.value}
                 type="button"
@@ -526,12 +532,6 @@ export function CostsOverview(props: CostsOverviewProps) {
     </RowCommentsProvider>
   );
 }
-
-const SCOPES = [
-  { value: 'household', label: 'Household' },
-  { value: 'mine', label: 'Personal' },
-] as const;
-
 
 function Hero({
   month,
@@ -694,7 +694,7 @@ function MonthChart({
                   : bar.segments.map((seg) => (
                   <span
                     key={seg.key}
-                    className={cn('block', fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')}
+                    className={cn('block', fillOf(seg.category), focus && COST_LINE_SHADES[seg.shade % COST_LINE_SHADES.length], focus && 'border-t border-background/40')}
                     style={{ height: Math.max(1, h(seg.cents)) }}
                     onMouseEnter={(e) => {
                       e.stopPropagation();
@@ -727,9 +727,6 @@ function MonthChart({
     </div>
   );
 }
-
-/** Shades for a category's lines, so neighbours in a bar stand apart. */
-const SHADES = ['opacity-100', 'opacity-70', 'opacity-50', 'opacity-85', 'opacity-60', 'opacity-40'];
 
 function fillOf(category: CostCategory | null): string {
   return category ? CATEGORY_COLOR[category].fill : 'bg-muted-foreground/60';

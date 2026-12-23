@@ -25,22 +25,14 @@ import {
   parsePriceInput,
   type ShopperWant,
   type ShopperWantStatus,
+  WANT_STATUS_LABEL,
+  wantPriceText,
 } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { useDataCache } from '@/lib/data-cache';
 import { KeepFromField } from './keep-from-field';
 
 const SHOPPER_SECTION = { id: 'shopper', Icon: ShoppingBag };
-
-const STATUS_LABEL: Record<ShopperWantStatus, string> = {
-  watching: 'Watching',
-  idea: 'Idea',
-  bought: 'Bought',
-};
-
-function centsText(cents: number | null): string {
-  return cents == null ? '' : String(cents / 100);
-}
 
 export function WantFormSheet({
   open,
@@ -62,8 +54,8 @@ export function WantFormSheet({
 }) {
   const [title, setTitle] = React.useState(want?.title ?? '');
   const [query, setQuery] = React.useState(want?.query ?? '');
-  const [target, setTarget] = React.useState(centsText(want?.target_cents ?? null));
-  const [budget, setBudget] = React.useState(centsText(want?.budget_cents ?? null));
+  const [target, setTarget] = React.useState(wantPriceText(want?.target_cents ?? null));
+  const [budget, setBudget] = React.useState(wantPriceText(want?.budget_cents ?? null));
   const [needBy, setNeedBy] = React.useState(want?.need_by ?? '');
   const [notes, setNotes] = React.useState(want?.notes ?? '');
   const [status, setStatus] = React.useState<ShopperWantStatus>(want?.status ?? 'watching');
@@ -157,7 +149,7 @@ export function WantFormSheet({
             onChange={setStatus}
             options={(want ? SHOPPER_WANT_STATUSES : SHOPPER_WANT_STATUSES.filter((s) => s !== 'bought')).map((s) => ({
               value: s,
-              label: STATUS_LABEL[s],
+              label: WANT_STATUS_LABEL[s],
             }))}
           />
         </FieldRow>

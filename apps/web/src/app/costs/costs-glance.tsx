@@ -13,7 +13,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   CATEGORY_COLOR,
   DEFAULT_RECENT_SPEND,
-  costCategoryFromUp,
   formatMoney,
   hasUnseenInsights,
   markInsightsSeen,
@@ -31,17 +30,19 @@ import {
   type RecentSpendPrefs,
   type RecentSpendState,
   type SpendingTransaction,
+  GLANCE_BARE_CLASS,
+  latestCategory,
+  SPEND_VERDICT_CLASS,
+  type CostInsightsCardProps,
 } from '@homeup/core';
 import { tick } from '@/lib/haptics';
 import { upBankApi } from '@/lib/up-bank-client';
 import { cn } from '@/lib/utils';
 import { CategoryGlyph } from './category-glyph';
-import { CostInsightsCard, type CostInsightsCardProps } from './cost-insights';
+import { CostInsightsCard } from './cost-insights';
 
 const LABEL = 'text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground';
 const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[var(--card-shadow)]';
-/** Inside another card: rules above and below instead of a frame. */
-const BARE = 'overflow-hidden border-y border-border/60';
 
 export interface GlancePage {
   key: string;
@@ -143,7 +144,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
     return (
       <section className="space-y-2" aria-label={pages[0].label}>
         <h2 className={cn(LABEL, bare ? 'px-4' : 'px-1')}>{pages[0].label}</h2>
-        <div className={bare ? BARE : CARD}>{pages[0].node}</div>
+        <div className={bare ? GLANCE_BARE_CLASS : CARD}>{pages[0].node}</div>
       </section>
     );
   }
@@ -188,7 +189,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
           const n = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
           if (n !== at && n >= 0 && n < pages.length) setPage(n);
         }}
-        className={cn(bare ? BARE : CARD, 'flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
+        className={cn(bare ? GLANCE_BARE_CLASS : CARD, 'flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
       >
         {pages.map((p, n) => (
           <div key={p.key} role="tabpanel" aria-label={p.label} aria-hidden={n !== at} className="w-full shrink-0 snap-start">
@@ -203,11 +204,6 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
       </div>
     </section>
   );
-}
-
-/** A latest payment's category: its cost line's, else the bank's. */
-export function latestCategory(t: SpendingTransaction, line: CostItem | undefined): CostCategory | null {
-  return line?.category ?? (t.category ? costCategoryFromUp(t.category) : null);
 }
 
 /** The last few payments, as rows. */
@@ -262,8 +258,6 @@ export function LatestRows({
   );
 }
 
-const VERDICT_TONE = { under: 'text-success', usual: 'text-muted-foreground', over: 'text-warning' } as const;
-
 /**
  * The Latest page with recent spending on top (Guy, 2026-10-24): a box per
  * window (today, 3 days, 7 days by default), each against a usual stretch.
@@ -310,7 +304,7 @@ export function LatestPage({
               >
                 <span className={cn(LABEL, on && 'text-foreground')}>{w.label}</span>
                 <span className="text-lg font-semibold tabular-nums text-foreground">{formatMoney(w.cents)}</span>
-                {verdict ? <span className={cn('truncate text-[11px] tabular-nums', VERDICT_TONE[w.verdict!])}>{verdict}</span> : null}
+                {verdict ? <span className={cn('truncate text-[11px] tabular-nums', SPEND_VERDICT_CLASS[w.verdict!])}>{verdict}</span> : null}
               </button>
             );
           })}

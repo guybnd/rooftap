@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError, pageReady } from '@homeup/core';
+import { reportError, pageReady, type TaskGroupBy, memberLabel } from '@homeup/core';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { HelperMenuItem } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -32,7 +32,6 @@ import { ListGroup } from '@/components/ui/list-item';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { useFuzzySearch } from '@/hooks/use-fuzzy-search';
 import { PopMenu, MenuItem } from '../setup/pop-menu';
-import { memberLabel } from '../setup/member-label';
 import {
   generateMovingTasks,
   fetchTaskTemplateKeys,
@@ -57,8 +56,6 @@ import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 // FLUX-60: Household tasks & reminders — generic recurring tasks + moving template
 // FLUX-64: Mobile-first UX pass — overflow menus, pill filters, group-by, undo toasts
 // FLUX-150: Legend-State local-first migration
-
-type GroupBy = 'date' | 'person';
 
 export default function TasksPage() {
   const { group, groupMembers, memberProfiles, currentUserId, userSettings, loading: cacheLoading } = useDataCache();
@@ -110,7 +107,7 @@ export default function TasksPage() {
   const wide = useWideLayout();
   const [whoFilter, setWhoFilter] = useState<TaskWhoFilter>('all');
   const [search, setSearch] = useState('');
-  const [groupBy, setGroupBy] = useState<GroupBy>('date');
+  const [groupBy, setGroupBy] = useState<TaskGroupBy>('date');
   // Tasks added via quick-add this session — surfaced at the top so a freshly
   // added task is immediately visible/editable instead of sinking into a bucket
   // further down the list. Each pin self-expires after PIN_MS so the task then

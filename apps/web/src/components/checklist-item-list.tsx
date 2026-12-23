@@ -38,23 +38,15 @@ import {
   partitionDone,
   useScratchHold,
   type Checklist,
-  type ChecklistSortMode,
   type ChecklistTaskItem,
   formatPastDay,
   currencySymbol,
+  type MemberProfiles,
+  type ChecklistItemListViewPrefs,
+  memberLabel,
 } from '@homeup/core';
 import { EditableText } from '@/components/ui/editable-text';
-import { memberLabel } from '@/app/setup/member-label';
 import { cn } from '@/lib/utils';
-
-export interface ChecklistItemListViewPrefs {
-  sortMode: ChecklistSortMode;
-  completedToBottom: boolean;
-  collapsed: boolean;
-  setCollapsed: (on: boolean) => void;
-}
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 export interface ChecklistItemListProps {
   checklist: Checklist;

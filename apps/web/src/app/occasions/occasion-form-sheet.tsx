@@ -12,6 +12,7 @@ import {
   type GroupMember,
   type Occasion,
   type OccasionsApi,
+  type MemberProfiles,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
@@ -21,8 +22,6 @@ import { cn } from '@/lib/utils';
 
 const OCCASIONS_SECTION = { id: 'occasions', Icon: Gift };
 const CHIP = 'min-h-9 rounded-full px-3 text-[12.5px] font-medium';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 export function OccasionFormSheet({
   isOpen,

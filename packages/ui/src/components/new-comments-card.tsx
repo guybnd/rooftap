@@ -6,11 +6,9 @@ import * as React from 'react';
 import { AppState, Pressable, View } from 'react-native';
 import { Text } from './text';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { COMMENT_LOOK, openCommentsSheet, useUnreadComments, type UnreadComments } from '@homeup/core';
+import { COMMENT_LOOK, openCommentsSheet, useUnreadComments, type UnreadComments, type MemberProfiles } from '@homeup/core';
 import { ListGroup } from './list-item';
 import * as haptics from '../lib/haptics';
-
-type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
 
 export interface NewCommentsCardProps {
   supabase: SupabaseClient;
