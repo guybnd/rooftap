@@ -9,4 +9,5 @@
 // the OAuth tokens are even parsed.
 // /signup makes an account with no session yet.
 // /dev-sign-in waits for a session from an adb link (dev variant only).
-export const PRE_AUTH_ROUTES = ['/server-picker', '/login', '/callback', '/signup', '/dev-sign-in'];
+// /dev-bench draws made-up rows for speed runs (dev and perf variants only).
+export const PRE_AUTH_ROUTES = ['/server-picker', '/login', '/callback', '/signup', '/dev-sign-in', '/dev-bench'];

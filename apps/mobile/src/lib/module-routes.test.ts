@@ -28,6 +28,8 @@ const EXPECTED: Record<string, string | null> = {
   // QA film of the shared loading shape for the dev build (HOUP-719)
   'dev-loading-shape': null,
   // QA check that a draw order set on the UI thread holds (HOUP-987)
+  // shared parts with no account, for speed comparisons on an emulator (HOUP-1046)
+  'dev-bench': null,
   // look switch for frame scans on dev and perf builds (HOUP-977)
   'dev-theme': null,
 };

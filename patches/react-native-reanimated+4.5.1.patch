@@ -1,5 +1,5 @@
 diff --git a/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NodesManager.kt b/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
-index 67a85b8..ae0ead8 100644
+index 67a85b8..0198758 100644
 --- a/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
 +++ b/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
 @@ -205,6 +205,14 @@ class NodesManager(
@@ -17,3 +17,367 @@ index 67a85b8..ae0ead8 100644
                  // Ensure draw-pass tracking is attached before event handling; the backend reads
                  // isInDrawPass during receiveEvent.
                  mDrawPassDetector.initialize()
+diff --git a/node_modules/react-native-reanimated/lib/module/hook/utils.js b/node_modules/react-native-reanimated/lib/module/hook/utils.js
+index f3dc69e..7eef9bb 100644
+--- a/node_modules/react-native-reanimated/lib/module/hook/utils.js
++++ b/node_modules/react-native-reanimated/lib/module/hook/utils.js
+@@ -15,6 +15,40 @@ export function isAnimated(prop) {
+   return false;
+ }
+ 
++/**
++ * Rooftap (HOUP-1046): a style value is the same when what it holds is the same.
++ * A style builds a `transformOrigin` or a shadow as a new array or
++ * object each run, so comparing by reference sent the whole style to the view
++ * on every run, also when nothing had changed.
++ */
++function sameStyleValue(a, b) {
++  'worklet';
++  if (Object.is(a, b)) {
++    return true;
++  }
++  if (
++    typeof a !== 'object' ||
++    typeof b !== 'object' ||
++    a === null ||
++    b === null ||
++    Array.isArray(a) !== Array.isArray(b)
++  ) {
++    return false;
++  }
++  const x = a;
++  const y = b;
++  const keys = Object.keys(x);
++  if (keys.length !== Object.keys(y).length) {
++    return false;
++  }
++  for (const key of keys) {
++    if (!(key in y) || !sameStyleValue(x[key], y[key])) {
++      return false;
++    }
++  }
++  return true;
++}
++
+ // This function works because `Object.keys`
+ // return empty array of primitives and on arrays
+ // it returns array of its indices.
+@@ -27,7 +61,15 @@ export function shallowEqual(a, b) {
+     return false;
+   }
+   for (let i = 0; i < aKeys.length; i++) {
+-    if (a[aKeys[i]] !== b[aKeys[i]]) {
++    // A `transform` list still counts as new each time a style runs: Android
++    // can drop a transform sent while React commits, and the app sends an
++    // unchanged one again to repair that (`useRedrawOnScreen`).
++    const key = aKeys[i];
++    if (
++      key === 'transform'
++        ? !Object.is(a[key], b[key])
++        : !sameStyleValue(a[key], b[key])
++    ) {
+       return false;
+     }
+   }
+diff --git a/node_modules/react-native-reanimated/lib/module/mappers.js b/node_modules/react-native-reanimated/lib/module/mappers.js
+index 5ecdd09..5cebb14 100644
+--- a/node_modules/react-native-reanimated/lib/module/mappers.js
++++ b/node_modules/react-native-reanimated/lib/module/mappers.js
+@@ -8,6 +8,13 @@ function createMapperRegistry() {
+ 
+   const mappers = new Map();
+   let sortedMappers = [];
++  // Rooftap (HOUP-1046): a mapper wakes only for values its last run read. Its
++  // inputs are every shared value its closure can reach, so an object of shared
++  // values woke every style that held the object when any one of them moved.
++  // Each run has its own number. A shared value's getter notes the run that read
++  // it (mutables.ts), and its listener hands that number back here. While a
++  // mapper runs, and before its first run, every input counts as read.
++  let runCount = 0;
+   let runRequested = false;
+   let processingMappers = false;
+   function updateMappersOrder() {
+@@ -86,11 +93,19 @@ function createMapperRegistry() {
+         for (const mapper of sortedMappers) {
+           if (mapper.dirty) {
+             mapper.dirty = false;
++            mapper.run = 0;
++            const run = {
++              id: mapper.id,
++              run: ++runCount
++            };
++            global.__mapperReading = run;
+             mapper.worklet();
++            mapper.run = run.run;
+           }
+         }
+       }
+     } finally {
++      global.__mapperReading = undefined;
+       processingMappers = false;
+       const finalizers = mapperRunFinalizers;
+       mapperRunFinalizers = [];
+@@ -169,13 +184,17 @@ function createMapperRegistry() {
+         dirty: true,
+         worklet,
+         inputs: extractInputs(inputs, []),
+-        outputs
++        outputs,
++        run: 0
+       };
+       mappers.set(mapper.id, mapper);
+       sortedMappers = [];
+       isAnyMapperDirty = true;
+       for (const sv of mapper.inputs) {
+-        sv.addListener(mapper.id, () => {
++        sv.addListener(mapper.id, (_value, readIn) => {
++          if (readIn !== undefined && mapper.run !== 0 && readIn !== mapper.run) {
++            return;
++          }
+           mapper.dirty = true;
+           isAnyMapperDirty = true;
+           if (SHOULD_BE_USE_WEB) {
+diff --git a/node_modules/react-native-reanimated/lib/module/mutables.js b/node_modules/react-native-reanimated/lib/module/mutables.js
+index 13de84c..75b7ab7 100644
+--- a/node_modules/react-native-reanimated/lib/module/mutables.js
++++ b/node_modules/react-native-reanimated/lib/module/mutables.js
+@@ -61,11 +61,17 @@ function mutableHostDecorator(mutable, dirtyFlag) {
+   'worklet';
+ 
+   const listeners = new Map();
++  // Rooftap (HOUP-1046): the last run in which each listening mapper read this value (see mappers.ts).
++  const readBy = new Map();
+   let value = mutable.value;
+   let isDirty = false;
+   Object.defineProperties(mutable, {
+     value: {
+       get() {
++        const reading = global.__mapperReading;
++        if (reading !== undefined && listeners.has(reading.id)) {
++          readBy.set(reading.id, reading.run);
++        }
+         return value;
+       },
+       set(newValue) {
+@@ -83,8 +89,8 @@ function mutableHostDecorator(mutable, dirtyFlag) {
+           this.setDirty(true);
+         }
+         value = newValue;
+-        listeners.forEach(listener => {
+-          listener(newValue);
++        listeners.forEach((listener, id) => {
++          listener(newValue, readBy.get(id) ?? 0);
+         });
+       }
+     },
+@@ -107,6 +113,7 @@ function mutableHostDecorator(mutable, dirtyFlag) {
+     removeListener: {
+       value: id => {
+         listeners.delete(id);
++        readBy.delete(id);
+       },
+       writable: true,
+       enumerable: true,
+diff --git a/node_modules/react-native-reanimated/src/commonTypes.ts b/node_modules/react-native-reanimated/src/commonTypes.ts
+index d31f281..eeef4ad 100644
+--- a/node_modules/react-native-reanimated/src/commonTypes.ts
++++ b/node_modules/react-native-reanimated/src/commonTypes.ts
+@@ -190,7 +190,10 @@ export interface SharedValue<Value = unknown> {
+   value: Value;
+   get(): Value;
+   set(value: Value | ((value: Value) => Value)): void;
+-  addListener: (listenerID: number, listener: (value: Value) => void) => void;
++  addListener: (
++    listenerID: number,
++    listener: (value: Value, readIn?: number) => void
++  ) => void;
+   removeListener: (listenerID: number) => void;
+   modify: (modifier?: (value: Value) => Value, forceUpdate?: boolean) => void;
+ }
+diff --git a/node_modules/react-native-reanimated/src/hook/utils.ts b/node_modules/react-native-reanimated/src/hook/utils.ts
+index 4a9686d..5aa5516 100644
+--- a/node_modules/react-native-reanimated/src/hook/utils.ts
++++ b/node_modules/react-native-reanimated/src/hook/utils.ts
+@@ -14,6 +14,40 @@ export function isAnimated(prop: unknown) {
+   return false;
+ }
+ 
++/**
++ * Rooftap (HOUP-1046): a style value is the same when what it holds is the same.
++ * A style builds a `transformOrigin` or a shadow as a new array or
++ * object each run, so comparing by reference sent the whole style to the view
++ * on every run, also when nothing had changed.
++ */
++function sameStyleValue(a: unknown, b: unknown): boolean {
++  'worklet';
++  if (Object.is(a, b)) {
++    return true;
++  }
++  if (
++    typeof a !== 'object' ||
++    typeof b !== 'object' ||
++    a === null ||
++    b === null ||
++    Array.isArray(a) !== Array.isArray(b)
++  ) {
++    return false;
++  }
++  const x = a as Record<string, unknown>;
++  const y = b as Record<string, unknown>;
++  const keys = Object.keys(x);
++  if (keys.length !== Object.keys(y).length) {
++    return false;
++  }
++  for (const key of keys) {
++    if (!(key in y) || !sameStyleValue(x[key], y[key])) {
++      return false;
++    }
++  }
++  return true;
++}
++
+ // This function works because `Object.keys`
+ // return empty array of primitives and on arrays
+ // it returns array of its indices.
+@@ -27,7 +61,15 @@ export function shallowEqual<
+     return false;
+   }
+   for (let i = 0; i < aKeys.length; i++) {
+-    if (a[aKeys[i]] !== b[aKeys[i]]) {
++    // A `transform` list still counts as new each time a style runs: Android
++    // can drop a transform sent while React commits, and the app sends an
++    // unchanged one again to repair that (`useRedrawOnScreen`).
++    const key = aKeys[i];
++    if (
++      key === 'transform'
++        ? !Object.is(a[key], b[key])
++        : !sameStyleValue(a[key], b[key])
++    ) {
+       return false;
+     }
+   }
+diff --git a/node_modules/react-native-reanimated/src/mappers.ts b/node_modules/react-native-reanimated/src/mappers.ts
+index f9c53be..d9444d7 100644
+--- a/node_modules/react-native-reanimated/src/mappers.ts
++++ b/node_modules/react-native-reanimated/src/mappers.ts
+@@ -18,6 +18,7 @@ type Mapper = {
+   worklet: () => void;
+   inputs: MapperExtractedInputs;
+   outputs?: MapperOutputs;
++  run: number;
+ };
+ 
+ function createMapperRegistry() {
+@@ -25,6 +26,14 @@ function createMapperRegistry() {
+   const mappers = new Map<number, Mapper>();
+   let sortedMappers: Mapper[] = [];
+ 
++  // Rooftap (HOUP-1046): a mapper wakes only for values its last run read. Its
++  // inputs are every shared value its closure can reach, so an object of shared
++  // values woke every style that held the object when any one of them moved.
++  // Each run has its own number. A shared value's getter notes the run that read
++  // it (mutables.ts), and its listener hands that number back here. While a
++  // mapper runs, and before its first run, every input counts as read.
++  let runCount = 0;
++
+   let runRequested = false;
+   let processingMappers = false;
+ 
+@@ -107,11 +116,16 @@ function createMapperRegistry() {
+         for (const mapper of sortedMappers) {
+           if (mapper.dirty) {
+             mapper.dirty = false;
++            mapper.run = 0;
++            const run = { id: mapper.id, run: ++runCount };
++            global.__mapperReading = run;
+             mapper.worklet();
++            mapper.run = run.run;
+           }
+         }
+       }
+     } finally {
++      global.__mapperReading = undefined;
+       processingMappers = false;
+       const finalizers = mapperRunFinalizers;
+       mapperRunFinalizers = [];
+@@ -208,12 +222,16 @@ function createMapperRegistry() {
+         worklet,
+         inputs: extractInputs(inputs, []),
+         outputs,
++        run: 0,
+       };
+       mappers.set(mapper.id, mapper);
+       sortedMappers = [];
+       isAnyMapperDirty = true;
+       for (const sv of mapper.inputs) {
+-        sv.addListener(mapper.id, () => {
++        sv.addListener(mapper.id, (_value: unknown, readIn?: number) => {
++          if (readIn !== undefined && mapper.run !== 0 && readIn !== mapper.run) {
++            return;
++          }
+           mapper.dirty = true;
+           isAnyMapperDirty = true;
+           if (SHOULD_BE_USE_WEB) {
+diff --git a/node_modules/react-native-reanimated/src/mutables.ts b/node_modules/react-native-reanimated/src/mutables.ts
+index e98a4be..f1d4ac6 100644
+--- a/node_modules/react-native-reanimated/src/mutables.ts
++++ b/node_modules/react-native-reanimated/src/mutables.ts
+@@ -41,7 +41,7 @@ function checkInvalidWriteDuringRender() {
+   }
+ }
+ 
+-type Listener<TValue> = (newValue: TValue) => void;
++type Listener<TValue> = (newValue: TValue, readIn?: number) => void;
+ 
+ type PartialMutable<TValue> = Omit<Mutable<TValue>, 'get' | 'set'>;
+ 
+@@ -92,12 +92,18 @@ function mutableHostDecorator<TValue>(
+ ): ShareableHost<TValue> & Mutable<TValue> {
+   'worklet';
+   const listeners = new Map<number, Listener<TValue>>();
++  // Rooftap (HOUP-1046): the last run in which each listening mapper read this value (see mappers.ts).
++  const readBy = new Map<number, number>();
+   let value = mutable.value;
+   let isDirty = false;
+ 
+   Object.defineProperties(mutable, {
+     value: {
+       get() {
++        const reading = global.__mapperReading;
++        if (reading !== undefined && listeners.has(reading.id)) {
++          readBy.set(reading.id, reading.run);
++        }
+         return value;
+       },
+       set(newValue) {
+@@ -116,8 +122,8 @@ function mutableHostDecorator<TValue>(
+           this.setDirty(true);
+         }
+         value = newValue;
+-        listeners.forEach((listener) => {
+-          listener(newValue);
++        listeners.forEach((listener, id) => {
++          listener(newValue, readBy.get(id) ?? 0);
+         });
+       },
+     },
+@@ -147,6 +153,7 @@ function mutableHostDecorator<TValue>(
+     removeListener: {
+       value: (id: number) => {
+         listeners.delete(id);
++        readBy.delete(id);
+       },
+       writable: true,
+       enumerable: true,
+diff --git a/node_modules/react-native-reanimated/src/privateGlobals.d.ts b/node_modules/react-native-reanimated/src/privateGlobals.d.ts
+index 83324f4..2ed3a8c 100644
+--- a/node_modules/react-native-reanimated/src/privateGlobals.d.ts
++++ b/node_modules/react-native-reanimated/src/privateGlobals.d.ts
+@@ -59,6 +59,7 @@ declare global {
+   var console: Console;
+   var __reanimatedLoggerConfig: LoggerConfigInternal | undefined;
+   var __mapperRegistry: MapperRegistry;
++  var __mapperReading: { id: number; run: number } | undefined;
+   var __sensorContainer: SensorContainer;
+   var LayoutAnimationsManager: LayoutAnimationsManager;
+   var UpdatePropsManager: UpdatePropsManager;
