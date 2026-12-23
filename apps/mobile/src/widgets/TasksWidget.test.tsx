@@ -106,6 +106,16 @@ describe('a task row', () => {
   });
 });
 
+describe("the day before's snapshot, drawn after midnight (HOUP-1124)", () => {
+  it.each(['ember:auto', 'pop:auto'] as const)('says nothing is on instead of a blank list under %s', (pref) => {
+    const items = [row({ done: true, due_date: '2026-01-01', doneOn: '2026-01-01' })];
+    const { light } = tasksWidgetRepresentation({ items, groceries: [], summary }, pref) as { light: React.JSX.Element };
+    const json = JSON.stringify(buildWidgetTree(light));
+    expect(json).toContain('Nothing on the agenda.');
+    expect(json).not.toContain('Take out the bins');
+  });
+});
+
 describe('the Undo line', () => {
   const ticked = (at: string) => ({ ...summary, lastTick: { id: 'task-1', title: 'Take out the bins', done: true, at } });
   const tree = (s: WidgetSummary) =>

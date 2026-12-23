@@ -27,16 +27,16 @@ describe("todayBarSegments", () => {
       item({ id: "today-a" }),
       item({ id: "old", dueDate: "2026-10-01", overdue: true }),
       item({ id: "done-1", done: true }),
-      item({ id: "undated", dueDate: null }),
+      item({ id: "past-cap" }),
       item({ id: "soon", dueTime: "09:30" }),
     ];
-    const queue = pickNowQueue(items, TODAY).map((i) => i.id);
+    const queue = pickNowQueue(items, TODAY, 3).map((i) => i.id);
     expect(todayBarSegments(items, queue)).toEqual([
       { id: "done-1", state: "done" },
       { id: "soon", state: "today" },
       { id: "old", state: "late" },
       { id: "today-a", state: "today" },
-      { id: "undated", state: "today" },
+      { id: "past-cap", state: "today" },
     ]);
   });
 

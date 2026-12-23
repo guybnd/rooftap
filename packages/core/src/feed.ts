@@ -3,10 +3,11 @@
 // already build (hero.ts), so web and native group, label and count the
 // feed the same way.
 import type { HeroItem, HeroItemType, HeroRange } from './hero';
-import { parseLocalISODate } from './hero';
+import { countsToday, parseLocalISODate } from './hero';
 import { addDaysISO, daysBetweenISO } from './date-utils';
 import { taskOwnerModule, isReminderOwner, reminderOwnerSection } from './task-modules';
 import { compareIso, compareStrings } from './sort';
+import { wasDueLabel } from './waiting-on';
 import { feedGroupTone, type FeedRowTone } from './pop-theme';
 import { formatDate } from './locale';
 
@@ -43,15 +44,17 @@ export interface FeedGroup {
  * What a feed row's meta says about *when*. The day header above the row
  * already names the day, so an untimed item on its day says nothing (null);
  * a timed one gives its time; an overdue one says how late it is ("3d
- * overdue", H6), and plain "Overdue" when it has no date to count from.
+ * overdue", H6), and plain "Overdue" when it has no date to count from. A
+ * to-do held by a wait past its day says when it was due, not its old time.
  */
-export type FeedRowWhen = { kind: 'overdue'; text: string } | { kind: 'time'; time: string } | null;
+export type FeedRowWhen = { kind: 'overdue'; text: string } | { kind: 'wasDue'; text: string } | { kind: 'time'; time: string } | null;
 
 export function feedRowWhen(item: HeroItem, todayISO: string): FeedRowWhen {
   if (item.overdue) {
     const days = item.dueDate ? daysBetweenISO(item.dueDate, todayISO) : 0;
     return { kind: 'overdue', text: days >= 1 ? `${days}d overdue` : 'Overdue' };
   }
+  if (item.task && !item.done && item.dueDate && item.dueDate < todayISO) return { kind: 'wasDue', text: wasDueLabel(item.dueDate) };
   if (item.dueTime) return { kind: 'time', time: item.dueTime };
   return null;
 }
@@ -154,7 +157,7 @@ export function heroItemEnded(item: HeroItem, now: Date): boolean {
 }
 
 /**
- * Home's lede numbers: "3 of 7 left today". Takes the today-scoped hero items.
+ * Home's lede numbers: "3 of 7 left today". Takes today's items (hero.ts buildTodayItems).
  * With `now`, an event that is already over counts as done, not left.
  */
 export function todayProgress(todayItems: HeroItem[], now?: Date): TodayProgress {
@@ -173,20 +176,19 @@ export const NOW_QUEUE_MAX = 8;
 /**
  * What the Now card pages through, in order: timed open items soonest first,
  * then overdue to-dos, then open to-dos due today (each in the caller's
- * order), at most `max`. Undated to-dos never take the card (they have no
- * "now"); with `now`, events that are already over leave it too. An empty
+ * order), at most `max`. Only what counts as today (countsToday) takes the
+ * card, so an undated to-do never does; with `now`, events that are already over leave it too. An empty
  * queue means the card hides. The head is pickNowItem.
  */
 export function pickNowQueue(todayItems: HeroItem[], todayISO: string, max = NOW_QUEUE_MAX, now?: Date): HeroItem[] {
-  const open = todayItems.filter((i) => !i.done && !(now && heroItemEnded(i, now)));
+  const open = todayItems.filter((i) => !i.done && countsToday(i, todayISO) && !(now && heroItemEnded(i, now)));
   const timed = open
-    .filter((i) => i.dueTime && (i.dueDate === null || i.dueDate <= todayISO))
+    .filter((i) => i.dueTime)
     .sort((a, b) => compareIso(a.dueDate, b.dueDate) || compareStrings(a.dueTime, b.dueTime));
   const overdue = open.filter((i) => i.overdue);
-  const dueToday = open.filter((i) => i.dueDate === todayISO);
   const queue: HeroItem[] = [];
   const taken = new Set<string>();
-  for (const item of [...timed, ...overdue, ...dueToday]) {
+  for (const item of [...timed, ...overdue, ...open]) {
     if (taken.has(item.id)) continue;
     taken.add(item.id);
     queue.push(item);
@@ -379,9 +381,9 @@ export function isHeroFeedFiltered(filter: HeroFeedFilter): boolean {
   return filter.type !== 'all' || filter.mineOnly || !!filter.privateOnly;
 }
 
-/** Items still to do: the number the heading and its menu show. */
-export function openCount(items: HeroItem[]): number {
-  return items.filter((i) => !i.done).length;
+/** Items still to do: the number the heading and its menu show. An event that is over is not one, as in the lede (todayProgress). */
+export function openCount(items: HeroItem[], now: Date): number {
+  return todayProgress(items, now).left;
 }
 
 /**
@@ -392,9 +394,10 @@ export function openCount(items: HeroItem[]): number {
 export function heroRangeCounts(
   build: (range: HeroRange) => HeroItem[],
   filter: HeroFeedFilter,
+  now: Date,
 ): Record<HeroRange, number> {
   const counts = {} as Record<HeroRange, number>;
-  for (const range of HERO_RANGES) counts[range] = openCount(filterHeroFeed(build(range), filter));
+  for (const range of HERO_RANGES) counts[range] = openCount(filterHeroFeed(build(range), filter), now);
   return counts;
 }
 

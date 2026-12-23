@@ -312,6 +312,22 @@ export function buildHeroItems(opts: {
 }
 
 /**
+ * Whether an item counts as today's: finished today, overdue or due today.
+ * An undated to-do has no "today", even with a time (HOUP-1124): it stays in
+ * the feed under "No date". A to-do held by a wait past its day is not late,
+ * so it does not count either. The one rule behind the count, the people line, the today bar, the Now cards and
+ * the widget, so they always agree.
+ */
+export function countsToday(item: Pick<HeroItem, 'done' | 'overdue' | 'dueDate'>, todayISO: string): boolean {
+  return item.done || item.overdue || item.dueDate === todayISO;
+}
+
+/** Today's items for Home's count, today bar and Now cards. The feed's own Today range is buildHeroItems, which keeps undated rows. */
+export function buildTodayItems(opts: Omit<Parameters<typeof buildHeroItems>[0], 'range' | 'upcomingDays'>): HeroItem[] {
+  return buildHeroItems({ ...opts, range: 'today' }).filter((i) => countsToday(i, opts.today));
+}
+
+/**
  * Modules (module-features.ts): summary-hero modules that show another
  * module's data, by the frozen hero-module key both platforms' registries
  * share. While the feature is off the module is gone: not rendered and not in

@@ -15,6 +15,8 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   /** Let segments wrap to a second line (for many options, e.g. cadence). */
   wrap?: boolean;
+  /** Size the control and its segments to their words instead of filling the row (as on the phone). */
+  fitContent?: boolean;
   size?: "sm" | "md";
   /** `accent` tints the chosen segment coral (Hearth: --primary marks what
    * is interactive and on), for a filter that should read at a glance. */
@@ -28,6 +30,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   wrap = false,
+  fitContent = false,
   size = "md",
   tone = "neutral",
   ariaLabel,
@@ -41,6 +44,7 @@ export function SegmentedControl<T extends string>({
       className={cn(
         "flex gap-1 rounded-lg border border-border bg-muted/40 p-1",
         wrap ? "flex-wrap" : "",
+        fitContent && "w-fit whitespace-nowrap",
         className
       )}
     >
@@ -52,10 +56,11 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
+            aria-label={opt.ariaLabel}
             onClick={() => onChange(opt.value)}
             className={cn(
               "inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors",
-              wrap ? "flex-none" : "flex-1",
+              wrap || fitContent ? "flex-none" : "flex-1",
               size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm",
               active
                 ? tone === "accent"

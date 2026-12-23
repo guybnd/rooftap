@@ -20,6 +20,7 @@ import {
   themeHueScheme,
   todayISO,
   widgetFeedGroups,
+  widgetOpenCount,
   widgetRowWhen,
   widgetSections,
   widgetTodayProgress,
@@ -120,7 +121,7 @@ function Tile(props: { section: string; glyph: WidgetGlyph; size: number; palett
 
 function Lede(props: { items: WidgetTaskSnapshotItem[]; today: string; summary: WidgetSummary; showCount: boolean; palette: Palette }) {
   const { items, today, summary, showCount, palette } = props;
-  const progress = widgetTodayProgress(items, today);
+  const progress = widgetTodayProgress(items, today, new Date());
   const meter = meterSegments(progress.done, progress.total);
   const weather = summary.weather;
   return (
@@ -300,7 +301,7 @@ function TickCircle(props: { item: WidgetTaskSnapshotItem; palette: Palette }) {
 function FeedRow(props: { item: WidgetTaskSnapshotItem; today: string; first: boolean; last: boolean; palette: Palette }) {
   const { item, today, first, last, palette } = props;
   const when = widgetRowWhen(item, today);
-  const whenText = when ? (when.kind === 'overdue' ? when.text : formatTime12h(when.time)) : null;
+  const whenText = when ? (when.kind === 'time' ? formatTime12h(when.time) : when.text) : null;
   const meta = item.done ? 'Done' : whenText ? `${whenText} · ${item.sourceLabel}` : item.sourceLabel;
   // The row opens the item (a task opens focused in Tasks); only the tick
   // circle finishes a task, so a tick is a deliberate tap on its own target.
@@ -435,7 +436,7 @@ export function TasksWidget(props: TasksWidgetProps) {
   const sections = widgetSections(summary, items.length);
   const budget = sections.costs ? summary.budget : null;
   const tone = { success: palette.success, warning: palette.warning, danger: palette.destructive };
-  const openCount = items.filter((i) => !i.done).length;
+  const openCount = widgetOpenCount(items, today, new Date());
   const showLede = sections.taskCounts || !!summary.weather;
   const showSpaces = sections.toBuyCount || !!budget;
   const undo = sections.tasks ? widgetUndoTarget(summary, items) : null;
@@ -463,7 +464,7 @@ export function TasksWidget(props: TasksWidgetProps) {
       {sections.tasks && <FeedHeading count={openCount} canAdd={sections.tasks === 'tasks'} palette={palette} />}
       {undo && <UndoLine item={undo} palette={palette} />}
       {sections.tasks &&
-        (items.length === 0 ? (
+        (widgetFeedGroups(items, today).length === 0 ? (
           <FlexWidget style={{ flex: 1, width: 'match_parent', marginTop: 8 }}>
             <TextWidget text="Nothing on the agenda." style={{ fontSize: 13, color: palette.muted }} />
           </FlexWidget>

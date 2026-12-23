@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildHeroItems,
+  buildTodayItems,
   heroRangeWindow,
   localDateISO,
   countdownDisplay,
@@ -12,8 +13,9 @@ import {
 } from "./hero";
 import { ALL_MODULE_IDS, type ModuleId } from "./modules";
 import { ALL_MODULE_FEATURE_IDS, isFeatureEnabled, type ModuleFeatureId } from "./module-features";
-import type { HouseholdTask, Appointment, GoogleCalendarEventWithAttribution } from "./types";
-import { heroItemOpenTarget, heroItemSectionId } from "./feed";
+import type { HouseholdTask, Appointment, GoogleCalendarEventWithAttribution, GroupEvent } from "./types";
+import { heroItemOpenTarget, heroItemSectionId, feedRowWhen, openCount, pickNowQueue, todayProgress } from "./feed";
+import { todayBarSegments } from "./today-bar";
 
 const TODAY = "2026-07-31";
 
@@ -603,5 +605,66 @@ describe("rowSourceLabel", () => {
     expect(rowSourceLabel({ sourceLabel: "Checklist" })).toBe("Checklist");
     expect(rowSourceLabel({ sourceLabel: "Lighthouse Bar" })).toBe("Lighthouse Bar");
     expect(rowSourceLabel({ sourceLabel: "Home care" })).toBe("Home care");
+  });
+});
+
+// Guy, Dec 23 2026: "i have 5 chips on the top bar but only 3 actual cards". Two undated to-dos were
+// counted as today, and the Now cards leave undated to-dos out.
+describe("buildTodayItems (HOUP-1124)", () => {
+  const opts = { appointments: [], apartments: [], today: TODAY, householdVisible: true, searchVisible: false };
+
+  it("counts what is late or due today, and gives each its own card and segment", () => {
+    const items = buildTodayItems({
+      ...opts,
+      tasks: [
+        task({ id: "late-1", due_date: "2026-07-28" }),
+        task({ id: "late-2", due_date: "2026-07-28" }),
+        task({ id: "today" }),
+        task({ id: "undated-1", due_date: null }),
+        task({ id: "undated-2", due_date: null }),
+      ],
+    });
+    const queue = pickNowQueue(items, TODAY).map((i) => i.id);
+    expect(queue).toEqual(["late-1", "late-2", "today"]);
+    expect(todayProgress(items).left).toBe(3);
+    expect(todayBarSegments(items, queue).map((s) => s.id)).toEqual(queue);
+  });
+
+  it("has a card for every open item it counts, whatever its date, time and wait", () => {
+    const tasks = [null, "2026-07-28", TODAY, "2026-08-02"].flatMap((due_date) =>
+      [null, "09:00:00"].flatMap((due_time) =>
+        [null, "2026-07-30T00:00:00Z"].map((waiting_since) =>
+          task({ id: `${due_date}|${due_time}|${waiting_since}`, due_date, due_time, waiting_since } as Partial<HouseholdTask>)
+        )
+      )
+    );
+    const items = buildTodayItems({ ...opts, tasks });
+    expect(items.length).toBeGreaterThan(0);
+    expect(pickNowQueue(items, TODAY, 99).map((i) => i.id).sort()).toEqual(items.map((i) => i.id).sort());
+  });
+
+  it("keeps an undated to-do finished today, and leaves open ones in the feed", () => {
+    const tasks = [task({ id: "open", due_date: null }), task({ id: "done", due_date: null, done: true, completed_at: `${TODAY}T09:00:00` })];
+    expect(buildTodayItems({ ...opts, tasks }).map((i) => i.id)).toEqual(["done"]);
+    expect(buildHeroItems({ ...opts, tasks }).map((i) => i.id)).toEqual(["open", "done"]);
+  });
+
+  it("never counts an undated to-do, even one with a time", () => {
+    expect(buildTodayItems({ ...opts, tasks: [task({ due_date: null, due_time: "09:00:00" })] })).toEqual([]);
+  });
+
+  it("keeps a to-do held by a wait past its day off the cards, and says when it was due", () => {
+    const tasks = [task({ due_date: "2026-07-28", due_time: "18:00", waiting_since: "2026-07-27T00:00:00Z", waiting_on_name: "Mira" })];
+    expect(buildTodayItems({ ...opts, tasks })).toEqual([]);
+    expect(feedRowWhen(buildHeroItems({ ...opts, tasks })[0], TODAY)).toEqual({ kind: "wasDue", text: "Was due Jul 28" });
+  });
+
+  it("gives the feed heading the lede's number once an event is over", () => {
+    const at = (h: number) => new Date(2026, 6, 31, h).toISOString();
+    const over = { id: "e", title: "Walk", starts_at: at(8), ends_at: at(9), is_all_day: false, deleted: false, private: false, created_by: "me" };
+    const items = buildTodayItems({ ...opts, tasks: [task()], groupEvents: [over as unknown as GroupEvent] });
+    const now = new Date(2026, 6, 31, 12);
+    expect(openCount(items, now)).toBe(1);
+    expect(openCount(items, now)).toBe(todayProgress(items, now).left);
   });
 });

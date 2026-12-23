@@ -37,6 +37,8 @@ import {
 } from '@homeup/core';
 import { tick } from '@/lib/haptics';
 import { upBankApi } from '@/lib/up-bank-client';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { StickerTabs } from '@/components/ui/sticker-tabs';
 import { cn } from '@/lib/utils';
 import { CategoryGlyph } from './category-glyph';
 import { CostInsightsCard } from './cost-insights';
@@ -160,21 +162,14 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
 
   return (
     <section className="space-y-2" aria-label="At a glance">
-      <div role="tablist" className={cn('flex gap-4', bare ? 'px-4' : 'px-1')}>
-        {pages.map((p, n) => (
-          <button
-            key={p.key}
-            type="button"
-            role="tab"
-            aria-selected={n === at}
-            aria-label={p.dot ? `${p.label}, new` : p.label}
-            onClick={() => go(n)}
-            className={cn(LABEL, 'flex min-h-6 items-center gap-1.5 hover:text-foreground', n === at && 'text-foreground')}
-          >
-            {p.label}
-            {p.dot && n !== at ? <span className="size-1.5 rounded-full bg-primary" /> : null}
-          </button>
-        ))}
+      <div className={bare ? 'px-4' : 'px-1'}>
+        <SegmentedControl
+          ariaLabel="Money view"
+          fitContent
+          options={pages.map((p, n) => ({ value: p.key, label: p.dot && n !== at ? `${p.label} •` : p.label, ariaLabel: p.dot ? `${p.label}, new` : undefined }))}
+          value={pages[at].key}
+          onChange={(key) => go(pages.findIndex((p) => p.key === key))}
+        />
       </div>
       <div
         ref={(el) => {
@@ -192,7 +187,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
         className={cn(bare ? GLANCE_BARE_CLASS : CARD, 'flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
       >
         {pages.map((p, n) => (
-          <div key={p.key} role="tabpanel" aria-label={p.label} aria-hidden={n !== at} className="w-full shrink-0 snap-start">
+          <div key={p.key} role="group" aria-label={p.label} aria-hidden={n !== at} className="w-full shrink-0 snap-start">
             {p.node}
           </div>
         ))}
@@ -286,29 +281,30 @@ export function LatestPage({
   return (
     <div>
       {windows.length ? (
-        <div role="tablist" aria-label="Recent spending" className="grid border-b border-border/60" style={{ gridTemplateColumns: `repeat(${windows.length}, minmax(0, 1fr))` }}>
-          {windows.map((w, n) => {
+        <StickerTabs
+          ariaLabel="Recent spending"
+          className="border-b border-border/60"
+          fill="button"
+          value={open}
+          onPick={(days) => {
+            tick();
+            toggle(days);
+          }}
+          tabs={windows.map((w) => {
             const verdict = recentVerdictText(w);
-            const on = open === w.days;
-            return (
-              <button
-                key={w.days}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => {
-                  tick();
-                  toggle(w.days);
-                }}
-                className={cn('flex min-w-0 flex-col gap-0.5 px-3 py-2.5 text-left hover:bg-muted/40', n > 0 && 'border-l border-border/60', on && 'bg-muted/50')}
-              >
-                <span className={cn(LABEL, on && 'text-foreground')}>{w.label}</span>
-                <span className="text-lg font-semibold tabular-nums text-foreground">{formatMoney(w.cents)}</span>
-                {verdict ? <span className={cn('truncate text-[11px] tabular-nums', SPEND_VERDICT_CLASS[w.verdict!])}>{verdict}</span> : null}
-              </button>
-            );
+            return {
+              value: w.days,
+              content: (
+                <>
+                  <span className={cn(LABEL, open === w.days && 'text-foreground')}>{w.label}</span>
+                  <span className="text-lg font-semibold tabular-nums text-foreground">{formatMoney(w.cents)}</span>
+                  {verdict ? <span className={cn('text-[11px] tabular-nums', SPEND_VERDICT_CLASS[w.verdict!])}>{verdict}</span> : null}
+                </>
+              ),
+            };
           })}
-        </div>
+          tabClassName={(on, n) => cn('flex flex-col gap-0.5 px-3 py-2.5 text-left hover:bg-muted/40', n > 0 && 'border-l border-border/60', on && 'bg-muted/50')}
+        />
       ) : null}
       {open == null && recentBillsNote(windows) ? (
         <p className="border-b border-border/60 px-4 py-2 text-xs tabular-nums text-muted-foreground">{recentBillsNote(windows)}</p>

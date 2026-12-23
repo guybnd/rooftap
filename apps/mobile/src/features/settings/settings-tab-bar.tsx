@@ -7,7 +7,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Blocks, CircleUser, House, Info, Plug, type IconComponent } from '@homeup/ui/src/icons';
 import { LeadingTile, PopPressable, Text, cn, haptics, stickerStyle, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
-import { SETTINGS_TABS, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
+import { SETTINGS_TABS, STICKER_TAB, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
 
 const SETTINGS_TAB_ICONS: Record<SettingsTabId, IconComponent> = {
   you: CircleUser,
@@ -28,17 +28,17 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
     ...stickerStyle(
       {
         fill: on ? page.tints.picked : page.look.panel,
-        line: 2,
+        line: STICKER_TAB.line,
         ink,
         drop: on ? 'in' : 'm',
         dropColor: on ? ink : undefined,
         tone: 'glow',
         // In the style, not only the class: the press layers copy their corners from it.
-        shape: 14,
+        shape: STICKER_TAB.radius,
       },
       page.look
     ),
-    transform: on ? [{ translateX: 2 }, { translateY: 3 }] : [],
+    transform: on ? [{ translateX: STICKER_TAB.picked[0] }, { translateY: STICKER_TAB.picked[1] }] : [],
   });
   return (
     <View accessibilityRole="tablist" className="flex-row gap-1">

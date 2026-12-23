@@ -121,6 +121,7 @@ import {
   type HomeLensKey,
   type HeroTypeFilter,
   buildHeroItems,
+  buildTodayItems,
   completion,
   computeAllClearStreak,
   countdownDisplay,
@@ -593,7 +594,7 @@ function HomeSectionBody() {
 
   const todayItems = React.useMemo(
     () =>
-      buildHeroItems({
+      buildTodayItems({
         tasks,
         appointments: appointmentsList,
         apartments: apartmentsList,
@@ -846,7 +847,7 @@ function HomeSectionBody() {
     () => filterHeroFeed(heroItems, feedFilter).sort((a, b) => compareHeroItems(a, b, isHeroToday)),
     [heroItems, feedFilter, isHeroToday]
   );
-  const rangeCounts = React.useMemo(() => heroRangeCounts(heroItemsFor, feedFilter), [heroItemsFor, feedFilter]);
+  const rangeCounts = React.useMemo(() => heroRangeCounts(heroItemsFor, feedFilter, clock), [heroItemsFor, feedFilter, clock]);
   const tomorrowISO = addDaysISO(todayISOStr, 1);
   // Pop (Guy's pick, Dec 8): a row carried to Tomorrow when nothing is on tomorrow puts the line up.
   const [tomorrowCalled, setTomorrowCalled] = React.useState(false);
@@ -1227,7 +1228,7 @@ function HomeSectionBody() {
                 className={when.kind === 'overdue' ? 'text-caption text-destructive' : 'font-mono text-caption text-muted-foreground'}
                 style={when.kind === 'time' ? { fontVariant: ['tabular-nums'] } : undefined}
               >
-                {when.kind === 'overdue' ? when.text : formatTime12h(when.time)}
+                {when.kind === 'time' ? formatTime12h(when.time) : when.text}
               </Text>
             )}
             {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
@@ -1793,7 +1794,7 @@ function HomeSectionBody() {
             <FeedControls
               range={heroRange}
               onRangeChange={setHeroRange}
-              count={openCount(visibleHeroItems)}
+              count={openCount(visibleHeroItems, clock)}
               rangeCounts={rangeCounts}
               typeOptions={typeOptions}
               type={activeType}

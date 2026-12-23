@@ -25,6 +25,7 @@
 // bar's + already adds.
 
 import { usePopLook } from '@/hooks/use-pop-look';
+import { FeedRangePicker } from '@/components/feed-range-picker';
 import { NewCommentsCard } from '@/components/new-comments-card';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
@@ -36,7 +37,6 @@ import {
   Bell,
   CalendarClock,
   CalendarDays,
-  ChevronDown,
   ChevronLeft,
   LayoutGrid,
   ChevronRight,
@@ -80,8 +80,6 @@ import type { Checklist, ChecklistTaskItem, GroupEvent, GroupMember, HouseholdTa
 import { slapIn } from '@/components/ui/drop-in';
 import { ShowMoreRow } from '@/components/ui/show-more-row';
 import {
-  HERO_RANGES,
-  HERO_RANGE_LABEL,
   mapsDirectionsUrl,
   compareHeroItems,
   feedRowWhen,
@@ -93,9 +91,7 @@ import {
   type RowActionIcon,
   type WeekBoardColumn,
   heroItemSectionId,
-  heroRangeCounts,
   isHeroFeedFiltered,
-  openCount,
   todayISO,
   addDaysISO,
   capHomeFeed,
@@ -291,11 +287,6 @@ export function TodayHero({
   const filter = { type: activeType, mineOnly, privateOnly, userId: currentUserId };
   const sliced = filterHeroFeed(items, filter);
   const filtered = isHeroFeedFiltered(filter);
-  // The range menu's counts, under the same filter as the feed.
-  const rangeCounts = useMemo(
-    () => heroRangeCounts(itemsForRange, { type: activeType, mineOnly, privateOnly, userId: currentUserId }),
-    [itemsForRange, activeType, mineOnly, privateOnly, currentUserId]
-  );
 
   const isToday = range === 'today';
   // FLUX-239: done rows sink last (compareHeroItems), both here (sinks to the
@@ -380,10 +371,6 @@ export function TodayHero({
     checklistItemsByChecklistId,
   };
 
-  // H6: the heading counts what is still to do in the visible (filtered) set,
-  // the same figure its menu shows beside the current range.
-  const count = openCount(visible);
-
   return (
     // Hearth v2 (Feed, H4): the feed sits on the ground; each day is its own
     // card under a micro-label day header, so no card nests in another.
@@ -392,40 +379,16 @@ export function TodayHero({
           its end, so every control that scopes this list is on its title line. */}
       <FeedHeading
         title={
-          <PopMenu
-            align="left"
-            width="w-56"
-            mobileSheet
-            triggerLabel={`${HERO_RANGE_LABEL[range]}, ${count} to do. Change range`}
-            triggerClassName="-ml-1 inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg px-1 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            trigger={
-              <>
-                <FeedHeadingTitle>{HERO_RANGE_LABEL[range]}</FeedHeadingTitle>
-                <span className="font-mono text-sm tabular-nums text-muted-foreground">{count}</span>
-                <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </>
-            }
-          >
-            {(close) =>
-              HERO_RANGES.map((r) => (
-                <MenuItem
-                  key={r}
-                  active={r === range}
-                  onClick={() => {
-                    onRangeChange(r);
-                    close();
-                  }}
-                  trailing={
-                    <span className={cn('font-mono text-xs tabular-nums', r === range ? 'text-primary' : 'text-muted-foreground')}>
-                      {rangeCounts[r]}
-                    </span>
-                  }
-                >
-                  {HERO_RANGE_LABEL[r]}
-                </MenuItem>
-              ))
-            }
-          </PopMenu>
+          <FeedRangePicker
+            range={range}
+            onRangeChange={onRangeChange}
+            visible={visible}
+            itemsForRange={itemsForRange}
+            type={activeType}
+            mineOnly={mineOnly}
+            privateOnly={privateOnly}
+            userId={currentUserId}
+          />
         }
         trailing={
           <div className="flex shrink-0 items-center gap-1">
@@ -741,10 +704,6 @@ export function FeedHeading({ title, trailing }: { title: ReactNode; trailing?: 
   );
 }
 
-export function FeedHeadingTitle({ children }: { children: ReactNode }) {
-  return <h2 className="truncate font-heading text-[22px] font-semibold leading-tight tracking-[-0.01em] text-foreground">{children}</h2>;
-}
-
 // Hearth v2 (Feed): the feed's day header (core feedDayLabel). Earlier is
 // the overdue pile, so it reads in the danger hue (status hue as text, H2).
 function FeedHeader({
@@ -931,7 +890,7 @@ function HeroRow({
           {when && (
             <>
               <span className={when.kind === 'overdue' ? 'text-destructive' : 'font-mono tabular-nums'}>
-                {when.kind === 'overdue' ? when.text : formatTime12h(when.time)}
+                {when.kind === 'time' ? formatTime12h(when.time) : when.text}
               </span>
               {source && <span>·</span>}
             </>

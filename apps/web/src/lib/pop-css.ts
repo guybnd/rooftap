@@ -41,6 +41,7 @@ import {
   popTile,
   popTints,
   popDropCssVars,
+  stickerTabCssVars,
   popToneCssVars,
   softDropCssVars,
   springCss,
@@ -132,7 +133,7 @@ const NAMED_FILLS = [
 export function popCss(hues: readonly SectionHue[]): string {
   const rules: string[] = [];
   // The sticker drop sizes (core pop-sticker.ts) and the named fills, on :root so every theme's rules can read them.
-  rules.push(`:root{${popDropCssVars()};${softDropCssVars()};${popToneCssVars()};${NAMED_FILLS}}`);
+  rules.push(`:root{${popDropCssVars()};${stickerTabCssVars()};${softDropCssVars()};${popToneCssVars()};${NAMED_FILLS}}`);
   // Each look's roles and sticker tones: a rule never repeats a drop, a fill or a letter colour just to change it at night.
   for (const { id, look } of LOOKS) {
     rules.push(`[data-theme="${id}"]{${popLookCssVars(look)};${popToneCssVars(look)};--pop-rain:${popPick(look, POP_RAIN_HOUR)}}`);

@@ -746,7 +746,7 @@ function HeroTaskRowView({
                   className={cn('text-caption', when.kind === 'overdue' ? 'text-destructive' : 'font-mono text-muted-foreground')}
                   style={when.kind === 'time' ? { fontVariant: ['tabular-nums'] } : undefined}
                 >
-                  {when.kind === 'overdue' ? when.text : formatTime(when.time)}
+                  {when.kind === 'time' ? formatTime(when.time) : when.text}
                 </Text>
               )}
               {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}

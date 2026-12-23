@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildHeroItems } from './hero';
+import { buildHeroItems, buildTodayItems } from './hero';
+import { todayProgress } from './feed';
 import {
   buildWidgetGrocerySnapshotItems,
   buildWidgetSnapshotItems,
   isWidgetItemOverdue,
   mergeWidgetTaskRows,
   widgetFeedGroups,
+  widgetOpenCount,
   widgetRowWhen,
   widgetTodayProgress,
   widgetUndoTarget,
@@ -413,14 +415,39 @@ describe('the Upcoming feed (Hearth v2 widget)', () => {
     expect(widgetRowWhen(items[0], TODAY)).toEqual({ kind: 'overdue', text: '2d overdue' });
   });
 
-  it('counts the lede from rows due today, earlier or undated, as Home does', () => {
+  it('counts the lede as Home does: overdue, due today or finished today, never undated (HOUP-1124)', () => {
     const items = upcoming([
       task({ id: 'overdue', due_date: '2026-07-29' }),
       task({ id: 'done', done: true, completed_at: `${TODAY}T09:00:00` }),
       task({ id: 'undated', due_date: null }),
       task({ id: 'later', due_date: '2026-08-05' }),
     ]);
-    expect(widgetTodayProgress(items, TODAY)).toEqual({ left: 2, done: 1, total: 3 });
+    expect(widgetTodayProgress(items, TODAY, new Date(`${TODAY}T12:00:00`))).toEqual({ left: 1, done: 1, total: 2 });
+  });
+
+  it('drops the day before\'s ticks and events when drawn after midnight (HOUP-1124)', () => {
+    const items = upcoming([task({ id: 'done', done: true, completed_at: `${TODAY}T09:00:00` })], [event({ starts_at: new Date(`${TODAY}T09:00:00`).toISOString(), ends_at: null })]);
+    const next = '2026-08-01';
+    const now = new Date(`${next}T07:00:00`);
+    expect(widgetTodayProgress(items, next, now)).toEqual({ left: 0, done: 0, total: 0 });
+    expect(widgetFeedGroups(items, next)).toEqual([]);
+    expect(widgetOpenCount(items, next, now)).toBe(0);
+  });
+
+  it('counts the same as Home for the same rows and time, an event that is over included (HOUP-1124)', () => {
+    const opts = {
+      tasks: [task({ id: 'late', due_date: '2026-07-29', due_time: '18:00' }), task({ id: 'today' }), task({ id: 'undated', due_date: null, due_time: '09:00' }), task({ id: 'done', done: true, completed_at: `${TODAY}T09:00:00` })],
+      groupEvents: [event({ id: 'over', starts_at: new Date(`${TODAY}T08:00:00`).toISOString(), ends_at: new Date(`${TODAY}T09:00:00`).toISOString() })],
+      appointments: [],
+      apartments: [],
+      today: TODAY,
+      householdVisible: true,
+      searchVisible: false,
+    };
+    const now = new Date(`${TODAY}T12:00:00`);
+    const rows = buildWidgetSnapshotItems(buildHeroItems({ ...opts, range: 'upcoming' }), null);
+    expect(widgetTodayProgress(rows, TODAY, now)).toEqual(todayProgress(buildTodayItems(opts), now));
+    expect(widgetTodayProgress(rows, TODAY, now)).toEqual({ left: 2, done: 2, total: 4 });
   });
 
   it('a tick keeps the rows it cannot rebuild and refreshes the task rows', () => {

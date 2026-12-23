@@ -1126,7 +1126,7 @@ export function HeroTaskRow({
               {when && (
                 <>
                   <span className={when.kind === 'overdue' ? 'text-destructive' : 'font-mono tabular-nums'}>
-                    {when.kind === 'overdue' ? when.text : formatTime12h(when.time)}
+                    {when.kind === 'time' ? formatTime12h(when.time) : when.text}
                   </span>
                   {(source || showCompletion) && <span>·</span>}
                 </>

@@ -7,10 +7,11 @@
 // stored (not precomputed labels) so the widget can compute "today"/"2d
 // overdue" at render time — those labels would otherwise go stale between
 // the daily rollover and the next snapshot write.
-import type { HeroItem, HeroItemType } from './hero';
+import { countsToday, localDateISO, type HeroItem, type HeroItemType } from './hero';
 import { daysBetweenISO } from './date-utils';
-import { groupByFeedDay, heroItemOpenTarget, heroItemSectionId, isMine } from './feed';
+import { groupByFeedDay, heroItemEndsAt, heroItemOpenTarget, heroItemSectionId, isMine, type FeedRowWhen } from './feed';
 import { compareIso, compareStrings } from './sort';
+import { wasDueLabel } from './waiting-on';
 import { isWaitingHeld } from './modules/household/household-tasks';
 import type { GroceryItem } from './types';
 
@@ -54,6 +55,10 @@ export interface WidgetTaskSnapshotItem {
   openPath: string | null;
   /** A to-do held by a wait (HOUP-837): never shown as late. Older snapshots lack it. */
   held?: boolean;
+  /** The local day a done row was finished, so it leaves at midnight. An older app's snapshot has none. */
+  doneOn?: string;
+  /** When a timed event or viewing is over (ISO), so it counts as done from then on. */
+  endsAt?: string;
 }
 
 export interface WidgetGrocerySnapshotItem {
@@ -267,23 +272,28 @@ export function buildWidgetSnapshotItems(
   currentUserId: string | null | undefined,
 ): WidgetTaskSnapshotItem[] {
   return heroItems
-    .map((item) => ({
-      id: item.id,
-      title: item.title,
-      done: item.done,
-      due_date: item.dueDate,
-      due_time: item.dueTime,
-      priority: item.task?.priority ?? null,
-      assignedToMe: isMine(item, currentUserId ?? null),
-      assigned: !!item.assignedTo,
-      sourceUpdatedAt: item.task?.updated_at ?? null,
-      type: item.type,
-      section: heroItemSectionId(item),
-      sourceLabel: item.sourceLabel,
-      toggleable: !!item.task,
-      openPath: item.task ? null : openPathFor(item),
-      ...(item.task && isWaitingHeld(item.task) ? { held: true } : {}),
-    }))
+    .map((item) => {
+      const endsAt = heroItemEndsAt(item);
+      return {
+        id: item.id,
+        title: item.title,
+        done: item.done,
+        due_date: item.dueDate,
+        due_time: item.dueTime,
+        priority: item.task?.priority ?? null,
+        assignedToMe: isMine(item, currentUserId ?? null),
+        assigned: !!item.assignedTo,
+        sourceUpdatedAt: item.task?.updated_at ?? null,
+        type: item.type,
+        section: heroItemSectionId(item),
+        sourceLabel: item.sourceLabel,
+        toggleable: !!item.task,
+        openPath: item.task ? null : openPathFor(item),
+        ...(item.task && isWaitingHeld(item.task) ? { held: true } : {}),
+        ...(item.done && item.task?.completed_at ? { doneOn: localDateISO(new Date(item.task.completed_at)) } : {}),
+        ...(endsAt ? { endsAt: endsAt.toISOString() } : {}),
+      };
+    })
     .sort(compareWidgetItems);
 }
 
@@ -308,31 +318,55 @@ export function isWidgetItemOverdue(item: WidgetTaskSnapshotItem, todayISO: stri
 export function widgetRowWhen(
   item: WidgetTaskSnapshotItem,
   todayISO: string,
-): { kind: 'overdue'; text: string } | { kind: 'time'; time: string } | null {
+): FeedRowWhen {
   if (isWidgetItemOverdue(item, todayISO)) {
     const days = daysBetweenISO(item.due_date!, todayISO);
     return { kind: 'overdue', text: days >= 1 ? `${days}d overdue` : 'Overdue' };
   }
+  if (item.held && item.due_date && item.due_date < todayISO) return { kind: 'wasDue', text: wasDueLabel(item.due_date) };
   if (item.due_time) return { kind: 'time', time: item.due_time };
   return null;
 }
 
-/** The feed's day groups (Earlier, Today, Tomorrow, weekdays, dates, No date), labels worked out at render so they never go stale. */
-export function widgetFeedGroups(items: WidgetTaskSnapshotItem[], todayISO: string) {
-  return groupByFeedDay(items, (i) => i.due_date, todayISO);
+/** A timed event or viewing that is over at `now`: it counts as done, as on Home (feed.ts heroItemEnded). */
+function isWidgetRowOver(item: WidgetTaskSnapshotItem, now: Date): boolean {
+  return !!item.endsAt && new Date(item.endsAt).getTime() <= now.getTime();
 }
 
 /**
- * The widget's lede, Home's "3 of 7 left today" (feed.ts todayProgress): rows
- * due today or earlier, or undated, as Home's today range takes them. Read
- * from the rows at render so the day rolls over without a new snapshot.
+ * A row from an earlier day that Home no longer has: a to-do finished before
+ * today, or an event whose day has passed. The widget can be drawn after
+ * midnight from the day before's snapshot.
  */
-export function widgetTodayProgress(items: WidgetTaskSnapshotItem[], todayISO: string): { left: number; done: number; total: number } {
+function isWidgetRowGone(item: WidgetTaskSnapshotItem, todayISO: string): boolean {
+  if (item.done && item.doneOn) return item.doneOn < todayISO;
+  return !item.toggleable && !!item.due_date && item.due_date < todayISO;
+}
+
+/** The feed heading's number: rows still to do, as Home's heading counts them (feed.ts openCount). */
+export function widgetOpenCount(items: WidgetTaskSnapshotItem[], todayISO: string, now: Date): number {
+  return items.filter((i) => !isWidgetRowGone(i, todayISO) && !i.done && !isWidgetRowOver(i, now)).length;
+}
+
+/** The feed's day groups (Earlier, Today, Tomorrow, weekdays, dates, No date), labels worked out at render so they never go stale. */
+export function widgetFeedGroups(items: WidgetTaskSnapshotItem[], todayISO: string) {
+  return groupByFeedDay(items.filter((i) => !isWidgetRowGone(i, todayISO)), (i) => i.due_date, todayISO);
+}
+
+/**
+ * The widget's lede, Home's "3 of 7 left today" (feed.ts todayProgress) over
+ * the rows Home counts as today's (hero.ts countsToday), an event that is over
+ * at `now` counting as done. Read from the rows at render, so the day rolls
+ * over without a new snapshot.
+ */
+export function widgetTodayProgress(items: WidgetTaskSnapshotItem[], todayISO: string, now: Date): { left: number; done: number; total: number } {
   let left = 0;
   let done = 0;
   for (const item of items) {
-    if (item.due_date && item.due_date > todayISO) continue;
-    if (item.done) done += 1;
+    if (isWidgetRowGone(item, todayISO)) continue;
+    const overdue = isWidgetItemOverdue(item, todayISO);
+    if (!countsToday({ done: item.done, overdue, dueDate: item.due_date }, todayISO)) continue;
+    if (item.done || isWidgetRowOver(item, now)) done += 1;
     else left += 1;
   }
   return { left, done, total: left + done };

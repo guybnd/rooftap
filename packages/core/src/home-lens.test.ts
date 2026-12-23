@@ -148,8 +148,8 @@ describe('feed controls', () => {
       month: [item({ id: 'a' }), item({ id: 'b', type: 'reminder' }), item({ id: 'c' })],
       upcoming: [item({ id: 'a' }), item({ id: 'b', type: 'reminder' }), item({ id: 'c' }), item({ id: 'd' })],
     };
-    expect(heroRangeCounts((r) => byRange[r], NO_HERO_FEED_FILTER)).toEqual({ today: 1, week: 2, month: 3, upcoming: 4 });
-    expect(heroRangeCounts((r) => byRange[r], { type: 'task', mineOnly: false, userId: null })).toEqual({
+    expect(heroRangeCounts((r) => byRange[r], NO_HERO_FEED_FILTER, new Date())).toEqual({ today: 1, week: 2, month: 3, upcoming: 4 });
+    expect(heroRangeCounts((r) => byRange[r], { type: 'task', mineOnly: false, userId: null }, new Date())).toEqual({
       today: 1,
       week: 1,
       month: 2,

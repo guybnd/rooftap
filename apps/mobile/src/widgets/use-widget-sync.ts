@@ -143,7 +143,7 @@ export function useWidgetSync(): void {
         extraItems: moduleAgenda.items,
       });
       const items = buildWidgetSnapshotItems(heroItems, currentUserId);
-      const progress = widgetTodayProgress(items, todayISO());
+      const progress = widgetTodayProgress(items, todayISO(), now);
       // Modules: no grocery rows or count without Groceries.
       const groceryItems = groceriesOn ? buildWidgetGrocerySnapshotItems(groceries) : [];
 

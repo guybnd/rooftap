@@ -186,7 +186,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
           <SegmentedControl
             accessibilityLabel="Money view"
             fitContent
-            options={pages.map((p) => ({ value: p.key, label: p.dot && p.key !== shown.key ? `${p.label} •` : p.label }))}
+            options={pages.map((p) => ({ value: p.key, label: p.dot && p.key !== shown.key ? `${p.label} •` : p.label, ariaLabel: p.dot ? `${p.label}, new` : undefined }))}
             value={shown.key}
             onChange={(key) => {
               const n = pages.findIndex((p) => p.key === key);
@@ -386,7 +386,7 @@ export function LatestPage({
                   {formatMoney(w.cents)}
                 </Text>
                 {verdict ? (
-                  <Text numberOfLines={1} className={cn('text-[11px]', pop ? 'font-semibold text-foreground' : SPEND_VERDICT_CLASS[w.verdict!])} style={TABULAR}>
+                  <Text numberOfLines={2} className={cn('text-[11px]', pop ? 'font-semibold text-foreground' : SPEND_VERDICT_CLASS[w.verdict!])} style={TABULAR}>
                     {verdict}
                   </Text>
                 ) : null}

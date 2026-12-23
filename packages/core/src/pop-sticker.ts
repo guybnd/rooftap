@@ -68,6 +68,21 @@ export function popToneCssVars(look: PopLook = POP_LOOKS.day): string {
 }
 
 /**
+ * A tab that is a sticker (it holds an icon or numbers): its outline, corners
+ * and the gap to its neighbours, in px. The picked one is filled with the
+ * page's accent, wears the `in` drop and sits this far down the way it would
+ * sink (Guy's pick "two shapes", 2026-12-23). Tabs of plain words are the
+ * joined bar, SegmentedControl.
+ */
+export const STICKER_TAB = { line: 2, radius: 14, gap: 8, picked: [2, 3] } as const;
+
+/** STICKER_TAB as CSS custom properties for the web. */
+export function stickerTabCssVars(): string {
+  const T = STICKER_TAB;
+  return `--sticker-tab-line:${T.line}px;--sticker-tab-radius:${T.radius}px;--sticker-tab-gap:${T.gap}px;--sticker-tab-in-x:${T.picked[0]}px;--sticker-tab-in-y:${T.picked[1]}px`;
+}
+
+/**
  * The drop sizes as CSS custom properties for the web: `--pop-drop-m:3px 4px`
  * for a shadow, and `--pop-drop-m-x` / `-y` for the press that moves by it.
  */

@@ -892,7 +892,7 @@
 }
 
 /* Small boxes (tiles, chips, panels): ink outline and a small ink drop. */
-[data-theme^="marker"] [class~="bg-card"]:is([class~="rounded-2xl"], [class~="rounded-xl"]) {
+[data-theme^="marker"] [class~="bg-card"]:is([class~="rounded-2xl"], [class~="rounded-xl"], [data-slot="sticker-tab"]) {
   border: var(--mk-w) solid var(--mk-ink);
   border-radius: var(--mk-rb);
   box-shadow: var(--pop-drop-m, 3px 4px) 0 0 var(--mk-ink);
@@ -1136,6 +1136,33 @@
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
 }
+/* Tabs that hold an icon or numbers (components/ui/sticker-tabs.tsx, core
+   STICKER_TAB): each a sticker, the picked one in the accent and pressed in.
+   Off Pop the row keeps the look its classes give it. */
+html:not([data-look]):not([data-theme="graphite"]) [data-slot="sticker-tab"].pop-press { transition-property: color, background-color, border-color; }
+[data-look] [data-slot="sticker-tabs"] { --press-drop: var(--pop-tone-glow); }
+[data-look] [data-slot="sticker-tabs"][data-fill="button"] { gap: var(--sticker-tab-gap); padding: 10px; border-bottom: 2px solid var(--pop-ink); }
+[data-look] [data-slot="sticker-tab"] {
+  border: var(--sticker-tab-line) solid var(--pop-ink);
+  border-radius: var(--sticker-tab-radius);
+  background: var(--look-panel);
+}
+[data-look] [data-fill="button"] > [data-slot="sticker-tab"] { background: var(--pop-btn); padding: 10px 12px; }
+/* A bright card at night turns --pop-btn into ink, and the words on a tab are ink. */
+[data-look="dark"] [data-fill="button"] > [data-slot="sticker-tab"] { background: var(--look-button); }
+/* The picked tab sits pressed in and has nothing to sink, so this also beats .pop-press:active. */
+[data-look] .pop-press[data-slot="sticker-tab"][data-picked]:not(:disabled) {
+  background: var(--pop-accent);
+  box-shadow: var(--pop-drop-in) 0 0 var(--pop-ink);
+  transform: translate(var(--sticker-tab-in-x), var(--sticker-tab-in-y));
+}
+[data-look] :is([data-fill="button"] > [data-slot="sticker-tab"], [data-slot="sticker-tab"][data-picked]),
+[data-look] [data-fill="button"] > [data-slot="sticker-tab"] > span { color: var(--pop-ink); font-weight: 600; }
+[data-look] [data-fill="button"] > [data-slot="sticker-tab"] > .text-lg { font-weight: 700; }
+[data-look] [data-fill="button"] > [data-slot="sticker-tab"] > [class~="uppercase"] { font-family: var(--font-sans); letter-spacing: 0.1em; }
+/* On the picked block at night an icon tile is the block's colour on ink, as on any bright block. */
+[data-look="dark"] [data-slot="sticker-tab"][data-picked] { --pop-tile-in: var(--pop-ink); --pop-glyph-in: var(--pop-accent); }
+[data-theme="graphite"] [data-slot="sticker-tab"].pop-press:not([data-picked]) { box-shadow: none; }
 /* The soft sticker (theme kit `sticker: 'soft'`, core theme-kit.ts): under
    Graphite the same .pop-press element wears the soft drop of its size
    (--soft-drop-*, core SOFT_DROPS) and no outline. Its press (the lean)
@@ -1166,6 +1193,12 @@
   box-shadow: 0 0 0 0 var(--press-drop, var(--pop-drop-ink));
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
+}
+/* A focus ring drawn with a shadow (Tailwind ring-*) loses to a sticker's own
+   drop, so a sticker shows keyboard focus with an outline. */
+:is([data-look], [data-theme="graphite"], [data-theme^="marker"]) .pop-press:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 /* A card that is pressed as one thing sinks as one sticker: the big card,
    by its head, and a card that is one row (Tonight). */

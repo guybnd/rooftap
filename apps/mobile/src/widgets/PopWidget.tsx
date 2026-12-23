@@ -20,6 +20,7 @@ import {
   sectionHue,
   todayISO,
   widgetFeedGroups,
+  widgetOpenCount,
   widgetRowWhen,
   widgetSections,
   widgetTodayProgress,
@@ -195,7 +196,7 @@ function Meter(props: { filled: number; count: number; palette: PopWidgetPalette
 
 function Lede(props: { items: WidgetTaskSnapshotItem[]; today: string; summary: WidgetSummary; showCount: boolean; palette: PopWidgetPalette }) {
   const { items, today, summary, showCount, palette } = props;
-  const progress = widgetTodayProgress(items, today);
+  const progress = widgetTodayProgress(items, today, new Date());
   const meter = meterSegments(progress.done, progress.total);
   const weather = summary.weather;
   return (
@@ -387,7 +388,7 @@ const [CARD_DX, CARD_DY] = POP_DROPS.l;
 function FeedRow(props: { item: WidgetTaskSnapshotItem; today: string; first: boolean; last: boolean; palette: PopWidgetPalette }) {
   const { item, today, first, last, palette } = props;
   const when = widgetRowWhen(item, today);
-  const whenText = when ? (when.kind === 'overdue' ? when.text : formatTime12h(when.time)) : null;
+  const whenText = when ? (when.kind === 'time' ? formatTime12h(when.time) : when.text) : null;
   const overdue = when?.kind === 'overdue' && !item.done;
   const uri = openUri(item.openPath ?? (item.toggleable ? `/tasks?focus=${encodeURIComponent(item.id)}` : null));
   const radius = 18;
@@ -520,7 +521,7 @@ export function PopTasksWidget(props: TasksWidgetProps & { look: PopLook }) {
   const today = todayISO();
   const sections = widgetSections(summary, items.length);
   const budget = sections.costs ? summary.budget : null;
-  const openCount = items.filter((i) => !i.done).length;
+  const openCount = widgetOpenCount(items, today, new Date());
   const showLede = sections.taskCounts || !!summary.weather;
   const showSpaces = sections.toBuyCount || !!budget;
   const undo = sections.tasks ? widgetUndoTarget(summary, items) : null;
@@ -559,7 +560,7 @@ export function PopTasksWidget(props: TasksWidgetProps & { look: PopLook }) {
           {sections.tasks && <FeedHeading count={openCount} canAdd={sections.tasks === 'tasks'} palette={palette} />}
           {undo && <UndoLine item={undo} palette={palette} />}
           {sections.tasks &&
-            (items.length === 0 ? (
+            (widgetFeedGroups(items, today).length === 0 ? (
               <FlexWidget style={{ flex: 1, width: 'match_parent', marginTop: 8 }}>
                 <TextWidget text="Nothing on the agenda." style={{ fontSize: 13, color: palette.sub as Hex }} />
               </FlexWidget>

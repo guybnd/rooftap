@@ -14,6 +14,7 @@ import {
   todayISO,
   widgetHeroVisibility,
   widgetTodayProgress,
+  localDateISO,
   WIDGET_SNAPSHOT_VERSION,
   WIDGET_UNDO_WINDOW_MS,
   type GroceryItem,
@@ -233,8 +234,8 @@ export function optimisticTaskSnapshot(
   now: Date = new Date(),
 ): WidgetTodaySnapshot {
   const done = !cached.done;
-  const items = snapshot.items.map((i) => (i.id === cached.id ? { ...i, done } : i));
-  const progress = widgetTodayProgress(items, todayISO());
+  const items = snapshot.items.map((i) => (i.id === cached.id ? { ...i, done, doneOn: done ? localDateISO(now) : undefined } : i));
+  const progress = widgetTodayProgress(items, todayISO(), now);
   return {
     ...snapshot,
     updatedAt: now.toISOString(),
@@ -384,7 +385,7 @@ function commitTaskToggle(
     upcomingDays: guard.snapshot.summary.upcomingDays,
   });
   const items = mergeWidgetTaskRows(guard.snapshot.items, buildWidgetSnapshotItems(heroItems, ctx.currentUserId));
-  const progress = widgetTodayProgress(items, todayISO());
+  const progress = widgetTodayProgress(items, todayISO(), new Date());
 
   const nextSnapshot: WidgetTodaySnapshot = {
     version: WIDGET_SNAPSHOT_VERSION,

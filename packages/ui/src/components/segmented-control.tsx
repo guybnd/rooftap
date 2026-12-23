@@ -147,7 +147,7 @@ export function SegmentedControl<T extends string>({
             // A flat segment dips at the touch, as it did before it shared the press.
             immediate={!active}
             accessibilityRole="radio"
-            accessibilityLabel={opt.label}
+            accessibilityLabel={opt.ariaLabel ?? opt.label}
             accessibilityState={{ selected: active }}
             onPress={() => {
               if (!active) select();

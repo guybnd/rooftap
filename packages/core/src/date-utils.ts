@@ -177,7 +177,7 @@ export const TASK_SNOOZE_PRESETS: readonly { dur: '1h' | '1d' | '1w' | '1m'; lab
  * ahead, and from today when the task is overdue or undated, so snoozing an
  * overdue task for 1 day lands on tomorrow. 1h counts from now when the task
  * is already late (an earlier day, or a time today that has passed) and
- * moves it onto today; otherwise it nudges the set time. A custom date
+ * moves it onto today, as it does an undated one; otherwise it nudges the set time. A custom date
  * replaces the due date. "1 month" is 30 days, matching the groceries snooze
  * and the Monthly repeat.
  */
@@ -190,6 +190,7 @@ export function taskSnoozePatch(
   const pastDay = task.due_date != null && task.due_date < today;
   if (dur === '1h') {
     const late = pastDay || (task.due_date === today && task.due_time != null && task.due_time < now);
+    if (!task.due_date) return { due_date: today, due_time: addHourClampToday(now) };
     if (!late) return { due_time: addHourClampToday(task.due_time) };
     const due_time = addHourClampToday(now);
     return pastDay ? { due_date: today, due_time } : { due_time };

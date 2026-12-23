@@ -23,6 +23,7 @@ import {
   parseLocalISODate,
   heroRangeWindow,
   buildHeroItems,
+  buildTodayItems,
   GROCERY_SUGGEST_CAP,
   type HeroRange,
   type HeroItemType,
@@ -35,7 +36,7 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 // @homeup/core (packages/core/src/hero.ts) so apps/mobile can build the same
 // "what's on today" feed from the same rules. Re-exported here so every
 // existing importer of this module keeps working unchanged.
-export { pad2, currentHHMM, formatTime12h, localDateISO, parseLocalISODate, heroRangeWindow, buildHeroItems };
+export { pad2, currentHHMM, formatTime12h, localDateISO, parseLocalISODate, heroRangeWindow, buildHeroItems, buildTodayItems };
 export type { HeroRange, HeroItemType, HeroItem };
 
 // Single source of truth for every hub tunable (FLUX-155 plan "Tunables").

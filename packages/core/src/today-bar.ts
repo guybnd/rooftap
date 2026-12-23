@@ -67,7 +67,7 @@ export function todayBarCardFill(look: PopLook, allClear: boolean): string | und
 
 /**
  * The bar's segments: done first, then the Now card's queue in its order, then
- * any other open item (one the card does not show: no "now", or past its cap).
+ * any other open item (one past the cards' cap, NOW_QUEUE_MAX).
  * With `now`, an event that is already over counts as done, as the count does.
  */
 export function todayBarSegments(todayItems: HeroItem[], queueIds: readonly string[], now?: Date): TodayBarSegment[] {

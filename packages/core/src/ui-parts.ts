@@ -190,6 +190,8 @@ export function pickerMatches(opt: PickerOption, q: string): boolean {
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
+  /** What a screen reader says, when the label holds a mark such as a dot. */
+  ariaLabel?: string;
   icon?: React.ReactNode;
 }
 

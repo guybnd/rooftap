@@ -14,6 +14,10 @@ describe('taskSnoozePatch', () => {
     expect(taskSnoozePatch(task, '1h', today, '08:00')).toEqual({ due_time: '10:30' });
   });
 
+  it('1h on an undated task lands an hour from now today (HOUP-1124)', () => {
+    expect(taskSnoozePatch({ due_date: null, due_time: null }, '1h', today, '14:05')).toEqual({ due_date: today, due_time: '15:05' });
+  });
+
   it('pushes the due date by 1 day, 1 week and 1 month (30 days)', () => {
     expect(taskSnoozePatch(task, '1d', today)).toEqual({ due_date: '2026-10-19' });
     expect(taskSnoozePatch(task, '1w', today)).toEqual({ due_date: '2026-10-25' });

@@ -40,7 +40,7 @@ import { HouseholdTaskModal } from '@/app/tasks/household-task-modal';
 import { todayISO, addDaysISO } from '@/app/tasks/moving-tasks';
 import { applyTaskCompletion, noteJustAdded } from '@homeup/core';
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from '@/hooks/use-overdue-task-count';
-import { buildHeroItems, heroRangeWindow, parseLocalISODate, type HeroItem, type HeroRange } from './hub-shared';
+import { buildHeroItems, buildTodayItems, heroRangeWindow, parseLocalISODate, type HeroItem, type HeroRange } from './hub-shared';
 import { TodayHero, type AddOnDayKind } from './today-hero';
 import { CostModal } from '@/app/costs/cost-modal';
 import { SummaryHero } from './summary-hero';
@@ -335,12 +335,12 @@ function HomeHub() {
   // A day with nothing left (round 4 G, HOUP-884): the card shows the next thing coming.
   const nextUpItem = useMemo(() => nextUpAfter(heroItemsFor('upcoming'), today), [heroItemsFor, today]);
 
-  // FLUX-242/254: today's items for the summary hero — a dedicated range: 'today'
-  // call, independent of the range picker's heroItems above, so the "Your day"
+  // FLUX-242/254: today's items for the summary hero — its own list (core
+  // buildTodayItems), independent of the range picker's heroItems above, so the "Your day"
   // modules don't change when the picker is flipped to Week/Month.
   const todayHeroItems = useMemo(
     () =>
-      buildHeroItems({
+      buildTodayItems({
         tasks,
         appointments,
         apartments,
@@ -357,7 +357,6 @@ function HomeHub() {
         calendarEvents,
         showCalendarEventsInTodo,
         dismissedCalendarEventIds,
-        range: 'today',
         extraItems: moduleAgenda.items,
       }),
     [

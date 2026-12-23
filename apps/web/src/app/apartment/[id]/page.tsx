@@ -27,7 +27,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreAnswered, currencySymbol, updateHomeProfile } from "@homeup/core";
 import type { Agent, Apartment, ApartmentAgent, ChecklistItem, ChecklistResponse } from '@homeup/core';
-import { cn } from "@/lib/utils";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { ChecklistScoring } from "@/components/checklist-scoring";
@@ -193,12 +193,6 @@ export default function ApartmentPage() {
 
   const isHome = group?.chosen_apartment_id === apartment.id;
 
-  const viewTabClass = (active: boolean) =>
-    cn(
-      "flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-all",
-      active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-    );
-
   return (
     <main className="p-4 sm:p-8 max-w-2xl mx-auto">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -210,17 +204,16 @@ export default function ApartmentPage() {
           Back
         </button>
 
-        {/* View mode toggle: a recessed track with a raised neutral thumb (H5) */}
-        <div className="flex items-center gap-0.5 rounded-lg bg-muted/40 p-0.5" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={viewMode === "full"} onClick={() => setViewMode("full")} className={viewTabClass(viewMode === "full")}>
-            <LayoutList className="size-3.5" />
-            Full view
-          </button>
-          <button role="tab" aria-selected={viewMode === "checklist"} onClick={() => setViewMode("checklist")} className={viewTabClass(viewMode === "checklist")}>
-            <ClipboardCheck className="size-3.5" />
-            Checklist
-          </button>
-        </div>
+        <SegmentedControl
+          ariaLabel="View"
+          fitContent
+          value={viewMode}
+          onChange={setViewMode}
+          options={[
+            { value: "full", label: "Full view", icon: <LayoutList className="size-3.5" /> },
+            { value: "checklist", label: "Checklist", icon: <ClipboardCheck className="size-3.5" /> },
+          ]}
+        />
       </div>
 
       {/* Header: inline-editable address & suburb */}
