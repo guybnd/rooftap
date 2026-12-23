@@ -35,7 +35,7 @@ import {
   useCookClock,
   useCooks,
   type HeadDock,
-  type RunningCook,
+  type RunningCook, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
@@ -104,9 +104,7 @@ export function CookHeads() {
   const stop = useCallback(
     (cook: RunningCook) => {
       cooks.finish(cook.session.id);
-      toast(`Stopped cooking ${cook.recipe.title}`, {
-        action: { label: 'Undo', onClick: () => cooks.restore(cook.session.id) },
-      });
+      undoToast(`Stopped cooking ${cook.recipe.title}`, () => cooks.restore(cook.session.id));
     },
     [cooks],
   );

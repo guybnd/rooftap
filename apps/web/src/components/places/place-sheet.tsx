@@ -10,10 +10,21 @@
 // only its name, country and role (Guy's reuse rule). Every value comes from
 // core usePlace.
 // Phone twin: apps/mobile/src/components/places/place-sheet.tsx.
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound } from "@/components/ui/icons";
-import { ASSET_COST_ROLES, placeChipFill, rentLastDay, rentDefaultDay, todayISO, usePlace, type AssignableItem, type Place, type PlaceRole, type RentCell, type RentStatus, RENT_CHOICES, PLACE_ROLE_OPTIONS } from '@homeup/core';
+import {
+  ASSET_COST_ROLES,
+  placeChipFill,
+  usePlace,
+  usePlaceRent,
+  assetSheetRows,
+  type Place,
+  type PlaceRole,
+  type RentStatus,
+  RENT_CHOICES,
+  PLACE_ROLE_OPTIONS,
+} from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { DatePicker } from '@/components/date-picker';
 import { ChoiceChips, PropertyGroup, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';
@@ -46,24 +57,14 @@ export function PlaceSheet({
   const router = useRouter();
   const getClient = useCallback(() => createClient(), []);
   const api = usePlace({ groupId, currentUserId, placeId: place?.id, getClient });
-  const [monthKey, setMonth] = useState<string | null>(null);
+  const rent = usePlaceRent(api, place);
   if (!place || !api.view) return null;
   const v = api.view;
   const go = (href: string) => {
     onOpenChange(false);
     router.push(href);
   };
-  const row = (type: 'insurance_policy' | 'household_task' | 'cost_item') => ({
-    linked: api.lists[type].linked,
-    candidates: api.lists[type].candidates,
-    onOpen: (item: AssignableItem) => go(item.href),
-    onAssign: (id: string) => api.assign(type, id),
-    onRemove: (item: AssignableItem) => api.unassign(type, item.id),
-  });
-  const value = (id: string) => v.assigned.find((a) => a.id === id)?.value ?? 'None';
-  // The picked month is read fresh from the grid, so its words follow each change.
-  const month: RentCell | null = v.cells.find((c) => c.month === monthKey) ?? null;
-  const rentRow = month ? api.rentRow(month.month) : null;
+  const { row, value } = assetSheetRows(api, v.assigned, go);
 
   return (
     <AssetSheet
@@ -116,40 +117,28 @@ export function PlaceSheet({
 
         <div className="space-y-1.5 pb-2">
           <div className="flex items-center justify-between px-1 pt-1">
-            <h3 className="font-heading text-[13px] text-foreground">{place.role === 'we_pay' ? 'Rent paid this year' : 'Rent this year'}</h3>
+            <h3 className="font-heading text-[13px] text-foreground">{rent.title}</h3>
             <button
               type="button"
-              onClick={() => setMonth(`${todayISO().slice(0, 7)}-01`)}
+              onClick={rent.log}
               className="text-[12.5px] font-semibold text-foreground underline underline-offset-2 hover:text-primary"
             >
               Log
             </button>
           </div>
           <div className="rounded-2xl border border-border bg-card px-3.5 py-3">
-            <MonthGrid cells={v.cells} selected={month?.month} onPick={(c) => setMonth(monthKey === c.month ? null : c.month)} />
-            {month && (
+            <MonthGrid cells={v.cells} selected={rent.month?.month} onPick={rent.pick} />
+            {rent.month && (
               <div className="mt-3 space-y-2 border-t border-border pt-3">
-                <p className="text-sm font-medium text-foreground">{month.description}</p>
+                <p className="text-sm font-medium text-foreground">{rent.month.description}</p>
                 <ChoiceChips<RentStatus | 'missing'>
-                  sticker={placeChipFill(rentRow?.status ?? 'missing')}
+                  sticker={placeChipFill(rent.month.status)}
                   options={RENT_CHOICES}
-                  value={rentRow?.status ?? 'missing'}
-                  onChange={(s) => {
-                    if (s === 'missing') api.clearRent(month.month);
-                    else api.logRent(month.month, s, rentRow?.came_in_on ?? rentDefaultDay(month.month, todayISO()));
-                  }}
-                  ariaLabel={`Rent for ${month.label}`}
+                  value={rent.month.status}
+                  onChange={rent.month.setStatus}
+                  ariaLabel={`Rent for ${rent.month.label}`}
                 />
-                {rentRow && (
-                  <DatePicker
-                    label="Came in on"
-                    value={rentRow.came_in_on ?? ''}
-                    onChange={(d) => api.logRent(month.month, rentRow.status, d || null)}
-                    min={month.month}
-                    max={rentLastDay(month.month, rentRow.status, todayISO())}
-                    chips={false}
-                  />
-                )}
+                {rent.month.day && <DatePicker label="Came in on" {...rent.month.day} chips={false} />}
               </div>
             )}
           </div>

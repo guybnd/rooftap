@@ -31,12 +31,9 @@ import { sectionIconFor } from '@/lib/section-icons';
 // and the keyboard always fit together (web caps the same list at 34dvh).
 const RESULTS_MAX_HEIGHT_FRACTION = 0.34;
 
-/** Results cap across all sections, matching web's compact launcher. */
-export const GLOBAL_SEARCH_RESULT_LIMIT = 3;
-
 export interface GlobalSearchResultsProps {
-  /** The ranked, capped hits to show (core's index through useFuzzySearch). */
-  hits: GlobalHit[];
+  /** The best hits, by section (core useGlobalHits). */
+  groups: { label: string; hits: GlobalHit[] }[];
   /** The query, for the no-match line. */
   query: string;
   docsLoading?: boolean;
@@ -75,25 +72,15 @@ function PlainHitRow({ hit, onPress }: { hit: GlobalHit; onPress: () => void }) 
   );
 }
 
-export function GlobalSearchResults({ hits, query, docsLoading, renderRow, onHitPress }: GlobalSearchResultsProps) {
+export function GlobalSearchResults({ groups, query, docsLoading, renderRow, onHitPress }: GlobalSearchResultsProps) {
   const { height: windowHeight } = useWindowDimensions();
 
-  if (hits.length === 0) {
+  if (groups.length === 0) {
     return (
       <Text className="px-1 text-body text-muted-foreground">
         {docsLoading ? 'Searching…' : `No matches for "${query.trim()}"`}
       </Text>
     );
-  }
-
-  // Group the (already relevance-ranked, capped) hits by sectionLabel so
-  // same-section results cluster under one micro-label header instead of
-  // repeating the section name on every row.
-  const groups: { label: string; hits: GlobalHit[] }[] = [];
-  for (const hit of hits) {
-    const group = groups.find((g) => g.label === hit.sectionLabel);
-    if (group) group.hits.push(hit);
-    else groups.push({ label: hit.sectionLabel, hits: [hit] });
   }
 
   return (

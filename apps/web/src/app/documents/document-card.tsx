@@ -5,15 +5,27 @@ import { cn } from '@/lib/utils';
 import { docTypeLabel, type UnifiedDocument } from '@/lib/documents';
 import { PopMenu, MenuItem, MenuDivider } from '@/app/setup/pop-menu';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
-import { useFileSuggestions, documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR, popPick, memberLabel } from '@homeup/core';
+import {
+  useFileSuggestions,
+  documentMetadataValue,
+  documentExpiryLabel,
+  expiryDaysOf,
+  documentExpiryBand,
+  documentTypeHue,
+  DOCUMENT_EXPIRY_BAND_COLOR,
+  popPick,
+  memberLabel,
+  confirmDeleteDocument,
+  documentFooter,
+  metadataSummary,
+  serviceLabel,
+  timeAgo,
+} from '@homeup/core';
 import { usePopLook } from '@/hooks/use-pop-look';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { dialog } from '@homeup/core';
 import { rowMotionClass, type RowMotion } from '@/components/documents/folder-browser';
 import { stopRow, useRowLongPress } from '@/components/documents/use-row-long-press';
-import { documentFooter, metadataSummary, serviceLabel } from '@homeup/core';
 import { useDocumentActions } from '@/components/documents/use-document-actions';
-import { timeAgo } from '@homeup/core';
 import { ListItem, ListItemLeading, ListItemContent, ListItemTitle, ListItemMeta, ListItemTrailing } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
 import { DocumentPreview } from '@/components/documents/document-preview';
@@ -156,7 +168,7 @@ export function DocumentCard({
               icon: 'delete',
               danger: true,
               disabled: busy,
-              run: () => (doc.storeId ? void remove() : void removeLegacy()),
+              run: remove,
             },
           ],
         }
@@ -177,28 +189,12 @@ export function DocumentCard({
   // Footer: who filed it and where it came from (core documentFooter, same on both apps).
   const footer = documentFooter(doc, (id) => memberLabel(id, memberProfiles), costNames);
 
-  const remove = async () => {
-    if (!doc.storeId) return;
-    const confirmed = await dialog.confirm({
-      title: `Delete "${doc.title || doc.filename}"?`,
-      message: 'This removes it from the store.',
-      destructive: true,
+  const remove = () =>
+    void confirmDeleteDocument(doc).then((yes) => {
+      if (yes) onDelete();
     });
-    if (!confirmed) return;
-    onDelete();
-  };
 
   const { busy, storeId, ensureStored, share, createReminder } = useDocumentActions(doc, onChanged);
-
-  const removeLegacy = async () => {
-    const confirmed = await dialog.confirm({
-      title: `Delete "${doc.title || doc.filename}"?`,
-      message: `This removes the file from ${SOURCE_LABEL[doc.source] ?? 'its source'}.`,
-      destructive: true,
-    });
-    if (!confirmed) return;
-    onDelete();
-  };
 
   // FLUX-271 (Hearth §6 portal contract): tags, reminder, and cost-item links
   // consolidated into ONE PortalChipRow instead of three hand-rolled chip
@@ -450,7 +446,7 @@ export function DocumentCard({
                   Preview
                 </MenuItem>
                 <MenuDivider />
-                <MenuItem danger disabled={busy} icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => { close(); if (doc.storeId) remove(); else removeLegacy(); }}>
+                <MenuItem danger disabled={busy} icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => { close(); remove(); }}>
                   Delete
                 </MenuItem>
               </>

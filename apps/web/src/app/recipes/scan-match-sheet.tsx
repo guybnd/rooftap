@@ -8,19 +8,8 @@
 // the footer button, which then opens the review sheet.
 // Native twin: apps/mobile/src/features/recipes/scan-match-sheet.tsx.
 
-import { useMemo, useState } from 'react';
 import { X } from "@/components/ui/icons";
-import {
-  ingredientMatchKey,
-  itemMatchLibrary,
-  summarizeScanMatch,
-  type GroceryItem,
-  type MatchContext,
-  type RecipeIngredient,
-  scanFreshName,
-  scanDotClass,
-  scanStatusWord,
-} from '@homeup/core';
+import { ingredientMatchKey, scanFreshName, scanDotClass, scanStatusWord, useScanMatchSheet, type ScanMatchSheetProps } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { Input } from '@/components/ui/input';
@@ -28,81 +17,11 @@ import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, List
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
-const MATCHED_SHOWN = 6;
 
-export function ScanMatchSheet({
-  open,
-  onDone,
-  ingredients,
-  groceryItems,
-  allIngredients,
-  context,
-  canRemember,
-  staplesShown,
-  onSame,
-  onNew,
-  onSetStaple,
-  onAddToList,
-}: {
-  open: boolean;
-  /** Closing or the footer button: the caller opens the review sheet next. */
-  onDone: () => void;
-  /** The scanned draft's ingredient rows (live from the store). */
-  ingredients: RecipeIngredient[];
-  groceryItems: GroceryItem[];
-  allIngredients: RecipeIngredient[];
-  context: (library: readonly string[]) => MatchContext;
-  /** The household's answers are stored (else staples are the defaults and answers last this scan). */
-  canRemember: boolean;
-  staplesShown: string[];
-  /** "Same": link the row to `itemName` and remember it. */
-  onSame: (ingredient: RecipeIngredient, itemName: string) => void;
-  /** "New": keep the row as its own item and stop asking. */
-  onNew: (ingredient: RecipeIngredient) => void;
-  onSetStaple: (name: string, staple: boolean) => void;
-  onAddToList: (ingredient: RecipeIngredient, name: string) => void;
-}) {
-  const [saidNew, setSaidNew] = useState<Set<string>>(new Set());
-  const [toList, setToList] = useState<Set<string>>(new Set());
-  const [showAll, setShowAll] = useState(false);
-  const [editStaples, setEditStaples] = useState(false);
-  const [newStaple, setNewStaple] = useState('');
-
-  const ctx = useMemo(() => context(itemMatchLibrary(groceryItems, allIngredients)), [context, groceryItems, allIngredients]);
-  const summary = useMemo(() => {
-    const s = summarizeScanMatch(ingredients, groceryItems, ctx);
-    // A "New" answer that couldn't be stored still moves the row this scan.
-    const answered = s.check.filter((r) => saidNew.has(r.ingredient.id));
-    return {
-      ...s,
-      check: s.check.filter((r) => !saidNew.has(r.ingredient.id)),
-      fresh: [...s.fresh, ...answered].sort((a, b) => a.ingredient.position - b.ingredient.position),
-    };
-  }, [ingredients, groceryItems, ctx, saidNew]);
-
-  const counted = summary.check.length + summary.fresh.length + summary.matched.length;
-  const adding = summary.fresh.filter((r) => toList.has(r.ingredient.id));
-  const matchedShown = showAll ? summary.matched : summary.matched.slice(0, MATCHED_SHOWN);
-
-  const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string, on: boolean) => {
-    const next = new Set(set);
-    if (on) next.add(id);
-    else next.delete(id);
-    setter(next);
-  };
-
-  const finish = () => {
-    for (const r of adding) onAddToList(r.ingredient, scanFreshName(r));
-    setToList(new Set());
-    onDone();
-  };
-
-  const addStaple = () => {
-    const name = newStaple.trim();
-    if (!name) return;
-    onSetStaple(name, true);
-    setNewStaple('');
-  };
+export function ScanMatchSheet({ open, ...props }: ScanMatchSheetProps) {
+  const { canRemember, staplesShown, onDone } = props;
+  const m = useScanMatchSheet(props);
+  const { summary, counted } = m;
 
   return (
     <BottomSheet
@@ -146,17 +65,14 @@ export function ScanMatchSheet({
                     <ListItemTrailing className="gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          toggle(saidNew, setSaidNew, r.ingredient.id, true);
-                          onNew(r.ingredient);
-                        }}
+                        onClick={() => m.sayNew(r.ingredient)}
                         className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
                         New
                       </button>
                       <button
                         type="button"
-                        onClick={() => r.match.kind === 'check' && onSame(r.ingredient, r.match.item)}
+                        onClick={() => m.saySame(r)}
                         className="inline-flex h-9 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                       >
                         Same
@@ -183,15 +99,15 @@ export function ScanMatchSheet({
                       {canRemember && (
                         <button
                           type="button"
-                          onClick={() => onSetStaple(scanFreshName(r), true)}
+                          onClick={() => m.setStaple(scanFreshName(r), true)}
                           className="inline-flex h-9 items-center rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                         >
                           Staple
                         </button>
                       )}
                       <Switch
-                        checked={toList.has(r.ingredient.id)}
-                        onChange={(on) => toggle(toList, setToList, r.ingredient.id, on)}
+                        checked={m.isAdding(r.ingredient.id)}
+                        onChange={(on) => m.setAdding(r.ingredient.id, on)}
                         label={`Add ${scanFreshName(r)} to the list`}
                       />
                     </ListItemTrailing>
@@ -203,27 +119,27 @@ export function ScanMatchSheet({
             {summary.matched.length > 0 && (
               <Section label={`Matched · ${summary.matched.length}`}>
                 <div className="flex flex-wrap gap-1.5 p-3">
-                  {matchedShown.map((r) => (
+                  {m.matchedShown.map((r) => (
                     <span key={r.ingredient.id} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-medium text-foreground">
                       <span aria-hidden className={cn('h-1.5 w-1.5 rounded-full', scanDotClass(r))} />
                       {r.match.kind === 'matched' ? r.match.item : ''}
                       <span className="sr-only">{scanStatusWord(r)}</span>
                     </span>
                   ))}
-                  {summary.matched.length > MATCHED_SHOWN && (
+                  {m.moreLabel && (
                     <button
                       type="button"
-                      onClick={() => setShowAll((v) => !v)}
+                      onClick={m.toggleMore}
                       className="relative inline-flex h-7 items-center rounded-full px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']"
                     >
-                      {showAll ? 'Show less' : `+${summary.matched.length - MATCHED_SHOWN} more`}
+                      {m.moreLabel}
                     </button>
                   )}
                 </div>
               </Section>
             )}
 
-            {(summary.staples.length > 0 || editStaples) && (
+            {(summary.staples.length > 0 || m.editStaples) && (
               <Section label={`Staples · ${summary.staples.length}`}>
                 <div className="flex flex-wrap gap-1.5 p-3">
                   {summary.staples.map((r) => (
@@ -236,7 +152,7 @@ export function ScanMatchSheet({
               </Section>
             )}
 
-            {editStaples && canRemember && (
+            {m.editStaples && canRemember && (
               <Section label="Your staples">
                 <div className="flex flex-wrap gap-1.5 p-3">
                   {staplesShown.map((name) => (
@@ -244,7 +160,7 @@ export function ScanMatchSheet({
                       {name}
                       <button
                         type="button"
-                        onClick={() => onSetStaple(name, false)}
+                        onClick={() => m.setStaple(name, false)}
                         aria-label={`${name} is not a staple`}
                         className="relative inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground after:absolute after:-inset-2.5 after:content-['']"
                       >
@@ -257,10 +173,10 @@ export function ScanMatchSheet({
                   className="px-3 pb-3"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    addStaple();
+                    m.addStaple();
                   }}
                 >
-                  <Input value={newStaple} onChange={(e) => setNewStaple(e.target.value)} placeholder="Add a staple, like Rice" aria-label="Add a staple" maxLength={60} />
+                  <Input value={m.newStaple} onChange={(e) => m.setNewStaple(e.target.value)} placeholder="Add a staple, like Rice" aria-label="Add a staple" maxLength={60} />
                 </form>
               </Section>
             )}
@@ -270,8 +186,8 @@ export function ScanMatchSheet({
               {canRemember && (
                 <>
                   {' '}
-                  <button type="button" onClick={() => setEditStaples((v) => !v)} className="font-medium text-primary hover:text-primary/80">
-                    {editStaples ? 'Done with staples' : 'Edit staples'}
+                  <button type="button" onClick={m.toggleEditStaples} className="font-medium text-primary hover:text-primary/80">
+                    {m.editStaples ? 'Done with staples' : 'Edit staples'}
                   </button>
                 </>
               )}
@@ -281,10 +197,10 @@ export function ScanMatchSheet({
           <div className="px-4 pt-2">
             <button
               type="button"
-              onClick={finish}
+              onClick={m.finish}
               className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
-              {adding.length > 0 ? `Add ${adding.length} to Groceries` : 'Looks right'}
+              {m.doneLabel}
             </button>
           </div>
         </>

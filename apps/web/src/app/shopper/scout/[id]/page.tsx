@@ -40,7 +40,6 @@ import {
   type ShopperSearch,
   unarchiveScoutRun,
 } from '@homeup/core';
-import { archiveToast } from '@/lib/archive-toast';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { scoutRun, sendScoutFollowUp, updateScoutRun, watchScoutPick } from '@/lib/shopper-api';
 import { Composer, ReplyText, Thinking } from '@/app/assistant/assistant-parts';
@@ -118,8 +117,8 @@ export default function ScoutRunPage() {
               type="button"
               onClick={() =>
                 void (root.archived_at
-                  ? unarchiveScoutRun(updateScoutRun, root.id, archiveToast, () => void refresh())
-                  : archiveScoutRun(updateScoutRun, root.id, archiveToast).then((done) => done && router.replace('/shopper')))
+                  ? unarchiveScoutRun(updateScoutRun, root.id, () => void refresh())
+                  : archiveScoutRun(updateScoutRun, root.id).then((done) => done && router.replace('/shopper')))
               }
               aria-label={root.archived_at ? 'Move back to Shopper' : 'Archive search'}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -128,7 +127,7 @@ export default function ScoutRunPage() {
             </button>
             <button
               type="button"
-              onClick={() => void deleteScoutRun(updateScoutRun, root.id, archiveToast).then((done) => done && router.replace('/shopper'))}
+              onClick={() => void deleteScoutRun(updateScoutRun, root.id).then((done) => done && router.replace('/shopper'))}
               aria-label="Delete search"
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive"
             >

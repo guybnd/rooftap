@@ -8,16 +8,22 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStoreEnvironment } from './data/store-environment';
 import { setLaunchSheetOpen, useLaunchSheetBusy } from './launch-sheets';
 import { todayISO } from './date-utils';
-import { useModules } from './modules-store';
+import { feel } from './feel';
+import { useModulePicker, useModules } from './modules-store';
 import { WHATS_NEW_ENTRIES, WHATS_NEW_RELEASES } from './whats-new.generated';
 import {
   WHATS_NEW_SEEN_KEY,
   buildWhatsNewView,
+  historyRows,
+  initialOpenGroups,
   isEntryVisible,
   resolveSeen,
   serializeSeen,
   unseenEntries,
+  whatsNewDayLabel,
+  whatsNewGroupKey,
   type WhatsNewContext,
+  type WhatsNewEntry,
   type WhatsNewPlatform,
   type WhatsNewView,
 } from './whats-new';
@@ -121,4 +127,116 @@ export function useWhatsNewHistory(input: { platform: WhatsNewPlatform; hidden?:
       ),
     [ctx]
   );
+}
+
+/** Lets Home paint (and the launch toasts settle) before the sheet rises. */
+const SETTLE_MS = 900;
+
+export interface WhatsNewSpotlight {
+  entry: WhatsNewEntry;
+  index: number;
+  count: number;
+  onNext: () => void;
+  onSkip: () => void;
+  /** Goes to what it is about; none when the entry has no link. */
+  onTry?: () => void;
+}
+
+/**
+ * The launch sheet on Home: when it may show, the big launches one page each,
+ * then the list. Closing either marks the whole batch seen.
+ */
+export function useWhatsNewLaunch({
+  platform,
+  hidden,
+  onHome,
+  isOwner,
+  pendingInvitations,
+  go,
+}: {
+  platform: WhatsNewPlatform;
+  hidden?: readonly string[] | null;
+  /** Home is on screen and has its household. */
+  onHome: boolean;
+  isOwner: boolean;
+  pendingInvitations: number;
+  go: (href: string) => void;
+}) {
+  const picker = useModulePicker({ isOwner, pendingInvitations });
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!onHome || picker.open) return;
+    const t = setTimeout(() => setSettled(true), SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [onHome, picker.open]);
+
+  const { open, view, dismiss } = useWhatsNew({ platform, hidden, ready: settled && onHome && !picker.open });
+  const [page, setPage] = useState(0);
+  const leave = (href: string) => {
+    dismiss();
+    go(href);
+  };
+
+  const entry = view?.spotlights[page];
+  const hasList = !!view && (view.groups.length > 0 || view.fixes.length > 0);
+  const spotlight: WhatsNewSpotlight | null =
+    view && entry
+      ? {
+          entry,
+          index: page,
+          count: view.spotlights.length,
+          onNext: () => {
+            feel('select');
+            if (page + 1 < view.spotlights.length || hasList) setPage((p) => p + 1);
+            else dismiss();
+          },
+          onSkip: dismiss,
+          onTry: entry.link ? () => leave(entry.link as string) : undefined,
+        }
+      : null;
+  return { open, view, dismiss, spotlight, leave };
+}
+
+export interface WhatsNewGroupsProps {
+  view: WhatsNewView;
+  /** Opens an entry's link; rows have no link without it. */
+  onOpen?: (link: string) => void;
+  /** "14 more" row under the groups. */
+  onMore?: () => void;
+  /** Header every group, even a single one. */
+  alwaysHeaders?: boolean;
+  /** The history: only the newest release starts open, the rest fold to their header (rows aren't rendered while folded). */
+  collapsible?: boolean;
+}
+
+/** The releases of a view, with their headers and which are open. */
+export function useWhatsNewGroups({ view, alwaysHeaders, collapsible }: WhatsNewGroupsProps) {
+  const today = todayISO();
+  const [openKeys, setOpenKeys] = useState(() => initialOpenGroups(view));
+  const toggle = (key: string) =>
+    setOpenKeys((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  return {
+    headers: !!(alwaysHeaders || collapsible || view.showVersions),
+    footer: view.moreCount > 0 || view.fixes.length > 0,
+    groups: view.groups.map((g) => {
+      const key = whatsNewGroupKey(g);
+      return {
+        key,
+        label: `${g.version ?? 'Latest'} · ${whatsNewDayLabel(g.date, today)}`,
+        open: !collapsible || openKeys.has(key),
+        toggle: () => toggle(key),
+        entries: g.entries,
+      };
+    }),
+  };
+}
+
+/** An open release's rows. In the history (`cut`) it shows the newest few until "Show N more". */
+export function useWhatsNewRelease(entries: readonly WhatsNewEntry[], cut: boolean) {
+  const [showAll, setShowAll] = useState(!cut);
+  return { ...historyRows(entries, showAll), showMore: () => setShowAll(true) };
 }

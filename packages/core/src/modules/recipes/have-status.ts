@@ -73,11 +73,3 @@ export function recipeHaveStatusById(
   }
   return out;
 }
-
-/** Two sets with the same members. Lets a screen keep one staples set while its contents stay put. */
-export function sameMembers(a: ReadonlySet<string> | undefined, b: ReadonlySet<string> | undefined): boolean {
-  if (a === b) return true;
-  if (!a || !b || a.size !== b.size) return false;
-  for (const v of a) if (!b.has(v)) return false;
-  return true;
-}

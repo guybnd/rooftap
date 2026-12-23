@@ -6,28 +6,37 @@
 // to-do. Instantiation is centralised in @/lib/checklists so this and the
 // templates manager stay in lockstep.
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { LoadingPage } from "@/components/ui/page-loading";
 import { ArrowLeft, CalendarDays, ChevronRight, Plus } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { checklists$, checklistItems$, checklistTemplates$, checklistTemplateItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, compareStrings, useModules, pageReady } from '@homeup/core';
-import type {
-  Checklist,
-  ChecklistTemplate,
-  ChecklistTemplateItem,
-  ChecklistType,
-} from '@homeup/core';
+import { createClient } from '@/lib/supabase/client';
 import {
+  checklists$,
+  checklistItems$,
+  checklistTemplates$,
+  checklistTemplateItems$,
+  householdTasks$,
+  useReconnectSync,
+  useStoreHelpers,
+  useStoreLoaded,
+  compareStrings,
+  useModules,
+  pageReady,
+  type Checklist,
+  type ChecklistTemplate,
+  type ChecklistTemplateItem,
+  type ChecklistType,
   CHECKLIST_TYPES,
   typeMeta,
   typeDescription,
   buildChecklist,
   buildLinkedTask,
   instantiateTemplate,
-  seedStarterTemplates,
+  useStarterTemplates,
   liveItems,
 } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -68,8 +77,6 @@ function NewChecklist() {
   const { writeRow: writeList, patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
   const { writeRow: writeItem } = useStoreHelpers(items$, currentUserId);
   const { writeRow: writeTask } = useStoreHelpers(tasks$, currentUserId);
-  const { writeRow: writeTemplate } = useStoreHelpers(templates$, currentUserId);
-  const { writeRow: writeTemplateItem } = useStoreHelpers(templateItems$, currentUserId);
   const storeLoaded = useStoreLoaded(templates$);
 
   const templates = use$(() =>
@@ -83,19 +90,8 @@ function NewChecklist() {
     ),
   );
 
-  // Seed starter templates once (idempotent) so they're offered here even before
-  // the templates manager has been visited.
-  useEffect(() => {
-    if (!group?.id) return;
-    seedStarterTemplates({
-      existing: templates,
-      groupId: group.id,
-      createdBy: currentUserId,
-      writeTemplate,
-      writeTemplateItem,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group?.id, templates.length]);
+  // The starters are offered here too, before anyone has opened the templates page.
+  useStarterTemplates(group?.id, currentUserId, createClient);
 
   // ── from-scratch form state ──────────────────────────────────────────────────
   const [title, setTitle] = useState('');

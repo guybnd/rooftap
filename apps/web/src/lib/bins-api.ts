@@ -3,7 +3,7 @@
 // Schedule is read through POST /api/bins/home-assistant. Both answer raw
 // data, normalized here against the device's today.
 // Native twin: apps/mobile/src/features/bins/bins-api.ts.
-import { createBinsSetupApi, todayISO, type BinSetupResult, type BinsPost } from '@homeup/core';
+import { createBinsSetupApi, todayISO, type BinSetupResult, type BinsPost, AI_TIMEOUT_MS } from '@homeup/core';
 import { api as server } from "@/lib/api-client";
 
 export type { BinSetupResult, HomeAssistantBinCalendar, HomeAssistantBinsResult } from '@homeup/core';
@@ -19,7 +19,7 @@ function readAsDataUrl(file: File): Promise<string> {
 
 const post: BinsPost = async (path, body) => {
   try {
-    const res = await server.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, { timeoutMs: 70_000 });
+    const res = await server.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, { timeoutMs: AI_TIMEOUT_MS });
     const data = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, error: data?.error ?? "Couldn't read that. Try again." };
     return { ok: true, data: data ?? {} };

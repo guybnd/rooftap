@@ -12,6 +12,7 @@ import {
   groupEvents$,
   MOTION_DURATIONS_MS,
   linkableEvents,
+  storedDocumentOf,
   linkEventTicket,
   useEventSave,
   useModules,
@@ -37,7 +38,7 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { EventModal } from './event-modal';
-import { parseEventDocument } from './event-parse-api';
+import { eventReader } from './event-parse-api';
 
 export function DocumentCalendarFlow({
   doc,
@@ -82,18 +83,12 @@ export function DocumentCalendarFlow({
   const newEvent = async () => {
     if (!doc?.storeId) return;
     setReading(true);
-    const result = await parseEventDocument(doc.storeId);
+    const result = await eventReader.document(doc.storeId);
     setReading(false);
     if (!result.ok) toast.error(`${result.error} Fill it in yourself.`);
     // The form links the document when the event saves (event-tickets.tsx).
-    const ticket = {
-      id: doc.storeId,
-      group_id: doc.groupId,
-      title: doc.title,
-      filename: doc.filename,
-      storage_path: doc.storagePath,
-      source: doc.source,
-    } as Document;
+    const ticket = storedDocumentOf(doc);
+    if (!ticket) return;
     setForm({ details: result.ok ? result.details : null, ticket });
     setFormOpen(true);
   };

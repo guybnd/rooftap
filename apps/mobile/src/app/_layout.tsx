@@ -47,7 +47,10 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import type { GestureResponderEvent } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { clearPopGrowSource, DialogHost, HoldTrayHost, PopLiftHost, PopStage, ToastHost } from '@homeup/ui';
+import { clearPopGrowSource, DialogHost, HoldTrayHost, PopLiftHost, PopStage, ToastHost, toast } from '@homeup/ui';
+// Core's hooks say things to the person through this app's toast (core app-toast.ts).
+import '@/lib/app-toast-door';
+import '@/lib/feel-door';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { noteTouch } from '@/components/nav/tab-warmup';
 import { CaptureProvider } from '@/components/capture/capture-context';

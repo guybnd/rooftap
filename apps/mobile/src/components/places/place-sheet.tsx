@@ -15,14 +15,11 @@ import { CalendarDays, House, KeyRound, Landmark, ListChecks, Shield, UserRound 
 import {
   ASSET_COST_ROLES,
   placeChipFill,
-  rentLastDay,
-  rentDefaultDay,
-  todayISO,
   usePlace,
-  type AssignableItem,
+  usePlaceRent,
+  assetSheetRows,
   type Place,
   type PlaceRole,
-  type RentCell,
   type RentStatus,
   RENT_CHOICES,
   PLACE_ROLE_OPTIONS,
@@ -74,7 +71,7 @@ export function PlaceSheet({
     placeId: place?.id,
     getClient,
   });
-  const [monthKey, setMonth] = React.useState<string | null>(null);
+  const rent = usePlaceRent(api, place);
   if (!place || !api.view) return null;
   const v = api.view;
   const go = (href: string) => {
@@ -82,19 +79,7 @@ export function PlaceSheet({
     onOpenChange(false);
     router.push(href as never);
   };
-  const row = (type: "insurance_policy" | "household_task" | "cost_item") => ({
-    linked: api.lists[type].linked,
-    candidates: api.lists[type].candidates,
-    onOpen: (item: AssignableItem) => go(item.href),
-    onAssign: (id: string) => api.assign(type, id),
-    onRemove: (item: AssignableItem) => api.unassign(type, item.id),
-  });
-  const value = (id: string) =>
-    v.assigned.find((a) => a.id === id)?.value ?? "None";
-  // The picked month is read fresh from the grid, so its words follow each change.
-  const month: RentCell | null =
-    v.cells.find((c) => c.month === monthKey) ?? null;
-  const rentRow = month ? api.rentRow(month.month) : null;
+  const { row, value } = assetSheetRows(api, v.assigned, go);
 
 
   return (
@@ -209,13 +194,11 @@ export function PlaceSheet({
               className="font-heading text-foreground"
               style={{ fontSize: 13 }}
             >
-              {place.role === "we_pay"
-                ? "Rent paid this year"
-                : "Rent this year"}
+              {rent.title}
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setMonth(`${todayISO().slice(0, 7)}-01`)}
+              onPress={rent.log}
               hitSlop={8}
             >
               <Text
@@ -232,42 +215,22 @@ export function PlaceSheet({
           >
             <MonthGrid
               cells={v.cells}
-              selected={month?.month}
-              onPick={(c) => setMonth(monthKey === c.month ? null : c.month)}
+              selected={rent.month?.month}
+              onPick={rent.pick}
             />
-            {month && (
+            {rent.month && (
               <View className="mt-3 gap-2 border-t border-border pt-3">
                 <Text className="text-sm font-medium text-foreground">
-                  {month.description}
+                  {rent.month.description}
                 </Text>
                 <ChoiceChips<RentStatus | "missing">
-                  sticker={placeChipFill(rentRow?.status ?? "missing")}
+                  sticker={placeChipFill(rent.month.status)}
                   options={RENT_CHOICES}
-                  value={rentRow?.status ?? "missing"}
-                  onChange={(s) => {
-                    if (s === "missing") api.clearRent(month.month);
-                    else
-                      api.logRent(
-                        month.month,
-                        s,
-                        rentRow?.came_in_on ??
-                          rentDefaultDay(month.month, todayISO()),
-                      );
-                  }}
-                  accessibilityLabel={`Rent for ${month.label}`}
+                  value={rent.month.status}
+                  onChange={rent.month.setStatus}
+                  accessibilityLabel={`Rent for ${rent.month.label}`}
                 />
-                {rentRow && (
-                  <DatePicker
-                    label="Came in on"
-                    value={rentRow.came_in_on ?? ""}
-                    onChange={(d) =>
-                      api.logRent(month.month, rentRow.status, d || null)
-                    }
-                    min={month.month}
-                    max={rentLastDay(month.month, rentRow.status, todayISO())}
-                    chips={false}
-                  />
-                )}
+                {rent.month.day && <DatePicker label="Came in on" {...rent.month.day} chips={false} />}
               </View>
             )}
           </View>

@@ -34,17 +34,18 @@ export function useEventSave(groupId: string | undefined, currentUserId: string 
     [costs$]
   );
 
-  /** `costCents` is the cost on the form (null = none); the Budget line follows it. */
+  /** `costCents` is the cost on the form (null = none, undefined = leave it as it is); the Budget line follows it. */
   const saveEvent = useCallback(
-    (saved: GroupEvent, costCents: number | null) => {
+    (saved: GroupEvent, costCents: number | null | undefined) => {
       if (!showBudget) {
         writeEvent(saved);
         return;
       }
+      const existing = linkedCostOf(saved);
       const { event: linked, change } = planEventCost({
         event: saved,
-        existing: linkedCostOf(saved),
-        amountCents: costCents,
+        existing,
+        amountCents: costCents === undefined ? (existing?.amount ?? null) : costCents,
         newId: envRandomUUID,
         today: todayKey(),
         createdBy: currentUserId,

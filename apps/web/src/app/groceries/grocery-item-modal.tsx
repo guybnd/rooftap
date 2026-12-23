@@ -1,21 +1,20 @@
 'use client';
 
 import { DatePicker } from "@/components/date-picker";
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { GroceryItem, GroceryAisle, GroceryCustomAisle } from '@homeup/core';
-import { AISLE_META, AISLE_ORDER, getAisleMeta, currencySymbol, GROCERY_STATUS_OPTIONS } from '@homeup/core';
-import { clearRecipeNoteOnLeaveNeeded } from '@homeup/core';
+import type { GroceryItem, GroceryCustomAisle } from '@homeup/core';
+import { getAisleMeta, currencySymbol, GROCERY_STATUS_OPTIONS, useGroceryItemForm } from '@homeup/core';
 import { getGroceryEmoji } from '@homeup/core';
 import { GroceryGlyph } from '@/components/grocery-glyph';
-import { resolveItemDefaults, type LibraryOverride } from '@homeup/core';
+import { type LibraryOverride } from '@homeup/core';
 import { formatMoney } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { DragNumberField } from '@/components/ui/drag-number-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
+import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { Star } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
+import { useDataCache } from '@/lib/data-cache';
 
 interface GroceryItemModalProps {
   isOpen: boolean;
@@ -40,7 +39,7 @@ export function GroceryItemModal({
   isOpen,
   item,
   groupId,
-  defaultAisle = 'other',
+  defaultAisle,
   customAisles,
   library,
   aisleUnits,
@@ -49,109 +48,20 @@ export function GroceryItemModal({
   onSave,
   onArchive,
 }: GroceryItemModalProps) {
-  const buildInitialForm = useCallback(
-    () => ({
-      name: item?.name ?? defaultName ?? '',
-      aisle: (item?.aisle ?? defaultAisle) as string,
-      status: (item?.status ?? 'needed') as GroceryItem['status'],
-      quantity: item?.quantity ?? null,
-      unit: item?.unit ?? (item ? '' : aisleUnits?.[defaultAisle] ?? ''),
-      notes: item?.notes ?? '',
-      price_dollars: item?.price_cents != null ? item.price_cents / 100 : null,
-      shelf_life_days: item?.shelf_life_days ?? null,
-      expiry_date: item?.expiry_date ?? '',
-      // FLUX-185: pin as an essential grocery (always shows on Home when needed).
-      is_essential: item?.is_essential ?? false,
-    }),
-    [item, defaultName, defaultAisle, aisleUnits],
-  );
-  const [form, setForm] = useState(buildInitialForm);
-  const [saving, setSaving] = useState(false);
-
-  // FLUX-186: the modal instance is reused across opens (its `key` is stable for
-  // blank adds), so re-seed the form every time it transitions closed→open —
-  // otherwise a second "add" pre-fills the item you just added.
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    if (isOpen && !wasOpen.current) {
-      setForm(buildInitialForm());
-      setSaving(false);
-    }
-    wasOpen.current = isOpen;
-  }, [isOpen, buildInitialForm]);
-
-  // Aisle picker options: built-in aisles + any custom aisles.
-  const aisleOptions = useMemo<PickerOption[]>(() => {
-    const builtins = AISLE_ORDER.map((a) => ({
-      value: a,
-      primary: AISLE_META[a as GroceryAisle].label,
-    }));
-    const custom = (customAisles ?? []).map((a) => ({ value: a.name, primary: a.name }));
-    return [...builtins, ...custom];
-  }, [customAisles]);
-
-  const handleSubmit = () => {
-    if (!form.name.trim()) return;
-    setSaving(true);
-    try {
-      // Persistence is delegated to the page's Legend-State store (FLUX-149):
-      // build the full item and hand it up — local-first, works offline.
-      const patch = {
-        name: form.name.trim(),
-        aisle: form.aisle,
-        status: form.status,
-        quantity: form.quantity,
-        unit: form.unit.trim() || null,
-        notes: form.notes.trim() || null,
-        price_cents: form.price_dollars != null ? Math.round(form.price_dollars * 100) : null,
-        shelf_life_days: form.shelf_life_days,
-        expiry_date: form.expiry_date || null,
-        is_essential: form.is_essential,
-      };
-
-      let saved: GroceryItem;
-      if (item) {
-        saved = {
-          ...item,
-          ...patch,
-          status_changed_at:
-            patch.status !== item.status ? new Date().toISOString() : item.status_changed_at,
-          // FLUX-189: leaving 'needed' clears the ephemeral recipe note (never `notes`).
-          ...clearRecipeNoteOnLeaveNeeded(patch.status),
-        };
-      } else {
-        const now = new Date().toISOString();
-        saved = {
-          id: crypto.randomUUID(),
-          group_id: groupId,
-          ...patch,
-          assigned_to: null,
-          private: false,
-          template_key: null,
-          sort_order: 0,
-          created_by: null, // page stamps from the active user on create
-          updated_by: null,
-          created_at: now,
-          updated_at: now,
-          deleted: false,
-          recurrence_days: null,
-          status_changed_at: now,
-          last_purchased_at: null,
-          last_price: null,
-          lowest_price: null,
-          recipe_note: null,
-          recipe_source_id: null,
-          re_add_snoozed_until: null,
-          re_add_dismissed_at: null,
-        };
-      }
-
-      onSave(saved);
-      onClose();
-    } finally {
-      setSaving(false);
-    }
-  };
+  const { currentUserId } = useDataCache();
+  const { form, set, setName, setAisle, aisleOptions, priceCents, canSubmit, submit } = useGroceryItemForm({
+    open: isOpen,
+    item,
+    groupId,
+    currentUserId,
+    name: defaultName,
+    aisle: defaultAisle,
+    customAisles,
+    aisleUnits,
+    library,
+    onSave,
+    onClose,
+  });
 
   const emoji = form.name
     ? getGroceryEmoji(form.name, form.aisle)
@@ -168,24 +78,24 @@ export function GroceryItemModal({
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
         {form.name || 'Edit item'}
       </span>
-      {form.price_dollars != null && (
+      {priceCents != null && (
         <span className="shrink-0 text-sm font-medium tabular-nums text-muted-foreground">
-          {formatMoney(Math.round(form.price_dollars * 100))}
+          {formatMoney(priceCents)}
         </span>
       )}
       <button
         type="button"
         role="switch"
-        aria-checked={form.is_essential}
-        aria-label={form.is_essential ? 'Essential' : 'Mark as essential'}
-        title={form.is_essential ? 'Essential' : 'Mark as essential'}
-        onClick={() => setForm({ ...form, is_essential: !form.is_essential })}
+        aria-checked={form.essential}
+        aria-label={form.essential ? 'Essential' : 'Mark as essential'}
+        title={form.essential ? 'Essential' : 'Mark as essential'}
+        onClick={() => set({ essential: !form.essential })}
         className={cn(
           'shrink-0 rounded-full p-1 transition-colors',
-          form.is_essential ? 'text-warning' : 'text-muted-foreground hover:text-warning/80'
+          form.essential ? 'text-warning' : 'text-muted-foreground hover:text-warning/80'
         )}
       >
-        <Star className={cn('h-4 w-4', form.is_essential && 'fill-current')} />
+        <Star className={cn('h-4 w-4', form.essential && 'fill-current')} />
       </button>
     </>
   ) : undefined;
@@ -197,9 +107,8 @@ export function GroceryItemModal({
       title={item ? 'Edit item' : 'Add grocery'}
       icon={<GroceryGlyph emoji={headerEmoji} size={24} />}
       previewContent={previewContent}
-      onSubmit={handleSubmit}
-      canSubmit={!!form.name.trim()}
-      saving={saving}
+      onSubmit={submit}
+      canSubmit={canSubmit}
       onDelete={item && onArchive ? () => onArchive(item) : undefined}
       deleteLabel="Archive"
     >
@@ -209,17 +118,7 @@ export function GroceryItemModal({
             id="grocery-name"
             autoFocus
             value={form.name}
-            onChange={(e) => {
-              const name = e.target.value;
-              const updates: Partial<typeof form> = { name };
-              // Auto-fill shelf life + typical price from the item library if empty.
-              if (name.length > 2 && (form.shelf_life_days == null || form.price_dollars == null)) {
-                const { days, priceCents } = resolveItemDefaults(name, library);
-                if (form.shelf_life_days == null && days) updates.shelf_life_days = days;
-                if (form.price_dollars == null && priceCents != null) updates.price_dollars = priceCents / 100;
-              }
-              setForm({ ...form, ...updates });
-            }}
+            onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Milk"
           />
         </FieldRow>
@@ -231,7 +130,7 @@ export function GroceryItemModal({
             <SegmentedControl
               options={GROCERY_STATUS_OPTIONS}
               value={form.status}
-              onChange={(status) => setForm({ ...form, status })}
+              onChange={(status) => set({ status })}
               ariaLabel="Status"
             />
           </FieldRow>
@@ -239,16 +138,7 @@ export function GroceryItemModal({
             <SearchablePicker
               options={aisleOptions}
               value={form.aisle}
-              onChange={(aisle) => {
-                // For new items, swap in the new aisle's default unit when the unit
-                // is empty or still matches the previous aisle's default.
-                const prevDefault = aisleUnits?.[form.aisle] ?? '';
-                const nextUnit =
-                  !item && (form.unit === '' || form.unit === prevDefault)
-                    ? aisleUnits?.[aisle] ?? form.unit
-                    : form.unit;
-                setForm({ ...form, aisle, unit: nextUnit });
-              }}
+              onChange={setAisle}
               placeholder="Choose an aisle…"
               searchPlaceholder="Search aisles…"
               ariaLabel="Aisle"
@@ -260,7 +150,7 @@ export function GroceryItemModal({
           <FieldRow label="Qty">
             <DragNumberField
               value={form.quantity}
-              onChange={(quantity) => setForm({ ...form, quantity })}
+              onChange={(quantity) => set({ quantity })}
               step={1}
               min={0}
               precision={2}
@@ -271,8 +161,8 @@ export function GroceryItemModal({
           </FieldRow>
           <FieldRow label="Price">
             <DragNumberField
-              value={form.price_dollars}
-              onChange={(price_dollars) => setForm({ ...form, price_dollars })}
+              value={form.price}
+              onChange={(price) => set({ price })}
               step={0.5}
               min={0}
               precision={2}
@@ -283,8 +173,8 @@ export function GroceryItemModal({
           </FieldRow>
           <FieldRow label="Shelf life">
             <DragNumberField
-              value={form.shelf_life_days}
-              onChange={(shelf_life_days) => setForm({ ...form, shelf_life_days })}
+              value={form.shelfLifeDays}
+              onChange={(shelfLifeDays) => set({ shelfLifeDays })}
               step={1}
               min={0}
               precision={0}
@@ -300,7 +190,7 @@ export function GroceryItemModal({
         <FieldRow label="Unit">
           <Input
             value={form.unit}
-            onChange={(e) => setForm({ ...form, unit: e.target.value })}
+            onChange={(e) => set({ unit: e.target.value })}
             placeholder="kg, L, pack…"
           />
         </FieldRow>
@@ -308,8 +198,8 @@ export function GroceryItemModal({
         <FieldRow label="Actual expiry">
           {/* Audit pick offsys A: the app's own date spinner, never the browser's mm/dd/yyyy field. */}
           <DatePicker
-            value={form.expiry_date}
-            onChange={(v) => setForm({ ...form, expiry_date: v })}
+            value={form.expiryDate}
+            onChange={(v) => set({ expiryDate: v })}
             emptyLabel="No expiry set"
           />
         </FieldRow>
@@ -317,7 +207,7 @@ export function GroceryItemModal({
         <FieldRow label="Notes">
           <Input
             value={form.notes}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            onChange={(e) => set({ notes: e.target.value })}
             placeholder="Brand, size, any details…"
           />
         </FieldRow>

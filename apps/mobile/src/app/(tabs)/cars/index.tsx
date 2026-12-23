@@ -25,7 +25,7 @@ import {
   toast,
   useRowMenuSheet,
 } from '@homeup/ui';
-import { carMeta, carRowMenu, carsLede, useCars, type Car, pageReady } from '@homeup/core';
+import { carMeta, carRowMenu, carsLede, useCars, type Car, pageReady, undoToast } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { CarSheet } from '@/components/cars/car-sheet';
@@ -61,7 +61,7 @@ export default function CarsScreen() {
   const open = api.items.find((p) => p.id === openId) ?? null;
   const remove = (p: Car) => {
     const undo = api.remove(p.id);
-    toast.message(`Deleted ${p.name}`, { duration: 4000, action: { label: 'Undo', onPress: undo } });
+    undoToast(`Deleted ${p.name}`, undo);
   };
   const openMenu = (p: Car) =>
     rowMenu.open(carRowMenu(p, { onOpen: () => setOpenId(p.id), onEdit: () => setForm({ car: p }), onDelete: () => remove(p) }));

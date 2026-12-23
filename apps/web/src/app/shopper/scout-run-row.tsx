@@ -17,7 +17,6 @@ import {
   useModules,
   type ShopperSearch,
 } from '@homeup/core';
-import { archiveToast } from '@/lib/archive-toast';
 import { updateScoutRun } from '@/lib/shopper-api';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -42,7 +41,7 @@ export function ScoutRunRow({ run, onChanged }: { run: ShopperSearch; onChanged?
           label: run.archived_at ? 'Move back to Shopper' : 'Archive',
           group: 'set',
           icon: 'archive',
-          run: () => void (run.archived_at ? unarchiveScoutRun : archiveScoutRun)(updateScoutRun, run.id, archiveToast, onChanged),
+          run: () => void (run.archived_at ? unarchiveScoutRun : archiveScoutRun)(updateScoutRun, run.id, onChanged),
         },
       canArchive &&
         status !== 'running' && {
@@ -51,7 +50,7 @@ export function ScoutRunRow({ run, onChanged }: { run: ShopperSearch; onChanged?
           group: 'danger',
           icon: 'delete',
           danger: true,
-          run: () => void deleteScoutRun(updateScoutRun, run.id, archiveToast, onChanged),
+          run: () => void deleteScoutRun(updateScoutRun, run.id, onChanged),
         },
     ],
   }));

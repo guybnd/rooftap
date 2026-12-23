@@ -7,7 +7,6 @@
 // Hearth M4; past a handful of folders it grows a search field so a deep tree
 // doesn't have to be scrolled.
 
-import { useEffect, useMemo, useState } from 'react';
 import { Check, Files, Folder, FolderPlus } from "@/components/ui/icons";
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
@@ -21,66 +20,12 @@ import {
   ListItemMeta,
   ListItemTrailing,
 } from '@/components/ui/list-item';
-import { folderMoveOptions, type DocumentFolder } from '@homeup/core';
+import { useFolderMoveSheet, type FolderDestination, type FolderMoveSheetProps } from '@homeup/core';
 import { cn } from '@/lib/utils';
 
-/** Above this many destinations the sheet grows a search field. */
-const SEARCH_THRESHOLD = 8;
-
-export function FolderMoveSheet({
-  open,
-  onOpenChange,
-  folders,
-  movingFolderId,
-  currentFolderId,
-  title,
-  itemName,
-  onSelect,
-  onCreateAndMove,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  folders: DocumentFolder[];
-  /** The folder being moved, whose subtree is no destination; null for a document. */
-  movingFolderId: string | null;
-  /** Where the item sits now; undefined when several items sit in different places. */
-  currentFolderId: string | null | undefined;
-  title: string;
-  itemName: string | null;
-  onSelect: (folderId: string | null) => void;
-  onCreateAndMove: (name: string) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState('');
-
-  // Each opening starts clean, whatever the last one left behind.
-  useEffect(() => {
-    if (open) {
-      setQuery('');
-      setNaming(false);
-      setName('');
-    }
-  }, [open]);
-
-  const options = useMemo(() => folderMoveOptions(folders, movingFolderId), [folders, movingFolderId]);
-  const q = query.trim().toLowerCase();
-  const searching = q !== '';
-  const visible = searching
-    ? options.filter((o) => [...o.path, o.folder.name].join(' ').toLowerCase().includes(q))
-    : options;
-
-  const pick = (folderId: string | null) => {
-    onOpenChange(false);
-    if (folderId !== currentFolderId) onSelect(folderId);
-  };
-
-  const create = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    onOpenChange(false);
-    onCreateAndMove(trimmed);
-  };
+export function FolderMoveSheet(props: FolderMoveSheetProps) {
+  const { open, onOpenChange, title, itemName } = props;
+  const sheet = useFolderMoveSheet(props);
 
   return (
     <BottomSheet
@@ -103,11 +48,11 @@ export function FolderMoveSheet({
             {itemName && <p className="truncate text-sm text-foreground">{itemName}</p>}
           </div>
 
-          {options.length > SEARCH_THRESHOLD && (
+          {sheet.searchable && (
             <div className="px-4 pb-2">
               <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                value={sheet.query}
+                onChange={(e) => sheet.setQuery(e.target.value)}
                 placeholder="Search folders"
                 aria-label="Search folders"
               />
@@ -116,56 +61,40 @@ export function FolderMoveSheet({
 
           <div ref={contentRef} className="max-h-[50vh] overflow-y-auto px-1.5">
             <ListGroup className="border-0 bg-transparent shadow-none" role="list" aria-label={title}>
-              {!searching && (
-                <DestinationRow
-                  name="All documents"
-                  depth={0}
-                  root
-                  current={currentFolderId === null}
-                  onPick={() => pick(null)}
-                />
-              )}
-              {visible.map((o) => (
-                <DestinationRow
-                  key={o.folder.id}
-                  name={o.folder.name}
-                  depth={searching ? 0 : o.depth + 1}
-                  path={searching && o.path.length > 0 ? o.path.join(' / ') : undefined}
-                  current={o.folder.id === currentFolderId}
-                  onPick={() => pick(o.folder.id)}
-                />
+              {sheet.rows.map((row) => (
+                <DestinationRow key={row.id ?? 'root'} row={row} onPick={() => sheet.pick(row.id)} />
               ))}
-              {searching && visible.length === 0 && (
+              {sheet.rows.length === 0 && (
                 <p className="px-3 py-4 text-xs text-muted-foreground">No matching folder</p>
               )}
             </ListGroup>
           </div>
 
           <div className="mx-4 my-1 h-px bg-border" />
-          {naming ? (
+          {sheet.naming ? (
             <form
               className="flex items-center gap-2 px-4 pb-2 pt-1"
               onSubmit={(e) => {
                 e.preventDefault();
-                create();
+                sheet.create();
               }}
             >
               <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                value={sheet.name}
+                onChange={(e) => sheet.setName(e.target.value)}
                 placeholder="Folder name"
                 aria-label="Folder name"
                 autoFocus
                 className="flex-1"
               />
-              <Button type="submit" disabled={name.trim() === ''}>
+              <Button type="submit" disabled={!sheet.canCreate}>
                 Create and move
               </Button>
             </form>
           ) : (
             <div className="px-1.5">
               <ListItem asChild className="cursor-pointer rounded-lg hover:bg-muted/50">
-                <button type="button" onClick={() => setNaming(true)} className="text-left">
+                <button type="button" onClick={() => sheet.startNaming()} className="text-left">
                   <ListItemLeading>
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl">
                       <FolderPlus className="text-primary" />
@@ -184,21 +113,8 @@ export function FolderMoveSheet({
   );
 }
 
-function DestinationRow({
-  name,
-  depth,
-  path,
-  root = false,
-  current,
-  onPick,
-}: {
-  name: string;
-  depth: number;
-  path?: string;
-  root?: boolean;
-  current: boolean;
-  onPick: () => void;
-}) {
+function DestinationRow({ row, onPick }: { row: FolderDestination; onPick: () => void }) {
+  const { name, depth, path, root, current } = row;
   const Icon = root ? Files : Folder;
   return (
     <ListItem asChild className="cursor-pointer rounded-lg hover:bg-muted/50" role="listitem">

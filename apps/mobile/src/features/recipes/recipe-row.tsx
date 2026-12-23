@@ -11,16 +11,7 @@ import {
   ListItemContent,
   ListItemTitle,
   ListItemMeta, MeterTrack, useMeterFill, memoRow } from '@homeup/ui';
-import {
-  methodMeta, recipeGlyph,
-  recipeCuisines,
-  recipeAddedBy,
-  useRecipePhotoUrl,
-  type GroceryItem,
-  type Recipe,
-  type RecipeIngredient,
-  upperFirst,
-} from '@homeup/core';
+import { methodMeta, recipeGlyph, recipeAddedBy, useRecipePhotoUrl, type GroceryItem, type Recipe, type RecipeIngredient, recipeKindLine } from '@homeup/core';
 import {
   groceryMatchIndex,
   recipeHaveStatus,
@@ -100,7 +91,7 @@ function RecipeRowView({
   const ready = groceriesLinked && counted.canMake;
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines. Same line on web.
-  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
+  const kind = recipeKindLine(recipe);
   // Who added it ("From Guy", "From Guy's Assistant"), so a new recipe is easy to place.
   const addedBy = recipeAddedBy(recipe, memberProfiles);
   const photoUrl = useRecipePhotoUrl(recipe.photo_path);

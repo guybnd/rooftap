@@ -16,6 +16,16 @@ export interface CategoryPick {
   onPick: (category: CostCategory, wholeShop: boolean) => void;
 }
 
+/** How often, as the cost sheet offers it: a one-off first, the usual new cost. */
+export const COST_CADENCE_CHOICES: { value: CostCadence; label: string }[] = [
+  { value: 'one_off', label: 'One-off' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'fortnightly', label: 'Fortnightly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'quarterly', label: 'Quarterly' },
+  { value: 'yearly', label: 'Yearly' },
+];
+
 export const COST_CADENCE_OPTIONS: CostCadence[] = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'yearly', 'one_off'];
 
 export interface CostDocumentsProps {

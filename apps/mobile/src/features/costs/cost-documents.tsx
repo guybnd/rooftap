@@ -29,13 +29,13 @@ import {
   type Document,
   type DocumentLink,
   type UnifiedDocument,
-  dialog,
   pageReady,
   type CostDocumentsProps,
+  confirmDeleteDocument,
+  useGroupTableRefetch,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { useGroupTableRefetch } from '@homeup/core';
 import { DocumentRow } from '@/components/documents/document-row';
 import { CaptureFlow } from '@/components/documents/capture-flow';
 import { DocumentEditSheet } from '@/components/documents/document-edit-sheet';
@@ -152,22 +152,15 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
 
   const remove = (doc: UnifiedDocument) => {
     if (!doc.storeId) return;
-    dialog.alert(`Delete "${doc.title || doc.filename}"?`, 'This removes it from the document store.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          const row = storeDocs.find((d) => d.id === doc.storeId);
-          if (!row) return;
-          try {
-            await deleteDocument(getCurrentSupabaseClient(), row);
-          } catch {
-            toast.error("Couldn't delete one document");
-          }
-        },
-      },
-    ]);
+    void confirmDeleteDocument(doc).then(async (yes) => {
+      const row = yes && storeDocs.find((d) => d.id === doc.storeId);
+      if (!row) return;
+      try {
+        await deleteDocument(getCurrentSupabaseClient(), row);
+      } catch {
+        toast.error("Couldn't delete one document");
+      }
+    });
   };
 
   if (!linksLoaded) {
@@ -200,7 +193,6 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
               onPreview={preview}
               onEdit={openEdit}
               onDelete={remove}
-              onDeleteLegacy={() => {}}
               onSetReminder={() => {}}
               onShare={() => {}}
               onToggleTag={() => {}}

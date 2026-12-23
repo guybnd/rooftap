@@ -17,13 +17,21 @@ vi.mock('@homeup/core', async (importOriginal) => {
     useModules: () => ({ server: () => true, feature: () => true, enabled: [] }),
     useAddChecklistToTask: () => ({ addChecklist }),
     useLinkedChecklist: () => ({ checklist: undefined, items: [] }),
-    // The live row: the store holds nothing here, so the sheet saves from its opening copy.
-    useRows: () => [],
-    householdTasks$: () => ({}),
-    useStoreHelpers: () => ({ patchRow: vi.fn(), writeRow }),
     useEntityCommentCount: () => ({ count: 0, loading: false, refresh: () => {} }),
   };
 });
+// The sheet's logic is core's useTaskForm, which reads these from core's own files.
+vi.mock('../../../../../packages/core/src/modules-store', async (original) => ({
+  ...(await original<object>()),
+  useModules: () => ({ server: () => true, feature: () => true, enabled: [] }),
+}));
+// The live row: the store holds nothing here, so the sheet saves from its opening copy.
+vi.mock('../../../../../packages/core/src/data/use-rows', async (original) => ({ ...(await original<object>()), useRows: () => [] }));
+vi.mock('../../../../../packages/core/src/data/stores/household-tasks-store', () => ({ householdTasks$: () => ({}) }));
+vi.mock('../../../../../packages/core/src/data/create-group-store', async (original) => ({
+  ...(await original<object>()),
+  useStoreHelpers: () => ({ patchRow: vi.fn(), writeRow }),
+}));
 vi.mock('@/lib/data-cache', () => ({
   useDataCache: () => ({ groupMembers: [], memberProfiles: {}, currentUserId: 'u1', userSettings: null }),
 }));

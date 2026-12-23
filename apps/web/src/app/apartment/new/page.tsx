@@ -1,6 +1,20 @@
 "use client";
 
-import { addListingPhotos, waitForApartmentOnServer } from "@homeup/core";
+import {
+  addListingPhotos,
+  waitForApartmentOnServer,
+  AI_TIMEOUT_MS,
+  apartments$,
+  authGateway,
+  agents$,
+  apartmentAgents$,
+  useReconnectSync,
+  useStoreHelpers,
+  uploadApartmentPhoto,
+  type Agent,
+  pickAgentColor,
+  useRows,
+} from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,8 +24,6 @@ import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, authGateway, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers, uploadApartmentPhoto } from "@homeup/core";
-import type { Agent } from '@homeup/core';
 import { renderPdfToImages } from "@/lib/pdf-utils";
 import { toast } from "@/lib/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,7 +31,6 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { MultiAgentSelector } from "@/components/multi-agent-selector";
 import { OfflineHint } from "@/components/offline-hint";
-import { pickAgentColor, useRows } from '@homeup/core';
 
 const MAX_PDF_SIZE = 20 * 1024 * 1024; // 20MB
 const REA_LISTING_RE = /^https?:\/\/(www\.)?realestate\.com\.au\/property-[^?#]+/;
@@ -218,7 +229,7 @@ function NewApartmentPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url || undefined, text: text || undefined, images }),
-      }, { timeoutMs: 70_000 });
+      }, { timeoutMs: AI_TIMEOUT_MS });
 
       if (!res.ok) {
         const text = await res.text();

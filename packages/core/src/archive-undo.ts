@@ -12,13 +12,8 @@ import type { AssistantApi, AssistantConversation } from './modules/assistant/as
 import { forgetThread } from './modules/assistant/assistant-thread';
 import type { ShopperSearch } from './modules/shopper/shopper-scout';
 import { compareCreatedAt } from './sort';
-
-/** The toast each app shows: a line with an Undo button, a plain line, and an error. */
-export interface UndoToast {
-  undo: (message: string, onUndo: () => void) => void;
-  message: (message: string) => void;
-  error: (message: string) => void;
-}
+import { appToast } from './app-toast';
+import { undoToast } from './undo-toast';
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
@@ -30,22 +25,25 @@ function errorText(err: unknown, fallback: string): string {
  * change failed (the toast already said why).
  */
 export async function changeWithUndo(
-  toast: UndoToast,
   step: { run: () => Promise<unknown>; undo: () => Promise<unknown>; message: string; failed: string; onChange?: () => void }
 ): Promise<boolean> {
   try {
     await step.run();
   } catch (err) {
-    toast.error(errorText(err, step.failed));
+    appToast.error(errorText(err, step.failed));
     return false;
   }
   step.onChange?.();
-  toast.undo(step.message, () => {
-    step.undo().then(
-      () => step.onChange?.(),
-      (err) => toast.error(errorText(err, 'Could not undo that.'))
-    );
-  });
+  undoToast(
+    step.message,
+    () => {
+      step.undo().then(
+        () => step.onChange?.(),
+        (err) => appToast.error(errorText(err, 'Could not undo that.'))
+      );
+    },
+    { ms: 5000 }
+  );
   return true;
 }
 
@@ -72,8 +70,8 @@ export function canArchiveConversation(c: Pick<AssistantConversation, 'kind'> | 
   return !!c && c.kind !== 'household';
 }
 
-export function archiveConversation(api: ConversationUpdater, c: AssistantConversation, toast: UndoToast): Promise<boolean> {
-  return changeWithUndo(toast, {
+export function archiveConversation(api: ConversationUpdater, c: AssistantConversation): Promise<boolean> {
+  return changeWithUndo({
     run: async () => {
       await api.updateConversation(c.id, { archived: true });
       forgetThread(c.id);
@@ -86,21 +84,21 @@ export function archiveConversation(api: ConversationUpdater, c: AssistantConver
 }
 
 /** Back from Archived into the list. */
-export async function unarchiveConversation(api: ConversationUpdater, c: AssistantConversation, toast: UndoToast): Promise<boolean> {
+export async function unarchiveConversation(api: ConversationUpdater, c: AssistantConversation): Promise<boolean> {
   try {
     await api.updateConversation(c.id, { archived: false });
   } catch (err) {
-    toast.error(errorText(err, 'Could not bring that chat back.'));
+    appToast.error(errorText(err, 'Could not bring that chat back.'));
     return false;
   }
   conversationsChanged();
-  toast.message('Back in your chats.');
+  appToast.message('Back in your chats.');
   return true;
 }
 
 /** Deletes a chat with Undo. Servers before archiving can't take a delete back, so the app confirms first there instead. */
-export function deleteConversation(api: ConversationUpdater, c: AssistantConversation, toast: UndoToast): Promise<boolean> {
-  return changeWithUndo(toast, {
+export function deleteConversation(api: ConversationUpdater, c: AssistantConversation): Promise<boolean> {
+  return changeWithUndo({
     run: async () => {
       await api.updateConversation(c.id, { deleted: true });
       forgetThread(c.id);
@@ -117,8 +115,8 @@ export function deleteConversation(api: ConversationUpdater, c: AssistantConvers
 /** Each app's PATCH /api/shopper/scout/:id. */
 export type ScoutRunUpdater = (id: string, patch: { archived?: boolean; deleted?: boolean }) => Promise<void>;
 
-export function archiveScoutRun(update: ScoutRunUpdater, id: string, toast: UndoToast, onChange?: () => void): Promise<boolean> {
-  return changeWithUndo(toast, {
+export function archiveScoutRun(update: ScoutRunUpdater, id: string, onChange?: () => void): Promise<boolean> {
+  return changeWithUndo({
     run: () => update(id, { archived: true }),
     undo: () => update(id, { archived: false }),
     message: 'Search archived.',
@@ -127,20 +125,20 @@ export function archiveScoutRun(update: ScoutRunUpdater, id: string, toast: Undo
   });
 }
 
-export async function unarchiveScoutRun(update: ScoutRunUpdater, id: string, toast: UndoToast, onChange?: () => void): Promise<boolean> {
+export async function unarchiveScoutRun(update: ScoutRunUpdater, id: string, onChange?: () => void): Promise<boolean> {
   try {
     await update(id, { archived: false });
   } catch (err) {
-    toast.error(errorText(err, 'Could not bring that search back.'));
+    appToast.error(errorText(err, 'Could not bring that search back.'));
     return false;
   }
   onChange?.();
-  toast.message('Back in Shopper.');
+  appToast.message('Back in Shopper.');
   return true;
 }
 
-export function deleteScoutRun(update: ScoutRunUpdater, id: string, toast: UndoToast, onChange?: () => void): Promise<boolean> {
-  return changeWithUndo(toast, {
+export function deleteScoutRun(update: ScoutRunUpdater, id: string, onChange?: () => void): Promise<boolean> {
+  return changeWithUndo({
     run: () => update(id, { deleted: true }),
     undo: () => update(id, { deleted: false }),
     message: 'Search deleted.',

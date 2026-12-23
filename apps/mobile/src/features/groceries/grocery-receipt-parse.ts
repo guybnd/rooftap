@@ -3,9 +3,8 @@
 // Signed through the phone's API client (lib/api-client.ts); the route's
 // getSessionUser() accepts the Bearer token as a fallback to the cookie
 // path (HOUP-216).
-import { reportError } from '@homeup/core';
-import type { ParsedReceipt } from '@homeup/core';
-import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
+import { reportError, AI_TIMEOUT_MS, type ParsedReceipt } from '@homeup/core';
+import { api } from '@/lib/api-client';
 
 
 /** Parse a receipt image/PDF (as a base64 data URL) via the server OCR endpoint. */

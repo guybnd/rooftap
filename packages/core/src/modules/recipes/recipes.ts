@@ -10,6 +10,7 @@ import type { GroceryItem, Recipe, RecipeAddedVia, RecipeIngredient, RecipeMetho
 import { envRandomUUID } from '../../data/store-environment';
 import { isStaple } from './scan-match';
 import { firstName } from '../../household-people';
+import { compareStrings } from '../../sort';
 
 // ── Name normalisation ─────────────────────────────────────────────────────────
 // The recipe↔grocery match is name-based (decision 2). Replicated here rather than
@@ -535,6 +536,13 @@ export function recipeCuisines(recipe: { cuisines?: unknown } | null | undefined
   if (Array.isArray(raw)) return raw.filter((c): c is string => typeof c === 'string');
   if (typeof raw === 'string' && raw.trim()) return [raw.trim()];
   return [];
+}
+
+/** Every cuisine in these recipes once, in order: the filter chips and the form's suggestions. */
+export function cuisinesOf(recipes: Iterable<Pick<Recipe, 'cuisines'>>): string[] {
+  const all = new Set<string>();
+  for (const r of recipes) for (const c of recipeCuisines(r)) all.add(c);
+  return [...all].sort(compareStrings);
 }
 
 /**

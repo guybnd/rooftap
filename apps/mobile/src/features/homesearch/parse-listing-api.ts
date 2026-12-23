@@ -3,7 +3,8 @@
 // Signed through the phone's API client (lib/api-client.ts): native has no
 // cookie jar for the web origin, and the route's session lookup accepts the
 // Bearer token as a fallback to the cookie path.
-import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
+import { api } from '@/lib/api-client';
+import { AI_TIMEOUT_MS } from '@homeup/core';
 
 
 // Mirrors apps/web/src/lib/ai/parser.ts's ParsedListing/ParsedAgent — that

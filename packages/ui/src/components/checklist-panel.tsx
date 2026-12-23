@@ -25,7 +25,7 @@ import {
   useChecklistItemActions,
   useChecklistViewPrefs,
   type Checklist,
-  type ChecklistTaskItem,
+  type ChecklistTaskItem, undoToast
 } from '@homeup/core';
 import { dismissToast, toast } from '../lib/toast-store';
 import { celebrate, remove, select, tick } from '../lib/haptics';
@@ -117,10 +117,7 @@ export function TaskChecklistPanel({ checklist, items, currentUserId, onOpenFull
   const handleDelete = (item: ChecklistTaskItem) => {
     remove();
     actions.deleteItem(item);
-    toast.message('Item deleted', {
-      duration: 4000,
-      action: { label: 'Undo', onPress: () => actions.restoreItems([item]) },
-    });
+    undoToast('Item deleted', () => actions.restoreItems([item]));
   };
 
   return (

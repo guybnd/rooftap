@@ -23,7 +23,6 @@
 // buttons at 36px, one grid ordered by room with the room as a caption on
 // the photo (no header per room), neutral main-photo mark, plain destructive
 // error text (never a filled block), and a neutral empty card.
-import { authGateway, type PhotoGalleryProps } from "@homeup/core";
 import * as React from 'react';
 import {
   ActivityIndicator,
@@ -42,19 +41,9 @@ import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { AlertCircle, Camera, ChevronLeft, ChevronRight, ImagePlus, Star, Trash2, X } from '@homeup/ui/src/icons';
-import { Button, cn, haptics } from '@homeup/ui';
-import {
-  ROOM_OPTIONS,
-  deleteApartmentPhoto,
-  listApartmentPhotos,
-  setMainApartmentPhoto,
-  updateApartmentPhotoRoom,
-  uploadApartmentPhoto,
-  type Photo,
-} from '@homeup/core';
+import { Button, cn } from '@homeup/ui';
+import { ROOM_OPTIONS, usePhotoGallery, type Photo, type PhotoFile, type PhotoGalleryProps } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { randomUUID } from '@/lib/uuid';
 
 function extensionFor(asset: ImagePicker.ImagePickerAsset): string {
   const fromName = asset.fileName?.split('.').pop();
@@ -64,36 +53,20 @@ function extensionFor(asset: ImagePicker.ImagePickerAsset): string {
   return 'jpg';
 }
 
-async function readAssetBody(uri: string): Promise<ArrayBuffer> {
-  const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
-  return decode(base64);
+/** A picked photo's bytes, read through base64: a fetch to a Blob is flaky on the phone. */
+async function readPhoto(asset: ImagePicker.ImagePickerAsset): Promise<PhotoFile> {
+  const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
+  const ext = extensionFor(asset);
+  return { body: decode(base64), contentType: asset.mimeType ?? `image/${ext}`, ext };
 }
 
 export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
   const { isOnline } = useDataCache();
-  const [photos, setPhotos] = React.useState<Photo[]>([]);
-  const [photoUrls, setPhotoUrls] = React.useState<Record<string, string>>({});
-  const [uploading, setUploading] = React.useState(false);
-  const [uploadError, setUploadError] = React.useState<string | null>(null);
+  const gallery = usePhotoGallery<ImagePicker.ImagePickerAsset>({ apartmentId, isOnline, read: readPhoto });
+  const { photos, urls, ordered, showRooms, uploading, uploadError, picked, openIndex } = gallery;
   const [pickError, setPickError] = React.useState<string | null>(null);
-  const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
-  const [pendingAssets, setPendingAssets] = React.useState<ImagePicker.ImagePickerAsset[]>([]);
-  const [selectedRoom, setSelectedRoom] = React.useState('');
-  const [showRoomPicker, setShowRoomPicker] = React.useState(false);
 
-  const fetchPhotos = React.useCallback(async () => {
-    const result = await listApartmentPhotos(getCurrentSupabaseClient(), apartmentId);
-    if (result) {
-      setPhotos(result.photos);
-      setPhotoUrls(result.urls);
-    }
-  }, [apartmentId]);
-
-  React.useEffect(() => {
-    void fetchPhotos();
-  }, [fetchPhotos]);
-
-  const pickFromCamera = React.useCallback(async () => {
+  const pickFromCamera = async () => {
     setPickError(null);
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
@@ -101,143 +74,32 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (result.canceled || !result.assets?.length) return;
-    setPendingAssets(result.assets);
-    setShowRoomPicker(true);
-  }, []);
+    if (!result.canceled) picked.add(result.assets ?? []);
+  };
 
-  const pickFromLibrary = React.useCallback(async () => {
+  const pickFromLibrary = async () => {
     setPickError(null);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       setPickError('Photo library access is needed to choose photos.');
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-      allowsMultipleSelection: true,
-    });
-    if (result.canceled || !result.assets?.length) return;
-    setPendingAssets(result.assets);
-    setShowRoomPicker(true);
-  }, []);
-
-  const cancelPending = React.useCallback(() => {
-    setPendingAssets([]);
-    setSelectedRoom('');
-    setShowRoomPicker(false);
-  }, []);
-
-  const uploadPending = React.useCallback(async () => {
-    if (!isOnline || pendingAssets.length === 0 || uploading) return;
-    setUploading(true);
-    setUploadError(null);
-    const supabase = getCurrentSupabaseClient();
-    const {
-      data: { user },
-    } = await authGateway.getUser(supabase);
-    if (!user) {
-      setUploading(false);
-      return;
-    }
-
-    const isFirst = photos.length === 0;
-    let failedCount = 0;
-
-    for (let i = 0; i < pendingAssets.length; i++) {
-      const asset = pendingAssets[i];
-      try {
-        const body = await readAssetBody(asset.uri);
-        const ext = extensionFor(asset);
-        const uploaded = await uploadApartmentPhoto(supabase, {
-          userId: user.id,
-          apartmentId,
-          filename: `${randomUUID()}.${ext}`,
-          body,
-          contentType: asset.mimeType ?? `image/${ext}`,
-          room: selectedRoom,
-          isMain: isFirst && i === 0,
-        });
-        if (!uploaded) failedCount++;
-      } catch {
-        failedCount++;
-      }
-    }
-
-    if (failedCount > 0) {
-      setUploadError(`${failedCount} photo${failedCount > 1 ? 's' : ''} failed to upload.`);
-    } else {
-      haptics.success();
-    }
-
-    setUploading(false);
-    cancelPending();
-    void fetchPhotos();
-  }, [apartmentId, fetchPhotos, photos.length, isOnline, pendingAssets, selectedRoom, uploading, cancelPending]);
-
-  const handleDelete = React.useCallback(
-    async (photo: Photo) => {
-      const prev = photos;
-      setPhotos((p) => p.filter((x) => x.id !== photo.id));
-
-      const deleted = await deleteApartmentPhoto(getCurrentSupabaseClient(), photo);
-      if (!deleted) {
-        setPhotos(prev);
-      } else {
-        haptics.tick();
-        setLightboxIndex(null);
-      }
-    },
-    [photos]
-  );
-
-  const setAsMain = React.useCallback(
-    async (photo: Photo) => {
-      const previousMain = photos.find((p) => p.is_main);
-      if (await setMainApartmentPhoto(getCurrentSupabaseClient(), apartmentId, photo, previousMain)) {
-        haptics.tick();
-      }
-      void fetchPhotos();
-    },
-    [apartmentId, photos, fetchPhotos]
-  );
-
-  const updateRoom = React.useCallback(
-    async (photo: Photo, room: string) => {
-      await updateApartmentPhotoRoom(getCurrentSupabaseClient(), photo.id, room);
-      void fetchPhotos();
-    },
-    [fetchPhotos]
-  );
-
-  const openLightbox = (index: number) => setLightboxIndex(index);
-  const closeLightbox = () => setLightboxIndex(null);
-
-  const groupedByRoom = photos.reduce<Record<string, Photo[]>>((acc, photo) => {
-    const key = photo.room || 'Untagged';
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(photo);
-    return acc;
-  }, {});
-
-  const hasMultipleRooms =
-    Object.keys(groupedByRoom).length > 1 ||
-    (Object.keys(groupedByRoom).length === 1 && !groupedByRoom['Untagged']);
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsMultipleSelection: true });
+    if (!result.canceled) picked.add(result.assets ?? []);
+  };
 
   const renderThumb = (photo: Photo) => {
-    const index = photos.indexOf(photo);
     return (
       <Pressable
         key={photo.id}
-        onPress={() => openLightbox(index)}
+        onPress={() => gallery.show(photo)}
         accessibilityRole="imagebutton"
         accessibilityLabel={photo.room ? `${photo.room} photo` : 'Apartment photo'}
         className="relative aspect-square w-[31.5%] overflow-hidden rounded-2xl bg-muted"
       >
-        {photoUrls[photo.id] && (
+        {urls[photo.id] && (
           <Image
-            source={{ uri: photoUrls[photo.id] }}
+            source={{ uri: urls[photo.id] }}
             style={{ width: '100%', height: '100%' }}
             contentFit="cover"
             accessibilityLabel={photo.room || 'Apartment photo'}
@@ -248,7 +110,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
             <Star size={12} className="fill-current text-white" />
           </View>
         )}
-        {hasMultipleRooms && (
+        {showRooms && (
           <View className="absolute inset-x-0 bottom-0 bg-black/50 px-2 py-1">
             <Text numberOfLines={1} className="text-xs font-medium text-white">
               {photo.room || 'Untagged'}
@@ -258,8 +120,6 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
       </Pressable>
     );
   };
-
-  const orderedPhotos = hasMultipleRooms ? Object.values(groupedByRoom).flat() : photos;
 
   return (
     <View>
@@ -304,27 +164,27 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </View>
       )}
 
-      {showRoomPicker && (
+      {picked.count > 0 && (
         <View className="mb-4 rounded-3xl border border-border/60 bg-card p-4">
           <Text className="mb-3 text-body font-medium text-foreground">
-            Tag {pendingAssets.length} photo{pendingAssets.length > 1 ? 's' : ''} with a room
+            {picked.title}
           </Text>
           <View className="mb-3 flex-row flex-wrap gap-2">
             {ROOM_OPTIONS.map((room) => (
               <Pressable
                 key={room}
-                onPress={() => setSelectedRoom((r) => (r === room ? '' : room))}
+                onPress={() => picked.toggleRoom(room)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: selectedRoom === room }}
+                accessibilityState={{ selected: picked.room === room }}
                 className={cn(
                   'h-9 justify-center rounded-lg border px-3',
-                  selectedRoom === room ? 'border-primary/40 bg-primary/10' : 'border-transparent bg-muted/50'
+                  picked.room === room ? 'border-primary/40 bg-primary/10' : 'border-transparent bg-muted/50'
                 )}
               >
                 <Text
                   className={cn(
                     'text-xs font-medium',
-                    selectedRoom === room ? 'text-primary' : 'text-muted-foreground'
+                    picked.room === room ? 'text-primary' : 'text-muted-foreground'
                   )}
                 >
                   {room}
@@ -333,13 +193,13 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
             ))}
           </View>
           <View className="flex-row gap-2">
-            <Button size="sm" onPress={() => void uploadPending()} disabled={uploading}>
+            <Button size="sm" onPress={() => void picked.upload()} disabled={uploading}>
               {uploading && <ActivityIndicator size="small" color="white" />}
               <Text className="text-sm font-medium text-primary-foreground">
-                {selectedRoom ? `Upload as ${selectedRoom}` : 'Upload untagged'}
+                {picked.uploadLabel}
               </Text>
             </Button>
-            <Button size="sm" variant="ghost" onPress={cancelPending} disabled={uploading}>
+            <Button size="sm" variant="ghost" onPress={picked.cancel} disabled={uploading}>
               <Text className="text-sm font-medium text-foreground">Cancel</Text>
             </Button>
           </View>
@@ -353,7 +213,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </View>
       )}
 
-      {photos.length === 0 && !showRoomPicker ? (
+      {photos.length === 0 && picked.count === 0 ? (
         <Pressable
           onPress={() => isOnline && void pickFromCamera()}
           disabled={!isOnline}
@@ -370,18 +230,18 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
           {isOnline && <Text className="mt-0.5 text-xs text-muted-foreground">Tap to take the first one</Text>}
         </Pressable>
       ) : (
-        <View className="flex-row flex-wrap gap-2">{orderedPhotos.map(renderThumb)}</View>
+        <View className="flex-row flex-wrap gap-2">{ordered.map(renderThumb)}</View>
       )}
 
-      {lightboxIndex !== null && photos[lightboxIndex] && (
+      {openIndex !== null && photos[openIndex] && (
         <Lightbox
           photos={photos}
-          photoUrls={photoUrls}
-          initialIndex={lightboxIndex}
-          onClose={closeLightbox}
-          onSetMain={setAsMain}
-          onUpdateRoom={updateRoom}
-          onDelete={handleDelete}
+          photoUrls={urls}
+          initialIndex={openIndex}
+          onClose={gallery.close}
+          onSetMain={gallery.setMain}
+          onUpdateRoom={gallery.setRoomOf}
+          onDelete={gallery.remove}
         />
       )}
     </View>

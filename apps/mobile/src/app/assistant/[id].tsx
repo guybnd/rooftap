@@ -12,7 +12,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Archive, ArchiveRestore, ArrowLeft, Pin, PinOff, Trash2 } from '@homeup/ui/src/icons';
 import { Text, ScreenBackground, toast } from '@homeup/ui';
 import { archiveConversation, conversationTitle, deleteConversation, unarchiveConversation, useAssistantThread, useModules } from '@homeup/core';
-import { archiveToast } from '@/lib/archive-toast';
 import { useDataCache } from '@/lib/data-cache';
 import { devicePosition } from '@/lib/device/position';
 import { assistantApi } from '@/features/assistant/assistant-api';
@@ -94,8 +93,8 @@ export default function AssistantThreadScreen() {
                 <Pressable
                   onPress={() =>
                     void (conversation.archived
-                      ? unarchiveConversation(assistantApi, conversation, archiveToast).then(() => thread.reload({ quiet: true }))
-                      : archiveConversation(assistantApi, conversation, archiveToast).then(leave))
+                      ? unarchiveConversation(assistantApi, conversation).then(() => thread.reload({ quiet: true }))
+                      : archiveConversation(assistantApi, conversation).then(leave))
                   }
                   accessibilityRole="button"
                   accessibilityLabel={conversation.archived ? 'Move back to chats' : 'Archive'}
@@ -105,7 +104,7 @@ export default function AssistantThreadScreen() {
                 </Pressable>
               )}
               <Pressable
-                onPress={() => void (canArchive ? deleteConversation(assistantApi, conversation, archiveToast) : thread.remove()).then(leave)}
+                onPress={() => void (canArchive ? deleteConversation(assistantApi, conversation) : thread.remove()).then(leave)}
                 accessibilityRole="button"
                 accessibilityLabel="Delete conversation"
                 className="h-11 w-11 items-center justify-center rounded-lg"

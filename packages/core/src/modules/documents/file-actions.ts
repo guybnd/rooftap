@@ -11,7 +11,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Document, DocType, GrocerySession } from '../../types';
-import { ApiError, type ApiClient } from '../../api-client';
+import { AI_TIMEOUT_MS, ApiError, type ApiClient } from '../../api-client';
 import type { ModuleFeatureId } from '../../module-features';
 import { addDaysISO, todayISO } from '../../date-utils';
 import { formatBill } from '../../money-format';
@@ -74,7 +74,6 @@ export const FILE_ACTION_LABEL: Record<FileActionKind, string> = {
   reminder: 'Reminder',
 };
 
-const RECEIPT_READ_TIMEOUT_MS = 70_000;
 
 /** Papers nobody pays: no cost is offered for them. */
 const NO_COST = new Set<DocType>(['manual', 'appliance_manual', 'id_personal']);
@@ -185,7 +184,7 @@ const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v
 /** The bill's store, date and total read by the server from the saved file; null with no Assistant, an older server or an unreadable file. */
 async function readBill({ api, row }: ActionArgs): Promise<ParsedReceipt | null> {
   try {
-    return await api.json<ParsedReceipt>('/api/parse-receipt', { method: 'POST', body: JSON.stringify({ documentId: row.id }) }, { timeoutMs: RECEIPT_READ_TIMEOUT_MS });
+    return await api.json<ParsedReceipt>('/api/parse-receipt', { method: 'POST', body: JSON.stringify({ documentId: row.id }) }, { timeoutMs: AI_TIMEOUT_MS });
   } catch (e) {
     // The bill is still added, and the card says to set its amount. An answer
     // from the server (no Assistant, nothing to read) is not worth a report.

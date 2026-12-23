@@ -8,7 +8,6 @@
 // starts one cook for each dish of the night (Recipes v2). Native twin:
 // apps/mobile/src/features/recipes/meal-night-sheet.tsx.
 
-import { useMemo, useState } from 'react';
 import { Check, ChefHat, X } from "@/components/ui/icons";
 import {
   formatMealMinutes,
@@ -16,81 +15,23 @@ import {
   MEAL_ROLE_LABEL,
   MEAL_ROLES,
   mealNightLabel,
-  methodMeta, recipeGlyph,
+  recipeGlyph,
   recipeMinutes,
-  type MealPick,
-  type MealRole,
-  type Recipe,
+  useMealNightSheet,
+  type MealNightSheetProps,
+  displayLocale,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { cn } from '@/lib/utils';
-import { displayLocale } from '@homeup/core';
 
-export function MealNightSheet({
-  open,
-  onOpenChange,
-  date,
-  recipes,
-  current,
-  hint,
-  members,
-  onPick,
-  onCook,
-  onClear,
-  dishes = [],
-  onAddDish,
-  onRemoveDish,
-  onDishRole,
-  onStartCooking,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  date: string;
-  recipes: Recipe[];
-  current: { recipeId: string | null; label: string | null; cookUserId: string | null };
-  hint: string | null;
-  /** Who can cook; empty hides the row (a draft night, or a night with nothing on it yet). */
-  members: { id: string; name: string }[];
-  onPick: (pick: MealPick) => void;
-  onCook: (userId: string | null) => void;
-  onClear?: () => void;
-  /** The night's dishes; with onAddDish set, the recipe list adds to them. */
-  dishes?: { id: string; recipeId: string; title: string; role: MealRole; time: string | null }[];
-  onAddDish?: (recipeId: string) => void;
-  onRemoveDish?: (entryId: string) => void;
-  onDishRole?: (entryId: string, role: MealRole) => void;
-  /** Starts a cook for each of the night's dishes; absent while running cooks are off. */
-  onStartCooking?: () => void;
-}) {
-  const [query, setQuery] = useState('');
-  const [other, setOther] = useState('');
+export function MealNightSheet(props: MealNightSheetProps) {
+  const { open, onOpenChange, date, recipes, current, hint, members, onCook, onClear, dishes = [], onRemoveDish, onDishRole, onStartCooking } = props;
+  const { query, setQuery, other, setOther, pickOther, shown, pick, stacking, dishFor, tapRecipe } = useMealNightSheet(props);
   const { weekday, day } = mealNightLabel(date);
   const month = new Date(`${date}T12:00:00`).toLocaleDateString(displayLocale(), { month: 'short' });
-
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? recipes.filter((r) => (r.title ?? '').toLowerCase().includes(q)) : recipes;
-  }, [recipes, query]);
-
-  const pick = (p: MealPick) => {
-    onPick(p);
-    onOpenChange(false);
-    setQuery('');
-    setOther('');
-  };
-
-  // Several dishes: once the night has a recipe, the list adds and removes dishes.
-  const stacking = !!onAddDish && dishes.length > 0;
-  const dishFor = (recipeId: string) => dishes.find((d) => d.recipeId === recipeId);
-  const tapRecipe = (recipeId: string) => {
-    if (!stacking) return pick({ recipeId });
-    const on = dishFor(recipeId);
-    if (on) onRemoveDish?.(on.id);
-    else onAddDish?.(recipeId);
-  };
 
   return (
     <BottomSheet
@@ -157,7 +98,7 @@ export function MealNightSheet({
             className="flex items-center gap-2 px-4 pb-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (other.trim()) pick({ label: other.trim() });
+              pickOther();
             }}
           >
             <Input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Something else, like Dinner at Jess's" aria-label="Something else" maxLength={60} />

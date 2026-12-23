@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canBeMade, matchIngredientToGrocery, recipeHaveCount } from './recipes';
-import { groceryMatchIndex, matchFromIndex, recipeHaveStatus, recipeHaveStatusById, sameMembers } from './have-status';
+import { groceryMatchIndex, matchFromIndex, recipeHaveStatus, recipeHaveStatusById } from './have-status';
 import type { GroceryItem, RecipeIngredient } from '../../types';
 
 // Equivalence: the indexed one-pass helpers give exactly what recipeHaveCount,
@@ -82,15 +82,5 @@ describe('recipeHaveStatusById', () => {
     expect(out.get('r2')).toEqual({ have: 0, total: 1, canMake: false });
     expect(out.get('r3')).toEqual({ have: 0, total: 0, canMake: false });
     expect(out.size).toBe(3);
-  });
-});
-
-describe('sameMembers', () => {
-  it('compares sets by their members', () => {
-    expect(sameMembers(new Set(['a', 'b']), new Set(['b', 'a']))).toBe(true);
-    expect(sameMembers(new Set(['a']), new Set(['b']))).toBe(false);
-    expect(sameMembers(new Set(['a']), new Set(['a', 'b']))).toBe(false);
-    expect(sameMembers(undefined, undefined)).toBe(true);
-    expect(sameMembers(undefined, new Set())).toBe(false);
   });
 });

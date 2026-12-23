@@ -3,16 +3,10 @@
 // Home care: add or edit one job. Every part of the schedule is the
 // household's to change: how often, the next date, who, and the reminder.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CARE_AREAS,
   CARE_REMIND_OPTIONS,
-  SEASONS,
   careEveryLabel,
-  monthBeforeSeason,
-  monthShort,
-  seasonBeforeMonth,
-  seasonLabel,
   todayISO,
   type CareArea,
   type CareJob,
@@ -21,20 +15,17 @@ import {
   type GroupMember,
   type MemberProfiles,
   CARE_UNIT_OPTIONS,
-  blankCareJob,
-  careJobDraft,
-  memberLabel,
+  useCareJobForm,
+  CARE_CADENCE_OPTIONS,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
+import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { sectionIconFor } from '@/lib/section-icons';
 
 const SETUP_SECTION = { id: 'setup', Icon: sectionIconFor('setup') };
-
-type Cadence = 'interval' | 'season';
 
 const SELECT =
   'h-9 w-full min-w-0 rounded-lg border border-input bg-input px-3 text-sm text-foreground focus:outline-none focus:border-ring';
@@ -60,27 +51,16 @@ export function CareJobSheet({
   onSave: (edit: CareJobEdit) => void;
   onDelete?: () => void;
 }) {
-  const [form, setForm] = useState<CareJobEdit>(() => (job ? careJobDraft(job) : blankCareJob()));
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    if (isOpen && !wasOpen.current) setForm(job ? careJobDraft(job) : blankCareJob());
-    wasOpen.current = isOpen;
-  }, [isOpen, job]);
-
-  const cadence: Cadence = form.season_month ? 'season' : 'interval';
-  const set = (patch: Partial<CareJobEdit>) => setForm((f) => ({ ...f, ...patch }));
-
-  const roomOptions = useMemo<PickerOption[]>(() => rooms.map((r) => ({ value: r, primary: r })), [rooms]);
-  const assigneeOptions = useMemo<PickerOption[]>(
-    () => [
-      { value: '', primary: 'Anyone' },
-      ...groupMembers.map((m) => ({ value: m.user_id, primary: memberLabel(m.user_id, memberProfiles) })),
-    ],
-    [groupMembers, memberProfiles],
-  );
-
-  const season = form.season_month ? seasonBeforeMonth(form.season_month, southern) : null;
-  const canSubmit = !!form.title.trim();
+  const { form, set, cadence, setCadence, setEvery, month, setMonth, monthHint, monthOptions, roomOptions, whoOptions, canSubmit, submit } = useCareJobForm({
+    open: isOpen,
+    job,
+    southern,
+    rooms,
+    groupMembers,
+    memberProfiles,
+    onSave,
+    onClose,
+  });
 
   return (
     <ItemFormSheet
@@ -98,11 +78,7 @@ export function CareJobSheet({
           </>
         ) : undefined
       }
-      onSubmit={() => {
-        if (!canSubmit) return;
-        onSave(form);
-        onClose();
-      }}
+      onSubmit={submit}
       canSubmit={canSubmit}
       onDelete={onDelete}
       deleteConfirmTitle="Delete this job?"
@@ -120,18 +96,9 @@ export function CareJobSheet({
         </FieldRow>
         <FieldRow label="How often">
           <SegmentedControl
-            options={[
-              { value: 'interval', label: 'Every…' },
-              { value: 'season', label: 'Once a year' },
-            ]}
+            options={CARE_CADENCE_OPTIONS}
             value={cadence}
-            onChange={(c) =>
-              set(
-                c === 'season'
-                  ? { season_month: monthBeforeSeason('summer', southern), every_n: 1, every_unit: 'year' }
-                  : { season_month: null },
-              )
-            }
+            onChange={setCadence}
             size="sm"
             ariaLabel="How often"
           />
@@ -146,7 +113,7 @@ export function CareJobSheet({
                 min={1}
                 max={999}
                 value={form.every_n}
-                onChange={(e) => set({ every_n: Math.max(1, Math.min(999, Number(e.target.value) || 1)) })}
+                onChange={(e) => setEvery(e.target.value)}
               />
             </FieldRow>
             <FieldRow label="Unit" htmlFor="care-unit">
@@ -165,25 +132,18 @@ export function CareJobSheet({
             </FieldRow>
           </div>
         ) : (
-          <FieldRow label="When" htmlFor="care-month" hint={season ? `${monthShort(form.season_month ?? 1)}, before ${season} starts` : undefined}>
+          <FieldRow label="When" htmlFor="care-month" hint={monthHint}>
             <select
               id="care-month"
               className={SELECT}
-              value={form.season_month ?? 1}
-              onChange={(e) => set({ season_month: Number(e.target.value) })}
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
             >
-              {SEASONS.map((s) => (
-                <option key={s} value={monthBeforeSeason(s, southern)}>
-                  Before {seasonLabel(s).toLowerCase()}
+              {monthOptions.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.primary}
                 </option>
               ))}
-              {Array.from({ length: 12 }, (_, i) => i + 1)
-                .filter((m) => !seasonBeforeMonth(m, southern))
-                .map((m) => (
-                  <option key={m} value={m}>
-                    In {monthShort(m)}
-                  </option>
-                ))}
             </select>
           </FieldRow>
         )}
@@ -229,7 +189,7 @@ export function CareJobSheet({
         )}
         <FieldRow label="Who">
           <SearchablePicker
-            options={assigneeOptions}
+            options={whoOptions}
             value={form.assigned_to ?? ''}
             onChange={(v) => set({ assigned_to: v || null })}
             placeholder="Anyone"

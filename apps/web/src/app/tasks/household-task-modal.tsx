@@ -12,7 +12,7 @@
 // FLUX-150: the sheet never calls Supabase. It builds the task and calls
 // onSave/onDelete; the parent routes writes through the Legend store.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlarmClock,
   CalendarDays,
@@ -27,45 +27,21 @@ import {
   StickyNote,
 } from "@/components/ui/icons";
 import {
-  applyTaskCompletion,
   completion,
   TASK_SNOOZE_PRESETS,
-  taskSnoozePatch,
   useAddChecklistToTask,
   useLinkedChecklist,
-  useRows,
-  useStoreHelpers,
-  householdTasks$,
-  dueValueLabel,
-  isWaiting,
-  itemSheetDrafts,
-  itemTitleError,
-  matchTitleWords,
-  stripTitleWords,
-  personFirstName,
-  repeatFollowDue,
-  repeatSaveFields,
   repeatValueLabel,
   timeValueLabel,
-  todayISO,
   useModules,
-  assigneesOf,
-  peopleLabel,
   JUST_ME_ID,
   JUST_ME_LABEL,
-  justMeDraft,
-  newTaskStartsPrivate,
-  pickWho as pickWhoDraft,
-  whoSaveFields,
   type HouseholdTask,
-  type TaskRepeatFields,
-  type TitleMatch,
-  type TaskPriority,
   TASK_PRIORITY_OPTIONS,
-  type TaskDraft,
-  memberLabel,
   type ItemSheetQuickField,
   type PersonOption,
+  useTaskForm,
+  type TaskSnoozeLength,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { Avatar, AvatarStack } from '../setup/assignee-picker';
@@ -85,7 +61,7 @@ import {
   useClosePropertyRow,
 } from '@/components/ui/item-sheet';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { ItemMoves, type ItemMove } from '@/components/ui/item-moves';
+import { ItemMoves } from '@/components/ui/item-moves';
 import { RepeatField } from './repeat-field';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { FilesRow } from '@/components/documents/files-row';
@@ -97,7 +73,8 @@ import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
 const HOUSEHOLD_SECTION = { id: 'household', Icon: sectionIconFor('household') };
-const DRAFT_KEY = 'household-task';
+// The moves under the title: core names them, each wears its picture here.
+const MOVE_ICON = { done: Check, tomorrow: CornerUpRight, later: AlarmClock, comment: MessageSquare } as const;
 
 interface HouseholdTaskModalProps {
   isOpen: boolean;
@@ -120,348 +97,115 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
   const { groupMembers, memberProfiles, currentUserId, userSettings } = useDataCache();
   const modules = useModules();
   const checklistsOn = modules.feature('tasks.checklists');
-  const rules = modules.server('tasks.repeat-rules');
-  // Several people needs the assignees list; an older server keeps one.
-  const assigneeList = modules.server('household.assignees');
-  const addPerson = (ids: string[], id: string) => (ids.includes(id) ? ids : assigneeList ? [...ids, id] : [id]);
-  // New to-dos start as the person's Task defaults say: shared unless they chose Just me.
-  const startPrivate = newTaskStartsPrivate(userSettings?.tasks_default_private, modules.server('tasks.default-private'));
-  const today = todayISO();
-
-  const buildInitialForm = useCallback((): TaskDraft => {
-    if (task) {
-      return {
-        title: task.title,
-        dueDate: task.due_date ?? '',
-        // Postgres `time` returns HH:MM:SS; the form keeps HH:MM. '' = all-day.
-        dueTime: task.due_time ? task.due_time.slice(0, 5) : '',
-        priority: (task.priority ?? 'medium') as TaskPriority,
-        assignees: assigneesOf(task),
-        private: !!task.private,
-        // repeat_rule rides along only when the task has one, so an older server never sees it.
-        repeat: {
-          recurrence_days: task.recurrence_days ?? null,
-          ...(task.repeat_rule !== undefined ? { repeat_rule: task.repeat_rule } : {}),
-        } as TaskRepeatFields,
-        notes: task.notes ?? '',
-      };
-    }
-    const prefilled = defaultTitle != null || defaultDueDate != null || defaultDueTime != null;
-    const kept = prefilled ? undefined : itemSheetDrafts.get<TaskDraft>(DRAFT_KEY);
-    return (
-      kept ?? {
-        title: defaultTitle ?? '',
-        // New tasks default to today, for whoever opened the sheet (FLUX-142).
-        dueDate: defaultDueDate || todayISO(),
-        dueTime: defaultDueTime ?? '',
-        priority: 'medium',
-        assignees: currentUserId ? [currentUserId] : [],
-        private: startPrivate && !!currentUserId,
-        repeat: { recurrence_days: null },
-        notes: '',
-      }
-    );
-  }, [task, defaultTitle, defaultDueDate, defaultDueTime, currentUserId, startPrivate]);
-
-  const [form, setForm] = useState<TaskDraft>(buildInitialForm);
-  const initial = useRef(form);
-  const [attempted, setAttempted] = useState(false);
-  const [nudge, setNudge] = useState(0);
-  const [ignored, setIgnored] = useState<string[]>([]);
-  // The sheet holds the to-do as it opened: a checklist added here is kept
-  // by id so the row shows it and the save on close keeps the link.
-  const [linkedChecklistId, setLinkedChecklistId] = useState(task?.linked_checklist_id ?? null);
-  // The to-do as it is now: a tick in the checklist here can mark it done or
-  // reopen it, so the save on close starts from this, not the opening copy.
-  const live = useRows<HouseholdTask>(householdTasks$(groupId), (r) => r.id === task?.id)[0];
-  const { patchRow, writeRow } = useStoreHelpers(householdTasks$(groupId), currentUserId);
-  // The open row, so a move under the title can open one (Later opens Snooze, Comment opens Updates).
-  const [openRow, setOpenRow] = useState<string | null>(null);
-  // A snooze moves Due without detaching a moving template, as every snooze does.
-  const snoozedDue = useRef<string | null>(null);
-
-  // FLUX-186: the instance is reused across opens, so re-seed on every
-  // closed-to-open change.
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    if (isOpen && !wasOpen.current) {
-      const next = buildInitialForm();
-      setForm(next);
-      initial.current = next;
-      setAttempted(false);
-      setIgnored([]);
-      setLinkedChecklistId(task?.linked_checklist_id ?? null);
-      snoozedDue.current = null;
-    }
-    wasOpen.current = isOpen;
-  }, [isOpen, buildInitialForm, task?.linked_checklist_id]);
-
-  const set = (patch: Partial<TaskDraft>) => setForm((f) => ({ ...f, ...patch }));
-
-  // Title words (Hearth §13.14): a date, time or "@sam" in the title sets
-  // Due, Time or Who while it stays in the title, lit, and Add takes it out.
-  // Picking that field by hand turns the word back into plain text.
-  const wordPeople = useMemo(
-    () => groupMembers.map((m) => ({ id: m.user_id, name: personFirstName(memberLabel(m.user_id, memberProfiles)) })),
-    [groupMembers, memberProfiles]
-  );
-  const words =
-    form.title !== initial.current.title ? matchTitleWords(form.title, { today, people: wordPeople, ignore: ignored, justMe: !!currentUserId }) : [];
-  const withWords = (f: TaskDraft): TaskDraft => {
-    let next: TaskDraft = words.length ? { ...f, title: stripTitleWords(f.title, words) } : f;
-    for (const w of words) {
-      if (w.kind === 'due') {
-        next = { ...next, dueDate: w.value, repeat: repeatFollowDue(next.repeat, next.dueDate || null, w.value, today, rules) };
-      } else if (w.kind === 'time') next = { ...next, dueTime: w.value, dueDate: next.dueDate || today };
-      else if (w.kind === 'private') next = { ...next, ...justMeDraft(currentUserId) };
-      else next = { ...next, private: false, assignees: addPerson(next.private ? [] : next.assignees, w.value) };
-    }
-    return next;
-  };
-  // What the rows and chips show: the form with the title's words applied.
-  const view = withWords(form);
-  const lit = (kind: TitleMatch['kind']) => words.some((w) => w.kind === kind);
-  const keepAsText = (kind: TitleMatch['kind']) => {
-    const raws = words.filter((w) => w.kind === kind).map((w) => w.raw.toLowerCase());
-    if (raws.length) setIgnored((i) => [...i, ...raws]);
-  };
-  const pickTime = (dueTime: string) => {
-    keepAsText('time');
-    setForm((f) => ({ ...f, dueTime, dueDate: view.dueDate }));
-  };
-  const pickWho = (id: string) => {
-    keepAsText('who');
-    keepAsText('private');
-    setForm((f) => ({ ...f, ...pickWhoDraft(view, id, currentUserId, assigneeList) }));
-  };
-  // A repeat picked while a date word is lit keeps that date.
-  const pickRepeat = (repeat: TaskRepeatFields) => setForm((f) => ({ ...f, repeat, dueDate: view.dueDate }));
-  // Moving the date keeps a picked repeat on the same pattern; clearing it clears the time.
-  const setDue = (next: string) => {
-    keepAsText('due');
-    setForm((f) => ({
-      ...f,
-      dueDate: next,
-      dueTime: next ? view.dueTime : '',
-      repeat: repeatFollowDue(view.repeat, view.dueDate || null, next || null, today, rules),
-    }));
-  };
-
-  // Snooze moves Due (and Time for "1 hour") the way every snooze does (core taskSnoozePatch):
-  // the repeat rule stays as it is.
-  const snooze = (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => {
-    keepAsText('due');
-    keepAsText('time');
-    const patch = taskSnoozePatch({ due_date: view.dueDate || null, due_time: view.dueTime || null }, dur, today);
-    const dueDate = patch.due_date ?? (view.dueDate || today);
-    setForm((f) => ({
-      ...f,
-      dueDate,
-      dueTime: patch.due_time ?? view.dueTime,
-    }));
-    snoozedDue.current = dueDate;
-  };
-
-  const build = (f: TaskDraft): HouseholdTask => {
-    // A repeating task with no date starts on its rule's first day.
-    const { due_date, ...repeat } = repeatSaveFields(f.repeat, f.dueDate || null, todayISO());
-    const fields = {
-      title: f.title.trim(),
-      due_date,
-      due_time: due_date ? f.dueTime || null : null,
-      ...repeat,
-      ...whoSaveFields(f, currentUserId, assigneeList),
-      priority: f.priority,
-      notes: f.notes.trim() || null,
-    };
-    if (task?.id) {
-      // Detach from the moving template when the date changed by hand (FLUX-142).
-      const detach = task.template_key != null && task.offset_days != null && due_date !== task.due_date && due_date !== snoozedDue.current;
-      const linked = linkedChecklistId !== (task.linked_checklist_id ?? null) ? { linked_checklist_id: linkedChecklistId } : {};
-      return { ...(live ?? task), ...fields, ...linked, ...(detach ? { template_key: null, offset_days: null } : {}) };
-    }
-    // A stable id lets the parent pin it at once; null timestamps signal INSERT (gotcha 5).
-    return {
-      id: crypto.randomUUID(),
-      group_id: groupId,
-      ...fields,
-      done: false,
-      completed_at: null,
-      template_key: null,
-      offset_days: null,
-      sort_order: 0,
-      deleted: false,
-      created_at: null as unknown as string,
-      updated_at: null as unknown as string,
-    };
-  };
-
-  const submit = () => {
-    // The title's words leave it as it saves.
-    const final = view;
-    if (task) {
-      // Editing saves as it closes. An emptied title keeps the old one.
-      const f = final.title.trim() ? final : { ...final, title: task.title };
-      if (JSON.stringify(f) !== JSON.stringify(initial.current)) onSave(build(f));
+  const form = useTaskForm({
+    open: isOpen,
+    task,
+    groupId,
+    currentUserId,
+    groupMembers,
+    memberProfiles,
+    defaultPrivate: userSettings?.tasks_default_private,
+    title: defaultTitle,
+    dueDate: defaultDueDate,
+    dueTime: defaultDueTime,
+    onClose,
+    onSave: (saved) => {
+      onSave(saved);
       onClose();
-      return;
-    }
-    if (!final.title.trim()) {
-      setAttempted(true);
-      setNudge((n) => n + 1);
-      return;
-    }
-    itemSheetDrafts.clear(DRAFT_KEY);
-    onSave(build(final));
-    onClose();
-  };
-
-  // A done to-do comes back undone, with any edits made here.
-  const markNotDone = () => {
-    if (!task) return;
-    const f = view.title.trim() ? view : { ...view, title: task.title };
-    onSave({ ...build(f), ...applyTaskCompletion(task, false, { nextId: '' }).update });
-    onClose();
-  };
-
-  // S3 moves under the title (HOUP-926). Done and Tomorrow keep any edits made here and close the sheet.
-  const edited = () => (view.title.trim() || !task ? view : { ...view, title: task.title });
-  const markDone = () => {
-    if (!task) return;
-    const row = build(edited());
-    const { update, createNextOccurrence } = applyTaskCompletion(row, true, { nextId: crypto.randomUUID() });
-    if (createNextOccurrence) writeRow(createNextOccurrence);
-    onSave({ ...row, ...update });
-    onClose();
-  };
-  const moveToTomorrow = () => {
-    if (!task) return;
-    const f = edited();
-    const patch = taskSnoozePatch({ due_date: f.dueDate || null, due_time: f.dueTime || null }, '1d', today);
-    const dueDate = patch.due_date ?? (f.dueDate || today);
-    snoozedDue.current = dueDate;
-    onSave(build({ ...f, dueDate, dueTime: patch.due_time ?? f.dueTime }));
-    onClose();
-  };
-  const moves: ItemMove[] = !task
-    ? []
-    : [
-        // The to-do as it is now: a checklist tick in this sheet can finish it.
-        ...((live ?? task).done
-          ? []
-          : [
-              { id: 'done', label: 'Done', Icon: Check, kind: 'done' as const, onPress: markDone },
-              { id: 'tomorrow', label: 'Tomorrow', Icon: CornerUpRight, kind: 'tomorrow' as const, onPress: moveToTomorrow },
-              { id: 'later', label: 'Later', Icon: AlarmClock, kind: 'more' as const, onPress: () => setOpenRow('snooze') },
-            ]),
-        { id: 'comment', label: 'Comment', Icon: MessageSquare, kind: 'comment' as const, onPress: () => setOpenRow('updates') },
-      ];
-
-  const closeAdd = () => {
-    // Typing is never lost to a stray Esc or swipe: the draft waits for the next add.
-    if (form.title.trim() && JSON.stringify(form) !== JSON.stringify(initial.current)) itemSheetDrafts.set(DRAFT_KEY, form);
-    else if (!form.title.trim()) itemSheetDrafts.clear(DRAFT_KEY);
-    onClose();
-  };
+    },
+  });
+  const { draft, view, live, names } = form;
 
   const people = useMemo<PersonOption[]>(
     () => [
       // Just me needs to know who you are; it sits first so it is one tap away.
       ...(currentUserId ? [{ id: JUST_ME_ID, name: JUST_ME_LABEL, face: <JustMeFace /> }] : []),
       { id: '', name: 'Anyone', face: <AnyoneFace /> },
-      ...groupMembers.map((m) => ({
-        id: m.user_id,
-        name: personFirstName(memberLabel(m.user_id, memberProfiles)),
-        face: <Avatar userId={m.user_id} profiles={memberProfiles} size={34} />,
-      })),
+      ...names.map((m) => ({ ...m, face: <Avatar userId={m.id} profiles={memberProfiles} size={34} /> })),
     ],
-    [groupMembers, memberProfiles, currentUserId]
-  );
-  const whoLabel = view.private ? JUST_ME_LABEL : peopleLabel(
-    view.assignees.map((id) => personFirstName(memberLabel(id, memberProfiles))),
-    'Anyone'
+    [names, memberProfiles, currentUserId]
   );
   const whoFace = (size: number) =>
     view.private ? <JustMeFace size={size} /> : view.assignees.length > 0 ? <AvatarStack ids={view.assignees} profiles={memberProfiles} size={size} max={2} /> : <AnyoneFace size={size} />;
-  const whoEditor = <WhoEditor people={people} selected={view.private ? [JUST_ME_ID] : view.assignees} many={assigneeList} onChange={pickWho} />;
+  const whoEditor = <WhoEditor people={people} selected={form.who} many={form.many} onChange={form.pickWho} />;
 
   const quickFields: ItemSheetQuickField[] = [
     {
       id: 'due',
-      label: dueValueLabel(view.dueDate, today, isWaiting(live ?? task)),
+      label: form.dueLabel,
       icon: <CalendarDays className="size-3.5 text-muted-foreground" />,
       set: !!view.dueDate,
-      lit: lit('due') || lit('time'),
+      lit: form.lit('due', 'time'),
       trayLabel: 'Due',
-      editor: <DueEditor value={view.dueDate} onChange={setDue} />,
+      editor: <DueEditor value={view.dueDate} onChange={form.setDue} />,
     },
-    { id: 'who', label: whoLabel, icon: whoFace(18), set: view.private || view.assignees.length > 0, lit: lit('who') || lit('private'), trayLabel: 'Who', editor: whoEditor },
+    { id: 'who', label: form.whoLabel, icon: whoFace(18), set: form.whoSet, lit: form.lit('who', 'private'), trayLabel: 'Who', editor: whoEditor },
   ];
 
-  const firstNoteLine = form.notes.trim().split('\n')[0];
+  const firstNoteLine = draft.notes.trim().split('\n')[0];
 
   return (
     <ItemSheet
       open={isOpen}
       onOpenChange={(next) => {
-        if (!next) closeAdd();
+        if (!next) form.closeAdd();
       }}
       mode={task ? 'edit' : 'add'}
       section={HOUSEHOLD_SECTION}
       heading={task ? 'To-do' : 'New to-do'}
       caption="Household"
-      title={form.title}
-      onTitleChange={(title) => set({ title })}
-      titleMarks={words}
+      title={draft.title}
+      onTitleChange={(title) => form.set({ title })}
+      titleMarks={form.words}
       titlePlaceholder="What needs doing?"
-      titleError={itemTitleError(form.title, attempted)}
-      nudge={nudge}
+      titleError={form.titleError}
+      nudge={form.nudge}
       quickFields={quickFields}
-      onSubmit={submit}
+      onSubmit={form.submit}
       submitLabel="Add to-do"
       onDelete={task && onDelete ? () => { onDelete(task.id); onClose(); } : undefined}
       deleteLabel="Delete to-do"
       deleteConfirmTitle={task ? `Delete "${task.title}"?` : undefined}
       deleteConfirmMessage="This removes it from the list."
-      bandExtra={moves.length > 0 ? <ItemMoves moves={moves} /> : undefined}
-      closeLabel={moves.length > 0 ? 'Close' : undefined}
+      bandExtra={task ? <ItemMoves moves={form.moves.map((m) => ({ ...m, Icon: MOVE_ICON[m.id] }))} /> : undefined}
+      closeLabel={task ? 'Close' : undefined}
     >
-      <PropertyRows openId={openRow} onOpenIdChange={setOpenRow}>
+      <PropertyRows openId={form.openRow} onOpenIdChange={form.setOpenRow}>
         <PropertyGroup>
-          <PropertyRow id="due" leading={<PropertyIcon Icon={CalendarDays} />} label="Due" value={dueValueLabel(view.dueDate, today, isWaiting(live ?? task))} valueSet={!!view.dueDate}>
-            <DueEditor value={view.dueDate} onChange={setDue} />
+          <PropertyRow id="due" leading={<PropertyIcon Icon={CalendarDays} />} label="Due" value={form.dueLabel} valueSet={!!view.dueDate}>
+            <DueEditor value={view.dueDate} onChange={form.setDue} />
           </PropertyRow>
           {view.dueDate && (
             <PropertyRow id="time" leading={<PropertyIcon Icon={Clock} />} label="Time" value={timeValueLabel(view.dueTime)} valueSet={!!view.dueTime}>
-              <TimeEditor value={view.dueTime} onChange={(dueTime) => pickTime(dueTime)} />
+              <TimeEditor value={view.dueTime} onChange={form.setTime} />
             </PropertyRow>
           )}
-          <PropertyRow id="who" leading={whoFace(28)} label="Who" value={whoLabel} valueSet={view.private || view.assignees.length > 0}>
+          <PropertyRow id="who" leading={whoFace(28)} label="Who" value={form.whoLabel} valueSet={form.whoSet}>
             {whoEditor}
           </PropertyRow>
-          {task && <WaitingOnRow groupId={groupId} kind="household_task" item={live ?? task} owner={(live ?? task).assigned_to} save={(patch) => patchRow(task.id, patch)} />}
-          {task && <ContactRow groupId={groupId} entityType="household_task" entityId={task.id} privateItem={task.private} onNavigate={submit} />}
+          {live && <WaitingOnRow groupId={groupId} kind="household_task" item={live} owner={live.assigned_to} save={(patch) => form.patchRow(live.id, patch)} />}
+          {task && <ContactRow groupId={groupId} entityType="household_task" entityId={task.id} privateItem={task.private} onNavigate={form.submit} />}
           {task && <FilesRow groupId={groupId} entityType="household_task" entityId={task.id} privateItem={task.private} />}
           <PropertyRow id="repeat" leading={<PropertyIcon Icon={Repeat} />} label="Repeat" value={repeatValueLabel(view.repeat)} valueSet={!!view.repeat.recurrence_days}>
-            <RepeatField inline value={view.repeat} dueDate={view.dueDate || null} rules={rules} onChange={pickRepeat} />
+            <RepeatField inline value={view.repeat} dueDate={view.dueDate || null} rules={form.rules} onChange={form.setRepeat} />
           </PropertyRow>
           <PropertyRow
             id="priority"
             leading={<PropertyIcon Icon={Flag} />}
             label="Priority"
-            valueSet={form.priority !== 'medium'}
-            control={<SegmentedControl options={TASK_PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} size="sm" ariaLabel="Priority" />}
+            valueSet={draft.priority !== 'medium'}
+            control={<SegmentedControl options={TASK_PRIORITY_OPTIONS} value={draft.priority} onChange={(priority) => form.set({ priority })} size="sm" ariaLabel="Priority" />}
           />
           {/* Snooze has no row of its own any more: the Later move opens it (S3). */}
-          {task && !task.done && openRow === 'snooze' && (
+          {task && !task.done && form.openRow === 'snooze' && (
             <PropertyRow id="snooze" leading={<PropertyIcon Icon={AlarmClock} />} label="Later" value="Push it later" valueSet={false}>
-              <SnoozeEditor onPick={snooze} />
+              <SnoozeEditor onPick={form.snooze} />
             </PropertyRow>
           )}
-          <PropertyRow id="notes" leading={<PropertyIcon Icon={StickyNote} />} label="Notes" value={firstNoteLine || 'None'} valueSet={!!firstNoteLine} detail={<PropertyDetailText>{form.notes.trim()}</PropertyDetailText>}>
+          <PropertyRow id="notes" leading={<PropertyIcon Icon={StickyNote} />} label="Notes" value={firstNoteLine || 'None'} valueSet={!!firstNoteLine} detail={<PropertyDetailText>{draft.notes.trim()}</PropertyDetailText>}>
             <textarea
-              value={form.notes}
-              onChange={(e) => set({ notes: e.target.value })}
+              value={draft.notes}
+              onChange={(e) => form.set({ notes: e.target.value })}
               placeholder="Anything to remember"
               aria-label="Notes"
               rows={3}
@@ -470,14 +214,14 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
             />
           </PropertyRow>
           {task && checklistsOn && (
-            <ChecklistRow key={task.id} task={task} currentUserId={currentUserId} checklistId={linkedChecklistId} onAdded={setLinkedChecklistId} />
+            <ChecklistRow key={task.id} task={task} currentUserId={currentUserId} checklistId={form.checklistId} onAdded={form.setChecklistId} />
           )}
-          {task && <UpdatesRow kind="household_task" entityId={task.id} waitingSince={(live ?? task).waiting_since} privacy={{ private: (live ?? task).private, owner: (live ?? task).assigned_to }} onChanged={onCommentsChanged} />}
+          {live && <UpdatesRow kind="household_task" entityId={live.id} waitingSince={live.waiting_since} privacy={{ private: live.private, owner: live.assigned_to }} onChanged={onCommentsChanged} />}
         </PropertyGroup>
         {task?.done && (
           <ListGroup>
             <ListItem asChild>
-              <button type="button" onClick={markNotDone} className="flex min-h-[55px] w-full items-center gap-3 font-medium text-foreground">
+              <button type="button" onClick={form.markNotDone} className="flex min-h-[55px] w-full items-center gap-3 font-medium text-foreground">
                 <PropertyIcon Icon={RotateCcw} />
                 Mark not done
               </button>
@@ -518,7 +262,7 @@ function WhoEditor({
 }
 
 /** Snooze: the shared presets as chips. A pick moves Due and closes the row. */
-function SnoozeEditor({ onPick }: { onPick: (dur: (typeof TASK_SNOOZE_PRESETS)[number]['dur']) => void }) {
+function SnoozeEditor({ onPick }: { onPick: (length: TaskSnoozeLength) => void }) {
   const close = useClosePropertyRow();
   return (
     <ChoiceChips

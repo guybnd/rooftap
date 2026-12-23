@@ -24,15 +24,16 @@ import {
   renewalChange,
   useInsurance,
   useModules,
-  useSaveUserSettings,
-  useScreenPanels,
+  useSavedScreenPanels,
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
   pageReady,
   memberLabel,
+  undoToast,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSettingsApp } from "@/lib/use-save-settings";
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -41,9 +42,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { OfflineHint } from '@/components/offline-hint';
 import { PanelsSheet } from '@/components/panels-sheet';
-import { createClient } from '@/lib/supabase/client';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { KIND_ICON } from './kind-icon';
@@ -66,7 +65,7 @@ export default function InsurancePage() {
 }
 
 function InsuranceScreen() {
-  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings, refresh } = useDataCache();
+  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
@@ -76,10 +75,7 @@ function InsuranceScreen() {
   const [editing, setEditing] = useState<Editing>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [gapsOpen, setGapsOpen] = useState(false);
-  const [panelsOpen, setPanelsOpen] = useState(false);
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, useSettingsApp());
 
   const members = useMemo(() => distinctFirstNames(groupMembers.map((m) => ({ id: m.user_id, label: memberLabel(m.user_id, memberProfiles) }))), [groupMembers, memberProfiles]);
   const map = useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);
@@ -169,7 +165,7 @@ function InsuranceScreen() {
             {api.policies.length > 0 && (
               <button
                 type="button"
-                onClick={() => setPanelsOpen(true)}
+                onClick={choosePanels}
                 aria-label="Choose panels"
                 className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -272,7 +268,7 @@ function InsuranceScreen() {
         />
       )}
       {checking && <RenewalSheet open onOpenChange={(o) => !o && setCheckingId(null)} policy={checking} api={api} region={group.region} />}
-      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      <PanelsSheet {...panelsSheet} />
       <GapsSheet
         open={gapsOpen}
         onOpenChange={setGapsOpen}
@@ -287,7 +283,7 @@ function InsuranceScreen() {
 }
 
 function PolicyRow({ policy, api, region, onOpen, onEdit, onCheck }: { policy: InsurancePolicy; api: InsuranceApi; region?: string | null; onOpen?: () => void; onEdit: () => void; onCheck: () => void }) {
-  const remove = () => toastUndoAction(`Removed ${policy.title}`, api.remove(policy.id));
+  const remove = () => undoToast(`Removed ${policy.title}`, api.remove(policy.id));
   const rowMenu = useRowContextMenu(() =>
     policyRowMenu(policy, api.home, {
       onEdit,

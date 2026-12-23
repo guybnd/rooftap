@@ -20,8 +20,6 @@ import { checkBaseline } from '../../../../scripts/guard-baseline.mjs';
 const repoRoot = path.resolve(__dirname, '../../../..');
 
 const BASELINE: Record<string, number> = {
-  'apps/mobile/src/features/assistant/chat-changes.tsx': 1,
-  'apps/web/src/app/assistant/chat-changes.tsx': 1,
   'apps/web/src/components/ui/item-sheet.tsx': 2,
   'packages/ui/src/components/item-sheet.tsx': 2,
   'packages/ui/src/components/section-glow.tsx': 1,

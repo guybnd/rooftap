@@ -3,7 +3,9 @@
 // Contacts (HOUP-839): the add and edit form's state and rules, shared by
 // both apps' contact form sheets. The sheet only draws the fields.
 
-import { useEffect, useState } from 'react';
+import { liveRow, mergeEdit } from '../../data/edited-row';
+import { contacts$ } from '../../data/stores/contacts-stores';
+import { useItemForm } from '../../hooks/use-item-form';
 import { contactFromInput, type Contact } from './contacts';
 import type { ContactInput } from './use-contacts';
 
@@ -21,43 +23,42 @@ export function useContactForm({
   /** Saves the fields; called only with a name. */
   onSave: (input: ContactInput) => void;
 }) {
-  const [name, setName] = useState('');
-  const [role, setRole] = useState('');
-  const [country, setCountry] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [office, setOffice] = useState('');
-  const [notes, setNotes] = useState('');
-  const [isPrivate, setPrivate] = useState(false);
-  const [tried, setTried] = useState(false);
+  const { form, start, set, tried, refuse } = useItemForm(open, () => ({
+    name: contact?.name ?? initialName,
+    role: contact?.role ?? '',
+    country: contact?.country ?? '',
+    phone: contact?.phone ?? '',
+    email: contact?.email ?? '',
+    office: contact?.office ?? '',
+    notes: contact?.notes ?? '',
+    private: contact?.private ?? false,
+  }));
+  const { private: isPrivate, ...text } = form;
 
-  // Fresh fields each time the sheet opens.
-  useEffect(() => {
-    if (!open) return;
-    setName(contact?.name ?? initialName);
-    setRole(contact?.role ?? '');
-    setCountry(contact?.country ?? '');
-    setPhone(contact?.phone ?? '');
-    setEmail(contact?.email ?? '');
-    setOffice(contact?.office ?? '');
-    setNotes(contact?.notes ?? '');
-    setPrivate(contact?.private ?? false);
-    setTried(false);
-  }, [open, contact, initialName]);
-
-  const input: ContactInput = { name, role, country, phone, email, office, notes, private: isPrivate };
-  const nameError = tried && !name.trim() ? 'Give the contact a name' : null;
+  const nameError = tried && !form.name.trim() ? 'Give the contact a name' : null;
 
   /** Saves and says whether it did (false: no name yet). */
   const submit = () => {
-    setTried(true);
-    if (!contactFromInput(input)) return false;
-    onSave(input);
+    if (!contactFromInput(form)) {
+      refuse();
+      return false;
+    }
+    onSave(contact ? mergeEdit<ContactInput>(liveRow(contacts$, contact), start, form) : form);
     return true;
   };
 
   return {
-    name, setName, role, setRole, country, setCountry, phone, setPhone, email, setEmail,
-    office, setOffice, notes, setNotes, isPrivate, setPrivate, nameError, submit,
+    ...text,
+    setName: (name: string) => set({ name }),
+    setRole: (role: string) => set({ role }),
+    setCountry: (country: string) => set({ country }),
+    setPhone: (phone: string) => set({ phone }),
+    setEmail: (email: string) => set({ email }),
+    setOffice: (office: string) => set({ office }),
+    setNotes: (notes: string) => set({ notes }),
+    isPrivate,
+    setPrivate: (on: boolean) => set({ private: on }),
+    nameError,
+    submit,
   };
 }

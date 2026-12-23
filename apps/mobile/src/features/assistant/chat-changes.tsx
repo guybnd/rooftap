@@ -12,51 +12,28 @@ import { Pressable, View } from 'react-native';
 import { Check, ChevronRight, EyeOff, PackageCheck, Plus, Undo2 } from '@homeup/ui/src/icons';
 import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, SpectrumOnce, SwipeActions, Text, cn, haptics, toast } from '@homeup/ui';
 import {
-  CHANGES_SHOWN,
-  SHOWN_ITEMS_FOLD,
-  changeCaption,
+  WithLiveStores,
+  changeHref,
   focusLink,
-  type FocusKind,
-  changeGroups,
-  shownGroups,
+  replyGroups,
   suggestGroups,
-  addSuggestedGrocery,
-  suggestionNeeded,
-  checklists$,
-  costItems$,
-  groceryItems$,
-  householdTasks$,
-  listSetupStores,
-  recipes$,
-  setupItems$,
-  shopperWants$,
-  syncedGroupId,
-  useModules,
-  useReconnectSync,
-  useStoreHelpers,
+  undoAddedOf,
+  useChangeCard,
+  useSuggestedGroceries,
   type AssistantChange,
   type AssistantShown,
   type ChangeGroup,
-  type Checklist,
-  type CostItem,
-  type GroceryItem,
-  type HouseholdTask,
-  type Recipe,
-  type SetupItem,
-  type SetupStore,
-  type ShopperWant,
-  type SuggestGroup,
-  UNDOABLE_CHANGE_KINDS,
   type ChangeGroupAction,
+  type FocusKind,
   type LiveRowRef,
+  type LiveStores,
+  type SuggestGroup,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { sectionIconFor } from '@/lib/section-icons';
-import { getBoundSupabaseClient } from '@/lib/supabase-client';
-import { useGroceryAux } from '@/features/groceries/use-grocery-aux';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { useLiveRowRenderer } from '@/components/capture/capture-search-results';
-import { useRows } from '@homeup/core';
 
 /**
  * `action`: a titled group's header link. `rowExtra`: what one row adds to
@@ -97,201 +74,19 @@ export function ChatChanges({
 
 const FreshContext = React.createContext(false);
 
-/** What a reply's live rows read: the seven stores, their writers, the grocery aisles and the setup stores. */
-interface LiveStores {
-  groupId: string | null;
-  tasks: HouseholdTask[];
-  groceries: GroceryItem[];
-  costItems: CostItem[];
-  setupItems: SetupItem[];
-  recipes: Recipe[];
-  checklists: Checklist[];
-  shopperWants: ShopperWant[];
-  setupStores: SetupStore[];
-  customAisles: ReturnType<typeof useGroceryAux>['customAisles'];
-  libraryPriceFor: ReturnType<typeof useGroceryAux>['priceFor'];
-  writeTask: ReturnType<typeof useStoreHelpers<HouseholdTask>>['writeRow'];
-  patchTask: ReturnType<typeof useStoreHelpers<HouseholdTask>>['patchRow'];
-  softDeleteTask: ReturnType<typeof useStoreHelpers<HouseholdTask>>['softDeleteRow'];
-  patchGrocery: ReturnType<typeof useStoreHelpers<GroceryItem>>['patchRow'];
-  patchCost: ReturnType<typeof useStoreHelpers<CostItem>>['patchRow'];
-  softDeleteCost: ReturnType<typeof useStoreHelpers<CostItem>>['softDeleteRow'];
-  patchSetup: ReturnType<typeof useStoreHelpers<SetupItem>>['patchRow'];
-  softDeleteSetup: ReturnType<typeof useStoreHelpers<SetupItem>>['softDeleteRow'];
-}
-
-/** What the replies on show need opened: any live row, grocery rows, setup rows. */
-export interface LiveNeeds {
-  rows: boolean;
-  groceries: boolean;
-  setup: boolean;
-}
-
-const NO_NEEDS: LiveNeeds = { rows: false, groceries: false, setup: false };
-
-/** The groups a reply's changes draw, as ChatChanges builds them. */
-function replyGroups(changes: AssistantChange[] | undefined, shown: AssistantShown[] | undefined): ChangeGroup[] {
-  return [...shownGroups(shown), ...changeGroups(changes)];
-}
-
-/** What a set of replies (each its changes and shown items) needs opened for their live rows. */
-export function liveNeeds(replies: readonly { changes: AssistantChange[] | undefined; shown?: AssistantShown[] }[]): LiveNeeds {
-  let rows = false;
-  let groceries = false;
-  let setup = false;
-  for (const r of replies) {
-    for (const g of replyGroups(r.changes, r.shown)) {
-      if (!g.rowKind) continue;
-      rows = true;
-      if (g.rowKind === 'groceries') groceries = true;
-      if (g.rowKind === 'setup') setup = true;
-    }
-  }
-  return rows ? { rows, groceries, setup } : NO_NEEDS;
-}
-
-/** Opens and reads the stores live rows need; nothing is opened while `needs.rows` is false. */
-function useLiveStores(needs: LiveNeeds): LiveStores {
-  const { group, currentUserId } = useDataCache();
-  const groupId = group?.id ?? null;
-  const modules = useModules();
-  const synced = (store$: { collection: string }) => (needs.rows ? syncedGroupId(store$, groupId, modules.enabled) : undefined);
-  const tasks$ = householdTasks$(synced(householdTasks$));
-  const groceries$ = groceryItems$(synced(groceryItems$));
-  const costs$ = costItems$(synced(costItems$));
-  const setup$ = setupItems$(synced(setupItems$));
-  const recipesStore$ = recipes$(synced(recipes$));
-  const checklistsStore$ = checklists$(synced(checklists$));
-  const shopperStore$ = shopperWants$(synced(shopperWants$));
-  useReconnectSync(tasks$);
-  useReconnectSync(groceries$);
-  useReconnectSync(costs$);
-  useReconnectSync(setup$);
-  useReconnectSync(recipesStore$);
-  useReconnectSync(checklistsStore$);
-  useReconnectSync(shopperStore$);
-  const tasks = useRows(tasks$);
-  const groceries = useRows(groceries$);
-  const costItems = useRows(costs$);
-  const setupItems = useRows(setup$);
-  const recipes = useRows(recipesStore$);
-  const checklists = useRows(checklistsStore$);
-  const shopperWants = useRows(shopperStore$);
-  const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } = useStoreHelpers(tasks$, currentUserId);
-  const { patchRow: patchGrocery } = useStoreHelpers(groceries$, currentUserId);
-  const { patchRow: patchCost, softDeleteRow: softDeleteCost } = useStoreHelpers(costs$, currentUserId);
-  const { patchRow: patchSetup, softDeleteRow: softDeleteSetup } = useStoreHelpers(setup$, currentUserId);
-  const groceryAux = useGroceryAux(needs.groceries ? groupId : null);
-  const [setupStores, setSetupStores] = React.useState<SetupStore[]>([]);
-  const wantsSetup = needs.setup;
-  React.useEffect(() => {
-    const supabase = getBoundSupabaseClient();
-    if (!groupId || !wantsSetup || !supabase) return;
-    let cancelled = false;
-    listSetupStores(supabase, groupId)
-      .then((rows) => !cancelled && setSetupStores(rows))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId, wantsSetup]);
-  const customAisles = groceryAux.customAisles;
-  const libraryPriceFor = groceryAux.priceFor;
-  return React.useMemo(
-    () => ({
-      groupId,
-      tasks,
-      groceries,
-      costItems,
-      setupItems,
-      recipes,
-      checklists,
-      shopperWants,
-      setupStores,
-      customAisles,
-      libraryPriceFor,
-      writeTask,
-      patchTask,
-      softDeleteTask,
-      patchGrocery,
-      patchCost,
-      softDeleteCost,
-      patchSetup,
-      softDeleteSetup,
-    }),
-    [groupId, tasks, groceries, costItems, setupItems, recipes, checklists, shopperWants, setupStores, customAisles, libraryPriceFor, writeTask, patchTask, softDeleteTask, patchGrocery, patchCost, softDeleteCost, patchSetup, softDeleteSetup]
-  );
-}
-
-const LiveStoresContext = React.createContext<{ stores: LiveStores; needs: LiveNeeds } | null>(null);
-
-/**
- * Reads the stores once for every reply under it (a thread's messages), so
- * each reply with changes no longer opens seven stores, the grocery aisles
- * and a setup stores fetch of its own. `needs` is what the replies on show
- * need (liveNeeds); a reply it does not cover reads its own.
- */
-export function LiveStoresProvider({ needs, children }: { needs: LiveNeeds; children: React.ReactNode }) {
-  const stores = useLiveStores(needs);
-  const value = React.useMemo(() => (needs.rows ? { stores, needs } : null), [stores, needs]);
-  return <LiveStoresContext.Provider value={value}>{children}</LiveStoresContext.Provider>;
-}
-
-/** Replies under this read their own stores, not a LiveStoresProvider's (the helper's brief, which the provider does not count). */
-export function OwnLiveStores({ children }: { children: React.ReactNode }) {
-  return <LiveStoresContext.Provider value={null}>{children}</LiveStoresContext.Provider>;
-}
-
 /** Opens the stores the rows read only when a reply changed something that has a row. */
 function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatChangesExtras }) {
-  const shared = React.useContext(LiveStoresContext);
-  const needsGroceries = groups.some((g) => g.rowKind === 'groceries');
-  const needsSetup = groups.some((g) => g.rowKind === 'setup');
-  const covered = !!shared && (!needsGroceries || shared.needs.groceries) && (!needsSetup || shared.needs.setup);
-  if (covered) return <LiveChangesBody groups={groups} extras={extras} stores={shared.stores} />;
-  return <LiveChangesOwn groups={groups} extras={extras} needsGroceries={needsGroceries} needsSetup={needsSetup} />;
-}
-
-function LiveChangesOwn({
-  groups,
-  extras,
-  needsGroceries,
-  needsSetup,
-}: {
-  groups: ChangeGroup[];
-  extras?: ChatChangesExtras;
-  needsGroceries: boolean;
-  needsSetup: boolean;
-}) {
-  const needs = React.useMemo(() => ({ rows: true, groceries: needsGroceries, setup: needsSetup }), [needsGroceries, needsSetup]);
-  const stores = useLiveStores(needs);
-  return <LiveChangesBody groups={groups} extras={extras} stores={stores} />;
+  const { group, currentUserId } = useDataCache();
+  return (
+    <WithLiveStores groups={groups} groupId={group?.id} currentUserId={currentUserId} getClient={getCurrentSupabaseClient}>
+      {(stores) => <LiveChangesBody groups={groups} extras={extras} stores={stores} />}
+    </WithLiveStores>
+  );
 }
 
 function LiveChangesBody({ groups, extras, stores }: { groups: ChangeGroup[]; extras?: ChatChangesExtras; stores: LiveStores }) {
   const { currentUserId, groupMembers, memberProfiles } = useDataCache();
   const openRoute = useOpenRoute();
-  const {
-    groupId,
-    tasks,
-    groceries,
-    costItems,
-    setupItems,
-    recipes,
-    checklists,
-    shopperWants,
-    setupStores,
-    customAisles,
-    libraryPriceFor,
-    writeTask,
-    patchTask,
-    softDeleteTask,
-    patchGrocery,
-    patchCost,
-    softDeleteCost,
-    patchSetup,
-    softDeleteSetup,
-  } = stores;
 
   // An item's full editor lives on its own screen; the row's quick edits work here.
   // A tap opens the item in its own list, scrolled to it (focusLink).
@@ -302,28 +97,10 @@ function LiveChangesBody({ groups, extras, stores }: { groups: ChangeGroup[]; ex
   );
   const renderRow = useLiveRowRenderer(
     {
-      groupId,
+      ...stores,
       currentUserId,
       groupMembers,
       memberProfiles,
-      tasks,
-      groceries,
-      costItems,
-      setupItems,
-      recipes,
-      shopperWants,
-      checklists,
-      setupStores,
-      customAisles,
-      libraryPriceFor,
-      writeTask,
-      patchTask,
-      softDeleteTask,
-      patchGrocery,
-      patchCost,
-      softDeleteCost,
-      patchSetup,
-      softDeleteSetup,
       onEditTask: openItem('task'),
       onEditGrocery: openItem('grocery'),
       onEditCost: openItem('cost'),
@@ -332,17 +109,6 @@ function LiveChangesBody({ groups, extras, stores }: { groups: ChangeGroup[]; ex
     },
     refs
   );
-
-  // Undo takes back what this reply added, through the same soft delete the screens use.
-  const undoAdded = (g: ChangeGroup) => {
-    for (const c of g.changes) {
-      if (!c.id) continue;
-      if (g.rowKind === 'tasks') softDeleteTask(c.id);
-      else if (g.rowKind === 'costs') softDeleteCost(c.id);
-      else if (g.rowKind === 'setup') softDeleteSetup(c.id);
-      else if (g.rowKind === 'groceries') patchGrocery(c.id, { deleted: true });
-    }
-  };
 
   return (
     <>
@@ -353,7 +119,7 @@ function LiveChangesBody({ groups, extras, stores }: { groups: ChangeGroup[]; ex
           renderRow={renderRow}
           action={extras?.action?.(g) ?? null}
           rowExtra={extras?.rowExtra ? (id) => extras.rowExtra!(g, id) : undefined}
-          onUndo={!g.title && UNDOABLE_CHANGE_KINDS.has(g.rowKind ?? '') && g.changes.every((c) => c.verb === 'added' && c.id) ? () => undoAdded(g) : undefined}
+          onUndo={undoAddedOf(g, stores)}
         />
       ))}
     </>
@@ -376,20 +142,14 @@ function ChangeCard({
 }) {
   const openRoute = useOpenRoute();
   const fresh = React.useContext(FreshContext);
-  const [all, setAll] = React.useState(false);
-  const [undone, setUndone] = React.useState(false);
-  // A shown group (show_items) lists only the items this person's stores hold, and folds later.
-  const listed = group.title && renderRow ? group.changes.filter((c) => c.id && renderRow({ section: group.rowKind!, id: c.id })) : group.changes;
-  const shown = all ? listed : listed.slice(0, group.title ? SHOWN_ITEMS_FOLD : CHANGES_SHOWN);
-  const hidden = listed.length - shown.length;
-  if (group.title && listed.length === 0) return null;
+  const card = useChangeCard({ group, renderRow, onUndo });
+  if (card.empty) return null;
   const Icon = sectionIconFor(group.module);
   const line = (c: AssistantChange, i: number) => {
     const live = renderRow && group.rowKind && c.id ? renderRow({ ...rowExtra?.(c.id), section: group.rowKind, id: c.id }) : null;
     if (live) return <React.Fragment key={c.id ?? i}>{live}</React.Fragment>;
     // No row of its own (or the item is gone): the summary line, opening the item where it lives.
-    // A removed item has nothing to open.
-    const href = c.verb === 'removed' ? null : c.href ?? group.href;
+    const href = changeHref(c, group);
     return (
       <ListItem
         key={c.id ?? i}
@@ -418,12 +178,10 @@ function ChangeCard({
           <Text className="min-w-0 flex-1 text-micro-label uppercase text-muted-foreground">{group.title}</Text>
         ) : (
           <>
-            <View className={cn('size-4 items-center justify-center rounded-full', undone ? 'bg-muted-foreground' : 'bg-success')}>
-              {undone ? <Undo2 size={9} className="text-card" /> : <Check size={10} strokeWidth={3} className="text-card" />}
+            <View className={cn('size-4 items-center justify-center rounded-full', card.undone ? 'bg-muted-foreground' : 'bg-success')}>
+              {card.undone ? <Undo2 size={9} className="text-card" /> : <Check size={10} strokeWidth={3} className="text-card" />}
             </View>
-            <Text className="min-w-0 flex-1 text-xs font-medium text-muted-foreground">
-              {undone ? 'Undone' : changeCaption(group.changes, group.label)}
-            </Text>
+            <Text className="min-w-0 flex-1 text-xs font-medium text-muted-foreground">{card.caption}</Text>
           </>
         )}
         {action && !onUndo ? (
@@ -431,15 +189,14 @@ function ChangeCard({
             <Text className="text-xs font-semibold text-primary">{action.label}</Text>
           </Pressable>
         ) : null}
-        {onUndo && !undone ? (
+        {card.undo ? (
           <Pressable
             onPress={() => {
               haptics.remove();
-              onUndo();
-              setUndone(true);
+              card.undo?.();
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Undo: ${changeCaption(group.changes, group.label)}`}
+            accessibilityLabel={card.undoLabel}
             hitSlop={8}
             className="h-8 justify-center rounded-lg px-2 active:bg-muted"
           >
@@ -447,13 +204,13 @@ function ChangeCard({
           </Pressable>
         ) : null}
       </View>
-      {!undone && (
+      {!card.undone && (
         <View>
           <ListGroup>
-            {shown.map(line)}
-            {hidden > 0 && (
-              <ListItem className="items-center justify-center" onPress={() => setAll(true)} accessibilityRole="button">
-                <Text className="text-sm font-medium text-foreground">Show all {listed.length}</Text>
+            {card.shown.map(line)}
+            {card.hidden > 0 && (
+              <ListItem className="items-center justify-center" onPress={card.showAll} accessibilityRole="button">
+                <Text className="text-sm font-medium text-foreground">Show all {card.total}</Text>
               </ListItem>
             )}
           </ListGroup>
@@ -532,35 +289,17 @@ export function SuggestLine({
  */
 function SuggestCard({ group }: { group: SuggestGroup }) {
   const { group: household, currentUserId } = useDataCache();
-  const modules = useModules();
-  const groupId = household?.id ?? null;
-  const items$ = groceryItems$(syncedGroupId(groceryItems$, groupId, modules.enabled));
-  useReconnectSync(items$);
-  const items = useRows(items$);
-  const { writeRow, patchRow } = useStoreHelpers(items$, currentUserId);
-  const [dismissed, setDismissed] = React.useState<ReadonlySet<string>>(new Set());
-  const rows = group.items.filter((it) => !dismissed.has(it.name) && !suggestionNeeded(it.name, items));
-  if (!groupId || !modules.isEnabled('groceries') || rows.length === 0) return null;
-  const add = (list: typeof rows) => {
-    let n = 0;
-    for (const it of list) {
-      const change = addSuggestedGrocery({ groupId, suggestion: it, items, createdBy: currentUserId ?? null });
-      if (!change) continue;
-      if ('write' in change) writeRow(change.write);
-      else patchRow(change.patch.id, change.patch.changes);
-      n++;
-    }
-    if (n > 0) toast.success(n === 1 ? `Added ${list[0].name} to the list` : `Added ${n} to the list`);
-  };
+  const { rows, addAll } = useSuggestedGroceries({ group, groupId: household?.id, currentUserId });
+  if (rows.length === 0) return null;
   return (
     <View className="gap-1.5">
       <View className="flex-row items-center gap-1.5 px-1">
         <Text className="min-w-0 flex-1 text-micro-label uppercase text-muted-foreground">{group.title}</Text>
-        {rows.length > 1 ? (
+        {addAll ? (
           <Pressable
             onPress={() => {
               haptics.commit();
-              add(rows);
+              addAll();
             }}
             accessibilityRole="button"
             hitSlop={8}
@@ -575,10 +314,10 @@ function SuggestCard({ group }: { group: SuggestGroup }) {
           <SuggestLine
             key={it.name}
             title={it.name}
-            meta={[it.quantity ? `${it.quantity}${it.unit ? ` ${it.unit}` : ''}` : null, it.note].filter(Boolean).join(', ') || null}
+            meta={it.meta}
             dismissLabel="Not needed"
-            onAdd={() => add([it])}
-            onDismiss={() => setDismissed((d) => new Set(d).add(it.name))}
+            onAdd={it.add}
+            onDismiss={it.dismiss}
           />
         ))}
       </ListGroup>

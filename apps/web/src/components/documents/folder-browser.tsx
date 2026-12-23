@@ -95,9 +95,6 @@ export function DocumentsSectionLabel({ label, count }: { label: string; count: 
 /** Where a row is in the "filed into a folder" choreography. */
 export type RowMotion = 'idle' | 'leaving' | 'receiving';
 
-/** How long a filed row takes to leave before the data changes (Hearth MO settle). */
-export const ROW_LEAVE_MS = 240;
-
 /**
  * The filing choreography as classes on a row or folder tile. Leaving: it
  * shrinks, lifts toward the folders at the top and fades at settle with an

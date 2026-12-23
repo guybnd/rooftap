@@ -5,24 +5,16 @@
 // they'll buy; "Find options" is the one primary (H2). A household without AI
 // on its plan sees why and where to add its own key, never a dead button.
 // Native twin: apps/mobile/src/features/shopper/scout-brief-sheet.tsx.
-import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Sparkles } from "@/components/ui/icons";
 import {
-  ShopperApiError,
   SCOUT_BRIEF_MAX,
   SCOUT_NEED_BY_OPTIONS,
   SCOUT_WHERE_LABELS,
-  addDaysISO,
-  currencySymbol,
-  isAiBlockedCode,
-  parsePriceInput,
-  todayISO,
   type ScoutPrefill,
-  type ScoutWhere,
   SCOUT_WHERE_OPTIONS,
-  type ScoutNeedBy,
+  useScoutForm,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
@@ -46,42 +38,16 @@ export function ScoutBriefSheet({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [text, setText] = useState(prefill?.text ?? '');
-  const [from, setFrom] = useState('');
-  const [upTo, setUpTo] = useState(prefill?.upTo ?? '');
-  const [needBy, setNeedBy] = useState<ScoutNeedBy>('none');
-  const [where, setWhere] = useState<ScoutWhere[]>(['nearby', 'online']);
-  const [hiddenFrom, setHiddenFrom] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<{ message: string; needsKey: boolean } | null>(null);
-  const symbol = currencySymbol(currency);
-
-  const toggle = (w: ScoutWhere) =>
-    setWhere((prev) => (prev.includes(w) ? (prev.length > 1 ? prev.filter((x) => x !== w) : prev) : [...prev, w]));
-
-  const submit = async () => {
-    setSaving(true);
-    setError(null);
-    const days = SCOUT_NEED_BY_OPTIONS.find((o) => o.value === needBy)?.days ?? null;
-    const id = crypto.randomUUID();
-    try {
-      await startScout(id, {
-        text: text.trim(),
-        budget_min_cents: parsePriceInput(from),
-        budget_max_cents: parsePriceInput(upTo),
-        need_by: days == null ? null : addDaysISO(todayISO(), days),
-        where,
-      }, hiddenFrom);
+  const { form, set, symbol, toggleWhere, saving, error, canSubmit, submit } = useScoutForm({
+    open: isOpen,
+    currency,
+    prefill,
+    startScout,
+    onStarted: (id) => {
       onClose();
       router.push(`/shopper/scout/${id}`);
-    } catch (err) {
-      setError({
-        message: err instanceof Error ? err.message : 'Could not start Scout.',
-        needsKey: err instanceof ShopperApiError && isAiBlockedCode(err.code),
-      });
-      setSaving(false);
-    }
-  };
+    },
+  });
 
   return (
     <ItemFormSheet
@@ -89,18 +55,18 @@ export function ScoutBriefSheet({
       isOpen={isOpen}
       onClose={onClose}
       title="Scout"
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       submitLabel="Find options"
       saving={saving}
-      canSubmit={text.trim().length >= 3}
+      canSubmit={canSubmit}
     >
       <FormSection>
         <FieldRow label="What are you after" htmlFor="scout-text" hint="Say what matters: size, room, must-haves, what you'll use it for.">
           <textarea
             id="scout-text"
             autoFocus
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+            value={form.text}
+            onChange={(e) => set({ text: e.target.value })}
             maxLength={SCOUT_BRIEF_MAX}
             rows={3}
             placeholder="A 65 inch TV for a bright lounge, mostly films and footy"
@@ -109,30 +75,30 @@ export function ScoutBriefSheet({
         </FieldRow>
         <div className="grid grid-cols-2 gap-3">
           <FieldRow label="Budget from" htmlFor="scout-from">
-            <Input id="scout-from" inputMode="decimal" value={from} onChange={(e) => setFrom(e.target.value)} placeholder={`${symbol}1,500`} />
+            <Input id="scout-from" inputMode="decimal" value={form.from} onChange={(e) => set({ from: e.target.value })} placeholder={`${symbol}1,500`} />
           </FieldRow>
           <FieldRow label="Up to" htmlFor="scout-up-to">
-            <Input id="scout-up-to" inputMode="decimal" value={upTo} onChange={(e) => setUpTo(e.target.value)} placeholder={`${symbol}2,000`} />
+            <Input id="scout-up-to" inputMode="decimal" value={form.upTo} onChange={(e) => set({ upTo: e.target.value })} placeholder={`${symbol}2,000`} />
           </FieldRow>
         </div>
         <FieldRow label="Need it by">
           <SegmentedControl
             ariaLabel="Need it by"
-            value={needBy}
-            onChange={setNeedBy}
+            value={form.needBy}
+            onChange={(needBy) => set({ needBy })}
             options={SCOUT_NEED_BY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
           />
         </FieldRow>
         <FieldRow label="Where">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Where">
             {SCOUT_WHERE_OPTIONS.map((w) => {
-              const on = where.includes(w);
+              const on = form.where.includes(w);
               return (
                 <button
                   key={w}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => toggle(w)}
+                  onClick={() => toggleWhere(w)}
                   className={cn(
                     'inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium transition-colors',
                     on ? 'border-transparent bg-foreground text-background' : 'border-border text-muted-foreground hover:bg-muted',
@@ -160,7 +126,7 @@ export function ScoutBriefSheet({
           <p className="text-xs text-muted-foreground">Uses your household&apos;s AI key or Plus. Takes about a minute.</p>
         )}
       </FormSection>
-      <KeepFromField value={hiddenFrom} onChange={setHiddenFrom} />
+      <KeepFromField value={form.hiddenFrom} onChange={(hiddenFrom) => set({ hiddenFrom })} />
     </ItemFormSheet>
   );
 }

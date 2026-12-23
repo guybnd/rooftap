@@ -1,15 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { CostItem, CostCategory } from '@homeup/core';
-import { dialog } from '@homeup/core';
-import { CATEGORY_META, costFormFrom, costNeedsReminderSync, costRowFromForm, currencySymbol, formatMoney } from '@homeup/core';
-import { syncCostReminders, useCostCategoryChoices, useModules } from '@homeup/core';
+import { useCostForm, COST_CADENCE_CHOICES } from '@homeup/core';
+import { currencySymbol, formatMoney } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { DragNumberField } from '@/components/ui/drag-number-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
+import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { CostDocuments } from '@/app/costs/cost-documents';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -36,89 +34,18 @@ interface CostModalProps {
   onArchive?: (item: CostItem, archived: boolean) => void;
 }
 
-const CADENCE_OPTIONS = [
-  { value: 'one_off' as const, label: 'One-off' },
-  { value: 'weekly' as const, label: 'Weekly' },
-  { value: 'fortnightly' as const, label: 'Fortnightly' },
-  { value: 'monthly' as const, label: 'Monthly' },
-  { value: 'quarterly' as const, label: 'Quarterly' },
-  { value: 'yearly' as const, label: 'Yearly' },
-];
-
 export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName, defaultStartDate, onClose, onSave, onDelete, onArchive }: CostModalProps) {
-  const buildInitialForm = useCallback(
-    () => costFormFrom(item, { name: defaultName, category: defaultCategory, startDate: defaultStartDate }),
-    [item, defaultCategory, defaultName, defaultStartDate],
-  );
-  const [form, setForm] = useState(buildInitialForm);
-  // A new price from a date on, for a recurring cost (core costPriceOn).
-  const [priceFrom, setPriceFrom] = useState('');
-  const [newPrice, setNewPrice] = useState<number | null>(null);
-
-  // FLUX-186: instance is reused across opens (stable `key` for blank adds), so
-  // re-seed the form on every closed→open transition — otherwise adding a second
-  // cost pre-fills the one you just added.
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    if (isOpen && !wasOpen.current) {
-      setForm(buildInitialForm());
-      setPriceFrom('');
-      setNewPrice(null);
-    }
-    wasOpen.current = isOpen;
-  }, [isOpen, buildInitialForm]);
-
-  const categoryChoices = useCostCategoryChoices(form.category);
-  const categoryOptions = useMemo<PickerOption[]>(
-    () => categoryChoices.map((c) => ({ value: c, primary: CATEGORY_META[c].label })),
-    [categoryChoices]
-  );
-
-  // FLUX-182: the Contract group (provider + renewal/discount dates + reminders)
-  // is only meaningful for a recurring cost — hidden for a one-off.
-  const isRecurring = form.cadence !== 'one_off';
-
-  const modules = useModules();
-  // Modules: naming Tasks as where the reminder lands needs household and costs;
-  // the reminder itself is created either way (module-features.ts).
-  const reminderInTasks = modules.feature('tasks.from-cost');
-
-  const handleSubmit = () => {
-    if (!form.name.trim()) return;
-    // Offline-safe: build the row and hand it to onSave (→ writeRow), which
-    // writes to IndexedDB and syncs. No direct Supabase here, so it works
-    // offline. writeRow stamps created_by/timestamps for new rows.
-    const saved = costRowFromForm(form, {
-      item,
-      groupId,
-      priceChange: { from: priceFrom, dollars: newPrice },
-      fresh: { id: crypto.randomUUID(), createdBy: null, stamp: new Date().toISOString() },
-    });
-
-    onSave(saved);
-    onClose();
-
-    // Keep expiry reminders in the Tasks inbox in sync. Fire-and-forget and
-    // online-only — offline it throws (caught); a reminder usually reconciles
-    // on a later online edit, though an offline-missed *deletion* can slip
-    // through if a subsequent save no longer trips this guard. The core cost
-    // is already saved locally regardless.
-    // FLUX-184: also fire when the cost *previously* had expiry dates (e.g.
-    // switching to one-off just cleared them) — syncCostReminders deletes the
-    // stale reminder when a date is now null, but only if it actually runs.
-    if (costNeedsReminderSync(saved, item)) {
-      void syncCostReminders(saved, createClient()).catch(() => {});
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!item?.id || !onDelete) return;
-    if (!(await dialog.confirm({ title: `Delete "${item.name}"?`, message: 'This cannot be undone.', destructive: true }))) return;
-    onDelete(item.id);
-    onClose();
-  };
-
-  const detailsCount = isRecurring ? 5 : 1; // Provider, Contract start/end, Discount ends, Attachments
+  const { form, set, categoryOptions, recurring, documents, reminderInTasks, detailsCount, canSubmit, submit } = useCostForm({
+    open: isOpen,
+    item,
+    groupId,
+    name: defaultName,
+    category: defaultCategory,
+    startDate: defaultStartDate,
+    getClient: createClient,
+    onSave,
+    onClose,
+  });
 
   return (
     <ItemFormSheet
@@ -139,9 +66,17 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
           </>
         ) : undefined
       }
-      onSubmit={handleSubmit}
-      canSubmit={!!form.name.trim()}
-      onDelete={item && onDelete ? handleDelete : undefined}
+      onSubmit={submit}
+      canSubmit={canSubmit}
+      onDelete={
+        item && onDelete
+          ? () => {
+              onDelete(item.id);
+              onClose();
+            }
+          : undefined
+      }
+      deleteConfirmTitle={item ? `Delete "${item.name}"?` : undefined}
     >
       <FormSection>
         <div className="grid grid-cols-[3fr_1fr] gap-3">
@@ -150,7 +85,7 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
               id="cost-name"
               autoFocus
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => set({ name: e.target.value })}
               placeholder="e.g., Electricity"
             />
           </FieldRow>
@@ -162,7 +97,7 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
                 role="switch"
                 aria-checked={form.is_estimate}
                 aria-label="Estimate"
-                onClick={() => setForm({ ...form, is_estimate: !form.is_estimate })}
+                onClick={() => set({ is_estimate: !form.is_estimate })}
                 className="text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 {form.is_estimate ? '≈' : 'Exact'}
@@ -171,7 +106,7 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
           >
             <DragNumberField
               value={form.amount}
-              onChange={(amount) => setForm({ ...form, amount })}
+              onChange={(amount) => set({ amount })}
               step={1}
               min={0}
               precision={2}
@@ -189,7 +124,7 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
             <SearchablePicker
               options={categoryOptions}
               value={form.category}
-              onChange={(category) => setForm({ ...form, category: category as CostCategory })}
+              onChange={(category) => set({ category: category as CostCategory })}
               placeholder="Category…"
               searchPlaceholder="Search…"
               ariaLabel="Category"
@@ -197,9 +132,9 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
           </FieldRow>
           <FieldRow label="Cadence">
             <SegmentedControl
-              options={CADENCE_OPTIONS}
+              options={COST_CADENCE_CHOICES}
               value={form.cadence}
-              onChange={(cadence) => setForm({ ...form, cadence })}
+              onChange={(cadence) => set({ cadence })}
               wrap
               size="sm"
               ariaLabel="Cadence"
@@ -210,7 +145,7 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
         <FieldRow label="Notes">
           <textarea
             value={form.notes}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            onChange={(e) => set({ notes: e.target.value })}
             className="w-full rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 placeholder:text-muted-foreground"
             rows={2}
             placeholder="Any details…"
@@ -224,13 +159,13 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
           category={form.category}
           amountCents={Math.round((form.amount ?? 0) * 100)}
           estimate={form.is_estimate}
-          onAmount={(cents) => setForm((f) => ({ ...f, amount: cents / 100 }))}
+          onAmount={(cents) => set({ amount: cents / 100 })}
           line={item}
           onMerged={onClose}
         />
       )}
 
-      {isRecurring && item?.id && onArchive && (
+      {recurring && item?.id && onArchive && (
         <FormSection title="Price from a date">
           {(item.price_changes ?? []).map((c) => (
             <p key={c.from} className="text-xs tabular-nums text-muted-foreground">
@@ -239,11 +174,11 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
           ))}
           <div className="grid grid-cols-2 gap-3">
             <FieldRow label="New price starts" hint="Earlier months keep the old price.">
-              <Input type="date" value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} />
+              <Input type="date" value={form.priceFrom} onChange={(e) => set({ priceFrom: e.target.value })} />
             </FieldRow>
-            {priceFrom && (
+            {form.priceFrom && (
               <FieldRow label="New price">
-                <DragNumberField value={newPrice} onChange={setNewPrice} step={1} min={0} precision={2} prefix={currencySymbol()} placeholder="0.00" ariaLabel="New price" />
+                <DragNumberField value={form.newPrice} onChange={(newPrice) => set({ newPrice })} step={1} min={0} precision={2} prefix={currencySymbol()} placeholder="0.00" ariaLabel="New price" />
               </FieldRow>
             )}
           </div>
@@ -263,60 +198,64 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
         </FormSection>
       )}
 
-      <DetailsDisclosure count={detailsCount}>
-        {isRecurring && (
-          <FormSection title="Contract">
-            <FieldRow label="Provider">
-              <Input
-                value={form.provider}
-                onChange={(e) => setForm({ ...form, provider: e.target.value })}
-                placeholder="e.g., AGL, Telstra"
-              />
-            </FieldRow>
-            <div className="grid grid-cols-2 gap-3">
-              <FieldRow label="Contract start">
+      {detailsCount > 0 && (
+        <DetailsDisclosure count={detailsCount}>
+          {recurring && (
+            <FormSection title="Contract">
+              <FieldRow label="Provider">
                 <Input
-                  type="date"
-                  value={form.start_date}
-                  onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+                  value={form.provider}
+                  onChange={(e) => set({ provider: e.target.value })}
+                  placeholder="e.g., AGL, Telstra"
                 />
               </FieldRow>
-              <FieldRow label="Contract end">
+              <div className="grid grid-cols-2 gap-3">
+                <FieldRow label="Contract start">
+                  <Input
+                    type="date"
+                    value={form.start_date}
+                    onChange={(e) => set({ start_date: e.target.value })}
+                  />
+                </FieldRow>
+                <FieldRow label="Contract end">
+                  <Input
+                    type="date"
+                    value={form.end_date}
+                    onChange={(e) => set({ end_date: e.target.value })}
+                  />
+                </FieldRow>
+              </div>
+              <FieldRow
+                label="Discount / intro-rate ends"
+                hint={reminderInTasks ? 'A reminder will appear in Tasks before this date.' : "You'll get a reminder before this date."}
+              >
                 <Input
                   type="date"
-                  value={form.end_date}
-                  onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+                  value={form.discount_end_date}
+                  onChange={(e) => set({ discount_end_date: e.target.value })}
                 />
               </FieldRow>
-            </div>
-            <FieldRow
-              label="Discount / intro-rate ends"
-              hint={reminderInTasks ? 'A reminder will appear in Tasks before this date.' : "You'll get a reminder before this date."}
-            >
-              <Input
-                type="date"
-                value={form.discount_end_date}
-                onChange={(e) => setForm({ ...form, discount_end_date: e.target.value })}
-              />
-            </FieldRow>
-          </FormSection>
-        )}
+            </FormSection>
+          )}
 
-        {/* Attachments (bills / receipts / contracts). CostDocuments uploads
-            immediately keyed by a saved cost id, so it's only available in edit
-            mode; a new cost prompts the user to save first (FLUX-182). */}
-        <FormSection>
-          <FieldRow label="Attachments">
-            {item?.id ? (
-              <CostDocuments costItemId={item.id} groupId={groupId} />
-            ) : (
-              <p className="rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-                Save this cost first, then reopen it to attach a bill, receipt or contract.
-              </p>
-            )}
-          </FieldRow>
-        </FormSection>
-      </DetailsDisclosure>
+          {/* Attachments (bills / receipts / contracts). CostDocuments uploads
+              immediately keyed by a saved cost id, so it's only available in edit
+              mode; a new cost prompts the user to save first (FLUX-182). */}
+          {documents && (
+            <FormSection>
+              <FieldRow label="Attachments">
+                {item?.id ? (
+                  <CostDocuments costItemId={item.id} groupId={groupId} />
+                ) : (
+                  <p className="rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                    Save this cost first, then reopen it to attach a bill, receipt or contract.
+                  </p>
+                )}
+              </FieldRow>
+            </FormSection>
+          )}
+        </DetailsDisclosure>
+      )}
     </ItemFormSheet>
   );
 }

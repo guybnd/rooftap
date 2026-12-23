@@ -1,3 +1,5 @@
+'use client';
+
 // FLUX-152 / HOUP-147: global fuzzy search index for the /home hub, shared
 // between web (the /home hub + capture sheet) and apps/mobile (the capture
 // sheet's search step). Moved from apps/web/src/hooks/use-global-search-index.ts
@@ -13,9 +15,11 @@
 // Each module's rows come from its own search source (core slots/search.ts,
 // the module's slots.ts), which reads its stores while the search is open.
 
+import { useMemo } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Document } from '../types';
 import { useSearchHits } from '../slots/search';
+import { useFuzzySearch } from './use-fuzzy-search';
 
 /**
  * The search domain's keys for the sections first-party modules fill. A
@@ -85,4 +89,24 @@ interface UseGlobalSearchIndexArgs {
 /** The global search index: every module's search source (core slots/search.ts), merged. */
 export function useGlobalSearchIndex(args: UseGlobalSearchIndexArgs): { index: GlobalHit[]; docsLoading: boolean } {
   return useSearchHits(args);
+}
+
+/** Results shown across all sections, so the sheet, its field and the keyboard always fit. */
+export const GLOBAL_SEARCH_RESULT_LIMIT = 3;
+
+const SEARCHED = ['title', 'subtitle', 'keywords'];
+
+/** The best hits for a query, and the same hits under one heading per section, best section first. */
+export function useGlobalHits(index: GlobalHit[], query: string): { hits: GlobalHit[]; groups: { label: string; hits: GlobalHit[] }[] } {
+  const found = useFuzzySearch(index, query, SEARCHED);
+  return useMemo(() => {
+    const hits = found.slice(0, GLOBAL_SEARCH_RESULT_LIMIT);
+    const groups: { label: string; hits: GlobalHit[] }[] = [];
+    for (const hit of hits) {
+      const group = groups.find((g) => g.label === hit.sectionLabel);
+      if (group) group.hits.push(hit);
+      else groups.push({ label: hit.sectionLabel, hits: [hit] });
+    }
+    return { hits, groups };
+  }, [found]);
 }

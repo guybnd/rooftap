@@ -21,7 +21,7 @@ import {
   useCookClock,
   useCooks,
   type HeadDock,
-  type RunningCook,
+  type RunningCook, undoToast
 } from '@homeup/core';
 import { useRouteSelect } from '@/lib/route-now';
 import { useDataCache } from '@/lib/data-cache';
@@ -84,9 +84,7 @@ export function CookHeadsHost({ bottomInset }: { bottomInset: number }) {
       const cook = list.find((c) => c.session.id === id);
       if (!cook) return;
       cooks.finish(id);
-      toast.message(`Stopped cooking ${cook.recipe.title}`, {
-        action: { label: 'Undo', onPress: () => cooks.restore(id) },
-      });
+      undoToast(`Stopped cooking ${cook.recipe.title}`, () => cooks.restore(id));
     },
     [list, cooks],
   );

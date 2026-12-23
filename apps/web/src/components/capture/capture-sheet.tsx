@@ -9,7 +9,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { toast } from "@/lib/toast";
-import { use$ } from "@legendapp/state/react";
 import {
   Camera,
   Upload,
@@ -37,20 +36,31 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { useCapture } from "@/components/capture/capture-context";
 import { getCaptureLauncherCurrentKey } from "@/components/capture/launcher-current";
 import { useSectionSettings } from "@/lib/use-section";
-import { getEnabledSections, getSectionByPath, hiddenWithDisabledModules, looksLikeQuestion, listSetupStores, openAssistantPopup, useAssistantUnread, sectionHue, syncedGroupId, useLatched, useModules, useReconnectSync, useStoreHelpers, householdTasks$, groceryItems$, costItems$, setupItems$, recipes$ as recipesStore$, checklists$ as checklistsStore$, shopperWants$ } from "@homeup/core";
-import { launcherColumns, noteJustAdded } from "@homeup/core";
-import { useGlobalSearchIndex, resolveGlobalHitAction, type GlobalHit } from "@/hooks/use-global-search-index";
+import {
+  getEnabledSections,
+  getSectionByPath,
+  hiddenWithDisabledModules,
+  sectionHue,
+  useModules,
+  CAPTURE_ADD_AS,
+  useCaptureSheet,
+  launcherColumns,
+  noteJustAdded,
+  DOCUMENT_MAX_LABEL,
+  MY_FILES_VIEW,
+  type Recipe,
+  type Checklist,
+} from "@homeup/core";
+import { useGlobalSearchIndex } from "@/hooks/use-global-search-index";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from "@/hooks/use-overdue-task-count";
 import { suppressNextSheetTidy } from "@/hooks/use-sheet-gestures";
 import { HouseholdTaskModal } from "@/app/tasks/household-task-modal";
 import { GroceryItemModal } from "@/app/groceries/grocery-item-modal";
-import { useGroceryAux } from "@/app/groceries/use-grocery-aux";
 import { CostModal } from "@/app/costs/cost-modal";
 import { SetupItemModal } from "@/app/setup/setup-item-modal";
 import { NewRecipeSheet } from "@/app/recipes/new-recipe-sheet";
@@ -61,10 +71,7 @@ import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, Li
 import { RooftapTile } from "@/components/brand/rooftap-mark";
 import { toastItemAdded } from "@/lib/added-toast";
 import { validateDocumentFile, DOCUMENT_ACCEPT_ATTR } from "@/lib/documents";
-import { DOCUMENT_MAX_LABEL, MY_FILES_VIEW } from '@homeup/core';
-import { api } from '@/lib/api-client';
 
-import type { CostItem, GroceryItem, HouseholdTask, SetupItem, SetupStore, Recipe, Checklist, ShopperWant } from '@homeup/core';
 
 type Step = "launcher" | "source";
 
@@ -79,11 +86,12 @@ interface LauncherAction {
   onlineOnly?: boolean;
   run: () => void;
 }
+const ADD_AS_ICON = { task: ListChecks, grocery: ShoppingCart, cost: Wallet };
+
 export function CaptureSheet() {
   const { open, setOpen, closeCapture } = useCapture();
   const { group, isOnline, currentUserId, groupMembers, memberProfiles } = useDataCache();
   const groupId = group?.id ?? null;
-  const groceryAux = useGroceryAux(groupId);
   const router = useRouter();
   // FLUX-193: highlight the launcher action for the section you're currently on,
   // so the "+" surfaces the add-item that matches the page (e.g. To-do on /tasks).
@@ -99,41 +107,9 @@ export function CaptureSheet() {
   // keyboard AFTER it opens) doesn't leave results hidden behind it.
   const keyboardInset = useKeyboardInset(open);
 
-  // ── Quick-add launcher (FLUX-174) ──────────────────────────────────────────
-  // Shell-level singleton: the "+" is now a general "add anything" launcher, not
-  // a file-only wizard. The Legend stores + search index below are gated behind
-  // `open` (see the use$ selectors + the groupId passed to useGlobalSearchIndex)
-  // so mounting this sheet on every page adds NO always-on sync — a closed sheet
-  // never calls .get() on a store nor fetches documents (protects cold-load).
   const [q, setQ] = useState("");
 
-  // Quick-add modal state (shell-mounted; persists after the launcher closes).
-  const [taskModalOpen, setTaskModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<HouseholdTask | undefined>();
-  const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [groceryModalOpen, setGroceryModalOpen] = useState(false);
-  const [editingGrocery, setEditingGrocery] = useState<GroceryItem | undefined>();
-  const [newGroceryName, setNewGroceryName] = useState("");
-  const [costModalOpen, setCostModalOpen] = useState(false);
-  const [editingCost, setEditingCost] = useState<CostItem | undefined>();
-  const [newCostName, setNewCostName] = useState("");
-  // A setup hit's "Edit details" (the setup card's own editor, shell-mounted
-  // like the others) and the household's stores its card and form pick from.
-  const [setupModalOpen, setSetupModalOpen] = useState(false);
-  const [editingSetup, setEditingSetup] = useState<SetupItem | undefined>();
-  const [setupStores, setSetupStores] = useState<SetupStore[]>([]);
-  // The recipe form opens over the current page. It mounts on first use (it
-  // reads the recipe stores), then stays mounted so its close animation plays.
-  const [recipeModalOpen, setRecipeModalOpen] = useState(false);
-  const [recipeMounted, setRecipeMounted] = useState(false);
-
-  // The stores need to stay observed while EITHER the launcher or a quick-add
-  // modal is open — the launcher for search, the modal so its save writes against
-  // an active (hydrated + syncing) store rather than a dormant one.
-  const active = open || taskModalOpen || groceryModalOpen || costModalOpen || setupModalOpen;
-
-  // Section gating — enabled = module on for this household AND not
-  // user-hidden. Mirrors the canonical check in app-sidebar.tsx.
+  // Section gating: on for this household and not hidden by the person.
   const modules = useModules();
   const hiddenOrOff = useMemo(
     () => hiddenWithDisabledModules(settings.hiddenSections, modules.enabled),
@@ -144,78 +120,31 @@ export function CaptureSheet() {
     return new Set(getEnabledSections(modules.enabled).filter((s) => !hidden.has(s.id)).map((s) => s.id));
   }, [hiddenOrOff, modules.enabled]);
 
-  // Legend stores backing the modal-based quick-adds and their editors.
-  // Modules (store-modules.ts): a switched-off module's stores open with no
-  // group id, so they don't sync; nothing here writes to one, because every
-  // quick-add and search hit for it is gone too.
-  const syncedGroup = (store$: { collection: string }) => syncedGroupId(store$, groupId, modules.enabled);
-  const tasks$ = householdTasks$(syncedGroup(householdTasks$));
-  const groceries$ = groceryItems$(syncedGroup(groceryItems$));
-  const costs$ = costItems$(syncedGroup(costItems$));
-  const setup$ = setupItems$(syncedGroup(setupItems$));
-  useReconnectSync(tasks$);
-  useReconnectSync(groceries$);
-  useReconnectSync(costs$);
-  useReconnectSync(setup$);
-  // Recipes, checklists and wants back their result rows' bodies.
-  // Only search reads these, so they open (and sync) from the sheet's first
-  // open rather than on every page load, then stay open (core useLatched).
-  const searchedYet = useLatched(active);
-  const searchGroup = (store$: { collection: string }) => syncedGroupId(store$, groupId, modules.enabled, searchedYet);
-  const recipes$ = recipesStore$(searchGroup(recipesStore$));
-  const checklists$ = checklistsStore$(searchGroup(checklistsStore$));
-  const shopper$ = shopperWants$(searchGroup(shopperWants$));
-  useReconnectSync(recipes$);
-  useReconnectSync(checklists$);
-  useReconnectSync(shopper$);
-  const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } = useStoreHelpers(tasks$, currentUserId);
-  const { writeRow: writeGrocery, softDeleteRow: softDeleteGrocery } = useStoreHelpers(groceries$, currentUserId);
-  const { writeRow: writeCost, patchRow: patchCost, softDeleteRow: softDeleteCost } = useStoreHelpers(costs$, currentUserId);
-  const { writeRow: writeSetup, patchRow: patchSetup, softDeleteRow: softDeleteSetup } = useStoreHelpers(setup$, currentUserId);
-
-  // Reads gated by `open`: when closed the selector never calls .get(), so the
-  // store stays unsubscribed and doesn't sync. Opening the sheet re-runs these.
-  const tasks = use$(() =>
-    active ? Object.values(tasks$.get() ?? {}).filter((t): t is HouseholdTask => !!t && !t.deleted) : []
-  );
-  const groceries = use$(() =>
-    active ? Object.values(groceries$.get() ?? {}).filter((g): g is GroceryItem => !!g && !g.deleted) : []
-  );
-  const costItemsList = use$(() =>
-    active ? Object.values(costs$.get() ?? {}).filter((c): c is CostItem => !!c && !c.deleted) : []
-  );
-  const setupItemsList = use$(() =>
-    active ? Object.values(setup$.get() ?? {}).filter((s): s is SetupItem => !!s && !s.deleted) : []
-  );
-  const recipesList = use$(() =>
-    active ? Object.values(recipes$.get() ?? {}).filter((r): r is Recipe => !!r && !r.deleted) : []
-  );
-  const checklistsList = use$(() =>
-    active ? Object.values(checklists$.get() ?? {}).filter((c): c is Checklist => !!c && !c.deleted) : []
-  );
-  const shopperList = use$(() =>
-    active ? Object.values(shopper$.get() ?? {}).filter((w): w is ShopperWant => !!w && !w.deleted) : []
-  );
+  // Leaving for another page, or for the chat: the tidy is suppressed so it can't revert the navigation.
+  const leave = () => {
+    suppressNextSheetTidy();
+    closeCapture();
+  };
+  const navigateTo = (href: string) => {
+    leave();
+    router.push(href);
+  };
+  // The editors, the ask and the search's writes are core useCaptureSheet, shared with the phone.
+  const capture = useCaptureSheet({ groupId, currentUserId, isOnline, open, query: q, close: closeCapture, go: navigateTo });
+  const { editor, closeEditor, canAsk, asking, unread: assistantUnread } = capture;
+  const leaveFor = (go: () => void) => {
+    suppressNextSheetTidy();
+    go();
+  };
 
   // Each module's rows come from its search source (core slots/search.ts).
+  // Closed, no store is read and no documents are fetched, so the sheet
+  // costs nothing on the pages it is mounted over.
   const { index: searchIndex, docsLoading } = useGlobalSearchIndex({
-    // Empty groupId while closed skips the documents fetch entirely.
     groupId: open ? (groupId ?? "") : "",
     hiddenSections: hiddenOrOff,
-    active,
+    active: open,
   });
-
-  // Setup stores back a setup hit's card (its store chip) and its editor.
-  const setupOn = modules.feature("capture.setup");
-  const wantSetupStores = !!groupId && setupOn && (open || setupModalOpen);
-  useEffect(() => {
-    if (!wantSetupStores || !groupId) return;
-    listSetupStores(createClient(), groupId).then(setSetupStores).catch(() => {});
-  }, [wantSetupStores, groupId]);
-  const setupRooms = useMemo(
-    () => Array.from(new Set(setupItemsList.map((i) => i.room).filter(Boolean))).sort() as string[],
-    [setupItemsList]
-  );
 
   // A row inside the results can navigate on its own (a task's checklist
   // chip, a grocery's recipe chip). Close the sheet when the route changes
@@ -260,134 +189,24 @@ export function CaptureSheet() {
     if (!open) reset();
   }, [open, reset]);
 
-  // ── Launcher openers (FLUX-174) ────────────────────────────────────────────
-  // Opening a quick-add modal closes the launcher sheet; the modal is mounted at
-  // shell level (below) so it stays up after the sheet's close animation.
-  const openAddTask = (name = "") => {
-    setEditingTask(undefined);
-    setNewTaskTitle(name);
-    setTaskModalOpen(true);
-    closeCapture();
-  };
-  const openAddGrocery = (name = "") => {
-    setEditingGrocery(undefined);
-    setNewGroceryName(name);
-    setGroceryModalOpen(true);
-    closeCapture();
-  };
-  const openAddRecipe = () => {
-    setRecipeMounted(true);
-    setRecipeModalOpen(true);
-    closeCapture();
-  };
-  const openAddCost = (name = "") => {
-    setEditingCost(undefined);
-    setNewCostName(name);
-    setCostModalOpen(true);
-    closeCapture();
-  };
-  const navigateTo = (href: string) => {
-    suppressNextSheetTidy();
-    closeCapture();
-    router.push(href);
-  };
-
-  // One box: what's typed can also go to Rooftap as a quick ask.
-  const canAsk = modules.feature("capture.ask") && isOnline;
-  const asking = canAsk && looksLikeQuestion(q);
-  const assistantUnread = useAssistantUnread();
-  // Both open the pop-up chat over this page (the chat page if it isn't mounted).
-  const askRooftap = (text: string) => {
-    const ask = text.trim();
-    if (!ask) return;
-    if (!openAssistantPopup({ ask })) return navigateTo(`/assistant/new?kind=quick&ask=${encodeURIComponent(ask)}`);
-    suppressNextSheetTidy();
-    closeCapture();
-  };
-  const openChat = () => {
-    if (!openAssistantPopup()) return navigateTo("/assistant/new?kind=quick");
-    suppressNextSheetTidy();
-    closeCapture();
-  };
-
-  // "Add '{query}' as…" — mirrors home/page.tsx handleAddAs, but if an item with
-  // that exact name already exists (case-insensitive), open THAT item's edit
-  // modal instead of a blank add-modal, so we never silently duplicate (FLUX-176).
-  const handleAddAs = (type: "task" | "grocery" | "cost", name: string) => {
-    const norm = name.trim().toLowerCase();
-    if (type === "task") {
-      const existing = tasks.find((t) => (t.title ?? '').trim().toLowerCase() === norm);
-      if (existing) { setEditingTask(existing); setNewTaskTitle(""); setTaskModalOpen(true); closeCapture(); return; }
-      openAddTask(name);
-    } else if (type === "grocery") {
-      const existing = groceries.find((g) => (g.name ?? '').trim().toLowerCase() === norm);
-      if (existing) { setEditingGrocery(existing); setNewGroceryName(""); setGroceryModalOpen(true); closeCapture(); return; }
-      openAddGrocery(name);
-    } else {
-      const existing = costItemsList.find((c) => (c.name ?? '').trim().toLowerCase() === norm);
-      if (existing) { setEditingCost(existing); setNewCostName(""); setCostModalOpen(true); closeCapture(); return; }
-      openAddCost(name);
-    }
-  };
-
-  // A search hit's full editor (the row's "Edit details", or a plain hit's
-  // tap). Each closes the launcher; the editor is mounted at shell level.
-  const openTaskEdit = (t: HouseholdTask) => { setEditingTask(t); setNewTaskTitle(""); setTaskModalOpen(true); closeCapture(); };
-  const openGroceryEdit = (g: GroceryItem) => { setEditingGrocery(g); setNewGroceryName(""); setGroceryModalOpen(true); closeCapture(); };
-  const openCostEdit = (c: CostItem) => { setEditingCost(c); setNewCostName(""); setCostModalOpen(true); closeCapture(); };
-  const openSetupEdit = (item: SetupItem) => { setEditingSetup(item); setSetupModalOpen(true); closeCapture(); };
-
-  // Clicking a search hit: open the matching edit modal (tasks/groceries/costs)
-  // or navigate to the item's section — same routing as the /home hub.
-  // resolveGlobalHitAction is the single source of the nav-vs-modal decision
-  // (also consumed by the mobile results view).
-  const handleHitClick = (hit: GlobalHit) => {
-    const action = resolveGlobalHitAction(hit);
-    if (action.kind === "nav") {
-      if (action.href) navigateTo(action.href);
-      return;
-    }
-    switch (action.section) {
-      case "tasks": {
-        const t = tasks.find((x) => x.id === action.id);
-        if (t) openTaskEdit(t);
-        return;
-      }
-      case "groceries": {
-        const g = groceries.find((x) => x.id === action.id);
-        if (g) openGroceryEdit(g);
-        return;
-      }
-      case "costs": {
-        const c = costItemsList.find((x) => x.id === action.id);
-        if (c) openCostEdit(c);
-        return;
-      }
-    }
-  };
-
   // Launcher tiles, gated by their owning section. Doc/Scan re-enters the existing
   // file-capture flow (zero behavior change); page-heavy flows navigate.
   const launcherActions: LauncherAction[] = [
-    { key: "cost", label: "Cost", section: "costs", icon: Wallet, run: () => openAddCost() },
+    { key: "cost", label: "Cost", section: "costs", icon: Wallet, run: () => capture.add("cost") },
     { key: "doc", label: "Doc", section: "documents", icon: FileText, onlineOnly: true, run: () => setStep("source") },
-    { key: "grocery", label: "Grocery", section: "groceries", icon: ShoppingCart, run: () => openAddGrocery() },
-    { key: "todo", label: "To-do", section: "household", icon: ListChecks, run: () => openAddTask() },
+    { key: "grocery", label: "Grocery", section: "groceries", icon: ShoppingCart, run: () => capture.add("grocery") },
+    { key: "todo", label: "To-do", section: "household", icon: ListChecks, run: () => capture.add("task") },
     { key: "calendar", label: "Event", section: "calendar", icon: CalendarDays, run: () => navigateTo("/calendar?compose=event") },
     { key: "checklist", label: "Viewing checklist", section: "search", icon: ClipboardCheck, run: () => navigateTo("/checklist") },
     { key: "apartment", label: "Listing", section: "search", icon: Building2, onlineOnly: true, run: () => navigateTo("/apartment/new") },
-    { key: "recipe", label: "Recipe", section: "recipes", icon: ChefHat, run: () => openAddRecipe() },
+    { key: "recipe", label: "Recipe", section: "recipes", icon: ChefHat, run: () => capture.add("recipe") },
     { key: "new-checklist", label: "Checklist", section: "checklists", icon: ListTodo, run: () => navigateTo("/checklists/new") },
   ];
   const enabledActions = launcherActions.filter((a) => enabledSectionIds.has(a.section));
   const launcherCols = launcherColumns(enabledActions.length);
 
   // Add-as chips, gated the same way (only offer types whose section is enabled).
-  const addAsChips = [
-    { type: "task" as const, label: "To-do", section: "household", icon: ListChecks },
-    { type: "grocery" as const, label: "Grocery", section: "groceries", icon: ShoppingCart },
-    { type: "cost" as const, label: "Cost", section: "costs", icon: Wallet },
-  ].filter((c) => enabledSectionIds.has(c.section));
+  const addAsChips = CAPTURE_ADD_AS.filter((c) => enabledSectionIds.has(c.section)).map((c) => ({ ...c, icon: ADD_AS_ICON[c.type] }));
 
   // Every file picked here is saved at once, with no questions (useAddFiles,
   // core addNewFiles, HOUP-1057): the rules guesser names and files it, the Filed
@@ -416,12 +235,15 @@ export function CaptureSheet() {
     }
     setBusy(false);
     if (added.length === 0) return;
-    if (pathname?.startsWith("/documents")) {
-      suppressNextSheetTidy();
-      closeCapture();
-    } else navigateTo("/documents");
+    if (pathname?.startsWith("/documents")) leave();
+    else navigateTo("/documents");
   };
 
+
+  const task = editor?.kind === "task" ? editor : null;
+  const grocery = editor?.kind === "grocery" ? editor : null;
+  const cost = editor?.kind === "cost" ? editor : null;
+  const setup = editor?.kind === "setup" ? editor : null;
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -479,7 +301,7 @@ export function CaptureSheet() {
                 // A question goes to Rooftap on Enter; anything else waits for a pick.
                 if (e.key === "Enter" && asking) {
                   e.preventDefault();
-                  askRooftap(q);
+                  leaveFor(() => capture.ask(q));
                 }
               }}
               placeholder={canAsk ? "Add or ask anything" : "Search or add…"}
@@ -505,7 +327,7 @@ export function CaptureSheet() {
                   {canAsk && (
                     <ListGroup>
                       <ListItem asChild>
-                        <button type="button" onClick={() => askRooftap(q)} className="w-full items-center text-left hover:bg-muted/60">
+                        <button type="button" onClick={() => leaveFor(() => capture.ask(q))} className="w-full items-center text-left hover:bg-muted/60">
                           <ListItemLeading className="mt-0">
                             <RooftapTile size="sm" />
                           </ListItemLeading>
@@ -533,7 +355,7 @@ export function CaptureSheet() {
                           <ListItem key={c.type} asChild>
                             <button
                               type="button"
-                              onClick={() => handleAddAs(c.type, q.trim())}
+                              onClick={() => capture.addAs(c.type, q.trim())}
                               aria-label={`Add ${q.trim()} as ${c.label}`}
                               className="w-full items-center text-left hover:bg-muted/60"
                             >
@@ -565,35 +387,12 @@ export function CaptureSheet() {
                       currentUserId={currentUserId}
                       groupMembers={groupMembers}
                       memberProfiles={memberProfiles}
-                      tasks={tasks}
-                      groceries={groceries}
-                      costItems={costItemsList}
-                      setupItems={setupItemsList}
-                      recipes={recipesList}
-                      shopperWants={shopperList}
-                      checklists={checklistsList}
-                      setupStores={setupStores}
-                      onSetupStoreCreated={(store) => setSetupStores((prev) => [...prev, store])}
-                      customAisles={groceryAux.customAisles}
-                      libraryPriceFor={groceryAux.priceFor}
-                      writeTask={writeTask}
-                      patchTask={patchTask}
-                      softDeleteTask={softDeleteTask}
-                      writeGrocery={writeGrocery}
-                      softDeleteGrocery={softDeleteGrocery}
-                      patchCost={patchCost}
-                      softDeleteCost={softDeleteCost}
-                      patchSetup={patchSetup}
-                      softDeleteSetup={softDeleteSetup}
-                      onEditTask={openTaskEdit}
-                      onEditGrocery={openGroceryEdit}
-                      onEditCost={openCostEdit}
-                      onEditSetup={openSetupEdit}
-                      onBeforeNavigate={() => {
-                        suppressNextSheetTidy();
-                        closeCapture();
-                      }}
-                      onHitClick={handleHitClick}
+                      onEditTask={capture.edit.task}
+                      onEditGrocery={capture.edit.grocery}
+                      onEditCost={capture.edit.cost}
+                      onEditSetup={capture.edit.setup}
+                      onBeforeNavigate={leave}
+                      onHitClick={capture.openHit}
                     />
                   )}
                 </div>
@@ -605,7 +404,7 @@ export function CaptureSheet() {
                     <ListItem asChild>
                       <button
                         type="button"
-                        onClick={openChat}
+                        onClick={() => leaveFor(capture.openChat)}
                         aria-label={assistantUnread > 0 ? "Chat with Rooftap, new answer waiting" : "Chat with Rooftap"}
                         data-hue={sectionHue("assistant")}
                         className="w-full items-center text-left hover:bg-muted/60"
@@ -721,34 +520,49 @@ export function CaptureSheet() {
       </SheetContent>
     </Sheet>
 
-    {/* Shell-mounted quick-add modals (FLUX-174) — opened from the launcher on
-        any page. `key` resets internal form state per new prefill / edited item,
-        mirroring home/page.tsx. Writes go through the offline-first Legend store. */}
+    {/* The editors, mounted at shell level so one stays up after the sheet
+        has closed. `key` starts each new prefill or item clean. */}
     {groupId && (
       <>
         <HouseholdTaskModal
-          key={editingTask?.id ?? `new-task-${newTaskTitle}`}
-          isOpen={taskModalOpen}
-          task={editingTask}
+          key={task?.item?.id ?? `new-task-${task?.name ?? ""}`}
+          isOpen={!!task}
+          task={task?.item}
           groupId={groupId}
-          defaultTitle={newTaskTitle || undefined}
-          onClose={() => { setTaskModalOpen(false); setEditingTask(undefined); setNewTaskTitle(""); }}
-          onSave={(task) => { const isNew = !editingTask; if (isNew) noteJustAdded(task.id); writeTask(task); setTaskModalOpen(false); setEditingTask(undefined); setNewTaskTitle(""); bumpBadge(); if (isNew) toastItemAdded(task.title, () => { setEditingTask(task); setTaskModalOpen(true); }); }}
-          onDelete={(taskId) => { softDeleteTask(taskId); setTaskModalOpen(false); setEditingTask(undefined); setNewTaskTitle(""); bumpBadge(); }}
+          defaultTitle={task?.name || undefined}
+          onClose={closeEditor}
+          onSave={(saved) => {
+            const isNew = !task?.item;
+            if (isNew) noteJustAdded(saved.id);
+            capture.writeTask(saved);
+            closeEditor();
+            bumpBadge();
+            if (isNew) toastItemAdded(saved.title, () => capture.reopen({ kind: "task", item: saved, name: "" }));
+          }}
+          onDelete={(id) => {
+            capture.deleteTask(id);
+            closeEditor();
+            bumpBadge();
+          }}
         />
         <GroceryItemModal
-          key={editingGrocery?.id ?? `new-grocery-${newGroceryName}`}
-          isOpen={groceryModalOpen}
-          item={editingGrocery}
+          key={grocery?.item?.id ?? `new-grocery-${grocery?.name ?? ""}`}
+          isOpen={!!grocery}
+          item={grocery?.item}
           groupId={groupId}
-          defaultName={newGroceryName || undefined}
-          onClose={() => { setGroceryModalOpen(false); setEditingGrocery(undefined); setNewGroceryName(""); }}
-          onSave={(item) => { const isNew = !editingGrocery; writeGrocery(item); setGroceryModalOpen(false); setEditingGrocery(undefined); setNewGroceryName(""); if (isNew) toastItemAdded(item.name, () => { setEditingGrocery(item); setGroceryModalOpen(true); }); }}
+          defaultName={grocery?.name || undefined}
+          onClose={closeEditor}
+          onSave={(saved) => {
+            const isNew = !grocery?.item;
+            capture.writeGrocery(saved);
+            closeEditor();
+            if (isNew) toastItemAdded(saved.name, () => capture.reopen({ kind: "grocery", item: saved, name: "" }));
+          }}
         />
-        {recipeMounted && (
+        {capture.recipeMounted && (
           <NewRecipeSheet
-            isOpen={recipeModalOpen}
-            onClose={() => setRecipeModalOpen(false)}
+            isOpen={editor?.kind === "recipe"}
+            onClose={closeEditor}
             groupId={groupId}
             currentUserId={currentUserId}
             onSaved={(recipe) =>
@@ -760,25 +574,36 @@ export function CaptureSheet() {
           />
         )}
         <SetupItemModal
-          key={editingSetup?.id ?? "new-setup"}
-          isOpen={setupModalOpen}
-          item={editingSetup}
+          key={setup?.item?.id ?? "new-setup"}
+          isOpen={!!setup}
+          item={setup?.item}
           groupId={groupId}
-          existingRooms={setupRooms}
-          stores={setupStores}
-          onStoreCreated={(store) => setSetupStores((prev) => [...prev, store])}
-          onClose={() => { setSetupModalOpen(false); setEditingSetup(undefined); }}
-          onSave={(item) => { writeSetup(item); setSetupModalOpen(false); setEditingSetup(undefined); }}
-          onDelete={(itemId) => { softDeleteSetup(itemId); setSetupModalOpen(false); setEditingSetup(undefined); }}
+          existingRooms={capture.setupRooms}
+          stores={capture.setupStores}
+          onStoreCreated={capture.addSetupStore}
+          onClose={closeEditor}
+          onSave={(saved) => {
+            capture.writeSetup(saved);
+            closeEditor();
+          }}
+          onDelete={(id) => {
+            capture.deleteSetup(id);
+            closeEditor();
+          }}
         />
         <CostModal
-          key={editingCost?.id ?? `new-cost-${newCostName}`}
-          isOpen={costModalOpen}
-          item={editingCost}
+          key={cost?.item?.id ?? `new-cost-${cost?.name ?? ""}`}
+          isOpen={!!cost}
+          item={cost?.item}
           groupId={groupId}
-          defaultName={newCostName || undefined}
-          onClose={() => { setCostModalOpen(false); setEditingCost(undefined); setNewCostName(""); }}
-          onSave={(item) => { const isNew = !editingCost; writeCost(item); setCostModalOpen(false); setEditingCost(undefined); setNewCostName(""); if (isNew) toastItemAdded(item.name, () => { setEditingCost(item); setCostModalOpen(true); }); }}
+          defaultName={cost?.name || undefined}
+          onClose={closeEditor}
+          onSave={(saved) => {
+            const isNew = !cost?.item;
+            capture.writeCost(saved);
+            closeEditor();
+            if (isNew) toastItemAdded(saved.name, () => capture.reopen({ kind: "cost", item: saved, name: "" }));
+          }}
         />
       </>
     )}

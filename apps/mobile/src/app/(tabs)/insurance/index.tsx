@@ -26,11 +26,11 @@ import {
   NowCard,
   ScreenBackground,
   Text,
-  toast,
-  useRowMenuSheet, SkeletonPage } from '@homeup/ui';
+  useRowMenuSheet,
+  SkeletonPage,
+} from '@homeup/ui';
 import {
   INSURANCE_PANELS,
-  MOTION_DURATIONS_MS,
   coverMap,
   percentLabel,
   policiesByRelevance,
@@ -41,14 +41,15 @@ import {
   renewalChange,
   useInsurance,
   useModules,
-  useSaveUserSettings,
-  useScreenPanels,
+  useSavedScreenPanels,
+  useSheetValue,
   type InsuranceKind,
   type InsurancePolicy,
   pageReady,
+  undoToast,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSettingsApp } from '@/lib/use-save-settings';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { KIND_ICON } from '@/features/insurance/kind-icon';
@@ -60,29 +61,10 @@ import { CoverMapCard, KpiGrid, OutgoingsCard, SpendCard, TimelineCard } from '@
 
 type Editing = { policy: InsurancePolicy | null; kind?: InsuranceKind };
 
-/** One sheet's value and open state, kept apart so its exit plays before it unmounts (HOUP-191). */
-function useSheetValue<T>() {
-  const [value, setValue] = React.useState<T | null>(null);
-  const [open, setOpen] = React.useState(false);
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = React.useCallback((next: T) => {
-    if (timer.current) clearTimeout(timer.current);
-    setValue(next);
-    setOpen(true);
-  }, []);
-  const hide = React.useCallback(() => {
-    setOpen(false);
-    timer.current = setTimeout(() => setValue(null), MOTION_DURATIONS_MS.exit);
-  }, []);
-  React.useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-  return { value, open, show, hide };
-}
 
 export default function InsuranceScreen() {
   const insets = useSafeAreaInsets();
-  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings, refresh } = useDataCache();
+  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
@@ -91,10 +73,7 @@ export default function InsuranceScreen() {
   const editing = useSheetValue<Editing>();
   const checking = useSheetValue<string>();
   const [gapsOpen, setGapsOpen] = React.useState(false);
-  const [panelsOpen, setPanelsOpen] = React.useState(false);
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
-  const panels = useScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, useSettingsApp());
 
   const members = React.useMemo(() => distinctFirstNames(groupMembers.map((m) => ({ id: m.user_id, label: memberLabel(m.user_id, memberProfiles) }))), [groupMembers, memberProfiles]);
   const map = React.useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);
@@ -142,7 +121,7 @@ export default function InsuranceScreen() {
         onSetStatus: api.extended ? (status) => api.setStatus(p.id, status) : undefined,
         onDelete: () => {
           const undo = api.remove(p.id);
-          toast.message(`Removed ${p.title}`, { duration: 4000, action: { label: 'Undo', onPress: undo } });
+          undoToast(`Removed ${p.title}`, undo);
         },
       }),
     );
@@ -249,7 +228,7 @@ export default function InsuranceScreen() {
               </View>
             )}
             {api.policies.length > 0 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-9 items-center justify-center rounded-full">
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
                 <LayoutDashboard size={18} className="text-muted-foreground" />
               </Pressable>
             )}
@@ -341,7 +320,7 @@ export default function InsuranceScreen() {
           }}
         />
       )}
-      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      <PanelsSheet {...panelsSheet} />
       <GapsSheet
         open={gapsOpen}
         onOpenChange={setGapsOpen}

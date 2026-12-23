@@ -21,11 +21,25 @@ import {
   cn,
   haptics,
 } from '@homeup/ui';
-import { askGreeting, askStarters, getSectionByPath, mentionOptions, minutesLeft, moduleHelper, replyChanges, timeAgo, useBriefOnShow, useBriefSlot, useModules, useThreadWindow, type AssistantThread } from '@homeup/core';
+import {
+  LiveStoresProvider,
+  OwnLiveStores,
+  askGreeting,
+  askStarters,
+  getSectionByPath,
+  liveNeeds,
+  timeAgo,
+  useBriefOnShow,
+  useBriefSlot,
+  useModules,
+  useThreadFooter,
+  useThreadWindow,
+  type AssistantThread,
+} from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useDataCache } from '@/lib/data-cache';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { Composer, MessageBubble, Thinking } from './assistant-parts';
-import { LiveStoresProvider, OwnLiveStores, liveNeeds } from './chat-changes';
 import { AssistantNotice } from './assistant-notice';
 import { HelperAskChips, HelperBrief } from './helper-brief';
 import { perfMark } from '@/lib/perf-log';
@@ -154,10 +168,8 @@ export function ThreadMessages({
   }, [decide]);
   const onDecide = React.useCallback<React.ComponentProps<typeof MessageBubble>['onDecide']>((mid, d, picks) => void decideRef.current(mid, d, picks), []);
   // The replies on show read the stores their changed rows need once, for the whole thread (LiveStoresProvider).
-  const needs = React.useMemo(
-    () => liveNeeds(messages.slice(start).filter((m) => m.role === 'assistant' && !m.outcome).map((m) => ({ changes: replyChanges(m), shown: m.shown }))),
-    [messages, start]
-  );
+  const needs = React.useMemo(() => liveNeeds(messages.slice(start)), [messages, start]);
+  const { group, currentUserId } = useDataCache();
   React.useEffect(() => perfMark('helper:messages', `${helper ?? 'rooftap'} n=${messages.length} start=${start} loading=${loading}`), [helper, messages.length, start, loading]);
   // Showing earlier messages grows the chat at the top: it stays where it is, not jumping to the end.
   const keepPlace = React.useRef(false);
@@ -202,7 +214,7 @@ export function ThreadMessages({
     </View>
   ) : null;
   return (
-    <LiveStoresProvider needs={needs}>
+    <LiveStoresProvider needs={needs} groupId={group?.id} currentUserId={currentUserId} getClient={getCurrentSupabaseClient}>
       <ScrollView
         ref={scrollRef}
         className={className ?? 'flex-1'}
@@ -318,51 +330,32 @@ export function ThreadFooter({
   /** Starts a new quick ask (offered when this one has closed). */
   onFresh?: () => void;
 }) {
-  const { conversation, kind, blocked, sending, send, closed, resume, helper } = thread;
-  const briefOnShow = useBriefOnShow(thread);
-  // A helper chat the household shares answers every message, so it needs no tags.
-  const room = kind === 'household' && !helper;
-  const left = conversation && !closed ? minutesLeft(conversation) : null;
+  const { sending, send, resume } = thread;
   const { groupMembers, memberProfiles, currentUserId } = useDataCache();
-  const mentions = React.useMemo(
-    () => (room ? mentionOptions(groupMembers, memberProfiles, currentUserId) : undefined),
-    [room, groupMembers, memberProfiles, currentUserId]
-  );
+  const footer = useThreadFooter({ thread, offline, groupMembers, memberProfiles, currentUserId });
   return (
     <View className={cn('gap-2 px-4 pb-3', band && 'border-t border-border bg-muted/40 pt-2.5')}>
-      {blocked && blocked !== 'assistant_conversation_closed' && <AssistantNotice code={blocked} />}
-      {closed || blocked === 'assistant_conversation_closed' ? (
+      {footer.notice && <AssistantNotice code={footer.notice} />}
+      {footer.closed ? (
         <ClosedFooter onContinue={resume} onFresh={onFresh} />
       ) : (
         <>
-          {lookingAt && !thread.messages.length && !thread.loading && <LookingAt path={lookingAt} />}
-          {helper && briefOnShow ? (
-            <HelperAskChips helper={helper} onAsk={(text) => void send(text)} disabled={offline || !!blocked} />
-          ) : null}
+          {lookingAt && footer.fresh && <LookingAt path={lookingAt} />}
+          {footer.asks && <HelperAskChips helper={footer.asks} onAsk={(text) => void send(text)} disabled={footer.asksDisabled} />}
           <Composer
             key={chatKey}
-            placeholder={
-              room
-                ? 'Message the household, tag @Rooftap to ask it'
-                : helper && kind === 'household'
-                  ? 'Ask the helper, everyone at home sees it'
-                  : helper
-                    ? `Ask the ${moduleHelper(helper)?.label ?? 'helper'}`
-                    : conversation
-                      ? 'Ask a follow-up'
-                      : 'Ask Rooftap anything'
-            }
-            disabled={offline || blocked === 'assistant_requires_plus' || (blocked === 'assistant_not_configured' && !room)}
+            placeholder={footer.placeholder}
+            disabled={footer.disabled}
             busy={sending}
             autoFocus={autoFocus || thread.resumed}
             photos={thread.photos}
-            mentions={mentions}
+            mentions={footer.mentions}
             voice
             onListening={onListening}
             onSend={send}
           />
-          {!band && left != null && left > 0 && (
-            <Text className="px-2 text-[11px] text-muted-foreground">Takes follow-ups for {left} more min. Pin it to keep it as a chat.</Text>
+          {!band && footer.leftNote && (
+            <Text className="px-2 text-[11px] text-muted-foreground">{footer.leftNote}</Text>
           )}
         </>
       )}

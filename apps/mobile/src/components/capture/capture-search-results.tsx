@@ -3,100 +3,48 @@
 // (swipe right to finish, left to snooze, tick, hold for the quick menu,
 // inline title edit), a grocery is the grocery card, a cost the cost row, a
 // setup item the setup card, a checklist and a recipe their list rows. Each
-// row is wired to the same store writes its own screen makes, through the
-// capture sheet's store helpers. Hits with no row of their own (a viewing,
+// row is wired to the same store writes its own screen makes, through core
+// useLiveRows. Hits with no row of their own (a viewing,
 // an apartment, a document, a viewing-checklist item) stay plain rows with a
 // chevron (GlobalSearchResults' fallback). Web twin:
 // apps/web/src/components/capture/capture-search-results.tsx.
 import * as React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { haptics, toast } from '@homeup/ui';
 import {
-  applyTaskCompletion,
-  checklistItems$,
-  deleteCostReminders,
-  recipeIngredients$,
-  syncedGroupId,
   taskFieldPatch,
   useEntityCommentCounts,
-  useModules,
   useHouseholdCurrency,
-  summarizeWants,
-  todayISO,
-  useReconnectSync,
-  type Checklist,
-  type ChecklistTaskItem,
+  useLiveRows,
+  useLiveStores,
+  ALL_LIVE_NEEDS,
+  type LiveStores,
   type CostItem,
-  type GroceryCustomAisle,
   type GroceryItem,
   type GroupMember,
   type HouseholdTask,
-  type Recipe,
-  type ShopperWant,
-  type RecipeIngredient,
   type SetupItem,
-  type SetupStore,
   type TaskSnooze,
-  dialog,
   reassignTaskPatch,
   type MemberProfiles,
-  type RowPatch,
   type LiveRowRef,
 } from '@homeup/core';
-import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
-import type { GlobalHit } from '@homeup/core/src/hooks/use-global-search-index';
-import { GlobalSearchResults, GLOBAL_SEARCH_RESULT_LIMIT } from '@/components/search/global-search-results';
+import { useGlobalHits, type GlobalHit } from '@homeup/core/src/hooks/use-global-search-index';
+import { GlobalSearchResults } from '@/components/search/global-search-results';
 import { TaskRow } from '@/features/tasks/task-row';
-import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
 import { GroceryItemCard } from '@/features/groceries/grocery-item-card';
 import { CostRow } from '@/features/costs/cost-card';
 import { SetupItemCard } from '@/features/setup/setup-item-card';
 import { ChecklistRow } from '@/features/checklists/checklist-row';
 import { RecipeRow } from '@/features/recipes/recipe-row';
 import { WantRow } from '@/features/shopper/want-row';
-import { getBoundSupabaseClient } from '@/lib/supabase-client';
-import { createUndoToastPresenter } from '@/lib/undo-toast';
-import { randomUUID } from '@/lib/uuid';
-import { useRows } from '@homeup/core';
+import { getBoundSupabaseClient, getCurrentSupabaseClient } from '@/lib/supabase-client';
 
-const NO_WANTS: ShopperWant[] = [];
-const NO_INGREDIENTS: RecipeIngredient[] = [];
-
-/** Rows by id, the first row winning for an id (as `find` does). */
-function byId<T extends { id: string }>(rows: readonly T[]): Map<string, T> {
-  const map = new Map<string, T>();
-  for (const row of rows) if (!map.has(row.id)) map.set(row.id, row);
-  return map;
-}
-
-/** What a live row needs: the records, the store writes and the editors. */
-export interface LiveRowSources {
-  groupId: string | null;
+/** What a live row needs: the stores (core useLiveStores) and the editors. */
+export interface LiveRowSources extends LiveStores {
   currentUserId: string | null;
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
-  // Records the hits point at (looked up by id: a GlobalHit carries no row).
-  tasks: HouseholdTask[];
-  groceries: GroceryItem[];
-  costItems: CostItem[];
-  setupItems: SetupItem[];
-  recipes: Recipe[];
-  /** Shopper items (HOUP-434); empty while the module is off. */
-  shopperWants?: ShopperWant[];
-  checklists: Checklist[];
-  setupStores: SetupStore[];
-  customAisles?: GroceryCustomAisle[];
-  libraryPriceFor?: (name: string) => number | null;
-  // The capture sheet's store writes (the same helpers each screen binds).
-  writeTask: (task: HouseholdTask) => void;
-  patchTask: RowPatch<HouseholdTask>;
-  softDeleteTask: (id: string) => void;
-  patchGrocery: RowPatch<GroceryItem>;
-  patchCost: RowPatch<CostItem>;
-  softDeleteCost: (id: string) => void;
-  patchSetup: RowPatch<SetupItem>;
-  softDeleteSetup: (id: string) => void;
-  // Editors the capture sheet owns (each closes the sheet and opens a form).
+  // Each opens the item's full editor (the + sheet closes first).
   onEditTask: (task: HouseholdTask) => void;
   onEditGrocery: (item: GroceryItem) => void;
   onEditCost: (item: CostItem) => void;
@@ -105,21 +53,22 @@ export interface LiveRowSources {
   onNavigate: (href: string) => void;
 }
 
-export interface CaptureSearchResultsProps extends LiveRowSources {
+export interface CaptureSearchResultsProps extends Omit<LiveRowSources, keyof LiveStores> {
+  groupId: string | null;
   /** The unfiltered cross-section index (core's useGlobalSearchIndex). */
   index: GlobalHit[];
   query: string;
   docsLoading?: boolean;
-  /** A plain row's tap (core's resolveGlobalHitAction decides nav vs sheet). */
+  /** A plain row's tap: the hit's page, or its editor. */
   onHitPress: (hit: GlobalHit) => void;
 }
 
-export function CaptureSearchResults({ index, query, docsLoading, onHitPress, ...sources }: CaptureSearchResultsProps) {
-  const hits = useFuzzySearch(index, query, ['title', 'subtitle', 'keywords']).slice(0, GLOBAL_SEARCH_RESULT_LIMIT);
-  const renderRow = useLiveRowRenderer(sources, hits);
-  return (
-    <GlobalSearchResults hits={hits} query={query} docsLoading={docsLoading} renderRow={renderRow} onHitPress={onHitPress} />
-  );
+export function CaptureSearchResults({ index, query, docsLoading, onHitPress, groupId, ...editors }: CaptureSearchResultsProps) {
+  const { hits, groups } = useGlobalHits(index, query);
+  // Read here, not in the sheet: only the open results follow the stores.
+  const stores = useLiveStores({ groupId, currentUserId: editors.currentUserId, getClient: getCurrentSupabaseClient }, ALL_LIVE_NEEDS);
+  const renderRow = useLiveRowRenderer({ ...stores, ...editors }, hits);
+  return <GlobalSearchResults groups={groups} query={query} docsLoading={docsLoading} renderRow={renderRow} onHitPress={onHitPress} />;
 }
 
 /**
@@ -128,84 +77,15 @@ export function CaptureSearchResults({ index, query, docsLoading, onHitPress, ..
  * Assistant reply both use it. Null for a section with no row of its own.
  * `hits` scopes the batched comment counts.
  */
-export function useLiveRowRenderer(
-  {
-    groupId,
-    currentUserId,
-    groupMembers,
-    memberProfiles,
-    tasks,
-    groceries,
-    costItems,
-    setupItems,
-    recipes,
-    shopperWants = NO_WANTS,
-    checklists,
-    setupStores,
-    customAisles,
-    libraryPriceFor,
-    writeTask,
-    patchTask,
-    softDeleteTask,
-    patchGrocery,
-    patchCost,
-    softDeleteCost,
-    patchSetup,
-    softDeleteSetup,
-    onEditTask,
-    onEditGrocery,
-    onEditCost,
-    onEditSetup,
-    onNavigate,
-  }: LiveRowSources,
-  hits: readonly LiveRowRef[]
-): (hit: LiveRowRef) => React.ReactNode | null {
-  const modules = useModules();
+export function useLiveRowRenderer(sources: LiveRowSources, hits: readonly LiveRowRef[]): (hit: LiveRowRef) => React.ReactNode | null {
+  const { groupId, currentUserId, groupMembers, memberProfiles, onEditTask, onEditGrocery, onEditCost, onEditSetup, onNavigate } = sources;
+  const { groceries, setupStores, customAisles, libraryPriceFor, patchTask, patchGrocery, patchCost, patchSetup } = sources;
   const currency = useHouseholdCurrency();
+  const rows = useLiveRows(sources);
 
   // The bound (non-throwing) client: this only mounts while searching, long
   // after cold boot binds one, and every query below is skipped on no ids.
   const supabase = getBoundSupabaseClient() as SupabaseClient;
-
-  // Checklist items back both a task's "Checklist N/M" chip and a checklist
-  // hit's meter; recipe ingredients back a recipe hit's have/need line.
-  // Store singletons, so this is the Tasks/Checklists/Recipes screens' cache.
-  const checklistItemsStore$ = checklistItems$(syncedGroupId(checklistItems$, groupId, modules.enabled));
-  const ingredientsStore$ = recipeIngredients$(syncedGroupId(recipeIngredients$, groupId, modules.enabled));
-  useReconnectSync(checklistItemsStore$);
-  useReconnectSync(ingredientsStore$);
-  const checklistTaskItems = useRows(checklistItemsStore$);
-  const ingredients = useRows(ingredientsStore$);
-
-  // Each hit looks its record up by id: maps built once per data change, not a
-  // scan of the whole table for every hit on every render.
-  const tasksById = React.useMemo(() => byId(tasks), [tasks]);
-  const groceriesById = React.useMemo(() => byId(groceries), [groceries]);
-  const costsById = React.useMemo(() => byId(costItems), [costItems]);
-  const setupById = React.useMemo(() => byId(setupItems), [setupItems]);
-  const recipesById = React.useMemo(() => byId(recipes), [recipes]);
-  const wantsById = React.useMemo(() => byId(shopperWants), [shopperWants]);
-  const ingredientsByRecipe = React.useMemo(() => {
-    const map = new Map<string, RecipeIngredient[]>();
-    for (const ing of ingredients) {
-      const list = map.get(ing.recipe_id);
-      if (list) list.push(ing);
-      else map.set(ing.recipe_id, [ing]);
-    }
-    return map;
-  }, [ingredients]);
-
-  const checklistsById = React.useMemo(() => {
-    const map: Record<string, Checklist> = {};
-    for (const cl of checklists) map[cl.id] = cl;
-    return map;
-  }, [checklists]);
-  const checklistItemsByChecklistId = React.useMemo(() => {
-    const map: Record<string, ChecklistTaskItem[]> = {};
-    for (const item of checklistTaskItems) (map[item.checklist_id] ??= []).push(item);
-    for (const list of Object.values(map)) list.sort((a, b) => a.order - b.order);
-    return map;
-  }, [checklistTaskItems]);
 
   // One batched comment-count query per row type, scoped to the hits shown
   // (mirrors the Tasks and Setup screens' batched counts).
@@ -214,62 +94,10 @@ export function useLiveRowRenderer(
   const taskCommentCounts = useEntityCommentCounts(supabase, 'household_task_comments', 'household_task_id', shownTaskIds);
   const setupCommentCounts = useEntityCommentCounts(supabase, 'setup_item_comments', 'setup_item_id', shownSetupIds);
 
-  // ── Tasks: the Tasks screen's handlers (apps/mobile/src/app/(tabs)/tasks) ──
-  const snoozeWithUndo = useTaskSnoozeUndo(patchTask);
-  const patchTaskRef = React.useRef(patchTask);
-  patchTaskRef.current = patchTask;
-  const taskDeleteUndo = React.useMemo(
-    () =>
-      createUndoToastPresenter<HouseholdTask>({
-        message: (count) => (count === 1 ? 'Task deleted' : `${count} tasks deleted`),
-        restore: (task) => patchTaskRef.current(task.id, { deleted: false }),
-      }),
-    []
-  );
-  const toggleTask = (task: HouseholdTask) => {
-    const { update, createNextOccurrence } = applyTaskCompletion(task, !task.done, { nextId: randomUUID() });
-    patchTask(task.id, update);
-    if (createNextOccurrence) writeTask(createNextOccurrence);
-  };
-
-  // ── Costs: the Costs screen's delete-with-undo + reminder cleanup ────────
-  const deleteCost = (item: CostItem) => {
-    haptics.remove();
-    softDeleteCost(item.id);
-    toast.message(`Removed "${item.name}"`, {
-      duration: 5000,
-      action: { label: 'Undo', onPress: () => patchCost(item.id, { deleted: false }) },
-    });
-    if (supabase) void deleteCostReminders(item, supabase);
-  };
-
-  // ── Setup: the Setup screen's status change and confirm-gated delete ────
-  const setSetupStatus = (item: SetupItem, status: SetupItem['status']) => {
-    if (status === item.status) return;
-    patchSetup(item.id, { status });
-    if (status === 'installed') {
-      const room = item.room || 'Other';
-      const siblings = setupItems.filter((i) => i.id !== item.id && (i.room || 'Other') === room);
-      if (siblings.length > 0 && siblings.every((i) => i.status === 'installed')) haptics.success();
-    }
-  };
-  const deleteSetup = (item: SetupItem) => {
-    dialog.alert(`Delete "${item.name}"?`, undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          softDeleteSetup(item.id);
-        },
-      },
-    ]);
-  };
-
   const renderRow = (hit: LiveRowRef): React.ReactNode | null => {
     switch (hit.section) {
       case 'tasks': {
-        const task = tasksById.get(hit.id);
+        const task = rows.task(hit.id);
         if (!task) return null;
         return (
           <TaskRow
@@ -277,13 +105,10 @@ export function useLiveRowRenderer(
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
-            onToggleComplete={toggleTask}
+            onToggleComplete={rows.toggleTask}
             onEdit={onEditTask}
-            onDelete={(t) => {
-              softDeleteTask(t.id);
-              taskDeleteUndo.addAndShow(t);
-            }}
-            onSnooze={(t, dur: TaskSnooze) => snoozeWithUndo(t, dur)}
+            onDelete={rows.deleteTask}
+            onSnooze={(t, dur: TaskSnooze) => rows.snoozeTask(t, dur)}
             onReassign={(t, userId) => patchTask(t.id, reassignTaskPatch(t, userId, currentUserId))}
             onPriorityChange={(t, priority) => patchTask(t.id, { priority })}
             onRecurrenceChange={(t, repeat) => patchTask(t.id, repeat)}
@@ -291,8 +116,8 @@ export function useLiveRowRenderer(
               const patch = taskFieldPatch(t, field, value);
               if (patch) patchTask(t.id, patch);
             }}
-            checklistsById={checklistsById}
-            checklistItemsByChecklistId={checklistItemsByChecklistId}
+            checklistsById={rows.checklistsById}
+            checklistItemsByChecklistId={rows.checklistItemsByChecklistId}
             commentCount={taskCommentCounts.counts[task.id] ?? 0}
             latestComment={taskCommentCounts.latest[task.id]}
             onCommentsChanged={taskCommentCounts.refresh}
@@ -300,7 +125,7 @@ export function useLiveRowRenderer(
         );
       }
       case 'groceries': {
-        const grocery = groceriesById.get(hit.id);
+        const grocery = rows.grocery(hit.id);
         if (!grocery) return null;
         return (
           <GroceryItemCard
@@ -316,7 +141,7 @@ export function useLiveRowRenderer(
         );
       }
       case 'costs': {
-        const cost = costsById.get(hit.id);
+        const cost = rows.cost(hit.id);
         if (!cost || !groupId) return null;
         return (
           <CostRow
@@ -326,22 +151,22 @@ export function useLiveRowRenderer(
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
             onEdit={onEditCost}
-            onDelete={deleteCost}
+            onDelete={rows.deleteCost}
             onUpdate={(updated) => patchCost(updated.id, updated)}
             onAssign={(id, userId) => patchCost(id, { assigned_to: userId || null })}
           />
         );
       }
       case 'setup': {
-        const item = setupById.get(hit.id);
+        const item = rows.setupItem(hit.id);
         if (!item) return null;
         return (
           <SetupItemCard
             item={item}
             stores={setupStores}
-            onStatusChange={setSetupStatus}
+            onStatusChange={rows.setSetupStatus}
             onPatch={patchSetup}
-            onDelete={() => deleteSetup(item)}
+            onDelete={() => void rows.deleteSetup(item)}
             onEdit={onEditSetup}
             commentCount={setupCommentCounts.counts[item.id] ?? 0}
             latestComment={setupCommentCounts.latest[item.id]}
@@ -351,38 +176,38 @@ export function useLiveRowRenderer(
         );
       }
       case 'checklists': {
-        const list = checklistsById[hit.id];
+        const list = rows.checklistsById[hit.id];
         if (!list) return null;
         return (
           <ChecklistRow
             list={list}
-            items={checklistItemsByChecklistId[list.id] ?? []}
+            items={rows.checklistItemsOf(list.id)}
             onPress={() => onNavigate(`/checklists/${list.id}`)}
           />
         );
       }
       case 'recipes': {
-        const recipe = recipesById.get(hit.id);
+        const recipe = rows.recipe(hit.id);
         if (!recipe) return null;
         return (
           <RecipeRow
             recipe={recipe}
-            ingredients={ingredientsByRecipe.get(recipe.id) ?? NO_INGREDIENTS}
+            ingredients={rows.ingredientsOf(recipe.id)}
             groceryItems={groceries}
-            groceriesLinked={modules.feature('recipes.groceries')}
+            groceriesLinked={rows.groceriesLinked}
             memberProfiles={memberProfiles}
             onPress={() => onNavigate(`/recipes/${recipe.id}`)}
           />
         );
       }
       case 'shopper': {
-        const want = wantsById.get(hit.id);
+        const want = rows.want(hit.id);
         if (!want) return null;
         return (
           <WantRow
-            row={summarizeWants([want], [], todayISO())[0]}
+            row={want}
             currency={currency}
-            onPress={() => onNavigate(`/shopper/${want.id}`)}
+            onPress={() => onNavigate(`/shopper/${want.want.id}`)}
           />
         );
       }

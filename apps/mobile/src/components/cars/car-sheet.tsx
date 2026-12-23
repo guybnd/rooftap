@@ -10,13 +10,7 @@ import * as React from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { CalendarDays, Car as CarIcon, Clock, KeyRound, Shield } from '@homeup/ui/src/icons';
-import {
-  ASSET_COST_ROLES,
-  useCar,
-  type AssignableItem,
-  type Car,
-  CAR_FACT_EMPTY,
-} from "@homeup/core";
+import { ASSET_COST_ROLES, useCar, assetSheetRows, type Car, CAR_FACT_EMPTY } from "@homeup/core";
 import { PropertyGroup, PropertyIcon, PropertyRow } from "@homeup/ui";
 import { getCurrentSupabaseClient } from "@/lib/supabase-client";
 import { FilesRow } from "@/components/documents/files-row";
@@ -60,15 +54,7 @@ export function CarSheet({
     onOpenChange(false);
     router.push(href as never);
   };
-  const row = (type: "insurance_policy" | "cost_item") => ({
-    linked: api.lists[type].linked,
-    candidates: api.lists[type].candidates,
-    onOpen: (item: AssignableItem) => go(item.href),
-    onAssign: (id: string) => api.assign(type, id),
-    onRemove: (item: AssignableItem) => api.unassign(type, item.id),
-  });
-  const value = (id: string) =>
-    v.assigned.find((a) => a.id === id)?.value ?? "None";
+  const { row, value } = assetSheetRows(api, v.assigned, go);
   // The care job behind the Service fact: its row opens it or takes it off.
   const service =
     api.lists.care_job.linked.find((j) => j.id === api.serviceJobId) ?? null;

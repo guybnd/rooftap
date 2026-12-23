@@ -17,12 +17,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, Plus, ShoppingCart, Star } from "@/components/ui/icons";
-import { HOME_RE_ADD_CHIP_CAP, type Group, type GroceryItem } from '@homeup/core';
+import { HOME_RE_ADD_CHIP_CAP, type Group, type GroceryItem, undoToast } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { countNeeded, findGroceryByName, groceryNeededAgainPatch, homeGroceryRows, suggestReAdd, groceryItems$, useReconnectSync, useStoreHelpers, learnItemLibrary, resolveItemDefaults } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { useSuggestDismiss } from '@/app/groceries/use-suggest-dismiss';
 import { useGroceryUndo } from '@/app/groceries/use-grocery-undo';
 import { GroceryItemModal } from '@/app/groceries/grocery-item-modal';
@@ -67,7 +66,7 @@ export function GroceriesWidget({
   const archiveReAddItem = (item: GroceryItem) => {
     softDeleteItem(item.id);
     let undone = false;
-    toastUndoAction('Item archived to library', () => {
+    undoToast('Item archived to library', () => {
       undone = true;
       patchItem(item.id, { deleted: false });
     });

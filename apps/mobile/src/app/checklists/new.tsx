@@ -37,19 +37,19 @@ import {
   buildChecklist,
   buildLinkedTask,
   instantiateTemplate,
-  seedStarterTemplates,
+  useStarterTemplates,
   liveItems,
   compareStrings,
   type Checklist,
   type ChecklistTemplate,
-  type ChecklistTemplateItem,
   type ChecklistType,
   pageReady,
+  useRows,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { checklistTypeIcon } from '@/features/checklists/checklist-ui';
-import { useRows } from '@homeup/core';
 
 export default function NewChecklistScreen() {
   const insets = useSafeAreaInsets();
@@ -75,8 +75,6 @@ export default function NewChecklistScreen() {
   const { writeRow: writeList, patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
   const { writeRow: writeItem } = useStoreHelpers(items$, currentUserId);
   const { writeRow: writeTask } = useStoreHelpers(tasks$, currentUserId);
-  const { writeRow: writeTemplate } = useStoreHelpers(templates$, currentUserId);
-  const { writeRow: writeTemplateItem } = useStoreHelpers(templateItems$, currentUserId);
   const storeLoaded = useStoreLoaded(templates$);
 
   const templates = use$(() =>
@@ -86,19 +84,8 @@ export default function NewChecklistScreen() {
   );
   const templateItems = useRows(templateItems$);
 
-  // Seed starter templates once (idempotent) so they're offered here even
-  // before the templates manager has been visited.
-  React.useEffect(() => {
-    if (!group?.id) return;
-    seedStarterTemplates({
-      existing: templates,
-      groupId: group.id,
-      createdBy: currentUserId,
-      writeTemplate,
-      writeTemplateItem,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group?.id, templates.length]);
+  // The starters are offered here too, before anyone has opened the templates page.
+  useStarterTemplates(group?.id, currentUserId, getCurrentSupabaseClient);
 
   const [title, setTitle] = React.useState('');
   const [type, setType] = React.useState<ChecklistType>('plain');

@@ -10,7 +10,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LoadingPage } from "@/components/ui/page-loading";
 import { Plus, Contact as ContactIcon, Lock } from "@/components/ui/icons";
-import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady } from '@homeup/core';
+import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady, undoToast } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
@@ -18,7 +18,6 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
 import { OfflineHint } from '@/components/offline-hint';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { ContactSheet } from '@/components/contacts/contact-sheet';
@@ -63,7 +62,7 @@ function ContactsScreen() {
 
   const lede = contactsLede(api.items);
   const open = api.items.find((c) => c.id === openId) ?? null;
-  const remove = (c: Contact) => toastUndoAction(`Deleted ${c.name}`, api.remove(c.id));
+  const remove = (c: Contact) => undoToast(`Deleted ${c.name}`, api.remove(c.id));
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>

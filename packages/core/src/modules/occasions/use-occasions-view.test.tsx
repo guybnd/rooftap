@@ -6,6 +6,8 @@ import { buildGiftIdea, buildOccasion, buildWishlistItem, type MemberProfileMap,
 import type { OccasionsApi } from './use-occasions';
 import { useGiftIdeaCard, useIdeaForm, useOccasionForm, useOccasionsScreen, useWishForm } from './use-occasions-view';
 
+vi.mock('../../data/edited-row', async (real) => ({ ...(await real<object>()), liveRow: (_: unknown, row: object) => row }));
+
 const ME = 'u-me';
 const TEGAN = 'u-tegan';
 const profiles: MemberProfileMap = { [TEGAN]: { email: 't@x.com', name: 'Tegan', avatar: null } };

@@ -738,6 +738,23 @@ export function documentMetadataPatch(patch: UpdateDocumentMetadataArgs): Partia
 
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/** The stored row behind a file in the list, or null for an old file that the store does not hold. */
+export function storedDocumentOf(doc: UnifiedDocument): Document | null {
+  if (!doc.storeId) return null;
+  return {
+    id: doc.storeId,
+    group_id: doc.groupId,
+    title: doc.title,
+    filename: doc.filename,
+    storage_path: doc.storagePath,
+    source: doc.source,
+    doc_type: (doc.docType ?? 'other') as DocType,
+    tags: doc.tags ?? [],
+    expiry_date: doc.expiryDate ?? null,
+    metadata: doc.metadata ?? {},
+  } as Document;
+}
+
 /**
  * What Save in an edit form writes: only the fields the person changed since
  * the form opened, with their detail fields laid over the row as it is now.

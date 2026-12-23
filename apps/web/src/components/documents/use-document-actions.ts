@@ -4,38 +4,26 @@
 // file: adopt a legacy file into the store the first time an action needs a
 // store row, share it, and set its expiry reminder.
 
-import { reportError } from '@homeup/core';
+import { documentName, remindAboutDocument, useAdoptDocument } from '@homeup/core';
 import { useState } from 'react';
 import { toast } from '@/lib/toast';
 import { createClient } from '@/lib/supabase/client';
-import { adoptLegacyDocument, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, type UnifiedDocument } from '@/lib/documents';
-import { createManualReminder, documents$, reminderKey, syncDocumentReminder, useStoreHelpers } from '@homeup/core';
+import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS, type UnifiedDocument } from '@/lib/documents';
 
 export function useDocumentActions(doc: UnifiedDocument, onChanged: () => Promise<void> | void) {
   const [busy, setBusy] = useState(false);
 
-  // Legacy files (bill attachments, grocery receipts) have no store row to
-  // edit, file or remind on. The first such action adopts the file into the
-  // store, which the old Adopt button did as a separate step, and seeds the
-  // store with the new row so the action lands on it at once.
-  const { seedRow } = useStoreHelpers(documents$(doc.groupId), null);
+  // An old file is taken into the store the first time an action needs its row.
+  const adopt = useAdoptDocument(doc.groupId, createClient);
   const [adoptedId, setAdoptedId] = useState<string | null>(null);
   const storeId = doc.storeId ?? adoptedId;
   const ensureStored = async (): Promise<string | null> => {
     if (storeId) return storeId;
     setBusy(true);
-    try {
-      const row = await adoptLegacyDocument(createClient(), doc);
-      seedRow(row);
-      setAdoptedId(row.id);
-      return row.id;
-    } catch (e) {
-      reportError('Adopting a legacy file failed:', e);
-      toast.error("Couldn't open that file for editing");
-      return null;
-    } finally {
-      setBusy(false);
-    }
+    const row = await adopt(doc);
+    setBusy(false);
+    if (row) setAdoptedId(row.id);
+    return row?.id ?? null;
   };
 
   // FLUX-234: Web Share API when available (with the file itself, so the OS
@@ -44,7 +32,7 @@ export function useDocumentActions(doc: UnifiedDocument, onChanged: () => Promis
   const share = async () => {
     const url = await signedDocumentUrl(createClient(), doc.storagePath, SIGNED_URL_TTL_SECONDS, doc.bucket);
     if (!url) return;
-    const label = doc.title || doc.filename;
+    const label = documentName(doc);
     try {
       const res = await fetch(url);
       const blob = await res.blob();
@@ -92,15 +80,7 @@ export function useDocumentActions(doc: UnifiedDocument, onChanged: () => Promis
   const createReminder = async () => {
     const id = await ensureStored();
     if (!id) return;
-    const supabase = createClient();
-    const name = doc.title || doc.filename;
-    if (doc.expiryDate) {
-      await syncDocumentReminder(supabase, { id, groupId: doc.groupId, name, expiryDate: doc.expiryDate });
-    } else {
-      await createManualReminder(supabase, {
-        groupId: doc.groupId, templateKey: reminderKey('document', id, 'expiry'), title: `Renew ${name}`,
-      });
-    }
+    await remindAboutDocument(createClient(), id, doc);
     await onChanged();
   };
 

@@ -14,28 +14,13 @@ import { PanResponder, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useKeepAwake } from '@/lib/device/keep-awake';
-import { use$ } from '@legendapp/state/react';
-import { ArrowLeft, ChefHat, ChevronLeft, ChevronRight, Pause, Play, X } from '@homeup/ui/src/icons';
-import { Button, LoadingPage, ScreenBackground, Text, cn, haptics, toast } from '@homeup/ui';
-import {
-  pageReady,
-  recipes$,
-  recipeIngredients$,
-  ingredientPillLabel,
-  meterSegments,
-  recipeSteps,
-  stepIngredients,
-  useCooks,
-  useStoreAnswered,
-  useReconnectSync,
-  type Recipe,
-  type RecipeIngredient,
-} from '@homeup/core';
+import { ArrowLeft, ChefHat, ChevronLeft, ChevronRight } from '@homeup/ui/src/icons';
+import { Button, LoadingPage, ScreenBackground, Text, cn, haptics } from '@homeup/ui';
+import { ingredientPillLabel, useCookPage } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { CookAsk } from '@/features/cook/cook-ask';
 import { CookStepTimers } from '@/features/cook/cook-step-timers';
-import { useRows } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
@@ -46,48 +31,7 @@ export default function CookModeScreen() {
   const openRoute = useOpenRoute();
   const { id: recipeId } = useLocalSearchParams<{ id: string }>();
   const { group, currentUserId } = useDataCache();
-  const recs$ = recipes$(group?.id);
-  const ings$ = recipeIngredients$(group?.id);
-  useReconnectSync(recs$);
-  useReconnectSync(ings$);
-  const recipe = use$(() => {
-    const r = ((recs$.get() ?? {}) as Record<string, Recipe>)[recipeId];
-    return r && !r.deleted ? r : null;
-  });
-  const answered = useStoreAnswered(recs$);
-  const allIngredients = useRows(ings$, (i) => i.recipe_id === recipeId);
-  // Keyed on the method fields: a saved edit changes the row in place, so the
-  // recipe object itself can stay the same.
-  const methodText = recipe?.instructions;
-  const methodSteps = recipe?.steps;
-  const steps = React.useMemo(
-    () => (recipe ? recipeSteps({ instructions: methodText ?? null, steps: methodSteps }) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [!!recipe, methodText, methodSteps],
-  );
-
-  const cooks = useCooks(group?.id, currentUserId);
-  const cook = cooks.cookForRecipe(recipeId);
-  const [localStep, setLocalStep] = React.useState(0);
-  const step = cook ? cook.step : Math.min(localStep, Math.max(0, steps.length - 1));
-
-  const started = React.useRef(false);
-  React.useEffect(() => {
-    if (started.current || !cooks.enabled || !recipe || cook) return;
-    started.current = true;
-    cooks.start(recipeId);
-  }, [cooks, recipe, cook, recipeId]);
-
-  const go = React.useCallback(
-    (delta: number) => {
-      const next = Math.min(Math.max(0, step + delta), Math.max(0, steps.length - 1));
-      if (next === step) return;
-      haptics.select();
-      if (cook) cooks.setStep(cook.session.id, next);
-      else setLocalStep(next);
-    },
-    [cook, cooks, step, steps.length],
-  );
+  const { ready, recipe, steps, step, current, used, meter, last, cooks, cook, go, stop } = useCookPage(group?.id, currentUserId, recipeId);
 
   // A sideways swipe moves a step; the responder reads the latest `go`.
   const goRef = React.useRef(go);
@@ -110,15 +54,11 @@ export default function CookModeScreen() {
 
   // Stop before the last step: the cook ends, with Undo, and you leave.
   const stopCooking = () => {
-    if (!cook || !recipe) return;
-    haptics.remove();
-    const id = cook.session.id;
-    cooks.finish(id);
-    toast.message(`Stopped cooking ${recipe.title}`, { action: { label: 'Undo', onPress: () => cooks.restore(id) } });
+    stop();
     leave();
   };
 
-  if (!group || !pageReady(answered, recipe)) return <LoadingPage />;
+  if (!group || !ready) return <LoadingPage />;
   if (!recipe) {
     return (
       <ScreenBackground className="items-center justify-center p-6">
@@ -127,10 +67,6 @@ export default function CookModeScreen() {
     );
   }
 
-  const current = steps[step];
-  const used = current ? stepIngredients(current, allIngredients) : [];
-  const meter = meterSegments(step + 1, Math.max(1, steps.length));
-  const last = step >= steps.length - 1;
 
   return (
     <ScreenBackground>

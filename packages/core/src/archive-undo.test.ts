@@ -1,21 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
-import { archiveConversation, canArchiveConversation, changeWithUndo, deleteConversation, onConversationsChanged, overrideScoutRun, scoutRunLists, type UndoToast } from './archive-undo';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setAppToast } from './app-toast';
+import { archiveConversation, canArchiveConversation, changeWithUndo, deleteConversation, onConversationsChanged, overrideScoutRun, scoutRunLists } from './archive-undo';
 import type { AssistantConversation } from './modules/assistant/assistant-api';
 import type { ShopperSearch } from './modules/shopper/shopper-scout';
 
 function fakeToast() {
   const undos: (() => void)[] = [];
-  const toast: UndoToast & { lines: string[] } = {
-    lines: [],
-    undo: (m, fn) => {
+  const toast = { lines: [] as string[] };
+  setAppToast({
+    message: (m, o) => {
       toast.lines.push(m);
-      undos.push(fn);
+      if (o?.action) undos.push(o.action.run);
     },
-    message: (m) => toast.lines.push(m),
+    success: () => {},
     error: (m) => toast.lines.push(`error: ${m}`),
-  };
+  });
   return { toast, undos };
 }
+
+afterEach(() => setAppToast(null));
 
 const chat = { id: 'c1', kind: 'chat', title: 'Tacos', pinned: false, last_active_at: '', closes_at: null, pending: 0 } as AssistantConversation;
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -26,7 +29,7 @@ describe('archive and delete with Undo', () => {
     const { toast, undos } = fakeToast();
     const changed = vi.fn();
     const off = onConversationsChanged(changed);
-    expect(await archiveConversation(api, chat, toast)).toBe(true);
+    expect(await archiveConversation(api, chat)).toBe(true);
     expect(api.updateConversation).toHaveBeenLastCalledWith('c1', { archived: true });
     expect(toast.lines).toEqual(['Chat archived.']);
     undos[0]();
@@ -38,8 +41,8 @@ describe('archive and delete with Undo', () => {
 
   it('takes a delete back with deleted: false', async () => {
     const api = { updateConversation: vi.fn(async () => ({ ok: true as const })) };
-    const { toast, undos } = fakeToast();
-    await deleteConversation(api, chat, toast);
+    const { undos } = fakeToast();
+    await deleteConversation(api, chat);
     undos[0]();
     await flush();
     expect(api.updateConversation.mock.calls.map((c) => (c as unknown[])[1])).toEqual([{ deleted: true }, { deleted: false }]);
@@ -47,7 +50,7 @@ describe('archive and delete with Undo', () => {
 
   it('says why a change failed and offers no Undo', async () => {
     const { toast, undos } = fakeToast();
-    const ok = await changeWithUndo(toast, {
+    const ok = await changeWithUndo({
       run: async () => {
         throw new Error('Offline');
       },

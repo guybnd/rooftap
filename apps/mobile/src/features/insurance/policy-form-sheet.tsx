@@ -38,7 +38,7 @@ import {
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
-  PRIVATE_POLICY_COSTS_NOTE,
+  PRIVATE_POLICY_COSTS_NOTE, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { Chip } from './chip';
@@ -138,7 +138,7 @@ export function PolicyFormSheet({
         policy
           ? () => {
               const undo = api.remove(policy.id);
-              toast.message(`Removed ${policy.title}`, { duration: 4000, action: { label: 'Undo', onPress: undo } });
+              undoToast(`Removed ${policy.title}`, undo);
               onOpenChange(false);
             }
           : undefined

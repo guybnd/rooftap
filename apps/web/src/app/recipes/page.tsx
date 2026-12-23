@@ -1,40 +1,19 @@
 'use client';
 
-// FLUX-189: Recipes section — all-recipes list.
-// Group-shared, offline-synced recipe book. Each card shows a live "ingredients
-// you have" fill bar (name-matched against groceries). Filter by cuisine tag(s),
-// method, a "can make now" toggle, and free-text title search. The ＋ New recipe
-// button opens the shared create/edit sheet. Mirrors the Checklists list (FLUX-156).
-//
-// FLUX-202: "Scan a recipe" (camera + gallery) sends a photo through
-// captureRecipeFromPhoto (compress -> Gemini parse -> canonicalize -> draft
-// recipe+ingredients+photo), then opens the same form sheet in review mode on
-// the new draft. Drafts (draft=true) are hidden from the main list and
-// surfaced via a small resume strip; Discard soft-deletes the draft + photo.
+// Recipes: the household's recipe book. The list, its filters, the scan and the
+// sheets it opens are core's useRecipesPage; this file is the web layout, the
+// file inputs and the "This week" tab's address.
+// Native twin: apps/mobile/src/app/(tabs)/recipes/index.tsx.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from '@/lib/toast';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, ChefHat, Camera, ImagePlus, Loader2 } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { createClient } from '@/lib/supabase/client';
-import { dialog, recipes$, recipeIngredients$, groceryItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, useRecipeMatch, pageReady } from '@homeup/core';
-import type { GroceryItem, Recipe, RecipeIngredient } from '@homeup/core';
-import {
-  RECIPE_METHODS,
-  methodMeta,
-  canBeMade,
-  recipeNoteFor,
-  buildNeededGroceryItem,
-  groceryStatusPatch,
-  recipeCuisines,
-  ingredientMatchKey,
-  splitRecipeList,
-} from '@homeup/core';
-import { captureRecipeFromPhoto, discardRecipeDraftPhoto } from '@/lib/recipe-capture';
+import { useModules, pageReady, useRecipesPage } from '@homeup/core';
+import { api } from '@/lib/api-client';
+import { readRecipePhoto } from '@/lib/recipe-photo';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SectionSearchBar } from '@/components/section-search-bar';
-import { useFuzzySearch } from '@/hooks/use-fuzzy-search';
 import { RecipeFormSheet } from './recipe-form-sheet';
 import { ScanMatchSheet } from './scan-match-sheet';
 import { RecipeRow } from './recipe-row';
@@ -46,7 +25,6 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { MealWeek } from './meal-week';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
-import { useRows } from '@homeup/core';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function RecipesPage() {
@@ -68,258 +46,34 @@ export default function RecipesPage() {
     else url.searchParams.delete('tab');
     window.history.replaceState(window.history.state, '', url);
   };
-  // Modules: have/need, "Can make now" and grocery writes need recipes and
-  // groceries (module-features.ts). Off means the shopping list isn't read at all.
-  const groceriesLinked = modules.feature('recipes.groceries');
+  const page = useRecipesPage({
+    groupId: group?.id,
+    currentUserId,
+    isOnline,
+    api,
+    openRecipe: (id) => router.push(`/recipes/${id}`),
+  });
+  const { recipes, drafts, toTry, shown, filtered, groceriesLinked, toTryOnly, canMakeCount, search, scanning, openNew, openReview } = page;
 
-  const recs$ = recipes$(group?.id);
-  const ings$ = recipeIngredients$(group?.id);
-  const items$ = groceryItems$(groceriesLinked ? group?.id : undefined);
-  useReconnectSync(recs$);
-  useReconnectSync(ings$);
-  useReconnectSync(items$);
-
-  const { writeRow: writeRecipe, patchRow: patchRecipe, softDeleteRow: softDeleteRecipe } = useStoreHelpers(recs$, currentUserId);
-  const { writeRow: writeIngredient, patchRow: patchIngredient, softDeleteRow: softDeleteIngredient } =
-    useStoreHelpers(ings$, currentUserId);
-  const { writeRow: writeGrocery, patchRow: patchGrocery } = useStoreHelpers(items$, currentUserId);
-  // Recipes v2 R5: staples and taught names for the match step after a scan.
-  const match = useRecipeMatch(group?.id, currentUserId);
-  const staples = groceriesLinked ? match.staples : undefined;
-  const storeLoaded = useStoreLoaded(...(groceriesLinked ? [recs$, ings$, items$] : [recs$, ings$]));
-
-  const allRecipes = useRows(recs$);
-  // The book (To try ideas included, tagged on their rows) and scanned drafts.
-  const { recipes, drafts, toTry } = useMemo(() => splitRecipeList(allRecipes), [allRecipes]);
-  const toTryOn = modules.server('recipes.to-try');
-  // The To try chip narrows the list to the ideas; search and filters apply to either.
-  const [toTryPicked, setToTryOnly] = useState(false);
-  const toTryOnly = toTryOn && toTryPicked;
-  const shown = toTryOnly ? toTry : recipes;
-  const allIngredients = useRows(ings$);
-  const groceryItems = useRows(items$);
-
-  const ingredientsByRecipe = useMemo(() => {
-    const m = new Map<string, RecipeIngredient[]>();
-    for (const ing of allIngredients) {
-      const arr = m.get(ing.recipe_id) ?? [];
-      arr.push(ing);
-      m.set(ing.recipe_id, arr);
-    }
-    return m;
-  }, [allIngredients]);
-
-  // Cuisine filter options — union across all recipes.
-  const cuisineOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of shown) for (const c of recipeCuisines(r)) set.add(c);
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [shown]);
-
-  const [search, setSearch] = useState('');
   const wide = useWideLayout();
-  const [selectedCuisines, setSelectedCuisines] = useState<Set<string>>(new Set());
-  const [selectedMethods, setSelectedMethods] = useState<Set<string>>(new Set());
-  const [canMakeOnlyPicked, setCanMakeOnly] = useState(false);
-  const canMakeOnly = groceriesLinked && canMakeOnlyPicked;
-  // null = closed; {} = "New recipe"; {recipe} = edit / draft review.
-  const [sheetState, setSheetState] = useState<{ recipe?: Recipe } | null>(null);
-  // The scanned draft whose match step is open; the review sheet follows it.
-  const [matchFor, setMatchFor] = useState<Recipe | null>(null);
-  const [scanning, setScanning] = useState(false);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const searched = useFuzzySearch(shown, search, ['title']);
-
-  const filtered = useMemo(
-    () =>
-      searched.filter((r) => {
-        if (selectedCuisines.size && !recipeCuisines(r).some((c) => selectedCuisines.has(c))) return false;
-        // Unset method filters as "other".
-        if (selectedMethods.size && !selectedMethods.has(r.method ?? 'other')) return false;
-        if (canMakeOnly && !canBeMade(ingredientsByRecipe.get(r.id) ?? [], groceryItems, staples)) return false;
-        return true;
-      }),
-    [searched, selectedCuisines, selectedMethods, canMakeOnly, ingredientsByRecipe, groceryItems, staples],
-  );
-
-  // Hearth v2 (Pulse): the Hero caption's "can make now" fragment, from the
-  // same canBeMade check the rows and the filter pill already run.
-  const canMakeCount = useMemo(
-    () =>
-      groceriesLinked
-        ? recipes.filter((r) => canBeMade(ingredientsByRecipe.get(r.id) ?? [], groceryItems, staples)).length
-        : 0,
-    [groceriesLinked, recipes, ingredientsByRecipe, groceryItems, staples],
-  );
-
-  const toggleIn = (set: Set<string>, setter: (s: Set<string>) => void, value: string) => {
-    const next = new Set(set);
-    if (next.has(value)) next.delete(value);
-    else next.add(value);
-    setter(next);
+  const scanFile = (file: File | undefined) => {
+    if (file) void page.scan(() => readRecipePhoto(file));
   };
 
-  const openNew = () => setSheetState({});
   // ?new=1 (the /recipes/new link) opens the New recipe sheet over this list.
+  const openNewSheet = useRef(openNew);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('new') !== '1') return;
-    setSheetState({});
+    openNewSheet.current();
     url.searchParams.delete('new');
     window.history.replaceState(window.history.state, '', url);
   }, []);
-  const openReview = (recipe: Recipe) => setSheetState({ recipe });
-  const closeSheet = () => setSheetState(null);
 
-  // Persist a newly-created recipe + its ingredients (new manual recipe, or a
-  // scan's draft — the sheet flips `draft` to false on Save either way).
-  // Then open it, as the phone does, so a new recipe never lands out of sight.
-  const saveNewRecipe = (recipe: Recipe, ingredients: RecipeIngredient[]) => {
-    writeRecipe(recipe);
-    ingredients.forEach(writeIngredient);
-    router.push(`/recipes/${recipe.id}`);
-  };
-
-  // Persist edits to an existing recipe (manual edit, or Save on a draft
-  // review), soft-deleting ingredient rows the form dropped.
-  const saveEdit = (edited: Recipe, editedIngredients: RecipeIngredient[]) => {
-    const wasDraft = allRecipes.find((r) => r.id === edited.id)?.draft === true;
-    writeRecipe(edited);
-    // A scanned draft leaves the drafts strip on Save: say where it went.
-    if (wasDraft && !edited.draft) {
-      toast.success(`Saved ${edited.title.trim() || 'recipe'} to Recipes`, {
-        duration: 5000,
-        action: { label: 'Open', onClick: () => router.push(`/recipes/${edited.id}`) },
-      });
-    }
-    const prevIngredients = ingredientsByRecipe.get(edited.id) ?? [];
-    const keptIds = new Set(editedIngredients.map((i) => i.id));
-    editedIngredients.forEach(writeIngredient);
-    for (const prev of prevIngredients) {
-      if (!keptIds.has(prev.id)) softDeleteIngredient(prev.id);
-    }
-  };
-
-  // The row menu's Delete, as the recipe's own page does it.
-  const deleteRecipe = async (recipe: Recipe) => {
-    const confirmed = await dialog.confirm({
-      title: `Delete "${recipe.title}"?`,
-      message: 'This removes the recipe and its ingredients.',
-      destructive: true,
-    });
-    if (!confirmed) return;
-    for (const ing of ingredientsByRecipe.get(recipe.id) ?? []) softDeleteIngredient(ing.id);
-    softDeleteRecipe(recipe.id);
-  };
-
-  // Discard a draft: soft-delete the recipe + its ingredients and remove the
-  // linked source photo. Leaving/closing the sheet without Discard or Save
-  // keeps the draft (resumable from the strip below).
-  const handleDiscard = async (recipe: Recipe) => {
-    for (const ing of ingredientsByRecipe.get(recipe.id) ?? []) softDeleteIngredient(ing.id);
-    softDeleteRecipe(recipe.id);
-    try {
-      await discardRecipeDraftPhoto(createClient(), recipe.id);
-    } catch {
-      // Best-effort: the recipe/ingredients are already tombstoned either way.
-    }
-  };
-
-  // ── FLUX-205 (P2): draft-review row states — Accept/quick-editor write straight
-  //    to the live store (see RecipeFormSheet's onPatchIngredient etc.), same as
-  //    the recipe detail page's per-row quick-editor. ───────────────────────────
-  const toggleGroceryItemStatus = (match: GroceryItem) => {
-    patchGrocery(match.id, groceryStatusPatch(match.status === 'have' ? 'needed' : 'have'));
-  };
-
-  const createGroceryItemForIngredient = (
-    ingredient: RecipeIngredient,
-    input: { name: string; quantity: number | null; unit: string | null; status: GroceryItem['status'] },
-  ) => {
-    const recipe = sheetState?.recipe;
-    if (!group?.id || !recipe) return;
-    const trimmedName = input.name.trim();
-    if (!trimmedName) return;
-    writeGrocery(
-      buildNeededGroceryItem({
-        groupId: group.id,
-        name: trimmedName,
-        recipeNote: recipeNoteFor(ingredient, recipe.title),
-        recipeSourceId: recipe.id,
-        createdBy: currentUserId ?? null,
-        quantity: input.quantity,
-        unit: input.unit,
-        status: input.status,
-      }),
-    );
-    patchIngredient(ingredient.id, { item_name: trimmedName });
-  };
-
-  // ── Recipes v2 R5: the match step's writes ─────────────────────────────────
-  const sameItem = (ingredient: RecipeIngredient, itemName: string) => {
-    match.remember(ingredientMatchKey(ingredient), itemName);
-    patchIngredient(ingredient.id, { item_name: itemName });
-  };
-  const ownItem = (ingredient: RecipeIngredient) => {
-    const key = ingredientMatchKey(ingredient);
-    match.remember(key, key);
-  };
-  const addScannedToList = (ingredient: RecipeIngredient, name: string) => {
-    if (!group?.id || !matchFor) return;
-    writeGrocery(
-      buildNeededGroceryItem({
-        groupId: group.id,
-        name,
-        recipeNote: recipeNoteFor(ingredient, matchFor.title),
-        recipeSourceId: matchFor.id,
-        createdBy: currentUserId ?? null,
-        quantity: ingredient.quantity,
-        unit: ingredient.unit,
-      }),
-    );
-    if (ingredient.item_name !== name) patchIngredient(ingredient.id, { item_name: name });
-  };
-  const finishMatch = () => {
-    const recipe = matchFor;
-    setMatchFor(null);
-    if (recipe) openReview(recipe);
-  };
-
-  const handleFilePicked = async (file: File | undefined) => {
-    if (!file || !group || !isOnline) return;
-    setScanning(true);
-    try {
-      const { recipe, ingredients } = await captureRecipeFromPhoto({
-        supabase: createClient(),
-        groupId: group.id,
-        createdBy: currentUserId ?? null,
-        file,
-        groceryItems,
-        existingIngredients: allIngredients,
-        staples: match.staples,
-        aliases: match.aliases,
-        withSteps: modules.server('recipes.steps'),
-      });
-      writeRecipe(recipe);
-      ingredients.forEach(writeIngredient);
-      // The match step first, while Groceries is linked: it shows what the
-      // scan matched and asks about the doubtful ones.
-      if (groceriesLinked && ingredients.length > 0) setMatchFor(recipe);
-      else openReview(recipe);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not scan that photo.');
-      openNew();
-    } finally {
-      setScanning(false);
-    }
-  };
-
-  if (cacheLoading || !pageReady(storeLoaded, recipes)) return <SkeletonPage />;
+  if (cacheLoading || !pageReady(page.loaded, recipes)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
-
-  const hasFilters = selectedCuisines.size > 0 || selectedMethods.size > 0 || canMakeOnly;
 
   const tabs = mealPlanOn && (
     <SegmentedControl
@@ -418,63 +172,24 @@ export default function RecipesPage() {
 
       {/* Search */}
       {shown.length > 0 && (
-        <SectionSearchBar value={search} onChange={setSearch} placeholder="Search recipes…" className="max-w-none" />
+        <SectionSearchBar value={search} onChange={page.setSearch} placeholder="Search recipes…" className="max-w-none" />
       )}
 
-      {/* Filters */}
-      {(recipes.length > 0 || toTry.length > 0) && (
-        // Filter chips are chrome: words only, no method emoji (the emoji is
-        // a recipe's own glyph, shown on its row). Active = coral (H2).
+      {/* Filters. Active = coral (H2). */}
+      {page.chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          {/* To try: a filter for the tagged ideas, with a count. */}
-          {toTryOn && (
+          {page.chips.map((chip) => (
             <button
+              key={chip.id}
               type="button"
-              aria-pressed={toTryOnly}
-              onClick={() => setToTryOnly((v) => !v)}
-              className={cn(CHIP, toTryOnly ? CHIP_ON : CHIP_OFF)}
+              aria-pressed={chip.on}
+              onClick={chip.toggle}
+              className={cn(CHIP, chip.on ? CHIP_ON : CHIP_OFF)}
             >
-              To try <span className="ml-1 tabular-nums">{toTry.length}</span>
+              {chip.label}
+              {chip.count != null && <span className="ml-1 tabular-nums">{chip.count}</span>}
             </button>
-          )}
-          {groceriesLinked && (
-            <button
-              type="button"
-              aria-pressed={canMakeOnly}
-              onClick={() => setCanMakeOnly((v) => !v)}
-              className={cn(CHIP, canMakeOnly ? CHIP_ON : CHIP_OFF)}
-            >
-              Can make now
-            </button>
-          )}
-          {RECIPE_METHODS.map((m) => {
-            const active = selectedMethods.has(m);
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleIn(selectedMethods, setSelectedMethods, m)}
-                className={cn(CHIP, active ? CHIP_ON : CHIP_OFF)}
-              >
-                {methodMeta(m).label}
-              </button>
-            );
-          })}
-          {cuisineOptions.map((c) => {
-            const active = selectedCuisines.has(c);
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleIn(selectedCuisines, setSelectedCuisines, c)}
-                className={cn(CHIP, 'capitalize', active ? CHIP_ON : CHIP_OFF)}
-              >
-                {c}
-              </button>
-            );
-          })}
+          ))}
         </div>
       )}
 
@@ -500,7 +215,7 @@ export default function RecipesPage() {
         </EmptyState>
       ) : filtered.length === 0 ? (
         <p className="px-1 py-8 text-center text-sm text-muted-foreground">
-          {hasFilters || search.trim() ? 'No recipes match your filters.' : 'No recipes yet.'}
+          {page.narrowed ? 'No recipes match your filters.' : 'No recipes yet.'}
         </p>
       ) : (
         <WideList>
@@ -508,55 +223,19 @@ export default function RecipesPage() {
             <RecipeRow
               key={r.id}
               recipe={r}
-              ingredients={ingredientsByRecipe.get(r.id) ?? []}
-              groceryItems={groceryItems}
+              status={page.haveById.get(r.id)}
               groceriesLinked={groceriesLinked}
-              staples={staples}
               onEdit={() => openReview(r)}
-              onDelete={() => void deleteRecipe(r)}
-              onToggleToTry={toTryOn ? () => patchRecipe(r.id, { to_try: !r.to_try }) : undefined}
+              onDelete={() => void page.confirmRemoveRecipe(r)}
+              onToggleToTry={page.toTryOn ? () => page.toggleToTryTag(r) : undefined}
             />
           ))}
         </WideList>
       )}
 
-      <RecipeFormSheet
-        key={sheetState ? (sheetState.recipe?.id ?? 'new') : 'closed'}
-        isOpen={!!sheetState}
-        recipe={sheetState?.recipe}
-        ingredients={sheetState?.recipe ? ingredientsByRecipe.get(sheetState.recipe.id) ?? [] : undefined}
-        groupId={group.id}
-        groceryItems={groceryItems}
-        allIngredients={allIngredients}
-        cuisineSuggestions={cuisineOptions}
-        onClose={closeSheet}
-        onSave={sheetState?.recipe ? saveEdit : saveNewRecipe}
-        onDiscard={sheetState?.recipe?.draft ? handleDiscard : undefined}
-        onPatchIngredient={sheetState?.recipe?.draft ? patchIngredient : undefined}
-        onRemoveIngredientRow={sheetState?.recipe?.draft ? softDeleteIngredient : undefined}
-        onToggleGroceryItemStatus={sheetState?.recipe?.draft && groceriesLinked ? toggleGroceryItemStatus : undefined}
-        onCreateGroceryItemForIngredient={sheetState?.recipe?.draft && groceriesLinked ? createGroceryItemForIngredient : undefined}
-        staples={match.staples}
-        aliases={match.aliases}
-        onRemember={sheetState?.recipe?.draft && groceriesLinked ? match.remember : undefined}
-      />
+      <RecipeFormSheet key={page.sheet.key} isOpen={page.sheet.open} onClose={page.sheet.close} groupId={group.id} {...page.sheet.form} />
 
-      {matchFor && (
-        <ScanMatchSheet
-          open
-          onDone={finishMatch}
-          ingredients={ingredientsByRecipe.get(matchFor.id) ?? []}
-          groceryItems={groceryItems}
-          allIngredients={allIngredients}
-          context={match.context}
-          canRemember={match.canRemember}
-          staplesShown={match.staplesShown}
-          onSame={sameItem}
-          onNew={ownItem}
-          onSetStaple={match.setStaple}
-          onAddToList={addScannedToList}
-        />
-      )}
+      {page.matchSheet && <ScanMatchSheet {...page.matchSheet} />}
 
       {/* Hidden file inputs for "Scan a recipe" — camera uses the rear camera on mobile. */}
       <input
@@ -565,14 +244,14 @@ export default function RecipesPage() {
         accept="image/*"
         capture="environment"
         className="hidden"
-        onChange={(e) => { void handleFilePicked(e.target.files?.[0]); e.target.value = ''; }}
+        onChange={(e) => { scanFile(e.target.files?.[0]); e.target.value = ''; }}
       />
       <input
         ref={fileInputRef}
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(e) => { void handleFilePicked(e.target.files?.[0]); e.target.value = ''; }}
+        onChange={(e) => { scanFile(e.target.files?.[0]); e.target.value = ''; }}
       />
     </div>
   );

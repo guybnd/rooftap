@@ -82,8 +82,8 @@ export const RENEWAL_MODES: ChecklistRenewalMode[] = ['clone', 'reset'];
 
 // ── Starter templates (seeded rows, idempotent by template_key) ─────────────────
 // Shipped as editable seeded rows the first time the templates surface loads for a
-// group — NOT a hardcoded runtime catalog. seedStarterTemplates() below writes any
-// missing ones; users can then edit/delete them like any user-authored template.
+// group — NOT a hardcoded runtime catalog. useStarterTemplates (use-checklist-templates.ts)
+// writes the ones a household never had; users can then edit/delete them like any user-authored template.
 
 export interface StarterTemplateItem {
   label: string;
@@ -183,51 +183,6 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 ];
 
 // ── Seeding & instantiation ──────────────────────────────────────────────────────
-
-/**
- * Write any missing starter templates as seeded rows (idempotent by template_key).
- * Called on first load of a templates-consuming surface. Takes the write helpers
- * so it stays side-effect-free itself (the caller owns the store).
- */
-export function seedStarterTemplates(opts: {
-  existing: ChecklistTemplate[];
-  groupId: string;
-  createdBy?: string | null;
-  writeTemplate: (t: ChecklistTemplate) => void;
-  writeTemplateItem: (i: ChecklistTemplateItem) => void;
-}): void {
-  const existingKeys = new Set(
-    opts.existing.map((t) => t.template_key).filter((k): k is string => !!k),
-  );
-  for (const starter of STARTER_TEMPLATES) {
-    if (existingKeys.has(starter.key)) continue;
-    // Deterministic id keyed by (group, template_key): if two clients seed the
-    // same starter concurrently/offline, both mint the SAME id and upsert-on-id
-    // merges them into one row instead of duplicating.
-    const tpl = buildTemplate({
-      id: deterministicId(`checklist_template:${opts.groupId}:${starter.key}`),
-      groupId: opts.groupId,
-      title: starter.title,
-      defaultType: starter.default_type,
-      defaultCadenceDays: starter.default_cadence_days ?? null,
-      templateKey: starter.key,
-      createdBy: opts.createdBy ?? null,
-    });
-    opts.writeTemplate(tpl);
-    starter.items.forEach((it, idx) =>
-      opts.writeTemplateItem(
-        buildTemplateItem({
-          id: deterministicId(`checklist_template_item:${opts.groupId}:${starter.key}:${idx}`),
-          templateId: tpl.id,
-          groupId: opts.groupId,
-          label: it.label,
-          order: idx,
-          defaultCostCents: it.default_cost_cents ?? null,
-        }),
-      ),
-    );
-  }
-}
 
 /**
  * Instantiate a template into a fresh checklist + item rows (applying the

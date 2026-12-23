@@ -6,7 +6,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Info } from '@homeup/ui/src/icons';
 import { BottomSheet, BottomSheetScrollView, Button, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, Text, toast } from '@homeup/ui';
-import { INSURANCE_ADVICE_NOTE, type InsuranceApi, type InsuranceKind } from '@homeup/core';
+import { INSURANCE_ADVICE_NOTE, type InsuranceApi, type InsuranceKind, undoToast } from '@homeup/core';
 
 export function GapsSheet({
   open,
@@ -45,7 +45,7 @@ export function GapsSheet({
                       className="rounded-full"
                       onPress={() => {
                         const undo = api.skip(g);
-                        toast.message(`${g.label} skipped`, { duration: 4000, action: { label: 'Undo', onPress: undo } });
+                        undoToast(`${g.label} skipped`, undo);
                       }}
                     >
                       <Text className="text-sm font-medium text-secondary-foreground">Not for us</Text>

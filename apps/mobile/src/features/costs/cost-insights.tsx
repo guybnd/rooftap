@@ -37,7 +37,7 @@ import {
   type CostInsight,
   type SubscriptionLine,
   INSIGHT_TONE_CLASS,
-  type CostInsightsCardProps,
+  type CostInsightsCardProps, undoToast
 } from '@homeup/core';
 import { useOpenRoute } from '@/lib/tab-routes';
 
@@ -83,7 +83,7 @@ function CostInsightsCardView(props: CostInsightsCardProps) {
     haptics.remove();
     onMarks((cur) => withInsightMark(cur, i.key));
     setExpanded(null);
-    toast.message('Hidden', { duration: 5000, action: { label: 'Undo', onPress: () => onMarks((cur) => withoutInsightMark(cur, i.key)) } });
+    undoToast('Hidden', () => onMarks((cur) => withoutInsightMark(cur, i.key)), { ms: 5000 });
   };
 
   return (

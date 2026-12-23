@@ -19,7 +19,7 @@ import {
   cookHasRunningTimer,
   useSharedCookClock,
   type RunningCook,
-  type UseCooks,
+  type UseCooks, undoToast
 } from '@homeup/core';
 import { TimerRing } from './timer-ring';
 import { askTimerNotificationPermission } from './cook-alarms';
@@ -58,7 +58,7 @@ function CookCardView({
     haptics.remove();
     if (onStop) return onStop();
     cooks.finish(id);
-    toast.message(`Stopped cooking ${recipe.title}`, { action: { label: 'Undo', onPress: () => cooks.restore(id) } });
+    undoToast(`Stopped cooking ${recipe.title}`, () => cooks.restore(id));
   };
 
   return (

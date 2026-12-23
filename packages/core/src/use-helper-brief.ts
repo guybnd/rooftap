@@ -6,7 +6,9 @@
 
 import { useRef } from 'react';
 import { todayISO } from './date-utils';
-import { showsBrief, type HelperBriefState } from './module-helpers';
+import { appToast } from './app-toast';
+import { briefItemIds, showsBrief, type BriefSection, type HelperBriefState } from './module-helpers';
+import type { AssistantShown } from './modules/assistant/assistant-api';
 import { useModules } from './modules-store';
 import { useGroceriesHelper } from './modules/groceries/use-groceries-helper';
 import { useDinnersHelper, useGiftsHelper, useMoneyHelper, useWeekHelper } from './use-module-briefs';
@@ -44,6 +46,47 @@ export function useHelperBrief(input: {
       return null;
   }
 }
+
+/**
+ * One section of a brief as it is drawn. A section whose rows already exist
+ * (`shown`) uses their module's own rows, as a reply's answer does; the rest
+ * are suggestions with an add and a dismiss.
+ */
+export function briefSectionView(section: BriefSection, state: HelperBriefState | null) {
+  return {
+    shown: section.module ? [{ title: section.title, module: section.module as AssistantShown['module'], ids: briefItemIds(section) }] : null,
+    /** The header's link, on every row of the section. */
+    all: section.allLabel
+      ? {
+          label: section.allLabel,
+          run: () => {
+            const n = state?.all(section) ?? 0;
+            if (n > 0) appToast.success(section.id === 'dinners' ? `Added ${n} to the list` : `Put ${n} back on the list`);
+          },
+        }
+      : null,
+    /** What the brief adds to a module's own row: its action, and "Not now". */
+    rowExtra: (id: string) => {
+      const row = section.rows.find((r) => r.kind === 'item' && r.id === id);
+      return {
+        needAgain: row?.kind === 'item' && !!row.action,
+        onNotNow: section.dismissLabel && row ? () => state?.dismiss(row) : undefined,
+      };
+    },
+    rows: section.rows.map((row) => ({
+      key: row.kind === 'suggest' ? `s:${row.key}` : row.id,
+      /** A fact (a night, an occasion): it only opens its screen. */
+      info: row.kind === 'item' && !row.action ? row : null,
+      title: row.title,
+      meta: row.meta,
+      dismissLabel: section.dismissLabel ?? null,
+      add: () => (row.kind === 'suggest' ? state?.add(row.key) : state?.act(row.id)),
+      dismiss: () => state?.dismiss(row),
+    })),
+  };
+}
+
+export type BriefSectionView = ReturnType<typeof briefSectionView>;
 
 /** Messages this close before the chat opened still count as this visit's (server and device clocks differ). */
 const VISIT_SLACK_MS = 2 * 60 * 1000;

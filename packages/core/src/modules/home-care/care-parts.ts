@@ -1,7 +1,7 @@
 // What the web and phone screens of Home care share: labels, options, tones, prop
 // types and small helpers. One copy, so a change lands on both
 // (apps/web/src/lib/twin-code.test.ts keeps it so).
-import type { CareUnit, CareJob } from './home-care';
+import { careDateLabel, careEveryLabel, type CareUnit, type CareJob } from './home-care';
 import type { CareJobEdit } from './use-care-jobs';
 
 export const CARE_WEAR_FILL_CLASS = { ok: 'bg-foreground/55', soon: 'bg-warning', overdue: 'bg-destructive' } as const;
@@ -41,3 +41,13 @@ export const CARE_MODES: { value: CareMode; label: string }[] = [
   { value: 'seasons', label: 'Seasons' },
   { value: 'rooms', label: 'Rooms' },
 ];
+
+/** A row's facts after its due date: the room, how often, and that it stays quiet. */
+export function careJobFacts(job: CareJob, southern: boolean, showRoom: boolean): string {
+  return [showRoom ? job.room : null, careEveryLabel(job, southern), job.remind ? null : 'no reminder'].filter(Boolean).join(' · ');
+}
+
+/** The facts of a job that is off the schedule. */
+export function careOffFacts(job: CareJob, southern: boolean, today: string): string {
+  return [job.room, careEveryLabel(job, southern), job.last_done ? `last done ${careDateLabel(job.last_done, today)}` : null].filter(Boolean).join(' · ');
+}

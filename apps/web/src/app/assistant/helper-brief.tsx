@@ -8,21 +8,19 @@
 // section's header link does every row. Long sections fold under Show all. Rows leave as they are done, because the brief is read live from the
 // stores. The helper's asks (HelperAskChips) sit above the text box, not in the chat.
 // Native twin: apps/mobile/src/features/assistant/helper-brief.tsx.
-import { useState, type CSSProperties } from 'react';
+import { type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sparkles } from "@/components/ui/icons";
 import {
   SHOWN_ITEMS_FOLD,
-  briefItemIds,
+  briefSectionView,
   arriveDelayMs,
   moduleHelper,
+  useFold,
   useHelperBrief,
-  type AssistantShown,
   type BriefRow,
-  type BriefSection,
-  type HelperBriefState,
+  type BriefSectionView,
 } from '@homeup/core';
-import { toast } from '@/lib/toast';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
@@ -59,30 +57,21 @@ function InfoLine({ row }: { row: Extract<BriefRow, { kind: 'item' }> }) {
   );
 }
 
-function SuggestSection({ section, state }: { section: BriefSection; state: HelperBriefState | null }) {
-  const [all, setAll] = useState(false);
-  const rows = all ? section.rows : section.rows.slice(0, SHOWN_ITEMS_FOLD);
-  const hidden = section.rows.length - rows.length;
+function SuggestSection({ rows }: { rows: BriefSectionView['rows'] }) {
+  const { shown, hidden, showAll } = useFold(rows, SHOWN_ITEMS_FOLD);
   return (
     <ListGroup cap={false}>
-      {rows.map((row) =>
-        row.kind === 'item' && !row.action ? (
-          <InfoLine key={row.id} row={row} />
+      {shown.map((row) =>
+        row.info ? (
+          <InfoLine key={row.key} row={row.info} />
         ) : (
-        <SuggestLine
-          key={row.kind === 'suggest' ? `s:${row.key}` : row.id}
-          title={row.title}
-          meta={row.meta}
-          dismissLabel={section.dismissLabel ?? null}
-          onAdd={() => (row.kind === 'suggest' ? state?.add(row.key) : state?.act(row.id))}
-          onDismiss={() => state?.dismiss(row)}
-        />
+          <SuggestLine key={row.key} title={row.title} meta={row.meta} dismissLabel={row.dismissLabel} onAdd={row.add} onDismiss={row.dismiss} />
         )
       )}
       {hidden > 0 && (
         <ListItem asChild>
-          <button type="button" className="cursor-pointer justify-center text-sm font-medium text-foreground" onClick={() => setAll(true)}>
-            Show all {section.rows.length}
+          <button type="button" className="cursor-pointer justify-center text-sm font-medium text-foreground" onClick={showAll}>
+            Show all {rows.length}
           </button>
         </ListItem>
       )}
@@ -94,15 +83,8 @@ export function HelperBrief({ helper }: { helper: string }) {
   const { group, currentUserId } = useDataCache();
   const state = useHelperBrief({ helper, groupId: group?.id, currentUserId });
   const def = moduleHelper(helper);
-  // Rows done this visit, so a section's link reads right while the store catches up.
-  const [, setDone] = useState(0);
   if (!def) return null;
   const brief = state?.brief;
-  const doAll = (section: BriefSection) => {
-    const n = state?.all(section) ?? 0;
-    if (n > 0) toast(section.id === 'dinners' ? `Added ${n} to the list` : `Put ${n} back on the list`);
-    setDone((d) => d + n);
-  };
   let i = 0;
   return (
     <div className="space-y-3">
@@ -110,39 +92,33 @@ export function HelperBrief({ helper }: { helper: string }) {
         <h2 className="font-heading text-[26px] font-bold leading-tight text-foreground">{brief?.title ?? def.label}</h2>
         {brief && <p className="text-sm leading-snug text-muted-foreground">{brief.lede}</p>}
       </div>
-      {brief?.sections.map((section) => (
+      {brief?.sections.map((section) => {
+        const view = briefSectionView(section, state);
+        return (
         <div key={section.id} className="ask-arrive space-y-2" style={arrive(i++)}>
-          {section.module ? (
+          {view.shown ? (
             // Rows that already exist: the module's own row, as in the chat's answers, with the brief's action and dismiss.
             <ChatChanges
               changes={undefined}
-              shown={[{ title: section.title, module: section.module as AssistantShown['module'], ids: briefItemIds(section) }]}
-              extras={{
-                action: () => (section.allLabel ? { label: section.allLabel, run: () => doAll(section) } : null),
-                rowExtra: (_, id) => {
-                  const row = section.rows.find((r) => r.kind === 'item' && r.id === id);
-                  return {
-                    needAgain: row?.kind === 'item' && !!row.action,
-                    onNotNow: section.dismissLabel && row ? () => state?.dismiss(row) : undefined,
-                  };
-                },
-              }}
+              shown={view.shown}
+              extras={{ action: () => view.all, rowExtra: (_, id) => view.rowExtra(id) }}
             />
           ) : (
             <>
               <div className="flex items-center gap-2 px-1">
                 <p className="flex-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{section.title}</p>
-                {section.allLabel && (
-                  <button type="button" onClick={() => doAll(section)} className="text-xs font-semibold text-primary hover:underline">
-                    {section.allLabel}
+                {view.all && (
+                  <button type="button" onClick={view.all.run} className="text-xs font-semibold text-primary hover:underline">
+                    {view.all.label}
                   </button>
                 )}
               </div>
-              <SuggestSection section={section} state={state} />
+              <SuggestSection rows={view.rows} />
             </>
           )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

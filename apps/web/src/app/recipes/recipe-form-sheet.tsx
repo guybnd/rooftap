@@ -17,44 +17,25 @@
 // recipe with a linked document), and an explicit Discard action for drafts
 // (Save already exists on the sheet and flips draft -> false, i.e. publishes).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Plus, ChevronUp, ChevronDown, Check, Timer } from "@/components/ui/icons";
-import type { GroceryItem, Recipe, RecipeIngredient, RecipeMethod } from '@homeup/core';
+import type { GroceryItem, Recipe, RecipeIngredient } from '@homeup/core';
 import {
   RECIPE_METHODS,
   methodMeta,
-  UNITS,
   stepForUnit,
-  ingredientNameSuggestions,
-  ingredientStatus,
-  ingredientMatchKey,
-  buildRecipe,
-  buildRecipeIngredient,
-  recipeCuisines,
-  emptyStepRow,
-  stepRowsFromRecipe,
-  stepsFromRows,
-  methodFields,
   suggestedTimer,
-  useModules,
-  type StepFormRow,
   type RecipeStepTimer,
-  type IngredientReviewState,
-  DEFAULT_STAPLE_KEYS,
-  type RecipeFormRow,
-  ingredientReviewState,
+  useRecipeForm,
 } from '@homeup/core';
 import { EntityPhotoThumbnail } from '@/components/documents/entity-photo-thumbnail';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { DragNumberField } from '@/components/ui/drag-number-field';
-import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
+import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { IngredientNameInput } from '@/components/ui/ingredient-name-input';
 import { TagInput } from '@/components/ui/tag-input';
 import { Input } from '@/components/ui/input';
 import { IngredientQuickEditorSheet } from './ingredient-quick-editor-sheet';
 import { cn } from '@/lib/utils';
-
-const NO_ALIASES: ReadonlyMap<string, string> = new Map();
 
 interface RecipeFormSheetProps {
   /** Household staples and taught names (useRecipeMatch). Defaults when omitted. */
@@ -76,7 +57,7 @@ interface RecipeFormSheetProps {
   cuisineSuggestions: string[];
   onClose: () => void;
   /** Hand back the final recipe + its ingredient rows; the page persists + diffs. */
-  onSave: (recipe: Recipe, ingredients: RecipeIngredient[]) => void;
+  onSave: (recipe: Recipe, ingredients: RecipeIngredient[], removed: string[]) => void;
   /** Present only for a draft recipe — renders an explicit Discard footer action. */
   onDiscard?: (recipe: Recipe) => void;
   /**
@@ -97,13 +78,6 @@ interface RecipeFormSheetProps {
   ) => void;
 }
 
-let rowSeq = 0;
-const freshRowKey = () => `row-${rowSeq++}`;
-
-function emptyRow(): RecipeFormRow {
-  return { key: freshRowKey(), name: '', itemName: null, quantity: null, unit: '' };
-}
-
 export function RecipeFormSheet({
   isOpen,
   recipe,
@@ -119,224 +93,51 @@ export function RecipeFormSheet({
   onRemoveIngredientRow,
   onToggleGroceryItemStatus,
   onCreateGroceryItemForIngredient,
-  staples = DEFAULT_STAPLE_KEYS,
-  aliases = NO_ALIASES,
+  staples,
+  aliases,
   onRemember,
 }: RecipeFormSheetProps) {
-  const buildInitial = useCallback(() => {
-    const rows: RecipeFormRow[] = (ingredients ?? [])
-      .filter((i) => !i.deleted)
-      .sort((a, b) => a.position - b.position)
-      .map((i) => ({
-        key: freshRowKey(),
-        id: i.id,
-        name: i.name,
-        itemName: i.item_name,
-        quantity: i.quantity,
-        unit: i.unit ?? '',
-      }));
-    const steps = stepRowsFromRecipe(recipe);
-    return {
-      title: recipe?.title ?? '',
-      cuisines: recipeCuisines(recipe),
-      method: (recipe?.method ?? null) as RecipeMethod | null,
-      steps,
-      servings: recipe?.servings ?? null,
-      prepMinutes: recipe?.prep_minutes ?? null,
-      cookMinutes: recipe?.cook_minutes ?? null,
-      source: recipe?.source ?? '',
-      rows: rows.length ? rows : [emptyRow()],
-    };
-  }, [recipe, ingredients]);
-
-  const [form, setForm] = useState(buildInitial);
-  // Recipes v2: timers are kept only where the server stores structured steps.
-  const withSteps = useModules().server('recipes.steps');
-  const [saving, setSaving] = useState(false);
-
-  // Re-seed the form every closed→open transition (the sheet instance is reused).
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    if (isOpen && !wasOpen.current) {
-      setForm(buildInitial());
-      setSaving(false);
-    }
-    wasOpen.current = isOpen;
-  }, [isOpen, buildInitial]);
-
-  const unitOptions = useMemo<PickerOption[]>(
-    () => UNITS.map((u) => ({ value: u.value, primary: u.label })),
-    [],
-  );
-
-  const nameSuggestions = useMemo(
-    () => ingredientNameSuggestions(groceryItems, allIngredients),
-    [groceryItems, allIngredients],
-  );
-
-  const statusAnnotate = useCallback(
-    (name: string) => {
-      const s = ingredientStatus(name, groceryItems);
-      if (s === 'none') return null;
-      const map = {
-        have: { label: 'have', className: 'text-primary' },
-        needed: { label: 'need', className: 'text-warning' },
-        bought: { label: 'got', className: 'text-success' },
-      } as const;
-      return map[s];
-    },
-    [groceryItems],
-  );
-
-  const setRow = (key: string, patch: Partial<RecipeFormRow>) =>
-    setForm((f) => ({ ...f, rows: f.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) }));
-  const addRow = () => setForm((f) => ({ ...f, rows: [...f.rows, emptyRow()] }));
-  const removeRow = (key: string) =>
-    setForm((f) => {
-      const rows = f.rows.filter((r) => r.key !== key);
-      return { ...f, rows: rows.length ? rows : [emptyRow()] };
-    });
-
-  // ── FLUX-205 (P2): draft-review suggestion chips + quick-editor ─────────────
-  const isDraftReview = !!recipe?.draft;
-  // Rejected suggestions, by ingredient id — session-local only (never written
-  // to the store); a rejected row falls back to being treated as unmatched/new.
-  const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(new Set());
-
-  const [quickEditorId, setQuickEditorId] = useState<string | null>(null);
-  const [quickEditorOpen, setQuickEditorOpen] = useState(false);
-  const quickEditorIngredient = quickEditorId
-    ? (ingredients ?? []).find((i) => i.id === quickEditorId) ?? null
-    : null;
-  const openQuickEditor = (id: string) => {
-    setQuickEditorId(id);
-    setQuickEditorOpen(true);
-  };
-  const closeQuickEditor = () => setQuickEditorOpen(false);
-
-  // Patch the store AND the local row's mirror of the same fields — Save
-  // (`handleSubmit`) rebuilds every ingredient from `form.rows`, so without
-  // this an Accept/quick-editor edit (both direct store writes) would get
-  // silently reverted by a subsequent Save using the stale local snapshot.
-  const patchIngredientAndRow = (id: string, patch: Partial<RecipeIngredient>) => {
-    onPatchIngredient?.(id, patch);
-    const row = form.rows.find((r) => r.id === id);
-    if (!row) return;
-    const rowPatch: Partial<RecipeFormRow> = {};
-    if (patch.name !== undefined) rowPatch.name = patch.name;
-    if (patch.quantity !== undefined) rowPatch.quantity = patch.quantity;
-    if (patch.unit !== undefined) rowPatch.unit = patch.unit ?? '';
-    if (patch.item_name !== undefined) rowPatch.itemName = patch.item_name;
-    if (Object.keys(rowPatch).length) setRow(row.key, rowPatch);
-  };
-
-  const liveKey = (id: string) => {
-    const live = (ingredients ?? []).find((i) => i.id === id);
-    return live ? ingredientMatchKey(live) : null;
-  };
-  const acceptSuggestion = (id: string, candidateName: string) => {
-    const key = liveKey(id);
-    if (key) onRemember?.(key, candidateName);
-    patchIngredientAndRow(id, { item_name: candidateName });
-  };
-  const rejectSuggestion = (id: string) => {
-    const key = liveKey(id);
-    if (key) onRemember?.(key, key);
-    setDismissedSuggestions((prev) => {
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
-  };
-
-  // Rows currently in the unconfirmed-suggestion state (not yet accepted/rejected
-  // this session) — drives the "N suggested matches to review" banner. Save is
-  // never blocked on these (D4: scanning 16 ingredients shouldn't force 16 taps).
-  const suggestionCount = isDraftReview
-    ? form.rows.filter((row) => {
-        if (!row.id || dismissedSuggestions.has(row.id)) return false;
-        const live = (ingredients ?? []).find((i) => i.id === row.id);
-        return !!live && ingredientReviewState(live, groceryItems, allIngredients, staples, aliases).kind === 'suggestion';
-      }).length
-    : 0;
-
-  // ── Step rows (FLUX-202) ─────────────────────────────────────────────────────
-  const setStep = (key: string, patch: Partial<StepFormRow>) =>
-    setForm((f) => ({ ...f, steps: f.steps.map((s) => (s.key === key ? { ...s, ...patch } : s)) }));
-  const addStep = () => setForm((f) => ({ ...f, steps: [...f.steps, emptyStepRow()] }));
-  const removeStep = (key: string) =>
-    setForm((f) => {
-      const steps = f.steps.filter((s) => s.key !== key);
-      return { ...f, steps: steps.length ? steps : [emptyStepRow()] };
-    });
-  const moveStep = (key: string, dir: -1 | 1) =>
-    setForm((f) => {
-      const idx = f.steps.findIndex((s) => s.key === key);
-      const swapWith = idx + dir;
-      if (idx < 0 || swapWith < 0 || swapWith >= f.steps.length) return f;
-      const steps = [...f.steps];
-      [steps[idx], steps[swapWith]] = [steps[swapWith], steps[idx]];
-      return { ...f, steps };
-    });
-
-  const toggleMethod = (m: RecipeMethod) =>
-    setForm((f) => ({ ...f, method: f.method === m ? null : m }));
-
-  const handleSubmit = () => {
-    if (!form.title.trim()) return;
-    setSaving(true);
-    try {
-      const method = methodFields(stepsFromRows(form.steps), withSteps);
-      const instructions = method.instructions;
-      const savedRecipe: Recipe = recipe
-        ? {
-            ...recipe,
-            title: form.title.trim(),
-            cuisines: form.cuisines,
-            method: form.method,
-            ...method,
-            servings: form.servings,
-            prep_minutes: form.prepMinutes,
-            cook_minutes: form.cookMinutes,
-            source: form.source.trim() || null,
-            // Save publishes a draft (decision 2) — no-op for an already-published recipe.
-            draft: false,
-          }
-        : buildRecipe({
-            groupId,
-            title: form.title,
-            cuisines: form.cuisines,
-            method: form.method,
-            instructions,
-            servings: form.servings,
-            prepMinutes: form.prepMinutes,
-            cookMinutes: form.cookMinutes,
-            source: form.source,
-            sourceType: 'manual',
-          });
-      if (!recipe && method.steps !== undefined) savedRecipe.steps = method.steps;
-
-      const rows = form.rows.filter((r) => r.name.trim());
-      const savedIngredients = rows.map((r, idx) =>
-        buildRecipeIngredient({
-          id: r.id,
-          recipeId: savedRecipe.id,
-          groupId,
-          name: r.name,
-          itemName: r.itemName,
-          quantity: r.quantity,
-          unit: r.unit || null,
-          position: idx,
-        }),
-      );
-      onSave(savedRecipe, savedIngredients);
-      onClose();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDiscard = recipe?.draft && onDiscard ? () => { onDiscard(recipe); onClose(); } : undefined;
+  const {
+    form,
+    set,
+    withSteps,
+    unitOptions,
+    nameSuggestions,
+    annotateName,
+    toggleMethod,
+    rows,
+    setRow,
+    addRow,
+    removeRow,
+    setStep,
+    addStep,
+    removeStep,
+    moveStep,
+    reviewing,
+    suggestionCount,
+    acceptMatch,
+    rejectMatch,
+    editor,
+    canSubmit,
+    submit,
+    discard,
+  } = useRecipeForm({
+    open: isOpen,
+    recipe,
+    ingredients,
+    groupId,
+    groceryItems,
+    allIngredients,
+    staples,
+    aliases,
+    onRemember,
+    onPatchIngredient,
+    onRemoveIngredientRow,
+    onCreateGroceryItemForIngredient,
+    onSave,
+    onDiscard,
+    onClose,
+  });
 
   return (
     <>
@@ -345,10 +146,9 @@ export function RecipeFormSheet({
       onClose={onClose}
       title={recipe ? (recipe.draft ? 'Review scanned recipe' : 'Edit recipe') : 'New recipe'}
       icon={form.method ? methodMeta(form.method).emoji : '🍽️'}
-      onSubmit={handleSubmit}
-      canSubmit={!!form.title.trim()}
-      saving={saving}
-      onDelete={handleDiscard}
+      onSubmit={submit}
+      canSubmit={canSubmit}
+      onDelete={discard}
       deleteLabel="Discard"
     >
       <FormSection>
@@ -357,7 +157,7 @@ export function RecipeFormSheet({
             id="recipe-title"
             autoFocus
             value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            onChange={(e) => set({ title: e.target.value })}
             placeholder="e.g. Lasagna"
           />
         </FieldRow>
@@ -397,7 +197,7 @@ export function RecipeFormSheet({
         <FieldRow label="Cuisine">
           <TagInput
             tags={form.cuisines}
-            onChange={(cuisines) => setForm({ ...form, cuisines })}
+            onChange={(cuisines) => set({ cuisines })}
             suggestions={cuisineSuggestions}
             placeholder="e.g. italian, comfort…"
           />
@@ -410,7 +210,7 @@ export function RecipeFormSheet({
               min={0}
               inputMode="numeric"
               value={form.servings ?? ''}
-              onChange={(e) => setForm({ ...form, servings: e.target.value === '' ? null : Number(e.target.value) })}
+              onChange={(e) => set({ servings: e.target.value === '' ? null : Number(e.target.value) })}
               placeholder="–"
             />
           </FieldRow>
@@ -420,7 +220,7 @@ export function RecipeFormSheet({
               min={0}
               inputMode="numeric"
               value={form.prepMinutes ?? ''}
-              onChange={(e) => setForm({ ...form, prepMinutes: e.target.value === '' ? null : Number(e.target.value) })}
+              onChange={(e) => set({ prepMinutes: e.target.value === '' ? null : Number(e.target.value) })}
               placeholder="–"
             />
           </FieldRow>
@@ -430,7 +230,7 @@ export function RecipeFormSheet({
               min={0}
               inputMode="numeric"
               value={form.cookMinutes ?? ''}
-              onChange={(e) => setForm({ ...form, cookMinutes: e.target.value === '' ? null : Number(e.target.value) })}
+              onChange={(e) => set({ cookMinutes: e.target.value === '' ? null : Number(e.target.value) })}
               placeholder="–"
             />
           </FieldRow>
@@ -439,7 +239,7 @@ export function RecipeFormSheet({
         <FieldRow label="Source" hint="Optional, where this recipe came from">
           <Input
             value={form.source}
-            onChange={(e) => setForm({ ...form, source: e.target.value })}
+            onChange={(e) => set({ source: e.target.value })}
             placeholder="e.g. Grandma's recipe card"
           />
         </FieldRow>
@@ -447,7 +247,7 @@ export function RecipeFormSheet({
 
       <FormSection title="Ingredients">
         {/* H2: a status word, not a tinted callout. */}
-        {isDraftReview && suggestionCount > 0 && (
+        {suggestionCount > 0 && (
           <p className="text-xs text-muted-foreground">
             <span className="font-medium text-warning">
               {suggestionCount} suggested match{suggestionCount === 1 ? '' : 'es'}
@@ -458,14 +258,8 @@ export function RecipeFormSheet({
         {/* H4: ingredient rows are hairline-divided inside the group, not
             bordered boxes inside it. */}
         <div className="divide-y divide-border/60">
-          {form.rows.map((row) => {
-            const liveIngredient = isDraftReview && row.id ? (ingredients ?? []).find((i) => i.id === row.id) : undefined;
-            const rejected = !!row.id && dismissedSuggestions.has(row.id);
-            const rawState = liveIngredient ? ingredientReviewState(liveIngredient, groceryItems, allIngredients, staples, aliases) : null;
-            // A rejected suggestion falls back to being treated as new/unlinked.
-            const reviewState: IngredientReviewState | null =
-              rawState?.kind === 'suggestion' && rejected ? { kind: 'new' } : rawState;
-
+          {rows.map((row) => {
+            const { ingredient, review } = row;
             return (
               <div key={row.key} className="py-2.5 first:pt-0 last:pb-0">
                 <div className="flex items-start gap-2">
@@ -474,7 +268,7 @@ export function RecipeFormSheet({
                       value={row.name}
                       onChange={(name) => setRow(row.key, { name })}
                       suggestions={nameSuggestions}
-                      annotate={statusAnnotate}
+                      annotate={annotateName}
                       ariaLabel="Ingredient name"
                     />
                   </div>
@@ -510,16 +304,16 @@ export function RecipeFormSheet({
                   />
                 </div>
 
-                {reviewState?.kind === 'suggestion' && liveIngredient && (
+                {review?.kind === 'suggestion' && ingredient && (
                   <div className="mt-2 rounded-xl bg-muted/50 p-2">
                     <p className="mb-1.5 text-xs text-muted-foreground">
                       <span className="font-medium text-warning">Match?</span>{' '}
-                      <span className="font-medium text-foreground">{reviewState.candidate.name}</span>
+                      <span className="font-medium text-foreground">{review.candidate.name}</span>
                     </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => acceptSuggestion(liveIngredient.id, reviewState.candidate.name)}
+                        onClick={() => acceptMatch(ingredient.id, review.candidate.name)}
                         className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background text-sm font-medium text-foreground hover:bg-accent"
                       >
                         <Check className="h-4 w-4" />
@@ -527,7 +321,7 @@ export function RecipeFormSheet({
                       </button>
                       <button
                         type="button"
-                        onClick={() => rejectSuggestion(liveIngredient.id)}
+                        onClick={() => rejectMatch(ingredient.id)}
                         className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
                       >
                         <X className="h-4 w-4" />
@@ -537,17 +331,17 @@ export function RecipeFormSheet({
                   </div>
                 )}
 
-                {reviewState?.kind === 'staple' && onCreateGroceryItemForIngredient && (
+                {review?.kind === 'staple' && onCreateGroceryItemForIngredient && (
                   <p className="mt-2 text-xs text-muted-foreground">Staple, never added to the list</p>
                 )}
 
                 {/* Modules: "new item" means not on the shopping list yet, so it needs
                     recipes and groceries (module-features.ts); the caller omits the
                     grocery actions when that feature is off. */}
-                {reviewState?.kind === 'new' && liveIngredient && onCreateGroceryItemForIngredient && (
+                {review?.kind === 'new' && ingredient && onCreateGroceryItemForIngredient && (
                   <button
                     type="button"
-                    onClick={() => openQuickEditor(liveIngredient.id)}
+                    onClick={() => editor.show(ingredient.id)}
                     className="relative mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-border px-3 text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -635,42 +429,21 @@ export function RecipeFormSheet({
       </FormSection>
     </ItemFormSheet>
 
-    {isDraftReview && (
+    {reviewing && (
       <IngredientQuickEditorSheet
-        key={quickEditorOpen ? `quick-${quickEditorId}` : 'quick-closed'}
-        isOpen={quickEditorOpen}
-        ingredient={quickEditorIngredient}
+        key={editor.open ? `quick-${editor.id}` : 'quick-closed'}
+        isOpen={editor.open}
+        ingredient={editor.ingredient}
         recipeTitle={form.title || recipe?.title || ''}
         groceryItems={groceryItems}
         allIngredients={allIngredients}
         focusMatch
-        onClose={closeQuickEditor}
-        onSaveIngredient={(patch) => {
-          if (quickEditorId) patchIngredientAndRow(quickEditorId, patch);
-        }}
-        onRemoveIngredient={(id) => {
-          // Soft-delete in the store AND drop the local row — otherwise a
-          // later Save (`editedIngredients.forEach(writeIngredient)`) would
-          // resurrect it, since `buildRecipeIngredient` always sets `deleted:
-          // false` and `form.rows` still held this row's stale data.
-          onRemoveIngredientRow?.(id);
-          const row = form.rows.find((r) => r.id === id);
-          if (row) removeRow(row.key);
-        }}
+        onClose={editor.close}
+        onSaveIngredient={editor.save}
+        onRemoveIngredient={editor.remove}
         onToggleGroceryStatus={onToggleGroceryItemStatus}
-        onCreateGroceryItem={
-          onCreateGroceryItemForIngredient
-            ? (input) => {
-                if (!quickEditorIngredient) return;
-                onCreateGroceryItemForIngredient(quickEditorIngredient, input);
-                // Mirrors createGroceryItemForIngredient's own item_name link (page.tsx)
-                // so the local row doesn't go stale — same reasoning as patchIngredientAndRow.
-                const row = form.rows.find((r) => r.id === quickEditorIngredient.id);
-                if (row) setRow(row.key, { itemName: input.name.trim() });
-              }
-            : undefined
-        }
-        onEditFullRecipe={closeQuickEditor}
+        onCreateGroceryItem={editor.createItem}
+        onEditFullRecipe={editor.close}
       />
     )}
     </>

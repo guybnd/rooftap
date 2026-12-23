@@ -55,9 +55,13 @@ export function useSetupStores(groupId: string | null | undefined, getClient: ()
   useEffect(() => {
     if (!groupId) return;
     let cancelled = false;
-    void listSetupStores(getClient(), groupId).then((rows) => {
-      if (!cancelled) setStores(rows);
-    });
+    (async () => listSetupStores(getClient(), groupId))()
+      .then((rows) => {
+        if (!cancelled) setStores(rows);
+      })
+      .catch(() => {
+        // Offline, or not signed in yet: items show without a store name.
+      });
     return () => {
       cancelled = true;
     };

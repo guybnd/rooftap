@@ -14,7 +14,6 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipePhoto } from '@/features/recipes/recipe-photo';
-import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -38,53 +37,23 @@ import {
   HoldFillOverlay,
   ListGroup,
   ProgressBar,
-  LoadingPage, ScreenBackground,
+  LoadingPage,
+  ScreenBackground,
   SegmentedControl,
   haptics,
-  toast,
   useHoldFill,
   cn,
   memoRow,
 } from '@homeup/ui';
 import {
-  recipes$,
-  recipeIngredients$,
-  groceryItems$,
-  useReconnectSync,
-  useStoreHelpers,
-  useStoreAnswered,
-  useModules,
-  methodMeta, recipeGlyph,
-  ingredientMatchKey,
-  useRecipeMatch,
-  recipeNoteFor,
-  recipeLineWrite,
-  recipeShoppingLines,
-  buildNeededGroceryItem,
-  groceryStatusPatch,
-  recipeCuisines,
-  recipeSteps,
-  methodFields,
-  useStepEditor,
-  useCooks,
+  recipeGlyph,
   cookModeHref,
-  trimQty,
   type GroceryItem,
-  type Recipe,
   type RecipeIngredient,
-  type RecipeShoppingLine,
-  dialog,
-  readableRows,
-  pageReady,
   INGREDIENT_STATUS_META,
-  upperFirst,
+  useRecipePage,
+  ingredientAmount,
 } from '@homeup/core';
-import {
-  groceryMatchIndex,
-  matchFromIndex,
-  recipeHaveStatus,
-  sameMembers,
-} from '@homeup/core/src/modules/recipes/have-status';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { RecipeFormSheet } from '@/features/recipes/recipe-form-sheet';
@@ -95,11 +64,6 @@ import { LiveCookCard } from '@/features/cook/cook-card';
 import { LiveStepTimerChip } from '@/features/cook/step-timer-chip';
 import { askTimerNotificationPermission } from '@/features/cook/cook-alarms';
 import { useOpenRoute } from '@/lib/tab-routes';
-import { useRows } from '@homeup/core';
-
-function nowISO(): string {
-  return new Date().toISOString();
-}
 
 export default function RecipeDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -107,191 +71,22 @@ export default function RecipeDetailScreen() {
   const openRoute = useOpenRoute();
   const { id: recipeId } = useLocalSearchParams<{ id: string }>();
   const { group, currentUserId, loading: cacheLoading } = useDataCache();
-  const modules = useModules();
-  // Modules: have/need, "Add missing", "Add to list" and every grocery write need
-  // recipes and groceries (module-features.ts). Off means the shopping list isn't read.
-  const groceriesLinked = modules.feature('recipes.groceries');
-  const toTryOn = modules.server('recipes.to-try');
-  const photosOn = modules.server('recipes.photos');
-
-  const recs$ = recipes$(group?.id);
-  const ings$ = recipeIngredients$(group?.id);
-  const items$ = groceryItems$(groceriesLinked ? group?.id : undefined);
-  useReconnectSync(recs$);
-  useReconnectSync(ings$);
-  useReconnectSync(items$);
-
-  const { writeRow: writeRecipe, patchRow: patchRecipe, softDeleteRow: softDeleteRecipe } = useStoreHelpers(recs$, currentUserId);
-  const { writeRow: writeIngredient, patchRow: patchIngredient, softDeleteRow: softDeleteIngredient } =
-    useStoreHelpers(ings$, currentUserId);
-  const { writeRow: writeGrocery, patchRow: patchGrocery } = useStoreHelpers(items$, currentUserId);
-  // Recipes v2 R5: staples are always in stock and never go on the list.
-  const { staples: stapleSet, canRemember, setStaple } = useRecipeMatch(group?.id, currentUserId);
-  // useRecipeMatch hands a new set on each render; keep one while its members stay
-  // the same, so the have/need numbers below are worked out only when they change.
-  const [staples, setStaples] = React.useState(stapleSet);
-  if (!sameMembers(staples, stapleSet)) setStaples(stapleSet);
-  const answered = useStoreAnswered(recs$);
-
-  const recipe = use$(() => {
-    const rec = (recs$.get() ?? {}) as Record<string, Recipe>;
-    const r = rec[recipeId];
-    return r && !r.deleted ? r : null;
+  const page = useRecipePage({
+    groupId: group?.id,
+    currentUserId,
+    recipeId,
+    onDeleted: () => openRoute('/recipes'),
+    askTimerAlerts: askTimerNotificationPermission,
   });
-  const allIngredients = useRows(ings$);
-  const groceryItems = useRows(items$);
+  const { recipe, ingredients, facts, steps, cook, cooks, clockOn, pane, groceriesLinked } = page;
 
-  const ingredients = React.useMemo(
-    () => allIngredients.filter((i) => i.recipe_id === recipeId).sort((a, b) => a.position - b.position),
-    [allIngredients, recipeId]
-  );
-
-  const [isEditOpen, setIsEditOpen] = React.useState(false);
-  // Only the edit form shows these, so they are read from the book when it opens,
-  // not on every change to any recipe. (The `recipe` selector above keeps the
-  // recipes store observed, so it keeps syncing.)
-  const cuisineSuggestions = React.useMemo(() => {
-    if (!isEditOpen) return [];
-    const set = new Set<string>();
-    for (const r of readableRows(recs$.peek() as Record<string, Recipe> | undefined)) {
-      for (const c of recipeCuisines(r)) set.add(c);
-    }
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [isEditOpen, recs$]);
-  // Recipes v2: ingredients and steps are two tabs.
-  const [pane, setPane] = React.useState<'ingredients' | 'steps'>('ingredients');
-  // Keyed on the method fields: a saved edit changes the row in place, so the
-  // recipe object itself can stay the same.
-  const methodText = recipe?.instructions;
-  const methodSteps = recipe?.steps;
-  const steps = React.useMemo(
-    () => (recipe ? recipeSteps({ instructions: methodText ?? null, steps: methodSteps }) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [!!recipe, methodText, methodSteps],
-  );
-  // Recipes v2 R2: this recipe's running cook, if any. The clock that ticks
-  // while it has timers lives in the cook card and the step chips (LiveCookCard,
-  // LiveStepTimerChip), so only they redraw each second, not the whole screen.
-  const cooks = useCooks(group?.id, currentUserId);
-  const cook = cooks.cookForRecipe(recipeId);
-  const clockOn = !!cook && cook.session.timers.length > 0;
-  // Steps are edited right on the Steps tab; each change saves at once.
-  const withStepsColumn = modules.server('recipes.steps');
-  const stepEditor = useStepEditor(
-    steps,
-    (next) => {
-      if (!recipe) return;
-      patchRecipe(recipe.id, methodFields(next, withStepsColumn));
-      // The first steps of a recipe: stay on them once the tabs appear.
-      if (steps.length === 0 && next.length > 0) setPane('steps');
-    },
-    { undo: (message, onUndo) => toast.message(message, { action: { label: 'Undo', onPress: onUndo } }) },
-  );
-  const startCooking = () => {
-    haptics.commit();
-    cooks.start(recipeId);
-    setPane('steps');
-  };
-
-  const [quickEditorId, setQuickEditorId] = React.useState<string | null>(null);
-  const [quickEditorOpen, setQuickEditorOpen] = React.useState(false);
-  const [quickEditorFocusMatch, setQuickEditorFocusMatch] = React.useState(false);
-  const quickEditorIngredient = quickEditorId ? ingredients.find((i) => i.id === quickEditorId) ?? null : null;
-
-  const openQuickEditor = (ing: RecipeIngredient, focusMatch = false) => {
-    setQuickEditorId(ing.id);
-    setQuickEditorFocusMatch(focusMatch);
-    setQuickEditorOpen(true);
-  };
-
-  // ── Grocery mutations ──────────────────────────────────────────────────────
-  // One write per grocery item: lines that buy the same item fold into one
-  // row with both amounts in its note (recipeShoppingLines), so two blood
-  // orange lines never make two rows.
-  const addLines = (lines: RecipeShoppingLine[]) => {
-    if (!group?.id || !recipe || !groceriesLinked || lines.length === 0) return;
-    haptics.commit();
-    for (const line of lines) {
-      const w = recipeLineWrite(line, { groupId: group.id, recipeId: recipe.id, createdBy: currentUserId ?? null });
-      if (w.kind === 'patch') patchGrocery(w.id, w.patch);
-      else writeGrocery(w.item);
-    }
-    toast.success(lines.length === 1 ? `Added ${lines[0].name} to Groceries` : `Added ${lines.length} to Groceries`);
-  };
-
-  // "Add to list" on one row: straight onto the list, no editor in the way.
-  const addIngredientToList = (ing: RecipeIngredient) => {
-    if (!recipe) return;
-    addLines(recipeShoppingLines([ing], groceryItems, recipe.title).filter((l) => !l.onList));
-  };
-
-  // "Add missing" opens a review sheet; tapping a row there edits that
-  // ingredient and comes back to the sheet when the editor closes.
-  const [missingOpen, setMissingOpen] = React.useState(false);
-  const backToMissing = React.useRef(false);
-  const editFromMissing = (ing: RecipeIngredient) => {
-    backToMissing.current = true;
-    setMissingOpen(false);
-    openQuickEditor(ing);
-  };
-
-  // Inline per-ingredient status flip (Have <-> Need) on the matched grocery item.
-  const toggleIngredientStatus = (match: GroceryItem) => {
-    if (match.status === 'have') haptics.select();
-    else haptics.tick();
-    patchGrocery(match.id, groceryStatusPatch(match.status === 'have' ? 'needed' : 'have'));
-  };
-
-  // ── Edit / delete ────────────────────────────────────────────────────────
-  const saveEdit = (edited: Recipe, editedIngredients: RecipeIngredient[]) => {
-    writeRecipe(edited);
-    const keptIds = new Set(editedIngredients.map((i) => i.id));
-    editedIngredients.forEach(writeIngredient);
-    for (const prev of ingredients) {
-      if (!keptIds.has(prev.id)) softDeleteIngredient(prev.id);
-    }
-  };
-
-  const deleteRecipe = () => {
-    if (!recipe) return;
-    ingredients.forEach((i) => softDeleteIngredient(i.id));
-    softDeleteRecipe(recipe.id);
-    openRoute('/recipes');
-  };
-
-  // E4: a destructive action confirms first (the themed dialog, as on web).
-  const confirmDeleteRecipe = () => {
-    if (!recipe) return;
-    dialog.alert(`Delete "${recipe.title}"?`, 'This removes the recipe and its ingredients.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: deleteRecipe },
-    ]);
-  };
-
-  // Have/need numbers, the shopping lines and each row's grocery match: worked
-  // out once per change to the ingredients, the list or the staples, from one
-  // index of the list (the same answers as recipeHaveCount, canBeMade and
-  // matchIngredientToGrocery).
-  const recipeTitle = recipe?.title;
-  const haveView = React.useMemo(() => {
-    const index = groceryMatchIndex(groceryItems);
-    const matches = new Map<string, GroceryItem | null>();
-    for (const ing of ingredients) matches.set(ing.id, matchFromIndex(ingredientMatchKey(ing), index));
-    const status = recipeHaveStatus(ingredients, index, staples);
-    const lines =
-      groceriesLinked && recipeTitle != null ? recipeShoppingLines(ingredients, groceryItems, recipeTitle, staples) : [];
-    return { matches, status, lines };
-  }, [ingredients, groceryItems, staples, groceriesLinked, recipeTitle]);
-
-  if (cacheLoading || !pageReady(answered, recipe)) {
-    return <LoadingPage />;
-  }
+  if (cacheLoading || !page.ready) return <LoadingPage />;
 
   if (!group) {
     return <NoGroupScreen />;
   }
 
-  if (!recipe) {
+  if (!recipe || !facts) {
     return (
       <ScreenBackground className="items-center justify-center gap-3 p-6">
         <Text className="text-body text-muted-foreground">Recipe not found.</Text>
@@ -302,18 +97,7 @@ export default function RecipeDetailScreen() {
     );
   }
 
-  const meta = methodMeta(recipe.method);
-  const { have, total } = haveView.status;
-  const ready = groceriesLinked && haveView.status.canMake;
-  const shoppingLines = haveView.lines;
-  const missingCount = shoppingLines.filter((l) => !l.onList).length;
-  const openMissing = () => {
-    haptics.select();
-    setMissingOpen(true);
-  };
-
-  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
-  const hasStats = recipe.servings != null || recipe.prep_minutes != null || recipe.cook_minutes != null;
+  const { kind, hasStats, have, total, ready, missing } = facts;
 
   return (
     <ScreenBackground>
@@ -350,7 +134,7 @@ export default function RecipeDetailScreen() {
             </Pressable>
           )}
           <Pressable
-            onPress={() => setIsEditOpen(true)}
+            onPress={() => page.setEditing(true)}
             accessibilityRole="button"
             accessibilityLabel="Edit recipe"
             className="h-11 w-11 items-center justify-center rounded-lg"
@@ -358,7 +142,7 @@ export default function RecipeDetailScreen() {
             <Pencil size={18} className="text-muted-foreground" />
           </Pressable>
           <Pressable
-            onPress={confirmDeleteRecipe}
+            onPress={() => void page.deleteRecipe()}
             accessibilityRole="button"
             accessibilityLabel="Delete recipe"
             className="h-11 w-11 items-center justify-center rounded-lg"
@@ -368,19 +152,16 @@ export default function RecipeDetailScreen() {
         </View>
 
         {/* The recipe's picture, and the way to take, pick or remove one. */}
-        <RecipePhoto recipe={recipe} canChange={photosOn} onChange={(path) => patchRecipe(recipe.id, { photo_path: path })} />
+        <RecipePhoto recipe={recipe} canChange={page.photosOn} onChange={(path) => page.patchRecipe(recipe.id, { photo_path: path })} />
 
         {/* To try: a tagged idea, in the book; Keep drops the tag. */}
-        {toTryOn && recipe.to_try && (
+        {page.toTryOn && recipe.to_try && (
           <Card className="flex-row items-center gap-3 rounded-3xl px-4">
             <Text className="min-w-0 flex-1 text-sm text-muted-foreground">
               Tagged To try. Keep it once you like it, and the tag goes.
             </Text>
             <Pressable
-              onPress={() => {
-                haptics.commit();
-                patchRecipe(recipe.id, { to_try: false });
-              }}
+              onPress={() => page.setToTry(false)}
               accessibilityRole="button"
               className="h-11 items-center justify-center rounded-lg bg-primary px-3.5"
             >
@@ -434,26 +215,26 @@ export default function RecipeDetailScreen() {
                 )}
               </View>
             )}
-            {missingCount > 0 &&
+            {missing > 0 &&
               // H5: one primary action per layer; Start cooking takes it when offered.
-              (cooks.enabled && steps.length > 0 && !cook ? (
-                <Button variant="outline" onPress={openMissing} className="h-11 self-start">
+              (page.canStart ? (
+                <Button variant="outline" onPress={page.openMissing} className="h-11 self-start">
                   <ShoppingCart size={14} className="text-foreground" />
-                  <Text className="text-sm font-medium text-foreground">Add {missingCount} missing to groceries</Text>
+                  <Text className="text-sm font-medium text-foreground">Add {missing} missing to groceries</Text>
                 </Button>
               ) : (
-                <Button onPress={openMissing} className="h-11 self-start">
+                <Button onPress={page.openMissing} className="h-11 self-start">
                   <ShoppingCart size={14} className="text-primary-foreground" />
                   <Text className="text-sm font-medium text-primary-foreground">
-                    Add {missingCount} missing to groceries
+                    Add {missing} missing to groceries
                   </Text>
                 </Button>
               ))}
           </Card>
         )}
 
-        {cooks.enabled && steps.length > 0 && !cook && (
-          <Button onPress={startCooking} className="h-12 rounded-xl">
+        {page.canStart && (
+          <Button onPress={page.startCooking} className="h-12 rounded-xl">
             <ChefHat size={16} className="text-primary-foreground" />
             <Text className="text-sm font-medium text-primary-foreground">Start cooking</Text>
           </Button>
@@ -467,7 +248,7 @@ export default function RecipeDetailScreen() {
               { value: 'steps', label: `Steps · ${steps.length}` },
             ]}
             value={pane}
-            onChange={setPane}
+            onChange={page.setPane}
             accessibilityLabel="Recipe view"
           />
         )}
@@ -485,10 +266,10 @@ export default function RecipeDetailScreen() {
                   key={ing.id}
                   ingredient={ing}
                   groceriesLinked={groceriesLinked}
-                  match={haveView.matches.get(ing.id) ?? null}
-                  onAdd={() => addIngredientToList(ing)}
-                  onToggle={toggleIngredientStatus}
-                  onEdit={() => openQuickEditor(ing)}
+                  match={page.itemFor(ing)}
+                  onAdd={() => page.addToList(ing)}
+                  onToggle={page.toggleItem}
+                  onEdit={() => page.editLine(ing)}
                 />
               ))}
             </ListGroup>
@@ -501,42 +282,18 @@ export default function RecipeDetailScreen() {
           <RecipeSteps
             steps={steps}
             ingredients={ingredients}
-            editor={stepEditor}
+            editor={page.stepEditor}
             cooking={!!cook}
-            onOpenIngredient={(ing) => openQuickEditor(ing)}
+            onOpenIngredient={page.editLine}
             currentStep={cook?.step ?? null}
-            renderTimer={
-              cooks.enabled
-                ? (t, stepIndex, timerIndex) => (
-                    <LiveStepTimerChip
-                      label={t.label}
-                      seconds={t.seconds}
-                      session={cook?.session ?? null}
-                      step={steps[stepIndex]}
-                      stepIndex={stepIndex}
-                      timerIndex={timerIndex}
-                      clockOn={clockOn}
-                      onStart={() => {
-                        askTimerNotificationPermission();
-                        cooks.start(recipeId, { step: stepIndex, index: timerIndex });
-                      }}
-                      onPause={(timerId) => cook && timerId && cooks.pause(cook.session.id, timerId)}
-                      onResume={(timerId) => cook && timerId && cooks.resume(cook.session.id, timerId)}
-                      onDismiss={(timerId) => cook && timerId && cooks.stopTimer(cook.session.id, timerId)}
-                    />
-                  )
-                : undefined
-            }
+            renderTimer={cooks.enabled ? (t, stepIndex, timerIndex) => <LiveStepTimerChip {...page.stepTimer(t, stepIndex, timerIndex)} /> : undefined}
           />
         )}
 
         {/* The way into To try: quiet, under the recipe; the card above takes it back out. */}
-        {toTryOn && !recipe.to_try && (
+        {page.toTryOn && !recipe.to_try && (
           <Pressable
-            onPress={() => {
-              haptics.commit();
-              patchRecipe(recipe.id, { to_try: true });
-            }}
+            onPress={() => page.setToTry(true)}
             accessibilityRole="button"
             className="min-h-11 justify-center self-start"
           >
@@ -545,76 +302,27 @@ export default function RecipeDetailScreen() {
         )}
 
         <RecipeFormSheet
-          key={isEditOpen ? 'edit-open' : 'edit-closed'}
-          open={isEditOpen}
-          onOpenChange={setIsEditOpen}
+          key={page.editing ? 'edit-open' : 'edit-closed'}
+          open={page.editing}
+          onOpenChange={page.setEditing}
           recipe={recipe}
           ingredients={ingredients}
           groupId={group.id}
-          groceryItems={groceryItems}
-          allIngredients={allIngredients}
-          cuisineSuggestions={cuisineSuggestions}
-          onSave={saveEdit}
-        />
-  
-        <AddMissingSheet
-          open={missingOpen}
-          onOpenChange={setMissingOpen}
-          recipeTitle={recipe.title}
-          lines={shoppingLines}
-          canRemember={canRemember}
-          onSetStaple={(name) => setStaple(name, true)}
-          onEdit={editFromMissing}
-          onAdd={addLines}
+          groceryItems={page.groceryItems}
+          allIngredients={page.allIngredients}
+          cuisineSuggestions={page.cuisineSuggestions}
+          onSave={page.saveRecipe}
         />
 
+        <AddMissingSheet {...page.missingSheet} />
+
         <IngredientQuickEditorSheet
-          key={quickEditorOpen ? `quick-${quickEditorId}` : 'quick-closed'}
-          open={quickEditorOpen}
+          key={page.lineSheet.key}
+          open={page.lineSheet.open}
           onOpenChange={(next) => {
-            setQuickEditorOpen(next);
-            if (!next && backToMissing.current) {
-              backToMissing.current = false;
-              setMissingOpen(true);
-            }
+            if (!next) page.lineSheet.close();
           }}
-          ingredient={quickEditorIngredient}
-          recipeTitle={recipe.title}
-          groceryItems={groceryItems}
-          allIngredients={allIngredients}
-          focusMatch={quickEditorFocusMatch}
-          onSaveIngredient={(patch) => {
-            if (quickEditorId) patchIngredient(quickEditorId, patch);
-          }}
-          onRemoveIngredient={softDeleteIngredient}
-          onToggleGroceryStatus={groceriesLinked ? toggleIngredientStatus : undefined}
-          onCreateGroceryItem={
-            groceriesLinked
-              ? (input) => {
-                  if (!group?.id || !quickEditorIngredient) return;
-                  const trimmedName = input.name.trim();
-                  if (!trimmedName) return;
-                  writeGrocery(
-                    buildNeededGroceryItem({
-                      groupId: group.id,
-                      name: trimmedName,
-                      recipeNote: recipeNoteFor(quickEditorIngredient, recipe.title),
-                      recipeSourceId: recipe.id,
-                      createdBy: currentUserId ?? null,
-                      quantity: input.quantity,
-                      unit: input.unit,
-                      status: input.status,
-                    })
-                  );
-                  patchIngredient(quickEditorIngredient.id, { item_name: trimmedName });
-                }
-              : undefined
-          }
-          onEditFullRecipe={() => {
-            backToMissing.current = false;
-            setQuickEditorOpen(false);
-            setIsEditOpen(true);
-          }}
+          {...page.lineSheet.form}
         />
       </ScrollView>
     </ScreenBackground>
@@ -644,10 +352,7 @@ function IngredientRowView({
   /** Long-press -> hold-menu -> Edit opens the quick-editor sheet. */
   onEdit: () => void;
 }) {
-  const amount =
-    ingredient.quantity != null
-      ? `${trimQty(ingredient.quantity)}${ingredient.unit ? ` ${ingredient.unit}` : ''}`
-      : ingredient.unit ?? '';
+  const amount = ingredientAmount(ingredient);
 
   const [holdMenuOpen, setHoldMenuOpen] = React.useState(false);
   const holdFill = useHoldFill(LONG_PRESS_MS);

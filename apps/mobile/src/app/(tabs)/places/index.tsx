@@ -25,7 +25,7 @@ import {
   toast,
   useRowMenuSheet,
 } from '@homeup/ui';
-import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady } from '@homeup/core';
+import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady, undoToast } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { PlaceSheet } from '@/components/places/place-sheet';
@@ -61,7 +61,7 @@ export default function PlacesScreen() {
   const open = api.items.find((p) => p.id === openId) ?? null;
   const remove = (p: Place) => {
     const undo = api.remove(p.id);
-    toast.message(`Deleted ${p.name}`, { duration: 4000, action: { label: 'Undo', onPress: undo } });
+    undoToast(`Deleted ${p.name}`, undo);
   };
   const openMenu = (p: Place) =>
     rowMenu.open(placeRowMenu(p, { onOpen: () => setOpenId(p.id), onEdit: () => setForm({ place: p }), onDelete: () => remove(p) }));

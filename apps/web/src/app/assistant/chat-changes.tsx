@@ -9,59 +9,35 @@
 // fold under "Show all". A change with no row of its own (a meal plan night,
 // a calendar event) shows its summary line and opens its module.
 // Phone twin: apps/mobile/src/features/assistant/chat-changes.tsx.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronRight, EyeOff, PackageCheck, Plus, Undo2 } from "@/components/ui/icons";
 import {
-  CHANGES_SHOWN,
-  SHOWN_ITEMS_FOLD,
-  changeCaption,
+  WithLiveStores,
+  changeHref,
   focusLink,
-  type FocusKind,
-  changeGroups,
-  shownGroups,
+  replyGroups,
   suggestGroups,
-  addSuggestedGrocery,
-  suggestionNeeded,
-  checklists$,
-  costItems$,
-  groceryItems$,
-  householdTasks$,
-  listSetupStores,
-  recipes$,
-  setupItems$,
-  shopperWants$,
-  syncedGroupId,
-  useModules,
-  useReconnectSync,
-  useStoreHelpers,
+  undoAddedOf,
+  useChangeCard,
+  useSuggestedGroceries,
   type AssistantChange,
   type AssistantShown,
   type ChangeGroup,
-  type Checklist,
-  type CostItem,
-  type GroceryItem,
-  type HouseholdTask,
-  type Recipe,
-  type SetupItem,
-  type SetupStore,
-  type ShopperWant,
-  type SuggestGroup,
-  UNDOABLE_CHANGE_KINDS,
   type ChangeGroupAction,
+  type FocusKind,
   type LiveRowRef,
+  type LiveStores,
+  type SuggestGroup,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { sectionIconFor } from '@/lib/section-icons';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { SwipeActions } from '@/components/ui/swipe-actions';
-import { toast } from '@/lib/toast';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { useGroceryAux } from '@/app/groceries/use-grocery-aux';
 import { useLiveRowRenderer } from '@/components/capture/capture-search-results';
-import { useRows } from '@homeup/core';
 
 /**
  * `action`: a titled group's header link. `rowExtra`: what one row adds to
@@ -84,7 +60,7 @@ export function ChatChanges({
   extras?: ChatChangesExtras;
 }) {
   // What the reply shows (show_items) first: it is the answer; then what it changed.
-  const groups = useMemo(() => [...shownGroups(shown), ...changeGroups(changes)], [changes, shown]);
+  const groups = useMemo(() => replyGroups(changes, shown), [changes, shown]);
   // Things it offers to add (suggest_items) come last: they are the next step.
   const offers = useMemo(() => suggestGroups(shown), [shown]);
   if (!groups.length && !offers.length) return null;
@@ -104,97 +80,32 @@ const FreshContext = createContext(false);
 
 /** Opens the stores the rows read only when a reply changed something that has a row. */
 function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatChangesExtras }) {
-  const { group, currentUserId, groupMembers, memberProfiles } = useDataCache();
-  const groupId = group?.id ?? '';
-  const modules = useModules();
+  const { group, currentUserId } = useDataCache();
+  return (
+    <WithLiveStores groups={groups} groupId={group?.id} currentUserId={currentUserId} getClient={createClient}>
+      {(stores) => <LiveChangesBody groups={groups} extras={extras} stores={stores} />}
+    </WithLiveStores>
+  );
+}
+
+function LiveChangesBody({ groups, extras, stores }: { groups: ChangeGroup[]; extras?: ChatChangesExtras; stores: LiveStores }) {
+  const { currentUserId, groupMembers, memberProfiles } = useDataCache();
   const router = useRouter();
-  const synced = (store$: { collection: string }) => syncedGroupId(store$, groupId || null, modules.enabled);
-  const tasks$ = householdTasks$(synced(householdTasks$));
-  const groceries$ = groceryItems$(synced(groceryItems$));
-  const costs$ = costItems$(synced(costItems$));
-  const setup$ = setupItems$(synced(setupItems$));
-  const recipesStore$ = recipes$(synced(recipes$));
-  const checklistsStore$ = checklists$(synced(checklists$));
-  const shopperStore$ = shopperWants$(synced(shopperWants$));
-  useReconnectSync(tasks$);
-  useReconnectSync(groceries$);
-  useReconnectSync(costs$);
-  useReconnectSync(setup$);
-  useReconnectSync(recipesStore$);
-  useReconnectSync(checklistsStore$);
-  useReconnectSync(shopperStore$);
-  const tasks = useRows(tasks$);
-  const groceries = useRows(groceries$);
-  const costItems = useRows(costs$);
-  const setupItems = useRows(setup$);
-  const recipes = useRows(recipesStore$);
-  const checklists = useRows(checklistsStore$);
-  const shopperWants = useRows(shopperStore$);
-  const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } = useStoreHelpers(tasks$, currentUserId);
-  const { writeRow: writeGrocery, softDeleteRow: softDeleteGrocery } = useStoreHelpers(groceries$, currentUserId);
-  const { patchRow: patchCost, softDeleteRow: softDeleteCost } = useStoreHelpers(costs$, currentUserId);
-  const { patchRow: patchSetup, softDeleteRow: softDeleteSetup } = useStoreHelpers(setup$, currentUserId);
-  const groceryAux = useGroceryAux(groups.some((g) => g.rowKind === 'groceries') ? groupId : null);
-  const [setupStores, setSetupStores] = useState<SetupStore[]>([]);
-  const wantsSetup = groups.some((g) => g.rowKind === 'setup');
-  useEffect(() => {
-    if (!groupId || !wantsSetup) return;
-    let cancelled = false;
-    listSetupStores(createClient(), groupId)
-      .then((rows) => {
-        if (!cancelled) setSetupStores(rows);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId, wantsSetup]);
 
   // An item's full editor lives on its own page; the row's quick edits work here.
   // A tap opens the item in its own list, scrolled to it (focusLink).
   const openItem = (kind: FocusKind) => (item: { id: string }) => router.push(focusLink(kind, item.id));
   const renderRow = useLiveRowRenderer({
-    groupId,
+    ...stores,
     currentUserId,
     groupMembers,
     memberProfiles,
-    tasks,
-    groceries,
-    costItems,
-    setupItems,
-    recipes,
-    checklists,
-    shopperWants,
-    setupStores,
-    onSetupStoreCreated: (store) => setSetupStores((prev) => [...prev, store]),
-    customAisles: groceryAux.customAisles,
-    libraryPriceFor: groceryAux.priceFor,
-    writeTask,
-    patchTask,
-    softDeleteTask,
-    writeGrocery,
-    softDeleteGrocery,
-    patchCost,
-    softDeleteCost,
-    patchSetup,
-    softDeleteSetup,
     onEditTask: openItem('task'),
     onEditGrocery: openItem('grocery'),
     onEditCost: openItem('cost'),
     onEditSetup: openItem('setup'),
     onBeforeNavigate: () => {},
   });
-
-  // Undo takes back what this reply added, through the same soft delete the pages use.
-  const undoAdded = (g: ChangeGroup) => {
-    for (const c of g.changes) {
-      if (!c.id) continue;
-      if (g.rowKind === 'tasks') softDeleteTask(c.id);
-      else if (g.rowKind === 'costs') softDeleteCost(c.id);
-      else if (g.rowKind === 'setup') softDeleteSetup(c.id);
-      else if (g.rowKind === 'groceries') softDeleteGrocery(c.id);
-    }
-  };
 
   return (
     <>
@@ -205,7 +116,7 @@ function LiveChanges({ groups, extras }: { groups: ChangeGroup[]; extras?: ChatC
           renderRow={renderRow}
           action={extras?.action?.(g) ?? null}
           rowExtra={extras?.rowExtra ? (id) => extras.rowExtra!(g, id) : undefined}
-          onUndo={!g.title && UNDOABLE_CHANGE_KINDS.has(g.rowKind ?? '') && g.changes.every((c) => c.verb === 'added' && c.id) ? () => undoAdded(g) : undefined}
+          onUndo={undoAddedOf(g, stores)}
         />
       ))}
     </>
@@ -228,21 +139,14 @@ function ChangeCard({
 }) {
   const router = useRouter();
   const fresh = useContext(FreshContext);
-  const [all, setAll] = useState(false);
-  const [undone, setUndone] = useState(false);
-  // A shown group (show_items) lists only the items this person's stores hold, and folds later.
-  const listed = group.title && renderRow ? group.changes.filter((c) => c.id && renderRow({ section: group.rowKind!, id: c.id })) : group.changes;
-  const shown = all ? listed : listed.slice(0, group.title ? SHOWN_ITEMS_FOLD : CHANGES_SHOWN);
-  const hidden = listed.length - shown.length;
-  if (group.title && listed.length === 0) return null;
+  const card = useChangeCard({ group, renderRow, onUndo });
+  if (card.empty) return null;
   const Icon = sectionIconFor(group.module);
-  const caption = changeCaption(group.changes, group.label);
   const line = (c: AssistantChange, i: number) => {
     const live = renderRow && group.rowKind && c.id ? renderRow({ ...rowExtra?.(c.id), section: group.rowKind, id: c.id }) : null;
     if (live) return <div key={c.id ?? i}>{live}</div>;
     // No row of its own (or the item is gone): the summary line, opening the item where it lives.
-    // A removed item has nothing to open.
-    const href = c.verb === 'removed' ? null : c.href ?? group.href;
+    const href = changeHref(c, group);
     const body = (
       <>
         <LeadingTile sectionId={group.module} Icon={Icon} size="sm" />
@@ -275,10 +179,10 @@ function ChangeCard({
           <span className="min-w-0 flex-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{group.title}</span>
         ) : (
           <>
-            <span className={cn('grid size-4 place-items-center rounded-full text-card', undone ? 'bg-muted-foreground' : 'bg-success')}>
-              {undone ? <Undo2 className="size-2.5" /> : <Check className="size-2.5" strokeWidth={3} />}
+            <span className={cn('grid size-4 place-items-center rounded-full text-card', card.undone ? 'bg-muted-foreground' : 'bg-success')}>
+              {card.undone ? <Undo2 className="size-2.5" /> : <Check className="size-2.5" strokeWidth={3} />}
             </span>
-            <span className="min-w-0 flex-1 text-xs font-medium text-muted-foreground">{undone ? 'Undone' : caption}</span>
+            <span className="min-w-0 flex-1 text-xs font-medium text-muted-foreground">{card.caption}</span>
           </>
         )}
         {action && !onUndo ? (
@@ -290,27 +194,24 @@ function ChangeCard({
             {action.label}
           </button>
         ) : null}
-        {onUndo && !undone ? (
+        {card.undo ? (
           <button
             type="button"
-            onClick={() => {
-              onUndo();
-              setUndone(true);
-            }}
-            aria-label={`Undo: ${caption}`}
+            onClick={card.undo}
+            aria-label={card.undoLabel}
             className="h-8 rounded-lg px-2 text-xs font-medium text-foreground hover:bg-muted"
           >
             Undo
           </button>
         ) : null}
       </div>
-      {!undone && (
+      {!card.undone && (
         <ListGroup className={cn(fresh && 'spectrum-once relative')}>
-          {shown.map(line)}
-          {hidden > 0 && (
+          {card.shown.map(line)}
+          {card.hidden > 0 && (
             <ListItem asChild>
-              <button type="button" className="cursor-pointer justify-center text-sm font-medium text-foreground" onClick={() => setAll(true)}>
-                Show all {listed.length}
+              <button type="button" className="cursor-pointer justify-center text-sm font-medium text-foreground" onClick={card.showAll}>
+                Show all {card.total}
               </button>
             </ListItem>
           )}
@@ -386,32 +287,14 @@ export function SuggestLine({
  */
 function SuggestCard({ group }: { group: SuggestGroup }) {
   const { group: household, currentUserId } = useDataCache();
-  const modules = useModules();
-  const groupId = household?.id ?? null;
-  const items$ = groceryItems$(syncedGroupId(groceryItems$, groupId, modules.enabled));
-  useReconnectSync(items$);
-  const items = useRows(items$);
-  const { writeRow, patchRow } = useStoreHelpers(items$, currentUserId);
-  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-  const rows = group.items.filter((it) => !dismissed.has(it.name) && !suggestionNeeded(it.name, items));
-  if (!groupId || !modules.isEnabled('groceries') || rows.length === 0) return null;
-  const add = (list: typeof rows) => {
-    let n = 0;
-    for (const it of list) {
-      const change = addSuggestedGrocery({ groupId, suggestion: it, items, createdBy: currentUserId ?? null });
-      if (!change) continue;
-      if ('write' in change) writeRow(change.write);
-      else patchRow(change.patch.id, change.patch.changes);
-      n++;
-    }
-    if (n > 0) toast(n === 1 ? `Added ${list[0].name} to the list` : `Added ${n} to the list`);
-  };
+  const { rows, addAll } = useSuggestedGroceries({ group, groupId: household?.id, currentUserId });
+  if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-1.5 px-1">
         <span className="min-w-0 flex-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{group.title}</span>
-        {rows.length > 1 && (
-          <button type="button" onClick={() => add(rows)} className="h-8 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted">
+        {addAll && (
+          <button type="button" onClick={addAll} className="h-8 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-muted">
             Add all
           </button>
         )}
@@ -421,10 +304,10 @@ function SuggestCard({ group }: { group: SuggestGroup }) {
           <SuggestLine
             key={it.name}
             title={it.name}
-            meta={[it.quantity ? `${it.quantity}${it.unit ? ` ${it.unit}` : ''}` : null, it.note].filter(Boolean).join(', ') || null}
+            meta={it.meta}
             dismissLabel="Not needed"
-            onAdd={() => add([it])}
-            onDismiss={() => setDismissed((d) => new Set(d).add(it.name))}
+            onAdd={it.add}
+            onDismiss={it.dismiss}
           />
         ))}
       </ListGroup>

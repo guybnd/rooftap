@@ -10,7 +10,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LoadingPage } from "@/components/ui/page-loading";
 import { Plus, House } from "@/components/ui/icons";
-import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady } from '@homeup/core';
+import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady, undoToast } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
@@ -18,7 +18,6 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
 import { OfflineHint } from '@/components/offline-hint';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { PlaceSheet } from '@/components/places/place-sheet';
@@ -63,7 +62,7 @@ function PlacesScreen() {
 
   const lede = placesLede(api.items);
   const open = api.items.find((p) => p.id === openId) ?? null;
-  const remove = (p: Place) => toastUndoAction(`Deleted ${p.name}`, api.remove(p.id));
+  const remove = (p: Place) => undoToast(`Deleted ${p.name}`, api.remove(p.id));
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>

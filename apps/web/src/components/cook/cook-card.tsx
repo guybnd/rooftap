@@ -18,7 +18,7 @@ import {
   cookHasRunningTimer,
   useSharedCookClock,
   type RunningCook,
-  type UseCooks,
+  type UseCooks, undoToast
 } from '@homeup/core';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -53,7 +53,7 @@ export function CookCard({
   const stop = () => {
     if (onStop) return onStop();
     cooks.finish(id);
-    toast(`Stopped cooking ${recipe.title}`, { action: { label: 'Undo', onClick: () => cooks.restore(id) } });
+    undoToast(`Stopped cooking ${recipe.title}`, () => cooks.restore(id));
   };
 
   return (

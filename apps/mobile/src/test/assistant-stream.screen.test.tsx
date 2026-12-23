@@ -19,6 +19,13 @@ vi.mock('@homeup/core', async (original) => {
       calls.parsed.push(text);
       return m.parseReply(text);
     },
+  };
+});
+// The thread's stores are core's own (use-live-changes.ts), so the count sits on core's file.
+vi.mock('../../../../packages/core/src/data/setup-stores', async (original) => {
+  const m = (await original()) as typeof import('@homeup/core');
+  return {
+    ...m,
     listSetupStores: (...args: Parameters<typeof m.listSetupStores>) => {
       calls.setupStores++;
       return m.listSetupStores(...args);

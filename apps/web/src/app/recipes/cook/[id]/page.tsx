@@ -11,33 +11,16 @@
 // (module feature off, or an older server) it still steps through locally.
 // With the Assistant on, the sparkle asks about the recipe (R7, cook-ask.tsx).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { use$ } from '@legendapp/state/react';
-import { toast } from '@/lib/toast';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X, ChefHat } from "@/components/ui/icons";
-import {
-  recipes$,
-  recipeIngredients$,
-  ingredientPillLabel,
-  meterSegments,
-  recipeSteps,
-  stepIngredients,
-  stepSpeech,
-  pageReady,
-  useCooks,
-  useStoreAnswered,
-  useReconnectSync,
-  type Recipe,
-  type RecipeIngredient,
-} from '@homeup/core';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, ChefHat } from "@/components/ui/icons";
+import { ingredientPillLabel, stepSpeech, useCookPage } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
 import { LoadingPage } from '@/components/ui/page-loading';
 import { CookAsk } from '@/components/cook/cook-ask';
 import { CookStepTimers } from '@/components/cook/cook-step-timers';
-import { useRows } from '@homeup/core';
 
 function useWakeLock(active: boolean): void {
   useEffect(() => {
@@ -71,49 +54,9 @@ export default function CookModePage() {
   const router = useRouter();
   const { id: recipeId } = useParams<{ id: string }>();
   const { group, currentUserId } = useDataCache();
-  const recs$ = recipes$(group?.id);
-  const ings$ = recipeIngredients$(group?.id);
-  useReconnectSync(recs$);
-  useReconnectSync(ings$);
-  const recipe = use$(() => {
-    const r = ((recs$.get() ?? {}) as Record<string, Recipe>)[recipeId];
-    return r && !r.deleted ? r : null;
-  });
-  const answered = useStoreAnswered(recs$);
-  const allIngredients = useRows(ings$, (i) => i.recipe_id === recipeId);
-  // Keyed on the method fields: a saved edit changes the row in place, so the
-  // recipe object itself can stay the same.
-  const methodText = recipe?.instructions;
-  const methodSteps = recipe?.steps;
-  const steps = useMemo(
-    () => (recipe ? recipeSteps({ instructions: methodText ?? null, steps: methodSteps }) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [!!recipe, methodText, methodSteps],
-  );
-
-  const cooks = useCooks(group?.id, currentUserId);
-  const cook = cooks.cookForRecipe(recipeId);
-  const [localStep, setLocalStep] = useState(0);
-  const step = cook ? cook.step : Math.min(localStep, Math.max(0, steps.length - 1));
-
-  // Opening cook mode starts the cook (or picks up the one running).
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current || !cooks.enabled || !recipe || cook) return;
-    started.current = true;
-    cooks.start(recipeId);
-  }, [cooks, recipe, cook, recipeId]);
+  const { ready, recipe, steps, step, current, used, meter, last, cooks, cook, go, stop } = useCookPage(group?.id, currentUserId, recipeId);
 
   useWakeLock(!!recipe);
-
-  const go = useCallback(
-    (delta: number) => {
-      const next = Math.min(Math.max(0, step + delta), Math.max(0, steps.length - 1));
-      if (cook) cooks.setStep(cook.session.id, next);
-      else setLocalStep(next);
-    },
-    [cook, cooks, step, steps.length],
-  );
 
   // ── Read aloud ───────────────────────────────────────────────────────────
   const [reading, setReading] = useState(false);
@@ -150,7 +93,7 @@ export default function CookModePage() {
   if (!group || !recipe) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6 text-muted-foreground">
-        {group && pageReady(answered, recipe) ? (
+        {group && ready ? (
           <span>
             Recipe not found.{' '}
             <Link href="/recipes" className="text-primary">
@@ -164,17 +107,10 @@ export default function CookModePage() {
     );
   }
 
-  const current = steps[step];
-  const used = current ? stepIngredients(current, allIngredients) : [];
-  const meter = meterSegments(step + 1, Math.max(1, steps.length));
-  const last = step >= steps.length - 1;
   const leave = () => router.push(`/recipes/${recipeId}`);
   // Stop before the last step: the cook ends, with Undo, and you leave.
   const stopCooking = () => {
-    if (!cook || !recipe) return;
-    const id = cook.session.id;
-    cooks.finish(id);
-    toast(`Stopped cooking ${recipe.title}`, { action: { label: 'Undo', onClick: () => cooks.restore(id) } });
+    stop();
     leave();
   };
 

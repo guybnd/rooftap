@@ -16,24 +16,16 @@ import {
   SearchablePicker,
   SegmentedControl,
   cn,
-  type PickerOption,
 } from '@homeup/ui';
 import {
-  CADENCE_LABEL,
-  CATEGORY_META,
   formatMoney,
-  costFormFrom,
-  costNeedsReminderSync,
-  costRowFromForm,
-  useCostCategoryChoices,
-  syncCostReminders,
-  useModules,
   type CostCategory,
   type CostItem,
   currencySymbol,
+  useCostForm,
+  CADENCE_LABEL,
   COST_CADENCE_OPTIONS,
 } from '@homeup/core';
-import { randomUUID } from '@/lib/uuid';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { CostDocuments } from './cost-documents';
 import { CostBankLink } from './cost-bank-link';
@@ -64,50 +56,18 @@ interface CostModalProps {
 
 
 export function CostModal({ open, item, groupId, currentUserId, defaultName, defaultStartDate, defaultCategory, onArchive, onClose, onSave }: CostModalProps) {
-  const [form, setForm] = React.useState(() => costFormFrom(item, { name: defaultName, category: defaultCategory, startDate: defaultStartDate }));
-  // A new price from a date on, for a recurring cost (core costPriceOn).
-  const [priceFrom, setPriceFrom] = React.useState('');
-  const [newPrice, setNewPrice] = React.useState<number | null>(null);
-  const categoryChoices = useCostCategoryChoices(form.category);
-  const categoryPickerOptions = React.useMemo<PickerOption[]>(
-    () => categoryChoices.map((c) => ({ value: c, primary: CATEGORY_META[c].label })),
-    [categoryChoices]
-  );
-
-  const isRecurring = form.cadence !== 'one_off';
-  const modules = useModules();
-  // Modules: naming Tasks as where the reminder lands needs household and costs;
-  // the reminder itself is created either way (module-features.ts).
-  const reminderInTasks = modules.feature('tasks.from-cost');
-  // Modules: attachments need documents and costs (module-features.ts).
-  const docsLinked = modules.feature('documents.costs');
-  // Provider, Contract start/end, Discount ends, Attachments
-  const detailsCount = (isRecurring ? 4 : 0) + (docsLinked ? 1 : 0);
-  const canSave = form.name.trim().length > 0 && form.amount != null && Number.isFinite(form.amount);
-
-  const save = () => {
-    if (!canSave) return;
-
-    const saved = costRowFromForm(form, {
-      item,
-      groupId,
-      priceChange: { from: priceFrom, dollars: newPrice },
-      fresh: { id: randomUUID(), createdBy: currentUserId, stamp: null },
-    });
-
-    onSave(saved);
-    onClose();
-
-    // Hearth E1-E4/M3: reminder sync is a side-effect of the committed save,
-    // and remains fire-and-forget so the local write is never blocked offline.
-    if (costNeedsReminderSync(saved, item)) {
-      try {
-        void syncCostReminders(saved, getCurrentSupabaseClient()).catch(() => {});
-      } catch {
-        // Client may not be bound during cold boot; the local cost save stands.
-      }
-    }
-  };
+  const { form, set, categoryOptions, recurring, documents, reminderInTasks, detailsCount, canSubmit, submit } = useCostForm({
+    open,
+    item,
+    groupId,
+    currentUserId,
+    name: defaultName,
+    category: defaultCategory,
+    startDate: defaultStartDate,
+    getClient: getCurrentSupabaseClient,
+    onSave,
+    onClose,
+  });
 
   const previewContent = item ? (
     <>
@@ -122,6 +82,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
     </>
   ) : undefined;
 
+
   return (
     <ItemFormSheet
       section={COSTS_SECTION}
@@ -131,12 +92,12 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
       }}
       title={item ? 'Edit cost' : 'Add cost'}
       previewContent={previewContent}
-      onSubmit={save}
-      canSubmit={canSave}
+      onSubmit={submit}
+      canSubmit={canSubmit}
     >
       <FormSection>
         <FieldRow label="Name" required>
-          <Input value={form.name} onChangeText={(name) => setForm((f) => ({ ...f, name }))} placeholder="e.g. Rent, Netflix, Internet" autoFocus />
+          <Input value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Rent, Netflix, Internet" autoFocus />
         </FieldRow>
 
         <FieldRow
@@ -146,7 +107,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
               accessibilityRole="switch"
               accessibilityState={{ checked: form.is_estimate }}
               accessibilityLabel="Estimate"
-              onPress={() => setForm((f) => ({ ...f, is_estimate: !f.is_estimate }))}
+              onPress={() => set({ is_estimate: !form.is_estimate })}
               hitSlop={8}
             >
               <Text className={cn('text-xs font-medium', form.is_estimate ? 'text-primary' : 'text-muted-foreground')}>
@@ -157,7 +118,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
         >
           <DragNumberField
             value={form.amount}
-            onChange={(amount) => setForm((f) => ({ ...f, amount }))}
+            onChange={(amount) => set({ amount })}
             step={1}
             min={0}
             precision={2}
@@ -169,9 +130,9 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
 
         <FieldRow label="Category">
           <SearchablePicker
-            options={categoryPickerOptions}
+            options={categoryOptions}
             value={form.category}
-            onChange={(category) => setForm((f) => ({ ...f, category: category as CostCategory }))}
+            onChange={(category) => set({ category: category as CostCategory })}
             placeholder="Category..."
             searchPlaceholder="Search..."
             ariaLabel="Category"
@@ -182,7 +143,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
           <SegmentedControl
             options={CADENCE_SEGMENTS}
             value={form.cadence}
-            onChange={(cadence) => setForm((f) => ({ ...f, cadence }))}
+            onChange={(cadence) => set({ cadence })}
             wrap
             size="sm"
             accessibilityLabel="Frequency"
@@ -192,7 +153,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
         <FieldRow label="Notes">
           <Input
             value={form.notes}
-            onChangeText={(notes) => setForm((f) => ({ ...f, notes }))}
+            onChangeText={(notes) => set({ notes })}
             placeholder="Any details..."
             multiline
             className="h-20 text-top"
@@ -206,13 +167,13 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
           category={form.category as CostCategory}
           amountCents={Math.round((form.amount ?? 0) * 100)}
           estimate={form.is_estimate}
-          onAmount={(cents) => setForm((f) => ({ ...f, amount: cents / 100 }))}
+          onAmount={(cents) => set({ amount: cents / 100 })}
           line={item}
           onMerged={onClose}
         />
       ) : null}
 
-      {isRecurring && item?.id && onArchive ? (
+      {recurring && item?.id && onArchive ? (
         <FormSection title="Price from a date">
           {(item.price_changes ?? []).map((c) => (
             <Text key={c.from} className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
@@ -220,11 +181,11 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
             </Text>
           ))}
           <FieldRow label="New price starts" hint="Earlier months keep the old price.">
-            <DatePicker value={priceFrom} onChange={setPriceFrom} />
+            <DatePicker value={form.priceFrom} onChange={(priceFrom) => set({ priceFrom })} />
           </FieldRow>
-          {priceFrom ? (
+          {form.priceFrom ? (
             <FieldRow label="New price">
-              <DragNumberField value={newPrice} onChange={setNewPrice} step={1} min={0} precision={2} prefix={currencySymbol()} placeholder="0.00" accessibilityLabel="New price" />
+              <DragNumberField value={form.newPrice} onChange={(newPrice) => set({ newPrice })} step={1} min={0} precision={2} prefix={currencySymbol()} placeholder="0.00" accessibilityLabel="New price" />
             </FieldRow>
           ) : null}
         </FormSection>
@@ -249,36 +210,36 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
 
       {detailsCount > 0 && (
         <DetailsDisclosure count={detailsCount}>
-          {isRecurring && (
+          {recurring && (
             <FormSection title="Contract">
               <FieldRow label="Provider">
-                <Input value={form.provider} onChangeText={(provider) => setForm((f) => ({ ...f, provider }))} placeholder="e.g. AGL, Telstra" />
+                <Input value={form.provider} onChangeText={(provider) => set({ provider })} placeholder="e.g. AGL, Telstra" />
               </FieldRow>
 
               <FieldRow
                 label="Contract start"
                 action={
                   form.start_date ? (
-                    <Button size="xs" variant="ghost" onPress={() => setForm((f) => ({ ...f, start_date: '' }))}>
+                    <Button size="xs" variant="ghost" onPress={() => set({ start_date: '' })}>
                       Clear
                     </Button>
                   ) : undefined
                 }
               >
-                <DatePicker value={form.start_date} onChange={(v) => setForm((f) => ({ ...f, start_date: v }))} />
+                <DatePicker value={form.start_date} onChange={(v) => set({ start_date: v })} />
               </FieldRow>
 
               <FieldRow
                 label="Contract end"
                 action={
                   form.end_date ? (
-                    <Button size="xs" variant="ghost" onPress={() => setForm((f) => ({ ...f, end_date: '' }))}>
+                    <Button size="xs" variant="ghost" onPress={() => set({ end_date: '' })}>
                       Clear
                     </Button>
                   ) : undefined
                 }
               >
-                <DatePicker value={form.end_date} onChange={(v) => setForm((f) => ({ ...f, end_date: v }))} />
+                <DatePicker value={form.end_date} onChange={(v) => set({ end_date: v })} />
               </FieldRow>
 
               <FieldRow
@@ -286,18 +247,18 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
                 hint={reminderInTasks ? 'A reminder will appear in Tasks before this date.' : "You'll get a reminder before this date."}
                 action={
                   form.discount_end_date ? (
-                    <Button size="xs" variant="ghost" onPress={() => setForm((f) => ({ ...f, discount_end_date: '' }))}>
+                    <Button size="xs" variant="ghost" onPress={() => set({ discount_end_date: '' })}>
                       Clear
                     </Button>
                   ) : undefined
                 }
               >
-                <DatePicker value={form.discount_end_date} onChange={(v) => setForm((f) => ({ ...f, discount_end_date: v }))} />
+                <DatePicker value={form.discount_end_date} onChange={(v) => set({ discount_end_date: v })} />
               </FieldRow>
             </FormSection>
           )}
 
-          {docsLinked && (
+          {documents && (
             <FormSection>
               <FieldRow label="Attachments">
                 {item?.id ? (

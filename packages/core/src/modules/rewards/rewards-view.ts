@@ -193,3 +193,8 @@ export function perkValueField(kind: RewardPerkKind): { label: string; placehold
   if (kind === 'amount') return { label: 'Amount', placeholder: '5' };
   return { label: 'Times points', placeholder: '2' };
 }
+
+/** A store match's line: the best perk's conditions or name, and that no card is added yet. */
+export function storeMatchMeta({ best, cards }: StoreMatch): string {
+  return [best ? best.conditions ?? best.title : 'No perks saved', cards.length === 0 ? 'no card added' : null].filter(Boolean).join(' · ');
+}

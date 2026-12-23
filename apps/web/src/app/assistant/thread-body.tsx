@@ -7,23 +7,25 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { ChevronRight } from "@/components/ui/icons";
 import {
+  LiveStoresProvider,
+  OwnLiveStores,
   arriveDelayMs,
   askGreeting,
   askStarters,
   getSectionByPath,
-  mentionOptions,
-  minutesLeft,
-  moduleHelper,
+  liveNeeds,
   useBriefOnShow,
   useBriefSlot,
-  useThreadWindow,
   useModules,
+  useThreadFooter,
+  useThreadWindow,
   type AssistantThread,
 } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useDataCache } from '@/lib/data-cache';
+import { createClient } from '@/lib/supabase/client';
 import { LoadFailed } from '@/components/load-failed';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -141,10 +143,15 @@ export function ThreadMessages({ thread, className, offline = false }: { thread:
   const briefSlot = useBriefSlot(helper, messages);
   // A long chat opens on its latest messages; older ones wait behind Show earlier, so it paints at once.
   const { start, showEarlier } = useThreadWindow(messages.length, briefSlot);
+  // The replies on show read the stores their changed rows need once, for the whole thread.
+  const needs = useMemo(() => liveNeeds(messages.slice(start)), [messages, start]);
+  const { group, currentUserId } = useDataCache();
   const briefRef = useRef<HTMLDivElement>(null);
   const brief = helper ? (
     <div key="brief" ref={briefRef}>
-      <HelperBrief helper={helper} />
+      <OwnLiveStores>
+        <HelperBrief helper={helper} />
+      </OwnLiveStores>
     </div>
   ) : null;
   // The brief is the last thing on show (nothing asked this visit): the chat opens at its top, not its end.
@@ -155,49 +162,51 @@ export function ThreadMessages({ thread, className, offline = false }: { thread:
     else endRef.current?.scrollIntoView({ block: 'end' });
   }, [briefLast, messages.length, sending, loading, draft?.text.length, draft?.status]);
   return (
-    <div className={cn('space-y-5 py-4', className)}>
-      {loadError && !loading && <LoadFailed message={loadError} onRetry={() => void reload()} />}
-      {loading ? (
-        <ThreadLoading />
-      ) : loadError && messages.length === 0 ? null : messages.length === 0 && !sending ? (
-        kind === 'household' && !helper ? (
-          <p className="px-1 py-10 text-center text-sm text-muted-foreground">
-            The household chat. Talk to each other here, and tag @Rooftap when you want it to look something up or make a change.
-          </p>
-        ) : helper ? (
-          brief
+    <LiveStoresProvider needs={needs} groupId={group?.id} currentUserId={currentUserId} getClient={createClient}>
+      <div className={cn('space-y-5 py-4', className)}>
+        {loadError && !loading && <LoadFailed message={loadError} onRetry={() => void reload()} />}
+        {loading ? (
+          <ThreadLoading />
+        ) : loadError && messages.length === 0 ? null : messages.length === 0 && !sending ? (
+          kind === 'household' && !helper ? (
+            <p className="px-1 py-10 text-center text-sm text-muted-foreground">
+              The household chat. Talk to each other here, and tag @Rooftap when you want it to look something up or make a change.
+            </p>
+          ) : helper ? (
+            brief
+          ) : (
+            <AskEmpty onAsk={(text) => void send(text)} disabled={offline || !!blocked} />
+          )
         ) : (
-          <AskEmpty onAsk={(text) => void send(text)} disabled={offline || !!blocked} />
-        )
-      ) : (
-        [
-          start > 0 ? (
-            <div key="earlier" className="flex justify-center">
-              <button type="button" onClick={showEarlier} className="h-9 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-muted">
-                Show earlier
-              </button>
-            </div>
-          ) : null,
-          ...messages.slice(start).map((m, j) => {
-          const i = start + j;
-          return [
-          i === briefSlot ? brief : null,
-          <MessageBubble
-            key={m.id}
-            message={m}
-            showAuthor={kind === 'household'}
-            showCost={showCost}
-            busy={deciding === m.id}
-            onDecide={(mid, d, picks) => void decide(mid, d, picks)}
-          />,
-          ];
-          }),
-        ]
-      )}
-      {messages.length > 0 && briefSlot === messages.length && !sending && brief}
-      {thinking && <Thinking draft={draft} />}
-      <div ref={endRef} />
-    </div>
+          [
+            start > 0 ? (
+              <div key="earlier" className="flex justify-center">
+                <button type="button" onClick={showEarlier} className="h-9 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-muted">
+                  Show earlier
+                </button>
+              </div>
+            ) : null,
+            ...messages.slice(start).map((m, j) => {
+            const i = start + j;
+            return [
+            i === briefSlot ? brief : null,
+            <MessageBubble
+              key={m.id}
+              message={m}
+              showAuthor={kind === 'household'}
+              showCost={showCost}
+              busy={deciding === m.id}
+              onDecide={(mid, d, picks) => void decide(mid, d, picks)}
+            />,
+            ];
+            }),
+          ]
+        )}
+        {messages.length > 0 && briefSlot === messages.length && !sending && brief}
+        {thinking && <Thinking draft={draft} />}
+        <div ref={endRef} />
+      </div>
+    </LiveStoresProvider>
   );
 }
 
@@ -243,48 +252,31 @@ export function ThreadFooter({
   onListening?: (on: boolean) => void;
   className?: string;
 }) {
-  const { conversation, kind, blocked, sending, send, closed, resume, helper } = thread;
-  const briefOnShow = useBriefOnShow(thread);
-  // A helper chat the household shares answers every message, so it needs no tags.
-  const room = kind === 'household' && !helper;
-  const left = conversation && !closed ? minutesLeft(conversation) : null;
+  const { sending, send, resume } = thread;
   const { groupMembers, memberProfiles, currentUserId } = useDataCache();
-  const mentions = useMemo(
-    () => (room ? mentionOptions(groupMembers, memberProfiles, currentUserId) : undefined),
-    [room, groupMembers, memberProfiles, currentUserId]
-  );
+  const footer = useThreadFooter({ thread, offline, groupMembers, memberProfiles, currentUserId });
   return (
     <div className={cn('flex flex-col gap-2', band && 'border-t border-border bg-muted/40 pt-2.5', className)}>
-      {blocked && blocked !== 'assistant_conversation_closed' && <AssistantNotice code={blocked} />}
-      {closed || blocked === 'assistant_conversation_closed' ? (
+      {footer.notice && <AssistantNotice code={footer.notice} />}
+      {footer.closed ? (
         <ClosedFooter onContinue={resume} onFresh={onFresh} />
       ) : (
         <>
-          {lookingAt && !thread.messages.length && !thread.loading && <LookingAt path={lookingAt} />}
-          {helper && briefOnShow && <HelperAskChips helper={helper} onAsk={(text) => void send(text)} disabled={offline || !!blocked} />}
+          {lookingAt && footer.fresh && <LookingAt path={lookingAt} />}
+          {footer.asks && <HelperAskChips helper={footer.asks} onAsk={(text) => void send(text)} disabled={footer.asksDisabled} />}
           <Composer
-            placeholder={
-              room
-                ? 'Message the household, tag @Rooftap to ask it'
-                : helper && kind === 'household'
-                  ? 'Ask the helper, everyone at home sees it'
-                  : helper
-                    ? `Ask the ${moduleHelper(helper)?.label ?? 'helper'}`
-                    : conversation
-                      ? 'Ask a follow-up'
-                      : 'Ask Rooftap anything'
-            }
-            disabled={offline || blocked === 'assistant_requires_plus' || (blocked === 'assistant_not_configured' && !room)}
+            placeholder={footer.placeholder}
+            disabled={footer.disabled}
             busy={sending}
             autoFocus={autoFocus || thread.resumed}
             photos={thread.photos}
-            mentions={mentions}
+            mentions={footer.mentions}
             voice
             onListening={onListening}
             onSend={send}
           />
-          {!band && left != null && left > 0 && (
-            <p className="px-2 text-[11px] text-muted-foreground">Takes follow-ups for {left} more min. Pin it to keep it as a chat.</p>
+          {!band && footer.leftNote && (
+            <p className="px-2 text-[11px] text-muted-foreground">{footer.leftNote}</p>
           )}
         </>
       )}

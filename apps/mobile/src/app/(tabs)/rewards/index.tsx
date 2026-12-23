@@ -23,19 +23,14 @@ import {
   Text,
   useRowMenuSheet, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
-  MOTION_DURATIONS_MS,
   REWARDS_PANELS,
   REWARDS_TABS,
-  bestCardByShop,
-  rewardsKpis,
-  useModules,
-  useSaveUserSettings,
-  useScreenPanels,
-  walletItemStats,
-  dialog,
+  useSavedScreenPanels,
+  useRewardsPage,
+  useSheetValue,
+  storeMatchMeta,
   cardFaceColor,
   cardHolderLabel,
-  cardTitle,
   currencySymbol,
   perkEndsCaption,
   perkListGroups,
@@ -43,74 +38,42 @@ import {
   perkValueLabel,
   useHouseholdCurrency,
   useRewards,
-  useRewardsScreen,
-  walletCardDetail,
-  type LoyaltyCard,
   type RewardPerk,
   type RewardScheme,
   type StoreMatch,
   pageReady,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSettingsApp } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { MiniFace } from '@/features/rewards/card-face';
 import { BestCardPanel, RewardsKpiGrid, WalletItem } from '@/features/rewards/wallet-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { CardSheet } from '@/features/rewards/card-sheet';
 import { CardFormSheet } from '@/features/rewards/card-form-sheet';
 import { SchemeSheet } from '@/features/rewards/scheme-sheet';
 import { Chip } from '@/features/rewards/chip';
 import { FirstSteps } from '@/components/first-steps';
 
-/**
- * One sheet's mount and open state, kept apart so its exit animation can play
- * before it unmounts (HOUP-191). `show` opens it with a value.
- */
-function useSheetState<T>() {
-  const [value, setValue] = React.useState<T | null>(null);
-  const [open, setOpen] = React.useState(false);
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = React.useCallback((next: T) => {
-    if (timer.current) clearTimeout(timer.current);
-    setValue(next);
-    setOpen(true);
-  }, []);
-  const hide = React.useCallback(() => {
-    setOpen(false);
-    timer.current = setTimeout(() => setValue(null), MOTION_DURATIONS_MS.exit);
-  }, []);
-  React.useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-  return { value, open, show, hide };
-}
-
 export default function RewardsScreen() {
   const insets = useSafeAreaInsets();
-  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
-  const modules = useModules();
-  const [panelsOpen, setPanelsOpen] = React.useState(false);
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
-  const panels = useScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
+  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
   const rewards = useRewards(group?.id, currentUserId);
-  const screen = useRewardsScreen(rewards, currentUserId);
-  const { today, tab, setTab, query, setQuery, wallet, matches, livePerks, ending, quickStores, schemeById, partnerName, searching, topWithCard, lede } =
-    screen;
-  const cardSheet = useSheetState<string>();
-  const formSheet = useSheetState<{ id: string | null }>();
-  const schemeSheet = useSheetState<string>();
+  const cardSheet = useSheetValue<string>();
+  const formSheet = useSheetValue<{ id: string | null }>();
+  const schemeSheet = useSheetValue<string>();
   const rowMenu = useRowMenuSheet();
 
+  const page = useRewardsPage({
+    rewards,
+    currentUserId,
+    show: { card: cardSheet.show, form: (id) => formSheet.show({ id }), scheme: schemeSheet.show },
+  });
+  const { today, tab, setTab, query, setQuery, matches, livePerks, ending, quickStores, schemeById, partnerName, searching, topWithCard, lede, kpis, best } = page;
   const { cards, schemes, partners, perks } = rewards;
-  const kpis = React.useMemo(
-    () => rewardsKpis({ cards, schemes, perks, today, cardName: (c) => cardTitle(c, rewards.schemeOf(c)) }),
-    [cards, schemes, perks, today, rewards],
-  );
-  const bestRows = React.useMemo(() => bestCardByShop({ cards, schemes, partners, perks, today }), [cards, schemes, partners, perks, today]);
 
   if (cacheLoading || !pageReady(rewards.loaded, cards)) {
     return (
@@ -122,29 +85,6 @@ export default function RewardsScreen() {
   const shown = cardSheet.value ? cards.find((c) => c.id === cardSheet.value) : undefined;
   const editingCard = formSheet.value?.id ? cards.find((c) => c.id === formSheet.value?.id) : undefined;
   const openScheme = schemeSheet.value ? schemeById.get(schemeSheet.value) : undefined;
-  const holder = cardHolderLabel;
-
-  // One sheet at a time: close the open one, then open the next once it has gone.
-  const after = (fn: () => void) => setTimeout(fn, MOTION_DURATIONS_MS.exit);
-
-  const editStoresFor = (card: LoyaltyCard) => {
-    const id = screen.storesSchemeFor(card);
-    if (id) schemeSheet.show(id);
-  };
-
-  const openBest = (row: { scheme: RewardScheme | null }) => {
-    if (!row.scheme) return formSheet.show({ id: null });
-    const id = row.scheme.id;
-    const own = wallet.find((c) => c.scheme_id === id && c.created_by === currentUserId) ?? wallet.find((c) => c.scheme_id === id);
-    if (own) cardSheet.show(own.id);
-    else schemeSheet.show(id);
-  };
-
-  const showMatch = (m: StoreMatch) => {
-    const target = screen.matchTarget(m);
-    if (target.kind === 'card') cardSheet.show(target.id);
-    else schemeSheet.show(target.id);
-  };
 
   return (
     <ScreenBackground>
@@ -164,7 +104,7 @@ export default function RewardsScreen() {
               </View>
             )}
             {cards.length > 0 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-9 items-center justify-center rounded-full">
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
                 <LayoutDashboard size={18} className="text-muted-foreground" />
               </Pressable>
             )}
@@ -208,11 +148,11 @@ export default function RewardsScreen() {
                     <>
                       <ListGroup>
                         {matches.map((m) => (
-                          <MatchRow key={m.scheme.id} match={m} symbol={symbol} onPress={() => showMatch(m)} />
+                          <MatchRow key={m.scheme.id} match={m} symbol={symbol} onPress={() => page.showMatch(m)} />
                         ))}
                       </ListGroup>
                       {topWithCard && (
-                        <Button className="h-12" onPress={() => showMatch(topWithCard)}>
+                        <Button className="h-12" onPress={() => page.showMatch(topWithCard)}>
                           <WalletCards size={18} className="text-primary-foreground" />
                           <Text className="text-[15px] font-semibold text-primary-foreground">Show {topWithCard.scheme.name} card</Text>
                         </Button>
@@ -226,46 +166,22 @@ export default function RewardsScreen() {
                       panel.id === 'kpis' ? (
                         <RewardsKpiGrid key="kpis" kpis={kpis} />
                       ) : panel.id === 'best' ? (
-                        <BestCardPanel key="best" rows={bestRows} colorOf={(r) => cardFaceColor(r.scheme)} onOpen={openBest} />
+                        <BestCardPanel key="best" {...best} />
                       ) : (
                         <View key="wallet" className="gap-2.5">
-                          {wallet.map((card) => {
-                            const scheme = rewards.schemeOf(card);
-                            const detail = walletCardDetail(card, scheme, partners, today);
-                            return (
-                              <WalletItem
-                                key={card.id}
-                                color={cardFaceColor(scheme, card.name)}
-                                title={cardTitle(card, scheme)}
-                                holder={holder(card)}
-                                detail={detail || undefined}
-                                stats={walletItemStats(scheme, partners, perks, today)}
-                                onPress={() => cardSheet.show(card.id)}
-                                onLongPress={() =>
-                                  rowMenu.open({
-                                    title: cardTitle(card, scheme),
-                                    kind: 'Card',
-                                    actions: [
-                                      { id: 'show', label: 'Show card', group: 'open', icon: 'open', run: () => cardSheet.show(card.id) },
-                                      { id: 'edit', label: 'Edit card', group: 'edit', icon: 'edit', run: () => formSheet.show({ id: card.id }) },
-                                      { id: 'stores', label: 'Edit stores and perks', group: 'edit', icon: 'edit', run: () => editStoresFor(card) },
-                                      {
-                                        id: 'delete',
-                                        label: 'Delete',
-                                        group: 'danger',
-                                        icon: 'delete',
-                                        danger: true,
-                                        run: async () => {
-                                          if (await dialog.confirm({ title: 'Delete this card?', destructive: true })) rewards.deleteCard(card.id);
-                                        },
-                                      },
-                                    ],
-                                  })
-                                }
-                              />
-                            );
-                          })}
-                          {wallet.length === 0 && (
+                          {page.faces.map((face) => (
+                            <WalletItem
+                              key={face.card.id}
+                              color={face.color}
+                              title={face.title}
+                              holder={face.holder}
+                              detail={face.detail}
+                              stats={face.stats}
+                              onPress={face.show}
+                              onLongPress={() => rowMenu.open(face.menu())}
+                            />
+                          ))}
+                          {page.faces.length === 0 && (
                             <Text className="px-1 py-6 text-center text-sm text-muted-foreground">No cards yet. Add one to show it at the till.</Text>
                           )}
                         </View>
@@ -289,7 +205,7 @@ export default function RewardsScreen() {
           </>
         )}
       </ScrollView>
-      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      <PanelsSheet {...panelsSheet} />
       {rowMenu.sheet}
 
       {shown && (
@@ -300,15 +216,9 @@ export default function RewardsScreen() {
           scheme={rewards.schemeOf(shown)}
           partners={partners}
           perks={perks}
-          holder={holder(shown)}
-          onEditCard={() => {
-            cardSheet.hide();
-            after(() => formSheet.show({ id: shown.id }));
-          }}
-          onEditScheme={() => {
-            cardSheet.hide();
-            after(() => editStoresFor(shown));
-          }}
+          holder={cardHolderLabel(shown)}
+          onEditCard={() => cardSheet.hide(() => formSheet.show({ id: shown.id }))}
+          onEditScheme={() => cardSheet.hide(() => page.editStores(shown))}
         />
       )}
 
@@ -321,10 +231,7 @@ export default function RewardsScreen() {
           rewards={rewards}
           groupId={group.id}
           currentUserId={currentUserId}
-          onSaved={(card) => {
-            formSheet.hide();
-            after(() => cardSheet.show(card.id));
-          }}
+          onSaved={(card) => formSheet.hide(() => cardSheet.show(card.id))}
         />
       )}
 
@@ -343,10 +250,7 @@ export default function RewardsScreen() {
 }
 
 function MatchRow({ match, symbol, onPress }: { match: StoreMatch; symbol: string; onPress: () => void }) {
-  const { scheme, best, cards } = match;
-  const meta = best
-    ? best.conditions ?? best.title
-    : ['No perks saved', cards.length === 0 ? 'no card added' : null].filter(Boolean).join(' · ');
+  const { scheme, best } = match;
   return (
     <ListItem onPress={onPress} accessibilityRole="button">
       <MiniFace color={cardFaceColor(scheme)} />
@@ -354,7 +258,7 @@ function MatchRow({ match, symbol, onPress }: { match: StoreMatch; symbol: strin
         <ListItemTitle>{scheme.name}</ListItemTitle>
         <ListItemMeta>
           <Text numberOfLines={1} className="text-caption text-muted-foreground">
-            {cards.length === 0 && best ? `${meta} · no card added` : meta}
+            {storeMatchMeta(match)}
           </Text>
         </ListItemMeta>
       </ListItemContent>

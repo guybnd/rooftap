@@ -2,11 +2,22 @@
 // types and small helpers. One copy, so a change lands on both
 // (apps/web/src/lib/twin-code.test.ts keeps it so).
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
-import { ingredientMatchKey, itemMatchLibrary, trimQty, type RecipeShoppingLine } from './recipes';
+import { ingredientMatchKey, itemMatchLibrary, methodMeta, recipeCuisines, trimQty, type RecipeShoppingLine } from './recipes';
 import { ingredientScanMatch, stapleKeys, type ScanMatchRow } from './scan-match';
 
 export function upperFirst(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+/** "Baking, Italian": the method when one is set, then the cuisines. */
+export function recipeKindLine(recipe: Recipe): string {
+  return [...(recipe.method ? [methodMeta(recipe.method).label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
+}
+
+/** "2 cup" on an ingredient's row: the unit alone when there is no number. */
+export function ingredientAmount({ quantity, unit }: Pick<RecipeIngredient, 'quantity' | 'unit'>): string {
+  if (quantity == null) return unit ?? '';
+  return `${trimQty(quantity)}${unit ? ` ${unit}` : ''}`;
 }
 
 /** "2 count blood orange, 9 tbsp blood orange juice": each recipe line behind the row. */

@@ -9,6 +9,19 @@
 // apps/web/src/components/documents/folder-browser.tsx.
 
 import * as React from 'react';
+import {
+  ROW_LEAVE_MS,
+  useFolderDeleteSheet,
+  useFolderMoveSheet,
+  type FolderDeleteSheetProps,
+  type FolderDestination,
+  type FolderMoveSheetProps,
+  documentCountLabel,
+  folderBreadcrumb,
+  folderContentsLabel,
+  MOTION_DURATIONS_MS,
+  type DocumentFolder,
+} from '@homeup/core';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -49,15 +62,6 @@ import {
   cn,
   haptics,
   useHoldFill, GroupLabel, memoRow, withSheetPresence } from '@homeup/ui';
-import {
-  documentCountLabel,
-  folderBreadcrumb,
-  folderContentsLabel,
-  folderMoveOptions,
-  MOTION_DURATIONS_MS,
-  type DocumentFolder,
-  dialog,
-} from '@homeup/core';
 
 /**
  * The screen's head label (Hearth §11 section screen head): "Documents" at
@@ -355,69 +359,15 @@ function FolderNameSheetView({
   );
 }
 
-/** Above this many destinations the sheet grows a search field. */
-const SEARCH_THRESHOLD = 8;
-
 /**
  * Where to file a document or folder, in one step: the destinations are the
  * sheet's own rows, indented as a tree, so a tap moves it. The current
  * location carries a check, and "New folder" names one inline and files the
  * item straight into it, so filing never needs a second sheet (Hearth M4).
  */
-function FolderMoveSheetView({
-  open,
-  onOpenChange,
-  folders,
-  movingFolderId,
-  currentFolderId,
-  title,
-  itemName,
-  onSelect,
-  onCreateAndMove,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  folders: DocumentFolder[];
-  /** The folder being moved, whose subtree is no destination; null for a document. */
-  movingFolderId: string | null;
-  /** Where the item sits now; undefined when several items sit in different places. */
-  currentFolderId: string | null | undefined;
-  title: string;
-  itemName: string | null;
-  onSelect: (folderId: string | null) => void;
-  onCreateAndMove: (name: string) => void;
-}) {
-  const [query, setQuery] = React.useState('');
-  const [naming, setNaming] = React.useState(false);
-  const [name, setName] = React.useState('');
-
-  // Each opening starts clean, whatever the last one left behind.
-  React.useEffect(() => {
-    if (open) {
-      setQuery('');
-      setNaming(false);
-      setName('');
-    }
-  }, [open]);
-
-  const options = React.useMemo(() => folderMoveOptions(folders, movingFolderId), [folders, movingFolderId]);
-  const q = query.trim().toLowerCase();
-  const searching = q !== '';
-  const visible = searching
-    ? options.filter((o) => [...o.path, o.folder.name].join(' ').toLowerCase().includes(q))
-    : options;
-
-  const pick = (folderId: string | null) => {
-    onOpenChange(false);
-    if (folderId !== currentFolderId) onSelect(folderId);
-  };
-
-  const create = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    onOpenChange(false);
-    onCreateAndMove(trimmed);
-  };
+function FolderMoveSheetView(props: FolderMoveSheetProps) {
+  const { open, onOpenChange, title, itemName } = props;
+  const sheet = useFolderMoveSheet(props);
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} className="pb-2">
@@ -430,58 +380,42 @@ function FolderMoveSheetView({
         ) : null}
       </View>
 
-      {options.length > SEARCH_THRESHOLD && (
+      {sheet.searchable && (
         <View className="px-3.5 pb-2">
-          <Input value={query} onChangeText={setQuery} placeholder="Search folders" returnKeyType="search" />
+          <Input value={sheet.query} onChangeText={sheet.setQuery} placeholder="Search folders" returnKeyType="search" />
         </View>
       )}
 
       <BottomSheetScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
         <ListGroup className="mx-1.5 mb-1.5 border-0 bg-transparent">
-          {!searching && (
-            <DestinationRow
-              name="All documents"
-              depth={0}
-              root
-              current={currentFolderId === null}
-              onPress={() => pick(null)}
-            />
-          )}
-          {visible.map((o) => (
-            <DestinationRow
-              key={o.folder.id}
-              name={o.folder.name}
-              depth={searching ? 0 : o.depth + 1}
-              path={searching && o.path.length > 0 ? o.path.join(' / ') : undefined}
-              current={o.folder.id === currentFolderId}
-              onPress={() => pick(o.folder.id)}
-            />
+          {sheet.rows.map((row) => (
+            <DestinationRow key={row.id ?? 'root'} row={row} onPress={() => sheet.pick(row.id)} />
           ))}
-          {searching && visible.length === 0 && (
+          {sheet.rows.length === 0 && (
             <Text className="px-3 py-4 text-caption text-muted-foreground">No matching folder</Text>
           )}
         </ListGroup>
       </BottomSheetScrollView>
 
       <View className="mx-3.5 my-1 h-px bg-border" />
-      {naming ? (
+      {sheet.naming ? (
         <View className="flex-row items-center gap-2 px-3.5 pb-2 pt-1">
           <View className="flex-1">
             <Input
-              value={name}
-              onChangeText={setName}
+              value={sheet.name}
+              onChangeText={sheet.setName}
               placeholder="Folder name"
               autoFocus
               returnKeyType="done"
-              onSubmitEditing={create}
+              onSubmitEditing={sheet.create}
             />
           </View>
-          <Button onPress={create} disabled={name.trim() === ''}>
+          <Button onPress={sheet.create} disabled={!sheet.canCreate}>
             <Text>Create and move</Text>
           </Button>
         </View>
       ) : (
-        <ListItem onPress={() => setNaming(true)} className="mx-1.5" accessibilityRole="button">
+        <ListItem onPress={() => sheet.startNaming()} className="mx-1.5" accessibilityRole="button">
           <ListItemLeading>
             <View className="h-7 w-7 items-center justify-center rounded-lg">
               <FolderPlus size={16} className="text-primary" />
@@ -496,21 +430,8 @@ function FolderMoveSheetView({
   );
 }
 
-function DestinationRow({
-  name,
-  depth,
-  path,
-  root = false,
-  current,
-  onPress,
-}: {
-  name: string;
-  depth: number;
-  path?: string;
-  root?: boolean;
-  current: boolean;
-  onPress: () => void;
-}) {
+function DestinationRow({ row, onPress }: { row: FolderDestination; onPress: () => void }) {
+  const { name, depth, path, root, current } = row;
   const Icon = root ? Files : Folder;
   return (
     <ListItem
@@ -544,9 +465,6 @@ function DestinationRow({
     </ListItem>
   );
 }
-
-/** How long a filed row takes to leave before the list closes the gap (Hearth MO settle). */
-export const ROW_LEAVE_MS = MOTION_DURATIONS_MS.settle;
 
 /**
  * The "filed into a folder" choreography around one list row or folder tile.
@@ -626,51 +544,9 @@ export function MoveMotion({
  * choice. Left off, they go back to All documents; switched on, they are
  * deleted with the folder, and that path asks once more before anything goes.
  */
-function FolderDeleteSheetView({
-  open,
-  onOpenChange,
-  folderName,
-  documentCount,
-  onDelete,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  folderName: string;
-  /** Documents in the folder and every folder under it. */
-  documentCount: number;
-  onDelete: (withDocuments: boolean) => void;
-}) {
-  const [withDocuments, setWithDocuments] = React.useState(false);
-
-  // Each opening starts with the documents kept.
-  React.useEffect(() => {
-    if (open) setWithDocuments(false);
-  }, [open]);
-
-  const documentsLabel = documentCount === 1 ? '1 document' : `${documentCount} documents`;
-
-  const submit = () => {
-    if (!withDocuments || documentCount === 0) {
-      onOpenChange(false);
-      onDelete(false);
-      return;
-    }
-    dialog.alert(
-      `Delete ${folderName} and ${documentsLabel}?`,
-      'The documents are deleted for everyone in the household. This can’t be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete all',
-          style: 'destructive',
-          onPress: () => {
-            onOpenChange(false);
-            onDelete(true);
-          },
-        },
-      ]
-    );
-  };
+function FolderDeleteSheetView(props: FolderDeleteSheetProps) {
+  const { open, onOpenChange, folderName, documentCount } = props;
+  const sheet = useFolderDeleteSheet(props);
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange}>
@@ -685,26 +561,26 @@ function FolderDeleteSheetView({
           <Pressable
             onPress={() => {
               haptics.select();
-              setWithDocuments((v) => !v);
+              sheet.setWithDocuments((v) => !v);
             }}
             accessibilityRole="switch"
-            accessibilityState={{ checked: withDocuments }}
+            accessibilityState={{ checked: sheet.withDocuments }}
             className="min-h-11 flex-row items-center gap-3 rounded-xl bg-muted/40 px-3 py-2.5"
           >
             <View className="flex-1 gap-0.5">
-              <Text className="text-body text-foreground">Delete its {documentsLabel} too</Text>
+              <Text className="text-body text-foreground">{sheet.switchLabel}</Text>
               <Text className="text-caption text-muted-foreground">
-                {withDocuments ? 'They are deleted along with the folder.' : 'Left off, they move back to All documents.'}
+                {sheet.switchNote}
               </Text>
             </View>
-            <Switch checked={withDocuments} onChange={setWithDocuments} label={`Delete its ${documentsLabel} too`} />
+            <Switch checked={sheet.withDocuments} onChange={sheet.setWithDocuments} label={sheet.switchLabel} />
           </Pressable>
         ) : (
           <Text className="px-1 text-caption text-muted-foreground">This folder has no documents in it.</Text>
         )}
         {/* E4: destructive is danger text, never a fill. */}
-        <Button variant="outline" onPress={submit} textClassName="text-destructive">
-          {withDocuments && documentCount > 0 ? `Delete folder and ${documentsLabel}` : 'Delete folder'}
+        <Button variant="outline" onPress={() => void sheet.submit()} textClassName="text-destructive">
+          {sheet.submitLabel}
         </Button>
       </View>
     </BottomSheet>

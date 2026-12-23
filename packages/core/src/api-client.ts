@@ -18,6 +18,8 @@ export interface ApiFetchOptions {
 }
 
 export const API_DEFAULT_TIMEOUT_MS = 30_000;
+/** For a route that calls an AI model: the server allows it 60 s (`maxDuration`), so the app waits a little longer. */
+export const AI_TIMEOUT_MS = 70_000;
 
 /** The server said no: `status` is its HTTP status, the message its `error` when it sent one. */
 export class ApiError extends Error {

@@ -7,20 +7,17 @@
 // with `initialCardId` it lands straight on that card, so a household with
 // one card is one tap from the list to the till.
 
-import { useEffect, useState } from 'react';
 import { ChevronLeft, Plus, WalletCards } from "@/components/ui/icons";
 import {
   LOYALTY_CARD_FORMATS,
+  useRewardsCardsSheet,
+  useTillCardForm,
+  type RewardsCardsSheetProps,
+  type TillCardFormProps,
   formatLoyaltyNumber,
   loyaltyFormatLabel,
-  loyaltyNumberError,
   loyaltyNumberTail,
-  normalizeLoyaltyNumber,
-  type LoyaltyCard,
-  type LoyaltyCardFormat,
-  type RewardsCardsView,
 } from '@homeup/core';
-import { dialog } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,44 +31,13 @@ import {
   ListItemTitle,
 } from '@/components/ui/list-item';
 import { CardCode } from '@/components/card-code';
-import { success } from '@/lib/haptics';
 import { useWakeLock } from '@/lib/wake-lock';
 
-export function RewardsCardsSheet({
-  open,
-  onOpenChange,
-  cards,
-  groupId,
-  initialCardId,
-  onSave,
-  onDelete,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  cards: LoyaltyCard[];
-  groupId: string;
-  /** Land on this card when the sheet opens. */
-  initialCardId?: string | null;
-  onSave: (card: LoyaltyCard) => void;
-  onDelete: (card: LoyaltyCard) => void;
-}) {
-  const [view, setView] = useState<RewardsCardsView>({ kind: 'list' });
-
-  // Each opening starts where the caller points: a card, the add form when
-  // there are none yet, otherwise the list.
-  useEffect(() => {
-    if (!open) return;
-    if (initialCardId) setView({ kind: 'show', id: initialCardId });
-    else setView(cards.length === 0 ? { kind: 'edit', id: null } : { kind: 'list' });
-    // Only on open: later card edits must not yank the view around.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  const shown = view.kind === 'show' ? cards.find((c) => c.id === view.id) : undefined;
-  const editing = view.kind === 'edit' && view.id ? cards.find((c) => c.id === view.id) : undefined;
+export function RewardsCardsSheet(props: RewardsCardsSheetProps) {
+  const { open, onOpenChange, cards } = props;
+  const sheet = useRewardsCardsSheet(props);
+  const { view, shown } = sheet;
   useWakeLock(open && !!shown);
-
-  const back = () => setView(cards.length === 0 ? { kind: 'edit', id: null } : { kind: 'list' });
 
   return (
     <BottomSheet
@@ -88,7 +54,7 @@ export function RewardsCardsSheet({
           <ListGroup className="border-0 bg-transparent shadow-none">
             {cards.map((card) => (
               <ListItem key={card.id} asChild className="cursor-pointer rounded-lg hover:bg-muted/50">
-                <button type="button" onClick={() => setView({ kind: 'show', id: card.id })} className="text-left">
+                <button type="button" onClick={() => sheet.show(card.id)} className="text-left">
                   <ListItemLeading>
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                       <WalletCards className="h-[18px] w-[18px]" />
@@ -105,7 +71,7 @@ export function RewardsCardsSheet({
               </ListItem>
             ))}
             <ListItem asChild className="cursor-pointer rounded-lg hover:bg-muted/50">
-              <button type="button" onClick={() => setView({ kind: 'edit', id: null })} className="text-left">
+              <button type="button" onClick={sheet.add} className="text-left">
                 <ListItemLeading>
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl">
                     <Plus className="h-[18px] w-[18px] text-primary" />
@@ -122,7 +88,7 @@ export function RewardsCardsSheet({
 
       {view.kind === 'show' && shown && (
         <div className="space-y-4 pt-1">
-          <BackRow label={cards.length > 1 ? 'All cards' : 'Rewards cards'} onClick={back} />
+          <BackRow label={sheet.backLabel} onClick={sheet.back} />
           <div>
             <p className="font-heading text-base font-semibold text-foreground">{shown.name}</p>
             <p className="text-xs text-muted-foreground">Turn your brightness up if it won&apos;t scan</p>
@@ -132,23 +98,13 @@ export function RewardsCardsSheet({
             {formatLoyaltyNumber(shown.number)}
           </p>
           <div className="flex justify-between pt-2">
-            <Button variant="ghost" className="h-11" onClick={() => setView({ kind: 'edit', id: shown.id })}>
+            <Button variant="ghost" className="h-11" onClick={() => sheet.edit(shown)}>
               Edit
             </Button>
             <Button
               variant="ghost"
               className="h-11 text-destructive hover:text-destructive"
-              onClick={async () => {
-                const confirmed = await dialog.confirm({
-                  title: `Remove ${shown.name}?`,
-                  message: 'It goes for everyone in your household.',
-                  confirmLabel: 'Remove',
-                  destructive: true,
-                });
-                if (!confirmed) return;
-                onDelete(shown);
-                setView(cards.length > 1 ? { kind: 'list' } : { kind: 'edit', id: null });
-              }}
+              onClick={() => void sheet.remove(shown)}
             >
               Remove
             </Button>
@@ -157,28 +113,7 @@ export function RewardsCardsSheet({
       )}
 
       {view.kind === 'edit' && (
-        <CardForm
-          key={view.id ?? 'new'}
-          card={editing}
-          showBack={cards.length > 0}
-          onBack={() => (editing ? setView({ kind: 'show', id: editing.id }) : back())}
-          onSubmit={(fields) => {
-            const card: LoyaltyCard = editing
-              ? { ...editing, ...fields }
-              : {
-                  id: crypto.randomUUID(),
-                  group_id: groupId,
-                  created_by: null,
-                  ...fields,
-                  deleted: false,
-                  created_at: '',
-                  updated_at: '',
-                };
-            onSave(card);
-            success();
-            setView({ kind: 'show', id: card.id });
-          }}
-        />
+        <CardForm key={sheet.formKey} {...sheet.form} />
       )}
     </BottomSheet>
   );
@@ -197,34 +132,15 @@ function BackRow({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-function CardForm({
-  card,
-  showBack,
-  onBack,
-  onSubmit,
-}: {
-  card?: LoyaltyCard;
-  showBack: boolean;
-  onBack: () => void;
-  onSubmit: (fields: { name: string; number: string; format: LoyaltyCardFormat }) => void;
-}) {
-  const [name, setName] = useState(card?.name ?? '');
-  const [number, setNumber] = useState(card ? formatLoyaltyNumber(card.number) : '');
-  const [format, setFormat] = useState<LoyaltyCardFormat>(card?.format ?? 'code128');
-  const [tried, setTried] = useState(false);
-
-  const normalized = normalizeLoyaltyNumber(number, format);
-  const numberError = loyaltyNumberError(normalized, format);
-  const nameError = name.trim() ? null : 'Give the card a name';
+function CardForm({ card, showBack, onBack, onSubmit }: TillCardFormProps) {
+  const { name, setName, number, setNumber, format, setFormat, nameError, numberError, submit } = useTillCardForm({ card, onSubmit });
 
   return (
     <form
       className="space-y-4 pt-1"
       onSubmit={(e) => {
         e.preventDefault();
-        setTried(true);
-        if (nameError || numberError) return;
-        onSubmit({ name: name.trim(), number: normalized, format });
+        submit();
       }}
     >
       {showBack ? (
@@ -243,7 +159,7 @@ function CardForm({
       <label className="block space-y-1.5">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Name</span>
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Flybuys" className="h-11" />
-        {tried && nameError && <span className="block text-xs text-destructive">{nameError}</span>}
+        {nameError && <span className="block text-xs text-destructive">{nameError}</span>}
       </label>
       <label className="block space-y-1.5">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Card number</span>
@@ -256,7 +172,7 @@ function CardForm({
           autoCapitalize="none"
           spellCheck={false}
         />
-        {tried && numberError && <span className="block text-xs text-destructive">{numberError}</span>}
+        {numberError && <span className="block text-xs text-destructive">{numberError}</span>}
       </label>
       <div className="space-y-1.5">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Code</span>

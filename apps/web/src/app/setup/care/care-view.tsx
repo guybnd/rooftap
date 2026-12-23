@@ -5,43 +5,26 @@
 // by hand, and each one's schedule and reminder can be changed or switched
 // off. Mobile twin: apps/mobile/src/features/setup/care-view.tsx.
 
-import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wrench } from "@/components/ui/icons";
 import {
   CARE_PANELS,
-  careKpis,
   careWear,
-  careYearStrip,
-  personFirstName,
-  useModules,
-  useSaveUserSettings,
-  useScreenPanels,
+  useSavedScreenPanels,
+  useCarePage,
+  careJobFacts,
+  careOffFacts,
   CARE_SNOOZE_OPTIONS,
   careDue,
-  careDueGroups,
-  careEveryLabel,
-  careOverview,
-  careRoomGroups,
-  careRoomOptions,
-  careSeasonGroups,
-  careDateLabel,
-  nextDueAfter,
   seasonLabel,
-  todayISO,
-  useCareJobs,
-  useCarePicker,
   type CareJob,
   type GroupMember,
   type MemberProfiles,
-  type CareMode,
   CARE_MODES,
-  memberLabel,
 } from '@homeup/core';
 import { HeroLede, SegmentMeter } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { cn } from '@/lib/utils';
 import { PopMenu, MenuItem, MenuLabel } from '../pop-menu';
 import { CareJobSheet } from './care-job-sheet';
@@ -49,8 +32,7 @@ import { CarePickerList, CarePickerSheet } from './care-picker';
 import { CareKpiStrip, CareYearStrip, WearBar } from './care-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { useDataCache } from '@/lib/data-cache';
-import { createClient } from '@/lib/supabase/client';
-import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
+import { useSettingsApp } from "@/lib/use-save-settings";
 
 const DUE_TONE = { overdue: 'text-destructive', soon: 'text-warning', later: '' } as const;
 
@@ -76,93 +58,29 @@ export function CareView({
   memberProfiles: MemberProfiles;
   setupRooms: string[];
 }) {
-  const care = useCareJobs(groupId, currentUserId, region);
-  const { userSettings, refresh } = useDataCache();
-  const modules = useModules();
-  const [panelsOpen, setPanelsOpen] = useState(false);
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
-  const { jobs, loaded, southern } = care;
-  const today = todayISO();
-
-  const [mode, setModeState] = useState<CareMode>('due');
-  useEffect(() => {
-    try {
-      const saved = readLocalPref('care.mode');
-      if (saved === 'due' || saved === 'seasons' || saved === 'rooms') setModeState(saved);
-    } catch {
-      // storage blocked: stay on Due
-    }
-  }, []);
-  const setMode = (m: CareMode) => {
-    setModeState(m);
-    try {
-      writeLocalPref('care.mode', m);
-    } catch {
-      // ignore
-    }
-  };
-
-  const [editing, setEditing] = useState<CareJob | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [suggesting, setSuggesting] = useState(false);
-  const [showPaused, setShowPaused] = useState(false);
-  const [showHidden, setShowHidden] = useState(false);
-
-  const overview = useMemo(() => careOverview(jobs, today), [jobs, today]);
-  const due = useMemo(() => careDueGroups(jobs, today), [jobs, today]);
-  const seasons = useMemo(() => careSeasonGroups(jobs, today, southern), [jobs, today, southern]);
-  const rooms = useMemo(() => careRoomGroups(jobs, today), [jobs, today]);
-  const roomOptions = useMemo(() => careRoomOptions(jobs, setupRooms), [jobs, setupRooms]);
-  const paused = useMemo(() => jobs.filter((j) => j.state === 'paused'), [jobs]);
-  const hidden = useMemo(() => jobs.filter((j) => j.state === 'hidden'), [jobs]);
-  const kpis = useMemo(() => careKpis(jobs, today), [jobs, today]);
-  const year = useMemo(() => careYearStrip(jobs, today), [jobs, today]);
-  const nameOf = (id: string | null) => (id ? personFirstName(memberLabel(id, memberProfiles)) : 'Someone');
-
-  const firstRun = loaded && jobs.length === 0;
-  const picker = useCarePicker(jobs, region, true);
-
-  const finish = (job: CareJob) => {
-    care.markDone(job.id);
-    toastUndoAction(`Done. Next: ${careDateLabel(nextDueAfter(job, today), today)}`, () => care.undoDone(job.id));
-  };
+  const page = useCarePage({ groupId, currentUserId, region, memberProfiles, setupRooms });
+  const { care, jobs, southern, today, mode, setMode, overview, due, seasons, rooms, starter } = page;
+  const { userSettings } = useDataCache();
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, useSettingsApp());
+  const { open: jobOpen, ...jobSheet } = page.jobSheet;
 
   const sheets = (
     <>
-      <CareJobSheet
-        isOpen={adding || !!editing}
-        job={editing ?? undefined}
-        southern={southern}
-        rooms={roomOptions}
-        groupMembers={groupMembers}
-        memberProfiles={memberProfiles}
-        onClose={() => {
-          setAdding(false);
-          setEditing(null);
-        }}
-        onSave={(edit) => {
-          if (editing) care.saveJob(editing.id, edit);
-          else care.addJob(edit);
-        }}
-        onDelete={editing ? () => care.remove(editing.id) : undefined}
-      />
+      <CareJobSheet isOpen={jobOpen} groupMembers={groupMembers} memberProfiles={memberProfiles} {...jobSheet} />
       <CarePickerSheet
-        isOpen={suggesting}
+        isOpen={page.suggestions.open}
         jobs={jobs}
         region={region}
         southern={southern}
-        onClose={() => setSuggesting(false)}
+        onClose={() => page.suggestions.setOpen(false)}
         onAdd={(p, h) => care.addSuggestions(p, h)}
       />
     </>
   );
 
-  if (!loaded) return <div className="h-40" aria-busy="true" />;
+  if (!page.loaded) return <div className="h-40" aria-busy="true" />;
 
-  if (firstRun) {
-    const count = picker.state.picked.size;
+  if (page.firstRun) {
     return (
       <div className="space-y-5">
         <div className="space-y-1.5">
@@ -172,25 +90,22 @@ export function CareView({
             or switch it off later. Nothing is added unless you pick it.
           </p>
         </div>
-        <CarePickerList picker={picker} southern={southern} />
+        <CarePickerList picker={starter.picker} southern={southern} />
         <div className="sticky bottom-20 z-10 -mx-2 flex gap-2 rounded-2xl bg-background/90 p-2 backdrop-blur md:bottom-2">
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            onClick={page.add}
             className={`${HEAD_BUTTON} flex-1 border-border bg-secondary px-4 text-secondary-foreground hover:bg-accent`}
           >
             Add your own
           </button>
           <button
             type="button"
-            disabled={count === 0 && picker.state.skipped.size === 0}
-            onClick={() => {
-              const { picked, hidden: h } = picker.result();
-              care.addSuggestions(picked, h);
-            }}
+            disabled={!starter.canAdd}
+            onClick={starter.add}
             className={`${HEAD_BUTTON} flex-1 border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary/80 disabled:opacity-50`}
           >
-            {count > 0 ? `Add ${count} ${count === 1 ? 'job' : 'jobs'}` : 'Add jobs'}
+            {starter.label}
           </button>
         </div>
         {sheets}
@@ -205,8 +120,8 @@ export function CareView({
       today={today}
       southern={southern}
       showRoom={mode !== 'rooms'}
-      onOpen={() => setEditing(job)}
-      onDone={() => finish(job)}
+      onOpen={() => page.open(job)}
+      onDone={() => page.finish(job)}
       onSkip={() => care.skip(job.id)}
       onSnooze={(days) => care.snooze(job.id, days)}
       onPause={() => care.setState(job.id, 'paused')}
@@ -239,7 +154,7 @@ export function CareView({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setPanelsOpen(true)}
+            onClick={choosePanels}
             aria-label="Choose panels"
             className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
           >
@@ -247,7 +162,7 @@ export function CareView({
           </button>
           <button
             type="button"
-            onClick={() => setSuggesting(true)}
+            onClick={page.suggest}
             className={`${HEAD_BUTTON} border-border bg-secondary px-3.5 text-secondary-foreground hover:bg-accent`}
           >
             <Sparkles className="h-4 w-4" />
@@ -255,7 +170,7 @@ export function CareView({
           </button>
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            onClick={page.add}
             className={`${HEAD_BUTTON} border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary/80`}
           >
             <Plus className="h-4 w-4" />
@@ -268,9 +183,9 @@ export function CareView({
         .filter((p) => p.shown)
         .map((panel) =>
           panel.id === 'kpis' ? (
-            <CareKpiStrip key="kpis" kpis={kpis} nameOf={nameOf} />
+            <CareKpiStrip key="kpis" kpis={page.kpis} nameOf={page.nameOf} />
           ) : panel.id === 'year' ? (
-            <CareYearStrip key="year" weeks={year.weeks} from={year.from} />
+            <CareYearStrip key="year" weeks={page.year.weeks} from={page.year.from} />
           ) : (
             <div key="jobs" className="space-y-5">
             <SegmentedControl options={CARE_MODES} value={mode} onChange={setMode} size="sm" ariaLabel="Show jobs" className="w-full sm:w-auto" />
@@ -309,10 +224,10 @@ export function CareView({
                       </h2>
                       <span className="text-xs text-muted-foreground">
                         {s.months}
-                        {s.current && s.done + s.jobs.length > 0 ? ` · ${s.done} of ${s.done + s.jobs.length} done` : ''}
+                        {s.total > 0 ? ` · ${s.done} of ${s.total} done` : ''}
                       </span>
                     </div>
-                    {s.current && s.done + s.jobs.length > 0 && <SegmentMeter done={s.done} total={s.done + s.jobs.length} className="px-1" />}
+                    {s.total > 0 && <SegmentMeter done={s.done} total={s.total} className="px-1" />}
                     {s.jobs.length > 0 ? (
                       <ListGroup>{s.jobs.map(row)}</ListGroup>
                     ) : (
@@ -346,36 +261,24 @@ export function CareView({
           ),
         )}
 
-      {paused.length > 0 && (
+      {page.offLists.map((l) => (
         <OffList
-          title="Paused"
-          open={showPaused}
-          onToggle={() => setShowPaused((v) => !v)}
-          jobs={paused}
+          key={l.key}
+          title={l.title}
+          hint={l.hint}
+          open={l.open}
+          onToggle={l.toggle}
+          jobs={l.jobs}
           southern={southern}
           today={today}
-          actionLabel="Resume"
-          onAction={(j) => care.setState(j.id, 'active')}
-          onOpen={setEditing}
+          actionLabel={l.actionLabel}
+          onAction={l.act}
+          onOpen={page.open}
         />
-      )}
-      {hidden.length > 0 && (
-        <OffList
-          title="Hidden"
-          hint="Things your home doesn't have. They stay out of suggestions."
-          open={showHidden}
-          onToggle={() => setShowHidden((v) => !v)}
-          jobs={hidden}
-          southern={southern}
-          today={today}
-          actionLabel="Bring back"
-          onAction={(j) => care.setState(j.id, 'active')}
-          onOpen={setEditing}
-        />
-      )}
+      ))}
 
       {sheets}
-      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      <PanelsSheet {...panelsSheet} />
     </div>
   );
 }
@@ -424,10 +327,8 @@ function CareRow({
         <ListItemMeta>
           <span className="min-w-0 truncate">
             {when && <span className={cn('font-medium', DUE_TONE[when.tone])}>{when.text}</span>}
-            {[showRoom ? job.room : null, careEveryLabel(job, southern), job.remind ? null : 'no reminder']
-              .filter(Boolean)
-              .map((part, i) => (when || i > 0 ? ` · ${part}` : part))
-              .join('')}
+            {when && ' · '}
+            {careJobFacts(job, southern, showRoom)}
           </span>
         </ListItemMeta>
         {wear && <WearBar wear={wear} className="mt-1.5" />}
@@ -511,9 +412,7 @@ function OffList({
                 <ListItemContent>
                   <ListItemTitle className="text-muted-foreground">{j.title}</ListItemTitle>
                   <ListItemMeta>
-                    {j.room && <span>{j.room} · </span>}
-                    <span>{careEveryLabel(j, southern)}</span>
-                    {j.last_done && <span> · last done {careDateLabel(j.last_done, today)}</span>}
+                    <span className="min-w-0 truncate">{careOffFacts(j, southern, today)}</span>
                   </ListItemMeta>
                 </ListItemContent>
                 <ListItemTrailing onClick={(e) => e.stopPropagation()}>

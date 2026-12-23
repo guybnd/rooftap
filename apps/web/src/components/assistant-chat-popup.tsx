@@ -13,38 +13,32 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
 import { ChevronDown, Maximize2, MessagesSquare, SquarePen, Trash2, X } from "@/components/ui/icons";
 import {
-  announceAnswer,
   bubbleMenuChoices,
   bubbleSpot,
   chatChoices,
   setBubbleSpot,
   snapBubble,
-  deleteConversation,
-  moduleHelper,
   ROOFTAP_SPECTRUM,
-  openAssistantPopup,
-  popupStatus,
-  popupTitle,
   useAssistantPopupState,
   usePopupChats,
   usePopupSlot,
   usePopupSlotValue,
-  usePopupThreadLifecycle,
   useAssistantPending,
-  useAssistantThread,
+  usePopupThread,
+  openChatChoice,
+  chatChipLabel,
+  type PopupThreadProps,
+  type BackToChatProps,
   useModules,
-  type AssistantConversation,
   type AssistantEdgePace,
   type ChatChoice,
   type PopupSlot,
-  type ThreadTarget,
 } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { useDataCache } from "@/lib/data-cache";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useMediaQuery } from "@/lib/desktop-layout";
 import { assistantApi } from "@/lib/assistant-client";
-import { archiveToast } from "@/lib/archive-toast";
 import { ThreadFooter, ThreadMessages } from "@/app/assistant/thread-body";
 import { ConversationRow } from "@/app/assistant/conversation-row";
 import { ListGroup } from "@/components/ui/list-item";
@@ -56,7 +50,6 @@ import { LeadingTile } from "@/components/ui/leading-tile";
 import { sectionIconFor } from "@/lib/section-icons";
 import { useSpectrumEdge } from "@/components/spectrum-edge";
 import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
-import { useAwakeInterval } from "@homeup/core";
 
 const popupToast = { error: (m: string) => toast.error(m), message: (m: string) => toast(m) };
 
@@ -109,32 +102,8 @@ function PopupCard({ slot, open, onMinimize }: { slot: PopupSlot<PopupContent>; 
   );
 }
 
-function PopupThread({
-  slotKey,
-  slot,
-  open,
-  target,
-  ask,
-  back,
-  onMinimize,
-  onNavigateAway,
-  onDismissBack,
-  onFresh,
-  onConversation,
-}: {
-  slotKey: number;
-  slot: PopupSlot<PopupContent>;
-  open: boolean;
-  target: ThreadTarget;
-  ask?: string;
-  back: "pill" | "bubble" | null;
-  onMinimize: () => void;
-  /** A tap in the chat opened another page: put the chat away and offer it back. */
-  onNavigateAway: () => void;
-  onDismissBack: () => void;
-  onFresh: () => void;
-  onConversation: (c: AssistantConversation | null) => void;
-}) {
+function PopupThread({ slotKey, slot, ...props }: PopupThreadProps & { slotKey: number; slot: PopupSlot<PopupContent> }) {
+  const { open, onFresh, onMinimize, onNavigateAway } = props;
   const router = useRouter();
   const { isOnline } = useDataCache();
   const openRef = useRef(open);
@@ -153,79 +122,19 @@ function PopupThread({
     if (pathRef.current !== pathname && openRef.current && !docked) onNavigateAway();
     pathRef.current = pathname;
   }, [pathname, docked, onNavigateAway]);
-  // A reply that lands while the chat waits as a pill or bubble lights a dot
-  // on it, instead of a banner. It goes out when the chat opens.
-  const backRef = useRef(back);
-  useEffect(() => {
-    backRef.current = back;
-  }, [back]);
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    if (open) setWaiting(false);
-  }, [open]);
-  const thread = useAssistantThread(target, {
+  const { thread, conversation, helper, title, status, pace, choices, canHop, chats, remove, expand, typeFirst, setListening, backProps } = usePopupThread(props, {
     api: assistantApi,
-    presence: () => (document.visibilityState !== "visible" ? "background" : openRef.current ? "here" : "away"),
-    onAway: (answer) => {
-      if (!backRef.current) return announceAnswer(answer);
-      setWaiting(true);
-      // Seen here, so no push follows.
-      void assistantApi.markRead(answer.conversation.id, { seen: true }).catch(() => {});
-    },
+    inFront: () => document.visibilityState === "visible",
     toast: popupToast,
     screen: () => pathRef.current,
     here: devicePosition,
+    go: (path) => router.push(path),
   });
-  const { conversation, loadError, send, reload } = thread;
-  // A delete can be taken back on servers that have archiving.
-  const modules = useModules();
-  const canUndo = modules.server("assistant.archive");
-
-  usePopupThreadLifecycle({ open, ask, conversation, loadError, send, reload, onConversation });
-
-  const expand = () => {
-    if (!conversation) return;
-    onMinimize();
-    router.push(`/assistant/${conversation.id}`);
-  };
-
-  // The header's chats button swaps the thread for the list of chats; picking one opens it here.
-  const [showChats, setShowChats] = useState(false);
+  const showChats = chats.shown;
   // Changes waiting on your OK in your other chats (this one shows its own).
   const pendingCount = Math.max(0, useAssistantPending() - (showChats ? 0 : conversation?.pending ?? 0));
-  const pick = (id: string) => {
-    setShowChats(false);
-    if (id !== conversation?.id) openAssistantPopup({ conversationId: id });
-  };
-  const allChats = () => {
-    onMinimize();
-    router.push("/assistant");
-  };
-
-  const helper = conversation?.helper ?? target.helper ?? null;
-  const title = popupTitle(showChats, conversation, target.id, helper);
-  // The chats it can hop between (Rooftap and each helper), shown as a strip under the header.
-  const choices = modules.server("assistant.helpers") ? chatChoices((id) => modules.isEnabled(id)) : [];
-  const [listening, setListening] = useState(false);
-  // Re-read each minute so a quick ask's "more min" counts down while the pop-up is open.
-  const [, setMinute] = useState(0);
-  useAwakeInterval(() => setMinute((n) => n + 1), 60_000, open && conversation?.kind === "quick");
-  const status = showChats ? null : listening ? "Listening" : popupStatus(conversation, target.id, new Date(), helper);
   const iconButton =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
-
-  const backToChat = !open && back && (
-      <BackToChat
-        mode={back}
-        label={popupTitle(false, conversation, target.id, helper) || "Rooftap"}
-        helper={helper}
-        working={thread.thinking}
-        waiting={waiting}
-        choices={choices}
-        onOpen={() => openAssistantPopup()}
-        onDismiss={onDismissBack}
-      />
-  );
 
   const body = (
     <>
@@ -244,7 +153,7 @@ function PopupThread({
         </div>
         <button
           type="button"
-          onClick={() => setShowChats((v) => !v)}
+          onClick={chats.toggle}
           aria-label={showChats ? "Back to this chat" : "Your chats"}
           aria-pressed={showChats}
           className={cn(iconButton, "relative", showChats && "bg-muted text-foreground")}
@@ -256,17 +165,17 @@ function PopupThread({
         <button type="button" onClick={onFresh} aria-label="New quick ask" className={iconButton}>
           <SquarePen className="h-4.5 w-4.5" />
         </button>
-        {!showChats && conversation && conversation.kind !== "household" && (
+        {remove && (
           <button
             type="button"
-            onClick={() => void (canUndo ? deleteConversation(assistantApi, conversation, archiveToast) : thread.remove()).then((gone) => gone && onFresh())}
+            onClick={remove}
             aria-label="Delete this conversation"
             className={iconButton}
           >
             <Trash2 className="h-4.5 w-4.5" />
           </button>
         )}
-        {!showChats && conversation && (
+        {expand && (
           <button type="button" onClick={expand} aria-label="Open full page" className={iconButton}>
             <Maximize2 className="h-4.5 w-4.5" />
           </button>
@@ -275,16 +184,16 @@ function PopupThread({
           <ChevronDown className="h-5 w-5" />
         </button>
       </div>
-      {!showChats && choices.length > 1 && <HelperStrip choices={choices} current={helper} />}
+      {canHop && <HelperStrip choices={choices} current={helper} />}
       {showChats ? (
-        <PopupChats currentId={conversation?.id ?? null} onPick={pick} onAll={allChats} />
+        <PopupChats currentId={conversation?.id ?? null} onPick={chats.pick} onAll={chats.all} />
       ) : (
         <>
           <ThreadMessages thread={thread} offline={!isOnline} className="min-h-0 flex-1 overflow-y-auto px-4" />
           <ThreadFooter
             thread={thread}
             offline={!isOnline}
-            autoFocus={target.id === "new" && !target.helper && !ask}
+            autoFocus={typeFirst}
             onFresh={onFresh}
             band
             lookingAt={pathname}
@@ -297,12 +206,11 @@ function PopupThread({
   );
 
   // Every render hands the card what it shows now (before paint, so a hop never flashes the old chat).
-  const pace: AssistantEdgePace = thread.thinking ? "thinking" : listening ? "listening" : "rest";
   useLayoutEffect(() => {
     slot.set({ key: slotKey, pace, title: title || "Rooftap", body });
   });
 
-  return backToChat || null;
+  return backProps && <BackToChat {...backProps} />;
 }
 
 /**
@@ -349,7 +257,7 @@ function HelperStrip({ choices, current }: { choices: ChatChoice[]; current: str
             onClick={() => {
               if (on) return;
               setPicked(c.helper);
-              requestAnimationFrame(() => setTimeout(() => openAssistantPopup(c.helper ? { helper: c.helper } : { plain: true }), 0));
+              requestAnimationFrame(() => setTimeout(() => openChatChoice(c), 0));
             }}
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs text-foreground",
@@ -363,7 +271,7 @@ function HelperStrip({ choices, current }: { choices: ChatChoice[]; current: str
             ) : (
               <RooftapMark className="size-3.5" />
             )}
-            {c.helper ? moduleHelper(c.helper)?.label.replace(/ helper$/, "") ?? c.label : c.label}
+            {chatChipLabel(c)}
           </button>
         );
       })}
@@ -377,27 +285,7 @@ function HelperStrip({ choices, current }: { choices: ChatChoice[]; current: str
  * swiped away. Either one opens the chat where it was; the x lets it go (the
  * chat stays behind the +).
  */
-function BackToChat({
-  mode,
-  label,
-  helper,
-  working,
-  waiting,
-  choices,
-  onOpen,
-  onDismiss,
-}: {
-  mode: "pill" | "bubble";
-  label: string;
-  helper: string | null;
-  working: boolean;
-  /** A reply landed while it was put away: a dot until it opens. */
-  waiting: boolean;
-  /** The chats a still hold (or a right-click) on the bubble offers to swap to (core chatChoices). */
-  choices: ChatChoice[];
-  onOpen: () => void;
-  onDismiss: () => void;
-}) {
+function BackToChat({ mode, label, helper, working, waiting, choices, onOpen, onDismiss }: BackToChatProps) {
   const [menu, setMenu] = useState<{ below: boolean } | null>(null);
   const mark = (small: boolean) => (
     <span className="relative inline-flex">
@@ -455,7 +343,7 @@ function BackToChat({
                 role="menuitem"
                 onClick={() => {
                   setMenu(null);
-                  openAssistantPopup(c.helper ? { helper: c.helper } : { plain: true });
+                  openChatChoice(c);
                 }}
                 className="flex h-11 items-center gap-2.5 rounded-xl px-2.5 text-sm font-medium text-foreground hover:bg-muted"
               >

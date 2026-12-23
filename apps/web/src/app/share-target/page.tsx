@@ -1,6 +1,28 @@
 "use client";
 
-import { addListingPhotos, insertAgent, insertApartment, setApartmentCoords, fuzzyMatchApartment } from '@homeup/core';
+import {
+  addListingPhotos,
+  insertAgent,
+  insertApartment,
+  setApartmentCoords,
+  fuzzyMatchApartment,
+  AI_TIMEOUT_MS,
+  parseIcs,
+  type ParsedEvent,
+  apartments$,
+  agents$,
+  appointments$,
+  getEnabledModules,
+  isFeatureEnabled,
+  syncedGroupId,
+  useModules,
+  useReconnectSync,
+  useStoreHelpers,
+  type Agent,
+  type Apartment,
+  pickAgentColor,
+  useRows,
+} from '@homeup/core';
 import { api } from "@/lib/api-client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,14 +32,11 @@ import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { renderPdfToImages } from "@/lib/pdf-utils";
 import { useDataCache } from "@/lib/data-cache";
-import { parseIcs, type ParsedEvent, apartments$, agents$, appointments$, getEnabledModules, isFeatureEnabled, syncedGroupId, useModules, useReconnectSync, useStoreHelpers } from '@homeup/core';
-import type { Agent, Apartment } from '@homeup/core';
 import { ApartmentPicker } from "@/components/apartment-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AgentSelector } from "@/components/agent-selector";
 import { ShareDestinationPicker } from "@/components/share-destination-picker";
-import { pickAgentColor, useRows } from '@homeup/core';
 
 type Status = "picking-destination" | "loading" | "parsing" | "confirm" | "confirm-calendar" | "saving" | "done" | "error" | "unavailable";
 
@@ -158,7 +177,7 @@ function ShareTargetContent() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ images }),
-      }, { timeoutMs: 70_000 });
+      }, { timeoutMs: AI_TIMEOUT_MS });
 
       if (!res.ok) {
         const text = await res.text();

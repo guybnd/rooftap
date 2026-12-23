@@ -5,7 +5,9 @@
 // minor units once saved.
 
 import { useState } from 'react';
+import { liveRow, mergeEdit } from '../../data/edited-row';
 import { envRandomUUID } from '../../data/store-environment';
+import { insurancePolicies$ } from '../../data/stores/insurance-stores';
 import { toggleAssignee } from '../../assignees';
 import { useHouseholdCurrency } from '../../currency';
 import {
@@ -47,6 +49,8 @@ export function usePolicyForm(input: {
   const { policy, api, groupId, currentUserId, costs, reminders } = input;
   const home = (input.region ?? '').toUpperCase();
   const homeCurrency = useHouseholdCurrency();
+  // The policy as the sheet opened, to save only what was changed in it.
+  const [opened] = useState(policy ?? undefined);
   const [kind, setKindRaw] = useState<InsuranceKind>(policy?.kind ?? input.kind ?? 'car');
   const [title, setTitle] = useState(policy?.title ?? '');
   const [titleTouched, setTitleTouched] = useState(!!policy);
@@ -101,8 +105,9 @@ export function usePolicyForm(input: {
     if (!shownTitle.trim()) return null;
     if (documentUrl.trim() && !/^https:\/\//.test(documentUrl.trim())) return null;
     const adopting = !!adoptId && canAdopt;
-    const base = policy ?? buildPolicy({ id: envRandomUUID(), groupId, kind, createdBy: currentUserId, inCosts, remind });
-    const saved: InsurancePolicy = {
+    const live = opened && liveRow(insurancePolicies$, opened);
+    const base = opened ?? buildPolicy({ id: envRandomUUID(), groupId, kind, createdBy: currentUserId, inCosts, remind });
+    const form: InsurancePolicy = {
       ...base,
       kind,
       status,
@@ -130,6 +135,13 @@ export function usePolicyForm(input: {
       required_by: requiredBy.trim() || null,
       document_url: /^https:\/\//.test(documentUrl.trim()) ? documentUrl.trim() : null,
     };
+    const saved = live
+      ? mergeEdit(live, base, form, [
+          ['premium_cents', 'premium_period'],
+          ['country', 'currency', 'costs_cents'],
+          ['covered_user_ids', 'covered_other'],
+        ])
+      : form;
     api.save(saved);
     return saved;
   };

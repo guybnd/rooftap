@@ -4,18 +4,10 @@
 // What it is, the words to search for, a target price that raises the
 // alert, the budget, and when it's needed by. Prices are found by the server
 // after save. Native twin: apps/mobile/src/features/shopper/want-form-sheet.tsx.
-import { useState } from 'react';
 import { ShoppingBag } from "@/components/ui/icons";
 import {
-  SHOPPER_WANT_STATUSES,
-  buildShopperWant,
-  currencySymbol,
-  keptFromLabel,
-  parsePriceInput,
   type ShopperWant,
-  type ShopperWantStatus,
-  WANT_STATUS_LABEL,
-  wantPriceText,
+  useWantForm,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
@@ -43,60 +35,8 @@ export function WantFormSheet({
   onSave: (want: ShopperWant, isNew: boolean) => void;
   onDelete?: (want: ShopperWant) => void;
 }) {
-  const [title, setTitle] = useState(want?.title ?? '');
-  const [query, setQuery] = useState(want?.query ?? '');
-  const [target, setTarget] = useState(wantPriceText(want?.target_cents ?? null));
-  const [budget, setBudget] = useState(wantPriceText(want?.budget_cents ?? null));
-  const [needBy, setNeedBy] = useState(want?.need_by ?? '');
-  const [notes, setNotes] = useState(want?.notes ?? '');
-  const [status, setStatus] = useState<ShopperWantStatus>(want?.status ?? 'watching');
-  const [hiddenFrom, setHiddenFrom] = useState<string[]>([]);
   const { memberProfiles } = useDataCache();
-  // Who an existing watch is kept from is set when it's made: hiding it later
-  // would leave a copy on their device.
-  const kept = want ? keptFromLabel(want.hidden_from, memberProfiles) : null;
-  const symbol = currencySymbol(currency);
-
-  const submit = () => {
-    const fields = {
-      title: title.trim(),
-      query: query.trim() || null,
-      target_cents: parsePriceInput(target),
-      budget_cents: parsePriceInput(budget),
-      need_by: needBy || null,
-      notes: notes.trim() || null,
-    };
-    if (want) {
-      const bought = status === 'bought' && want.status !== 'bought';
-      onSave(
-        {
-          ...want,
-          ...fields,
-          status,
-          bought_at: status === 'bought' ? (bought ? new Date().toISOString() : want.bought_at) : null,
-        },
-        false,
-      );
-    } else {
-      onSave(
-        buildShopperWant({
-          id: crypto.randomUUID(),
-          groupId,
-          title: fields.title,
-          query: fields.query,
-          targetCents: fields.target_cents,
-          budgetCents: fields.budget_cents,
-          needBy: fields.need_by,
-          notes: fields.notes,
-          status: status === 'bought' ? 'watching' : status,
-          hiddenFrom,
-          createdBy: null,
-        }),
-        true,
-      );
-    }
-    onClose();
-  };
+  const { form, set, symbol, kept, statusOptions, canSubmit, submit } = useWantForm({ open: isOpen, want, groupId, currency, memberProfiles, onSave, onClose });
 
   return (
     <ItemFormSheet
@@ -106,7 +46,7 @@ export function WantFormSheet({
       title={want ? 'Edit item' : 'Add something to buy'}
       onSubmit={submit}
       submitLabel={want ? 'Save' : 'Add'}
-      canSubmit={!!title.trim()}
+      canSubmit={canSubmit}
       onDelete={want && onDelete ? () => onDelete(want) : undefined}
       deleteLabel="Delete item"
     >
@@ -115,22 +55,22 @@ export function WantFormSheet({
           <Input
             id="want-title"
             autoFocus={!want}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            value={form.title}
+            onChange={(e) => set({ title: e.target.value })}
             placeholder="Sony Bravia 7, 65 inch"
             maxLength={120}
           />
         </FieldRow>
         <FieldRow label="Search for" htmlFor="want-query" hint="The model or words stores use. Leave blank to search the name.">
-          <Input id="want-query" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="K-65XR70" maxLength={160} />
+          <Input id="want-query" value={form.query} onChange={(e) => set({ query: e.target.value })} placeholder="K-65XR70" maxLength={160} />
         </FieldRow>
         <div className="grid grid-cols-2 gap-3">
           <FieldRow label="Tell me under" htmlFor="want-target">
             <Input
               id="want-target"
               inputMode="decimal"
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
+              value={form.target}
+              onChange={(e) => set({ target: e.target.value })}
               placeholder={`${symbol}1,700`}
             />
           </FieldRow>
@@ -138,38 +78,35 @@ export function WantFormSheet({
             <Input
               id="want-budget"
               inputMode="decimal"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
+              value={form.budget}
+              onChange={(e) => set({ budget: e.target.value })}
               placeholder={`${symbol}2,000`}
             />
           </FieldRow>
         </div>
         <FieldRow label="Need it by" htmlFor="want-need-by">
-          <Input id="want-need-by" type="date" value={needBy} onChange={(e) => setNeedBy(e.target.value)} />
+          <Input id="want-need-by" type="date" value={form.needBy} onChange={(e) => set({ needBy: e.target.value })} />
         </FieldRow>
         <FieldRow label="Status">
           <SegmentedControl
             ariaLabel="Status"
-            value={status}
-            onChange={setStatus}
-            options={(want ? SHOPPER_WANT_STATUSES : SHOPPER_WANT_STATUSES.filter((s) => s !== 'bought')).map((s) => ({
-              value: s,
-              label: WANT_STATUS_LABEL[s],
-            }))}
+            value={form.status}
+            onChange={(status) => set({ status })}
+            options={statusOptions}
           />
         </FieldRow>
         <FieldRow label="Notes" htmlFor="want-notes">
           <textarea
             id="want-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            value={form.notes}
+            onChange={(e) => set({ notes: e.target.value })}
             rows={2}
             className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
           />
         </FieldRow>
         {kept && <p className="text-xs text-muted-foreground">{kept}</p>}
       </FormSection>
-      {!want && <KeepFromField value={hiddenFrom} onChange={setHiddenFrom} />}
+      {!want && <KeepFromField value={form.hiddenFrom} onChange={(hiddenFrom) => set({ hiddenFrom })} />}
     </ItemFormSheet>
   );
 }

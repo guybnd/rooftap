@@ -22,15 +22,14 @@ import {
   Text,
   useRowMenuSheet, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
-  MOTION_DURATIONS_MS,
   OCCASIONS_PANELS,
   OCCASIONS_PREVIEW,
   occasionPeople,
   occasionsKpis,
   occasionsRibbon,
   personName,
-  useSaveUserSettings,
-  useScreenPanels,
+  useSavedScreenPanels,
+  useSheetValue,
   confirmRemoveIdea,
   formatMoney,
   giftIdeaRowMenu,
@@ -56,6 +55,7 @@ import {
   type MemberProfiles,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSettingsApp } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { IdeaCard } from '@/features/occasions/idea-card';
 import { IdeaFormSheet } from '@/features/occasions/idea-form-sheet';
@@ -63,43 +63,17 @@ import { OccasionFormSheet } from '@/features/occasions/occasion-form-sheet';
 import { WishFormSheet } from '@/features/occasions/wish-form-sheet';
 import { FirstSteps } from '@/components/first-steps';
 import { PanelsSheet } from '@/components/panels-sheet';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { OccasionsKpiGrid, OccasionsRibbon, PeopleCards } from '@/features/occasions/occasions-desk';
 import { useFocusId } from '@/components/focus-flash';
 
 type Previews = ReturnType<typeof useListPreviews>;
 
-/**
- * One sheet's mount and open state, kept apart so its exit animation can play
- * before it unmounts (HOUP-191). `show` opens it with a value.
- */
-function useSheetState<T>() {
-  const [value, setValue] = React.useState<T | null>(null);
-  const [open, setOpen] = React.useState(false);
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = React.useCallback((next: T) => {
-    if (timer.current) clearTimeout(timer.current);
-    setValue(next);
-    setOpen(true);
-  }, []);
-  const hide = React.useCallback(() => {
-    setOpen(false);
-    timer.current = setTimeout(() => setValue(null), MOTION_DURATIONS_MS.exit);
-  }, []);
-  React.useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-  return { value, open, show, hide };
-}
 
 export default function OccasionsScreen() {
   const insets = useSafeAreaInsets();
-  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
+  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
   const modules = useModules();
-  const [panelsOpen, setPanelsOpen] = React.useState(false);
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
-  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const scrollRef = React.useRef<ScrollView>(null);
   const listY = React.useRef(0);
   const features = React.useMemo(
@@ -109,10 +83,10 @@ export default function OccasionsScreen() {
   const api = useOccasions(group?.id, currentUserId, features);
   const { today, focus, setFocusId, mine, othersLists, lede, empty } = useOccasionsScreen(api, currentUserId);
 
-  const occasionSheet = useSheetState<{ id: string | null }>();
-  const ideaSheet = useSheetState<{ id: string | null; occasionId: string | null }>();
-  const wishSheet = useSheetState<{ id: string | null }>();
-  const ideaCard = useSheetState<{ id: string }>();
+  const occasionSheet = useSheetValue<{ id: string | null }>();
+  const ideaSheet = useSheetValue<{ id: string | null; occasionId: string | null }>();
+  const wishSheet = useSheetValue<{ id: string | null }>();
+  const ideaCard = useSheetValue<{ id: string }>();
   const rowMenu = useRowMenuSheet();
   const previews = useListPreviews();
   const kpis = React.useMemo(
@@ -173,7 +147,7 @@ export default function OccasionsScreen() {
               </View>
             )}
             {!empty && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={() => setPanelsOpen(true)} className="size-9 items-center justify-center rounded-full">
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
                 <LayoutDashboard size={18} className="text-muted-foreground" />
               </Pressable>
             )}
@@ -300,7 +274,7 @@ export default function OccasionsScreen() {
             )
         )}
       </ScrollView>
-      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      <PanelsSheet {...panelsSheet} />
 
       {occasionSheet.value && (
         <OccasionFormSheet

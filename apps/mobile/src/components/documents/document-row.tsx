@@ -130,7 +130,6 @@ interface DocumentRowProps {
   onDetails?: (doc: UnifiedDocument) => void;
   onEdit: (doc: UnifiedDocument) => void;
   onDelete: (doc: UnifiedDocument) => void;
-  onDeleteLegacy: (doc: UnifiedDocument) => void;
   onSetReminder: (doc: UnifiedDocument) => void;
   onShare: (doc: UnifiedDocument) => void;
   onToggleTag: (tag: string) => void;
@@ -161,7 +160,6 @@ function DocumentRowView({
   onDetails,
   onEdit,
   onDelete,
-  onDeleteLegacy,
   onSetReminder,
   onShare,
   onToggleTag,
@@ -406,7 +404,7 @@ function DocumentRowView({
             <ListItemTitle>Preview</ListItemTitle>
           </ListItem>
           <View className="my-1 h-px bg-border" />
-          <ListItem onPress={() => { setMenuOpen(false); (doc.storeId ? onDelete : onDeleteLegacy)(doc); }}>
+          <ListItem onPress={() => { setMenuOpen(false); onDelete(doc); }}>
             <ListItemLeading><Trash2 size={16} className="text-destructive" /></ListItemLeading>
             <ListItemTitle className="text-destructive">Delete</ListItemTitle>
           </ListItem>

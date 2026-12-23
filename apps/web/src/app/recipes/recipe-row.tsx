@@ -6,18 +6,7 @@
 // Native twin: apps/mobile/src/features/recipes/recipe-row.tsx.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  methodMeta, recipeGlyph,
-  recipeHaveCount,
-  canBeMade,
-  recipeCuisines,
-  recipeAddedBy,
-  useRecipePhotoUrl,
-  type GroceryItem,
-  type Recipe,
-  type RecipeIngredient,
-  upperFirst,
-} from '@homeup/core';
+import { recipeGlyph, recipeAddedBy, useRecipePhotoUrl, type Recipe, recipeKindLine, type RecipeHaveStatus } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { useDataCache } from '@/lib/data-cache';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -41,22 +30,18 @@ function HaveMeter({ have, total }: { have: number; total: number }) {
 
 export function RecipeRow({
   recipe,
-  ingredients,
-  groceryItems,
+  status,
   groceriesLinked,
-  staples,
   onNavigate,
   onEdit,
   onDelete,
   onToggleToTry,
 }: {
   recipe: Recipe;
-  ingredients: RecipeIngredient[];
-  groceryItems: GroceryItem[];
+  /** The have/need numbers, worked out once for the whole list (recipeHaveStatusById). */
+  status?: RecipeHaveStatus;
   /** recipes.groceries: the have/need fill and "Can make now" only show while it's on. */
   groceriesLinked: boolean;
-  /** Household staples (useRecipeMatch): count as have. */
-  staples?: ReadonlySet<string>;
   /** Runs before the descend navigation, e.g. the capture sheet closing itself. */
   onNavigate?: () => void;
   /** The row menu's Edit and Delete; omitted ones are left out. */
@@ -65,9 +50,8 @@ export function RecipeRow({
   /** The row menu's Tag as To try, or Remove To try tag (recipes.to-try). */
   onToggleToTry?: () => void;
 }) {
-  const meta = methodMeta(recipe.method);
-  const { have, total } = recipeHaveCount(ingredients, groceryItems, staples);
-  const ready = groceriesLinked && canBeMade(ingredients, groceryItems, staples);
+  const { have = 0, total = 0, canMake = false } = status ?? {};
+  const ready = groceriesLinked && canMake;
   const router = useRouter();
   const href = `/recipes/${recipe.id}`;
   // Who added it ("From Guy", "From Guy's Assistant"), so a new recipe is easy to place.
@@ -75,7 +59,7 @@ export function RecipeRow({
   const addedBy = recipeAddedBy(recipe, memberProfiles ?? {});
   // Plain meta words (pill shape is reserved for tappable chips, PC1): the
   // method when one is set, then the cuisines.
-  const kind = [...(recipe.method ? [meta.label] : []), ...recipeCuisines(recipe).map(upperFirst)].join(', ');
+  const kind = recipeKindLine(recipe);
   const photoUrl = useRecipePhotoUrl(recipe.photo_path);
 
   // Hearth §13.7 "Row menu": right-click with a mouse.

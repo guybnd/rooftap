@@ -5,11 +5,10 @@
 // and it never comes back. Covers skipped before can be brought back here.
 // Native twin: apps/mobile/src/features/insurance/gaps-sheet.tsx.
 import { Info } from "@/components/ui/icons";
-import { INSURANCE_ADVICE_NOTE, type InsuranceApi, type InsuranceKind } from '@homeup/core';
+import { INSURANCE_ADVICE_NOTE, type InsuranceApi, type InsuranceKind, undoToast } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { cn } from '@/lib/utils';
 
 export function GapsSheet({
@@ -53,7 +52,7 @@ export function GapsSheet({
                     <Button size="sm" className="rounded-full" onClick={() => onAdd(g.addKind)}>
                       Add it
                     </Button>
-                    <Button size="sm" variant="secondary" className="rounded-full" onClick={() => toastUndoAction(`${g.label} skipped`, api.skip(g))}>
+                    <Button size="sm" variant="secondary" className="rounded-full" onClick={() => undoToast(`${g.label} skipped`, api.skip(g))}>
                       Not for us
                     </Button>
                   </div>

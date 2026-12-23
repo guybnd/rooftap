@@ -50,7 +50,7 @@ import {
   type SourceDeal,
   type PriceRange,
   PRICE_RANGES,
-  type ShopperSourceInfo,
+  type ShopperSourceInfo, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { addManualPrice, lookupWhenSynced, removeManualPrice, shopperSources, wantDeals } from '@/lib/shopper-api';
@@ -173,9 +173,7 @@ export default function ShopperItemPage() {
 
   const markBought = () => {
     patchWant(want.id, { status: 'bought', bought_at: new Date().toISOString() });
-    toast(`Marked ${want.title} as bought.`, {
-      action: { label: 'Undo', onClick: () => patchWant(want.id, { status: 'watching', bought_at: null }) },
-    });
+    undoToast(`Marked ${want.title} as bought.`, () => patchWant(want.id, { status: 'watching', bought_at: null }));
   };
 
   const canPlan = (tasksLinked || costsLinked) && want.status !== 'bought';

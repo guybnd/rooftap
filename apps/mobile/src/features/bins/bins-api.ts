@@ -4,10 +4,10 @@
 // Schedule is read through POST /api/bins/home-assistant. Both answer raw
 // data, normalized here against the device's today.
 import { DocumentPicker } from '@/lib/device/document-picker';
+import { AI_TIMEOUT_MS, createBinsSetupApi, todayISO, type BinSetupResult, type BinsPost } from '@homeup/core';
 import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
-import { createBinsSetupApi, todayISO, type BinSetupResult, type BinsPost } from '@homeup/core';
-import { AI_TIMEOUT_MS, api as server, isNoServerError } from '@/lib/api-client';
+import { api as server, isNoServerError } from '@/lib/api-client';
 
 export type { BinSetupResult, HomeAssistantBinCalendar, HomeAssistantBinsResult } from '@homeup/core';
 

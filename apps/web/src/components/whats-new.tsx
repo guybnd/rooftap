@@ -12,20 +12,19 @@ import { ChevronDown, ChevronRight, Sparkles } from "@/components/ui/icons";
 import {
   changesLabel,
   fixesLabel,
-  initialOpenGroups,
   historyRows,
   showMoreChangesLabel,
-  getModule,
-  getSection,
-  todayISO,
-  useModulePicker,
-  useWhatsNew,
   useWhatsNewHistory,
-  whatsNewDayLabel,
-  whatsNewGroupKey,
   whatsNewHeadline,
   type WhatsNewEntry,
-  type WhatsNewView,
+  type WhatsNewGroupsProps,
+  type WhatsNewSpotlight,
+  useWhatsNewGroups,
+  useWhatsNewLaunch,
+  useWhatsNewRelease,
+  whatsNewTile,
+  whatsNewActionLabel,
+  moreChangesLabel,
 } from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { LeadingTile } from "@/components/ui/leading-tile";
@@ -36,19 +35,15 @@ import { SettingsPanel } from "@/components/settings-panel";
 import { useDataCache } from "@/lib/data-cache";
 import { sectionIcons } from "@/lib/section-icons";
 
-const SETTLE_MS = 900;
 const HISTORY_HREF = "/settings/whats-new";
 const MICRO_LABEL = "px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground";
 // Hearth's inset level: a darker fill, no border, inside the sheet.
 const INSET_GROUP = "rounded-[20px] border-0 bg-muted shadow-none";
 
 function tileFor(entry: WhatsNewEntry) {
-  if (entry.module === "app") return { sectionId: "home", Icon: Sparkles };
-  const iconId = getSection(entry.module)?.iconId ?? getModule(entry.module)?.iconId;
-  return { sectionId: entry.module, Icon: (iconId && sectionIcons[iconId]) || Sparkles };
+  const { sectionId, iconId, label } = whatsNewTile(entry);
+  return { sectionId, Icon: (iconId && sectionIcons[iconId]) || Sparkles, label };
 }
-
-const actionLabel = (entry: WhatsNewEntry) => (entry.kind === "feature" ? "Try it" : "Show me");
 
 function WhatsNewRow({ entry, onOpen }: { entry: WhatsNewEntry; onOpen?: (link: string) => void }) {
   const { sectionId, Icon } = tileFor(entry);
@@ -64,7 +59,7 @@ function WhatsNewRow({ entry, onOpen }: { entry: WhatsNewEntry; onOpen?: (link: 
       </ListItemContent>
       {link && (
         <ListItemTrailing>
-          <span className="text-xs font-semibold text-primary">{actionLabel(entry)}</span>
+          <span className="text-xs font-semibold text-primary">{whatsNewActionLabel(entry)}</span>
         </ListItemTrailing>
       )}
     </>
@@ -108,48 +103,23 @@ function FixesRow({ fixes }: { fixes: WhatsNewEntry[] }) {
 
 /** An open release's rows. In the history (`cut`) it shows the newest few and a "Show N more" row (core historyRows). */
 function OpenGroup({ entries, onOpen, cut }: { entries: readonly WhatsNewEntry[]; onOpen?: (link: string) => void; cut: boolean }) {
-  const [showAll, setShowAll] = React.useState(!cut);
-  const { shown, hidden } = historyRows(entries, showAll);
+  const { shown, hidden, showMore } = useWhatsNewRelease(entries, cut);
   return (
     <ListGroup cap={false} className={INSET_GROUP}>
       {shown.map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}
-      {hidden > 0 && <ShowMoreRow label={showMoreChangesLabel(hidden)} onPress={() => setShowAll(true)} />}
+      {hidden > 0 && <ShowMoreRow label={showMoreChangesLabel(hidden)} onPress={showMore} />}
     </ListGroup>
   );
 }
 
-function WhatsNewGroups({
-  view,
-  onOpen,
-  onMore,
-  alwaysHeaders,
-  collapsible,
-}: {
-  view: WhatsNewView;
-  onOpen?: (link: string) => void;
-  onMore?: () => void;
-  alwaysHeaders?: boolean;
-  /** The history: only the newest release starts open, the rest fold to their header (rows aren't rendered while folded). */
-  collapsible?: boolean;
-}) {
-  const today = todayISO();
-  const headers = alwaysHeaders || collapsible || view.showVersions;
-  const [openKeys, setOpenKeys] = React.useState(() => initialOpenGroups(view));
-  const toggle = (key: string) =>
-    setOpenKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+function WhatsNewGroups(props: WhatsNewGroupsProps) {
+  const { view, onOpen, onMore, collapsible } = props;
+  const { groups, headers, footer } = useWhatsNewGroups(props);
   return (
     <div className="space-y-4">
-      {view.groups.map((g) => {
-        const key = whatsNewGroupKey(g);
-        const label = `${g.version ?? "Latest"} · ${whatsNewDayLabel(g.date, today)}`;
-        const open = !collapsible || openKeys.has(key);
+      {groups.map(({ key, label, open, toggle, entries }) => {
         const Chevron = open ? ChevronDown : ChevronRight;
         return (
           <div key={key}>
@@ -157,27 +127,27 @@ function WhatsNewGroups({
               <button
                 type="button"
                 aria-expanded={open}
-                onClick={() => toggle(key)}
+                onClick={toggle}
                 className={`${MICRO_LABEL} flex min-h-11 w-full cursor-pointer items-center gap-1.5 pb-1.5 text-left hover:text-foreground`}
               >
                 <Chevron className="size-3.5 shrink-0" />
                 <span className="flex-1">{label}</span>
-                <span className="font-medium normal-case tracking-normal tabular-nums">{changesLabel(g.entries.length)}</span>
+                <span className="font-medium normal-case tracking-normal tabular-nums">{changesLabel(entries.length)}</span>
               </button>
             ) : (
               headers && <div className={MICRO_LABEL}>{label}</div>
             )}
-            {open && <OpenGroup entries={g.entries} onOpen={onOpen} cut={!!collapsible} />}
+            {open && <OpenGroup entries={entries} onOpen={onOpen} cut={!!collapsible} />}
           </div>
         );
       })}
-      {(view.moreCount > 0 || view.fixes.length > 0) && (
+      {footer && (
         <ListGroup className={INSET_GROUP}>
           {view.moreCount > 0 && (
             <ListItem asChild>
               <button type="button" onClick={onMore} className="w-full cursor-pointer text-left">
                 <ListItemContent>
-                  <ListItemTitle>{view.moreCount === 1 ? "1 more change" : `${view.moreCount} more changes`}</ListItemTitle>
+                  <ListItemTitle>{moreChangesLabel(view.moreCount)}</ListItemTitle>
                 </ListItemContent>
                 <ListItemTrailing>
                   <ChevronRight className="size-4 text-muted-foreground" />
@@ -192,23 +162,8 @@ function WhatsNewGroups({
   );
 }
 
-function Spotlight({
-  entry,
-  index,
-  count,
-  onNext,
-  onSkip,
-  onTry,
-}: {
-  entry: WhatsNewEntry;
-  index: number;
-  count: number;
-  onNext: () => void;
-  onSkip: () => void;
-  onTry?: () => void;
-}) {
-  const { sectionId, Icon } = tileFor(entry);
-  const label = getSection(entry.module)?.label ?? getModule(entry.module)?.label;
+function Spotlight({ entry, index, count, onNext, onSkip, onTry }: WhatsNewSpotlight) {
+  const { sectionId, Icon, label } = tileFor(entry);
   return (
     <div className="relative isolate flex min-h-full flex-col">
       <SectionGlow sectionId={sectionId} />
@@ -274,33 +229,15 @@ export function WhatsNewDialog() {
   const router = useRouter();
   const pathname = usePathname();
   const { group, userSettings, isGroupOwner, pendingInvitations } = useDataCache();
-  const picker = useModulePicker({ isOwner: isGroupOwner, pendingInvitations: pendingInvitations.length });
-  const onHome = pathname === "/home";
-  const [settled, setSettled] = React.useState(false);
-  React.useEffect(() => {
-    if (!onHome || !group || picker.open) return;
-    const t = setTimeout(() => setSettled(true), SETTLE_MS);
-    return () => clearTimeout(t);
-  }, [onHome, group, picker.open]);
-
-  const { open, view, dismiss } = useWhatsNew({
+  const { open, view, dismiss, spotlight, leave } = useWhatsNewLaunch({
     platform: "web",
     hidden: userSettings?.hidden_sections,
-    ready: settled && onHome && !picker.open,
+    onHome: pathname === "/home" && !!group,
+    isOwner: isGroupOwner,
+    pendingInvitations: pendingInvitations.length,
+    go: (href) => router.push(href),
   });
-  const [page, setPage] = React.useState(0);
   if (!view) return null;
-
-  const spotlight = view.spotlights[page];
-  const hasList = view.groups.length > 0 || view.fixes.length > 0;
-  const go = (href: string) => {
-    dismiss();
-    router.push(href);
-  };
-  const next = () => {
-    if (page + 1 < view.spotlights.length || hasList) setPage((p) => p + 1);
-    else dismiss();
-  };
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && dismiss()}>
@@ -308,14 +245,7 @@ export function WhatsNewDialog() {
         <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/50 transition-opacity duration-[var(--motion-fast)] data-ending-style:opacity-0 data-starting-style:opacity-0" />
         {spotlight ? (
           <DialogPrimitive.Popup className="fixed inset-0 z-50 overflow-y-auto bg-background outline-none transition-opacity duration-[var(--motion-slow)] ease-[var(--motion-ease-out)] data-ending-style:opacity-0 data-starting-style:opacity-0">
-            <Spotlight
-              entry={spotlight}
-              index={page}
-              count={view.spotlights.length}
-              onNext={next}
-              onSkip={dismiss}
-              onTry={spotlight.link ? () => go(spotlight.link as string) : undefined}
-            />
+            <Spotlight {...spotlight} />
           </DialogPrimitive.Popup>
         ) : (
           <DialogPrimitive.Popup className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88svh] flex-col gap-4 overflow-y-auto rounded-t-[28px] bg-card p-5 pt-6 text-card-foreground shadow-xl outline-none transition-[transform,opacity] duration-[var(--motion-slow)] ease-[var(--motion-ease-out)] data-ending-style:translate-y-full data-starting-style:translate-y-full sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:border-border sm:data-ending-style:translate-y-[-48%] sm:data-ending-style:opacity-0 sm:data-starting-style:translate-y-[-48%] sm:data-starting-style:opacity-0">
@@ -325,7 +255,7 @@ export function WhatsNewDialog() {
                 {whatsNewHeadline(view)}
               </DialogPrimitive.Title>
             </div>
-            <WhatsNewGroups view={view} onOpen={go} onMore={() => go(HISTORY_HREF)} />
+            <WhatsNewGroups view={view} onOpen={leave} onMore={() => leave(HISTORY_HREF)} />
             <Button className="h-[50px] w-full shrink-0 rounded-2xl text-[15px]" onClick={dismiss}>
               Got it
             </Button>

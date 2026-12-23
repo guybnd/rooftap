@@ -17,31 +17,23 @@ import {
   type PickerOption,
 } from '@homeup/ui';
 import {
-  CARE_AREAS,
   CARE_REMIND_OPTIONS,
-  SEASONS,
   careEveryLabel,
-  monthBeforeSeason,
-  monthShort,
-  seasonBeforeMonth,
-  seasonLabel,
   type CareArea,
   type CareJob,
   type CareJobEdit,
   type GroupMember,
   type MemberProfiles,
   CARE_UNIT_OPTIONS,
-  blankCareJob,
-  careJobDraft,
+  useCareJobForm,
+  CARE_CADENCE_OPTIONS,
+  CARE_AREAS,
 } from '@homeup/core';
 import { sectionIconFor } from '@/lib/section-icons';
 
 const SETUP_SECTION = { id: 'setup', Icon: sectionIconFor('setup') };
 
-function memberName(userId: string, profiles: MemberProfiles): string {
-  const p = profiles[userId];
-  return p ? p.name || p.email || 'Member' : 'Former member';
-}
+const AREA_OPTIONS: PickerOption[] = CARE_AREAS.map((a) => ({ value: a.id, primary: a.label }));
 
 export function CareJobSheet({
   open,
@@ -64,32 +56,16 @@ export function CareJobSheet({
   onSave: (edit: CareJobEdit) => void;
   onDelete?: () => void;
 }) {
-  const [form, setForm] = React.useState<CareJobEdit>(() => (job ? careJobDraft(job) : blankCareJob()));
-  const wasOpen = React.useRef(open);
-  React.useEffect(() => {
-    if (open && !wasOpen.current) setForm(job ? careJobDraft(job) : blankCareJob());
-    wasOpen.current = open;
-  }, [open, job]);
-
-  const set = (patch: Partial<CareJobEdit>) => setForm((f) => ({ ...f, ...patch }));
-  const cadence = form.season_month ? 'season' : 'interval';
-
-  const roomOptions = React.useMemo<PickerOption[]>(() => rooms.map((r) => ({ value: r, primary: r })), [rooms]);
-  const assigneeOptions = React.useMemo<PickerOption[]>(
-    () => [{ value: '', primary: 'Anyone' }, ...groupMembers.map((m) => ({ value: m.user_id, primary: memberName(m.user_id, memberProfiles) }))],
-    [groupMembers, memberProfiles],
-  );
-  const whenOptions = React.useMemo<PickerOption[]>(
-    () => [
-      ...SEASONS.map((s) => ({ value: String(monthBeforeSeason(s, southern)), primary: `Before ${seasonLabel(s).toLowerCase()}` })),
-      ...Array.from({ length: 12 }, (_, i) => i + 1)
-        .filter((m) => !seasonBeforeMonth(m, southern))
-        .map((m) => ({ value: String(m), primary: `In ${monthShort(m)}` })),
-    ],
-    [southern],
-  );
-  const areaOptions = React.useMemo<PickerOption[]>(() => CARE_AREAS.map((a) => ({ value: a.id, primary: a.label })), []);
-  const canSubmit = !!form.title.trim();
+  const { form, set, cadence, setCadence, setEvery, month, setMonth, monthHint, monthOptions, roomOptions, whoOptions, canSubmit, submit } = useCareJobForm({
+    open,
+    job,
+    southern,
+    rooms,
+    groupMembers,
+    memberProfiles,
+    onSave,
+    onClose: () => onOpenChange(false),
+  });
 
   return (
     <ItemFormSheet
@@ -107,11 +83,7 @@ export function CareJobSheet({
           </View>
         ) : undefined
       }
-      onSubmit={() => {
-        if (!canSubmit) return;
-        onSave(form);
-        onOpenChange(false);
-      }}
+      onSubmit={submit}
       canSubmit={canSubmit}
       onDelete={onDelete}
       deleteConfirmTitle="Delete this job?"
@@ -128,14 +100,9 @@ export function CareJobSheet({
         </FieldRow>
         <FieldRow label="How often">
           <SegmentedControl
-            options={[
-              { value: 'interval', label: 'Every…' },
-              { value: 'season', label: 'Once a year' },
-            ]}
+            options={CARE_CADENCE_OPTIONS}
             value={cadence}
-            onChange={(c) =>
-              set(c === 'season' ? { season_month: monthBeforeSeason('summer', southern), every_n: 1, every_unit: 'year' } : { season_month: null })
-            }
+            onChange={setCadence}
             size="sm"
             accessibilityLabel="How often"
           />
@@ -147,7 +114,7 @@ export function CareJobSheet({
                 <Input
                   keyboardType="number-pad"
                   value={String(form.every_n)}
-                  onChangeText={(t) => set({ every_n: Math.max(1, Math.min(999, Number(t.replace(/\D/g, '')) || 1)) })}
+                  onChangeText={setEvery}
                 />
               </FieldRow>
             </View>
@@ -160,9 +127,9 @@ export function CareJobSheet({
         ) : (
           <FieldRow label="When">
             <SearchablePicker
-              options={whenOptions}
-              value={String(form.season_month ?? 1)}
-              onChange={(v) => set({ season_month: Number(v) })}
+              options={monthOptions}
+              value={month}
+              onChange={setMonth}
               ariaLabel="When"
             />
           </FieldRow>
@@ -203,7 +170,7 @@ export function CareJobSheet({
         )}
         <FieldRow label="Who">
           <SearchablePicker
-            options={assigneeOptions}
+            options={whoOptions}
             value={form.assigned_to ?? ''}
             onChange={(v) => set({ assigned_to: v || null })}
             placeholder="Anyone"
@@ -214,7 +181,7 @@ export function CareJobSheet({
       <DetailsDisclosure count={2}>
         <FormSection>
           <FieldRow label="Group">
-            <SearchablePicker options={areaOptions} value={form.area} onChange={(v) => set({ area: v as CareArea })} ariaLabel="Group" />
+            <SearchablePicker options={AREA_OPTIONS} value={form.area} onChange={(v) => set({ area: v as CareArea })} ariaLabel="Group" />
           </FieldRow>
           <FieldRow label="Notes">
             <TextInput

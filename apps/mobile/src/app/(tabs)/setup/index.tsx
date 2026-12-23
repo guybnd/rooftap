@@ -7,7 +7,7 @@
 // (HOUP-128) is wired via the shared @homeup/ui EntityComments primitive,
 // same as native tasks. HOUP-129 adds a Reorder mode (mutually exclusive
 // with Select) that drags within a room via @homeup/ui's ReorderableList,
-// sourced from the unfiltered reorderGroupedByRoom below — Move up/down in
+// sourced from the unfiltered rooms below — Move up/down in
 // the overflow sheet remains as the non-gesture proof path.
 //
 // HOUP-207: browse path (Select mode included) now renders via `FlashList`,
@@ -29,31 +29,8 @@ import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flas
 // scrolls via the keyboard-aware scroll view (Costs precedent, HOUP-284).
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, X } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, Card, FloatingBar, SegmentedControl, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ReorderableList, ScreenBackground, haptics, cn, SkeletonPage } from '@homeup/ui';
-import {
-  MOTION_DURATIONS_MS,
-  summarize,
-  useModules,
-  type SetupItem,
-  dialog,
-  filterSetupItems,
-  finishesSetupRoom,
-  groupSetupByRoom,
-  moveInRoom,
-  reindexRoomOrder,
-  setupRoomNames,
-  setupStoreTrip,
-  topSetupRooms,
-  useSeedSetupTemplates,
-  useSetupFilters,
-  useSetupItems,
-  useSetupListModes,
-  useSetupNotice,
-  useSetupRowPortals,
-  useSetupStores,
-  pageReady,
-  setupMoney,
-} from '@homeup/core';
+import { Text, BottomSheet, Button, Card, FloatingBar, SegmentedControl, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ReorderableList, ScreenBackground, cn, SkeletonPage } from '@homeup/ui';
+import { summarize, type SetupItem, useSetupPage, SETUP_PAGE_VIEWS, type SetupPageView, pageReady, setupMoney } from '@homeup/core';
 import { useLocalSearchParams } from 'expo-router';
 import { useDataCache } from '@/lib/data-cache';
 import { CareView } from '@/features/setup/care-view';
@@ -93,171 +70,35 @@ export default function SetupSectionScreen() {
   const { group, currentUserId, memberProfiles, groupMembers, loading: cacheLoading } = useDataCache();
   const supabase = getCurrentSupabaseClient();
 
-  // The list state and its view logic are shared with web from @homeup/core
-  // (use-setup-list.ts, setup-list-view.ts); this screen only renders.
-  const { items: allSetupItems, loaded: storeLoaded, writeRow, patchRow, softDeleteRow, refresh } = useSetupItems(group?.id, currentUserId);
-
-  const { stores, addStore } = useSetupStores(group?.id, getCurrentSupabaseClient);
-  const filters = useSetupFilters();
+  // The items, filters, rooms and changes are core useSetupPage, shared with the web; this screen only renders.
+  const page = useSetupPage({ groupId: group?.id, currentUserId });
+  const { items: allSetupItems, stores, addStore, filters, modes, rooms, roomNames, overall, storeTrip, bulk, sheet, starter, notice } = page;
+  const { writeRow, patchRow, softDeleteRow, refreshComments, commentSummaries, docOf, setStatus, askDelete, move, edit } = page;
   const { search, setSearch, roomFilter, setRoomFilter, storeFilter, setStoreFilter, statusSegment, setStatusSegment, mineOnly, toggleMineOnly } = filters;
+  const { collapsedRooms, toggleRoomCollapsed, selectMode, toggleSelectMode, selectedIds, toggleSelect, clearOrExitSelect, reorderMode, startReorder, exitReorder } = modes;
   const [roomPickerOpen, setRoomPickerOpen] = React.useState(false);
   const [storePickerOpen, setStorePickerOpen] = React.useState(false);
-  // Modules: the "Doc" chip on a setup item needs documents and setup (module-features.ts).
-  const modules = useModules();
-  const docsOn = modules.feature('documents.setup');
-  // HOUP-174: comment counts + linked documents for the row portal chips.
-  const { commentSummaries, docLinks: docLinksByItem, refreshComments } = useSetupRowPortals({
-    groupId: group?.id,
-    getClient: getCurrentSupabaseClient,
-    loaded: storeLoaded,
-    items: allSetupItems,
-    docsOn,
-  });
   // Home care (module `home-care`) is Setup's second view; a care reminder
   // opened from Home or a push lands on it through ?view=care.
-  const careOn = modules.isEnabled('home-care');
   const viewParam = useLocalSearchParams<{ view?: string }>().view;
   const focusId = useFocusId();
   const listRef = React.useRef<FlashListRef<SetupRow>>(null);
-  const [view, setView] = React.useState<'setup' | 'care'>(viewParam === 'care' ? 'care' : 'setup');
+  const [view, setView] = React.useState<SetupPageView>(viewParam === 'care' ? 'care' : 'setup');
   React.useEffect(() => {
     if (viewParam === 'care') setView('care');
   }, [viewParam]);
-  const {
-    collapsedRooms,
-    toggleRoomCollapsed,
-    selectMode,
-    toggleSelectMode,
-    exitSelectMode,
-    selectedIds,
-    toggleSelect,
-    clearOrExitSelect,
-    reorderMode,
-    startReorder,
-    exitReorder,
-  } = useSetupListModes();
   const [bulkSheetOpen, setBulkSheetOpen] = React.useState(false);
-  const [sheetOpen, setSheetOpen] = React.useState(false);
-  const [editingItem, setEditingItem] = React.useState<SetupItem | undefined>();
-  const [defaultRoom, setDefaultRoom] = React.useState('');
-  const [notice, setNotice] = useSetupNotice();
-  const { isSeeding, seed: handleSeedTemplates } = useSeedSetupTemplates({
-    groupId: group?.id,
-    getClient: getCurrentSupabaseClient,
-    refresh,
-    onNotice: setNotice,
-  });
-
-  // Status toggle (checkbox/swipe/overflow) — offline-safe via patchRow.
-  // HA: installing clicks, the one that finishes the room rolls, other moves select.
-  const handleStatusChange = React.useCallback(
-    (item: SetupItem, status: SetupItem['status']) => {
-      if (status === item.status) return;
-      patchRow(item.id, { status });
-      if (status === 'installed') {
-        if (finishesSetupRoom(allSetupItems, item)) haptics.celebrate();
-        else haptics.tick();
-      } else {
-        haptics.select();
-      }
-    },
-    [patchRow, allSetupItems]
-  );
-
-  const bulkSetStatus = (status: SetupItem['status']) => {
-    selectedIds.forEach((id) => patchRow(id, { status }));
-    if (status === 'installed') haptics.success();
-    else haptics.select();
+  const bulkSet = (patch: Partial<SetupItem>) => {
+    bulk.update(patch);
     setBulkSheetOpen(false);
-    exitSelectMode();
   };
-
-  const bulkSetStore = (storeId: string | null) => {
-    selectedIds.forEach((id) => patchRow(id, { store_id: storeId }));
-    setBulkSheetOpen(false);
-    exitSelectMode();
-  };
-
-  const bulkDelete = () => {
-    dialog.alert('Delete selected items?', `${selectedIds.size} item(s) will be removed. This cannot be undone.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          selectedIds.forEach((id) => softDeleteRow(id));
-          exitSelectMode();
-        },
-      },
-    ]);
-  };
-
-  const deleteItem = React.useCallback(
-    (itemId: string, itemName: string) => {
-      dialog.alert(`Delete "${itemName}"?`, undefined, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            softDeleteRow(itemId);
-          },
-        },
-      ]);
-    },
-    [softDeleteRow]
-  );
-
-  const filteredItems = filterSetupItems(allSetupItems, filters, currentUserId);
-
-  const searchedItems = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return filteredItems;
-    return filteredItems.filter((item) =>
-      [item.name, item.notes, item.where_to_buy, item.room].some((f) => (f ?? '').toLowerCase().includes(q))
-    );
-  }, [filteredItems, search]);
-
-  const groupedByRoom = React.useMemo(() => groupSetupByRoom(searchedItems), [searchedItems]);
-
-  // HOUP-129: the reorder-mode mirror of groupedByRoom, grouped directly off
-  // the unfiltered allSetupItems (already sort_order-sorted). groupedByRoom
-  // reflects filter *state* (statusFilters/roomFilter/storeFilter/mineOnly/
-  // search), not whether the filter chips are rendered, so hiding them alone
-  // would still feed drag from a filtered subset and corrupt sort_order for
-  // hidden items. Reorder mode must always read from here, never groupedByRoom.
-  const reorderGroupedByRoom = React.useMemo(() => groupSetupByRoom(allSetupItems), [allSetupItems]);
-
-  const existingRooms = React.useMemo(() => setupRoomNames(allSetupItems), [allSetupItems]);
-
-  const overall = summarize(allSetupItems);
-  const doneCount = overall.total - overall.outstanding;
-
-  const topRoomSummaries = React.useMemo(() => topSetupRooms(allSetupItems), [allSetupItems]);
-
-  const moveItem = React.useCallback(
-    (roomItems: SetupItem[], index: number, direction: -1 | 1) => {
-      moveInRoom(roomItems, index, index + direction).forEach(({ id, sort_order }) => patchRow(id, { sort_order }));
-    },
-    [patchRow]
-  );
-
-  // HOUP-129: drag-reorder commit — nextOrderedIds is the room's full next id
-  // order from ReorderableList, sourced from reorderGroupedByRoom above, so
-  // this always reindexes every item in the room (never a filtered subset).
-  const reorderRoom = (nextOrderedIds: string[]) => {
-    reindexRoomOrder(nextOrderedIds).forEach(({ id, sort_order }) => patchRow(id, { sort_order }));
-  };
-
-  // HOUP-174: shopping-trip rollup for the active store filter (header prop).
-  const storeTrip = React.useMemo(() => setupStoreTrip(filteredItems, storeFilter, stores), [storeFilter, filteredItems, stores]);
 
   // HOUP-207: browse-path flattening — one row array feeding FlashList,
   // matching HOUP-205/206's room-header + row union pattern.
   const flatData = React.useMemo<SetupRow[]>(() => {
     if (allSetupItems.length === 0) return [];
     const rows: SetupRow[] = [];
-    for (const [room, roomItems] of groupedByRoom.entries()) {
+    for (const [room, roomItems] of rooms.entries()) {
       const collapsed = collapsedRooms.has(room);
       const roll = summarize(roomItems);
       rows.push({
@@ -284,7 +125,7 @@ export default function SetupSectionScreen() {
       }
     }
     return rows;
-  }, [allSetupItems.length, groupedByRoom, collapsedRooms, selectMode]);
+  }, [allSetupItems.length, rooms, collapsedRooms, selectMode]);
 
   // A link to one item (?focus=<id>, the Assistant's rows): FlashList mounts only rows near
   // the screen, so the scroll goes by index once the row is in the list.
@@ -329,7 +170,7 @@ export default function SetupSectionScreen() {
         );
       }
       if (row.kind === 'item') {
-        const roomItems = groupedByRoom.get(row.room) ?? [];
+        const roomItems = rooms.get(row.room) ?? [];
         return (
           <ListSlice card={row.room} pos={row.pos} className={spacing}>
             <FocusTarget focused={row.item.id === focusId} afterMs={FOCUS_SCROLL_MS}>
@@ -339,20 +180,17 @@ export default function SetupSectionScreen() {
                 selectMode={selectMode}
                 selected={selectedIds.has(row.item.id)}
                 onToggleSelect={toggleSelect}
-                onStatusChange={handleStatusChange}
+                onStatusChange={setStatus}
                 onPatch={patchRow}
-                onDelete={(id) => deleteItem(id, row.item.name)}
-                onEdit={(it) => {
-                  setEditingItem(it);
-                  setSheetOpen(true);
-                }}
-                onMoveUp={() => moveItem(roomItems, row.localIndex, -1)}
-                onMoveDown={() => moveItem(roomItems, row.localIndex, 1)}
+                onDelete={() => void askDelete(row.item)}
+                onEdit={edit}
+                onMoveUp={() => move(roomItems, row.localIndex, row.localIndex - 1)}
+                onMoveDown={() => move(roomItems, row.localIndex, row.localIndex + 1)}
                 canMoveUp={row.localIndex > 0}
                 canMoveDown={row.localIndex < row.roomLength - 1}
                 commentCount={commentSummaries[row.item.id]?.count ?? 0}
                 latestComment={commentSummaries[row.item.id]?.latest}
-                docLink={docsOn ? docLinksByItem[row.item.id] : undefined}
+                docLink={docOf(row.item.id)}
                 onCommentsChanged={refreshComments}
                 supabase={supabase}
               />
@@ -370,18 +208,18 @@ export default function SetupSectionScreen() {
     [
       flatData,
       focusId,
-      groupedByRoom,
+      rooms,
       stores,
       selectMode,
       selectedIds,
       toggleSelect,
-      handleStatusChange,
+      setStatus,
       patchRow,
-      deleteItem,
-      moveItem,
+      askDelete,
+      move,
+      edit,
       commentSummaries,
-      docLinksByItem,
-      docsOn,
+      docOf,
       refreshComments,
       supabase,
       toggleRoomCollapsed,
@@ -390,7 +228,7 @@ export default function SetupSectionScreen() {
     ]
   );
 
-  if (cacheLoading || !pageReady(storeLoaded, allSetupItems)) {
+  if (cacheLoading || !pageReady(page.loaded, allSetupItems)) {
     return (
       <SkeletonPage />
     );
@@ -400,12 +238,9 @@ export default function SetupSectionScreen() {
     return <NoGroupScreen />;
   }
 
-  const viewSwitch = careOn ? (
+  const viewSwitch = page.careOn ? (
     <SegmentedControl
-      options={[
-        { value: 'setup' as const, label: 'Setting up' },
-        { value: 'care' as const, label: 'Care' },
-      ]}
+      options={SETUP_PAGE_VIEWS}
       value={view}
       onChange={setView}
       size="sm"
@@ -413,7 +248,7 @@ export default function SetupSectionScreen() {
     />
   ) : null;
 
-  if (careOn && view === 'care') {
+  if (page.careOn && view === 'care') {
     return (
       <ScreenBackground>
         <CareView
@@ -423,7 +258,7 @@ export default function SetupSectionScreen() {
           region={group.region}
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}
-          setupRooms={existingRooms}
+          setupRooms={roomNames}
         />
       </ScreenBackground>
     );
@@ -438,15 +273,11 @@ export default function SetupSectionScreen() {
       onExitReorderMode={exitReorder}
       selectMode={selectMode}
       onToggleSelectMode={toggleSelectMode}
-      onRefresh={() => void refresh()}
-      onAddItem={() => {
-        setEditingItem(undefined);
-        setDefaultRoom('');
-        setSheetOpen(true);
-      }}
+      onRefresh={() => void page.refresh()}
+      onAddItem={page.add}
       overall={overall}
-      doneCount={doneCount}
-      topRoomSummaries={topRoomSummaries}
+      doneCount={page.doneCount}
+      topRoomSummaries={page.topRooms}
       notice={notice}
       search={search}
       onSearchChange={setSearch}
@@ -454,15 +285,15 @@ export default function SetupSectionScreen() {
       onStatusSegmentChange={setStatusSegment}
       mineOnly={mineOnly}
       onToggleMineOnly={toggleMineOnly}
-      existingRooms={existingRooms}
+      existingRooms={roomNames}
       roomFilter={roomFilter}
       onOpenRoomPicker={() => setRoomPickerOpen(true)}
       stores={stores}
       storeFilter={storeFilter}
       onOpenStorePicker={() => setStorePickerOpen(true)}
       storeTrip={storeTrip}
-      isSeeding={isSeeding}
-      onSeedTemplates={handleSeedTemplates}
+      isSeeding={starter.isSeeding}
+      onSeedTemplates={starter.seed}
     />
     </View>
   );
@@ -489,7 +320,7 @@ export default function SetupSectionScreen() {
 
           {allSetupItems.length > 0 && (
             <View className="gap-4">
-              {Array.from(reorderGroupedByRoom.entries()).map(([room, roomItems]) => {
+              {Array.from(rooms.entries()).map(([room, roomItems]) => {
                 const collapsed = collapsedRooms.has(room);
                 const roll = summarize(roomItems);
                 return (
@@ -518,23 +349,20 @@ export default function SetupSectionScreen() {
                       <ReorderableList
                         data={roomItems}
                         keyExtractor={(item) => item.id}
-                        onReorder={reorderRoom}
+                        onReorder={page.reorder}
                         renderItem={(item, dragging) => (
                           <SetupItemCard
                             item={item}
                             stores={stores}
                             reorderMode
                             dragging={dragging}
-                            onStatusChange={handleStatusChange}
+                            onStatusChange={setStatus}
                             onPatch={patchRow}
-                            onDelete={(id) => deleteItem(id, item.name)}
-                            onEdit={(it) => {
-                              setEditingItem(it);
-                              setSheetOpen(true);
-                            }}
+                            onDelete={() => void askDelete(item)}
+                            onEdit={edit}
                             commentCount={commentSummaries[item.id]?.count ?? 0}
                             latestComment={commentSummaries[item.id]?.latest}
-                            docLink={docsOn ? docLinksByItem[item.id] : undefined}
+                            docLink={docOf(item.id)}
                             supabase={supabase}
                           />
                         )}
@@ -571,7 +399,7 @@ export default function SetupSectionScreen() {
       {selectMode && (
         <FloatingBar className="justify-between">
           <Text className="text-caption text-muted-foreground">
-            {selectedIds.size > 0 ? `${selectedIds.size} selected` : 'Select items'}
+            {bulk.label}
           </Text>
           <View className="flex-row gap-2">
             {selectedIds.size === 0 && (
@@ -590,7 +418,7 @@ export default function SetupSectionScreen() {
                   Actions
                 </Button>
                 {/* E4: destructive is danger text, no fill. */}
-                <Button size="sm" variant="outline" textClassName="text-destructive" onPress={bulkDelete}>
+                <Button size="sm" variant="outline" textClassName="text-destructive" onPress={() => void bulk.remove()}>
                   Delete
                 </Button>
               </>
@@ -608,31 +436,19 @@ export default function SetupSectionScreen() {
       )}
 
       <SetupItemSheet
-        key={editingItem?.id ?? `new-${defaultRoom}`}
-        open={sheetOpen}
-        onOpenChange={(open) => {
-          // HOUP-191: keyed on `editingItem?.id` — clearing it in the same
-          // tick as `sheetOpen=false` remounts the sheet mid-close and
-          // skips the 250ms exit animation entirely.
-          setSheetOpen(open);
-          if (!open) {
-            setTimeout(() => {
-              setEditingItem(undefined);
-              setDefaultRoom('');
-            }, MOTION_DURATIONS_MS.exit);
-          }
-        }}
-        item={editingItem}
+        key={sheet.key}
+        open={sheet.open}
+        onOpenChange={(open) => !open && sheet.close()}
+        item={sheet.item}
         groupId={group.id}
-        existingRooms={existingRooms}
+        existingRooms={roomNames}
         stores={stores}
-        defaultRoom={defaultRoom}
         onStoreCreated={addStore}
-        onSave={(saved) => writeRow(saved)}
-        onDelete={(itemId) => softDeleteRow(itemId)}
+        onSave={writeRow}
+        onDelete={softDeleteRow}
       />
 
-      <BulkActionsSheet open={bulkSheetOpen} onOpenChange={setBulkSheetOpen} stores={stores} onSetStatus={bulkSetStatus} onSetStore={bulkSetStore} />
+      <BulkActionsSheet open={bulkSheetOpen} onOpenChange={setBulkSheetOpen} stores={stores} onSetStatus={(status) => bulkSet({ status })} onSetStore={(store_id) => bulkSet({ store_id })} />
 
       {/* HOUP-174: Room/Store filter pickers — replace the chip-wall filters
           with a single trigger chip each (H5: the control lives with the
@@ -652,7 +468,7 @@ export default function SetupSectionScreen() {
               </ListItemContent>
               <ListItemTrailing>{!roomFilter && <Check size={16} className="text-primary" />}</ListItemTrailing>
             </ListItem>
-            {existingRooms.map((room) => (
+            {roomNames.map((room) => (
               <ListItem
                 key={room}
                 onPress={() => {

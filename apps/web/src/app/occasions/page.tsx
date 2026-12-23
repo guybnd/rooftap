@@ -15,8 +15,7 @@ import {
   occasionsKpis,
   occasionsRibbon,
   personName,
-  useSaveUserSettings,
-  useScreenPanels,
+  useSavedScreenPanels,
   confirmRemoveIdea,
   formatMoney,
   giftIdeaRowMenu,
@@ -43,6 +42,7 @@ import {
   type MemberProfiles,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSettingsApp } from "@/lib/use-save-settings";
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -57,7 +57,6 @@ import { OccasionFormSheet } from './occasion-form-sheet';
 import { WishFormSheet } from './wish-form-sheet';
 import { FirstSteps } from '@/components/first-steps';
 import { PanelsSheet } from '@/components/panels-sheet';
-import { createClient } from '@/lib/supabase/client';
 import { OccasionsKpiStrip, OccasionsRibbon, PeopleCards } from './occasions-desk';
 import { AddButton } from '@/components/ui/add-button';
 import { FocusFlash } from '@/components/focus-flash';
@@ -66,12 +65,9 @@ import { SkeletonPage } from "@/components/ui/skeleton";
 type Previews = ReturnType<typeof useListPreviews>;
 
 export default function OccasionsPage() {
-  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
+  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
   const modules = useModules();
-  const [panelsOpen, setPanelsOpen] = useState(false);
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const features = { costs: modules.feature('occasions.costs'), shopper: modules.feature('occasions.shopper') };
   const api = useOccasions(group?.id, currentUserId, features);
   const wide = useWideLayout();
@@ -122,7 +118,7 @@ export default function OccasionsPage() {
             {!empty && (
               <button
                 type="button"
-                onClick={() => setPanelsOpen(true)}
+                onClick={choosePanels}
                 aria-label="Choose panels"
                 className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -250,7 +246,7 @@ export default function OccasionsPage() {
         </div>
       )}
 
-      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      <PanelsSheet {...panelsSheet} />
 
       {editingOccasion && (
         <OccasionFormSheet

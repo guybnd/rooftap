@@ -1,6 +1,5 @@
-import { reportError } from '@homeup/core';
+import { reportError, AI_TIMEOUT_MS, type ParsedReceipt } from '@homeup/core';
 import { api } from "@/lib/api-client";
-import type { ParsedReceipt } from "@homeup/core";
 
 /** Read a file as a data URL (for the parse-receipt API). */
 function fileToDataUrl(file: File): Promise<string> {
@@ -23,7 +22,7 @@ export async function parseReceiptFile(file: File): Promise<ParsedReceipt | null
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    }, { timeoutMs: 70_000 });
+    }, { timeoutMs: AI_TIMEOUT_MS });
     if (!res.ok) { reportError('parse-receipt failed:', res.status); return null; }
     return (await res.json()) as ParsedReceipt;
   } catch (err) {

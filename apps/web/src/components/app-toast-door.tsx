@@ -1,0 +1,23 @@
+"use client";
+
+// Plugs the web app's toast into core's message door (core app-toast.ts), so a
+// shared hook can say something to the person. Mounted once in the root layout.
+import { setAppToast, type AppToastOptions } from "@homeup/core";
+import { toast } from "@/lib/toast";
+
+/** The door's words in the web toast's own: a toast with the same id takes the place of the last one. */
+function options(o?: AppToastOptions) {
+  if (!o) return undefined;
+  const { action, pill, ...rest } = o;
+  return { ...rest, ...(pill && { id: pill }), ...(action && { action: { label: action.label, onClick: action.run } }) };
+}
+
+setAppToast({
+  message: (text, o) => toast(text, options(o)),
+  success: (text, o) => toast.success(text, options(o)),
+  error: (text, o) => toast.error(text, options(o)),
+});
+
+export function AppToastDoor() {
+  return null;
+}

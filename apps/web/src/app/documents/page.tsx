@@ -1,42 +1,13 @@
 'use client';
 
-import { reportError, type FiledChipKind, type DocumentMoveTarget, type SegmentOption } from '@homeup/core';
-import { authGateway } from "@homeup/core";
-// FLUX-105 + FLUX-106: the documents store browse view, now showing a UNIFIED
-// list — store documents (full controls: open, rename, delete, link management)
-// plus legacy files (cost_documents / warranty_files / grocery receipts) surfaced
-// read-only via read-merge, deduped by storage path. So every file in the group
-// is visible here regardless of which surface uploaded it.
-
-import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
-import { useDataCache } from '@/lib/data-cache';
-import { useGroupTableRefetch } from '@homeup/core';
-import { createClient } from '@/lib/supabase/client';
-import { api } from '@/lib/api-client';
-import { cn } from '@/lib/utils';
-import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
-import { deleteDocument, deleteLegacyDocument, adoptLegacyDocument, docTypeLabel, fileUploadInput, DOCUMENT_ACCEPT_ATTR, type UnifiedDocument } from '@/lib/documents';
-import { deleteDocumentReminder } from '@homeup/core';
-import { dialog } from '@homeup/core';
-import { DocumentsSectionLabel, FolderPath, NewFolderButton, ROW_LEAVE_MS } from '@/components/documents/folder-browser';
-import { EmptyState } from '@/components/ui/empty-state';
-import { useCapture } from '@/components/capture/capture-context';
-import { commit as hapticCommit, warn as hapticWarn } from '@/lib/haptics';
-import { FolderMoveSheet } from '@/components/documents/folder-move-sheet';
-import { FiledCard } from '@/components/documents/filed-card';
-import { DocumentCalendarFlow, type CalendarDoc } from '@/components/documents/document-calendar-flow';
-import { FolderDeleteSheet } from '@/components/documents/folder-delete-sheet';
-import { Button } from '@/components/ui/button';
-import { BottomSheet } from '@/components/ui/bottom-sheet';
 import {
-  createDocumentFolder,
-  draftDocumentFolder,
-  renameDocumentFolder,
-  moveDocumentFolder,
-  deleteDocumentFolder,
-  folderDescendantIds,
-  documentCostIds,
-  documentLinksByDoc,
+  reportError,
+  type FiledChipKind,
+  type SegmentOption,
+  useDocumentFiling,
+  useDocumentLinks,
+  documentName,
+  useGroupTableRefetch,
   groupDocumentsByCost,
   documentExpiryCounts,
   folderBreadcrumb,
@@ -45,11 +16,40 @@ import {
   sameSet,
   useDocumentListView,
   MY_FILES_VIEW,
-  setDocumentJustMe,
-  type DocumentFolder,
+  addNewFiles,
+  documents$,
+  useFiledCard,
+  useDocumentsPage,
+  useRows,
+  useReconnectSync,
+  useStoreDrawable,
+  useModules,
+  documentLinkHref,
 } from '@homeup/core';
+// FLUX-105 + FLUX-106: the documents store browse view, now showing a UNIFIED
+// list — store documents (full controls: open, rename, delete, link management)
+// plus legacy files (cost_documents / warranty_files / grocery receipts) surfaced
+// read-only via read-merge, deduped by storage path. So every file in the group
+// is visible here regardless of which surface uploaded it.
+
+import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import { useDataCache } from '@/lib/data-cache';
+import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
+import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
+import { docTypeLabel, fileUploadInput, DOCUMENT_ACCEPT_ATTR, type UnifiedDocument } from '@/lib/documents';
+import { DocumentsSectionLabel, FolderPath, NewFolderButton } from '@/components/documents/folder-browser';
+import { EmptyState } from '@/components/ui/empty-state';
+import { useCapture } from '@/components/capture/capture-context';
+import { commit as hapticCommit, warn as hapticWarn } from '@/lib/haptics';
+import { FolderMoveSheet } from '@/components/documents/folder-move-sheet';
+import { FiledCard } from '@/components/documents/filed-card';
+import { DocumentCalendarFlow } from '@/components/documents/document-calendar-flow';
+import { FolderDeleteSheet } from '@/components/documents/folder-delete-sheet';
+import { Button } from '@/components/ui/button';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { assistantApi } from '@/lib/assistant-client';
-import { addNewFiles, documents$, useFiledCard, useDocumentsPage, useRows, useStoreHelpers, useReconnectSync, useStoreDrawable, useModules, visibleDocumentLinks, documentLinkHref } from '@homeup/core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { useFileDropTarget } from '@/components/documents/file-drop-host';
@@ -67,7 +67,6 @@ import {
   Loader2,
   Lock,
   MousePointerClick,
-  Plus,
   SearchX,
   Trash2,
   Upload,
@@ -147,7 +146,7 @@ function DocumentsView() {
   const modules = useModules();
   // "Add to calendar" on a document links it to an event or makes one from it.
   const calendarOn = modules.feature('calendar.event-documents');
-  const [calendarDoc, setCalendarDoc] = useState<CalendarDoc | null>(null);
+  const [calendarDoc, setCalendarDoc] = useState<UnifiedDocument | null>(null);
   const costsOn = modules.feature('documents.costs');
   const groceriesOn = modules.feature('documents.groceries');
   const reminderLinkOn = modules.feature('tasks.from-document');
@@ -158,7 +157,7 @@ function DocumentsView() {
   // reader for both apps, which starts from the last answer and draws again
   // only when the server's differs (HOUP-1042). The store's own files draw
   // at once and are never read again because a store row changed.
-  const { docs, setDocs, links, costItems, reminderByDoc, folders, setFolders, loading, load } = useDocumentsPage({
+  const page = useDocumentsPage({
     groupId,
     userId: currentUserId,
     storeRows: nativeDocs,
@@ -168,6 +167,7 @@ function DocumentsView() {
     groceries: groceriesOn,
     onError: (e) => reportError('Documents load failed:', e),
   });
+  const { docs, links, costItems, reminderByDoc, folders, loading, load } = page;
   // The open folder lives in the URL, so browser and Android back climb out
   // one folder at a time instead of leaving the section, and a folder can be
   // linked. An id that isn't a folder (deleted, another group's) reads as
@@ -178,6 +178,7 @@ function DocumentsView() {
     folderParam && (loading || (justMeOn && folderParam === MY_FILES_VIEW) || folders.some((f) => f.id === folderParam)) ? folderParam : null;
   // Search, filters and sort, and the folders and sections they leave
   // (shared with mobile's documents screen).
+  const view = useDocumentListView(docs, folders, folderId, currentUserId);
   const {
     categoryFilters,
     setCategoryFilters,
@@ -203,7 +204,7 @@ function DocumentsView() {
     expiryCounts,
     myFiles,
     inMyFiles,
-  } = useDocumentListView(docs, folders, folderId, currentUserId);
+  } = view;
   // "My files" leads the folders at the top level while you have a Just me file (HOUP-851).
   const myFilesRow = justMeOn && browsing && folderId === null && myFiles.length > 0;
   const setFolderId = (id: string | null, opts?: { replace?: boolean }) => {
@@ -211,392 +212,45 @@ function DocumentsView() {
     if (opts?.replace) router.replace(href, { scroll: false });
     else router.push(href, { scroll: false });
   };
-  // What the move sheet is filing, and where it sits now. Kept after the
-  // sheet closes so its title doesn't change mid-dismiss; moveOpen drives it.
-  const [moving, setMoving] = useState<DocumentMoveTarget | null>(null);
-  const [moveOpen, setMoveOpen] = useState(false);
-  const startMove = (target: DocumentMoveTarget) => {
-    setMoving(target);
-    setMoveOpen(true);
-  };
+  // Folders, moves, select mode, deletes and Just me (shared with mobile's documents screen).
+  const filing = useDocumentFiling({
+    groupId,
+    userId: currentUserId,
+    getClient: createClient,
+    page,
+    view,
+    folderId,
+    leaveFolder: () => setFolderId(null, { replace: true }),
+    justMe: justMeOn,
+    feel: { commit: hapticCommit, warn: hapticWarn },
+    receiveMs: 450,
+  });
+  const { createFolder, renameFolder, askDeleteFolder, startMove, startMoveFolder, dropOnFolder, leavingKey, receivingFolderId, select } = filing;
+  const { linksByDoc, costIdByKey, costNames } = useDocumentLinks(page);
 
-  // Select mode: a tap ticks a document instead of opening it, and the bar at
-  // the foot files or deletes every ticked one at once. Keyed by the merged
-  // list's key, so legacy files can be ticked too. Ticks survive browsing
-  // between folders, so a selection can gather files from anywhere.
-  const [selecting, setSelecting] = useState(false);
   const wide = useWideLayout();
   // The wide explorer's preview pane: the file it shows, by list key.
   const [activeKey, setActiveKey] = useState<string | null>(null);
   // The pane needs the wide layout at Tailwind's xl; narrower, the picked
   // file opens in a sheet instead (the phone's file sheet).
   const paneOpen = useMediaQuery('(min-width: 1280px)') && wide;
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
-  // What the bulk move sheet is filing, read when it opens so its title holds
-  // while it dismisses (the selection clears the moment a folder is picked).
-  const [bulkMove, setBulkMove] = useState<{ count: number; from: string | null | undefined }>({ count: 0, from: undefined });
-  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
-  // The folder the delete sheet is about, read when it opens and kept while
-  // the sheet dismisses, by which time the folder is gone.
-  const [deleting, setDeleting] = useState<{ id: string; name: string; count: number } | null>(null);
-  const [deleteFolderOpen, setDeleteFolderOpen] = useState(false);
-
-  const costNames = useMemo(
-    () => Object.fromEntries(costItems.map((c) => [c.id, c.name])),
-    [costItems]
-  );
-
   // Live-refresh when document LINKS change in this group (FLUX-120). The
   // store's own rows repaint by themselves (useRows), so only the
   // `document_links` table needs a realtime-triggered read.
   useGroupTableRefetch({ table: 'document_links', groupId, refetch: () => load() });
 
-  // ── Folder mutations. Each reloads rather than patching local state: the
-  // document list is a merge of the store and two legacy tables, so a
-  // hand-rolled optimistic patch would have to reproduce that merge.
-  const withFolders = async (fn: (supabase: ReturnType<typeof createClient>) => Promise<void>) => {
-    if (!groupId) return;
-    try {
-      await fn(createClient());
-      await load();
-    } catch (e) {
-      reportError('Folder operation failed:', e);
-    }
-  };
-
-  // Creating a folder shows it straight away: the row is drafted locally with
-  // its final id and inserted in the background, instead of waiting on an
-  // auth round trip, the insert and a reload of every document table before
-  // anything appears. A failed insert takes it back out.
-  const createFolder = async (name: string): Promise<DocumentFolder | null> => {
-    if (!groupId) return null;
-    const supabase = createClient();
-    // getSession reads the stored session; getUser would ask the server.
-    const { data } = await authGateway.getSession(supabase);
-    const userId = data.session?.user.id;
-    if (!userId) return null;
-    const draft = draftDocumentFolder({ groupId, name, parentId: folderId === MY_FILES_VIEW ? null : folderId, createdBy: userId });
-    setFolders((prev) => [...prev, draft]);
-    try {
-      await createDocumentFolder(supabase, { groupId, name, parentId: folderId === MY_FILES_VIEW ? null : folderId, createdBy: userId, id: draft.id });
-      return draft;
-    } catch (e) {
-      setFolders((prev) => prev.filter((f) => f.id !== draft.id));
-      reportError('Folder operation failed:', e);
-      toast.error("Couldn't create that folder");
-      return null;
-    }
-  };
-
-  // Rename and delete apply locally first too; only a failure reloads.
-  const renameFolder = (id: string, name: string) => {
-    setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
-    void renameDocumentFolder(createClient(), id, name).catch((e) => {
-      reportError('Folder operation failed:', e);
-      toast.error("Couldn't rename that folder");
-      void load();
-    });
-  };
-
-  const removeFolder = (id: string, withDocuments: boolean) => {
-    const affected = folderDescendantIds(folders, id);
-    affected.add(id);
-    const inside = (d: UnifiedDocument) => d.folderId != null && affected.has(d.folderId);
-    setFolders((prev) => prev.filter((f) => !affected.has(f.id)));
-    // Unfile the documents through the store as well: it upserts whole rows,
-    // so a store row still naming the deleted folder would be pushed back.
-    for (const d of docs) {
-      if (d.storeId && inside(d)) patchRow(d.storeId, { folder_id: null });
-    }
-    if (withDocuments) {
-      const doomed = docs.filter(inside);
-      setDocs((prev) => prev.filter((d) => !inside(d)));
-      void deleteDocuments(doomed);
-    } else {
-      setDocs((prev) => prev.map((d) => (inside(d) ? { ...d, folderId: null } : d)), { inStore: true });
-    }
-    void deleteDocumentFolder(createClient(), folders, id).catch((e) => {
-      reportError('Folder operation failed:', e);
-      toast.error("Couldn't delete that folder");
-      void load();
-    });
-  };
-
   const handleCreateFolder = (name: string) => void createFolder(name);
-
-  // The sheet asks what happens to the documents inside; deleting them with
-  // the folder takes a second, explicit confirm (FolderDeleteSheet).
-  const handleDeleteFolder = (id: string) => {
-    const subtree = folderDescendantIds(folders, id);
-    subtree.add(id);
-    hapticWarn();
-    setDeleting({
-      id,
-      name: folders.find((f) => f.id === id)?.name ?? 'this folder',
-      count: docs.filter((d) => d.folderId != null && subtree.has(d.folderId)).length,
-    });
-    setDeleteFolderOpen(true);
-  };
-
-  const deleteFolder = (withDocuments: boolean) => {
-    const id = deleting?.id;
-    if (!id) return;
-    // Standing inside the folder being deleted (or under it) would leave the
-    // view pointing at a folder that no longer exists.
-    if (folderId === id || (folderId && folderDescendantIds(folders, id).has(folderId))) {
-      setFolderId(null, { replace: true });
-    }
-    removeFolder(id, withDocuments);
-  };
-
-  // Documents move through the documents$ store, not a direct UPDATE. The
-  // store syncs whole rows (updatePartial: false, written as an upsert), so a
-  // direct folder_id write left the store holding the old folder, and the
-  // next store write of that document (an edit, a reminder, a queued offline
-  // change) pushed the old folder back and silently undid the move. The store
-  // write is also instant and retried offline. Folders aren't a store table,
-  // so folder moves still go direct.
-  const { patchRow, seedRow } = useStoreHelpers(documents$(groupId), null);
-
-  const applyMove = (target: DocumentMoveTarget, destination: string | null) => {
-    if (target.kind === 'document') {
-      patchRow(target.id, { folder_id: destination });
-      // docs is load()'s merged list; patch it now rather than wait out
-      // load's network round trip for the row to change folder.
-      setDocs((prev) => prev.map((d) => (d.storeId === target.id ? { ...d, folderId: destination } : d)), { inStore: true });
-      return;
-    }
-    setFolders((prev) => prev.map((f) => (f.id === target.id ? { ...f, parent_id: destination } : f)));
-    void withFolders((supabase) => moveDocumentFolder(supabase, target.id, destination));
-  };
-
-  // Filing choreography state: the row on its way out (folder:<id> or a
-  // document key) and the folder row on screen that receives it.
-  const [leavingKey, setLeavingKey] = useState<string | null>(null);
-  const [receivingFolderId, setReceivingFolderId] = useState<string | null>(null);
-
-  // A row filed out of the folder on screen first plays its exit, then the
-  // data changes; a folder row on screen that receives it swells and washes so
-  // the eye lands where it went. The toast says where it went and offers the
-  // way back.
-  const confirmMove = (target: DocumentMoveTarget, destination: string | null, destinationName: string) => {
-    const rowKey = target.kind === 'folder' ? `folder:${target.id}` : docs.find((d) => d.storeId === target.id)?.key;
-    // A search spans the whole tree, so there a moved row stays where it is.
-    // In My files a filed document stays in view (HOUP-851).
-    const leavesView = browsing && !inMyFiles && destination !== folderId && !!rowKey;
-    const landsOnScreen = destination !== null && childFolders.some((f) => f.id === destination);
-    const land = () => {
-      applyMove(target, destination);
-      setLeavingKey(null);
-      hapticCommit();
-      if (landsOnScreen) {
-        setReceivingFolderId(destination);
-        setTimeout(() => setReceivingFolderId(null), 450);
-      }
-    };
-    if (leavesView && rowKey) {
-      setLeavingKey(rowKey);
-      setTimeout(land, ROW_LEAVE_MS);
-    } else {
-      land();
-    }
-    toast(`Moved to ${destinationName}`, {
-      duration: 5000,
-      action: { label: 'Undo', onClick: () => applyMove(target, target.from) },
-    });
-  };
-
-  const handleMoveSelection = (destination: string | null) => {
-    if (!moving) return;
-    const name = destination ? (folders.find((f) => f.id === destination)?.name ?? 'folder') : 'All documents';
-    confirmMove(moving, destination, name);
-  };
-
-  // "New folder" inside the move sheet: the folder is made where the user is
-  // browsing, same as the header's New folder, and the item goes straight in.
-  // Not through withFolders: its reload would merge the document list from
-  // before the move and put the row back where it was.
-  const handleCreateAndMove = (name: string) => {
-    const target = moving;
-    if (!target) return;
-    // The folder appears at once; the item moves in once the insert lands,
-    // since a document can't point at a folder the server hasn't stored yet.
-    void createFolder(name).then((created) => {
-      if (created) confirmMove(target, created.id, created.name);
-    });
-  };
-
-  // Deletes documents already taken off the list: store rows (and their
-  // reminders) and legacy files from their source. Failures put back what
-  // the server still holds via the reload.
-  const deleteDocuments = async (picked: UnifiedDocument[]) => {
-    if (picked.length === 0) return;
-    const supabase = createClient();
-    const results = await Promise.allSettled(
-      picked.map(async (d) => {
-        if (d.storeId) {
-          await deleteDocument(supabase, { id: d.storeId, storage_path: d.storagePath, source: d.source, group_id: d.groupId });
-          await deleteDocumentReminder(supabase, d.groupId, d.storeId);
-        } else {
-          await deleteLegacyDocument(supabase, d);
-        }
-      })
-    );
-    const failed = results.filter((res) => res.status === 'rejected').length;
-    if (failed > 0) {
-      reportError('Deleting documents failed:', results);
-      toast.error(failed === 1 ? "Couldn't delete one document" : `Couldn't delete ${failed} documents`);
-    }
-    await load();
-  };
-
-  // A single delete leaves the list at once, like a batch delete: the
-  // storage removal, reminder cleanup and reload run behind it, and a
-  // failure puts the row back through that reload.
-  const dropNow = (doc: UnifiedDocument) => {
-    setDocs((prev) => prev.filter((d) => d.key !== doc.key));
-    void deleteDocuments([doc]);
-  };
-
-  const selectedDocs = useMemo(() => docs.filter((d) => selectedKeys.has(d.key)), [docs, selectedKeys]);
-
-  const startSelect = (doc: UnifiedDocument) => {
-    setSelecting(true);
-    setSelectedKeys(new Set([doc.key]));
-  };
-
-  const exitSelect = () => {
-    setSelecting(false);
-    setSelectedKeys(new Set());
-  };
-
-  const toggleSelect = (doc: UnifiedDocument) =>
-    setSelectedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(doc.key)) next.delete(doc.key);
-      else next.add(doc.key);
-      return next;
-    });
 
   // Escape ends select mode, the way back does on Android. While the move
   // sheet is up, Escape is the sheet's.
   useEffect(() => {
-    if (!selecting || bulkMoveOpen) return;
+    if (!select.on || select.moveOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        setSelecting(false);
-        setSelectedKeys(new Set());
-      }
+      if (e.key === 'Escape' && !e.defaultPrevented) select.exit();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selecting, bulkMoveOpen]);
-
-  const countLabel = (n: number) => (n === 1 ? '1 document' : `${n} documents`);
-
-  // Files every picked document into one folder. Store rows move at once;
-  // legacy files are adopted first, then filed, same as a single move. One
-  // toast covers the lot, and its Undo puts each back where it was.
-  const fileDocuments = async (picked: UnifiedDocument[], destination: string | null, destinationName: string) => {
-    if (picked.length === 0) return;
-    const moved: { id: string; from: string | null }[] = [];
-    for (const d of picked) {
-      if (!d.storeId) continue;
-      moved.push({ id: d.storeId, from: d.folderId ?? null });
-      patchRow(d.storeId, { folder_id: destination });
-    }
-    const movedKeys = new Set(picked.filter((d) => d.storeId).map((d) => d.key));
-    setDocs((prev) => prev.map((d) => (movedKeys.has(d.key) ? { ...d, folderId: destination } : d)), { inStore: true });
-    hapticCommit();
-    if (destination !== null && childFolders.some((f) => f.id === destination)) {
-      setReceivingFolderId(destination);
-      setTimeout(() => setReceivingFolderId(null), 450);
-    }
-    const legacy = picked.filter((d) => !d.storeId);
-    if (legacy.length > 0) {
-      const supabase = createClient();
-      const rows = await Promise.all(
-        legacy.map((d) =>
-          adoptLegacyDocument(supabase, d).catch((e) => {
-            reportError('Adopting a legacy file failed:', e);
-            return null;
-          })
-        )
-      );
-      for (const row of rows) {
-        if (!row) continue;
-        seedRow(row);
-        patchRow(row.id, { folder_id: destination });
-        moved.push({ id: row.id, from: null });
-      }
-      if (rows.some((row) => !row)) toast.error("Couldn't move some files from bills and receipts");
-    }
-    if (moved.length === 0) return;
-    toast(`Moved ${countLabel(moved.length)} to ${destinationName}`, {
-      duration: 5000,
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          const fromById = new Map(moved.map((m) => [m.id, m.from]));
-          for (const m of moved) patchRow(m.id, { folder_id: m.from });
-          setDocs(
-            (prev) =>
-              prev.map((d) => (d.storeId && fromById.has(d.storeId) ? { ...d, folderId: fromById.get(d.storeId) ?? null } : d)),
-            { inStore: true }
-          );
-        },
-      },
-    });
-  };
-
-  // The move sheet checks where the ticked documents sit, when they all sit
-  // in one place; spread across folders, no row is current.
-  const openBulkMove = () => {
-    const places = new Set(selectedDocs.map((d) => d.folderId ?? null));
-    setBulkMove({ count: selectedDocs.length, from: places.size === 1 ? [...places][0] : undefined });
-    setBulkMoveOpen(true);
-  };
-
-  const moveSelected = (destination: string | null) => {
-    const picked = selectedDocs;
-    exitSelect();
-    const name = destination ? (folders.find((f) => f.id === destination)?.name ?? 'folder') : 'All documents';
-    void fileDocuments(picked, destination, name);
-  };
-
-  const createAndMoveSelected = (name: string) => {
-    const picked = selectedDocs;
-    exitSelect();
-    void createFolder(name).then((created) => {
-      if (created) void fileDocuments(picked, created.id, created.name);
-    });
-  };
-
-  const deleteSelected = async () => {
-    const picked = selectedDocs;
-    if (picked.length === 0) return;
-    const fromSources = picked.some((d) => !d.storeId);
-    // A centre dialog is correct here per Hearth M4: destructive confirm.
-    const detail = fromSources
-      ? 'Files from bills and receipts are removed from those too.'
-      : 'They are deleted for everyone in the household.';
-    const confirmed = await dialog.confirm({
-      title: `Delete ${countLabel(picked.length)}?`,
-      message: `${detail} This can’t be undone.`,
-      destructive: true,
-    });
-    if (!confirmed) return;
-    exitSelect();
-    const keys = new Set(picked.map((d) => d.key));
-    setDocs((prev) => prev.filter((d) => !keys.has(d.key)));
-    void deleteDocuments(picked);
-  };
-
-  // Links into a switched-off module don't render (and don't pair by cost).
-  const linksByDoc = useMemo(() => documentLinksByDoc(visibleDocumentLinks(links, modules.feature)), [links, modules]);
-
-  // FLUX-135: map each doc → its (first) linked cost, for paired-by-cost display.
-  const costIdByKey = useMemo(() => documentCostIds(docs, linksByDoc), [docs, linksByDoc]);
+  }, [select.on, select.moveOpen, select.exit]);
 
   // The store's files draw before the first load lands; with none to draw,
   // the spinner holds, since legacy files may still be on the way.
@@ -618,16 +272,16 @@ function DocumentsView() {
       onOpenLink={(link) => router.push(documentLinkHref(link))}
       onToggleTag={toggleTagFilter}
       onMoveToFolder={(storeId) =>
-        startMove({ kind: 'document', id: storeId, from: doc.folderId ?? null, name: doc.title || doc.filename })
+        startMove({ kind: 'document', id: storeId, from: doc.folderId ?? null, name: documentName(doc) })
       }
-      onAddToCalendar={calendarOn ? (storeId) => setCalendarDoc({ id: storeId, title: doc.title, filename: doc.filename }) : undefined}
+      onAddToCalendar={calendarOn ? () => setCalendarDoc(doc) : undefined}
       motion={leavingKey === doc.key ? 'leaving' : 'idle'}
       onChanged={load}
-      onDelete={() => dropNow(doc)}
-      onSelect={() => startSelect(doc)}
-      selecting={selecting}
-      selected={selectedKeys.has(doc.key)}
-      onToggleSelect={() => toggleSelect(doc)}
+      onDelete={() => filing.dropDocuments([doc])}
+      onSelect={() => select.start(doc)}
+      selecting={select.on}
+      selected={select.keys.has(doc.key)}
+      onToggleSelect={() => select.toggle(doc)}
       // A tap picks the file: the wide explorer shows it in its preview
       // pane, anywhere narrower in the file sheet. A double-click opens it.
       onActivate={() => setActiveKey(doc.key)}
@@ -660,15 +314,6 @@ function DocumentsView() {
     setExpiryFilter(view);
   };
 
-  // A document dragged onto a folder in the tree or the table is filed
-  // there, the same as Move to folder.
-  const dropDocument = (docKey: string, destination: string | null) => {
-    const doc = docs.find((d) => d.key === docKey);
-    if (!doc || (doc.folderId ?? null) === destination) return;
-    const name = destination ? (folders.find((f) => f.id === destination)?.name ?? 'folder') : 'All documents';
-    void fileDocuments([doc], destination, name);
-  };
-
   // Files picked or dropped from the computer go straight into the open
   // folder, filed by the rules guesser (core newFileFields, HOUP-1053): the
   // file name, the household's earlier files and its folders. Then the
@@ -696,7 +341,7 @@ function DocumentsView() {
   const onFiledChip = (docId: string, kind: FiledChipKind) => {
     const doc = docs.find((d) => d.storeId === docId);
     if (!doc) return;
-    if (kind === 'folder') startMove({ kind: 'document', id: docId, from: doc.folderId ?? null, name: doc.title || doc.filename });
+    if (kind === 'folder') startMove({ kind: 'document', id: docId, from: doc.folderId ?? null, name: documentName(doc) });
     else setActiveKey(doc.key);
   };
   const filed = <FiledCard card={filedCard} onChip={onFiledChip} />;
@@ -716,24 +361,6 @@ function DocumentsView() {
     </button>
   );
 
-  // HOUP-851: Just me changes at once, like every switch, and flips back if
-  // the server refuses (a file a cost line or a shop also names).
-  const setJustMe = (doc: UnifiedDocument, next: boolean) => {
-    const id = doc.storeId;
-    if (!id) return;
-    setDocs((prev) => prev.map((d) => (d.key === doc.key ? { ...d, private: next } : d)));
-    void setDocumentJustMe(createClient(), id, next).then((problem) => {
-      if (problem) {
-        setDocs((prev) => prev.map((d) => (d.key === doc.key ? { ...d, private: !next } : d)));
-        dialog.alert('Just me', problem);
-        return;
-      }
-      // The server has it; keep this device's copy in step.
-      patchRow(id, { private: next });
-    });
-  };
-
-
   const inspector = (activeDoc: UnifiedDocument) => (
     <DocumentInspector
       key={activeDoc.key}
@@ -750,15 +377,11 @@ function DocumentsView() {
       onMoveToFolder={(storeId) => {
         // The file sheet steps aside for the move sheet; the pane stays.
         if (!paneOpen) setActiveKey(null);
-        startMove({ kind: 'document', id: storeId, from: activeDoc.folderId ?? null, name: activeDoc.title || activeDoc.filename });
+        startMove({ kind: 'document', id: storeId, from: activeDoc.folderId ?? null, name: documentName(activeDoc) });
       }}
       onChanged={load}
       onClose={() => setActiveKey(null)}
-      justMe={
-        justMeOn && activeDoc.storeId && currentUserId && activeDoc.uploadedBy === currentUserId && activeDoc.source !== 'grocery'
-          ? { checked: activeDoc.private === true, onChange: (next) => setJustMe(activeDoc, next) }
-          : null
-      }
+      justMe={filing.justMeSwitch(activeDoc)}
     />
   );
 
@@ -768,51 +391,23 @@ function DocumentsView() {
       <BottomSheet open={!paneOpen && !!activeDoc} onOpenChange={(open) => !open && setActiveKey(null)} className="max-h-[88dvh]">
         {activeDoc && inspector(activeDoc)}
       </BottomSheet>
-      <FolderMoveSheet
-        open={moveOpen}
-        onOpenChange={setMoveOpen}
-        folders={folders}
-        // Moving a folder must not offer its own subtree as a destination.
-        movingFolderId={moving?.kind === 'folder' ? moving.id : null}
-        currentFolderId={moving?.from ?? null}
-        title={moving?.kind === 'folder' ? 'Move folder to' : 'Move document to'}
-        itemName={moving?.name ?? null}
-        onSelect={handleMoveSelection}
-        onCreateAndMove={handleCreateAndMove}
-      />
-
-      <FolderMoveSheet
-        open={bulkMoveOpen}
-        onOpenChange={setBulkMoveOpen}
-        folders={folders}
-        movingFolderId={null}
-        currentFolderId={bulkMove.from}
-        title={`Move ${countLabel(bulkMove.count)} to`}
-        itemName={null}
-        onSelect={moveSelected}
-        onCreateAndMove={createAndMoveSelected}
-      />
+      <FolderMoveSheet {...filing.moveSheet} />
+      <FolderMoveSheet {...filing.bulkMoveSheet} />
 
       {calendarOn && <DocumentCalendarFlow doc={calendarDoc} onClose={() => setCalendarDoc(null)} onLinked={() => void load()} />}
 
-      <FolderDeleteSheet
-        open={deleteFolderOpen}
-        onOpenChange={setDeleteFolderOpen}
-        folderName={deleting?.name ?? 'this folder'}
-        documentCount={deleting?.count ?? 0}
-        onDelete={deleteFolder}
-      />
+      <FolderDeleteSheet {...filing.deleteFolderSheet} />
 
-      {selecting && (
+      {select.on && (
         <div
           role="toolbar"
           aria-label="Selected documents"
           className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 items-center gap-2 rounded-2xl border border-border bg-popover py-2 pl-4 pr-2 shadow-xl shadow-black/40"
         >
           <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums text-foreground" aria-live="polite">
-            {selectedKeys.size === 0 ? 'Tap documents to select' : `${selectedKeys.size} selected`}
+            {select.label}
           </span>
-          <Button size="sm" variant="outline" disabled={selectedKeys.size === 0} onClick={openBulkMove}>
+          <Button size="sm" variant="outline" disabled={select.keys.size === 0} onClick={select.openMove}>
             <FolderInput className="h-3.5 w-3.5" />
             Move
           </Button>
@@ -820,8 +415,8 @@ function DocumentsView() {
           <Button
             size="sm"
             variant="outline"
-            disabled={selectedKeys.size === 0}
-            onClick={deleteSelected}
+            disabled={select.keys.size === 0}
+            onClick={() => void select.removeAll()}
             className="text-destructive hover:text-destructive"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -829,7 +424,7 @@ function DocumentsView() {
           </Button>
           <button
             type="button"
-            onClick={exitSelect}
+            onClick={select.exit}
             aria-label="Stop selecting"
             className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
@@ -866,7 +461,7 @@ function DocumentsView() {
             : heroValue === 1 ? 'file' : 'files';
 
   const explorer = (
-    <div className={cn('mx-auto grid max-w-[1680px] grid-cols-[15.5rem_minmax(0,1fr)] items-start xl:grid-cols-[15.5rem_minmax(0,1fr)_23rem]', selecting && 'pb-28')}>
+    <div className={cn('mx-auto grid max-w-[1680px] grid-cols-[15.5rem_minmax(0,1fr)] items-start xl:grid-cols-[15.5rem_minmax(0,1fr)_23rem]', select.on && 'pb-28')}>
       <div className="sticky top-0 flex h-[calc(100dvh-4rem)] min-h-0 flex-col border-r border-border/60">
         <FolderTree
           folders={folders}
@@ -882,9 +477,9 @@ function DocumentsView() {
           onView={showView}
           onCreateFolder={handleCreateFolder}
           onRenameFolder={renameFolder}
-          onMoveFolder={(f) => startMove({ kind: 'folder', id: f.id, from: f.parent_id ?? null, name: f.name })}
-          onDeleteFolder={handleDeleteFolder}
-          onDropDocument={dropDocument}
+          onMoveFolder={startMoveFolder}
+          onDeleteFolder={askDeleteFolder}
+          onDropDocument={dropOnFolder}
         />
       </div>
 
@@ -1027,9 +622,9 @@ function DocumentsView() {
                   motion={leavingKey === `folder:${f.id}` ? 'leaving' : receivingFolderId === f.id ? 'receiving' : 'idle'}
                   onOpen={() => openInTree(f.id)}
                   onRename={(name) => renameFolder(f.id, name)}
-                  onMove={() => startMove({ kind: 'folder', id: f.id, from: f.parent_id ?? null, name: f.name })}
-                  onDelete={() => handleDeleteFolder(f.id)}
-                  onDropDocument={dropDocument}
+                  onMove={() => startMoveFolder(f)}
+                  onDelete={() => askDeleteFolder(f.id)}
+                  onDropDocument={dropOnFolder}
                 />
               ))}
               {tableDocs.map((d) => renderCard(d))}
@@ -1064,7 +659,7 @@ function DocumentsView() {
   return (
     // Select mode's bar floats over the foot of the page; the last row must
     // be able to scroll clear of it.
-    <div className={cn('mx-auto px-4 py-6', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl', selecting && 'pb-28')}>
+    <div className={cn('mx-auto px-4 py-6', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl', select.on && 'pb-28')}>
       {/* FLUX-187: title removed, the top nav already names this section.
           Inside a folder its path heads the page as micro labels, the way
           back out. Hearth v2 (Pulse, H1): the count is the page's Hero lede,
@@ -1245,9 +840,9 @@ function DocumentsView() {
                     motion={leavingKey === `folder:${f.id}` ? 'leaving' : receivingFolderId === f.id ? 'receiving' : 'idle'}
                     onOpen={() => setFolderId(f.id)}
                     onRename={(name) => renameFolder(f.id, name)}
-                    onMove={() => startMove({ kind: 'folder', id: f.id, from: f.parent_id ?? null, name: f.name })}
-                    onDelete={() => handleDeleteFolder(f.id)}
-                    onDropDocument={dropDocument}
+                    onMove={() => startMoveFolder(f)}
+                    onDelete={() => askDeleteFolder(f.id)}
+                    onDropDocument={dropOnFolder}
                   />
                 ))}
               </ListGroup>

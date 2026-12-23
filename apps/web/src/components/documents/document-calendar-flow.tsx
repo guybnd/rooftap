@@ -11,20 +11,15 @@ import { useMemo, useState } from 'react';
 import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
 import { CalendarPlus, Loader2, Sparkles } from "@/components/ui/icons";
-import { groupEvents$, linkableEvents, linkEventTicket, useEventSave, useModules, eventWhenText, type GroupEvent, type ParsedEventDetails } from '@homeup/core';
+import { groupEvents$, linkableEvents, linkEventTicket, useEventSave, useModules, eventWhenText, type GroupEvent, type ParsedEventDetails, type Document, storedDocumentOf, type UnifiedDocument } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
 import { EventModal } from '@/app/calendar/event-modal';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { parseEventDocument } from '@/lib/event-parse';
+import { eventReader } from '@/lib/event-parse';
 import { cn } from '@/lib/utils';
 
-export interface CalendarDoc {
-  id: string;
-  title: string | null;
-  filename: string;
-}
 
 export function DocumentCalendarFlow({
   doc,
@@ -32,7 +27,7 @@ export function DocumentCalendarFlow({
   onLinked,
 }: {
   /** The document to add; null keeps it closed. */
-  doc: CalendarDoc | null;
+  doc: UnifiedDocument | null;
   onClose: () => void;
   /** After a link is made, so the page can show it on the row. */
   onLinked: () => void;
@@ -47,15 +42,15 @@ export function DocumentCalendarFlow({
   const { saveEvent } = useEventSave(groupId, currentUserId, showBudget);
 
   const [reading, setReading] = useState(false);
-  const [form, setForm] = useState<{ details: ParsedEventDetails | null; doc: CalendarDoc } | null>(null);
+  const [form, setForm] = useState<{ details: ParsedEventDetails | null; ticket: Document } | null>(null);
 
   const name = doc ? doc.title || doc.filename : '';
 
   const link = async (event: GroupEvent) => {
-    if (!doc || !groupId) return;
+    if (!doc?.storeId || !groupId) return;
     onClose();
     try {
-      await linkEventTicket(createClient(), groupId, doc.id, event.id);
+      await linkEventTicket(createClient(), groupId, doc.storeId, event.id);
       toast.success(`Added to ${event.title}.`);
       onLinked();
     } catch {
@@ -64,12 +59,13 @@ export function DocumentCalendarFlow({
   };
 
   const newEvent = async () => {
-    if (!doc) return;
+    const ticket = doc && storedDocumentOf(doc);
+    if (!ticket) return;
     setReading(true);
-    const result = await parseEventDocument(doc.id);
+    const result = await eventReader.document(ticket.id);
     setReading(false);
     if (!result.ok) toast.error(`${result.error} Fill it in yourself.`);
-    setForm({ details: result.ok ? result.details : null, doc });
+    setForm({ details: result.ok ? result.details : null, ticket });
   };
 
   const closeForm = () => {
@@ -140,7 +136,7 @@ export function DocumentCalendarFlow({
           isOpen
           groupId={groupId}
           initialDetails={form.details}
-          initialAttachment={form.doc}
+          initialTickets={[form.ticket]}
           showBudget={showBudget}
           onClose={closeForm}
           onSave={(saved, costCents) => {

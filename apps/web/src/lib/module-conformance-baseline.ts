@@ -40,18 +40,14 @@ export const MODULES_WITHOUT_CORE: Partial<Record<ModuleId, string>> = {
 export const PLATFORM_DEFERRALS: Partial<Record<ModuleId, { platform: "web" | "mobile"; ticket: string; why: string }>> = {};
 
 export const MODULE_BASELINE: Partial<Record<ModuleId, ModuleBaseline>> = {
-  household: { gaps: ["no-core-hook"], duplicated: ["dueMeta", "formatTime", "heroRowIcon", "useTaskSnoozeUndo"] },
+  household: { duplicated: ["dueMeta", "formatTime", "heroRowIcon", "useTaskSnoozeUndo"] },
   calendar: { gaps: ["web-no-list-item"] },
-  checklists: { gaps: ["mobile-skips-core-hook", "mobile-no-row-menu"], duplicated: ["checklistTypeIcon", "scheduledDateMeta"] },
+  checklists: { gaps: ["mobile-skips-core-hook", "mobile-no-row-menu"], duplicated: ["checklistTypeIcon"] },
   documents: { gaps: ["mobile-no-row-menu"] },
   groceries: { duplicated: ["useGroceryAux", "useGroceryUndo", "useSuggestDismiss"] },
-  recipes: {
-    duplicated: ["capitalize", "computeReviewState", "dotClass", "emptyRow", "freshName", "freshRowKey", "lineDetail", "missingPreview", "statusWord"],
-  },
-  costs: { duplicated: ["fillOf", "latestCategory"] },
-  setup: { duplicated: ["blank", "fromJob", "money"] },
+  costs: { duplicated: ["fillOf"] },
   search: { gaps: ["web-skips-core-hook", "mobile-skips-core-hook", "web-no-list-item", "web-no-row-menu", "mobile-no-row-menu"], localModals: 1 },
-  shopper: { gaps: ["mobile-skips-core-hook", "mobile-no-row-menu"], duplicated: ["centsText", "dealToneClass", "statusWord"] },
+  shopper: { gaps: ["mobile-no-row-menu"] },
   bins: { gaps: ["web-no-row-menu", "mobile-no-row-menu"] },
   assistant: { gaps: [], localModals: 1 },
 };

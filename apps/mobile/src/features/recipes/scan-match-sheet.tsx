@@ -23,97 +23,14 @@ import {
   Switch,
   Text,
   cn,
-  haptics,
 } from '@homeup/ui';
-import {
-  ingredientMatchKey,
-  itemMatchLibrary,
-  summarizeScanMatch,
-  type GroceryItem,
-  type MatchContext,
-  type RecipeIngredient,
-  scanFreshName,
-  scanDotClass,
-  scanStatusWord,
-} from '@homeup/core';
+import { ingredientMatchKey, scanFreshName, scanDotClass, scanStatusWord, useScanMatchSheet, type ScanMatchSheetProps } from '@homeup/core';
 
-const MATCHED_SHOWN = 6;
 
-export function ScanMatchSheet({
-  open,
-  onDone,
-  ingredients,
-  groceryItems,
-  allIngredients,
-  context,
-  canRemember,
-  staplesShown,
-  onSame,
-  onNew,
-  onSetStaple,
-  onAddToList,
-}: {
-  open: boolean;
-  /** Closing or the footer button: the caller opens the review sheet next. */
-  onDone: () => void;
-  /** The scanned draft's ingredient rows (live from the store). */
-  ingredients: RecipeIngredient[];
-  groceryItems: GroceryItem[];
-  allIngredients: RecipeIngredient[];
-  context: (library: readonly string[]) => MatchContext;
-  /** The household's answers are stored (else staples are the defaults and answers last this scan). */
-  canRemember: boolean;
-  staplesShown: string[];
-  /** "Same": link the row to `itemName` and remember it. */
-  onSame: (ingredient: RecipeIngredient, itemName: string) => void;
-  /** "New": keep the row as its own item and stop asking. */
-  onNew: (ingredient: RecipeIngredient) => void;
-  onSetStaple: (name: string, staple: boolean) => void;
-  onAddToList: (ingredient: RecipeIngredient, name: string) => void;
-}) {
-  const [saidNew, setSaidNew] = React.useState<Set<string>>(new Set());
-  const [toList, setToList] = React.useState<Set<string>>(new Set());
-  const [showAll, setShowAll] = React.useState(false);
-  const [editStaples, setEditStaples] = React.useState(false);
-  const [newStaple, setNewStaple] = React.useState('');
-
-  const ctx = React.useMemo(() => context(itemMatchLibrary(groceryItems, allIngredients)), [context, groceryItems, allIngredients]);
-  const summary = React.useMemo(() => {
-    const s = summarizeScanMatch(ingredients, groceryItems, ctx);
-    // A "New" answer that couldn't be stored still moves the row this scan.
-    const answered = s.check.filter((r) => saidNew.has(r.ingredient.id));
-    return {
-      ...s,
-      check: s.check.filter((r) => !saidNew.has(r.ingredient.id)),
-      fresh: [...s.fresh, ...answered].sort((a, b) => a.ingredient.position - b.ingredient.position),
-    };
-  }, [ingredients, groceryItems, ctx, saidNew]);
-
-  const counted = summary.check.length + summary.fresh.length + summary.matched.length;
-  const adding = summary.fresh.filter((r) => toList.has(r.ingredient.id));
-  const matchedShown = showAll ? summary.matched : summary.matched.slice(0, MATCHED_SHOWN);
-
-  const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string, on: boolean) => {
-    const next = new Set(set);
-    if (on) next.add(id);
-    else next.delete(id);
-    setter(next);
-  };
-
-  const finish = () => {
-    if (adding.length > 0) haptics.commit();
-    for (const r of adding) onAddToList(r.ingredient, scanFreshName(r));
-    setToList(new Set());
-    onDone();
-  };
-
-  const addStaple = () => {
-    const name = newStaple.trim();
-    if (!name) return;
-    haptics.tick();
-    onSetStaple(name, true);
-    setNewStaple('');
-  };
+export function ScanMatchSheet({ open, ...props }: ScanMatchSheetProps) {
+  const { canRemember, staplesShown, onDone } = props;
+  const m = useScanMatchSheet(props);
+  const { summary, counted } = m;
 
   return (
     <BottomSheet
@@ -152,20 +69,13 @@ export function ScanMatchSheet({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onPress={() => {
-                        haptics.tick();
-                        toggle(saidNew, setSaidNew, r.ingredient.id, true);
-                        onNew(r.ingredient);
-                      }}
+                      onPress={() => m.sayNew(r.ingredient)}
                     >
                       <Text className="text-sm font-medium text-muted-foreground">New</Text>
                     </Button>
                     <Button
                       size="sm"
-                      onPress={() => {
-                        haptics.tick();
-                        if (r.match.kind === 'check') onSame(r.ingredient, r.match.item);
-                      }}
+                      onPress={() => m.saySame(r)}
                     >
                       <Text className="text-sm font-medium text-primary-foreground">Same</Text>
                     </Button>
@@ -192,17 +102,14 @@ export function ScanMatchSheet({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onPress={() => {
-                          haptics.tick();
-                          onSetStaple(scanFreshName(r), true);
-                        }}
+                        onPress={() => m.setStaple(scanFreshName(r), true)}
                       >
                         <Text className="text-xs font-medium text-muted-foreground">Staple</Text>
                       </Button>
                     )}
                     <Switch
-                      checked={toList.has(r.ingredient.id)}
-                      onChange={(on) => toggle(toList, setToList, r.ingredient.id, on)}
+                      checked={m.isAdding(r.ingredient.id)}
+                      onChange={(on) => m.setAdding(r.ingredient.id, on)}
                       label={`Add ${scanFreshName(r)} to the list`}
                     />
                   </ListItemTrailing>
@@ -214,7 +121,7 @@ export function ScanMatchSheet({
           {summary.matched.length > 0 && (
             <Section label={`Matched · ${summary.matched.length}`}>
               <View className="flex-row flex-wrap gap-1.5 p-3">
-                {matchedShown.map((r) => (
+                {m.matchedShown.map((r) => (
                   <View
                     key={r.ingredient.id}
                     accessible
@@ -225,10 +132,10 @@ export function ScanMatchSheet({
                     <Text className="text-xs font-medium text-foreground">{r.match.kind === 'matched' ? r.match.item : ''}</Text>
                   </View>
                 ))}
-                {summary.matched.length > MATCHED_SHOWN && (
-                  <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" hitSlop={8} className="h-7 justify-center px-2.5">
+                {m.moreLabel && (
+                  <Pressable onPress={m.toggleMore} accessibilityRole="button" hitSlop={8} className="h-7 justify-center px-2.5">
                     <Text className="text-xs font-medium text-muted-foreground">
-                      {showAll ? 'Show less' : `+${summary.matched.length - MATCHED_SHOWN} more`}
+                      {m.moreLabel}
                     </Text>
                   </Pressable>
                 )}
@@ -236,7 +143,7 @@ export function ScanMatchSheet({
             </Section>
           )}
 
-          {(summary.staples.length > 0 || editStaples) && (
+          {(summary.staples.length > 0 || m.editStaples) && (
             <Section label={`Staples · ${summary.staples.length}`}>
               <View className="flex-row flex-wrap gap-1.5 p-3">
                 {summary.staples.map((r) => (
@@ -249,17 +156,14 @@ export function ScanMatchSheet({
             </Section>
           )}
 
-          {editStaples && canRemember && (
+          {m.editStaples && canRemember && (
             <Section label="Your staples">
               <View className="flex-row flex-wrap gap-1.5 p-3">
                 {staplesShown.map((name) => (
                   <View key={name} className="h-7 flex-row items-center gap-1 rounded-full bg-muted pl-2.5 pr-1">
                     <Text className="text-xs font-medium text-foreground">{name}</Text>
                     <Pressable
-                      onPress={() => {
-                        haptics.tick();
-                        onSetStaple(name, false);
-                      }}
+                      onPress={() => m.setStaple(name, false)}
                       accessibilityRole="button"
                       accessibilityLabel={`${name} is not a staple`}
                       hitSlop={10}
@@ -272,13 +176,13 @@ export function ScanMatchSheet({
               </View>
               <View className="px-3 pb-3">
                 <Input
-                  value={newStaple}
-                  onChangeText={setNewStaple}
+                  value={m.newStaple}
+                  onChangeText={m.setNewStaple}
                   placeholder="Add a staple, like Rice"
                   accessibilityLabel="Add a staple"
                   maxLength={60}
                   returnKeyType="done"
-                  onSubmitEditing={addStaple}
+                  onSubmitEditing={m.addStaple}
                 />
               </View>
             </Section>
@@ -289,8 +193,8 @@ export function ScanMatchSheet({
               Staples never go on the list.{canRemember ? ' Your answers teach future scans. ' : ''}
             </Text>
             {canRemember && (
-              <Pressable onPress={() => setEditStaples((v) => !v)} accessibilityRole="button" hitSlop={10}>
-                <Text className="text-caption font-medium text-primary">{editStaples ? 'Done with staples' : 'Edit staples'}</Text>
+              <Pressable onPress={m.toggleEditStaples} accessibilityRole="button" hitSlop={10}>
+                <Text className="text-caption font-medium text-primary">{m.editStaples ? 'Done with staples' : 'Edit staples'}</Text>
               </Pressable>
             )}
           </View>
@@ -298,9 +202,9 @@ export function ScanMatchSheet({
       </BottomSheetScrollView>
 
       <View className="px-4 pt-2">
-        <Button onPress={finish} className="h-11 w-full rounded-xl">
+        <Button onPress={m.finish} className="h-11 w-full rounded-xl">
           <Text className="text-sm font-semibold text-primary-foreground">
-            {adding.length > 0 ? `Add ${adding.length} to Groceries` : 'Looks right'}
+            {m.doneLabel}
           </Text>
         </Button>
       </View>

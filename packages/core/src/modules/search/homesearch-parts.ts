@@ -3,7 +3,7 @@
 // (apps/web/src/lib/twin-code.test.ts keeps it so).
 import { formatRelativeDay } from '../../date-utils';
 import { displayLocale } from '../../locale';
-import type { ApartmentPreliminaryScore } from '../../types';
+import type { ApartmentPreliminaryScore, ChecklistItem } from '../../types';
 
 export type BulkUrlStatus = 'queued' | 'parsing' | 'saving' | 'done' | 'failed';
 
@@ -112,3 +112,12 @@ export interface ScoreBadgeProps {
   size?: 'sm' | 'md';
   overlay?: boolean;
 }
+
+export interface ChecklistScoringProps {
+  apartmentId: string;
+  /** The household's checklist. */
+  items: ChecklistItem[];
+}
+
+/** How good a category's answers so far are, as its meter's fill. */
+export const SCORING_FILL_CLASS = { success: 'bg-success', warning: 'bg-warning', destructive: 'bg-destructive' } as const;

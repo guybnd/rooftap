@@ -1,23 +1,13 @@
 "use client";
 
-import { authGateway, type PhotoGalleryProps } from "@homeup/core";
-import { useState, useEffect, useCallback, useRef, type TouchEvent as ReactTouchEvent } from "react";
+import { useEffect, useRef, type ChangeEvent, type TouchEvent as ReactTouchEvent } from "react";
 import { Camera, ImagePlus, Trash2, X, ChevronLeft, ChevronRight, Loader2, Star, AlertCircle } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { OfflineHint } from "@/components/offline-hint";
 import { cn } from "@/lib/utils";
 import imageCompression from "browser-image-compression";
-import type { Photo } from '@homeup/core';
-import {
-  ROOM_OPTIONS,
-  deleteApartmentPhoto,
-  listApartmentPhotos,
-  setMainApartmentPhoto,
-  updateApartmentPhotoRoom,
-  uploadApartmentPhoto,
-} from '@homeup/core';
+import { ROOM_OPTIONS, usePhotoGallery, type Photo, type PhotoFile, type PhotoGalleryProps } from '@homeup/core';
 
 const COMPRESSION_OPTIONS = {
   maxSizeMB: 1,
@@ -25,132 +15,28 @@ const COMPRESSION_OPTIONS = {
   useWebWorker: true,
 };
 
+/** A picked photo, shrunk for the upload. */
+async function readPhoto(file: File): Promise<PhotoFile> {
+  const small = await imageCompression(file, COMPRESSION_OPTIONS);
+  return { body: small, contentType: small.type, ext: file.name.split(".").pop() || "jpg" };
+}
+
 export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
   const { isOnline } = useDataCache();
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
-  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [selectedRoom, setSelectedRoom] = useState<string>("");
-  const [showRoomPicker, setShowRoomPicker] = useState(false);
+  const gallery = usePhotoGallery<File>({ apartmentId, isOnline, read: readPhoto });
+  const { photos, urls, ordered, showRooms, uploading, uploadError, picked, openIndex } = gallery;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchPhotos = useCallback(async () => {
-    const result = await listApartmentPhotos(createClient(), apartmentId);
-    if (result) {
-      setPhotos(result.photos);
-      setPhotoUrls(result.urls);
-    }
-  }, [apartmentId]);
-
-  useEffect(() => {
-    fetchPhotos();
-  }, [fetchPhotos]);
-
-  const uploadFiles = useCallback(async (files: File[], room: string) => {
-    if (!isOnline) return;
-    setUploading(true);
-    setUploadError(null);
-    const supabase = createClient();
-    const { data: { user } } = await authGateway.getUser(supabase);
-    if (!user) {
-      setUploading(false);
-      return;
-    }
-
-    const isFirst = photos.length === 0;
-    let failedCount = 0;
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (!file.type.startsWith("image/")) continue;
-
-      const compressed = await imageCompression(file, COMPRESSION_OPTIONS);
-      const ext = file.name.split(".").pop() || "jpg";
-      const uploaded = await uploadApartmentPhoto(supabase, {
-        userId: user.id,
-        apartmentId,
-        filename: `${crypto.randomUUID()}.${ext}`,
-        body: compressed,
-        contentType: compressed.type,
-        room,
-        isMain: isFirst && i === 0,
-      });
-      if (!uploaded) failedCount++;
-    }
-
-    if (failedCount > 0) {
-      setUploadError(`${failedCount} photo${failedCount > 1 ? "s" : ""} failed to upload.`);
-    }
-
-    setUploading(false);
-    setPendingFiles([]);
-    setSelectedRoom("");
-    setShowRoomPicker(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (cameraInputRef.current) cameraInputRef.current.value = "";
-    fetchPhotos();
-  }, [apartmentId, fetchPhotos, photos.length, isOnline]);
-
-  const handleFilesSelected = (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const fileArray = Array.from(files).filter(f => f.type.startsWith("image/"));
-    if (fileArray.length === 0) return;
-    setPendingFiles(fileArray);
-    setShowRoomPicker(true);
+  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+    picked.add(Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/")));
+    // Emptied, so picking the same photo again still counts as a change.
+    e.target.value = "";
   };
-
-  const handleRoomConfirm = () => {
-    uploadFiles(pendingFiles, selectedRoom);
-  };
-
-  const handleDelete = useCallback(async (photo: Photo) => {
-    const prev = photos;
-    setPhotos((p) => p.filter((x) => x.id !== photo.id));
-
-    const deleted = await deleteApartmentPhoto(createClient(), photo);
-    if (!deleted) setPhotos(prev);
-    else setLightboxIndex(null);
-  }, [photos]);
-
-  const setAsMain = useCallback(async (photo: Photo) => {
-    const previousMain = photos.find((p) => p.is_main);
-    await setMainApartmentPhoto(createClient(), apartmentId, photo, previousMain);
-    fetchPhotos();
-  }, [apartmentId, photos, fetchPhotos]);
-
-  const updateRoom = useCallback(async (photo: Photo, room: string) => {
-    await updateApartmentPhotoRoom(createClient(), photo.id, room);
-    fetchPhotos();
-  }, [fetchPhotos]);
-
-  const openLightbox = (index: number) => setLightboxIndex(index);
-  const closeLightbox = () => setLightboxIndex(null);
-
-  const navigateLightbox = (direction: -1 | 1) => {
-    if (lightboxIndex === null) return;
-    const next = lightboxIndex + direction;
-    if (next >= 0 && next < photos.length) setLightboxIndex(next);
-  };
-
-  const groupedByRoom = photos.reduce<Record<string, Photo[]>>((acc, photo) => {
-    const key = photo.room || "Untagged";
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(photo);
-    return acc;
-  }, {});
-
-  const hasMultipleRooms = Object.keys(groupedByRoom).length > 1 ||
-    (Object.keys(groupedByRoom).length === 1 && !groupedByRoom["Untagged"]);
 
   // Hearth v2 pass: Title-step heading with a muted count; one grid ordered by
   // room with the room as a caption on the photo (rooms no longer stack one
   // header per photo); the main-photo mark and captions are neutral scrims.
-  const orderedPhotos = hasMultipleRooms ? Object.values(groupedByRoom).flat() : photos;
-
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -198,7 +84,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         accept="image/*"
         capture="environment"
         className="hidden"
-        onChange={(e) => handleFilesSelected(e.target.files)}
+        onChange={pick}
       />
       <input
         ref={fileInputRef}
@@ -206,23 +92,23 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         accept="image/*"
         multiple
         className="hidden"
-        onChange={(e) => handleFilesSelected(e.target.files)}
+        onChange={pick}
       />
 
-      {showRoomPicker && (
+      {picked.count > 0 && (
         <div className="mb-4 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)]">
           <p className="mb-3 text-sm font-medium">
-            Tag {pendingFiles.length} photo{pendingFiles.length > 1 ? "s" : ""} with a room
+            {picked.title}
           </p>
           <div className="mb-3 flex flex-wrap gap-2">
             {ROOM_OPTIONS.map((room) => (
               <button
                 key={room}
-                onClick={() => setSelectedRoom(selectedRoom === room ? "" : room)}
-                aria-pressed={selectedRoom === room}
+                onClick={() => picked.toggleRoom(room)}
+                aria-pressed={picked.room === room}
                 className={cn(
                   "h-9 rounded-lg px-3 text-xs font-medium transition-colors",
-                  selectedRoom === room
+                  picked.room === room
                     ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/40"
                     : "bg-muted/50 text-muted-foreground hover:bg-muted"
                 )}
@@ -232,16 +118,17 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
             ))}
           </div>
           <div className="flex gap-2">
-            <Button className="h-10 rounded-xl px-3.5" onClick={handleRoomConfirm} disabled={uploading}>
+            <Button className="h-10 rounded-xl px-3.5" onClick={() => void picked.upload()} disabled={uploading}>
               {uploading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
               ) : null}
-              {selectedRoom ? `Upload as ${selectedRoom}` : "Upload untagged"}
+              {picked.uploadLabel}
             </Button>
             <Button
               variant="ghost"
               className="h-10 rounded-xl px-3.5"
-              onClick={() => { setPendingFiles([]); setShowRoomPicker(false); setSelectedRoom(""); }}
+              onClick={picked.cancel}
+              disabled={uploading}
             >
               Cancel
             </Button>
@@ -256,7 +143,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </p>
       )}
 
-      {photos.length === 0 && !showRoomPicker ? (
+      {photos.length === 0 && picked.count === 0 ? (
         <button
           type="button"
           disabled={!isOnline}
@@ -278,19 +165,18 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </button>
       ) : (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {orderedPhotos.map((photo) => {
-            const globalIndex = photos.indexOf(photo);
+          {ordered.map((photo) => {
             return (
               <button
                 key={photo.id}
-                onClick={() => openLightbox(globalIndex)}
+                onClick={() => gallery.show(photo)}
                 className="group relative aspect-square overflow-hidden rounded-2xl bg-muted"
                 aria-label={photo.room ? `${photo.room} photo` : "Apartment photo"}
               >
-                {photoUrls[photo.id] && (
+                {urls[photo.id] && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={photoUrls[photo.id]}
+                    src={urls[photo.id]}
                     alt={photo.room || "Apartment photo"}
                     className="h-full w-full object-cover transition-transform group-hover:scale-105"
                   />
@@ -300,7 +186,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
                     <Star className="h-3 w-3 fill-current" />
                   </span>
                 )}
-                {hasMultipleRooms && (
+                {showRooms && (
                   <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-2 pb-1.5 pt-5 text-left text-xs font-medium text-white">
                     {photo.room || "Untagged"}
                   </span>
@@ -311,16 +197,16 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </div>
       )}
 
-      {lightboxIndex !== null && photos[lightboxIndex] && (
+      {openIndex !== null && photos[openIndex] && (
         <Lightbox
           photos={photos}
-          photoUrls={photoUrls}
-          currentIndex={lightboxIndex}
-          onClose={closeLightbox}
-          onNavigate={navigateLightbox}
-          onSetMain={setAsMain}
-          onUpdateRoom={updateRoom}
-          onDelete={handleDelete}
+          photoUrls={urls}
+          currentIndex={openIndex}
+          onClose={gallery.close}
+          onNavigate={gallery.step}
+          onSetMain={gallery.setMain}
+          onUpdateRoom={gallery.setRoomOf}
+          onDelete={gallery.remove}
         />
       )}
     </div>

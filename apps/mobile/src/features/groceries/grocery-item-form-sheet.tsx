@@ -28,19 +28,15 @@ import {
   withSheetPresence,
 } from '@homeup/ui';
 import {
-  AISLE_ORDER,
-  clearRecipeNoteOnLeaveNeeded,
   formatMoney,
-  getAisleMeta,
   getGroceryEmoji,
-  resolveItemDefaults,
   type GroceryCustomAisle,
   type GroceryItem,
   type LibraryOverride,
   currencySymbol,
   GROCERY_STATUS_OPTIONS,
+  useGroceryItemForm,
 } from '@homeup/core';
-import { randomUUID } from '@/lib/uuid';
 
 interface GroceryItemFormSheetProps {
   open: boolean;
@@ -75,43 +71,19 @@ function GroceryItemFormSheetBody({
   onSave,
   onDelete,
 }: GroceryItemFormSheetProps) {
-  const [name, setName] = React.useState(item?.name ?? defaultName ?? '');
-  const [aisle, setAisle] = React.useState(item?.aisle ?? defaultAisle ?? 'other');
-  const [status, setStatus] = React.useState<GroceryItem['status']>(item?.status ?? 'needed');
-  const [quantity, setQuantity] = React.useState<number | null>(item?.quantity ?? null);
-  const [unit, setUnit] = React.useState(item?.unit ?? (item ? '' : aisleUnits?.[defaultAisle ?? 'other'] ?? ''));
-  const [priceDollars, setPriceDollars] = React.useState<number | null>(item?.price_cents != null ? item.price_cents / 100 : null);
-  const [shelfLifeDays, setShelfLifeDays] = React.useState(item?.shelf_life_days != null ? String(item.shelf_life_days) : '');
-  const [expiryDate, setExpiryDate] = React.useState(item?.expiry_date ?? '');
-  const [notes, setNotes] = React.useState(item?.notes ?? '');
-  const [assignedTo, setAssignedTo] = React.useState<string | null>(item?.assigned_to ?? null);
-  const [essential, setEssential] = React.useState(item?.is_essential ?? false);
-
-  const wasOpen = React.useRef(open);
-  React.useEffect(() => {
-    if (open && !wasOpen.current) {
-      setName(item?.name ?? '');
-      setAisle(item?.aisle ?? defaultAisle ?? 'other');
-      setStatus(item?.status ?? 'needed');
-      setQuantity(item?.quantity ?? null);
-      setUnit(item?.unit ?? (item ? '' : aisleUnits?.[defaultAisle ?? 'other'] ?? ''));
-      setPriceDollars(item?.price_cents != null ? item.price_cents / 100 : null);
-      setShelfLifeDays(item?.shelf_life_days != null ? String(item.shelf_life_days) : '');
-      setExpiryDate(item?.expiry_date ?? '');
-      setNotes(item?.notes ?? '');
-      setAssignedTo(item?.assigned_to ?? null);
-      setEssential(item?.is_essential ?? false);
-    }
-    wasOpen.current = open;
-  }, [open, item, defaultAisle, aisleUnits]);
-
-  const aisleOptions = React.useMemo<PickerOption[]>(
-    () => [
-      ...AISLE_ORDER.map((a) => ({ value: a, primary: getAisleMeta(a).label })),
-      ...(customAisles ?? []).map((a) => ({ value: a.name, primary: a.name })),
-    ],
-    [customAisles]
-  );
+  const { form, set, setName, setAisle, aisleOptions, priceCents, canSubmit, submit } = useGroceryItemForm({
+    open,
+    item,
+    groupId,
+    currentUserId,
+    name: defaultName,
+    aisle: defaultAisle,
+    customAisles,
+    aisleUnits,
+    library: libMap,
+    onSave,
+    onClose: () => onOpenChange(false),
+  });
 
   const assigneeOptions = React.useMemo<PickerOption[]>(
     () =>
@@ -122,53 +94,7 @@ function GroceryItemFormSheetBody({
     [memberProfiles]
   );
 
-  const canSubmit = name.trim().length > 0;
-
-  const handleSubmit = () => {
-    if (!canSubmit) return;
-    const trimmedName = name.trim();
-    const defaults = resolveItemDefaults(trimmedName, libMap);
-    const cents = priceDollars != null ? Math.round(priceDollars * 100) : (item?.price_cents ?? defaults.priceCents);
-    const now = new Date().toISOString();
-    const saved: GroceryItem = {
-      id: item?.id ?? randomUUID(),
-      group_id: groupId,
-      name: trimmedName,
-      aisle,
-      quantity,
-      unit: unit.trim() || null,
-      status,
-      notes: notes.trim() || null,
-      assigned_to: assignedTo,
-      private: item?.private ?? false,
-      template_key: item?.template_key ?? null,
-      sort_order: item?.sort_order ?? 0,
-      created_by: item?.created_by ?? currentUserId,
-      updated_by: currentUserId,
-      created_at: item?.created_at ?? (null as unknown as string),
-      updated_at: item?.updated_at ?? (null as unknown as string),
-      deleted: false,
-      recurrence_days: item?.recurrence_days ?? null,
-      status_changed_at: item && status !== item.status ? now : (item?.status_changed_at ?? now),
-      last_purchased_at: item?.last_purchased_at ?? null,
-      last_price: item?.last_price ?? null,
-      lowest_price: item?.lowest_price ?? null,
-      expiry_date: expiryDate || null,
-      shelf_life_days: shelfLifeDays.trim() === '' ? null : Number(shelfLifeDays),
-      price_cents: cents ?? null,
-      is_essential: essential,
-      recipe_note: item?.recipe_note ?? null,
-      recipe_source_id: item?.recipe_source_id ?? null,
-      re_add_snoozed_until: item?.re_add_snoozed_until ?? null,
-      re_add_dismissed_at: item?.re_add_dismissed_at ?? null,
-      // FLUX-189: leaving 'needed' clears the ephemeral recipe note (never `notes`).
-      ...clearRecipeNoteOnLeaveNeeded(status),
-    };
-    onSave(saved);
-    onOpenChange(false);
-  };
-
-  const headerEmoji = getGroceryEmoji(name || 'item', aisle);
+  const headerEmoji = getGroceryEmoji(form.name || 'item', form.aisle);
 
   // HOUP-227: live preview header (emoji + name + price + Essential star),
   // matching web grocery-item-modal.tsx:169-195. Only shown editing an
@@ -180,23 +106,23 @@ function GroceryItemFormSheetBody({
     <>
       <GroceryGlyph emoji={headerEmoji} size={20} />
       <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-medium text-foreground">
-        {name || 'Edit item'}
+        {form.name || 'Edit item'}
       </Text>
-      {priceDollars != null && (
+      {priceCents != null && (
         <Text className="shrink-0 text-sm font-medium text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-          {formatMoney(Math.round(priceDollars * 100))}
+          {formatMoney(priceCents)}
         </Text>
       )}
       <Button
         variant="ghost"
         size="icon-sm"
         accessibilityRole="switch"
-        accessibilityState={{ checked: essential }}
-        accessibilityLabel={essential ? 'Essential' : 'Mark as essential'}
-        onPress={() => setEssential((e) => !e)}
+        accessibilityState={{ checked: form.essential }}
+        accessibilityLabel={form.essential ? 'Essential' : 'Mark as essential'}
+        onPress={() => set({ essential: !form.essential })}
         className="shrink-0"
       >
-        <Star size={16} className={cn(essential ? 'text-warning fill-current' : 'text-muted-foreground')} />
+        <Star size={16} className={cn(form.essential ? 'text-warning fill-current' : 'text-muted-foreground')} />
       </Button>
     </>
   ) : undefined;
@@ -208,7 +134,7 @@ function GroceryItemFormSheetBody({
       title={item ? 'Edit item' : 'Add item'}
       icon={<GroceryGlyph emoji={headerEmoji} size={24} />}
       previewContent={previewContent}
-      onSubmit={handleSubmit}
+      onSubmit={submit}
       canSubmit={canSubmit}
       onDelete={item && onDelete ? () => onDelete(item) : undefined}
       deleteLabel="Archive"
@@ -219,40 +145,21 @@ function GroceryItemFormSheetBody({
         <FieldRow label="Name" required>
           <Input
             autoFocus
-            value={name}
-            onChangeText={(text) => {
-              setName(text);
-              // HOUP-227: auto-fill shelf life + typical price from the item
-              // library while typing, not just at submit — matches web
-              // grocery-item-modal.tsx:216-224.
-              if (text.length > 2 && (shelfLifeDays.trim() === '' || priceDollars == null)) {
-                const { days, priceCents } = resolveItemDefaults(text, libMap);
-                if (shelfLifeDays.trim() === '' && days) setShelfLifeDays(String(days));
-                if (priceDollars == null && priceCents != null) setPriceDollars(priceCents / 100);
-              }
-            }}
+            value={form.name}
+            onChangeText={setName}
             placeholder="e.g. Milk"
           />
         </FieldRow>
         {/* Stacked (web parity): Need / Have / Got overflowed a half-width
             cell at 390px. */}
         <FieldRow label="Status">
-          <SegmentedControl options={GROCERY_STATUS_OPTIONS} value={status} onChange={setStatus} accessibilityLabel="Status" />
+          <SegmentedControl options={GROCERY_STATUS_OPTIONS} value={form.status} onChange={(status) => set({ status })} accessibilityLabel="Status" />
         </FieldRow>
         <FieldRow label="Aisle">
           <SearchablePicker
             options={aisleOptions}
-            value={aisle}
-            onChange={(nextAisle) => {
-              // HOUP-227: for new items, swap in the new aisle's default
-              // unit when the unit is empty or still matches the previous
-              // aisle's default — verbatim web grocery-item-modal.tsx:244-252.
-              const prevDefault = aisleUnits?.[aisle] ?? '';
-              if (!item && (unit === '' || unit === prevDefault)) {
-                setUnit(aisleUnits?.[nextAisle] ?? unit);
-              }
-              setAisle(nextAisle);
-            }}
+            value={form.aisle}
+            onChange={setAisle}
             placeholder="Aisle"
             searchPlaceholder="Search aisles…"
             ariaLabel="Aisle"
@@ -261,8 +168,8 @@ function GroceryItemFormSheetBody({
         <View className="flex-row gap-2">
           <FieldRow label="Quantity" className="flex-1">
             <DragNumberField
-              value={quantity}
-              onChange={setQuantity}
+              value={form.quantity}
+              onChange={(quantity) => set({ quantity })}
               step={1}
               min={0}
               precision={2}
@@ -273,8 +180,8 @@ function GroceryItemFormSheetBody({
           </FieldRow>
           <FieldRow label="Est. price" className="flex-1" hint="Used for the total estimate">
             <DragNumberField
-              value={priceDollars}
-              onChange={setPriceDollars}
+              value={form.price}
+              onChange={(price) => set({ price })}
               step={0.5}
               min={0}
               precision={2}
@@ -284,15 +191,15 @@ function GroceryItemFormSheetBody({
             />
           </FieldRow>
           <FieldRow label="Shelf life" className="flex-1" hint="Days">
-            <Input keyboardType="number-pad" value={shelfLifeDays} onChangeText={setShelfLifeDays} placeholder="–" />
+            <Input keyboardType="number-pad" value={form.shelfLifeDays == null ? '' : String(form.shelfLifeDays)} onChangeText={(text) => set({ shelfLifeDays: text.replace(/\D/g, '') ? Number(text.replace(/\D/g, '')) : null })} placeholder="–" />
           </FieldRow>
         </View>
         {assigneeOptions.length > 0 && (
-          <FieldRow label="Assigned to" action={assignedTo && <Button size="sm" variant="ghost" onPress={() => setAssignedTo(null)}>Clear</Button>}>
+          <FieldRow label="Assigned to" action={form.assignedTo && <Button size="sm" variant="ghost" onPress={() => set({ assignedTo: null })}>Clear</Button>}>
             <SearchablePicker
               options={assigneeOptions}
-              value={assignedTo}
-              onChange={setAssignedTo}
+              value={form.assignedTo}
+              onChange={(assignedTo) => set({ assignedTo })}
               placeholder="Unassigned"
               searchPlaceholder="Search members…"
               ariaLabel="Assigned to"
@@ -301,8 +208,8 @@ function GroceryItemFormSheetBody({
         )}
         {!item && (
           <FieldRow label="Essential" hint="Pinned to the Home hub while needed">
-            <Button size="sm" variant={essential ? 'default' : 'outline'} onPress={() => setEssential((e) => !e)}>
-              {essential ? 'Yes' : 'No'}
+            <Button size="sm" variant={form.essential ? 'default' : 'outline'} onPress={() => set({ essential: !form.essential })}>
+              {form.essential ? 'Yes' : 'No'}
             </Button>
           </FieldRow>
         )}
@@ -310,16 +217,16 @@ function GroceryItemFormSheetBody({
 
       <DetailsDisclosure count={3}>
         <FieldRow label="Unit">
-          <Input value={unit} onChangeText={setUnit} placeholder="e.g. kg" />
+          <Input value={form.unit} onChangeText={(unit) => set({ unit })} placeholder="e.g. kg" />
         </FieldRow>
         <FieldRow
           label="Actual expiry"
-          action={expiryDate !== '' && <Button size="xs" variant="ghost" onPress={() => setExpiryDate('')}>Clear</Button>}
+          action={form.expiryDate !== '' && <Button size="xs" variant="ghost" onPress={() => set({ expiryDate: '' })}>Clear</Button>}
         >
-          <DatePicker value={expiryDate} onChange={setExpiryDate} />
+          <DatePicker value={form.expiryDate} onChange={(expiryDate) => set({ expiryDate })} />
         </FieldRow>
         <FieldRow label="Notes">
-          <Input value={notes} onChangeText={setNotes} placeholder="Optional" multiline numberOfLines={2} />
+          <Input value={form.notes} onChangeText={(notes) => set({ notes })} placeholder="Optional" multiline numberOfLines={2} />
         </FieldRow>
       </DetailsDisclosure>
     </ItemFormSheet>

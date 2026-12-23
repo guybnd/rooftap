@@ -38,11 +38,10 @@ import {
   type CostInsight,
   type SubscriptionLine,
   INSIGHT_TONE_CLASS,
-  type CostInsightsCardProps,
+  type CostInsightsCardProps, undoToast
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { cn } from '@/lib/utils';
 
 const LABEL = 'text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground';
@@ -83,7 +82,7 @@ export function CostInsightsCard(props: CostInsightsCardProps) {
   const hide = (i: CostInsight) => {
     onMarks((cur) => withInsightMark(cur, i.key));
     setExpanded(null);
-    toastUndoAction('Hidden', () => onMarks((cur) => withoutInsightMark(cur, i.key)));
+    undoToast('Hidden', () => onMarks((cur) => withoutInsightMark(cur, i.key)));
   };
 
   return (

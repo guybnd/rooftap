@@ -97,7 +97,7 @@ import {
   type CostInsightsCardProps,
   latestCategory,
   type CategoryPick,
-  type CostRowSheetState,
+  type CostRowSheetState, undoToast
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { upBankApi } from '@/lib/up-bank-client';
@@ -238,7 +238,7 @@ export function CostsOverview(props: CostsOverviewProps) {
     hideShopMonthWithUndo(l, month.month, name, { api: upBankApi, reload })
       .then((done) => {
         if (!done) return;
-        toast(done.message, { duration: 5000, action: { label: 'Undo', onClick: () => void done.undo?.() } });
+        undoToast(done.message, () => void done.undo?.(), { ms: 5000 });
       })
       .catch((err) => toast.error(err instanceof Error ? err.message : "Couldn't hide it."));
   };

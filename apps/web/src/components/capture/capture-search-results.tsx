@@ -6,93 +6,51 @@
 // quick menu, inline title/date edit), a grocery the grocery card, a cost the
 // cost card, a setup item the setup card, a checklist and a recipe their list
 // rows. Each row is wired to the same store writes its own page makes,
-// through the capture sheet's store helpers. Hits with no row of their own
+// through core useLiveRows. Hits with no row of their own
 // (a viewing, an apartment, a document, a viewing-checklist item) stay plain
 // rows: the section's leading tile, the title, one meta line and a chevron.
 // Hits group under a micro label per section, one bordered list each (H4).
 // Native twin: apps/mobile/src/components/capture/capture-search-results.tsx.
 
-import { useMemo, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ChevronRight } from "@/components/ui/icons";
 import {
-  applyTaskCompletion,
-  checklistItems$,
-  deleteCostReminders,
-  recipeIngredients$,
-  syncedGroupId,
   todayISO,
-  summarizeWants,
   useHouseholdCurrency,
-  useModules,
-  useReconnectSync,
-  type Checklist,
-  type ShopperWant,
-  type ChecklistTaskItem,
+  useLiveRows,
+  useLiveStores,
+  ALL_LIVE_NEEDS,
+  type LiveStores,
   type CostItem,
-  type GroceryCustomAisle,
   type GroceryItem,
   type GroupMember,
   type HouseholdTask,
-  type Recipe,
-  type RecipeIngredient,
   type SetupItem,
-  type SetupStore,
   type TaskSnooze,
   type MemberProfiles,
-  type RowPatch,
   type LiveRowRef,
+  dialog,
 } from "@homeup/core";
-import { dialog } from "@homeup/core";
-import { resolveGlobalHitAction, type GlobalHit } from "@/hooks/use-global-search-index";
-import { useFuzzySearch } from "@/hooks/use-fuzzy-search";
+import { resolveGlobalHitAction, useGlobalHits, type GlobalHit } from "@homeup/core/src/hooks/use-global-search-index";
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from "@/hooks/use-overdue-task-count";
 import { createClient } from "@/lib/supabase/client";
 import { sectionIconFor } from "@/lib/section-icons";
-import { toastUndoDelete } from "@/lib/undo-toast";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from "@/components/ui/list-item";
 import { TaskRow } from "@/app/tasks/task-row";
-import { useTaskSnoozeUndo } from "@/app/tasks/use-task-snooze-undo";
 import { GroceryItemCardStandalone } from "@/app/groceries/grocery-item-card";
 import { CostCard } from "@/app/costs/cost-card";
 import { SetupItemCard } from "@/app/setup/setup-item-card";
 import { ChecklistRow } from "@/app/checklists/checklist-row";
 import { RecipeRow } from "@/app/recipes/recipe-row";
 import { WantRow } from "@/app/shopper/want-row";
-import { useRows } from '@homeup/core';
 
-/** Results cap across all sections (FLUX-176: the sheet and keyboard always fit). */
-const RESULT_LIMIT = 3;
-
-/** What a live row needs: the records, the store writes and the editors. */
-export interface LiveRowSources {
-  groupId: string;
+/** What a live row needs: the stores (core useLiveStores) and the editors. */
+export interface LiveRowSources extends LiveStores {
   currentUserId: string | null;
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
-  // Records the hits point at (looked up by id: a GlobalHit carries no row).
-  tasks: HouseholdTask[];
-  groceries: GroceryItem[];
-  costItems: CostItem[];
-  setupItems: SetupItem[];
-  recipes: Recipe[];
-  checklists: Checklist[];
-  shopperWants?: ShopperWant[];
-  setupStores: SetupStore[];
-  onSetupStoreCreated: (store: SetupStore) => void;
-  customAisles?: GroceryCustomAisle[];
-  libraryPriceFor?: (name: string) => number | null;
-  // The capture sheet's store writes (the same helpers each page binds).
-  writeTask: (task: HouseholdTask) => void;
-  patchTask: RowPatch<HouseholdTask>;
-  softDeleteTask: (id: string) => void;
-  writeGrocery: (item: GroceryItem) => void;
-  softDeleteGrocery: (id: string) => void;
-  patchCost: RowPatch<CostItem>;
-  softDeleteCost: (id: string) => void;
-  patchSetup: RowPatch<SetupItem>;
-  softDeleteSetup: (id: string) => void;
-  // Editors the capture sheet owns (each closes the sheet and opens a form).
+  // Each opens the item's full editor (the + sheet closes first).
   onEditTask: (task: HouseholdTask) => void;
   onEditGrocery: (item: GroceryItem) => void;
   onEditCost: (item: CostItem) => void;
@@ -101,12 +59,13 @@ export interface LiveRowSources {
   onBeforeNavigate: () => void;
 }
 
-export interface CaptureSearchResultsProps extends LiveRowSources {
+export interface CaptureSearchResultsProps extends Omit<LiveRowSources, keyof LiveStores> {
+  groupId: string;
   /** The unfiltered cross-section index (core's useGlobalSearchIndex). */
   index: GlobalHit[];
   query: string;
   docsLoading?: boolean;
-  /** A plain row's click (core's resolveGlobalHitAction decides nav vs sheet). */
+  /** A plain row's click: the hit's page, or its editor. */
   onHitClick: (hit: GlobalHit) => void;
 }
 
@@ -138,90 +97,24 @@ function PlainHitRow({ hit, onClick }: { hit: GlobalHit; onClick: () => void }) 
   );
 }
 
+const bumpBadge = () => window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_EVENT));
+
 /**
  * Draws an item as its section's REAL row, wired to the same store writes as
  * its own page: the capture sheet's search results and the changes under an
  * Assistant reply both use it. Null for a section with no row of its own.
  */
-export function useLiveRowRenderer({
-
-  groupId,
-  currentUserId,
-  groupMembers,
-  memberProfiles,
-  tasks,
-  groceries,
-  costItems,
-  setupItems,
-  recipes,
-  checklists,
-  shopperWants = [],
-  setupStores,
-  onSetupStoreCreated,
-  customAisles,
-  libraryPriceFor,
-  writeTask,
-  patchTask,
-  softDeleteTask,
-  writeGrocery,
-  softDeleteGrocery,
-  patchCost,
-  softDeleteCost,
-  patchSetup,
-  softDeleteSetup,
-  onEditTask,
-  onEditGrocery,
-  onEditCost,
-  onEditSetup,
-  onBeforeNavigate,
-}: LiveRowSources): (hit: LiveRowRef) => ReactNode | null {
-  const modules = useModules();
+export function useLiveRowRenderer(sources: LiveRowSources): (hit: LiveRowRef) => ReactNode | null {
+  const { currentUserId, groupMembers, memberProfiles, onEditTask, onEditGrocery, onEditCost, onEditSetup, onBeforeNavigate } = sources;
+  const { setupStores, addSetupStore, customAisles, libraryPriceFor, writeTask, writeGrocery, softDeleteGrocery, patchCost, patchSetup, softDeleteSetup } = sources;
+  const groupId = sources.groupId ?? "";
   const currency = useHouseholdCurrency();
-  // Checklist items back both a task's "Checklist N/M" chip and a checklist
-  // hit's meter; recipe ingredients back a recipe hit's have/need line. This
-  // only mounts while a search is typed, so the stores wake only then.
-  const checklistItemsStore$ = checklistItems$(syncedGroupId(checklistItems$, groupId, modules.enabled));
-  const ingredientsStore$ = recipeIngredients$(syncedGroupId(recipeIngredients$, groupId, modules.enabled));
-  useReconnectSync(checklistItemsStore$);
-  useReconnectSync(ingredientsStore$);
-  const checklistTaskItems = useRows(checklistItemsStore$);
-  const ingredients = useRows(ingredientsStore$);
-
-  const checklistsById = useMemo(() => {
-    const map: Record<string, Checklist> = {};
-    for (const cl of checklists) map[cl.id] = cl;
-    return map;
-  }, [checklists]);
-  const checklistItemsByChecklistId = useMemo(() => {
-    const map: Record<string, ChecklistTaskItem[]> = {};
-    for (const item of checklistTaskItems) (map[item.checklist_id] ??= []).push(item);
-    for (const list of Object.values(map)) list.sort((a, b) => a.order - b.order);
-    return map;
-  }, [checklistTaskItems]);
-
-  // ── Tasks: the Tasks page's handlers (apps/web/src/app/tasks/page.tsx) ──
-  const snoozeWithUndo = useTaskSnoozeUndo(patchTask);
-  const bumpBadge = () => window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_EVENT));
-  const toggleTask = (task: HouseholdTask) => {
-    // Core's completion rule: a recurring task spawns its next occurrence.
-    const { update, createNextOccurrence } = applyTaskCompletion(task, !task.done, { nextId: crypto.randomUUID() });
-    patchTask(task.id, update);
-    if (createNextOccurrence) writeTask(createNextOccurrence);
-    bumpBadge();
-  };
-  const deleteTask = (task: HouseholdTask) => {
-    softDeleteTask(task.id);
-    bumpBadge();
-    toastUndoDelete(1, () => {
-      patchTask(task.id, { deleted: false });
-      bumpBadge();
-    });
-  };
+  const rows = useLiveRows(sources, bumpBadge);
 
   const renderRow = (hit: LiveRowRef): ReactNode | null => {
     switch (hit.section) {
       case "tasks": {
-        const task = tasks.find((t) => t.id === hit.id);
+        const task = rows.task(hit.id);
         if (!task) return null;
         return (
           <TaskRow
@@ -229,21 +122,21 @@ export function useLiveRowRenderer({
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
-            onToggleComplete={toggleTask}
+            onToggleComplete={rows.toggleTask}
             onUpdate={(updated) => {
               writeTask(updated);
               bumpBadge();
             }}
-            onSnooze={(t, dur: TaskSnooze) => snoozeWithUndo(t, dur, todayISO())}
+            onSnooze={(t, dur: TaskSnooze) => rows.snoozeTask(t, dur, todayISO())}
             onEdit={onEditTask}
-            onRequestDelete={deleteTask}
-            checklistsById={checklistsById}
-            checklistItemsByChecklistId={checklistItemsByChecklistId}
+            onRequestDelete={rows.deleteTask}
+            checklistsById={rows.checklistsById}
+            checklistItemsByChecklistId={rows.checklistItemsByChecklistId}
           />
         );
       }
       case "groceries": {
-        const grocery = groceries.find((g) => g.id === hit.id);
+        const grocery = rows.grocery(hit.id);
         if (!grocery) return null;
         return (
           <GroceryItemCardStandalone
@@ -266,7 +159,7 @@ export function useLiveRowRenderer({
         );
       }
       case "costs": {
-        const cost = costItems.find((c) => c.id === hit.id);
+        const cost = rows.cost(hit.id);
         if (!cost) return null;
         return (
           <CostCard
@@ -275,17 +168,13 @@ export function useLiveRowRenderer({
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
             onUpdate={(updated) => patchCost(updated.id, updated)}
-            onRequestDelete={(it) => {
-              // The Costs page's delete: soft-delete + clear its reminders.
-              softDeleteCost(it.id);
-              void deleteCostReminders(it, createClient());
-            }}
+            onRequestDelete={rows.deleteCost}
             onEdit={onEditCost}
           />
         );
       }
       case "setup": {
-        const item = setupItems.find((s) => s.id === hit.id);
+        const item = rows.setupItem(hit.id);
         if (!item) return null;
         return (
           <SetupItemCard
@@ -295,32 +184,31 @@ export function useLiveRowRenderer({
             onUpdate={(updated) => patchSetup(updated.id, updated)}
             onDelete={softDeleteSetup}
             onEdit={onEditSetup}
-            onStoreCreated={onSetupStoreCreated}
+            onStoreCreated={addSetupStore}
           />
         );
       }
       case "checklists": {
-        const list = checklistsById[hit.id];
+        const list = rows.checklistsById[hit.id];
         if (!list) return null;
-        return <ChecklistRow list={list} items={checklistItemsByChecklistId[list.id] ?? []} onNavigate={onBeforeNavigate} />;
+        return <ChecklistRow list={list} items={rows.checklistItemsOf(list.id)} onNavigate={onBeforeNavigate} />;
       }
       case "recipes": {
-        const recipe = recipes.find((r) => r.id === hit.id);
+        const recipe = rows.recipe(hit.id);
         if (!recipe) return null;
         return (
           <RecipeRow
             recipe={recipe}
-            ingredients={ingredients.filter((i) => i.recipe_id === recipe.id)}
-            groceryItems={groceries}
-            groceriesLinked={modules.feature("recipes.groceries")}
+            status={rows.recipeStatus(recipe)}
+            groceriesLinked={rows.groceriesLinked}
             onNavigate={onBeforeNavigate}
           />
         );
       }
       case "shopper": {
-        const want = shopperWants.find((w) => w.id === hit.id);
+        const want = rows.want(hit.id);
         if (!want) return null;
-        return <WantRow row={summarizeWants([want], [], todayISO())[0]} currency={currency} onNavigate={onBeforeNavigate} />;
+        return <WantRow row={want} currency={currency} onNavigate={onBeforeNavigate} />;
       }
       default:
         return null;
@@ -330,9 +218,11 @@ export function useLiveRowRenderer({
   return renderRow;
 }
 
-export function CaptureSearchResults({ index, query, docsLoading, onHitClick, ...sources }: CaptureSearchResultsProps) {
-  const hits = useFuzzySearch(index, query, ["title", "subtitle", "keywords"]).slice(0, RESULT_LIMIT);
-  const renderRow = useLiveRowRenderer(sources);
+export function CaptureSearchResults({ index, query, docsLoading, onHitClick, groupId, ...editors }: CaptureSearchResultsProps) {
+  const { hits, groups } = useGlobalHits(index, query);
+  // Read here, not in the sheet: only the open results follow the stores.
+  const stores = useLiveStores({ groupId, currentUserId: editors.currentUserId, getClient: createClient }, ALL_LIVE_NEEDS);
+  const renderRow = useLiveRowRenderer({ ...stores, ...editors });
 
   if (hits.length === 0) {
     return (
@@ -340,15 +230,6 @@ export function CaptureSearchResults({ index, query, docsLoading, onHitClick, ..
         {docsLoading ? "Searching…" : `No matches for “${query.trim()}”`}
       </p>
     );
-  }
-
-  // Group the (relevance-ranked, capped) hits by section so each cluster sits
-  // under one micro label instead of repeating the section on every row.
-  const groups: { label: string; hits: GlobalHit[] }[] = [];
-  for (const hit of hits) {
-    const group = groups.find((g) => g.label === hit.sectionLabel);
-    if (group) group.hits.push(hit);
-    else groups.push({ label: hit.sectionLabel, hits: [hit] });
   }
 
   return (

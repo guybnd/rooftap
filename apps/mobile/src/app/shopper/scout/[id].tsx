@@ -53,7 +53,6 @@ import {
   unarchiveScoutRun,
 } from '@homeup/core';
 import { scoutRun, sendScoutFollowUp, updateScoutRun, watchScoutPick } from '@/features/shopper/shopper-api';
-import { archiveToast } from '@/lib/archive-toast';
 import { Composer, ReplyText, Thinking } from '@/features/assistant/assistant-parts';
 
 const API = { load: scoutRun, send: sendScoutFollowUp };
@@ -142,8 +141,8 @@ export default function ScoutRunScreen() {
                 <Pressable
                   onPress={() =>
                     void (root.archived_at
-                      ? unarchiveScoutRun(updateScoutRun, root.id, archiveToast, refresh)
-                      : archiveScoutRun(updateScoutRun, root.id, archiveToast).then((done) => done && router.back()))
+                      ? unarchiveScoutRun(updateScoutRun, root.id, refresh)
+                      : archiveScoutRun(updateScoutRun, root.id).then((done) => done && router.back()))
                   }
                   accessibilityRole="button"
                   accessibilityLabel={root.archived_at ? 'Move back to Shopper' : 'Archive search'}
@@ -152,7 +151,7 @@ export default function ScoutRunScreen() {
                   {root.archived_at ? <ArchiveRestore size={18} className="text-muted-foreground" /> : <Archive size={18} className="text-muted-foreground" />}
                 </Pressable>
                 <Pressable
-                  onPress={() => void deleteScoutRun(updateScoutRun, root.id, archiveToast).then((done) => done && router.back())}
+                  onPress={() => void deleteScoutRun(updateScoutRun, root.id).then((done) => done && router.back())}
                   accessibilityRole="button"
                   accessibilityLabel="Delete search"
                   className="h-11 w-11 items-center justify-center rounded-lg"

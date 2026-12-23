@@ -29,6 +29,7 @@ import { ChunkReload } from "@/components/chunk-reload";
 import { PersistentStorage } from "@/components/persistent-storage";
 import { sectionHueCss } from "@/lib/section-hue-css";
 import { Toaster } from "sonner";
+import { AppToastDoor } from "@/components/app-toast-door";
 import { DialogHost } from "@/components/ui/dialog-host";
 import { DESKTOP_LAYOUT_STORAGE_KEY } from "@/lib/desktop-layout-key";
 
@@ -160,6 +161,7 @@ export default function RootLayout({
       <body className="antialiased noise-overlay">
         <ChunkReload />
         <PersistentStorage />
+        <AppToastDoor />
         <ThemeProvider>
           <AppSidebar>{children}</AppSidebar>
           {/* Hearth-themed: the toast is the app's own glass card (same as

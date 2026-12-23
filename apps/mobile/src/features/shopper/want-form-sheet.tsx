@@ -18,17 +18,9 @@ import {
   Text,
 } from '@homeup/ui';
 import {
-  SHOPPER_WANT_STATUSES,
-  buildShopperWant,
-  keptFromLabel,
-  currencySymbol,
-  parsePriceInput,
   type ShopperWant,
-  type ShopperWantStatus,
-  WANT_STATUS_LABEL,
-  wantPriceText,
+  useWantForm,
 } from '@homeup/core';
-import { randomUUID } from '@/lib/uuid';
 import { useDataCache } from '@/lib/data-cache';
 import { KeepFromField } from './keep-from-field';
 
@@ -52,60 +44,8 @@ export function WantFormSheet({
   onSave: (want: ShopperWant, isNew: boolean) => void;
   onDelete?: (want: ShopperWant) => void;
 }) {
-  const [title, setTitle] = React.useState(want?.title ?? '');
-  const [query, setQuery] = React.useState(want?.query ?? '');
-  const [target, setTarget] = React.useState(wantPriceText(want?.target_cents ?? null));
-  const [budget, setBudget] = React.useState(wantPriceText(want?.budget_cents ?? null));
-  const [needBy, setNeedBy] = React.useState(want?.need_by ?? '');
-  const [notes, setNotes] = React.useState(want?.notes ?? '');
-  const [status, setStatus] = React.useState<ShopperWantStatus>(want?.status ?? 'watching');
-  const [hiddenFrom, setHiddenFrom] = React.useState<string[]>([]);
   const { memberProfiles } = useDataCache();
-  // Who an existing watch is kept from is set when it's made: hiding it later
-  // would leave a copy on their device.
-  const kept = want ? keptFromLabel(want.hidden_from, memberProfiles) : null;
-  const symbol = currencySymbol(currency);
-
-  const submit = () => {
-    const fields = {
-      title: title.trim(),
-      query: query.trim() || null,
-      target_cents: parsePriceInput(target),
-      budget_cents: parsePriceInput(budget),
-      need_by: needBy || null,
-      notes: notes.trim() || null,
-    };
-    if (want) {
-      const bought = status === 'bought' && want.status !== 'bought';
-      onSave(
-        {
-          ...want,
-          ...fields,
-          status,
-          bought_at: status === 'bought' ? (bought ? new Date().toISOString() : want.bought_at) : null,
-        },
-        false,
-      );
-    } else {
-      onSave(
-        buildShopperWant({
-          id: randomUUID(),
-          groupId,
-          title: fields.title,
-          query: fields.query,
-          targetCents: fields.target_cents,
-          budgetCents: fields.budget_cents,
-          needBy: fields.need_by,
-          notes: fields.notes,
-          status: status === 'bought' ? 'watching' : status,
-          hiddenFrom,
-          createdBy: null,
-        }),
-        true,
-      );
-    }
-    onOpenChange(false);
-  };
+  const { form, set, symbol, kept, statusOptions, canSubmit, submit } = useWantForm({ open, want, groupId, currency, memberProfiles, onSave, onClose: () => onOpenChange(false) });
 
   return (
     <ItemFormSheet
@@ -115,7 +55,7 @@ export function WantFormSheet({
       title={want ? 'Edit item' : 'Add something to buy'}
       onSubmit={submit}
       submitLabel={want ? 'Save' : 'Add'}
-      canSubmit={!!title.trim()}
+      canSubmit={canSubmit}
       onDelete={want && onDelete ? () => onDelete(want) : undefined}
       deleteLabel="Delete item"
       deleteConfirmTitle={want ? `Delete "${want.title}"?` : undefined}
@@ -123,42 +63,39 @@ export function WantFormSheet({
     >
       <FormSection>
         <FieldRow label="What is it" required>
-          <Input autoFocus={!want} value={title} onChangeText={setTitle} placeholder="Sony Bravia 7, 65 inch" maxLength={120} />
+          <Input autoFocus={!want} value={form.title} onChangeText={(title) => set({ title })} placeholder="Sony Bravia 7, 65 inch" maxLength={120} />
         </FieldRow>
         <FieldRow label="Search for" hint="The model or words stores use. Leave blank to search the name.">
-          <Input value={query} onChangeText={setQuery} placeholder="K-65XR70" maxLength={160} />
+          <Input value={form.query} onChangeText={(query) => set({ query })} placeholder="K-65XR70" maxLength={160} />
         </FieldRow>
         <View className="flex-row gap-2">
           <FieldRow label="Tell me under" className="flex-1">
-            <Input keyboardType="decimal-pad" value={target} onChangeText={setTarget} placeholder={`${symbol}1,700`} />
+            <Input keyboardType="decimal-pad" value={form.target} onChangeText={(target) => set({ target })} placeholder={`${symbol}1,700`} />
           </FieldRow>
           <FieldRow label="Budget" className="flex-1">
-            <Input keyboardType="decimal-pad" value={budget} onChangeText={setBudget} placeholder={`${symbol}2,000`} />
+            <Input keyboardType="decimal-pad" value={form.budget} onChangeText={(budget) => set({ budget })} placeholder={`${symbol}2,000`} />
           </FieldRow>
         </View>
         <FieldRow
           label="Need it by"
-          action={needBy !== '' && <Button size="xs" variant="ghost" onPress={() => setNeedBy('')}>Clear</Button>}
+          action={form.needBy !== '' && <Button size="xs" variant="ghost" onPress={() => set({ needBy: '' })}>Clear</Button>}
         >
-          <DatePicker value={needBy} onChange={setNeedBy} emptyLabel="Any time" />
+          <DatePicker value={form.needBy} onChange={(needBy) => set({ needBy })} emptyLabel="Any time" />
         </FieldRow>
         <FieldRow label="Status">
           <SegmentedControl
             accessibilityLabel="Status"
-            value={status}
-            onChange={setStatus}
-            options={(want ? SHOPPER_WANT_STATUSES : SHOPPER_WANT_STATUSES.filter((s) => s !== 'bought')).map((s) => ({
-              value: s,
-              label: WANT_STATUS_LABEL[s],
-            }))}
+            value={form.status}
+            onChange={(status) => set({ status })}
+            options={statusOptions}
           />
         </FieldRow>
         <FieldRow label="Notes">
-          <Input value={notes} onChangeText={setNotes} placeholder="Optional" multiline numberOfLines={2} />
+          <Input value={form.notes} onChangeText={(notes) => set({ notes })} placeholder="Optional" multiline numberOfLines={2} />
         </FieldRow>
         {!!kept && <Text className="text-xs text-muted-foreground">{kept}</Text>}
       </FormSection>
-      {!want && <KeepFromField value={hiddenFrom} onChange={setHiddenFrom} />}
+      {!want && <KeepFromField value={form.hiddenFrom} onChange={(hiddenFrom) => set({ hiddenFrom })} />}
     </ItemFormSheet>
   );
 }

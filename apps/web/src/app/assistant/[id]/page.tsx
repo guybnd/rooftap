@@ -12,7 +12,6 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from '@/lib/toast';
 import { Archive, ArchiveRestore, ArrowLeft, Pin, PinOff, Trash2 } from "@/components/ui/icons";
 import { archiveConversation, conversationTitle, deleteConversation, unarchiveConversation, useAssistantThread, useModules } from '@homeup/core';
-import { archiveToast } from '@/lib/archive-toast';
 import { useDataCache } from '@/lib/data-cache';
 import { assistantApi } from '@/lib/assistant-client';
 import { navLinkClickHandler } from '@/lib/view-transitions';
@@ -105,8 +104,8 @@ export default function AssistantThreadPage() {
                 type="button"
                 onClick={() =>
                   void (conversation.archived
-                    ? unarchiveConversation(assistantApi, conversation, archiveToast).then(() => thread.reload({ quiet: true }))
-                    : archiveConversation(assistantApi, conversation, archiveToast).then(leave))
+                    ? unarchiveConversation(assistantApi, conversation).then(() => thread.reload({ quiet: true }))
+                    : archiveConversation(assistantApi, conversation).then(leave))
                 }
                 aria-label={conversation.archived ? 'Move back to chats' : 'Archive'}
                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -116,7 +115,7 @@ export default function AssistantThreadPage() {
             )}
             <button
               type="button"
-              onClick={() => void (canArchive ? deleteConversation(assistantApi, conversation, archiveToast) : thread.remove()).then(leave)}
+              onClick={() => void (canArchive ? deleteConversation(assistantApi, conversation) : thread.remove()).then(leave)}
               aria-label="Delete conversation"
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive"
             >

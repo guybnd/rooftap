@@ -9,17 +9,16 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Sparkles } from '@homeup/ui/src/icons';
-import { ArriveScope, ArriveView, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Text, cn, haptics, toast } from '@homeup/ui';
+import { ArriveScope, ArriveView, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, Text, cn, haptics } from '@homeup/ui';
 import { useOpenRoute } from '@/lib/tab-routes';
 import {
   SHOWN_ITEMS_FOLD,
-  briefItemIds,
+  briefSectionView,
   moduleHelper,
+  useFold,
   useHelperBrief,
-  type AssistantShown,
   type BriefRow,
-  type BriefSection,
-  type HelperBriefState,
+  type BriefSectionView,
 } from '@homeup/core';
 import { ChatChanges, SuggestLine } from './chat-changes';
 import { useDataCache } from '@/lib/data-cache';
@@ -53,33 +52,40 @@ function InfoLine({ row }: { row: Extract<BriefRow, { kind: 'item' }> }) {
   );
 }
 
-function SuggestSection({ section, state }: { section: BriefSection; state: HelperBriefState | null }) {
-  const [all, setAll] = React.useState(false);
-  const rows = all ? section.rows : section.rows.slice(0, SHOWN_ITEMS_FOLD);
-  const hidden = section.rows.length - rows.length;
+function SuggestSection({ rows }: { rows: BriefSectionView['rows'] }) {
+  const { shown, hidden, showAll } = useFold(rows, SHOWN_ITEMS_FOLD);
   return (
     <ListGroup cap={false}>
-      {rows.map((row) =>
-        row.kind === 'item' && !row.action ? (
-          <InfoLine key={row.id} row={row} />
+      {shown.map((row) =>
+        row.info ? (
+          <InfoLine key={row.key} row={row.info} />
         ) : (
-        <SuggestLine
-          key={row.kind === 'suggest' ? `s:${row.key}` : row.id}
-          title={row.title}
-          meta={row.meta}
-          dismissLabel={section.dismissLabel ?? null}
-          onAdd={() => (row.kind === 'suggest' ? state?.add(row.key) : state?.act(row.id))}
-          onDismiss={() => state?.dismiss(row)}
-        />
+          <SuggestLine key={row.key} title={row.title} meta={row.meta} dismissLabel={row.dismissLabel} onAdd={row.add} onDismiss={row.dismiss} />
         )
       )}
       {hidden > 0 ? (
-        <ListItem className="items-center justify-center" onPress={() => setAll(true)} accessibilityRole="button">
-          <Text className="text-sm font-medium text-foreground">Show all {section.rows.length}</Text>
+        <ListItem className="items-center justify-center" onPress={showAll} accessibilityRole="button">
+          <Text className="text-sm font-medium text-foreground">Show all {rows.length}</Text>
         </ListItem>
       ) : null}
     </ListGroup>
   );
+}
+
+/** The section's header link gives the commit pulse. */
+function withTap(view: BriefSectionView): BriefSectionView {
+  const all = view.all;
+  if (!all) return view;
+  return {
+    ...view,
+    all: {
+      ...all,
+      run: () => {
+        haptics.commit();
+        all.run();
+      },
+    },
+  };
 }
 
 export function HelperBrief({ helper }: { helper: string }) {
@@ -90,11 +96,6 @@ export function HelperBrief({ helper }: { helper: string }) {
   React.useEffect(() => perfMark('helper:brief', `${helper} ready=${ready}`), [helper, ready]);
   if (!def) return null;
   const brief = state?.brief;
-  const doAll = (section: BriefSection) => {
-    haptics.commit();
-    const n = state?.all(section) ?? 0;
-    if (n > 0) toast.success(section.id === 'dinners' ? `Added ${n} to the list` : `Put ${n} back on the list`);
-  };
   return (
     <ArriveScope>
       <View className="gap-3">
@@ -102,39 +103,33 @@ export function HelperBrief({ helper }: { helper: string }) {
           <Text className="font-heading text-[26px] font-bold leading-tight text-foreground">{brief?.title ?? def.label}</Text>
           {brief ? <Text className="text-sm leading-snug text-muted-foreground">{brief.lede}</Text> : null}
         </ArriveView>
-        {brief?.sections.map((section) => (
+        {brief?.sections.map((section) => {
+          const view = withTap(briefSectionView(section, state));
+          return (
           <ArriveView key={section.id} className="gap-2">
-            {section.module ? (
+            {view.shown ? (
               // Rows that already exist: the module's own row, as in the chat's answers, with the brief's action and dismiss.
               <ChatChanges
                 changes={undefined}
-                shown={[{ title: section.title, module: section.module as AssistantShown['module'], ids: briefItemIds(section) }]}
-                extras={{
-                  action: () => (section.allLabel ? { label: section.allLabel, run: () => doAll(section) } : null),
-                  rowExtra: (_, id) => {
-                    const row = section.rows.find((r) => r.kind === 'item' && r.id === id);
-                    return {
-                      needAgain: row?.kind === 'item' && !!row.action,
-                      onNotNow: section.dismissLabel && row ? () => state?.dismiss(row) : undefined,
-                    };
-                  },
-                }}
+                shown={view.shown}
+                extras={{ action: () => view.all, rowExtra: (_, id) => view.rowExtra(id) }}
               />
             ) : (
               <>
                 <View className="flex-row items-center gap-2 px-1">
                   <Text className="flex-1 text-micro-label uppercase text-muted-foreground">{section.title}</Text>
-                  {section.allLabel ? (
-                    <Pressable onPress={() => doAll(section)} accessibilityRole="button" hitSlop={10}>
-                      <Text className="text-xs font-semibold text-primary">{section.allLabel}</Text>
+                  {view.all ? (
+                    <Pressable onPress={view.all.run} accessibilityRole="button" hitSlop={10}>
+                      <Text className="text-xs font-semibold text-primary">{view.all.label}</Text>
                     </Pressable>
                   ) : null}
                 </View>
-                <SuggestSection section={section} state={state ?? null} />
+                <SuggestSection rows={view.rows} />
               </>
             )}
           </ArriveView>
-        ))}
+          );
+        })}
       </View>
     </ArriveScope>
   );

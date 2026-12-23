@@ -21,31 +21,19 @@ import {
   ListItemTrailing,
   Text,
   cn,
-  haptics,
-  toast,
 } from '@homeup/ui';
 import {
-  addDaysISO,
   cookName,
-  formatMealMinutes,
   mealNightLabel,
   mealNightMeta,
   mealWeekName,
   mealWeekRangeLabel,
-  mealWeekStart,
-  recipeMinutes,
-  requestMealDraft,
-  todayISO,
-  useCooks,
-  useMealWeek,
-  useModules,
-  type MealDraftNight,
   type MealNight,
-  type MealPick,
   type MemberProfiles,
   missingPreview,
+  useMealWeekPage,
 } from '@homeup/core';
-import { AI_TIMEOUT_MS, api } from '@/lib/api-client';
+import { api } from '@/lib/api-client';
 import { MealNightSheet } from './meal-night-sheet';
 
 export function MealWeek({
@@ -61,77 +49,8 @@ export function MealWeek({
   memberProfiles: MemberProfiles;
   memberIds: string[];
 }) {
-  const modules = useModules();
-  const groceriesLinked = modules.feature('meals.groceries');
-  const calendarLinked = modules.feature('meals.calendar');
-  const canDraft = modules.feature('meals.assistant-draft');
-  const multiDish = modules.server('meals.multi-dish');
-
-  const today = todayISO();
-  const [weekStart, setWeekStart] = React.useState(() => mealWeekStart(today));
-  const week = useMealWeek({ groupId, currentUserId, weekStart, today, groceriesLinked, calendarLinked, multiDish });
-  const cooks = useCooks(groupId, currentUserId);
-
-  const [draft, setDraft] = React.useState<MealDraftNight[] | null>(null);
-  const [drafting, setDrafting] = React.useState(false);
-  const [picking, setPicking] = React.useState<{ date: string; draft: boolean } | null>(null);
-
-  const changeWeek = (days: number) => {
-    haptics.select();
-    setDraft(null);
-    setWeekStart((w) => addDaysISO(w, days));
-  };
-
-  const runDraft = async () => {
-    setDrafting(true);
-    try {
-      const nights = await requestMealDraft((path, init) => api.fetch(path, init, { timeoutMs: AI_TIMEOUT_MS }), weekStart);
-      if (nights.length === 0) toast.message('Every night this week is already planned.');
-      else setDraft(nights);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not draft the week.');
-    } finally {
-      setDrafting(false);
-    }
-  };
-
-  const keepDraft = () => {
-    if (!draft) return;
-    const { kept, added } = week.keepDraft(draft);
-    setDraft(null);
-    haptics.success();
-    const dinners = `${kept} ${kept === 1 ? 'dinner' : 'dinners'}`;
-    toast.success(added > 0 ? `Kept ${dinners}, added ${added} to Groceries` : `Kept ${dinners}`);
-  };
-
-  const addMissing = () => {
-    const added = week.addMissing();
-    if (added > 0) {
-      haptics.commit();
-      toast.success(`Added ${added} to Groceries`);
-    }
-  };
-
-  const pickedNight = picking ? week.nights.find((n) => n.date === picking.date) ?? null : null;
-  const pickedDraft = picking?.draft ? draft?.find((d) => d.date === picking.date) ?? null : null;
-
-  const onPick = (pick: MealPick) => {
-    if (!picking) return;
-    if (picking.draft) {
-      setDraft((d) =>
-        d?.map((n) =>
-          n.date === picking.date
-            ? { ...n, recipe_id: 'recipeId' in pick ? pick.recipeId : null, label: 'label' in pick ? pick.label : null, reason: null }
-            : n,
-        ) ?? null,
-      );
-    } else {
-      week.setNight(picking.date, pick);
-    }
-  };
-
-  const draftCount = draft?.filter((n) => n.recipe_id || n.label).length ?? 0;
-  const showDraftButton = canDraft && !draft && week.draftable.length > 0 && week.recipes.length > 0;
+  const page = useMealWeekPage({ groupId, currentUserId, memberProfiles, memberIds, api });
+  const { week, today, weekStart, changeWeek, draft, draftCount, drafting, runDraft, groceriesLinked } = page;
 
   return (
     <View className="gap-4">
@@ -159,7 +78,7 @@ export function MealWeek({
       </View>
       <Text className="-mt-2 text-caption text-muted-foreground">{mealWeekName(weekStart, today)}</Text>
 
-      {showDraftButton && (
+      {page.canDraft && (
         <Button variant="outline" onPress={() => void runDraft()} disabled={drafting || !isOnline} className="self-start" accessibilityLabel="Draft my week">
           {drafting ? <ActivityIndicator size="small" /> : <Sparkles size={14} className="text-foreground" />}
           <Text className="text-sm font-medium text-foreground">{drafting ? 'Drafting your week' : isOnline ? 'Draft my week' : 'Draft my week (needs a connection)'}</Text>
@@ -169,37 +88,31 @@ export function MealWeek({
       {draft ? (
         <>
           <ListGroup>
-            {draft.map((n) => {
-              const night = week.nights.find((x) => x.date === n.date);
-              const recipe = n.recipe_id ? week.recipesById.get(n.recipe_id) : undefined;
-              const title = recipe?.title ?? n.label ?? null;
-              const meta = [formatMealMinutes(recipeMinutes(recipe)), n.reason ?? night?.hint].filter((m): m is string => !!m);
-              return (
-                <ListItem key={n.date} className="items-center" onPress={() => setPicking({ date: n.date, draft: true })} accessibilityLabel={`${title ?? 'Nothing drafted'}, swap`}>
-                  <NightDate date={n.date} today={n.date === today} />
-                  <ListItemContent>
-                    <ListItemTitle className={cn(!title && 'text-muted-foreground')}>
-                      {title ?? 'Nothing drafted'}
-                    </ListItemTitle>
-                    <Meta parts={meta} />
-                  </ListItemContent>
-                  <ListItemTrailing>
-                    <Text className="text-sm font-medium text-primary">Swap</Text>
-                  </ListItemTrailing>
-                </ListItem>
-              );
-            })}
+            {draft.map((n) => (
+              <ListItem key={n.date} className="items-center" onPress={() => page.openNight(n.date)} accessibilityLabel={`${n.title ?? 'Nothing drafted'}, swap`}>
+                <NightDate date={n.date} today={n.date === today} />
+                <ListItemContent>
+                  <ListItemTitle className={cn(!n.title && 'text-muted-foreground')}>
+                    {n.title ?? 'Nothing drafted'}
+                  </ListItemTitle>
+                  <Meta parts={n.meta} />
+                </ListItemContent>
+                <ListItemTrailing>
+                  <Text className="text-sm font-medium text-primary">Swap</Text>
+                </ListItemTrailing>
+              </ListItem>
+            ))}
           </ListGroup>
           <View className="flex-row items-center justify-between gap-2">
             <View className="flex-row items-center gap-1">
-              <Button variant="ghost" onPress={() => setDraft(null)}>
+              <Button variant="ghost" onPress={page.dropDraft}>
                 <Text className="text-sm font-medium text-foreground">Drop</Text>
               </Button>
               <Button variant="ghost" onPress={() => void runDraft()} disabled={drafting || !isOnline}>
                 <Text className="text-sm font-medium text-foreground">Redo</Text>
               </Button>
             </View>
-            <Button onPress={keepDraft} disabled={draftCount === 0}>
+            <Button onPress={page.keepDraft} disabled={draftCount === 0}>
               <Text className="text-sm font-medium text-primary-foreground">Keep this week</Text>
             </Button>
           </View>
@@ -214,7 +127,7 @@ export function MealWeek({
                 night={night}
                 cook={cookName(night.cookUserId, memberProfiles)}
                 memberProfiles={memberProfiles}
-                onOpen={() => setPicking({ date: night.date, draft: false })}
+                onOpen={() => page.openNight(night.date)}
               />
             ))}
           </ListGroup>
@@ -229,7 +142,7 @@ export function MealWeek({
                 {week.shopping.onList > 0 ? `${week.shopping.onList} already on the list · ` : ''}
                 {missingPreview(week.shopping.missing.map((m) => m.key))}
               </Text>
-              <Button className="mt-2" onPress={addMissing}>
+              <Button className="mt-2" onPress={page.addMissing}>
                 <Text className="text-sm font-medium text-primary-foreground">Add {week.shopping.missing.length} to Groceries</Text>
               </Button>
             </Card>
@@ -237,39 +150,7 @@ export function MealWeek({
         </>
       )}
 
-      <MealNightSheet
-        open={!!picking}
-        onOpenChange={(open) => !open && setPicking(null)}
-        date={picking?.date ?? today}
-        recipes={week.recipes}
-        current={
-          picking?.draft
-            ? { recipeId: pickedDraft?.recipe_id ?? null, label: pickedDraft?.label ?? null, cookUserId: null }
-            : { recipeId: pickedNight?.entry?.recipe_id ?? null, label: pickedNight?.entry?.label ?? null, cookUserId: pickedNight?.cookUserId ?? null }
-        }
-        hint={pickedNight?.hint ?? null}
-        members={picking?.draft || !pickedNight?.entry ? [] : memberIds.map((id) => ({ id, name: cookName(id, memberProfiles) ?? 'Member' }))}
-        onPick={onPick}
-        onCook={(userId) => picking && week.setCook(picking.date, userId)}
-        onClear={!picking?.draft && pickedNight?.entry ? () => picking && week.clearNight(picking.date) : undefined}
-        dishes={
-          picking?.draft
-            ? []
-            : (pickedNight?.dishes ?? []).map((d) => ({ id: d.entry.id, recipeId: d.recipe.id, title: d.recipe.title, role: d.role, time: d.time }))
-        }
-        onAddDish={!picking?.draft && multiDish ? (recipeId) => picking && week.addDish(picking.date, recipeId) : undefined}
-        onRemoveDish={week.removeDish}
-        onDishRole={week.setDishRole}
-        onStartCooking={
-          cooks.enabled && !picking?.draft && pickedNight?.dishes.length
-            ? () => {
-                // One cook per dish; the cooking heads show them all.
-                for (const d of pickedNight.dishes) cooks.start(d.recipe.id);
-                toast.success(pickedNight.dishes.length > 1 ? `Cooking ${pickedNight.dishes.length} dishes` : `Cooking ${pickedNight.dishes[0].recipe.title}`);
-              }
-            : undefined
-        }
-      />
+      <MealNightSheet {...page.nightSheet} />
     </View>
   );
 }

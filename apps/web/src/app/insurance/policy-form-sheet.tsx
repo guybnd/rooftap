@@ -22,9 +22,9 @@ import {
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
-  type PersonOption,
-  memberLabel,
   PRIVATE_POLICY_COSTS_NOTE,
+  type PersonOption,
+  memberLabel, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { PeoplePicker } from '@/components/ui/item-sheet';
@@ -34,7 +34,6 @@ import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/compo
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { cn } from '@/lib/utils';
 
 const SECTION = { id: 'insurance', Icon: Shield };
@@ -119,7 +118,7 @@ export function PolicyFormSheet({
       onDelete={
         policy
           ? () => {
-              toastUndoAction(`Removed ${policy.title}`, api.remove(policy.id));
+              undoToast(`Removed ${policy.title}`, api.remove(policy.id));
               onClose();
             }
           : undefined

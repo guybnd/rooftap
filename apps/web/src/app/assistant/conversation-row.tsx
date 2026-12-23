@@ -20,7 +20,6 @@ import {
   useModules,
   type AssistantConversation,
 } from '@homeup/core';
-import { archiveToast } from '@/lib/archive-toast';
 import { sectionIconFor } from '@/lib/section-icons';
 import { assistantApi } from '@/lib/assistant-client';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -97,7 +96,7 @@ export function ConversationRow({
     }
   };
   const remove = async (c: AssistantConversation) => {
-    if (canArchive) return void deleteConversation(assistantApi, c, archiveToast);
+    if (canArchive) return void deleteConversation(assistantApi, c);
     // An older server can't take a delete back, so ask first.
     if (await dialog.confirm({ title: `Delete "${conversationTitle(c)}"?`, destructive: true })) {
       await assistantApi.updateConversation(c.id, { deleted: true }).then(onChanged, () => toast.error('Could not delete that chat.'));
@@ -131,7 +130,7 @@ export function ConversationRow({
               group: 'set',
               icon: 'archive',
               run: () =>
-                void (conversation.archived ? unarchiveConversation : archiveConversation)(assistantApi, conversation, archiveToast),
+                void (conversation.archived ? unarchiveConversation : archiveConversation)(assistantApi, conversation),
             },
             own && {
               id: 'delete',

@@ -20,56 +20,25 @@ import {
   ListItemTitle,
   SegmentedControl,
   Text,
-  haptics,
   withSheetPresence,
 } from '@homeup/ui';
 import {
   LOYALTY_CARD_FORMATS,
+  useRewardsCardsSheet,
+  useTillCardForm,
+  type RewardsCardsSheetProps,
+  type TillCardFormProps,
   formatLoyaltyNumber,
   loyaltyFormatLabel,
-  loyaltyNumberError,
   loyaltyNumberTail,
-  normalizeLoyaltyNumber,
-  type LoyaltyCard,
-  type LoyaltyCardFormat,
-  dialog,
-  type RewardsCardsView,
 } from '@homeup/core';
-import { randomUUID } from '@/lib/uuid';
 import { useKeepAwakeWhile } from '@/lib/device/keep-awake-while';
 
-interface RewardsCardsSheetProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  cards: LoyaltyCard[];
-  groupId: string;
-  /** Land on this card when the sheet opens. */
-  initialCardId?: string | null;
-  onSave: (card: LoyaltyCard) => void;
-  onDelete: (card: LoyaltyCard) => void;
-}
-
-function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCardId, onSave, onDelete }: RewardsCardsSheetProps) {
-  // The sheet mounts as it opens (withSheetPresence below), so its first view is already the right one.
-  const [view, setView] = React.useState<RewardsCardsView>(() =>
-    initialCardId ? { kind: 'show', id: initialCardId } : cards.length === 0 ? { kind: 'edit', id: null } : { kind: 'list' }
-  );
-
-  // Each opening starts where the caller points: a card, the add form when
-  // there are none yet, otherwise the list.
-  React.useEffect(() => {
-    if (!open) return;
-    if (initialCardId) setView({ kind: 'show', id: initialCardId });
-    else setView(cards.length === 0 ? { kind: 'edit', id: null } : { kind: 'list' });
-    // Only on open: later card edits must not yank the view around.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  const shown = view.kind === 'show' ? cards.find((c) => c.id === view.id) : undefined;
-  const editing = view.kind === 'edit' && view.id ? cards.find((c) => c.id === view.id) : undefined;
+function RewardsCardsSheetBody(props: RewardsCardsSheetProps) {
+  const { open, onOpenChange, cards } = props;
+  const sheet = useRewardsCardsSheet(props);
+  const { view, shown } = sheet;
   useKeepAwakeWhile(open && !!shown, 'rewards-card');
-
-  const back = () => setView(cards.length === 0 ? { kind: 'edit', id: null } : { kind: 'list' });
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} className="max-h-[88%]">
@@ -81,7 +50,7 @@ function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCard
           <Text className="text-micro-label uppercase text-muted-foreground">Rewards cards</Text>
           <ListGroup bordered={false}>
             {cards.map((card) => (
-              <ListItem key={card.id} onPress={() => setView({ kind: 'show', id: card.id })}>
+              <ListItem key={card.id} onPress={() => sheet.show(card.id)}>
                 <ListItemLeading>
                   <View className="size-9 items-center justify-center rounded-xl bg-muted">
                     <WalletCards size={18} className="text-muted-foreground" />
@@ -96,7 +65,7 @@ function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCard
                 </ListItemContent>
               </ListItem>
             ))}
-            <ListItem onPress={() => setView({ kind: 'edit', id: null })}>
+            <ListItem onPress={sheet.add}>
               <ListItemLeading>
                 <View className="size-9 items-center justify-center rounded-xl">
                   <Plus size={18} className="text-primary" />
@@ -112,7 +81,7 @@ function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCard
 
       {view.kind === 'show' && shown && (
         <View className="gap-4 pt-1">
-          <SheetBackRow label={cards.length > 1 ? 'All cards' : 'Rewards cards'} onPress={back} />
+          <SheetBackRow label={sheet.backLabel} onPress={sheet.back} />
           <View className="gap-0.5">
             <Text className="font-heading text-title text-foreground">{shown.name}</Text>
             <Text className="text-caption text-muted-foreground">Turn your brightness up if it won&apos;t scan</Text>
@@ -122,23 +91,11 @@ function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCard
             {formatLoyaltyNumber(shown.number)}
           </Text>
           <View className="flex-row justify-between pt-2">
-            <Button variant="ghost" onPress={() => setView({ kind: 'edit', id: shown.id })}>Edit</Button>
+            <Button variant="ghost" onPress={() => sheet.edit(shown)}>Edit</Button>
             <Button
               variant="ghost"
               textClassName="text-destructive"
-              onPress={() => {
-                dialog.alert(`Remove ${shown.name}?`, 'It goes for everyone in your household.', [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Remove',
-                    style: 'destructive',
-                    onPress: () => {
-                      onDelete(shown);
-                      setView(cards.length > 1 ? { kind: 'list' } : { kind: 'edit', id: null });
-                    },
-                  },
-                ]);
-              }}
+              onPress={() => void sheet.remove(shown)}
             >
               Remove
             </Button>
@@ -147,28 +104,7 @@ function RewardsCardsSheetBody({ open, onOpenChange, cards, groupId, initialCard
       )}
 
       {view.kind === 'edit' && (
-        <CardForm
-          key={view.id ?? 'new'}
-          card={editing}
-          showBack={cards.length > 0}
-          onBack={() => (editing ? setView({ kind: 'show', id: editing.id }) : back())}
-          onSubmit={(fields) => {
-            const card: LoyaltyCard = editing
-              ? { ...editing, ...fields }
-              : {
-                  id: randomUUID(),
-                  group_id: groupId,
-                  created_by: null,
-                  ...fields,
-                  deleted: false,
-                  created_at: '',
-                  updated_at: '',
-                };
-            onSave(card);
-            haptics.success();
-            setView({ kind: 'show', id: card.id });
-          }}
-        />
+        <CardForm key={sheet.formKey} {...sheet.form} />
       )}
       </BottomSheetScrollView>
     </BottomSheet>
@@ -184,31 +120,8 @@ function SheetBackRow({ label, onPress }: { label: string; onPress: () => void }
   );
 }
 
-function CardForm({
-  card,
-  showBack,
-  onBack,
-  onSubmit,
-}: {
-  card?: LoyaltyCard;
-  showBack: boolean;
-  onBack: () => void;
-  onSubmit: (fields: { name: string; number: string; format: LoyaltyCardFormat }) => void;
-}) {
-  const [name, setName] = React.useState(card?.name ?? '');
-  const [number, setNumber] = React.useState(card ? formatLoyaltyNumber(card.number) : '');
-  const [format, setFormat] = React.useState<LoyaltyCardFormat>(card?.format ?? 'code128');
-  const [tried, setTried] = React.useState(false);
-
-  const normalized = normalizeLoyaltyNumber(number, format);
-  const numberError = loyaltyNumberError(normalized, format);
-  const nameError = name.trim() ? null : 'Give the card a name';
-
-  const submit = () => {
-    setTried(true);
-    if (nameError || numberError) return;
-    onSubmit({ name: name.trim(), number: normalized, format });
-  };
+function CardForm({ card, showBack, onBack, onSubmit }: TillCardFormProps) {
+  const { name, setName, number, setNumber, format, setFormat, nameError, numberError, submit } = useTillCardForm({ card, onSubmit });
 
   return (
     <View className="gap-4 pt-1">
@@ -228,7 +141,7 @@ function CardForm({
       <View className="gap-1.5">
         <Text className="text-micro-label uppercase text-muted-foreground">Name</Text>
         <Input value={name} onChangeText={setName} placeholder="Flybuys" className="h-11" autoCapitalize="words" />
-        {tried && nameError && <Text className="text-caption text-destructive">{nameError}</Text>}
+        {nameError && <Text className="text-caption text-destructive">{nameError}</Text>}
       </View>
       <View className="gap-1.5">
         <Text className="text-micro-label uppercase text-muted-foreground">Card number</Text>
@@ -242,7 +155,7 @@ function CardForm({
           keyboardType={format === 'qr' ? 'default' : 'visible-password'}
           onSubmitEditing={submit}
         />
-        {tried && numberError && <Text className="text-caption text-destructive">{numberError}</Text>}
+        {numberError && <Text className="text-caption text-destructive">{numberError}</Text>}
       </View>
       <View className="gap-1.5">
         <Text className="text-micro-label uppercase text-muted-foreground">Code</Text>

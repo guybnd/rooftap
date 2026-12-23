@@ -1,27 +1,42 @@
 // HOUP-327 review follow-up: locks in the restoreAll branch added to fix the
 // checklist screen's per-item-sync bug (a batched restore synced completion
 // against a stale projection when `restore` fired once per item).
-//
-// `@homeup/ui`'s barrel can't be imported through vitest's pipeline here (it
-// drags in react-native, whose untranspiled Flow source can't parse — same
-// issue), so the module is mocked outright
-// rather than exercised for real.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setAppToast, type AppToastOptions } from './app-toast';
+import { createUndoPatchPresenter, createUndoToastPresenter, undoDeleteToast, undoToast } from './undo-toast';
 
-const { toastMessage } = vi.hoisted(() => ({
-  toastMessage: vi.fn((_message: string, _options?: { action?: { onPress: () => void } }) => 'toast-1'),
-}));
-vi.mock('@homeup/ui', () => ({
-  toast: { message: toastMessage },
-  dismissToast: vi.fn(),
-}));
-
-import { createUndoPatchPresenter, createUndoToastPresenter } from './undo-toast';
+const toastMessage = vi.fn((_message: string, _options?: AppToastOptions) => undefined);
+beforeEach(() => {
+  toastMessage.mockClear();
+  setAppToast({ message: toastMessage, success: () => {}, error: () => {} });
+});
+afterEach(() => setAppToast(null));
 
 function pressUndo(): void {
-  const lastOptions = toastMessage.mock.calls.at(-1)![1];
-  lastOptions!.action!.onPress();
+  toastMessage.mock.calls.at(-1)![1]!.action!.run();
 }
+
+describe('undoToast', () => {
+  it('each one keeps its own Undo, and a batch shares one pill', () => {
+    undoToast('Deleted Mia', () => {});
+    undoDeleteToast(1, () => {});
+    undoDeleteToast(2, () => {});
+    expect(toastMessage.mock.calls.map(([text, o]) => [text, o?.pill, o?.action?.label])).toEqual([
+      ['Deleted Mia', undefined, 'Undo'],
+      ['Item deleted', 'undo-delete', 'Undo'],
+      ['2 items deleted', 'undo-delete', 'Undo'],
+    ]);
+  });
+
+  it('two presenters never take each other\'s place', () => {
+    const make = () => createUndoToastPresenter<number>({ message: (n) => `${n}`, restore: () => {} });
+    make().addAndShow(1);
+    make().addAndShow(1);
+    const [a, b] = toastMessage.mock.calls.map(([, o]) => o?.pill);
+    expect(a).toBeTruthy();
+    expect(a).not.toBe(b);
+  });
+});
 
 describe('createUndoToastPresenter', () => {
   it('prefers restoreAll, calling it once with the whole batch', () => {

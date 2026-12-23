@@ -16,7 +16,6 @@ import {
   useModules,
   type ShopperSearch,
 } from '@homeup/core';
-import { archiveToast } from '@/lib/archive-toast';
 import { updateScoutRun } from '@/features/shopper/shopper-api';
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
@@ -46,10 +45,10 @@ function ScoutRunRowView({ run, onPress, onChanged }: { run: ShopperSearch; onPr
   const archived = !!run.archived_at;
   return (
     <SwipeActions
-      onSwipeRight={() => void (archived ? unarchiveScoutRun : archiveScoutRun)(updateScoutRun, run.id, archiveToast, onChanged)}
+      onSwipeRight={() => void (archived ? unarchiveScoutRun : archiveScoutRun)(updateScoutRun, run.id, onChanged)}
       onSwipeLeft={() => {
         haptics.remove();
-        void deleteScoutRun(updateScoutRun, run.id, archiveToast, onChanged);
+        void deleteScoutRun(updateScoutRun, run.id, onChanged);
       }}
       right={{
         bg: 'bg-muted',

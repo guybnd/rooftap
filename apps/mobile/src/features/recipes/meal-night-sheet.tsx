@@ -31,93 +31,24 @@ import {
   MEAL_ROLE_LABEL,
   MEAL_ROLES,
   mealNightLabel,
-  methodMeta, recipeGlyph,
+  recipeGlyph,
   recipeMinutes,
-  type MealPick,
   type MealRole,
   type Recipe,
+  useMealNightSheet,
+  type MealNightSheetProps,
+  displayLocale,
 } from '@homeup/core';
-import { displayLocale } from '@homeup/core';
 
 type NightDish = { id: string; recipeId: string; title: string; role: MealRole; time: string | null };
 const NO_DISHES: NightDish[] = [];
 
-export function MealNightSheet({
-  open,
-  onOpenChange,
-  date,
-  recipes,
-  current,
-  hint,
-  members,
-  onPick,
-  onCook,
-  onClear,
-  dishes = NO_DISHES,
-  onAddDish,
-  onRemoveDish,
-  onDishRole,
-  onStartCooking,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  date: string;
-  recipes: Recipe[];
-  current: { recipeId: string | null; label: string | null; cookUserId: string | null };
-  hint: string | null;
-  /** Who can cook; empty hides the row (a draft night, or a night with nothing on it yet). */
-  members: { id: string; name: string }[];
-  onPick: (pick: MealPick) => void;
-  onCook: (userId: string | null) => void;
-  onClear?: () => void;
-  /** The night's dishes; with onAddDish set, the recipe list adds to them. */
-  dishes?: NightDish[];
-  onAddDish?: (recipeId: string) => void;
-  onRemoveDish?: (entryId: string) => void;
-  onDishRole?: (entryId: string, role: MealRole) => void;
-  /** Starts a cook for each of the night's dishes; absent while running cooks are off. */
-  onStartCooking?: () => void;
-}) {
-  const [query, setQuery] = React.useState('');
-  const [other, setOther] = React.useState('');
+export function MealNightSheet(props: MealNightSheetProps) {
+  const { open, onOpenChange, date, recipes, current, hint, members, onCook, onClear, dishes = [], onRemoveDish, onDishRole, onStartCooking } = props;
+  const { query, setQuery, other, setOther, pickOther, shown, pick, stacking, dishFor, tapRecipe } = useMealNightSheet(props);
   const { weekday, day } = mealNightLabel(date);
   const [y, m, d] = date.split('-').map(Number);
   const month = new Date(y, m - 1, d).toLocaleDateString(displayLocale(), { month: 'short' });
-
-  const shown = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? recipes.filter((r) => (r.title ?? '').toLowerCase().includes(q)) : recipes;
-  }, [recipes, query]);
-
-  const pick = (p: MealPick) => {
-    haptics.select();
-    onPick(p);
-    onOpenChange(false);
-    setQuery('');
-    setOther('');
-  };
-
-  // Several dishes: once the night has a recipe, the list adds and removes dishes.
-  const stacking = !!onAddDish && dishes.length > 0;
-  // The night's dishes by recipe (the first dish per recipe, as `find` gave), so
-  // each row of the recipe book looks its dish up instead of scanning them.
-  const dishByRecipe = React.useMemo(() => {
-    const map = new Map<string, NightDish>();
-    for (const dish of dishes) if (!map.has(dish.recipeId)) map.set(dish.recipeId, dish);
-    return map;
-  }, [dishes]);
-  const dishFor = (recipeId: string) => dishByRecipe.get(recipeId);
-  const tapRecipe = (recipeId: string) => {
-    if (!stacking) return pick({ recipeId });
-    const on = dishFor(recipeId);
-    if (on) {
-      haptics.remove();
-      onRemoveDish?.(on.id);
-    } else {
-      haptics.commit();
-      onAddDish?.(recipeId);
-    }
-  };
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} className="pb-4" keyboardAware>
@@ -171,7 +102,7 @@ export function MealNightSheet({
           accessibilityLabel="Something else"
           maxLength={60}
           returnKeyType="done"
-          onSubmitEditing={() => other.trim() && pick({ label: other.trim() })}
+          onSubmitEditing={pickOther}
         />
         {stacking && (
           <ListGroup accessibilityLabel="Dishes">
@@ -224,7 +155,7 @@ export function MealNightSheet({
             <RecipePickRow
               key={r.id}
               recipe={r}
-              on={stacking ? dishByRecipe.has(r.id) : current.recipeId === r.id}
+              on={stacking ? !!dishFor(r.id) : current.recipeId === r.id}
               onTap={tapRecipe}
             />
           ))}

@@ -3,7 +3,7 @@
 // HOUP-443: the web app's calls to /api/assistant, through core's shared
 // client so request shapes match native. Native twin:
 // apps/mobile/src/features/assistant/assistant-api.ts.
-import { assistantError, createAssistantApi, setAssistantUnread } from "@homeup/core";
+import { assistantError, createAssistantApi, setAssistantUnread, AI_TIMEOUT_MS } from "@homeup/core";
 import { api } from "@/lib/api-client";
 
 export const assistantApi = createAssistantApi(
@@ -15,7 +15,7 @@ export const assistantApi = createAssistantApi(
         headers: init?.body !== undefined ? { "Content-Type": "application/json" } : undefined,
         body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
       },
-      { timeoutMs: 70_000 }
+      { timeoutMs: AI_TIMEOUT_MS }
     );
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw assistantError(res.status, body);

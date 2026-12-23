@@ -2,37 +2,23 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useDataCache } from '@/lib/data-cache';
-import { createClient } from '@/lib/supabase/client';
 import {
   STATUS_ORDER,
   summarize,
-  useModules,
   SETUP_STATUS_LABEL,
   SETUP_STATUS_SEGMENTS,
-  filterSetupItems,
-  groupSetupByRoom,
-  moveInRoom,
   setupHeroCaption,
-  setupRoomNames,
-  setupStoreTrip,
-  topSetupRooms,
-  useSeedSetupTemplates,
-  useSetupFilters,
-  useSetupItems,
-  useSetupListModes,
-  useSetupNotice,
-  useSetupRowPortals,
-  useSetupStores,
+  useSetupPage,
+  SETUP_PAGE_VIEWS,
+  type SetupPageView,
   pageReady,
   setupMoney,
+  type SetupItem,
 } from '@homeup/core';
-import { dialog } from '@homeup/core';
 import { ListGroup } from '@/components/ui/list-item';
-import type { SetupItem } from '@homeup/core';
 import { SetupItemModal } from './setup-item-modal';
 import { SortableSetupItem } from './setup-sortable-item';
 import { SectionSearchBar } from '@/components/section-search-bar';
-import { useFuzzySearch } from '@/hooks/use-fuzzy-search';
 import { QuickAddCard } from './setup-quick-add';
 import { BudgetSummary } from './budget-summary';
 import { SegmentedBar } from './segmented-bar';
@@ -64,9 +50,8 @@ import { cn } from '@/lib/utils';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
-// FLUX-150 slice 3: Legend-State local-first migration. The list state and
-// its view logic are shared with mobile from @homeup/core (use-setup-list.ts,
-// setup-list-view.ts); this file only renders.
+// The page's items, filters, rooms and changes are core useSetupPage, shared
+// with the phone; this file only renders.
 
 // Header and filter controls share one height: 44px on phones (M2), compact
 // on desktop.
@@ -75,36 +60,21 @@ const CONTROL_H = 'h-11 sm:h-9';
 const BAR_BUTTON =
   'flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border bg-secondary/60 px-2.5 text-xs font-medium text-secondary-foreground hover:bg-secondary';
 
-type SetupView = 'setup' | 'care';
-const VIEW_SEGMENTS: { value: SetupView; label: string }[] = [
-  { value: 'setup', label: 'Setting up' },
-  { value: 'care', label: 'Care' },
-];
-
 export default function SetupPage() {
   const { group, loading: cacheLoading, currentUserId, groupMembers, memberProfiles } = useDataCache();
 
-  const {
-    items: allSetupItems,
-    loaded: storeLoaded,
-    writeRow,
-    patchRow,
-    softDeleteRow,
-    refresh,
-  } = useSetupItems(group?.id, currentUserId);
-
-  // Modules: the "Doc" chip on a setup item needs documents and setup (module-features.ts).
-  const modules = useModules();
-  const docsOn = modules.feature('documents.setup');
+  const page = useSetupPage({ groupId: group?.id, currentUserId, restoreAfterMount: true });
+  const { items: allSetupItems, stores, addStore, filters, modes, rooms, roomNames, overall, storeTrip, bulk, sheet, starter, notice } = page;
+  const { search, setSearch, roomFilter, setRoomFilter, storeFilter, setStoreFilter, statusSegment, setStatusSegment, mineOnly, toggleMineOnly } = filters;
+  const { collapsedRooms, toggleRoomCollapsed, selectMode, toggleSelectMode, selectedIds, toggleSelect, clearOrExitSelect, reorderMode, startReorder, exitReorder } = modes;
 
   // Home care (module `home-care`) is Setup's second view: ?view=care, so a
   // care reminder opened from Home or a push lands on it.
-  const careOn = modules.isEnabled('home-care');
-  const [view, setView] = useState<SetupView>('setup');
+  const [view, setView] = useState<SetupPageView>('setup');
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('view') === 'care') setView('care');
   }, []);
-  const switchView = useCallback((next: SetupView) => {
+  const switchView = useCallback((next: SetupPageView) => {
     setView(next);
     const url = new URL(window.location.href);
     if (next === 'care') url.searchParams.set('view', 'care');
@@ -112,99 +82,19 @@ export default function SetupPage() {
     window.history.replaceState(window.history.state, '', url);
   }, []);
 
-  const { stores, addStore } = useSetupStores(group?.id, createClient);
   const wide = useWideLayout();
-  const { commentSummaries, docLinks: docLinksByItem, refreshComments } = useSetupRowPortals({
-    groupId: group?.id,
-    getClient: createClient,
-    loaded: storeLoaded,
-    items: allSetupItems,
-    docsOn,
-  });
-  const filters = useSetupFilters({ restoreAfterMount: true });
-  const { search, setSearch, roomFilter, setRoomFilter, storeFilter, setStoreFilter, statusSegment, setStatusSegment, mineOnly, toggleMineOnly } = filters;
-  const {
-    collapsedRooms,
-    toggleRoomCollapsed,
-    selectMode,
-    toggleSelectMode,
-    exitSelectMode,
-    selectedIds,
-    toggleSelect,
-    clearOrExitSelect,
-    reorderMode,
-    startReorder,
-    exitReorder,
-  } = useSetupListModes();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<SetupItem | undefined>();
-  const [defaultRoom, setDefaultRoom] = useState('');
-  const [notice, setNotice] = useSetupNotice();
-  const { isSeeding, seed: handleSeedTemplates } = useSeedSetupTemplates({
-    groupId: group?.id,
-    getClient: createClient,
-    refresh,
-    onNotice: setNotice,
-  });
-
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  // Reorder items within a room: update sort_order in Legend (queued Supabase sync).
   const handleReorder = (roomItems: SetupItem[], event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-
-    const oldIndex = roomItems.findIndex((i) => i.id === active.id);
-    const newIndex = roomItems.findIndex((i) => i.id === over.id);
-    moveInRoom(roomItems, oldIndex, newIndex).forEach(({ id, sort_order }) => {
-      patchRow(id, { sort_order } as Partial<SetupItem>);
-    });
+    page.move(roomItems, roomItems.findIndex((i) => i.id === active.id), roomItems.findIndex((i) => i.id === over.id));
   };
 
-  const bulkUpdate = (payload: Partial<SetupItem>) => {
-    const ids = [...selectedIds];
-    if (ids.length === 0) return;
-    ids.forEach((id) => patchRow(id, payload));
-    exitSelectMode();
-  };
-
-  const bulkDelete = async () => {
-    const ids = [...selectedIds];
-    if (ids.length === 0) return;
-    const confirmed = await dialog.confirm({
-      title: `Delete ${ids.length} item${ids.length === 1 ? '' : 's'}?`,
-      message: 'This cannot be undone.',
-      destructive: true,
-    });
-    if (!confirmed) return;
-    ids.forEach((id) => softDeleteRow(id));
-    exitSelectMode();
-  };
-
-  // Client-side filters: room, store, status, mine only.
-  const filteredItems = filterSetupItems(allSetupItems, filters, currentUserId);
-
-  const searchedItems = useFuzzySearch(filteredItems, search, ['name', 'notes', 'where_to_buy', 'room']);
-
-  // Reorder mode always works on the unfiltered list (as on mobile): reindexing
-  // a filtered subset would scramble the order of the hidden items.
-  const groupedByRoom = groupSetupByRoom(reorderMode ? allSetupItems : searchedItems);
-
-  const existingRooms = setupRoomNames(allSetupItems);
-
-  const overall = summarize(allSetupItems);
-  const doneCount = overall.total - overall.outstanding;
-
-  // Per-room summaries for the pulse strip's top-rooms tiles (Hearth 5 /
-  // FLUX-277), unfiltered so the tiles read as stable overview stats.
-  const topRoomSummaries = topSetupRooms(allSetupItems);
-
-  const storeTrip = setupStoreTrip(filteredItems, storeFilter, stores);
-
-  if (cacheLoading || !pageReady(storeLoaded, allSetupItems)) {
+  if (cacheLoading || !pageReady(page.loaded, allSetupItems)) {
     return <SkeletonPage />;
   }
 
@@ -215,9 +105,9 @@ export default function SetupPage() {
   const selectControlClass = `${CONTROL_H} w-full min-w-0 rounded-lg border border-input bg-input px-3 text-xs font-medium text-foreground focus:outline-none focus:border-ring sm:w-auto`;
   const headerButtonClass = `flex ${CONTROL_H} items-center justify-center gap-1.5 rounded-xl border text-sm font-medium transition-colors`;
 
-  const viewSwitch = careOn ? (
+  const viewSwitch = page.careOn ? (
     <SegmentedControl
-      options={VIEW_SEGMENTS}
+      options={SETUP_PAGE_VIEWS}
       value={view}
       onChange={switchView}
       size="sm"
@@ -226,7 +116,7 @@ export default function SetupPage() {
     />
   ) : null;
 
-  if (careOn && view === 'care') {
+  if (page.careOn && view === 'care') {
     return (
       <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
         <FocusFlash />
@@ -237,7 +127,7 @@ export default function SetupPage() {
           region={group?.region}
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}
-          setupRooms={Array.from(new Set(allSetupItems.map((i) => i.room).filter(Boolean)))}
+          setupRooms={roomNames}
         />
       </div>
     );
@@ -255,7 +145,7 @@ export default function SetupPage() {
         <HeroLede
           value={overall.outstanding}
           label="to get"
-          meter={doneCount > 0 ? { done: doneCount, total: overall.total } : undefined}
+          meter={page.doneCount > 0 ? { done: page.doneCount, total: overall.total } : undefined}
           caption={setupHeroCaption(overall, setupMoney)}
         />
         <div className="flex items-center gap-2">
@@ -283,7 +173,7 @@ export default function SetupPage() {
             )
           )}
           <button
-            onClick={() => void refresh()}
+            onClick={() => void page.refresh()}
             className={`${headerButtonClass} aspect-square border-border bg-secondary text-secondary-foreground hover:bg-accent`}
             aria-label="Refresh"
           >
@@ -291,11 +181,7 @@ export default function SetupPage() {
           </button>
           <ModuleSettingsButton moduleId="setup" className={`${headerButtonClass} aspect-square w-auto border-border bg-secondary text-secondary-foreground hover:bg-accent`} />
           <button
-            onClick={() => {
-              setEditingItem(undefined);
-              setDefaultRoom('');
-              setIsModalOpen(true);
-            }}
+            onClick={page.add}
             className={`${headerButtonClass} border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary/80`}
           >
             <Plus className="h-4 w-4" />
@@ -309,8 +195,8 @@ export default function SetupPage() {
           room tiles show only once there are two or more rooms. */}
       {overall.total > 0 && (
         <div className="grid grid-cols-3 gap-2">
-          {topRoomSummaries.length > 1 &&
-            topRoomSummaries.map((r) => (
+          {page.topRooms.length > 1 &&
+            page.topRooms.map((r) => (
               <PulseTile
                 key={r.room}
                 label={r.room}
@@ -381,7 +267,7 @@ export default function SetupPage() {
               aria-label="Room"
             >
               <option value="">All rooms</option>
-              {existingRooms.map((room) => (
+              {roomNames.map((room) => (
                 <option key={room} value={room}>{room}</option>
               ))}
             </select>
@@ -431,8 +317,8 @@ export default function SetupPage() {
 
       {/* Items grouped by room. Hearth §13.7 "Desktop shell": on a wide
           screen the rooms flow into columns, like Groceries' aisles. */}
-      <div className={wide && groupedByRoom.size > 0 ? 'columns-2 gap-5 xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid' : 'space-y-3'}>
-        {groupedByRoom.size === 0 ? (
+      <div className={wide && rooms.size > 0 ? 'columns-2 gap-5 xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid' : 'space-y-3'}>
+        {rooms.size === 0 ? (
           <div className="space-y-3 rounded-3xl border border-border/60 bg-card p-10 text-center shadow-[var(--card-shadow)]">
             <p className="text-muted-foreground">
               {allSetupItems.length === 0
@@ -441,17 +327,17 @@ export default function SetupPage() {
             </p>
             {allSetupItems.length === 0 && (
               <button
-                onClick={handleSeedTemplates}
-                disabled={isSeeding}
+                onClick={starter.seed}
+                disabled={starter.isSeeding}
                 className={`inline-flex ${CONTROL_H} items-center gap-1.5 rounded-xl border border-border bg-secondary px-4 text-sm font-medium text-secondary-foreground transition-colors hover:bg-accent disabled:opacity-50`}
               >
                 <Sparkles className="h-4 w-4" />
-                {isSeeding ? 'Adding…' : 'Add starter items'}
+                {starter.isSeeding ? 'Adding…' : 'Add starter items'}
               </button>
             )}
           </div>
         ) : (
-          Array.from(groupedByRoom.entries()).map(([room, roomItems]) => {
+          Array.from(rooms.entries()).map(([room, roomItems]) => {
             const collapsed = collapsedRooms.has(room);
             const roll = summarize(roomItems);
             return (
@@ -494,26 +380,17 @@ export default function SetupPage() {
                               key={item.id}
                               item={item}
                               reorderMode={reorderMode}
-                              commentSummary={commentSummaries[item.id]}
-                              docLink={docsOn ? docLinksByItem[item.id] : undefined}
+                              commentSummary={page.commentSummaries[item.id]}
+                              docLink={page.docOf(item.id)}
                               groupId={group.id}
                               stores={stores}
                               selectMode={selectMode}
                               selected={selectedIds.has(item.id)}
                               onToggleSelect={toggleSelect}
-                              onUpdate={(updatedItem) => {
-                                // Inline card edit — patch through the store (offline-safe).
-                                patchRow(updatedItem.id, updatedItem);
-                              }}
-                              onDelete={(itemId) => {
-                                // Inline card delete — soft-delete via the store (offline-safe).
-                                softDeleteRow(itemId);
-                              }}
-                              onEdit={(it) => {
-                                setEditingItem(it);
-                                setIsModalOpen(true);
-                              }}
-                              onCommentsChanged={refreshComments}
+                              onUpdate={(next) => page.patchRow(next.id, next)}
+                              onDelete={page.softDeleteRow}
+                              onEdit={page.edit}
+                              onCommentsChanged={page.refreshComments}
                               onStoreCreated={addStore}
                             />
                           ))}
@@ -524,11 +401,7 @@ export default function SetupPage() {
                       <QuickAddCard
                         groupId={group.id}
                         room={room}
-                        onCreated={(item) => {
-                          // QuickAddCard builds the row; write it through the store
-                          // (offline-safe — stamps created_by/timestamps).
-                          writeRow(item);
-                        }}
+                        onCreated={page.writeRow}
                       />
                     )}
                   </div>
@@ -556,7 +429,7 @@ export default function SetupPage() {
       {selectMode && (
         <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-border bg-popover px-2.5 py-2 shadow-xl shadow-black/40">
           <span className="whitespace-nowrap px-1.5 text-sm tabular-nums text-foreground">
-            {selectedIds.size > 0 ? `${selectedIds.size} selected` : 'Select items'}
+            {bulk.label}
           </span>
 
           {selectedIds.size === 0 && (
@@ -586,7 +459,7 @@ export default function SetupPage() {
                         key={s}
                         icon={<span className={`h-2.5 w-2.5 rounded-full ${STATUS_FILL[s]}`} />}
                         onClick={() => {
-                          bulkUpdate({ status: s } as Partial<SetupItem>);
+                          bulk.update({ status: s });
                           close();
                         }}
                       >
@@ -610,7 +483,7 @@ export default function SetupPage() {
                       <MenuLabel>Set store</MenuLabel>
                       <MenuItem
                         onClick={() => {
-                          bulkUpdate({ store_id: null } as Partial<SetupItem>);
+                          bulk.update({ store_id: null });
                           close();
                         }}
                       >
@@ -620,7 +493,7 @@ export default function SetupPage() {
                         <MenuItem
                           key={s.id}
                           onClick={() => {
-                            bulkUpdate({ store_id: s.id } as Partial<SetupItem>);
+                            bulk.update({ store_id: s.id });
                             close();
                           }}
                         >
@@ -633,7 +506,7 @@ export default function SetupPage() {
               )}
 
               {/* E4: destructive is danger text, no fill. */}
-              <button onClick={bulkDelete} className={`${BAR_BUTTON} text-destructive`}>
+              <button onClick={() => void bulk.remove()} className={`${BAR_BUTTON} text-destructive`}>
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete
               </button>
@@ -651,33 +524,21 @@ export default function SetupPage() {
       )}
 
       <SetupItemModal
-        key={editingItem?.id ?? `new-${defaultRoom}`}
-        isOpen={isModalOpen}
-        item={editingItem}
+        key={sheet.key}
+        isOpen={sheet.open}
+        item={sheet.item}
         groupId={group.id}
-        existingRooms={existingRooms}
+        existingRooms={roomNames}
         stores={stores}
-        defaultRoom={defaultRoom}
         onStoreCreated={addStore}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingItem(undefined);
-          setDefaultRoom('');
-        }}
+        onClose={sheet.close}
         onSave={(saved) => {
-          // Modal builds the row; write it through the store (offline-safe —
-          // classifies insert vs update and stamps created_by).
-          writeRow(saved);
-          setIsModalOpen(false);
-          setEditingItem(undefined);
-          setDefaultRoom('');
+          page.writeRow(saved);
+          sheet.close();
         }}
         onDelete={() => {
-          // Modal requested delete — soft-delete via the store (offline-safe).
-          if (editingItem?.id) softDeleteRow(editingItem.id);
-          setIsModalOpen(false);
-          setEditingItem(undefined);
-          setDefaultRoom('');
+          if (sheet.item) page.softDeleteRow(sheet.item.id);
+          sheet.close();
         }}
       />
     </div>

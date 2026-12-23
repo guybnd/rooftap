@@ -35,6 +35,3 @@ export function isNoServerError(err: unknown): boolean {
 export function authHeaders(token: string | null): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
-
-/** For routes that call an AI model: the server allows them 60 s (`maxDuration`), so the phone waits a little longer than that. */
-export const AI_TIMEOUT_MS = 70_000;

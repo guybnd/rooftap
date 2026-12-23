@@ -21,13 +21,12 @@ import {
   setupCostLine,
   type NewCostLine,
   pageReady,
-  memberLabel,
+  memberLabel, undoToast
 } from '@homeup/core';
 import { COSTS_PANELS, useScreenPanels, type ScreenPanelsPrefs, deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
 import { sectionIconFor } from '@/lib/section-icons';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { CostModal } from './cost-modal';
 import { CostsOverview } from './costs-overview';
 import { MoneyView } from './money-view';
@@ -160,7 +159,7 @@ export default function CostsPage() {
   // Archived costs stay so bank payments still find them, but leave every total.
   const archive = (item: CostItem, archived: boolean) => {
     patchRow(item.id, { archived });
-    if (archived) toastUndoAction(`Archived "${item.name}"`, () => patchRow(item.id, { archived: false }));
+    if (archived) undoToast(`Archived "${item.name}"`, () => patchRow(item.id, { archived: false }));
   };
 
   // Chosen apartment's weekly rent (cents), if linked

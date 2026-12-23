@@ -20,7 +20,6 @@ import {
   type AssistantConversation,
 } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
-import { archiveToast } from '@/lib/archive-toast';
 import { sectionIconFor } from '@/lib/section-icons';
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
@@ -82,10 +81,10 @@ function ConversationRowView({
   const archived = !!conversation.archived;
   return (
     <SwipeActions
-      onSwipeRight={() => void (archived ? unarchiveConversation : archiveConversation)(assistantApi, conversation, archiveToast)}
+      onSwipeRight={() => void (archived ? unarchiveConversation : archiveConversation)(assistantApi, conversation)}
       onSwipeLeft={() => {
         haptics.remove();
-        void deleteConversation(assistantApi, conversation, archiveToast);
+        void deleteConversation(assistantApi, conversation);
       }}
       right={{
         bg: 'bg-muted',

@@ -43,7 +43,7 @@ import {
   weekdayOfISO,
   type BinCollection,
   pageReady,
-  type MemberProfiles,
+  type MemberProfiles, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -91,7 +91,7 @@ export default function BinsScreen() {
 
 
   const collection = night.collection;
-  const markOut = () => screen.markOut((undo) => toast.message('Bins out', { duration: 4000, action: { label: 'Undo', onPress: undo } }));
+  const markOut = () => screen.markOut((undo) => undoToast('Bins out', undo));
 
   return (
     <ScreenBackground>

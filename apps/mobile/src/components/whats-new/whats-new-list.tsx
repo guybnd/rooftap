@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronRight, Sparkles } from '@homeup/ui/src/icons';
-import { LeadingTile, ListGroup, ShowMoreRow, useDrawInSteps, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
+import { LeadingTile, ListGroup, ShowMoreRow, useDrawInSteps, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, useThemeMaterial } from '@homeup/ui';
 
 /**
  * Pop: the grey inset read muddy on a coloured card with dark text on it
@@ -20,28 +20,21 @@ function usePopInsetFrame(): object | undefined {
 import {
   changesLabel,
   fixesLabel,
-  getModule,
   historyRows,
   showMoreChangesLabel,
-  getSection,
-  initialOpenGroups,
-  todayISO,
-  whatsNewDayLabel,
-  whatsNewGroupKey,
   type WhatsNewEntry,
-  type WhatsNewView,
+  type WhatsNewGroupsProps,
+  useWhatsNewGroups,
+  useWhatsNewRelease,
+  whatsNewTile,
+  whatsNewActionLabel,
+  moreChangesLabel,
 } from '@homeup/core';
 import { sectionIcons } from '@/lib/section-icons';
 
-/** The tile's section: the entry's own, or Home for app-wide changes. */
-function tileFor(entry: WhatsNewEntry) {
-  if (entry.module === 'app') return { sectionId: 'home', Icon: Sparkles };
-  const iconId = getSection(entry.module)?.iconId ?? getModule(entry.module)?.iconId;
-  return { sectionId: entry.module, Icon: (iconId && sectionIcons[iconId]) || Sparkles };
-}
-
-function actionLabel(entry: WhatsNewEntry): string {
-  return entry.kind === 'feature' ? 'Try it' : 'Show me';
+export function tileFor(entry: WhatsNewEntry) {
+  const { sectionId, iconId, label } = whatsNewTile(entry);
+  return { sectionId, Icon: (iconId && sectionIcons[iconId]) || Sparkles, label };
 }
 
 // Memo: a release draws its rows in steps, and each step must build only its new rows, not every row above them again.
@@ -52,7 +45,7 @@ export const WhatsNewRow = React.memo(function WhatsNewRow({ entry, onOpen }: { 
     <ListItem
       onPress={link ? () => onOpen(link) : undefined}
       accessibilityRole={link ? 'link' : undefined}
-      accessibilityHint={link ? actionLabel(entry) : undefined}
+      accessibilityHint={link ? whatsNewActionLabel(entry) : undefined}
     >
       <ListItemLeading>
         <LeadingTile sectionId={sectionId} Icon={Icon} size="md" />
@@ -63,7 +56,7 @@ export const WhatsNewRow = React.memo(function WhatsNewRow({ entry, onOpen }: { 
       </ListItemContent>
       {link && (
         <ListItemTrailing>
-          <Text className="text-caption font-semibold text-primary">{actionLabel(entry)}</Text>
+          <Text className="text-caption font-semibold text-primary">{whatsNewActionLabel(entry)}</Text>
         </ListItemTrailing>
       )}
     </ListItem>
@@ -115,8 +108,7 @@ function OpenGroup({
   className: string;
   style: object | undefined;
 }) {
-  const [showAll, setShowAll] = React.useState(!cut);
-  const { shown: rows, hidden } = historyRows(entries, showAll);
+  const { shown: rows, hidden, showMore } = useWhatsNewRelease(entries, cut);
   const drawn = useDrawInSteps(rows.length);
   // The rows are ListGroup's direct children, so it draws its dividers between them.
   return (
@@ -124,64 +116,40 @@ function OpenGroup({
       {rows.slice(0, drawn).map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}
-      {hidden > 0 ? <ShowMoreRow label={showMoreChangesLabel(hidden)} onPress={() => setShowAll(true)} /> : null}
+      {hidden > 0 ? <ShowMoreRow label={showMoreChangesLabel(hidden)} onPress={showMore} /> : null}
     </ListGroup>
   );
 }
 
 const MICRO_LABEL = 'px-1 pb-1.5 text-micro-label uppercase text-muted-foreground';
 
-export interface WhatsNewGroupsProps {
-  view: WhatsNewView;
-  /** Opens an entry's link; rows have no link without it. */
-  onOpen?: (link: string) => void;
-  /** "14 more" row under the groups. */
-  onMore?: () => void;
-  /** Header every group, even a single one. */
-  alwaysHeaders?: boolean;
-  /** The history: only the newest release starts open, the rest fold to their header (rows aren't rendered while folded). */
-  collapsible?: boolean;
-}
-
-export function WhatsNewGroups({ view, onOpen, onMore, alwaysHeaders, collapsible }: WhatsNewGroupsProps) {
-  const today = todayISO();
+export function WhatsNewGroups(props: WhatsNewGroupsProps) {
+  const { view, onOpen, onMore, collapsible } = props;
+  const { groups, headers, footer } = useWhatsNewGroups(props);
   const popFrame = usePopInsetFrame();
-  const headers = alwaysHeaders || collapsible || view.showVersions;
-  const footer = view.moreCount > 0 || view.fixes.length > 0;
-  const [openKeys, setOpenKeys] = React.useState(() => initialOpenGroups(view));
-  const toggle = (key: string) =>
-    setOpenKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   return (
     <View className="gap-4">
-      {view.groups.map((g) => {
-        const key = whatsNewGroupKey(g);
-        const label = `${g.version ?? 'Latest'} · ${whatsNewDayLabel(g.date, today)}`;
-        const open = !collapsible || openKeys.has(key);
+      {groups.map(({ key, label, open, toggle, entries }) => {
         const Chevron = open ? ChevronDown : ChevronRight;
         return (
           <View key={key}>
             {collapsible ? (
               <Pressable
-                onPress={() => toggle(key)}
+                onPress={toggle}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: open }}
-                accessibilityLabel={`${label}, ${changesLabel(g.entries.length)}`}
+                accessibilityLabel={`${label}, ${changesLabel(entries.length)}`}
                 className="min-h-11 flex-row items-center gap-1.5 px-1 pb-1.5"
               >
                 <Chevron size={14} className="text-muted-foreground" />
                 <Text className="flex-1 text-micro-label uppercase text-muted-foreground">{label}</Text>
-                <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>{changesLabel(g.entries.length)}</Text>
+                <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>{changesLabel(entries.length)}</Text>
               </Pressable>
             ) : (
               headers && <Text className={MICRO_LABEL}>{label}</Text>
             )}
             {open && (
-              <OpenGroup entries={g.entries} onOpen={onOpen} cut={!!collapsible} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame} />
+              <OpenGroup entries={entries} onOpen={onOpen} cut={!!collapsible} className={popFrame ? 'overflow-hidden' : 'overflow-hidden rounded-[20px] bg-muted'} style={popFrame} />
             )}
           </View>
         );
@@ -191,7 +159,7 @@ export function WhatsNewGroups({ view, onOpen, onMore, alwaysHeaders, collapsibl
           {view.moreCount > 0 && (
             <ListItem onPress={onMore} accessibilityRole="link">
               <ListItemContent>
-                <ListItemTitle>{view.moreCount === 1 ? '1 more change' : `${view.moreCount} more changes`}</ListItemTitle>
+                <ListItemTitle>{moreChangesLabel(view.moreCount)}</ListItemTitle>
               </ListItemContent>
               <ListItemTrailing>
                 <ChevronRight size={16} className="text-muted-foreground" />

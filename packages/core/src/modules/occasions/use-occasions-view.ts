@@ -5,7 +5,9 @@
 // how a sheet closes.
 
 import { useMemo, useState } from 'react';
+import { liveRow, mergeEdit } from '../../data/edited-row';
 import { envRandomUUID } from '../../data/store-environment';
+import { giftIdeas$, occasions$, wishlistItems$ } from '../../data/stores/occasions-stores';
 import { dialog } from '../../dialog-store';
 import { parsePriceInput } from '../shopper/shopper';
 import {
@@ -64,6 +66,7 @@ export function useOccasionForm(input: {
   initialDate: string;
 }) {
   const { occasion, api, groupId, currentUserId, profiles, calendar } = input;
+  const [opened] = useState(occasion);
   const [kind, setKind] = useState<OccasionKind>(occasion?.kind ?? 'birthday');
   const [who, setWho] = useState<OccasionWho>(
     occasion?.person_id ? { kind: 'member', id: occasion.person_id } : occasion?.person_name ? { kind: 'name' } : occasion ? { kind: 'nobody' } : { kind: 'name' },
@@ -102,8 +105,8 @@ export function useOccasionForm(input: {
       // Only to a server with the column (occasions.calendar).
       ...(calendar ? { on_calendar: onCalendar } : {}),
     };
-    const saved: Occasion = occasion
-      ? { ...occasion, ...fields }
+    const saved: Occasion = opened
+      ? mergeEdit(liveRow(occasions$, opened), opened, { ...opened, ...fields }, [['person_id', 'person_name']])
       : { ...buildOccasion({ id: envRandomUUID(), groupId, title: fields.title, kind, date, createdBy: currentUserId }), ...fields, created_at: '', updated_at: '' };
     api.saveOccasion(saved);
     return saved;
@@ -151,6 +154,7 @@ export function useIdeaForm(input: {
   features: { costs: boolean; shopper: boolean };
 }) {
   const { idea, occasion, api, groupId, currentUserId, memberIds, profiles, features } = input;
+  const [opened] = useState(idea);
   const startFor = idea ? idea.for_user_id : occasion?.person_id ?? null;
   const [title, setTitle] = useState(idea?.title ?? '');
   const [occasionId, setOccasionId] = useState<string | null>(idea ? idea.occasion_id : occasion?.id ?? null);
@@ -211,8 +215,8 @@ export function useIdeaForm(input: {
       // Never kept from yourself: you would lose it too.
       hidden_from: hidden.filter((id) => id !== currentUserId),
     };
-    const next: GiftIdea = idea
-      ? { ...idea, ...fields }
+    const next: GiftIdea = opened
+      ? mergeEdit(liveRow(giftIdeas$, opened), opened, { ...opened, ...fields }, [['for_user_id', 'for_name']])
       : { ...buildGiftIdea({ id: envRandomUUID(), groupId, title: fields.title, occasionId, hiddenFrom: [], createdBy: currentUserId }), ...fields, created_at: '', updated_at: '' };
     api.saveIdea(next, { inBudget, watch });
     return true;
@@ -252,6 +256,7 @@ export function useIdeaForm(input: {
 /** Your own wishlist item. `submit` saves and returns false when it has no name. */
 export function useWishForm(input: { item?: WishlistItem; api: Pick<OccasionsApi, 'saveWish'>; groupId: string; currentUserId: string }) {
   const { item, api, groupId, currentUserId } = input;
+  const [opened] = useState(item);
   const [title, setTitle] = useState(item?.title ?? '');
   const [url, setUrl] = useState(item?.url ?? '');
   const [price, setPrice] = useState(item?.price_cents ? String(item.price_cents / 100) : '');
@@ -262,8 +267,8 @@ export function useWishForm(input: { item?: WishlistItem; api: Pick<OccasionsApi
     setTried(true);
     if (!title.trim()) return false;
     const fields = { title: title.trim(), url: url.trim() || null, price_cents: parsePriceInput(price), notes: notes.trim() || null };
-    const saved: WishlistItem = item
-      ? { ...item, ...fields }
+    const saved: WishlistItem = opened
+      ? mergeEdit(liveRow(wishlistItems$, opened), opened, { ...opened, ...fields })
       : { ...buildWishlistItem({ id: envRandomUUID(), groupId, userId: currentUserId, title: fields.title }), ...fields, created_at: '', updated_at: '' };
     api.saveWish(saved);
     return true;

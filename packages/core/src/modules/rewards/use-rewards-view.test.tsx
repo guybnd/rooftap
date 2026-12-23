@@ -7,6 +7,8 @@ import { buildRewardPartner, buildRewardScheme, type RewardScheme } from './rewa
 import type { RewardsApi } from './use-rewards';
 import { useCardForm, usePerkForm, useRewardsScreen, useSchemeForm } from './use-rewards-view';
 
+vi.mock('../../data/edited-row', async (real) => ({ ...(await real<object>()), liveRow: (_: unknown, row: object) => row }));
+
 const G = 'g1';
 
 function card(id: string, schemeId: string | null, extra: Partial<LoyaltyCard> = {}): LoyaltyCard {

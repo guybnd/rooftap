@@ -6,7 +6,10 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import type { LoyaltyCard, LoyaltyCardFormat } from '../../types';
+import { liveRow, mergeEdit } from '../../data/edited-row';
 import { envRandomUUID } from '../../data/store-environment';
+import { loyaltyCards$ } from '../../data/stores/loyalty-cards-store';
+import { rewardSchemes$ } from '../../data/stores/rewards-stores';
 import { useHouseholdCurrency } from '../../currency';
 import { todayISO } from '../../date-utils';
 import { formatLoyaltyNumber, loyaltyNumberError, normalizeLoyaltyNumber } from './loyalty-cards';
@@ -139,6 +142,7 @@ export function useCardForm(input: {
   onSaved: (card: LoyaltyCard) => void;
 }) {
   const { card, rewards, groupId, currentUserId, onSaved } = input;
+  const [opened] = useState(card);
   const currency = useHouseholdCurrency();
   const current = card ? rewards.schemeOf(card) : null;
   const [schemeName, setSchemeName] = useState(current?.name ?? card?.name ?? '');
@@ -189,8 +193,11 @@ export function useCardForm(input: {
       expires_on: expires || null,
       notes: notes.trim() || null,
     };
-    const saved: LoyaltyCard = card
-      ? { ...card, ...fields }
+    const saved: LoyaltyCard = opened
+      ? mergeEdit(liveRow(loyaltyCards$, opened), opened, { ...opened, ...fields }, [
+          ['name', 'scheme_id'],
+          ['number', 'format'],
+        ])
       : { id: envRandomUUID(), group_id: groupId, created_by: null, ...fields, deleted: false, created_at: '', updated_at: '' };
     rewards.saveCard(saved);
     onSaved(saved);
@@ -225,6 +232,7 @@ export function useCardForm(input: {
 /** A scheme's sheet: its name and website, stores in as chips or a pasted list, and its perks. */
 export function useSchemeForm(input: { scheme: RewardScheme; rewards: RewardsApi; groupId: string }) {
   const { scheme, rewards, groupId } = input;
+  const [opened] = useState(scheme);
   const [name, setName] = useState(scheme.name);
   const [website, setWebsite] = useState(scheme.website ?? '');
   const [storeInput, setStoreInput] = useState('');
@@ -254,7 +262,10 @@ export function useSchemeForm(input: { scheme: RewardScheme; rewards: RewardsApi
     setPasting(false);
   };
   /** Keep the edits; a blank name keeps the old one. */
-  const save = () => rewards.saveScheme({ ...scheme, name: name.trim() || scheme.name, website: website.trim() || null });
+  const save = () =>
+    rewards.saveScheme(
+      mergeEdit(liveRow(rewardSchemes$, opened), opened, { ...opened, name: name.trim() || opened.name, website: website.trim() || null }),
+    );
   const remove = () => rewards.deleteScheme(scheme.id);
   const addPerk = (perk: PerkInput) => rewards.savePerk(buildRewardPerk({ id: envRandomUUID(), groupId, schemeId: scheme.id, ...perk }));
   const storeOptions = stores.map((p) => ({ id: p.id, name: p.name }));

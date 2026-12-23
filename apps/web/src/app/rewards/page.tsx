@@ -6,20 +6,16 @@
 // Hero to the answer, best perk first (H1). The Perks tab lists what the
 // cards get you, ending soon first. Tapping a card opens it ready to scan.
 // Native twin: apps/mobile/src/app/(tabs)/rewards/index.tsx.
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { LayoutDashboard, Plus, Search, WalletCards } from "@/components/ui/icons";
 import {
   REWARDS_PANELS,
   REWARDS_TABS,
-  bestCardByShop,
-  rewardsKpis,
-  useModules,
-  useSaveUserSettings,
-  useScreenPanels,
-  walletItemStats,
+  useSavedScreenPanels,
+  useRewardsPage,
+  storeMatchMeta,
   cardFaceColor,
   cardHolderLabel,
-  cardTitle,
   currencySymbol,
   perkEndsCaption,
   perkListGroups,
@@ -27,10 +23,6 @@ import {
   perkValueLabel,
   useHouseholdCurrency,
   useRewards,
-  useRewardsScreen,
-  walletCardDetail,
-  dialog,
-  type LoyaltyCard,
   type RowMenu,
   type RewardPerk,
   type RewardScheme,
@@ -39,6 +31,7 @@ import {
   MICRO_LABEL_CLASS,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSettingsApp } from "@/lib/use-save-settings";
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
@@ -55,35 +48,28 @@ import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { PanelsSheet } from '@/components/panels-sheet';
-import { createClient } from '@/lib/supabase/client';
 import { BestCardPanel, RewardsKpiStrip, WalletItem } from './wallet-desk';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function RewardsPage() {
-  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings, refresh } = useDataCache();
-  const modules = useModules();
-  const [panelsOpen, setPanelsOpen] = useState(false);
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
+  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
   const rewards = useRewards(group?.id, currentUserId);
-  const screen = useRewardsScreen(rewards, currentUserId);
-  const { today, tab, setTab, query, setQuery, wallet, matches, livePerks, ending, quickStores, schemeById, partnerName, searching, topWithCard, lede } =
-    screen;
-
   const wide = useWideLayout();
   const [shownId, setShownId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string | null } | null>(null);
   const [schemeId, setSchemeId] = useState<string | null>(null);
 
+  const page = useRewardsPage({
+    rewards,
+    currentUserId,
+    show: { card: setShownId, form: (id) => setEditing({ id }), scheme: setSchemeId },
+    copyNumber: (number) => void navigator.clipboard?.writeText(number),
+  });
+  const { today, tab, setTab, query, setQuery, matches, livePerks, ending, quickStores, schemeById, partnerName, searching, topWithCard, lede, kpis, best } = page;
   const { cards, schemes, partners, perks } = rewards;
-  const kpis = useMemo(
-    () => rewardsKpis({ cards, schemes, perks, today, cardName: (c) => cardTitle(c, rewards.schemeOf(c)) }),
-    [cards, schemes, perks, today, rewards],
-  );
-  const bestRows = useMemo(() => bestCardByShop({ cards, schemes, partners, perks, today }), [cards, schemes, partners, perks, today]);
 
   const shown = shownId ? cards.find((c) => c.id === shownId) : undefined;
   const editingCard = editing?.id ? cards.find((c) => c.id === editing.id) : undefined;
@@ -97,69 +83,25 @@ export default function RewardsPage() {
   if (cacheLoading || !pageReady(rewards.loaded, cards)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
-  const holder = cardHolderLabel;
-
-  const editStoresFor = (card: LoyaltyCard) => {
-    const id = screen.storesSchemeFor(card);
-    if (id) setSchemeId(id);
-  };
-
-  const showMatch = (m: StoreMatch) => {
-    const target = screen.matchTarget(m);
-    if (target.kind === 'card') setShownId(target.id);
-    else setSchemeId(target.id);
-  };
-
-  const bestColor = (row: { scheme: RewardScheme | null }) => cardFaceColor(row.scheme);
-  const openBest = (row: { scheme: RewardScheme | null }) => {
-    if (!row.scheme) return setEditing({ id: null });
-    const own = wallet.find((c) => c.scheme_id === row.scheme?.id && c.created_by === currentUserId) ?? wallet.find((c) => c.scheme_id === row.scheme?.id);
-    if (own) setShownId(own.id);
-    else setSchemeId(row.scheme.id);
-  };
-
   // Hearth §13.7 "Desktop shell": the wallet lays out like cards spread on a table on a wide screen.
   const walletGrid = (
     <div className={cn('grid gap-2.5', wide && 'grid-cols-2 gap-4 xl:grid-cols-3')}>
-      {wallet.map((card) => {
-        const scheme = rewards.schemeOf(card);
-        const detail = walletCardDetail(card, scheme, partners, today);
-        return (
-          <WalletItem
-            key={card.id}
-            color={cardFaceColor(scheme, card.name)}
-            title={cardTitle(card, scheme)}
-            holder={holder(card)}
-            detail={detail || undefined}
-            stats={walletItemStats(scheme, partners, perks, today)}
-            onClick={() => setShownId(card.id)}
-            onContextMenu={(e) => {
-              faceMenuRef.current = {
-                title: cardTitle(card, scheme),
-                kind: 'Card',
-                actions: [
-                  { id: 'show', label: 'Show card', group: 'open', icon: 'open', run: () => setShownId(card.id) },
-                  { id: 'copy', label: 'Copy number', group: 'share', icon: 'copy', run: () => void navigator.clipboard?.writeText(card.number) },
-                  { id: 'edit', label: 'Edit card', group: 'edit', icon: 'edit', run: () => setEditing({ id: card.id }) },
-                  { id: 'stores', label: 'Edit stores and perks', group: 'edit', icon: 'edit', run: () => editStoresFor(card) },
-                  {
-                    id: 'delete',
-                    label: 'Delete',
-                    group: 'danger',
-                    icon: 'delete',
-                    danger: true,
-                    run: async () => {
-                      if (await dialog.confirm({ title: 'Delete this card?', destructive: true })) rewards.deleteCard(card.id);
-                    },
-                  },
-                ],
-              };
-              faceMenu.onContextMenu(e);
-            }}
-          />
-        );
-      })}
-      {wallet.length === 0 && <p className="px-1 py-6 text-center text-sm text-muted-foreground">No cards yet. Add one to show it at the till.</p>}
+      {page.faces.map((face) => (
+        <WalletItem
+          key={face.card.id}
+          color={face.color}
+          title={face.title}
+          holder={face.holder}
+          detail={face.detail}
+          stats={face.stats}
+          onClick={face.show}
+          onContextMenu={(e) => {
+            faceMenuRef.current = face.menu();
+            faceMenu.onContextMenu(e);
+          }}
+        />
+      ))}
+      {page.faces.length === 0 && <p className="px-1 py-6 text-center text-sm text-muted-foreground">No cards yet. Add one to show it at the till.</p>}
     </div>
   );
 
@@ -176,7 +118,7 @@ export default function RewardsPage() {
             {cards.length > 0 && (
               <button
                 type="button"
-                onClick={() => setPanelsOpen(true)}
+                onClick={choosePanels}
                 aria-label="Choose panels"
                 className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -237,11 +179,11 @@ export default function RewardsPage() {
                   <>
                     <ListGroup>
                       {matches.map((m) => (
-                        <MatchRow key={m.scheme.id} match={m} symbol={symbol} onClick={() => showMatch(m)} />
+                        <MatchRow key={m.scheme.id} match={m} symbol={symbol} onClick={() => page.showMatch(m)} />
                       ))}
                     </ListGroup>
                     {topWithCard && (
-                      <Button className="h-12 w-full text-[15px]" onClick={() => showMatch(topWithCard)}>
+                      <Button className="h-12 w-full text-[15px]" onClick={() => page.showMatch(topWithCard)}>
                         <WalletCards className="size-[18px]" />
                         Show {topWithCard.scheme.name} card
                       </Button>
@@ -255,13 +197,13 @@ export default function RewardsPage() {
                     if (panel.id === 'best') {
                       // Beside the wallet on a wide screen, when the two are next to each other.
                       if (wide && all[i - 1]?.id === 'wallet') return null;
-                      return <BestCardPanel key="best" rows={bestRows} colorOf={bestColor} onOpen={openBest} className={cn(wide && 'max-w-xl')} />;
+                      return <BestCardPanel key="best" {...best} className={cn(wide && 'max-w-xl')} />;
                     }
                     const beside = wide && all[i + 1]?.id === 'best';
                     return (
                       <div key="wallet" className={cn(beside && 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]')}>
                         {walletGrid}
-                        {beside && <BestCardPanel rows={bestRows} colorOf={bestColor} onOpen={openBest} />}
+                        {beside && <BestCardPanel {...best} />}
                       </div>
                     );
                   })}
@@ -285,7 +227,7 @@ export default function RewardsPage() {
       )}
 
       {faceMenu.menu}
-      <PanelsSheet open={panelsOpen} onOpenChange={setPanelsOpen} panels={panels} />
+      <PanelsSheet {...panelsSheet} />
 
       {shown && (
         <CardSheet
@@ -295,14 +237,14 @@ export default function RewardsPage() {
           scheme={rewards.schemeOf(shown)}
           partners={partners}
           perks={perks}
-          holder={holder(shown)}
+          holder={cardHolderLabel(shown)}
           onEditCard={() => {
             setShownId(null);
             setEditing({ id: shown.id });
           }}
           onEditScheme={() => {
             setShownId(null);
-            editStoresFor(shown);
+            page.editStores(shown);
           }}
         />
       )}
@@ -331,10 +273,7 @@ export default function RewardsPage() {
 }
 
 function MatchRow({ match, symbol, onClick }: { match: StoreMatch; symbol: string; onClick: () => void }) {
-  const { scheme, best, cards } = match;
-  const meta = [best?.conditions ?? (best ? null : 'No perks saved'), cards.length === 0 ? 'no card added' : null]
-    .filter(Boolean)
-    .join(' · ');
+  const { scheme, best } = match;
   return (
     <ListItem asChild className="cursor-pointer hover:bg-muted/50">
       <button type="button" onClick={onClick} className="text-left">
@@ -343,11 +282,9 @@ function MatchRow({ match, symbol, onClick }: { match: StoreMatch; symbol: strin
           <ListItemTitle>
             <ListItemTitleText>{scheme.name}</ListItemTitleText>
           </ListItemTitle>
-          {meta && (
-            <ListItemMeta>
-              <span className="truncate">{best && !best.conditions ? best.title : meta}</span>
-            </ListItemMeta>
-          )}
+          <ListItemMeta>
+            <span className="truncate">{storeMatchMeta(match)}</span>
+          </ListItemMeta>
         </ListItemContent>
         {best && <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">{perkValueLabel(best, symbol) ?? best.title}</span>}
       </button>

@@ -15,27 +15,18 @@
 // groceries (module-features.ts); callers omit them when that feature is off and
 // the sheet keeps only the ingredient's own fields and its name match.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Unlink } from "@/components/ui/icons";
 import type { GroceryItem, RecipeIngredient } from '@homeup/core';
 import {
-  ingredientMatchKey,
-  matchIngredientToGrocery,
-  ingredientStatus,
-  itemMatchLibrary,
-  rankItemMatches,
-  norm,
   stepForUnit,
-  UNITS,
-  INGREDIENT_STATUS_META,
+  useIngredientForm,
 } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { DragNumberField } from '@/components/ui/drag-number-field';
-import { SearchablePicker, type PickerOption } from '@/components/ui/searchable-picker';
+import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-
-const UNIT_OPTIONS: PickerOption[] = UNITS.map((u) => ({ value: u.value, primary: u.label }));
 
 interface IngredientQuickEditorSheetProps {
   isOpen: boolean;
@@ -79,18 +70,17 @@ export function IngredientQuickEditorSheet({
   onCreateGroceryItem,
   onEditFullRecipe,
 }: IngredientQuickEditorSheetProps) {
-  // ── Descriptor / qty / unit — local draft, committed on Save (mirrors
-  //    RecipeFormSheet's row editing; the sheet is remounted per open via the
-  //    caller's `key`, so seeding from `ingredient` once at mount is safe). ──────
-  const [name, setName] = useState(ingredient?.name ?? '');
-  const [quantity, setQuantity] = useState<number | null>(ingredient?.quantity ?? null);
-  const [unit, setUnit] = useState(ingredient?.unit ?? '');
-
-  // ── Create-new-item fallback — its own local draft ──────────────────────────
-  const [newItemName, setNewItemName] = useState(ingredient ? ingredientMatchKey(ingredient) : '');
-  const [newItemQuantity, setNewItemQuantity] = useState<number | null>(null);
-  const [newItemUnit, setNewItemUnit] = useState('');
-  const [newItemStatus, setNewItemStatus] = useState<GroceryItem['status']>('needed');
+  const { form, set, unitOptions, linksGroceries, match, matchStatus, candidates, pickMatch, canCreate, createItem, remove, canSubmit, submit } = useIngredientForm({
+    open: isOpen,
+    ingredient,
+    groceryItems,
+    allIngredients,
+    onSaveIngredient,
+    onRemoveIngredient,
+    onToggleGroceryStatus,
+    onCreateGroceryItem,
+    onClose,
+  });
 
   const matchSectionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -98,36 +88,6 @@ export function IngredientQuickEditorSheet({
   }, [isOpen, focusMatch]);
 
   if (!ingredient) return null;
-
-  const groceryLinked = !!onToggleGroceryStatus && !!onCreateGroceryItem;
-  const matchKey = ingredientMatchKey(ingredient);
-  const match = groceryLinked ? matchIngredientToGrocery(matchKey, groceryItems) : null;
-  const candidates = rankItemMatches(matchKey, itemMatchLibrary(groceryItems, allIngredients));
-
-  const handleSubmit = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    onSaveIngredient({ name: trimmed, quantity, unit: unit || null });
-    onClose();
-  };
-
-  const handleRemove = () => {
-    onRemoveIngredient(ingredient.id);
-    onClose();
-  };
-
-  const handleCreateNewItem = () => {
-    const trimmed = newItemName.trim();
-    if (!trimmed || !onCreateGroceryItem) return;
-    onCreateGroceryItem({
-      name: trimmed,
-      quantity: newItemQuantity,
-      unit: newItemUnit || null,
-      status: newItemStatus,
-    });
-  };
-
-  const previewStatusMeta = match ? INGREDIENT_STATUS_META[match.status] : null;
 
   return (
     <ItemFormSheet
@@ -137,18 +97,18 @@ export function IngredientQuickEditorSheet({
       previewContent={
         <>
           <span className="min-w-0 flex-1 truncate font-heading text-base font-semibold text-foreground">
-            {name.trim() || 'Edit ingredient'}
+            {form.name.trim() || 'Edit ingredient'}
           </span>
-          {previewStatusMeta && (
-            <span className={cn('shrink-0 text-xs font-medium', previewStatusMeta.className)}>
-              {previewStatusMeta.label}
+          {matchStatus && (
+            <span className={cn('shrink-0 text-xs font-medium', matchStatus.className)}>
+              {matchStatus.label}
             </span>
           )}
         </>
       }
-      onSubmit={handleSubmit}
-      canSubmit={!!name.trim()}
-      onDelete={handleRemove}
+      onSubmit={submit}
+      canSubmit={canSubmit}
+      onDelete={remove}
       deleteLabel="Remove"
     >
       <p className="text-xs text-muted-foreground">
@@ -160,14 +120,14 @@ export function IngredientQuickEditorSheet({
           <Input
             id="ingredient-descriptor"
             autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            value={form.name}
+            onChange={(e) => set({ name: e.target.value })}
             placeholder="e.g. thinly sliced blood oranges, peeled"
           />
         </FieldRow>
       </FormSection>
 
-      {groceryLinked && (
+      {linksGroceries && (
         <FormSection>
           <FieldRow label="Have / Need">
             {match ? (
@@ -181,7 +141,7 @@ export function IngredientQuickEditorSheet({
                     : 'border-border bg-muted text-foreground hover:bg-accent',
                 )}
               >
-                {INGREDIENT_STATUS_META[match.status].label}
+                {matchStatus?.label}
               </button>
             ) : (
               <span className="text-sm text-muted-foreground">No linked item yet. Pick or create one below.</span>
@@ -194,17 +154,14 @@ export function IngredientQuickEditorSheet({
         <div ref={matchSectionRef} className="space-y-1.5">
           {candidates.length === 0 && (
             <p className="text-xs text-muted-foreground">
-              {groceryLinked ? 'No close matches. Create a new item below.' : 'No close matches.'}
+              {linksGroceries ? 'No close matches. Create a new item below.' : 'No close matches.'}
             </p>
           )}
-          {candidates.map((c) => {
-            const status = groceryLinked ? ingredientStatus(c.name, groceryItems) : 'none';
-            const linked = norm(c.name) === norm(ingredient.item_name ?? '');
-            return (
+          {candidates.map(({ name, linked, status }) => (
               <button
-                key={c.name}
+                key={name}
                 type="button"
-                onClick={() => onSaveIngredient({ item_name: c.name })}
+                onClick={() => pickMatch(name)}
                 className={cn(
                   'flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors',
                   linked
@@ -212,19 +169,18 @@ export function IngredientQuickEditorSheet({
                     : 'border-border bg-muted/20 text-foreground hover:bg-muted/40',
                 )}
               >
-                <span className="truncate">{c.name}</span>
-                {status !== 'none' && (
-                  <span className={cn('shrink-0 text-xs font-medium', INGREDIENT_STATUS_META[status].className)}>
-                    {INGREDIENT_STATUS_META[status].label}
+                <span className="truncate">{name}</span>
+                {status && (
+                  <span className={cn('shrink-0 text-xs font-medium', status.className)}>
+                    {status.label}
                   </span>
                 )}
               </button>
-            );
-          })}
+          ))}
           {ingredient.item_name && (
             <button
               type="button"
-              onClick={() => onSaveIngredient({ item_name: null })}
+              onClick={() => pickMatch(null)}
               className="mt-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-destructive"
             >
               <Unlink className="h-3.5 w-3.5" />
@@ -234,25 +190,25 @@ export function IngredientQuickEditorSheet({
         </div>
       </FormSection>
 
-      <DetailsDisclosure count={groceryLinked ? 2 : 1}>
+      <DetailsDisclosure count={linksGroceries ? 2 : 1}>
         <FormSection>
           <div className="grid grid-cols-2 gap-2">
             <DragNumberField
-              value={quantity}
-              onChange={setQuantity}
-              step={stepForUnit(unit)}
+              value={form.quantity}
+              onChange={(quantity) => set({ quantity })}
+              step={stepForUnit(form.unit)}
               min={0}
               precision={2}
               trimTrailingZeros
               allowEmpty
-              suffix={unit || undefined}
+              suffix={form.unit || undefined}
               placeholder="Qty"
               ariaLabel="Quantity"
             />
             <SearchablePicker
-              options={UNIT_OPTIONS}
-              value={unit}
-              onChange={setUnit}
+              options={unitOptions}
+              value={form.unit}
+              onChange={(unit) => set({ unit })}
               placeholder="Unit"
               searchPlaceholder="Search units…"
               ariaLabel="Unit"
@@ -260,32 +216,32 @@ export function IngredientQuickEditorSheet({
           </div>
         </FormSection>
 
-        {groceryLinked && (
+        {linksGroceries && (
           <FormSection title="Create new item">
             <FieldRow label="Name">
               <Input
-                value={newItemName}
-                onChange={(e) => setNewItemName(e.target.value)}
+                value={form.newName}
+                onChange={(e) => set({ newName: e.target.value })}
                 placeholder="Canonical item name"
               />
             </FieldRow>
             <div className="grid grid-cols-2 gap-2">
               <DragNumberField
-                value={newItemQuantity}
-                onChange={setNewItemQuantity}
-                step={stepForUnit(newItemUnit)}
+                value={form.newQuantity}
+                onChange={(newQuantity) => set({ newQuantity })}
+                step={stepForUnit(form.newUnit)}
                 min={0}
                 precision={2}
                 trimTrailingZeros
                 allowEmpty
-                suffix={newItemUnit || undefined}
+                suffix={form.newUnit || undefined}
                 placeholder="Qty"
                 ariaLabel="New item quantity"
               />
               <SearchablePicker
-                options={UNIT_OPTIONS}
-                value={newItemUnit}
-                onChange={setNewItemUnit}
+                options={unitOptions}
+                value={form.newUnit}
+                onChange={(newUnit) => set({ newUnit })}
                 placeholder="Unit"
                 searchPlaceholder="Search units…"
                 ariaLabel="New item unit"
@@ -295,11 +251,11 @@ export function IngredientQuickEditorSheet({
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setNewItemStatus('have')}
-                  aria-pressed={newItemStatus === 'have'}
+                  onClick={() => set({ newStatus: 'have' })}
+                  aria-pressed={form.newStatus === 'have'}
                   className={cn(
                     'rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
-                    newItemStatus === 'have'
+                    form.newStatus === 'have'
                       ? 'border-primary/40 bg-primary/10 text-primary'
                       : 'border-border bg-muted/20 text-muted-foreground hover:bg-muted/40',
                   )}
@@ -308,11 +264,11 @@ export function IngredientQuickEditorSheet({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setNewItemStatus('needed')}
-                  aria-pressed={newItemStatus === 'needed'}
+                  onClick={() => set({ newStatus: 'needed' })}
+                  aria-pressed={form.newStatus === 'needed'}
                   className={cn(
                     'rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
-                    newItemStatus === 'needed'
+                    form.newStatus === 'needed'
                       ? 'border-primary/40 bg-primary/10 text-primary'
                       : 'border-border bg-muted/20 text-muted-foreground hover:bg-muted/40',
                   )}
@@ -323,8 +279,8 @@ export function IngredientQuickEditorSheet({
             </FieldRow>
             <button
               type="button"
-              onClick={handleCreateNewItem}
-              disabled={!newItemName.trim()}
+              onClick={createItem}
+              disabled={!canCreate}
               className="w-full rounded-lg border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-40"
             >
               Create &amp; link

@@ -10,7 +10,7 @@ import { gateAvailable, gateFileUrls, gateUpload, removeStoredFile } from '../..
 
 export const APARTMENT_PHOTO_BUCKET = 'apartment-photos';
 
-type UploadBody = Parameters<ReturnType<SupabaseClient['storage']['from']>['upload']>[1];
+export type UploadBody = Parameters<ReturnType<SupabaseClient['storage']['from']>['upload']>[1];
 
 /**
  * How long a photo's signed URL stays valid. Long enough that a gallery left

@@ -1,6 +1,17 @@
 "use client";
 
-import { addListingPhotos, type BulkUrlStatus } from "@homeup/core";
+import {
+  addListingPhotos,
+  type BulkUrlStatus,
+  AI_TIMEOUT_MS,
+  apartments$,
+  agents$,
+  apartmentAgents$,
+  useReconnectSync,
+  useStoreHelpers,
+  pickAgentColor,
+  useRows,
+} from "@homeup/core";
 import { api } from "@/lib/api-client";
 import { useState, useRef, useCallback } from "react";
 import Link from "next/link";
@@ -9,11 +20,8 @@ import { createClient } from "@/lib/supabase/client";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, agents$, apartmentAgents$, useReconnectSync, useStoreHelpers } from "@homeup/core";
-import type { Agent } from '@homeup/core';
 import { Button } from "@/components/ui/button";
 import { useBulkUploadSession } from "@/hooks/use-bulk-upload-session";
-import { pickAgentColor, useRows } from '@homeup/core';
 
 interface UrlEntry {
   url: string;
@@ -72,7 +80,7 @@ export default function BulkUploadPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: initial[i].url }),
-        }, { timeoutMs: 70_000 });
+        }, { timeoutMs: AI_TIMEOUT_MS });
 
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));

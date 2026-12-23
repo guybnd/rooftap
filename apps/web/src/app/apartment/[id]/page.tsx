@@ -25,8 +25,24 @@ import { useParams, useRouter } from "next/navigation";
 import { use$ } from "@legendapp/state/react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { OWNER_ONLY_ERROR, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreAnswered, currencySymbol, updateHomeProfile } from "@homeup/core";
-import type { Agent, Apartment, ApartmentAgent, ChecklistItem, ChecklistResponse } from '@homeup/core';
+import {
+  OWNER_ONLY_ERROR,
+  apartments$,
+  agents$,
+  apartmentAgents$,
+  apartmentChecklistItems$,
+  apartmentChecklistResponses$,
+  formatRelativeDay,
+  useReconnectSync,
+  useStoreHelpers,
+  useStoreAnswered,
+  currencySymbol,
+  updateHomeProfile,
+  type Apartment,
+  useRows,
+  pageReady,
+  displayLocale,
+} from "@homeup/core";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { geocodeAddress } from "@/lib/gateways/maps";
 import { fetchNearestPoiDistancesClient } from "@/lib/nearest-pois-client";
@@ -40,8 +56,6 @@ import { InlineEdit } from "@/components/inline-edit";
 import { ApartmentDetailMapLazy as ApartmentDetailMap } from "@/components/apartment-detail-map-lazy";
 import { toast } from "@/lib/toast";
 import ApartmentLoading from "./loading";
-import { useRows, pageReady } from '@homeup/core';
-import { displayLocale } from "@homeup/core";
 
 // Hearth v2 pass: the detail view is a Display-step address on the ground,
 // one meta line (suburb, move-in, main location), the listing's actions, then
@@ -104,7 +118,6 @@ export default function ApartmentPage() {
   const agents = useRows(agentsStore$);
   const apartmentAgents = useRows(apartmentAgentsStore$);
   const checklistItems = useRows(checklistItemsStore$);
-  const responses = useRows(checklistResponsesStore$);
   const answered = useStoreAnswered(apts$);
 
   const [viewMode, setViewMode] = useState<"full" | "checklist">("full");
@@ -145,7 +158,6 @@ export default function ApartmentPage() {
     toast.success("Updated");
   };
 
-  const apartmentResponses = responses.filter((r) => r.apartment_id === id);
   const apartmentPreliminaryScores = preliminaryScores.filter((s) => s.apartment_id === apartment.id);
 
   const handleSetAsHome = async () => {
@@ -500,7 +512,6 @@ export default function ApartmentPage() {
             <ChecklistScoring
               apartmentId={apartment.id}
               items={checklistItems}
-              initialResponses={apartmentResponses}
             />
           </section>
         </>
@@ -512,7 +523,6 @@ export default function ApartmentPage() {
           <ChecklistScoring
             apartmentId={apartment.id}
             items={checklistItems}
-            initialResponses={apartmentResponses}
           />
 
           <section className="mt-8">

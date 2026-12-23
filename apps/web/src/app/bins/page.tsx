@@ -25,7 +25,7 @@ import {
   type BinCollection,
   pageReady,
   MICRO_LABEL_CLASS,
-  memberLabel,
+  memberLabel, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
@@ -37,7 +37,6 @@ import { Hop } from '@/components/ui/hop';
 import { OfflineHint } from '@/components/offline-hint';
 import { BinLids, BinLidMark } from '@/components/bin-lids';
 import { AvatarBubble } from '@/app/home/hub-shared';
-import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { BinSetupSheet } from './setup-sheet';
@@ -58,7 +57,7 @@ export default function BinsPage() {
 
 
   const collection = night.collection;
-  const markOut = () => screen.markOut((undo) => toastUndoAction('Bins out', undo));
+  const markOut = () => screen.markOut((undo) => undoToast('Bins out', undo));
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>

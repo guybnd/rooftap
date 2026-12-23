@@ -9,7 +9,8 @@
 //   leaves no trace and stays unseen, so turning the module on later shows it.
 // - A first launch shows only the last week, never the whole history.
 import { daysBetweenISO } from './date-utils';
-import { isSectionEnabled } from './modules';
+import { getModule, isSectionEnabled } from './modules';
+import { getSection } from './sections';
 import { capRows, showMoreLabel } from './capped-list';
 
 export type WhatsNewKind = 'feature' | 'improvement' | 'fix';
@@ -248,4 +249,21 @@ export function whatsNewGroupKey(group: WhatsNewGroup): string {
 /** The folded fixes row: "And 4 smaller fixes". */
 export function fixesLabel(count: number): string {
   return count === 1 ? 'And 1 smaller fix' : `And ${count} smaller fixes`;
+}
+
+/** The row under a cut sheet: "14 more changes". */
+export function moreChangesLabel(count: number): string {
+  return count === 1 ? '1 more change' : `${count} more changes`;
+}
+
+/** What an entry's link says: a new thing is to try, a change is to see. */
+export function whatsNewActionLabel(entry: WhatsNewEntry): string {
+  return entry.kind === 'feature' ? 'Try it' : 'Show me';
+}
+
+/** Whose tile an entry wears: its module's section, or Home for app-wide changes (no icon id: the app draws its spark). */
+export function whatsNewTile(entry: WhatsNewEntry): { sectionId: string; iconId?: string; label?: string } {
+  if (entry.module === 'app') return { sectionId: 'home' };
+  const of = getSection(entry.module) ?? getModule(entry.module);
+  return { sectionId: entry.module, iconId: getSection(entry.module)?.iconId ?? getModule(entry.module)?.iconId, label: of?.label };
 }

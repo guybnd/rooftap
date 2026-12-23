@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo, useRef } from "react";
-import { use$ } from "@legendapp/state/react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -13,113 +12,12 @@ import {
   ShieldAlertIcon,
   SparklesIcon,
 } from "@/components/ui/icons";
-import { calculateScore, apartmentChecklistResponses$, useReconnectSync, useStoreHelpers } from '@homeup/core';
+import { useChecklistScoring, SCORING_FILL_CLASS, type ChecklistAnswer, type ChecklistItem, type ChecklistScoringProps } from '@homeup/core';
 import { ScoreBadge } from "@/components/score-badge";
 import { cn } from "@/lib/utils";
-import type { ChecklistItem, ChecklistResponse } from '@homeup/core';
 
-type ResponseValue = boolean | null;
-
-interface ChecklistScoringProps {
-  apartmentId: string;
-  items: ChecklistItem[];
-  initialResponses: ChecklistResponse[];
-}
-
-// FLUX-150 slice 6: responses read/write through Legend (apartmentChecklistResponses$)
-// instead of direct Supabase calls. `initialResponses` is accepted (the parent —
-// out of scope here, migrated separately — still passes it) but no longer used;
-// the store is the source of truth. `items` all share one group_id (they're the
-// group's scoring checklist), so it's derived from there rather than threaded
-// through as a prop.
 export function ChecklistScoring({ apartmentId, items }: ChecklistScoringProps) {
-  const groupId = items[0]?.group_id;
-  const responsesStore$ = apartmentChecklistResponses$(groupId);
-  useReconnectSync(responsesStore$);
-  const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(responsesStore$, null);
-
-  // Includes soft-deleted rows — needed so syncResponse can revive one instead
-  // of inserting a duplicate (apartment_id, checklist_item_id) row, which the
-  // DB's unique constraint would reject.
-  const allResponses = use$(() =>
-    Object.values(responsesStore$.get() ?? {}).filter(
-      (r): r is ChecklistResponse => !!r && r.apartment_id === apartmentId
-    )
-  );
-
-  const responses = useMemo(() => {
-    const map: Record<string, ResponseValue> = {};
-    for (const r of allResponses) {
-      if (!r.deleted) map[r.checklist_item_id] = r.value;
-    }
-    return map;
-  }, [allResponses]);
-
-  const score = useMemo(() => {
-    const hasAny = Object.values(responses).some((v) => v !== undefined);
-    if (!hasAny) return null;
-    return calculateScore(items, responses);
-  }, [items, responses]);
-
-  const categories = useMemo(() => {
-    const map = new Map<string, ChecklistItem[]>();
-    for (const item of [...items].sort((a, b) => a.order - b.order)) {
-      const cat = item.category || "General";
-      if (!map.has(cat)) map.set(cat, []);
-      map.get(cat)!.push(item);
-    }
-    return map;
-  }, [items]);
-
-  const progress = useMemo(() => {
-    const answered = items.filter((i) => responses[i.id] !== undefined && responses[i.id] !== null).length;
-    return { answered, total: items.length, percent: items.length > 0 ? Math.round((answered / items.length) * 100) : 0 };
-  }, [items, responses]);
-
-  const syncResponse = useCallback((itemId: string, value: ResponseValue) => {
-    if (!groupId) return;
-    // Look up by id (not filtered by deleted) — reviving a soft-deleted row
-    // via patchRow avoids violating the (apartment_id, checklist_item_id)
-    // unique constraint that a fresh writeRow would hit.
-    const existing = allResponses.find((r) => r.checklist_item_id === itemId);
-    if (existing) {
-      if (value === null) {
-        softDeleteRow(existing.id);
-      } else {
-        patchRow(existing.id, { value, deleted: false });
-      }
-    } else if (value !== null) {
-      writeRow({
-        id: crypto.randomUUID(),
-        group_id: groupId,
-        apartment_id: apartmentId,
-        checklist_item_id: itemId,
-        value,
-        notes: null,
-        deleted: false,
-        created_at: null as unknown as string,
-        updated_at: null as unknown as string,
-      });
-    }
-  }, [groupId, apartmentId, allResponses, writeRow, patchRow, softDeleteRow]);
-
-  const cycleValue = useCallback((itemId: string) => {
-    const current = responses[itemId];
-    let next: ResponseValue;
-    if (current === undefined || current === null) next = true;
-    else if (current === true) next = false;
-    else next = null;
-    syncResponse(itemId, next);
-  }, [responses, syncResponse]);
-
-  const setValueDirect = useCallback((itemId: string, value: boolean) => {
-    const current = responses[itemId];
-    const next: ResponseValue = current === value ? null : value;
-    syncResponse(itemId, next);
-  }, [responses, syncResponse]);
-
-  const isDealbreaker = (itemId: string) =>
-    score?.dealbreakers.includes(itemId) ?? false;
+  const { score, dealbreakerLabel, categories, progress, cycle, choose } = useChecklistScoring(apartmentId, items);
 
   if (items.length === 0) {
     return (
@@ -144,17 +42,15 @@ export function ChecklistScoring({ apartmentId, items }: ChecklistScoringProps) 
           </h2>
           {score && (
             <div className="flex items-center gap-3">
-              {score.dealbreakers.length > 0 && (
+              {dealbreakerLabel && (
                 <span className="flex items-center gap-1 text-xs font-medium text-destructive">
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  {score.dealbreakers.length === 1
-                    ? "Dealbreaker"
-                    : `${score.dealbreakers.length} dealbreakers`}
+                  {dealbreakerLabel}
                 </span>
               )}
               <ScoreBadge
                 percentage={score.percentage}
-                hasDealbreakers={score.dealbreakers.length > 0}
+                hasDealbreakers={!!dealbreakerLabel}
                 size="sm"
               />
             </div>
@@ -168,45 +64,34 @@ export function ChecklistScoring({ apartmentId, items }: ChecklistScoringProps) 
 
       {/* Categories */}
       <div className="space-y-5">
-        {Array.from(categories.entries()).map(([category, categoryItems]) => {
-          const catAnswered = categoryItems.filter((i) => responses[i.id] !== undefined && responses[i.id] !== null).length;
-          const catYes = categoryItems.filter((i) => responses[i.id] === true).length;
-          const catPercent = catAnswered > 0 ? Math.round((catYes / catAnswered) * 100) : 0;
-
+        {categories.map((category) => {
           return (
-            <div key={category}>
+            <div key={category.name}>
               {/* Category: micro label, then its pass count with a local meter */}
               <div className="mb-2 flex items-center justify-between gap-2 px-1">
                 <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                  {category}
+                  {category.name}
                 </h3>
                 <div className="flex items-center gap-2">
                   <span className="text-xs tabular-nums text-muted-foreground">
-                    {catYes} of {categoryItems.length} pass
+                    {category.yes} of {category.rows.length} pass
                   </span>
                   <LocalMeter
-                    percent={catAnswered > 0 ? (catYes / categoryItems.length) * 100 : 0}
-                    className={
-                      catPercent >= 80 ? "bg-success" :
-                      catPercent >= 60 ? "bg-warning" :
-                      "bg-destructive"
-                    }
+                    percent={category.percent}
+                    className={SCORING_FILL_CLASS[category.tone]}
                   />
                 </div>
               </div>
 
               {/* Items: one card, divided rows */}
               <div className="divide-y divide-border/60 overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[var(--card-shadow)]">
-                {categoryItems.map((item) => {
-                  const value = responses[item.id];
-                  const triggered = isDealbreaker(item.id);
-
+                {category.rows.map(({ item, answer: value, triggered }) => {
                   return (
                     <SwipeableItem
                       key={item.id}
-                      onSwipeRight={() => setValueDirect(item.id, true)}
-                      onSwipeLeft={() => setValueDirect(item.id, false)}
-                      onClick={() => cycleValue(item.id)}
+                      onSwipeRight={() => choose(item.id, true)}
+                      onSwipeLeft={() => choose(item.id, false)}
+                      onClick={() => cycle(item.id)}
                       disabled={false}
                     >
                       {/* State indicator */}
@@ -266,7 +151,7 @@ function LocalMeter({ percent, className }: { percent: number; className?: strin
 
 // ─── Response State Icon ─────────────────────────────────────────────────────
 
-function ResponseIcon({ value, triggered }: { value: ResponseValue; triggered: boolean }) {
+function ResponseIcon({ value, triggered }: { value: ChecklistAnswer; triggered: boolean }) {
   if (value === true) {
     return <CheckCircle2 className="size-[18px] shrink-0 text-success" aria-label="Yes" />;
   }

@@ -5,7 +5,7 @@
 // and details steps did (Guy, Dec 22 2026: "why do i need all this trash
 // when i just want to upload a file"). The list below only shrinks: the phone
 // capture flow leaves it when it moves onto addNewFiles. A recipe's photo is
-// not a document a person adds, so its upload stays.
+// not a document a person adds: core captureRecipe uploads it.
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,9 +15,6 @@ const SCAN = ["apps/web/src", "apps/mobile/src", "packages/ui/src"];
 const ALLOWED = new Set([
   // The web wrapper that turns a File into core's upload input.
   "apps/web/src/lib/documents.ts",
-  // Recipe photos, filed as the recipe's picture.
-  "apps/web/src/lib/recipe-capture.ts",
-  "apps/mobile/src/features/recipes/recipe-capture.ts",
 ]);
 /** Shrinks only. Empty since the phone flow moved onto addNewFiles (HOUP-1057). */
 const BASELINE = new Set<string>([]);

@@ -45,7 +45,7 @@ import {
   useInsightMarks,
   useCostItems,
   pageReady,
-  memberLabel,
+  memberLabel, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
@@ -179,10 +179,7 @@ function CostsScreenBody() {
     haptics.remove();
     patchRow(item.id, { archived });
     if (archived) {
-      toast.message(`Archived "${item.name}"`, {
-        duration: 5000,
-        action: { label: 'Undo', onPress: () => patchRow(item.id, { archived: false }) },
-      });
+      undoToast(`Archived "${item.name}"`, () => patchRow(item.id, { archived: false }), { ms: 5000 });
     }
   };
 

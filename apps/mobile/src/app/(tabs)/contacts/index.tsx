@@ -26,7 +26,7 @@ import {
   toast,
   useRowMenuSheet,
 } from '@homeup/ui';
-import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady } from '@homeup/core';
+import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady, undoToast } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { ContactSheet } from '@/components/contacts/contact-sheet';
@@ -63,7 +63,7 @@ export default function ContactsScreen() {
   const usedCountries = api.items.map((c) => c.country);
   const remove = (c: Contact) => {
     const undo = api.remove(c.id);
-    toast.message(`Deleted ${c.name}`, { duration: 4000, action: { label: 'Undo', onPress: undo } });
+    undoToast(`Deleted ${c.name}`, undo);
   };
   const openMenu = (c: Contact) =>
     rowMenu.open(contactRowMenu(c, { onOpen: () => setOpenId(c.id), onEdit: () => setForm({ contact: c }), onDelete: () => remove(c) }));

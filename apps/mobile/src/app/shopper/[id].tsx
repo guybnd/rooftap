@@ -64,7 +64,7 @@ import {
   type SourceDeal,
   type PriceRange,
   PRICE_RANGES,
-  type ShopperSourceInfo,
+  type ShopperSourceInfo, undoToast
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -208,9 +208,7 @@ export default function ShopperItemScreen() {
 
   const markBought = () => {
     patchWant(want.id, { status: 'bought', bought_at: new Date().toISOString() });
-    toast.message(`Marked ${want.title} as bought.`, {
-      action: { label: 'Undo', onPress: () => patchWant(want.id, { status: 'watching', bought_at: null }) },
-    });
+    undoToast(`Marked ${want.title} as bought.`, () => patchWant(want.id, { status: 'watching', bought_at: null }));
   };
 
   const canPlan = (tasksLinked || costsLinked) && want.status !== 'bought';

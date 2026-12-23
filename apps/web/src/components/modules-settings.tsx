@@ -12,7 +12,6 @@ import { Blocks, ChevronRight } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { sectionIcons } from "@/lib/section-icons";
-import { toastUndoAction } from "@/lib/undo-toast";
 import { SettingsPanel } from "@/components/settings-panel";
 import { Switch } from "@/components/ui/switch";
 import { LeadingTile } from "@/components/ui/leading-tile";
@@ -25,7 +24,7 @@ import {
   ListItemTitle,
   ListItemTrailing,
 } from "@/components/ui/list-item";
-import { dependantsOf, getSection, hasModuleSettings, saveModuleSwitch, serverUpdateNote, useModules, type ModuleId } from "@homeup/core";
+import { dependantsOf, getSection, hasModuleSettings, saveModuleSwitch, serverUpdateNote, useModules, type ModuleId, undoToast } from "@homeup/core";
 
 export function ModulesSettings() {
   const { group, isGroupOwner, currentUserId, groupMembers, memberProfiles } = useDataCache();
@@ -42,7 +41,7 @@ export function ModulesSettings() {
       return;
     }
     if (!on) {
-      toastUndoAction(`${label} turned off`, () => {
+      undoToast(`${label} turned off`, () => {
         void saveModuleSwitch(createClient(), group.id, id, true, currentUserId);
       });
     }

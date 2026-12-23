@@ -17,20 +17,15 @@ import {
   SearchablePicker,
   DragNumberField,
   cn,
-  type PickerOption,
 } from '@homeup/ui';
 import { STATUS_TEXT } from './setup-status';
 import {
   type SetupItem,
   type SetupStore,
   SETUP_STATUS_LABEL,
-  canSaveSetupItemForm,
   currencySymbol,
-  isNewSetupRoom,
-  setupItemForm,
-  setupItemFromForm,
-  setupRoomOptions,
   SETUP_STATUS_OPTIONS,
+  useSetupItemForm,
 } from '@homeup/core';
 import { StoreSelect } from './store-select';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -70,35 +65,15 @@ export function SetupItemSheet({
   onDelete,
   onStoreCreated,
 }: SetupItemSheetProps) {
-  const [form, setForm] = React.useState(() => setupItemForm(item, defaultRoom));
-
-  const roomOptions = React.useMemo<PickerOption[]>(() => {
-    return setupRoomOptions(existingRooms).map((r) => ({ value: r, primary: r }));
-  }, [existingRooms]);
-
-  const [addingNewRoom, setAddingNewRoom] = React.useState(() => isNewSetupRoom(item?.room, setupRoomOptions(existingRooms)));
-
-  // Instance is reused across opens (stable `key` for blank adds) — re-seed
-  // on every closed->open transition (FLUX-186 idiom, mirrors web).
-  const wasOpen = React.useRef(open);
-  React.useEffect(() => {
-    if (open && !wasOpen.current) {
-      setForm(setupItemForm(item, defaultRoom));
-      setAddingNewRoom(isNewSetupRoom(item?.room, roomOptions.map((o) => o.value)));
-    }
-    wasOpen.current = open;
-  }, [open, item, defaultRoom, roomOptions]);
-
-  const canSubmit = canSaveSetupItemForm(form);
-
-  const handleSubmit = () => {
-    if (!canSubmit) return;
-    // Offline-safe: build the row and hand it to onSave (-> writeRow), which
-    // writes to the local store and syncs. No direct Supabase call here.
-    const saved = setupItemFromForm(form, item, groupId);
-    onSave(saved);
-    onOpenChange(false);
-  };
+  const { form, set, setNewRoom, roomOptions, canSubmit, submit } = useSetupItemForm({
+    open,
+    item,
+    groupId,
+    rooms: existingRooms,
+    defaultRoom,
+    onSave,
+    onClose: () => onOpenChange(false),
+  });
 
   const handleDelete = () => {
     if (!item?.id || !onDelete) return;
@@ -112,7 +87,7 @@ export function SetupItemSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={item ? 'Edit item' : 'Add setup item'}
-      onSubmit={handleSubmit}
+      onSubmit={submit}
       canSubmit={canSubmit}
       onDelete={item && onDelete ? handleDelete : undefined}
       deleteConfirmTitle={item ? `Delete "${item.name}"?` : undefined}
@@ -134,18 +109,17 @@ export function SetupItemSheet({
     >
       <FormSection>
         <FieldRow label="Name" required>
-          <Input autoFocus value={form.name} onChangeText={(name) => setForm((f) => ({ ...f, name }))} placeholder="e.g., King bed frame" />
+          <Input autoFocus value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g., King bed frame" />
         </FieldRow>
 
         <FieldRow
           label="Room"
           required
           action={
-            addingNewRoom ? (
+            form.newRoom ? (
               <Pressable
                 onPress={() => {
-                  setAddingNewRoom(false);
-                  setForm((f) => ({ ...f, room: '' }));
+                  setNewRoom(false);
                 }}
                 hitSlop={6}
               >
@@ -154,8 +128,7 @@ export function SetupItemSheet({
             ) : (
               <Pressable
                 onPress={() => {
-                  setAddingNewRoom(true);
-                  setForm((f) => ({ ...f, room: '' }));
+                  setNewRoom(true);
                 }}
                 hitSlop={6}
               >
@@ -164,18 +137,18 @@ export function SetupItemSheet({
             )
           }
         >
-          {addingNewRoom ? (
+          {form.newRoom ? (
             <Input
               autoFocus
               value={form.room}
-              onChangeText={(room) => setForm((f) => ({ ...f, room }))}
+              onChangeText={(room) => set({ room })}
               placeholder="New room name"
             />
           ) : (
             <SearchablePicker
               options={roomOptions}
               value={form.room || null}
-              onChange={(room) => setForm((f) => ({ ...f, room }))}
+              onChange={(room) => set({ room })}
               placeholder="Select a room…"
               searchPlaceholder="Search rooms…"
               ariaLabel="Room"
@@ -184,11 +157,11 @@ export function SetupItemSheet({
         </FieldRow>
 
         <FieldRow label="Status">
-          <SegmentedControl options={SETUP_STATUS_OPTIONS} value={form.status} onChange={(status) => setForm((f) => ({ ...f, status }))} wrap size="sm" accessibilityLabel="Status" />
+          <SegmentedControl options={SETUP_STATUS_OPTIONS} value={form.status} onChange={(status) => set({ status })} wrap size="sm" accessibilityLabel="Status" />
         </FieldRow>
 
         <FieldRow label="Priority">
-          <SegmentedControl options={PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => setForm((f) => ({ ...f, priority }))} wrap size="sm" accessibilityLabel="Priority" />
+          <SegmentedControl options={PRIORITY_OPTIONS} value={form.priority} onChange={(priority) => set({ priority })} wrap size="sm" accessibilityLabel="Priority" />
         </FieldRow>
       </FormSection>
 
@@ -198,7 +171,7 @@ export function SetupItemSheet({
             <FieldRow label="Est. price" className="flex-1">
               <DragNumberField
                 value={form.est_price}
-                onChange={(est_price) => setForm((f) => ({ ...f, est_price }))}
+                onChange={(est_price) => set({ est_price })}
                 step={1}
                 min={0}
                 precision={2}
@@ -210,7 +183,7 @@ export function SetupItemSheet({
             <FieldRow label="Actual price" className="flex-1">
               <DragNumberField
                 value={form.actual_price}
-                onChange={(actual_price) => setForm((f) => ({ ...f, actual_price }))}
+                onChange={(actual_price) => set({ actual_price })}
                 step={1}
                 min={0}
                 precision={2}
@@ -222,13 +195,13 @@ export function SetupItemSheet({
           </View>
 
           <FieldRow label="Store">
-            <StoreSelect groupId={groupId} value={form.store_id} stores={stores} onChange={(store_id) => setForm((f) => ({ ...f, store_id }))} onStoreCreated={onStoreCreated} />
+            <StoreSelect groupId={groupId} value={form.store_id} stores={stores} onChange={(store_id) => set({ store_id })} onStoreCreated={onStoreCreated} />
           </FieldRow>
 
           <FieldRow label="URL">
             <Input
               value={form.url}
-              onChangeText={(url) => setForm((f) => ({ ...f, url }))}
+              onChangeText={(url) => set({ url })}
               placeholder="https://..."
               autoCapitalize="none"
               autoCorrect={false}
@@ -241,7 +214,7 @@ export function SetupItemSheet({
           <FieldRow label="Notes">
             <TextInput
               value={form.notes}
-              onChangeText={(notes) => setForm((f) => ({ ...f, notes }))}
+              onChangeText={(notes) => set({ notes })}
               placeholder="Any additional details..."
               multiline
               numberOfLines={3}
