@@ -11,11 +11,6 @@
 import * as React from 'react';
 import { FlexWidget, ListWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import {
-  POP_INK,
-  POP_INK_SOFT,
-  POP_PAGES,
-  VAPOR,
-  VAPOR_OPPOSITE,
   formatTime12h,
   meterSegments,
   popMarker,
@@ -23,7 +18,6 @@ import {
   popTile,
   sectionHue,
   todayISO,
-  vaporName,
   widgetFeedGroups,
   widgetRowWhen,
   widgetSections,
@@ -31,6 +25,10 @@ import {
   widgetUndoTarget,
   type WidgetSummary,
   type WidgetTaskSnapshotItem,
+  popWidgetDrop,
+  popWidgetPalette,
+  type PopLook,
+  type PopWidgetPalette,
 } from '@homeup/core';
 import type { TasksWidgetProps } from './TasksWidget';
 import { type WidgetGlyph } from './widget-glyphs';
@@ -51,101 +49,6 @@ type Hex = `#${string}`;
 /** The font file's name without its extension, as the widget plugin copies it into the APK's assets/fonts. */
 export const POP_WIDGET_HEADING_FONT = 'ArchivoBlack_400Regular';
 const HEADING = POP_WIDGET_HEADING_FONT;
-
-const HOME = POP_PAGES.coral;
-
-export interface PopWidgetPalette {
-  night: boolean;
-  ground: string;
-  /** Vapor's faint grid on the ground, or null by day. */
-  grid: string | null;
-  ink: string;
-  /** The widget's own hard shadow and the feed card's. */
-  shadow: string;
-  text: string;
-  sub: string;
-  /** The marker stroke under the lede number. */
-  marker: string;
-  numberText: string;
-  weather: string;
-  meterLine: string;
-  meterHatch: string;
-  meterFill: string;
-  add: string;
-  dayLabel: string;
-  dayLabelText: string;
-  list: string;
-  listText: string;
-  listSub: string;
-  divider: string;
-  overdue: string;
-  toBuy: string;
-  budget: string;
-}
-
-export function popWidgetPalette(night: boolean): PopWidgetPalette {
-  if (night) {
-    return {
-      night,
-      ground: VAPOR.ground,
-      grid: '#5ACDF5',
-      ink: VAPOR.ink,
-      shadow: VAPOR.pink,
-      text: VAPOR.text,
-      sub: VAPOR.sub,
-      marker: VAPOR.lemon,
-      numberText: VAPOR.ink,
-      weather: VAPOR.cyan,
-      meterLine: VAPOR.sub,
-      meterHatch: '#FFFFFF',
-      meterFill: VAPOR.pink,
-      add: VAPOR.pink,
-      dayLabel: '#6A2EC4',
-      dayLabelText: '#FFFFFF',
-      list: VAPOR.panel,
-      listText: VAPOR.text,
-      listSub: VAPOR.sub,
-      divider: VAPOR.divider,
-      overdue: VAPOR.lemon,
-      toBuy: VAPOR.mint,
-      budget: VAPOR.lemon,
-    };
-  }
-  return {
-    night,
-    ground: '#F1FAF7',
-    grid: null,
-    ink: POP_INK,
-    shadow: HOME.page,
-    text: POP_INK,
-    sub: POP_INK_SOFT,
-    marker: HOME.accent,
-    numberText: POP_INK,
-    weather: '#FFD6DB',
-    meterLine: POP_INK,
-    meterHatch: POP_INK,
-    meterFill: HOME.page,
-    add: HOME.page,
-    dayLabel: HOME.accent,
-    dayLabelText: POP_INK,
-    list: '#FFFFFF',
-    listText: POP_INK,
-    listSub: POP_INK_SOFT,
-    divider: POP_INK,
-    overdue: '#D21F3C',
-    toBuy: '#A9F0C4',
-    budget: '#FFF275',
-  };
-}
-
-/**
- * A small sticker's hard shadow. Ink by day. At night ink vanishes on the
- * purple ground, so a sticker drops a block in its opposite Vapor colour,
- * as Vapor's tiles do.
- */
-function stickerShadow(fill: string, palette: PopWidgetPalette): string {
-  return palette.night ? VAPOR[VAPOR_OPPOSITE[vaporName(fill)]] : palette.ink;
-}
 
 const WEATHER_GLYPHS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
@@ -235,14 +138,14 @@ function MarkedNumber(props: { value: string; palette: PopWidgetPalette }) {
   const text = (color: string) => (
     <TextWidget text={value} style={{ fontSize: 44, fontFamily: HEADING, color: color as Hex, letterSpacing: -0.6 }} />
   );
-  if (palette.night) {
+  if (palette.look.dark) {
     return (
       <OverlapWidget style={{ width, height }}>
         <FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center', paddingLeft: 6, paddingTop: 6 }}>
-          {text(VAPOR.pink)}
+          {text(palette.shadow)}
         </FlexWidget>
         <FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center' }}>
-          {text(VAPOR.lemon)}
+          {text(palette.marker)}
         </FlexWidget>
       </OverlapWidget>
     );
@@ -319,17 +222,17 @@ function Lede(props: { items: WidgetTaskSnapshotItem[]; today: string; summary: 
         {weather && (
           <Sticker
             fill={palette.weather}
-            shadow={stickerShadow(palette.weather, palette)}
+            shadow={popWidgetDrop(palette.weather, palette)}
             outline={palette.ink}
             radius={18}
             padding={{ h: 10, v: 5 }}
             marginLeft={8}
             label={weather.stale ? `Last known ${Math.round(weather.tempC)} degrees` : `${weather.condition}, ${Math.round(weather.tempC)} degrees`}
           >
-            <SvgWidget svg={lineSvg(WEATHER_GLYPHS[weatherGlyph(weather.iconKey)], POP_INK, 16)} style={{ width: 16, height: 16 }} />
+            <SvgWidget svg={lineSvg(WEATHER_GLYPHS[weatherGlyph(weather.iconKey)], palette.mark, 16)} style={{ width: 16, height: 16 }} />
             <TextWidget
               text={`${Math.round(weather.tempC)}°`}
-              style={{ fontSize: 15, fontFamily: HEADING, color: POP_INK, marginLeft: 5 }}
+              style={{ fontSize: 15, fontFamily: HEADING, color: palette.mark as Hex, marginLeft: 5 }}
             />
           </Sticker>
         )}
@@ -354,7 +257,7 @@ function FeedHeading(props: { count: number; canAdd: boolean; palette: PopWidget
       {canAdd && (
         <Sticker
           fill={palette.add}
-          shadow={stickerShadow(palette.add, palette)}
+          shadow={popWidgetDrop(palette.add, palette)}
           outline={palette.ink}
           radius={17}
           width={34}
@@ -362,7 +265,7 @@ function FeedHeading(props: { count: number; canAdd: boolean; palette: PopWidget
           clickUri={OPEN_TASKS_ADD_URI}
           label="Add a task"
         >
-          <SvgWidget svg={glyphSvg('plus', POP_INK, 18)} style={{ width: 18, height: 18 }} />
+          <SvgWidget svg={glyphSvg('plus', palette.mark, 18)} style={{ width: 18, height: 18 }} />
         </Sticker>
       )}
     </FlexWidget>
@@ -441,7 +344,7 @@ function TickCircle(props: { item: WidgetTaskSnapshotItem; palette: PopWidgetPal
             justifyContent: 'center',
           }}
         >
-          <SvgWidget svg={glyphSvg('check', POP_INK, 14)} style={{ width: 14, height: 14 }} />
+          <SvgWidget svg={glyphSvg('check', palette.mark, 14)} style={{ width: 14, height: 14 }} />
         </FlexWidget>
       ) : (
         <FlexWidget
@@ -462,10 +365,10 @@ function TickCircle(props: { item: WidgetTaskSnapshotItem; palette: PopWidgetPal
 /** A section's blob tile: its Pop tile colour, ink outline, a small ink shadow. */
 function Tile(props: { section: string; glyph: WidgetGlyph; size: number; palette: PopWidgetPalette }) {
   const { section, glyph, size, palette } = props;
-  const tile = popTile(sectionHue(section), palette.night);
+  const tile = popTile(sectionHue(section), palette.look);
   const icon = Math.round(size * 0.52);
   return (
-    <Sticker fill={tile.tile} shadow={palette.night ? tile.cardShadow : palette.ink} outline={palette.ink} radius={Math.round(size / 2)} width={size} height={size} dx={2} dy={2}>
+    <Sticker fill={tile.tile} shadow={palette.look.dark ? tile.cardShadow : palette.ink} outline={palette.ink} radius={Math.round(size / 2)} width={size} height={size} dx={2} dy={2}>
       <SvgWidget svg={glyphSvg(glyph, tile.glyph, icon)} style={{ width: icon, height: icon }} />
     </Sticker>
   );
@@ -585,12 +488,12 @@ function SpaceChip(props: {
 }) {
   const { glyph, text, fill, uri, palette, meter } = props;
   return (
-    <Sticker fill={fill} shadow={stickerShadow(fill, palette)} outline={palette.ink} radius={18} padding={{ h: 10, v: 6 }} marginRight={8} clickUri={uri}>
-      <SvgWidget svg={glyphSvg(glyph, POP_INK, 16)} style={{ width: 16, height: 16 }} />
-      <TextWidget text={text} maxLines={1} truncate="END" style={{ fontSize: 13, fontWeight: '700', color: POP_INK, marginLeft: 6 }} />
+    <Sticker fill={fill} shadow={popWidgetDrop(fill, palette)} outline={palette.ink} radius={18} padding={{ h: 10, v: 6 }} marginRight={8} clickUri={uri}>
+      <SvgWidget svg={glyphSvg(glyph, palette.mark, 16)} style={{ width: 16, height: 16 }} />
+      <TextWidget text={text} maxLines={1} truncate="END" style={{ fontSize: 13, fontWeight: '700', color: palette.mark as Hex, marginLeft: 6 }} />
       {meter !== undefined && (
-        <FlexWidget style={{ height: 9, width: 34, borderRadius: 5, borderWidth: 2, borderColor: POP_INK, marginLeft: 7 }}>
-          <FlexWidget style={{ height: 5, width: Math.max(2, Math.round(meter * 30)), backgroundColor: POP_INK }} />
+        <FlexWidget style={{ height: 9, width: 34, borderRadius: 5, borderWidth: 2, borderColor: palette.mark as Hex, marginLeft: 7 }}>
+          <FlexWidget style={{ height: 5, width: Math.max(2, Math.round(meter * 30)), backgroundColor: palette.mark as Hex }} />
         </FlexWidget>
       )}
     </Sticker>
@@ -609,9 +512,9 @@ export function budgetChipText(budget: NonNullable<WidgetSummary['budget']>): st
   return left >= 0 ? `${money(left, budget.currencySymbol)} left` : `${money(-left, budget.currencySymbol)} over`;
 }
 
-export function PopTasksWidget(props: TasksWidgetProps & { night: boolean }) {
-  const { items, summary, night } = props;
-  const palette = popWidgetPalette(night);
+export function PopTasksWidget(props: TasksWidgetProps & { look: PopLook }) {
+  const { items, summary, look } = props;
+  const palette = popWidgetPalette(look);
   const today = todayISO();
   const sections = widgetSections(summary, items.length);
   const budget = sections.costs ? summary.budget : null;

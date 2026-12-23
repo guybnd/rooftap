@@ -9,7 +9,7 @@ import * as React from 'react';
 import { PixelRatio, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, runOnUI, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
-import { POP_INK, POP_STACK, POP_TODAY_BAR, VAPOR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarPickHoldMs, todayBarScrubAt, todayBarSnap, nowStackScrubQueue, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from '@homeup/core';
+import { POP_STACK, POP_TODAY_BAR, popHeaderFadeOut, springPhysics, todayBarMarkBox, todayBarMarkPlace, todayBarRankSegs, todayBarPickHoldMs, todayBarScrubAt, todayBarSnap, nowStackScrubQueue, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment, type PopLook, todayBarFills } from '@homeup/core';
 import { useStillMotion } from '../theme/theme-provider';
 import { usePendingDone } from './pop-row-leave';
 import * as haptics from '../lib/haptics';
@@ -35,7 +35,7 @@ export interface TodayBarProps {
 }
 
 export function TodayBar({ segments: stored, currentId, onPick, pickable, link }: TodayBarProps) {
-  const night = !!usePopPage().night;
+  const { look } = usePopPage();
   // A to-do finished on screen counts at the stamp's hit, like the count beside it (PendingProgress), not when the store write lands.
   const pending = usePendingDone();
   const segments = React.useMemo(
@@ -43,8 +43,8 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
     [stored, pending]
   );
   const B = POP_TODAY_BAR;
-  const fills = night ? B.fill.night : B.fill.day;
-  const ink = night ? VAPOR.ink : POP_INK;
+  const fills = todayBarFills(look);
+  const ink = look.ink;
   const [keyOn, setKeyOn] = React.useState(false);
   const [width, setWidth] = React.useState(0);
   const hide = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,7 +183,7 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
         accessibilityHint="Hold to show what the colours mean"
         accessibilityValue={{ min: 0, max: segments.length, now: done }}
         className="flex-row overflow-hidden"
-        style={{ height: B.height, borderWidth: B.line, borderColor: ink, borderRadius: 999, backgroundColor: night ? VAPOR.panel : '#fff' }}
+        style={{ height: B.height, borderWidth: B.line, borderColor: ink, borderRadius: 999, backgroundColor: look.panel }}
       >
         {segments.map((s, i) => {
           // The mark carries the card's colour; the segment under it keeps its own (Guy, pick page).
@@ -210,8 +210,8 @@ export function TodayBar({ segments: stored, currentId, onPick, pickable, link }
         })}
       </Pressable>
       </GestureDetector>
-      <TodayBarMark at={markAt} segments={segments} width={width} night={night} link={link} drag={{ scrub, hold, dragging, rider, back, from }} />
-      {keyOn && <TodayBarKey night={night} showCurrent={!!currentId} />}
+      <TodayBarMark at={markAt} segments={segments} width={width} look={look} link={link} drag={{ scrub, hold, dragging, rider, back, from }} />
+      {keyOn && <TodayBarKey look={look} showCurrent={!!currentId} />}
     </View>
   );
 }
@@ -234,7 +234,7 @@ interface TodayBarDrag {
   from: SharedValue<number>;
 }
 
-function TodayBarMark({ at, segments, width, night, link, drag }: { at: number; segments: readonly TodayBarSegment[]; width: number; night: boolean; link?: NowCardLink<SharedValue<number>> | null; drag: TodayBarDrag }) {
+function TodayBarMark({ at, segments, width, look, link, drag }: { at: number; segments: readonly TodayBarSegment[]; width: number; look: PopLook; link?: NowCardLink<SharedValue<number>> | null; drag: TodayBarDrag }) {
   const count = segments.length;
   const B = POP_TODAY_BAR;
   const M = B.mark;
@@ -299,8 +299,8 @@ function TodayBarMark({ at, segments, width, night, link, drag }: { at: number; 
   const fold = usePopShrinkProgress();
   const pointer = useAnimatedStyle(() => ({ opacity: fold ? popHeaderFadeOut(fold.value) : 1 }));
   if (at < 0 || width <= 0) return null;
-  const line = night ? M.nightLine : POP_INK;
-  const fill = night ? B.fill.night.current : B.fill.day.current;
+  const line = look.text;
+  const fill = todayBarFills(look).current;
   return (
     <Animated.View
       pointerEvents="none"
@@ -329,11 +329,11 @@ function TodayBarMark({ at, segments, width, night, link, drag }: { at: number; 
 }
 
 /** The key under the bar while a hold shows it: done, late, today, this card. */
-function TodayBarKey({ night, showCurrent }: { night: boolean; showCurrent: boolean }) {
+function TodayBarKey({ look, showCurrent }: { look: PopLook; showCurrent: boolean }) {
   const B = POP_TODAY_BAR;
   const K = B.key;
-  const fills = night ? B.fill.night : B.fill.day;
-  const ink = night ? VAPOR.ink : POP_INK;
+  const fills = todayBarFills(look);
+  const ink = look.ink;
   const rows: [string, string][] = [
     [fills.done, 'done'],
     [fills.late, 'late'],
@@ -346,13 +346,13 @@ function TodayBarKey({ night, showCurrent }: { night: boolean; showCurrent: bool
       className="absolute left-0 flex-row items-center"
       style={[
         { top: B.height + K.gap, zIndex: 5, gap: 12, paddingHorizontal: K.pad.x, paddingVertical: K.pad.y },
-        stickerStyle({ fill: night ? VAPOR.panel : '#fff', line: K.line, ink, drop: K.drop, shape: K.radius }, night),
+        stickerStyle({ fill: look.panel, line: K.line, ink, drop: K.drop, shape: K.radius }, look),
       ]}
     >
       {rows.map(([fill, label]) => (
         <View key={label} className="flex-row items-center" style={{ gap: 4 }}>
           <View style={{ width: K.swatch.w, height: K.swatch.h, borderWidth: K.swatch.line, borderColor: ink, borderRadius: K.swatch.radius, backgroundColor: fill }} />
-          <Text className="font-semibold" style={{ fontSize: K.px, color: night ? VAPOR.sub : '#555' }}>
+          <Text className="font-semibold" style={{ fontSize: K.px, color: look.textFaint }}>
             {label}
           </Text>
         </View>

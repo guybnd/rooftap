@@ -47,7 +47,7 @@ export function ScreenBackground({ className, children, sectionId, ...props }: S
   }
   // Pop: the ground takes a faint cool tint of the page's ground colour.
   const popSection = sectionId ?? owner;
-  const popGround = material.pop && popSection ? { backgroundColor: popTints(popPage(sectionHue(popSection), material.scheme === 'dark')).ground } : undefined;
+  const popGround = material.pop && popSection ? { backgroundColor: popTints(popPage(sectionHue(popSection), material.look)).ground } : undefined;
   return (
     <View className={cn('flex-1 bg-background', className)} {...props} style={[popGround, props.style]}>
       <KitGround />
@@ -55,7 +55,7 @@ export function ScreenBackground({ className, children, sectionId, ...props }: S
       {sectionId !== null && <SectionGlow sectionId={sectionId} />}
       {children}
       {/* Pop: content that scrolls up stops under the clock (as on the tabs). */}
-      {material.pop && <PopStatusScrim color={popGround?.backgroundColor ?? popTints(popPage(sectionHue('home'), material.scheme === 'dark')).ground} />}
+      {material.pop && <PopStatusScrim color={popGround?.backgroundColor ?? popTints(popPage(sectionHue('home'), material.look)).ground} />}
     </View>
   );
 }

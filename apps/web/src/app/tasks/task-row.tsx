@@ -1,4 +1,5 @@
 'use client';
+import { usePopLook } from '@/hooks/use-pop-look';
 import { CommentLine } from '@/components/comment-line';
 import { DoneStamp } from '@/components/done-stamp';
 import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
@@ -51,7 +52,7 @@ import { todayISO, addDaysISO } from './moving-tasks';
 import { TaskChecklistPanel } from './task-checklist-panel';
 import { completion, isWaitingHeld } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
-import { GRAPHITE_DONE, POP_DUE_FILL, POP_INK, VAPOR, blockBandCss, memberColors, taskDueTone } from '@homeup/core';
+import { GRAPHITE_DONE, blockBandCss, memberColors, popDueFill, taskDueTone } from '@homeup/core';
 import type { CSSProperties } from 'react';
 import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
 import { memberLabel } from '../setup/member-label';
@@ -466,6 +467,7 @@ export function TaskRow({
   checklistsById,
   checklistItemsByChecklistId,
 }: TaskRowProps) {
+  const look = usePopLook();
   const [showChecklist, setShowChecklist] = useState(false);
   const supabase = createClient();
   const commentCount = useEntityCommentCount(supabase, {
@@ -828,10 +830,10 @@ export function TaskRow({
   const tone = task.done || isWaitingHeld(task) ? null : taskDueTone(task.due_date, todayISO());
   const memberIds = groupMembers.map((m) => m.user_id);
   const people = { assignees: assigneesOf(task) };
-  const band = blockBandCss(memberColors(people, memberIds), POP_INK);
+  const band = blockBandCss(memberColors(people, memberIds), look.ink);
   const popVars = {
-    ...(tone ? { '--row-fill': POP_DUE_FILL[tone].day, '--row-fill-night': POP_DUE_FILL[tone].night } : {}),
-    ...(band ? { '--row-band': band, '--row-band-night': blockBandCss(memberColors(people, memberIds, true), VAPOR.ink) ?? band } : {}),
+    ...(tone ? { '--row-fill': popDueFill(tone, look) } : {}),
+    ...(band ? { '--row-band': band } : {}),
   } as CSSProperties;
 
   return (

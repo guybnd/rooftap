@@ -34,7 +34,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MoreHorizontal } from '@homeup/ui/src/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HoldGesture, PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
+import { cacheByLook, HoldGesture, PopMarker, Text, cn, haptics, stickerStyle, TabGlide, useThemeMaterial, useStillMotion } from '@homeup/ui';
 import { PopTabSweep, type SweepBox } from './pop-tab-sweep';
 import { setSweepDirection } from './pop-page-sweep';
 import { switchTapped } from '@/lib/switch-times';
@@ -56,7 +56,6 @@ import {
   sectionHue,
   popPage,
   popTints as corePopTints,
-  VAPOR,
   splitTabBar,
   useAssistantUnread,
   useModules,
@@ -152,7 +151,7 @@ const TabFace = React.memo(function TabFace({
 }: TabFaceProps) {
   const reduceMotion = useStillMotion();
   const faceMaterial = useThemeMaterial();
-  const vaporNight = faceMaterial.pop && faceMaterial.scheme === 'dark';
+  const { look } = faceMaterial;
   const pop = useSharedValue(1);
   // Pop: the glyph hops as the marker arrives under it, instead of a plain pop.
   const hop = useSharedValue(0);
@@ -207,7 +206,7 @@ const TabFace = React.memo(function TabFace({
       </View>
       <Text
         className={cn('text-[10px] leading-none', active ? 'font-semibold' : 'font-medium text-muted-foreground')}
-        style={active && popMark ? (vaporNight ? POP_TAB_LABEL_NIGHT : POP_TAB_LABEL) : active && hue ? { color: hue.glyph } : hue === VAPOR_TAB_HUE ? { color: VAPOR.sub } : undefined}
+        style={active && popMark ? { color: look.text, fontWeight: '800' } : active && hue ? { color: hue.glyph } : faceMaterial.pop && look.dark ? { color: look.line } : undefined}
       >
         {label}
       </Text>
@@ -226,10 +225,8 @@ function TabWarmup(props: { bar: readonly Section[]; recent: readonly Section[];
   return null;
 }
 
-const POP_TAB_LABEL = { color: '#161616', fontWeight: '800' } as const;
-const POP_TAB_LABEL_NIGHT = { color: '#FFFFFF', fontWeight: '800' } as const;
-/** Vapor: every tab's icon white on the purple bar. */
-const VAPOR_TAB_HUE = { tile: VAPOR.panel, glyph: '#FFFFFF', glow: VAPOR.pink };
+/** A dark Pop look: every tab's icon and picked label in the panel's text colour, the other labels in its quiet one. */
+const darkTabHue = cacheByLook((look) => ({ tile: look.panel, glyph: look.text, glow: look.glow }));
 
 type Slot = Pick<LayoutRectangle, 'x' | 'y' | 'width' | 'height'>;
 
@@ -399,8 +396,7 @@ export function PrimaryTabBar() {
   if (activeKey !== sweep.key) setSweep({ key: activeKey, from: boxFor(sweep.key), to: boxFor(activeKey), run: sweep.run + 1 });
   const { from: sweepFrom, to: sweepTo, run: sweepRun } = sweep;
   // Vapor (Pop night): a purple panel bar with a pink drop, white icons and labels.
-  const popNight = tabBarMaterial.pop && tabBarMaterial.scheme === 'dark';
-  const popTints = tabBarMaterial.pop ? corePopTints(popPage(sectionHue(currentSectionId), popNight)) : null;
+    const popTints = tabBarMaterial.pop ? corePopTints(popPage(sectionHue(currentSectionId), tabBarMaterial.look)) : null;
 
   const renderTab = (section: Section) => {
     const active = section.id === currentSectionId;
@@ -446,7 +442,7 @@ export function PrimaryTabBar() {
           Icon={Icon}
           label={section.shortLabel}
           active={active}
-          hue={popNight ? VAPOR_TAB_HUE : sectionHueSwatch(section.id, scheme)}
+          hue={tabBarMaterial.pop && tabBarMaterial.look.dark ? darkTabHue(tabBarMaterial.look) : sectionHueSwatch(section.id, scheme)}
           badge={showBadge ? overdueCount : null}
           popMark={popTints?.markTab}
         />
@@ -468,7 +464,7 @@ export function PrimaryTabBar() {
         marginTop: 10,
         marginHorizontal: 10,
         marginBottom: insets.bottom + 8,
-        ...stickerStyle({ fill: popTints.barFill, drop: 'l', tone: 'glow', shape: 24 }, popNight),
+        ...stickerStyle({ fill: popTints.barFill, drop: 'l', tone: 'glow', shape: 24 }, tabBarMaterial.look),
       }
     : null;
   return (
@@ -489,7 +485,7 @@ export function PrimaryTabBar() {
                     drop: 'xl',
                     shape: { borderTopLeftRadius: 22, borderTopRightRadius: 14, borderBottomRightRadius: 24, borderBottomLeftRadius: 12 },
                   },
-                  false
+                  tabBarMaterial.look
                 ),
               }
             : { paddingBottom: insets.bottom })

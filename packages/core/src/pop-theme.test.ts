@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { oklch } from 'culori';
 import { SECTION_HUE_IDS } from './section-hues';
-import { POP_INK, POP_PAGES, VAPOR, isSkyDark, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popSkyFill, popSkyName, popSkyWash, popTile, popTints, popTipSky, taskDueTone, vaporName } from './pop-theme';
+import { POP_LOOKS } from './pop-look';
+import { POP_INK, POP_PAGES, popBlockName, isSkyDark, isWarmHue, popDeepShade, popMarker, popMarkerSvg, popPage, popSkyFill, popSkyName, popSkyWash, popTile, popTints, popTipSky, taskDueTone } from './pop-theme';
+
+/** The night look's colours under short names. */
+const NIGHT = POP_LOOKS.night;
+const VAPOR = { ...NIGHT, ...NIGHT.blocks, sub: NIGHT.textSoft };
 
 const HEX = /^#[0-9A-F]{6}$/;
 const lightness = (hex: string) => oklch(hex)?.l ?? 0;
@@ -17,7 +22,9 @@ describe('Pop theme', () => {
   it('gives every hue, and a custom colour, a full set of colours', () => {
     for (const hue of [...SECTION_HUE_IDS, '#3366ff' as const, '#ff9900' as const]) {
       const page = popPage(hue);
-      for (const v of Object.values(page)) expect(v, hue).toMatch(HEX);
+      const { look, ...colours } = page;
+      expect(look).toBe(POP_LOOKS.day);
+      for (const v of Object.values(colours)) expect(v, hue).toMatch(HEX);
       for (const v of Object.values(popTile(hue))) expect(v, hue).toMatch(HEX);
       for (const v of Object.values(popTints(page))) expect(v, hue).toMatch(HEX);
     }
@@ -51,22 +58,22 @@ describe('Pop theme', () => {
 
 describe('Vapor (Pop night)', () => {
   it('maps hues to the five night colours', () => {
-    expect(vaporName('#FF5A6E')).toBe('pink');
-    expect(vaporName('#FFC21F')).toBe('lemon');
-    expect(vaporName('#22C46A')).toBe('mint');
-    expect(vaporName('#3B9CFF')).toBe('cyan');
-    expect(vaporName('#8B6CF6')).toBe('lavender');
-    expect(vaporName('#808080')).toBe('cyan');
+    expect(popBlockName('#FF5A6E')).toBe('pink');
+    expect(popBlockName('#FFC21F')).toBe('lemon');
+    expect(popBlockName('#22C46A')).toBe('mint');
+    expect(popBlockName('#3B9CFF')).toBe('cyan');
+    expect(popBlockName('#8B6CF6')).toBe('lavender');
+    expect(popBlockName('#808080')).toBe('cyan');
   });
   it('paints night pages, tints and tiles from the five colours', () => {
-    const page = popPage('sun', true);
-    expect(page.night).toBe(true);
+    const page = popPage('sun', NIGHT);
+    expect(page.look).toBe(NIGHT);
     const t = popTints(page);
     expect(t.ground).toBe(VAPOR.ground);
     expect(t.buttonFill).toBe(VAPOR.cyan);
     // Lemon pages get a pink label stroke, never a deep yellow.
     expect(isWarmHue(t.markLabel) && oklch(t.markLabel)!.h! > 40).toBe(false);
-    const tile = popTile('mint', true);
+    const tile = popTile('mint', NIGHT);
     expect(tile.cardFill).toBe(VAPOR.mint);
     expect(tile.cardShadow).toBe(popDeepShade(VAPOR.mint, VAPOR.ink));
     expect(tile.glyph).toBe(VAPOR.ink);
@@ -94,7 +101,7 @@ describe('Pop Home header sky colours', () => {
   it('gives a warm fill an ink shadow and a cool fill its own deep shade', () => {
     expect(popSkyFill('sun').shadow).toBe(POP_INK);
     expect(popSkyFill('rain').shadow).not.toBe(POP_INK);
-    expect(popSkyFill('rain', true)).toEqual({ fill: VAPOR.cyan, shadow: VAPOR.ink });
+    expect(popSkyFill('rain', NIGHT)).toEqual({ fill: VAPOR.cyan, shadow: VAPOR.ink });
     expect(popTipSky('uv')).toBe('sun');
     expect(popTipSky('sunset')).toBe('sunset');
   });
@@ -115,7 +122,7 @@ describe('popSkyWash (round 4 "Soft" band, HOUP-883)', () => {
     expect(popSkyWash('sun')).toBe('#FFF5C2');
   });
   it('is the night sky colour at a low opacity at night', () => {
-    expect(popSkyWash('cloud', true)).toMatch(/^#[0-9A-F]{6}33$/);
+    expect(popSkyWash('cloud', NIGHT)).toMatch(/^#[0-9A-F]{6}33$/);
   });
 });
 
@@ -124,8 +131,8 @@ describe('popTile cache (HOUP-1043)', () => {
     const day = popTile(SECTION_HUE_IDS[0]);
     expect(popTile(SECTION_HUE_IDS[0])).toBe(day);
     expect(Object.isFrozen(day)).toBe(true);
-    expect(popTile(SECTION_HUE_IDS[0], true)).not.toBe(day);
-    expect(popTile(SECTION_HUE_IDS[0], true)).toBe(popTile(SECTION_HUE_IDS[0], true));
+    expect(popTile(SECTION_HUE_IDS[0], NIGHT)).not.toBe(day);
+    expect(popTile(SECTION_HUE_IDS[0], NIGHT)).toBe(popTile(SECTION_HUE_IDS[0], NIGHT));
     expect(popTile('#3366ff')).toBe(popTile('#3366ff'));
   });
 });

@@ -78,7 +78,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
 import { PopFlyHost } from './pop-lift';
 import { PopSweepContext } from './arrive';
-import { POP_GROW, POP_INK, POP_SHEET_FLOAT, POP_SLAP, VAPOR, popGrowDrag, popGrowFrame, popGrowFromRadius, popGrowGhost, popGrowRelease, popGrowSpan, springPhysics, type PopGrowShape } from '@homeup/core';
+import { POP_GROW, POP_SHEET_FLOAT, POP_SLAP, popGrowDrag, popGrowFrame, popGrowFromRadius, popGrowGhost, popGrowRelease, popGrowSpan, springPhysics, type PopGrowShape } from '@homeup/core';
 import { takePopGrowSource, type PopGrowSource } from '../primitives/pop-grow-source';
 import { PopGrowContext, type PopGrowState } from './pop-grow';
 import { popStageScale } from '../primitives/pop-stage';
@@ -438,10 +438,8 @@ function SheetBody({
   /** The outer box's border above and below its insides (the clip caps the insides only). */
   const edgeY = float ? 2 * POP_SHEET_FLOAT.border : material.pop ? 3 : 0;
   const sheetFill = material.pop
-    ? material.scheme === 'dark'
-      ? float
-        ? POP_SHEET_FLOAT.night.fill
-        : VAPOR.ground
+    ? float && popPage.look.dark
+      ? popPage.look.panel
       : popPage.tints.ground
     : material.glassBg;
   const startGrow = React.useCallback(
@@ -907,7 +905,7 @@ function SheetBody({
               // night ground in Vapor (sheets pick D, Dec 6), so the white or
               // panel list groups inside sit on colour instead of vanishing.
               material.pop
-                ? { backgroundColor: material.scheme === 'dark' ? VAPOR.ground : popPage.tints.ground, borderTopWidth: 3, borderTopColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK, boxShadow: 'none' }
+                ? { backgroundColor: popPage.tints.ground, borderTopWidth: 3, borderTopColor: material.look.ink, boxShadow: 'none' }
                 : null,
               // Pop's floating Add sheet (the mock's .ph-sheet.cap): an inset card with an ink border and a hard drop.
               float
@@ -919,9 +917,9 @@ function SheetBody({
                     backgroundColor: sheetFill,
                     borderWidth: POP_SHEET_FLOAT.border,
                     borderTopWidth: POP_SHEET_FLOAT.border,
-                    borderColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK,
-                    borderTopColor: material.scheme === 'dark' ? VAPOR.ink : POP_INK,
-                    boxShadow: `${POP_SHEET_FLOAT.drop.x}px ${POP_SHEET_FLOAT.drop.y}px 0 ${material.scheme === 'dark' ? POP_SHEET_FLOAT.night.drop : POP_INK}`,
+                    borderColor: material.look.ink,
+                    borderTopColor: material.look.ink,
+                    boxShadow: `${POP_SHEET_FLOAT.drop.x}px ${POP_SHEET_FLOAT.drop.y}px 0 ${material.look.glow}`,
                   }
                 : null,
               style,
@@ -944,7 +942,7 @@ function SheetBody({
                   <View
                     className={cn('h-1.5 w-12 rounded-full bg-foreground/20', handleIndicatorClassName)}
                     // Pop: the grabber is a small sticker.
-                    style={material.pop ? { height: 9, width: 44, borderWidth: 2, borderColor: material.scheme === 'dark' ? VAPOR.sub : POP_INK, backgroundColor: material.scheme === 'dark' ? VAPOR.cyan : '#FFFFFF' } : undefined}
+                    style={material.pop ? { height: 9, width: 44, borderWidth: 2, borderColor: material.look.line, backgroundColor: material.look.dark ? popPage.button : material.look.panel } : undefined}
                   />
                 </View>
               )}

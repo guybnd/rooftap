@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { POP_PEEL_FOLD, isPopTheme, popPeelFoldAt, popPeelLip } from '@homeup/core';
+import { usePopLook } from '@/hooks/use-pop-look';
 import { cn } from '@/lib/utils';
 import { tick } from '@/lib/haptics';
 import { useTheme } from '@/components/theme-provider';
@@ -65,7 +66,7 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   const [offset, setOffset] = useState(0);
   const { theme } = useTheme();
   const pop = isPopTheme(theme);
-  const night = theme === 'pop-night';
+  const look = usePopLook();
   // The commands each side shows under the peel. The first is what the row
   // already does on a swipe; a second one keeps the line open for a tap.
   const lineRight = useMemo<PeelCommand[]>(
@@ -421,7 +422,7 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       data-swiping={offset !== 0 || (peels && side !== 0) ? '' : undefined}
     >
       {/* Pop: the hatched place under the sticker. */}
-      {peels && side !== 0 && <PeelTray night={night} />}
+      {peels && side !== 0 && <PeelTray look={look} />}
       {/* Background action layer */}
       {!peels && abs > START && cfg && (
         <div
@@ -467,8 +468,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       </div>
       {lip && (
         <svg aria-hidden className="pointer-events-none absolute left-0 top-0 z-[15] overflow-visible" width={w} height={h}>
-          <path d={lip} fill={night ? 'rgba(6,0,14,.45)' : 'rgba(22,22,22,.24)'} transform={`translate(${PF.lipShadow[0]},${PF.lipShadow[1]})`} />
-          <path d={lip} fill={night ? '#eadcff' : '#fff'} stroke="var(--pop-ink, #161616)" strokeWidth={2.5} strokeLinejoin="round" />
+          <path d={lip} fill={look.lipShade} transform={`translate(${PF.lipShadow[0]},${PF.lipShadow[1]})`} />
+          <path d={lip} fill={look.flap} stroke={look.ink} strokeWidth={2.5} strokeLinejoin="round" />
         </svg>
       )}
       {peels && side !== 0 && (
@@ -477,7 +478,7 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
           commands={lineSide}
           moves={moves.current}
           fromLeft={side > 0}
-          night={night}
+          look={look}
           open={openSide !== null}
           onChoose={(at) => choose(at)}
           onBox={noteBox}

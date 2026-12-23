@@ -6,9 +6,10 @@
 // card on top. There is no key on screen: a hold on the bar shows it for a
 // moment. Numbers: core POP_TODAY_BAR. Phone twin: packages/ui today-bar.tsx.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { POP_INK, POP_TODAY_BAR, VAPOR, todayBarMarkBox, todayBarMarkPlace, todayBarPickHoldMs, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from "@homeup/core";
+import { POP_TODAY_BAR, todayBarFills, todayBarMarkBox, todayBarMarkPlace, todayBarPickHoldMs, todayBarRankSegs, todayBarScrubAt, todayBarSnap, todayBarWords, type NowCardLink, type TodayBarHeldSeg, type TodayBarSegment } from "@homeup/core";
 import type { NowStackPos } from "./now-card";
 import { stickerAttrs } from "./sticker";
+import { usePopLook } from "@/hooks/use-pop-look";
 
 const noSubscribe = () => () => {};
 const noRanks = () => null;
@@ -18,7 +19,6 @@ export function TodayBar({
   currentId,
   onPick,
   pickable,
-  night,
   link,
 }: {
   segments: readonly TodayBarSegment[];
@@ -28,13 +28,13 @@ export function TodayBar({
   onPick?: (id: string) => string | null | void;
   /** Ids the card can show (the Now queue); other segments take no click. */
   pickable?: readonly string[];
-  night: boolean;
   /** The card stack's link (useNowCardLink): the mark then moves with the cards (HOUP-932). */
   link?: NowCardLink<NowStackPos> | null;
 }) {
   const B = POP_TODAY_BAR;
-  const fills = night ? B.fill.night : B.fill.day;
-  const ink = night ? VAPOR.ink : POP_INK;
+  const look = usePopLook();
+  const fills = todayBarFills(look);
+  const { ink } = look;
   const [keyOn, setKeyOn] = useState(false);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -160,7 +160,7 @@ export function TodayBar({
   const late = segments.filter((s) => s.state === "late").length;
   const last = segments.length - 1;
   const M = B.mark;
-  const markLine = night ? M.nightLine : POP_INK;
+  const markLine = look.text;
   // With the stack's link the mark goes where the stack is, on the cards' own transition, so the two
   // move as one (HOUP-932, Guy: "staggered"). With no stack it slides on the step spring (pick M1).
   const riding = ridingNow;
@@ -182,7 +182,7 @@ export function TodayBar({
         aria-valuemax={segments.length}
         aria-valuenow={done}
         className="flex overflow-hidden"
-        style={{ height: B.height, border: `${B.line}px solid ${ink}`, borderRadius: 999, background: night ? VAPOR.panel : "#fff", touchAction: "pan-y" }}
+        style={{ height: B.height, border: `${B.line}px solid ${ink}`, borderRadius: 999, background: look.panel, touchAction: "pan-y" }}
         onPointerDown={onDragDown}
         onPointerMove={onDragMove}
         onPointerUp={onDragUp}
@@ -264,9 +264,9 @@ export function TodayBar({
               padding: `${B.key.pad.y}px ${B.key.pad.x}px`,
               borderRadius: B.key.radius,
               border: `${B.key.line}px solid ${ink}`,
-              background: night ? VAPOR.panel : "#fff",
+              background: look.panel,
               fontSize: B.key.px,
-              color: night ? VAPOR.sub : "#555",
+              color: look.textFaint,
             }
           )}
         >

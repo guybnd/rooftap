@@ -7,7 +7,7 @@ import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { ListChecks, ShoppingCart } from '@homeup/ui/src/icons';
-import { VAPOR, type ThemeId } from '@homeup/core';
+import { POP_LOOKS, type ThemeId } from '@homeup/core';
 import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, NowCard, PopFillScope, PulseTile, Text, ThemeProvider, usePopBoxFill } from '@homeup/ui';
 
 // Icons draw a mark carrying the colour they were given, so a test can read it.
@@ -26,8 +26,8 @@ function rgb(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
-const INK = rgb(VAPOR.ink);
-const SOFT = rgb(VAPOR.inkSoft);
+const INK = rgb(POP_LOOKS.night.ink);
+const SOFT = rgb(POP_LOOKS.night.inkSoft);
 
 function inTheme(themeId: ThemeId, node: React.ReactNode) {
   return render(<ThemeProvider themeId={themeId}>{node}</ThemeProvider>);
@@ -60,8 +60,8 @@ describe('Vapor: text on a bright block is ink', () => {
       </>,
     );
     const colour = (name: string) => r.container.querySelector(`[data-icon="${name}"]`)?.getAttribute('data-color');
-    expect(colour('ChevronDown')).toBe(VAPOR.inkSoft);
-    expect(colour('ShoppingCart')).toBe(VAPOR.inkSoft);
+    expect(colour('ChevronDown')).toBe(POP_LOOKS.night.inkSoft);
+    expect(colour('ShoppingCart')).toBe(POP_LOOKS.night.inkSoft);
   });
 
   it('a one-section row group (Home\'s Tonight card) letters its row title in ink', () => {

@@ -6,7 +6,7 @@ import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import { Text } from 'react-native';
-import { SKELETON } from '@homeup/core';
+import { SKELETON, isLightTheme, THEME_IDS } from '@homeup/core';
 import { ArriveScope, ArriveView, SkeletonPage, ThemeProvider } from '@homeup/ui';
 
 // Motion on: under reduced motion (the stub's default) the content never moves.
@@ -37,6 +37,20 @@ function Page({ loading }: { loading: boolean }) {
 }
 
 describe('SkeletonPage', () => {
+  it.each(THEME_IDS)('draws its bars in the words of %s, light on a dark theme', async (themeId) => {
+    vi.useFakeTimers();
+    const view = render(
+      <ThemeProvider themeId={themeId}>
+        <SkeletonPage />
+      </ThemeProvider>,
+    );
+    await act(async () => vi.advanceTimersByTime(SKELETON.showAfterMs));
+    const bars = [...view.getByLabelText('Loading').querySelectorAll<HTMLElement>('div')].map((el) => el.style.backgroundColor).filter((c) => c.startsWith('rgba('));
+    expect(bars.length).toBeGreaterThan(0);
+    const light = bars.every((c) => Number(c.match(/\d+/)![0]) > 128);
+    expect(light).toBe(!isLightTheme(themeId));
+  });
+
   it('shows nothing before the delay, then the ghost Hero and list', async () => {
     vi.useFakeTimers();
     const view = render(<Page loading />);

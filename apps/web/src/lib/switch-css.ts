@@ -4,7 +4,7 @@
 // kit draws stickers gets these rules on `[data-slot="switch"]`. By day the
 // "on" fill is the page's Pop accent (`--pop-accent`, set per page by
 // pop-css.ts), the same colour as the picked chip nearby.
-import { LIGHT_THEME_IDS, POP_PRESS, POP_SPRING, SWITCH_KNOB, THEME_IDS, springCss, switchDropCss, switchLook, switchSink, themeKit, type SwitchDrop, type SwitchStateLook, type ThemeId } from "@homeup/core";
+import { POP_PRESS, POP_SPRING, SWITCH_KNOB, THEME_IDS, springCss, switchDropCss, switchLook, switchSink, themeKit, type SwitchDrop, type SwitchStateLook, type ThemeId } from "@homeup/core";
 
 const S = '[data-slot="switch"]';
 const ON = '[aria-checked="true"]';
@@ -24,15 +24,14 @@ function state(sel: string, s: SwitchStateLook): string {
 
 /** The rules for one theme, or "" when its kit keeps the Hearth switch. */
 export function switchThemeCss(theme: ThemeId): string {
-  const night = !LIGHT_THEME_IDS.includes(theme);
-  const look = switchLook(themeKit(theme), night, "var(--pop-accent)");
+  const look = switchLook(themeKit(theme), "var(--pop-accent)");
   if (!look) return "";
   const { track: T, knob: K, margin: M, glyph: G, box: B } = SWITCH_KNOB;
   const vm = (B.height - T.height) / 2;
   const slide = springCss(POP_SPRING);
   const up = springCss(POP_PRESS.up);
   const root = `[data-theme="${theme}"] ${S}`;
-  const sink = switchSink(look, night);
+  const sink = switchSink(look);
   const pressed =
     look.press === "sink"
       ? `transform:translate(${sink}px,${sink}px);box-shadow:${flat(look.off.trackDrop)}`

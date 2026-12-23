@@ -8,7 +8,7 @@ import * as React from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './text';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
-import { ITEM_MOVES, POP_INK, POP_LIFT, POP_MOVE_CORNERS, VAPOR } from '@homeup/core';
+import { ITEM_MOVES, POP_LIFT, POP_MOVE_CORNERS, popColour, popPick, type PopLook } from '@homeup/core';
 
 const corners = ([tl, tr, br, bl]: readonly number[]) => ({
   borderTopLeftRadius: tl,
@@ -35,7 +35,7 @@ export interface PopMoveStickerProps {
   label: string;
   icon?: (colour: string) => React.ReactNode;
   ink: string;
-  night: boolean;
+  look: PopLook;
   size: keyof typeof SIZES;
   onPress?: () => void;
   /** Where the drop sits under the face: the caller springs it. */
@@ -44,15 +44,15 @@ export interface PopMoveStickerProps {
   faceStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
 }
 
-export function PopMoveSticker({ kind, label, icon, ink, night, size, onPress, dropStyle, faceStyle }: PopMoveStickerProps) {
+export function PopMoveSticker({ kind, label, icon, ink, look, size, onPress, dropStyle, faceStyle }: PopMoveStickerProps) {
   const fill = POP_LIFT.actFill[kind];
   const s = SIZES[size];
   // A sheet's moves keep dark words and an ink drop by night too (S3 mock: dark `color`, small ink `box-shadow`).
   const flat = size === 'sheet';
-  const colour = night && !flat ? VAPOR.ink : flat ? POP_INK : ink;
+  const colour = flat ? look.black : look.dark ? look.ink : ink;
   return (
     <View>
-      <Animated.View pointerEvents="none" style={[FILL, s.shape, { backgroundColor: night && !flat ? fill.nightDrop : ink }, dropStyle]} />
+      <Animated.View pointerEvents="none" style={[FILL, s.shape, { backgroundColor: look.dark && !flat ? popColour(look, fill.nightDrop) : ink }, dropStyle]} />
       <Animated.View style={faceStyle}>
         <Pressable
           onPress={onPress}
@@ -68,7 +68,7 @@ export function PopMoveSticker({ kind, label, icon, ink, night, size, onPress, d
               flexDirection: 'row',
               alignItems: 'center',
               gap: MARK_GAP[size] ?? 5,
-              backgroundColor: night ? fill.night : fill.day,
+              backgroundColor: popPick(look, fill),
               borderColor: ink,
               borderWidth: 2.5,
             },

@@ -23,6 +23,7 @@
 // A dated checklist's card opens its list in place, with its own meter.
 
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePopLook } from '@/hooks/use-pop-look';
 import { ArrowUpRight, Bell, CalendarClock, MapPin, Navigation, Settings } from "@/components/ui/icons";
 import type { Checklist, ChecklistTaskItem, CostItem, HomeLensKey, HouseholdTask } from '@homeup/core';
 import {
@@ -52,6 +53,7 @@ import {
   weatherWaiting,
   POP_SKY_BAND,
   POP_TODAY_BAR,
+  todayBarCardFill,
   todayBarSegments,
   feedDayLabel,
   type TodayBarSegment,
@@ -191,7 +193,7 @@ export function SummaryHero({
   // Ticks each minute, so a finished event leaves the Now card on its own.
   const now = useMinuteClock();
   const { theme } = useTheme();
-  const popNight = theme === 'pop-night';
+  const look = usePopLook();
   // Pop phone-width Home draws Budget, Bills and Groceries as two-line chips under the card (HOUP-885).
   const popChipsOn = isPopTheme(theme) && !wide;
   const ctx: HeroModuleContext = {
@@ -213,7 +215,7 @@ export function SummaryHero({
     // Tapping the open lens's shortcut again returns to Today.
     onLens: (key) => onLensChange(lens === key ? null : key),
     skyShown: isOn('weather') && weather != null,
-    popChips: popChipsOn ? { night: popNight } : undefined,
+    popChips: popChipsOn,
     groceryNames,
   };
   const modulesIn = (group: HeroModuleGroup) =>
@@ -378,7 +380,7 @@ export function SummaryHero({
       ? [{ ...toNowCard(nextUp), id: `next:${nextUp.id}`, eyebrow: 'Next up', eyebrowTone: 'muted', onComplete: undefined, footer: undefined, meta: feedDayLabel(nextUp.dueDate!, today) }]
       : [];
   // At night the empty day's card keeps its own colour: a white card would be the brightest thing on a dark page.
-  const cardFill = popSide ? (allClear ? (popNight ? undefined : POP_TODAY_BAR.emptyCard.day) : POP_TODAY_BAR.cardFill[popNight ? 'night' : 'day']) : undefined;
+  const cardFill = popSide ? todayBarCardFill(look, allClear) : undefined;
   const pagerCards = nextUpCards.length ? nextUpCards : nowCards;
 
   const ribbonNode =
@@ -491,7 +493,6 @@ export function SummaryHero({
                   onToggle={toggleRibbon}
                   canExpand={ribbon.length > 0}
                   now={ctx.now}
-                  night={popNight}
                   onSettings={() => setSheetOpen(true)}
                 />
               </div>
@@ -504,7 +505,6 @@ export function SummaryHero({
                   onToggle={toggleRibbon}
                   canExpand={false}
                   now={ctx.now}
-                  night={popNight}
                   onSettings={() => setSheetOpen(true)}
                 />
               </PopShrinkPart>
@@ -536,14 +536,14 @@ export function SummaryHero({
                             </span>
                           </PopShrinkPart>
                           <PopShrinkPart part="fade" className="pointer-events-none">
-                            <PopHeaderDate now={ctx.now} night={popNight} />
+                            <PopHeaderDate now={ctx.now} />
                           </PopShrinkPart>
                         </span>
                       </>
                     )}
                   {!countEnabled && (
                     <PopShrinkPart part="fade" className="pointer-events-none">
-                      <PopHeaderDate now={ctx.now} night={popNight} />
+                      <PopHeaderDate now={ctx.now} />
                     </PopShrinkPart>
                   )}
                 </div>
@@ -568,7 +568,6 @@ export function SummaryHero({
                     steerMark(to);
                     return to;
                   }}
-                  night={popNight}
                   link={nowLink}
                 />
               </PopShrinkPart>

@@ -68,7 +68,7 @@ export function WeekView({
 }: WeekViewProps) {
   const today = new Date();
   const sticker = usePopEventSticker();
-  const night = useThemeMaterial().scheme === 'dark';
+  const { look } = useThemeMaterial();
   // Memoised: the packing runs per day over every item, and the screen
   // renders again for things that do not change the week (a sheet opening).
   const columns = React.useMemo(() => days.map((day) => {
@@ -147,7 +147,7 @@ export function WeekView({
                     className={cn('rounded px-0.5 py-0.5', calendarEventClasses(item.ev))}
                     style={sticker && calendarStickerKind(item.ev) ? sticker('calendar', true) : undefined}
                   >
-                    <PopOnBlock on={Boolean(sticker && calendarStickerKind(item.ev))} ink={night ? 'night' : 'day'}>
+                    <PopOnBlock look={sticker && calendarStickerKind(item.ev) ? look : null}>
                     <Text numberOfLines={1} className={cn('text-[9px] font-medium', calendarEventTextClasses(item.ev))}>
                       {item.ev.title || 'Untitled event'}
                     </Text>
@@ -162,7 +162,7 @@ export function WeekView({
                     className={cn('rounded px-0.5 py-0.5', groupEventClasses(item.ev.category))}
                     style={sticker ? sticker(item.ev.category, true) : undefined}
                   >
-                    <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
+                    <PopOnBlock look={sticker ? look : null}>
                     <Text numberOfLines={1} className="text-[9px] font-medium text-foreground">
                       {item.ev.title}
                     </Text>
@@ -218,7 +218,7 @@ export function WeekView({
                     className={cn('absolute z-10 overflow-hidden rounded px-0.5 py-0.5', calendarEventClasses(ev))}
                     style={[blockStyle(start, end, col, totalCols), sticker && calendarStickerKind(ev) ? sticker('calendar', true) : null]}
                   >
-                    <PopOnBlock on={Boolean(sticker && calendarStickerKind(ev))} ink={night ? 'night' : 'day'}>
+                    <PopOnBlock look={sticker && calendarStickerKind(ev) ? look : null}>
                     <Text numberOfLines={3} className={cn('text-[9px] font-medium leading-3', calendarEventTextClasses(ev))}>
                       {ev.title || 'Untitled event'}
                     </Text>
@@ -235,7 +235,7 @@ export function WeekView({
                     className={cn('absolute z-10 overflow-hidden rounded px-0.5 py-0.5', groupEventClasses(ev.category))}
                     style={[blockStyle(start, end, col, totalCols), sticker ? sticker(ev.category, true) : null]}
                   >
-                    <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
+                    <PopOnBlock look={sticker ? look : null}>
                     <Text numberOfLines={3} className="text-[9px] font-medium leading-3 text-foreground">
                       {ev.title}
                     </Text>

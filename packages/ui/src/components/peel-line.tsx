@@ -23,7 +23,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { POP_LIFT, POP_PEEL_FOLD, springPhysics } from '@homeup/core';
+import { POP_LIFT, POP_PEEL_FOLD, springPhysics, type PopLook } from '@homeup/core';
 import { PopHatch } from './pop-hatch';
 import { InkDust } from './ink-dust';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
@@ -81,7 +81,7 @@ export interface PeelLineProps {
   /** The side this line answers to (1 right, -1 left). Both lines can be drawn ahead, at touch-down. */
   forSide: number;
   ink: string;
-  night: boolean;
+  look: PopLook;
   /** Taps only count once the line is open. */
   open: boolean;
   /** A tap on a command of an open line. */
@@ -101,7 +101,7 @@ export function peelShown(fold: number, edges: readonly number[], was: number): 
   return mask;
 }
 
-export function PeelLine({ state, commands, fromLeft, forSide, ink, night, open, onChoose, onHit }: PeelLineProps) {
+export function PeelLine({ state, commands, fromLeft, forSide, ink, look, open, onChoose, onHit }: PeelLineProps) {
   const { fold, shown, edges, chosen, width, side, parked } = state;
   // This line's own measured edges: copied to the row's when its side is the one pulled.
   const mine = useSharedValue<number[]>([]);
@@ -180,7 +180,7 @@ export function PeelLine({ state, commands, fromLeft, forSide, ink, night, open,
           fromLeft={fromLeft}
           forSide={forSide}
           ink={ink}
-          night={night}
+          look={look}
           onPress={open ? () => onChoose(at) : undefined}
           onBox={noteBox}
           onHit={onHit}
@@ -191,10 +191,10 @@ export function PeelLine({ state, commands, fromLeft, forSide, ink, night, open,
 }
 
 /** The place a peeled row shows: outlined and hatched, under the sticker. */
-export function PeelTray({ state, ink, night, corners, reachPx = 0 }: {
+export function PeelTray({ state, ink, look, corners, reachPx = 0 }: {
   state: PeelState;
   ink: string;
-  night: boolean;
+  look: PopLook;
   /** The row's place's corners (HOUP-774): a row in a group slice is square where the slice is. */
   corners?: ViewStyle;
   /** How much wider than the row the tray is drawn (its place in a card): the peel still works on the row's width. */
@@ -207,7 +207,7 @@ export function PeelTray({ state, ink, night, corners, reachPx = 0 }: {
       onLayout={(e) => (state.width.value = e.nativeEvent.layout.width - reachPx)}
       style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 2.5, borderColor: ink, borderRadius: P.cornerPx, overflow: 'hidden' }, corners]}
     >
-      <PopHatch night={night} />
+      <PopHatch look={look} />
     </View>
   );
 }
@@ -219,7 +219,7 @@ function CommandSticker({
   fromLeft,
   forSide,
   ink,
-  night,
+  look,
   onPress,
   onBox,
   onHit,
@@ -230,7 +230,7 @@ function CommandSticker({
   fromLeft: boolean;
   forSide: number;
   ink: string;
-  night: boolean;
+  look: PopLook;
   onPress?: () => void;
   onBox: (at: number, e: LayoutChangeEvent) => void;
   onHit: (at: number) => void;
@@ -345,7 +345,7 @@ function CommandSticker({
         label={command.label}
         icon={command.icon}
         ink={ink}
-        night={night}
+        look={look}
         size="cmd"
         onPress={onPress}
         dropStyle={dropStyle}

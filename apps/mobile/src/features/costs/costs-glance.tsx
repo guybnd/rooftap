@@ -10,8 +10,7 @@ import * as React from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
 import { ArriveView, CardBox, PopOnBlock, PopPressable, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial, memoRow } from '@homeup/ui';
 import {
-  VAPOR,
-  vaporFill,
+  popBlockFill,
   DEFAULT_RECENT_SPEND,
   costCategoryFromUp,
   formatMoney,
@@ -32,8 +31,9 @@ import {
   type RecentSpendPrefs,
   type RecentSpendState,
   type SpendingTransaction,
+  POP_COST_FILL,
 } from '@homeup/core';
-import { CATEGORY_BAR_FILL, CATEGORY_POP, CategoryChip } from './cost-card';
+import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
 import { CostInsightsCard, type CostInsightsCardProps } from './cost-insights';
 import { upBankApi } from './up-bank-api';
 
@@ -140,11 +140,10 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
   const [page, setPage] = React.useState(() => Math.max(0, Math.min(initial, pages.length - 1)));
   const tabsPop = useThemeMaterial().pop;
   const [pageHeights, setPageHeights] = React.useState<Record<string, number>>({});
-  const dotsNight = !!usePopPage().night;
-  const dotsInk = usePopInk();
+  const { look: dotsLook } = usePopPage();
   const dotsOnBlock = usePopBlock() !== null;
   // Pop: ink dots (white on a night panel), the current one long.
-  const dotsPop = tabsPop ? (dotsNight && !dotsOnBlock ? '#FFFFFF' : dotsInk) : null;
+  const dotsPop = tabsPop ? (dotsOnBlock ? dotsLook.ink : dotsLook.text) : null;
   const scroller = React.useRef<ScrollView>(null);
   const at = Math.min(page, pages.length - 1);
   const shown = pages[at];
@@ -320,7 +319,7 @@ function windowSticker(on: boolean, page: ReturnType<typeof usePopPage>, ink: st
   return {
     ...stickerStyle(
       {
-        fill: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.cyan : page.tints.buttonFill,
+        fill: on ? page.tints.picked : page.tints.buttonFill,
         line: 2,
         ink,
         // Picked = pressed all the way in: no drop, moved onto where it was.
@@ -328,7 +327,7 @@ function windowSticker(on: boolean, page: ReturnType<typeof usePopPage>, ink: st
         tone: 'glow',
         shape: 14,
       },
-      page.night
+      page.look
     ),
     paddingHorizontal: 10,
     transform: down ? [{ translateX: 3 }, { translateY: 4 }] : [],
@@ -387,7 +386,7 @@ export function LatestPage({
                 className={cn('flex-1 gap-0.5 px-3 py-2.5', !pop && n > 0 && 'border-l border-border/60', !pop && on && 'bg-muted/50')}
                 style={pop ? windowSticker(on, page, ink) : undefined}
               >
-                <PopOnBlock on={pop && !!page.night}>
+                <PopOnBlock look={pop && page.look.dark ? page.look : null}>
                 <Text className={cn(LABEL, on && 'text-foreground')}>{w.label}</Text>
                 <Text className="text-lg font-semibold text-foreground" style={TABULAR}>
                   {formatMoney(w.cents)}
@@ -465,9 +464,9 @@ function RecentBars({
   const top = Math.max(1, ...bars.map((b) => b.cents), usualDay ?? 0);
   const { pop } = useThemeMaterial();
   const ink = usePopInk();
-  const night = !!usePopPage().night;
+  const { look } = usePopPage();
   // Vapor: bars are bright blocks in the night palette, outlined in ink.
-  const barFill = (color: string) => (night ? vaporFill(color) : color);
+  const barFill = (color: string) => popBlockFill(color, look);
   return (
     <View className="gap-1 px-4 pb-2 pt-3">
       <View style={{ height: BARS_HEIGHT }} className="flex-row items-end gap-[3px]">
@@ -496,7 +495,7 @@ function RecentBars({
                     <View
                       key={seg.category ?? 'none'}
                       className={seg.category ? CATEGORY_BAR_FILL[seg.category] : 'bg-muted-foreground/60'}
-                      style={[{ flex: seg.cents }, pop ? { backgroundColor: barFill(CATEGORY_POP[seg.category ?? 'rest']), borderTopWidth: k ? 1.5 : 0, borderColor: ink } : null]}
+                      style={[{ flex: seg.cents }, pop ? { backgroundColor: barFill(POP_COST_FILL[seg.category ?? 'rest']), borderTopWidth: k ? 1.5 : 0, borderColor: ink } : null]}
                     />
                   ))}
               </View>

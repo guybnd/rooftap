@@ -84,10 +84,10 @@ function FiledCardView({
 /** A small square with a quiet glyph. Pop draws it in its button colour at night, as the add-a-file mock does, and in ink by day, where that colour can be too pale. */
 function HintTile({ Icon }: { Icon: IconComponent }) {
   const { pop } = useThemeMaterial();
-  const { button, night } = usePopPage();
+  const { button, look } = usePopPage();
   return (
     <View className="h-7 w-7 items-center justify-center rounded-[9px] bg-secondary">
-      <Icon size={14} {...(pop && night ? { color: button } : { className: pop ? 'text-foreground' : 'text-muted-foreground' })} />
+      <Icon size={14} {...(pop && look.dark ? { color: button } : { className: pop ? 'text-foreground' : 'text-muted-foreground' })} />
     </View>
   );
 }

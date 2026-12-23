@@ -31,9 +31,8 @@ export interface SwitchProps {
 export function Switch(props: SwitchProps) {
   const material = useThemeMaterial();
   const page = usePopPage();
-  const night = material.scheme === 'dark';
-  const look = React.useMemo(() => switchLook(material.kit, night, page.accent), [material.kit, night, page.accent]);
-  return look ? <KnobSwitch {...props} look={look} sinkPx={switchSink(look, night)} /> : <PlainSwitch {...props} />;
+  const look = React.useMemo(() => switchLook(material.kit, page.accent), [material.kit, page.accent]);
+  return look ? <KnobSwitch {...props} look={look} sinkPx={switchSink(look)} /> : <PlainSwitch {...props} />;
 }
 
 function PlainSwitch({ checked, onChange, label, disabled, className }: SwitchProps) {

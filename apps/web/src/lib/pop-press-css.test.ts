@@ -43,15 +43,15 @@ describe("Pop spring tokens", () => {
       expect.arrayContaining(["--pop-press-down-ms:0ms", "--pop-press-go-ms:0ms", "--pop-press-up-ms:0ms", "--pop-spring-ms:0ms"])
     );
     const css = popCss([]);
-    expect(css).toContain(`[data-theme="pop-day"],[data-theme="pop-night"]{${moving}}`);
-    expect(css).toContain(`@media (prefers-reduced-motion:reduce){[data-theme="pop-day"],[data-theme="pop-night"]{${still}}}`);
+    expect(css).toContain(`[data-look]{${moving}}`);
+    expect(css).toContain(`@media (prefers-reduced-motion:reduce){[data-look]{${still}}}`);
   });
 });
 
 describe("Pop press rules in globals.css", () => {
   const css = fs.readFileSync(path.join(__dirname, "../app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), body: m[2] }));
-  const pressed = rules.filter((r) => /\[data-theme[\^]?="pop-/.test(r.selector) && /:active/.test(r.selector) && /transform|translate/.test(r.body));
+  const pressed = rules.filter((r) => /\[data-look/.test(r.selector) && /:active/.test(r.selector) && /transform|translate/.test(r.body));
 
   it("finds the press rules", () => {
     // Sticker buttons, .pop-press, the two cards, the roof button, row stickers and the flat segment.
@@ -69,7 +69,7 @@ describe("Pop press rules in globals.css", () => {
     }
     // Every one of them comes back up on the up spring.
     const sinking = pressed.filter((r) => /box-shadow:\s*0 0 0 0/.test(r.body)).length;
-    const rising = rules.filter((r) => /\[data-theme\^="pop-"\]/.test(r.selector) && /var\(--pop-press-up-ms\) var\(--pop-press-up\)/.test(r.body)).length;
+    const rising = rules.filter((r) => /\[data-look\]/.test(r.selector) && /var\(--pop-press-up-ms\) var\(--pop-press-up\)/.test(r.body)).length;
     expect(sinking).toBeGreaterThanOrEqual(5);
     expect(rising).toBeGreaterThanOrEqual(5);
   });

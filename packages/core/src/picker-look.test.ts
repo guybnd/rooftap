@@ -29,7 +29,14 @@ import {
   timeChipLabel,
   timeDrumIndexes,
 } from './picker-look';
-import { POP_INK, VAPOR } from './pop-theme';
+import { POP_LOOKS } from './pop-look';
+import { POP_INK } from './pop-theme';
+import { themeKit } from './theme-kit';
+
+/** The night look's colours under short names. */
+const NIGHT = POP_LOOKS.night;
+const VAPOR = { ...NIGHT, ...NIGHT.blocks, sub: NIGHT.textSoft };
+
 
 describe('time drums', () => {
   it('keeps the HH:MM contract and seeds 9:00', () => {
@@ -75,24 +82,24 @@ describe('time drums', () => {
 
 describe('pickerLook', () => {
   it('is the mock by day: accent band, ink outline, 3 px ink drop', () => {
-    const look = pickerLook({ sticker: 'hard' }, false, '#C4F030')!;
+    const look = pickerLook(themeKit('pop-day'), '#C4F030')!;
     expect(look.band).toBe('#C4F030');
     expect(look.bandOutline).toBe(POP_INK);
     expect(pickerDropCss(look.bandDrop)).toBe(`3px 3px 0px 0px ${POP_INK}`);
     expect(look.face).toBe('pop');
   });
   it('is lemon with a pink drop in Vapor', () => {
-    const look = pickerLook({ sticker: 'hard' }, true, '#C4F030')!;
+    const look = pickerLook(themeKit('pop-night'), '#C4F030')!;
     expect(look.band).toBe(VAPOR.lemon);
     expect(look.bandOutline).toBe(VAPOR.ink);
     expect(pickerDropCss(look.bandDrop)).toBe(`3px 3px 0px 0px ${VAPOR.pink}`);
   });
   it('is soft coral in Graphite and null for Hearth', () => {
-    const look = pickerLook({ sticker: 'soft' }, true, '#C4F030')!;
+    const look = pickerLook(themeKit('graphite'), '#C4F030')!;
     expect(look.kind).toBe('soft');
     expect(look.band).toBe('#FF7A59');
     expect(look.face).toBe('sans');
-    expect(pickerLook({ sticker: 'plain' }, false, '#C4F030')).toBeNull();
+    expect(pickerLook(themeKit('ember-day'), '#C4F030')).toBeNull();
   });
 });
 

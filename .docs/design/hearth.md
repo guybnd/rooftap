@@ -336,8 +336,9 @@ This theme breaks several rules on purpose. The sign-off covers each break:
 
 **No browns (Guy, 2026-12-05: "no ugly browns anywhere that reads old like a smoked in old house").** A deep shade of orange, gold or coral reads brown, so warm cards get a bright shadow, gold fills turn lemon, and glyphs on warm tiles are ink. The warning colour is bold ink text, with clean yellow `#FFE566` chips and `#FFCC00` dots. Check each new screen with the brown scanner (`/design/neo-brutalist/brown.js` in the project files).
 
-Web: the `[data-theme="pop-day"]` block in `globals.css`, plus the per-hue and per-page values and the spring tokens from `lib/pop-css.ts`. Phone: `packages/ui/src/theme/sketch.tsx` (`usePopPage`, `popSticker`, Pop branches of `useSketchBox`, `useSketchSmall` and `useSketchControl`), `PopMarker`, `LeadingTile`, `SegmentedControl`, `Button`, `HeroLede`, the tab bar and the ground in `TabGround`. How Pop moves: section 8.2.
+Web: the `[data-theme="pop-day"]` token block and the `[data-look]` rules in `globals.css`, plus the per-hue and per-page values and the spring tokens from `lib/pop-css.ts`. Phone: `packages/ui/src/theme/sketch.tsx` (`usePopPage`, `popSticker`, Pop branches of `useSketchBox`, `useSketchSmall` and `useSketchControl`), `PopMarker`, `LeadingTile`, `SegmentedControl`, `Button`, `HeroLede`, the tab bar and the ground in `TabGround`. How Pop moves: section 8.2.
 
+Every colour of a Pop look is one role in core `pop-look.ts`, and phone and web read the same table. To add a look, follow [new-theme.md](new-theme.md).
 
 **Vapor, Pop's night** (`pop-night`, Guy picked it on 2026-12-05 after seven rounds). It keeps the day's shapes: solid blocks, thick outlines, hard shadows, sticker buttons and marker strokes.
 - The ground is dark purple with a faint cyan grid. Lists, long cards, fields and the bars are purple panels with white text and a pink hard shadow.

@@ -4,7 +4,7 @@
 // theme whose kit draws stickers gets these rules on its data-slot parts. By
 // day the band is the page's Pop accent (`--pop-accent`, set per page by
 // pop-css.ts), the same colour as the switch and the picked chip nearby.
-import { LIGHT_THEME_IDS, PICKER_CALENDAR, PICKER_CHIP, PICKER_DRUM, POP_PRESS, THEME_IDS, pickerDropCss, pickerLook, springCss, themeKit, type ThemeId } from "@homeup/core";
+import { PICKER_CALENDAR, PICKER_CHIP, PICKER_DRUM, POP_PRESS, THEME_IDS, pickerDropCss, pickerLook, springCss, themeKit, type ThemeId } from "@homeup/core";
 
 const BAND = '[data-slot="picker-band"]';
 const CHIP = '[data-slot="picker-chip"]';
@@ -15,8 +15,7 @@ const MUTE = '[data-slot="picker-mute"]';
 
 /** The rules for one theme, or "" when its kit keeps the Hearth picker. */
 export function pickerThemeCss(theme: ThemeId): string {
-  const night = !LIGHT_THEME_IDS.includes(theme);
-  const look = pickerLook(themeKit(theme), night, "var(--pop-accent)");
+  const look = pickerLook(themeKit(theme), "var(--pop-accent)");
   if (!look) return "";
   const t = `[data-theme="${theme}"]`;
   const line = look.kind === "hard" ? PICKER_DRUM.band.border : 0;

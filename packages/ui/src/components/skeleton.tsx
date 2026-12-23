@@ -10,7 +10,7 @@ import * as React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { POP_INK, SKELETON, VAPOR, skeletonInk, skeletonRowWidths } from '@homeup/core';
+import { SKELETON, skeletonInk, skeletonRowWidths } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { CardBox } from './card';
@@ -18,11 +18,9 @@ import { useArriveOnContent } from './arrive';
 import { ScreenBackground } from './screen-background';
 import { useLoop } from '../primitives/use-loop';
 
-/** The theme's ink: Pop's by day or at night, else near-black or white by scheme. */
+/** The colour of the theme's words on a card, as on the web: the bars stand where the words go. */
 function useSkeletonInk(): string {
-  const material = useThemeMaterial();
-  if (material.pop) return material.scheme === 'dark' ? VAPOR.ink : POP_INK;
-  return material.scheme === 'dark' ? '#FFFFFF' : POP_INK;
+  return useThemeMaterial().look.text;
 }
 
 /** The breath every bar, tile and box of the shape shares: opacity 1 to SKELETON.breathTo and back. */
@@ -87,13 +85,12 @@ const POP_RULE: ViewStyle = { height: 2 };
 /** A ghost list card: `rows` ghost rows in the theme's list card, with its dividers. */
 export function SkeletonList({ rows = SKELETON.rows, className }: { rows?: number; className?: string }) {
   const material = useThemeMaterial();
-  const ink = useSkeletonInk();
   return (
     <CardBox className={cn('overflow-hidden rounded-3xl border border-border/60 bg-card', className)}>
       <BreathScope>
         {Array.from({ length: rows }, (_, i) => (
           <React.Fragment key={i}>
-            {i > 0 && <View className="h-px bg-border" style={material.pop ? [POP_RULE, { backgroundColor: material.scheme === 'dark' ? '#43236B' : ink }] : undefined} />}
+            {i > 0 && <View className="h-px bg-border" style={material.pop ? [POP_RULE, { backgroundColor: material.look.rule }] : undefined} />}
             <SkeletonRow index={i} />
           </React.Fragment>
         ))}

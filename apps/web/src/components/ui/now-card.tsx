@@ -22,8 +22,9 @@
 // segmented meter under the meta line (H3: the meter sits with its list).
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
+import { usePopLook } from "@/hooks/use-pop-look";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "@/components/ui/icons";
-import { MOTION_DURATIONS_MS, MOTION_EASE, POP_INK, VAPOR, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink, type PopLook } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
 import { NowCardStack } from "./now-card-stack";
@@ -201,25 +202,25 @@ export interface NowCardDeckSlot {
   /** The card's drop, or "none" where the stack stands in its place. */
   shadow?: string;
   /** Pop: the card in this colour whatever its tiles (Home's card under the today bar, HOUP-884); a bright block with ink text at night. */
-  paint?: { fill: string; night: boolean };
+  paint?: { fill: string; look: PopLook };
 }
 
 /** The CSS a painted card takes (pop-css.ts draws a one-section card the same way). */
-function paintVars({ fill, night }: { fill: string; night: boolean }): CSSProperties {
-  const vars: Record<string, string> = { "--pop-card-fill": fill, "--pop-card-shadow": night ? VAPOR.ink : POP_INK, "--pop-dots": "none" };
-  if (night) {
+function paintVars({ fill, look }: { fill: string; look: PopLook }): CSSProperties {
+  const vars: Record<string, string> = { "--pop-card-fill": fill, "--pop-card-shadow": look.ink, "--pop-dots": "none" };
+  if (look.dark) {
     Object.assign(vars, {
-      "--foreground": VAPOR.ink,
-      "--card-foreground": VAPOR.ink,
-      "--muted-foreground": VAPOR.inkSoft,
-      "--pop-tile-in": VAPOR.ink,
+      "--foreground": look.ink,
+      "--card-foreground": look.ink,
+      "--muted-foreground": look.inkSoft,
+      "--pop-tile-in": look.ink,
       "--pop-glyph-in": fill,
-      "--pop-btn": VAPOR.ink,
-      "--pop-btn-rim": VAPOR.ink,
-      "--pop-btn-text": "#fff",
-      "--pop-warn-text": VAPOR.ink,
-      "--pop-rule": VAPOR.ink,
-      color: VAPOR.ink,
+      "--pop-btn": look.ink,
+      "--pop-btn-rim": look.ink,
+      "--pop-btn-text": look.onBlock,
+      "--pop-warn-text": look.ink,
+      "--pop-rule": look.ink,
+      color: look.ink,
     });
   }
   return vars as CSSProperties;
@@ -260,6 +261,7 @@ type Swipe = { pointerId: number; x: number; y: number; t: number; dragging: boo
 /** Home's big card: a stack of stickers under Pop, a strip of pages elsewhere. */
 export function NowCardPager(props: NowCardPagerProps) {
   const { theme } = useTheme();
+  const look = usePopLook();
   // Under Pop the big card is a stack, on every width. A mouse drags it the
   // way a finger does, and the arrows below step through it. Desktop finishes
   // with a tick beside the title instead of the slide track, and the tick
@@ -270,7 +272,7 @@ export function NowCardPager(props: NowCardPagerProps) {
         items={props.items}
         className={props.className}
         finishAs={props.finishAs}
-        night={theme === "pop-night"}
+        look={look}
         fill={props.fill}
         onTop={props.onTop}
         handle={props.handle}

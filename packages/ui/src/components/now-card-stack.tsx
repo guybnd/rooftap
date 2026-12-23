@@ -46,10 +46,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   POP_CARD_STAMP,
-  POP_INK,
   NOW_QUEUE_MAX,
   POP_STACK,
-  VAPOR,
   nowQueueIndex,
   nowStackHeight,
   nowStackPlace,
@@ -61,6 +59,7 @@ import {
   popTile,
   sectionHue,
   springPhysics,
+  type PopLook,
 } from '@homeup/core';
 import { popPressThud, usePopPress, type PopPress } from '../primitives/pop-press';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -208,16 +207,16 @@ function useDeck(): Deck {
 }
 
 /** The fill and the deep shade of a card of this section (the colours `useSketchBox({ main: true })` gives the real card). */
-function cardColours(sectionId: string, night: boolean): { fill: string; shade: string } {
-  const tile = popTile(sectionHue(sectionId), night);
+function cardColours(sectionId: string, look: PopLook): { fill: string; shade: string } {
+  const tile = popTile(sectionHue(sectionId), look);
   return { fill: tile.cardFill, shade: tile.cardShadow };
 }
 
 export function NowCardStack({ items, className, style, gap = 16, fill: cardFill, onTop, handle, link }: NowCardPagerProps) {
   const still = useStillMotion();
-  const night = !!usePopPage().night;
-  const off = night ? NIGHT_STEP : DAY_STEP;
-  const ink = night ? VAPOR.ink : POP_INK;
+  const { look } = usePopPage();
+  const off = look.dark ? NIGHT_STEP : DAY_STEP;
+  const ink = look.ink;
   const deck = useDeck();
 
   // Which item is on top once the stack has landed (null follows the head) and
@@ -842,7 +841,7 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
   // so the card has no strip of its own.
   const stripFor = (place: number, count: number) => (count > 1 && !cardFill ? { index: place, count, onPick: (to: number) => void goTo(to) } : undefined);
   const live = !leaving;
-  const shared = { deck, off, night, onContent, fill: cardFill, presses: presses.current };
+  const shared = { deck, off, look, onContent, fill: cardFill, presses: presses.current };
   // Draw order lives on the UI thread: each card's zIndex (cardLayer) puts the top card and any card
   // in the air over the rest as the stack moves. React's sibling order never changes as the stack moves
   // (queue order, back to front, so before the first UI frame the top card is still drawn last).
@@ -859,7 +858,7 @@ export function NowCardStack({ items, className, style, gap = 16, fill: cardFill
             always over the edges. */}
         {stacked &&
           order.map(({ item, q }) => (
-            <StackEdge key={`edge:${item.id}`} deck={deck} rank={origin + q} off={off} ink={ink} fill={cardFill ?? cardColours(item.sectionId, night).fill} />
+            <StackEdge key={`edge:${item.id}`} deck={deck} rank={origin + q} off={off} ink={ink} fill={cardFill ?? cardColours(item.sectionId, look).fill} />
           ))}
         {(() => {
           const leavingCard = leaving && (
@@ -1006,7 +1005,7 @@ interface StackCardProps {
   /** The card React last saw land on top: it opens, unfolds and can be finished. */
   top: boolean;
   off: { dx: number; dy: number };
-  night: boolean;
+  look: PopLook;
   /** Cards stand under the top one, so it has no drop of its own. */
   stacked: boolean;
   strip?: { index: number; count: number; onPick: (at: number) => void };
@@ -1024,7 +1023,7 @@ interface StackCardProps {
   fill?: string | null;
 }
 
-function StackCard({ deck, item, rank, leaving = false, top, off, night, stacked, strip, pan, expanded, onToggleExpanded, onComplete, stamp, dust = 0, onContent, presses, fill: cardFill }: StackCardProps) {
+function StackCard({ deck, item, rank, leaving = false, top, off, look, stacked, strip, pan, expanded, onToggleExpanded, onComplete, stamp, dust = 0, onContent, presses, fill: cardFill }: StackCardProps) {
   const press = usePopPress();
   React.useLayoutEffect(() => {
     presses.set(item.id, press);
@@ -1032,9 +1031,9 @@ function StackCard({ deck, item, rank, leaving = false, top, off, night, stacked
       if (presses.get(item.id) === press) presses.delete(item.id);
     };
   }, [presses, item.id, press]);
-  const colours = cardColours(item.sectionId, night);
+  const colours = cardColours(item.sectionId, look);
   const fill = cardFill ?? colours.fill;
-  const shade = cardFill ? (night ? VAPOR.ink : POP_INK) : colours.shade;
+  const shade = cardFill ? look.ink : colours.shade;
   const { dx, dy } = off;
   const sink = press.sink;
   // Everything the animated views read is a shared value, so they are made once and never drawn again by React.
@@ -1178,7 +1177,7 @@ function StackCard({ deck, item, rank, leaving = false, top, off, night, stacked
 
   // The shadow and the veil draw on their moving views themselves (Home's view budget). Their look changes
   // only with the theme or the card's colour, the only times those views are made again.
-  const veilInk = night ? VAPOR.ink : POP_INK;
+  const veilInk = look.ink;
   const dropLook = React.useMemo(() => ({ boxShadow: `${dx}px ${dy}px 0px 0px ${shade}` }), [dx, dy, shade]);
   const veilLook = React.useMemo(() => ({ borderWidth: SKETCH_LINE, borderColor: veilInk, backgroundColor: fill }), [veilInk, fill]);
   // The animated views, made once (frozen-slots.tsx): React never draws them again, so a redraw of the
@@ -1247,7 +1246,7 @@ function StackCard({ deck, item, rank, leaving = false, top, off, night, stacked
     stampInk: stamp ? (
       <>
         <DoneStamp big delayMs={POP_CARD_STAMP.delayMs} onHit={stamp} />
-        {stampBox && dust > 0 && <InkDust key={dust} width={stampBox.w} height={stampBox.h} colour={night ? VAPOR.pink : POP_INK} shape={POP_CARD_STAMP.dust} />}
+        {stampBox && dust > 0 && <InkDust key={dust} width={stampBox.w} height={stampBox.h} colour={look.glow} shape={POP_CARD_STAMP.dust} />}
       </>
     ) : null,
   };

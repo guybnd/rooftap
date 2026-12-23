@@ -8,7 +8,7 @@
 // sticker, and the folded strip as an SVG polygon over it.
 
 import type { ReactNode } from 'react';
-import { POP_LIFT, POP_MOVE_CORNERS, POP_PEEL_FOLD, VAPOR } from '@homeup/core';
+import { POP_LIFT, POP_MOVE_CORNERS, POP_PEEL_FOLD, popColour, popPick, type PopLook } from '@homeup/core';
 
 // The command's hand-cut corners: each one a little oval (the next corner's radius across).
 const CMD_C = POP_MOVE_CORNERS.cmd;
@@ -116,17 +116,15 @@ function stampAt(ms: number, s0: number, r0: number): { s: number; r: number; sh
 }
 
 /** The place a peeled row shows: outlined and hatched, under the sticker. */
-export function PeelTray({ night }: { night: boolean }) {
+export function PeelTray({ look }: { look: PopLook }) {
   return (
     <div
       aria-hidden
       className="pointer-events-none absolute inset-0"
       style={{
-        border: '2.5px solid var(--pop-ink, #161616)',
+        border: `2.5px solid ${look.ink}`,
         borderRadius: P.cornerPx,
-        background: night
-          ? `repeating-linear-gradient(135deg, rgba(234,220,255,.24) 0, rgba(234,220,255,.24) 1.5px, transparent 1.5px, transparent 6px), ${VAPOR.panel}`
-          : 'repeating-linear-gradient(135deg, rgba(22,22,22,.26) 0, rgba(22,22,22,.26) 1.5px, transparent 1.5px, transparent 6px), #fff',
+        background: `repeating-linear-gradient(135deg, ${look.hatch} 0, ${look.hatch} 1.5px, transparent 1.5px, transparent 6px), ${look.panel}`,
       }}
     />
   );
@@ -137,7 +135,7 @@ interface Props {
   moves: PeelCommandMove[];
   /** True when the pull is to the right, so the line sits on the left. */
   fromLeft: boolean;
-  night: boolean;
+  look: PopLook;
   /** Taps only count once the line is open. */
   open: boolean;
   onChoose: (at: number) => void;
@@ -150,7 +148,7 @@ interface Props {
  * goes back down. The sticker's clip-path also clips its hit area, so a tap on the uncovered part
  * of the tray reaches them.
  */
-export function PeelLine({ commands, moves, fromLeft, night, open, onChoose, onBox }: Props) {
+export function PeelLine({ commands, moves, fromLeft, look, open, onChoose, onBox }: Props) {
   return (
     <div
       className="pointer-events-none absolute inset-0 z-[5] flex items-center"
@@ -176,7 +174,7 @@ export function PeelLine({ commands, moves, fromLeft, night, open, onChoose, onB
           sh = st.sh;
           dx = m.stamp.hop.x;
         }
-        const ink = 'var(--pop-ink, #161616)';
+        const { ink } = look;
         return (
           <button
             key={command.label}
@@ -192,11 +190,11 @@ export function PeelLine({ commands, moves, fromLeft, night, open, onChoose, onB
               pointerEvents: open ? 'auto' : 'none',
               height: P.cmdHeightPx,
               padding: '0 10px 0 8px',
-              background: night ? fill.night : fill.day,
-              color: night ? VAPOR.ink : ink,
+              background: popPick(look, fill),
+              color: ink,
               border: `2.5px solid ${ink}`,
               borderRadius: CMD_CORNERS,
-              boxShadow: `${P.cmdDrop[0] * sh}px ${P.cmdDrop[1] * sh}px 0 0 ${night ? fill.nightDrop : ink}`,
+              boxShadow: `${P.cmdDrop[0] * sh}px ${P.cmdDrop[1] * sh}px 0 0 ${look.dark ? popColour(look, fill.nightDrop) : ink}`,
               fontFamily: 'var(--font-pop), var(--font-sans)',
               fontWeight: 400,
               fontSize: 12,

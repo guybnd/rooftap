@@ -32,7 +32,7 @@ function slapKeys(): Keyframe[] {
 }
 
 function underPop(el: Element): boolean {
-  return !!el.closest('[data-theme^="pop-"]');
+  return !!el.closest('[data-look]');
 }
 
 /**

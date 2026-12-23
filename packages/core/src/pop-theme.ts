@@ -8,20 +8,20 @@
 // warm hue (orange, gold, coral) reads brown, so warm hues get bright
 // shadows and ink glyphs, and gold fills turn lemon.
 import { clampChroma, formatHex, hsl as toHsl, oklch as toOklch } from 'culori';
+import { PERSON_COLOURS, POP_STATUS } from './pop-palette';
+import { POP_LOOKS, type PopBlockName, type PopLook } from './pop-look';
 import { SECTION_HUES, isCustomHue, type NamedHue, type SectionHue } from './section-hues';
 import { conditionForWeatherCode } from './weather-tips';
 
 /** Pop's ink: outlines, text and hard shadows. */
-export const POP_INK = '#161616';
+export const POP_INK = POP_LOOKS.day.ink;
 /** Pop's secondary text. Never grey. */
-export const POP_INK_SOFT = '#2C2C36';
-/** Warning chips and dots: clean yellow, never amber. */
-export const POP_WARN_CHIP = '#FFE566';
-export const POP_WARN_DOT = '#FFCC00';
+export const POP_INK_SOFT = POP_LOOKS.day.textSoft;
 /** The roof (capture) button. */
 export const POP_ROOF = '#E8452C';
 
-export interface PopPage {
+/** A page's four colours. */
+export interface PopPageColours {
   /** The page colour: the section hue at full strength. */
   page: string;
   /** The opposite accent: the picked filter, the main button, marker strokes. */
@@ -30,8 +30,11 @@ export interface PopPage {
   ground: string;
   /** The cool colour sticker buttons are tinted with. */
   button: string;
-  /** Set on Vapor (night) page sets: popTints then paints the night values. */
-  night?: boolean;
+}
+
+export interface PopPage extends PopPageColours {
+  /** The look these colours belong to (pop-look.ts): popTints and every part on the page read its roles. */
+  look: PopLook;
 }
 
 /**
@@ -39,7 +42,7 @@ export interface PopPage {
  * mocks; the rest follow the same rule: the accent is the opposite hue, and
  * the ground and button tints are cool when the hue is yellow or orange.
  */
-export const POP_PAGES: Record<NamedHue, PopPage> = {
+export const POP_PAGES: Record<NamedHue, PopPageColours> = {
   coral: { page: '#FF5A6E', accent: '#C4F030', ground: '#12C4A4', button: '#FF5A6E' },
   lilac: { page: '#8B6CF6', accent: '#F5EE22', ground: '#8B6CF6', button: '#8B6CF6' },
   mint: { page: '#22C46A', accent: '#FF4FA3', ground: '#22C46A', button: '#22C46A' },
@@ -93,11 +96,23 @@ export function popCalm(fill: string): string {
   return hex(l, c * 0.85, h);
 }
 
+// One object per hue and look, so a style that keys on the page keeps still.
+const popPages = new Map<string, PopPage>();
+
 /** A page set for any hue; a module's own colour gets one worked out the same way. */
-export function popPage(hue: SectionHue, night = false): PopPage {
-  if (night) {
-    const fill = vaporFill(isCustomHue(hue) ? hue : POP_PAGES[hue].page);
-    return { page: fill, accent: VAPOR.pink, ground: VAPOR.ground, button: VAPOR.cyan, night: true };
+export function popPage(hue: SectionHue, look: PopLook = POP_LOOKS.day): PopPage {
+  const key = `${look.id}:${hue}`;
+  const held = popPages.get(key);
+  if (held) return held;
+  const page = Object.freeze({ ...workOutPopPage(hue, look), look });
+  popPages.set(key, page);
+  return page;
+}
+
+function workOutPopPage(hue: SectionHue, look: PopLook): PopPageColours {
+  if (look.blocks) {
+    const fill = popBlockFill(isCustomHue(hue) ? hue : POP_PAGES[hue].page, look);
+    return { page: fill, accent: look.blocks[look.fixed.accent], ground: look.ground, button: look.blocks[look.fixed.button] };
   }
   if (!isCustomHue(hue)) return POP_PAGES[hue];
   const { l, c, h } = oklchOf(hue);
@@ -132,23 +147,22 @@ export interface PopTile {
 const popTiles = new Map<string, PopTile>();
 
 /** A hue's card, tile and sticker colours under Pop. The same object for the same hue and look. */
-export function popTile(hue: SectionHue, night = false): PopTile {
-  const key = `${night ? 'n' : 'd'}:${hue}`;
+export function popTile(hue: SectionHue, look: PopLook = POP_LOOKS.day): PopTile {
+  const key = `${look.id}:${hue}`;
   const held = popTiles.get(key);
   if (held) return held;
-  const tile = Object.freeze(workOutPopTile(hue, night));
+  const tile = Object.freeze(workOutPopTile(hue, look));
   popTiles.set(key, tile);
   return tile;
 }
 
-function workOutPopTile(hue: SectionHue, night: boolean): PopTile {
+function workOutPopTile(hue: SectionHue, look: PopLook): PopTile {
   const base = baseOf(hue);
-  if (night) {
-    // Vapor: solid blocks in one of five night colours, ink glyphs, and a
+  if (look.blocks) {
+    // A dark look: solid blocks in one of its five colours, ink glyphs, and a
     // hard shadow in a deep shade of the block (audit pick, Dec 5).
-    const name = vaporName(base);
-    const fill = VAPOR[name];
-    return { cardFill: fill, cardShadow: popDeepShade(fill, VAPOR.ink), tile: fill, glyph: VAPOR.ink, sticker: fill, stickerOpen: fill };
+    const fill = popBlockFill(base, look);
+    return { cardFill: fill, cardShadow: popDeepShade(fill, look.ink), tile: fill, glyph: look.ink, sticker: fill, stickerOpen: fill };
   }
   const { h } = oklchOf(base);
   const warm = isWarmHue(base);
@@ -184,6 +198,16 @@ export interface PopTints {
   markTab: string;
   /** A keyword picture after a row title: a deep shade of the button colour (cool on warm pages, so never brown). */
   keywordMark: string;
+  /** The main button, and the thumb of the slide to finish. */
+  main: string;
+  /** The picked tab or tile among stickers. */
+  picked: string;
+  /** A progress meter's fill. */
+  meter: string;
+  /** Chart columns: the strong series, the soft one, and a two-step meter's track. */
+  chartStrong: string;
+  chartSoft: string;
+  meterTrack: string;
 }
 
 function mix(a: string, b: string, t: number): string {
@@ -200,36 +224,52 @@ function mix(a: string, b: string, t: number): string {
 }
 
 export function popTints(page: PopPage): PopTints {
-  if (page.night) {
+  const { look } = page;
+  if (look.blocks) {
+    const { blocks, fixed } = look;
     const p = oklchOf(page.page);
     // Section labels and the picked tab: a deep stroke of the page colour,
     // pink on lemon pages (a deep yellow goes brown).
-    const deepHue = vaporName(page.page) === 'lemon' ? oklchOf(VAPOR.pink).h : p.h;
+    const deepHue = popBlockName(page.page) === 'lemon' ? oklchOf(blocks.pink).h : p.h;
     return {
-      ground: VAPOR.ground,
-      buttonFill: VAPOR.cyan,
-      fieldFill: VAPOR.panel,
-      barFill: VAPOR.panel,
-      markHero: VAPOR.lemon,
+      ground: look.ground,
+      buttonFill: page.button,
+      fieldFill: look.panel,
+      barFill: look.panel,
+      markHero: blocks[fixed.hero],
       markLabel: hex(0.45, 0.16, deepHue),
       markTab: hex(0.45, 0.16, deepHue),
-      keywordMark: VAPOR.cyan,
+      keywordMark: page.button,
+      main: blocks[fixed.main],
+      picked: page.accent,
+      meter: blocks[fixed.meter],
+      chartStrong: page.button,
+      chartSoft: blocks[fixed.chartSoft],
+      meterTrack: blocks[fixed.main],
     };
   }
   const b = oklchOf(page.button);
   const a = oklchOf(page.accent);
   const p = oklchOf(page.page);
+  const markHero = hex(Math.max(a.l, 0.74), a.c, a.h);
+  const buttonFill = hex(0.92, 0.07, b.h);
   return {
     ground: mix('#FFFFFF', page.ground, 0.09),
-    buttonFill: hex(0.92, 0.07, b.h),
+    buttonFill,
     fieldFill: hex(0.965, 0.03, b.h),
     barFill: hex(0.95, 0.045, b.h),
-    markHero: hex(Math.max(a.l, 0.74), a.c, a.h),
+    markHero,
     // Pale marks are a white mix (pale yellows at low chroma read khaki).
     markLabel: mix(page.accent, '#FFFFFF', 0.42),
     // A gold page colour goes lemon, never a dark gold.
     markTab: isWarmHue(page.page) && p.h >= 60 ? hex(0.9, 0.17, p.h + 12) : hex(0.8, 0.17, p.h),
     keywordMark: hex(0.5, 0.2, b.h),
+    main: page.accent,
+    picked: markHero,
+    meter: page.page,
+    chartStrong: page.page,
+    chartSoft: buttonFill,
+    meterTrack: look.panel,
   };
 }
 
@@ -344,8 +384,6 @@ export const DONE_STAMP = {
   squashScale: 0.86,
   overshootScale: 1.04,
   tiltDeg: -8,
-  /** Sticker fill and ink in Pop day; other themes use their success colour. */
-  fill: '#D2F53C',
 } as const;
 
 /** The thin line through a done item's label: draw time and where it sits (fraction of the line box). */
@@ -355,19 +393,6 @@ export const DONE_LINE = { drawMs: 150, top: 0.58, thickness: 1.8 } as const;
 export const DONE_TEXT_OPACITY = 0.5;
 
 
-// ── Vapor: Pop's night (Guy picked Dec 5) ───────────────────────────────────
-// A dark purple ground with a faint cyan grid, purple panels for lists, and
-// five bright night colours at one strength for blocks, tiles and stickers.
-// Ink outlines and hard shadows stay. No brown, tan or amber.
-
-export type VaporName = 'pink' | 'lemon' | 'mint' | 'cyan' | 'lavender';
-
-/**
- * Pop meter status colours (audit pick meters A): the same in day and night.
- * fine = teal, low = yellow, over or expired = red. Progress meters keep the
- * page colour instead.
- */
-export const POP_STATUS = { fine: '#14C2B0', low: '#F5EE22', over: '#FF4D5E' } as const;
 export type PopStatus = keyof typeof POP_STATUS;
 
 /** Map a theme fill class (bg-success, bg-warning, bg-destructive) to a Pop status. */
@@ -378,12 +403,6 @@ export function popStatusOfClass(fillClass: string | undefined): PopStatus | nul
   return null;
 }
 
-/**
- * Pop person colours, in the order a household hands them out (Guy's pick,
- * Dec 7): mint, purple, pink, then yellow, then cyan. Neighbours contrast, so
- * the first two or three people never get close colours. All carry ink text.
- */
-export const PERSON_COLOURS = ['#35F3B5', '#C09AFF', '#FF7FC0', '#F7ED6C', '#45DCFC'] as const;
 
 let householdOrder: readonly string[] = [];
 
@@ -414,32 +433,8 @@ export function popPersonColour(userId: string): string {
   return PERSON_COLOURS[h % PERSON_COLOURS.length];
 }
 
-export const VAPOR = {
-  pink: '#FF7FC0',
-  lemon: '#F7ED6C',
-  mint: '#35F3B5',
-  cyan: '#45DCFC',
-  lavender: '#C09AFF',
-  /** The page ground. */
-  ground: '#1A0034',
-  /** The faint grid on the ground (cyan, about 12%). */
-  grid: 'rgba(90, 205, 245, 0.12)',
-  /** Lists, long cards, the bottom bar and fields. */
-  panel: '#300D55',
-  /** Dividers inside panels. */
-  divider: '#43236B',
-  /** Outlines and text on bright blocks. */
-  ink: '#1A0B3A',
-  /** Text on the ground and on panels. */
-  text: '#FFFFFF',
-  /** Secondary text on the ground and on panels. */
-  sub: '#EADCFF',
-  /** Secondary text on bright blocks. */
-  inkSoft: '#3B2466',
-} as const;
-
-/** Each night colour's hard-shadow partner. */
-export const VAPOR_OPPOSITE: Record<VaporName, VaporName> = {
+/** Each block colour's opposite: the hard-shadow partner a dark look pairs it with. */
+export const POP_BLOCK_OPPOSITE: Record<PopBlockName, PopBlockName> = {
   pink: 'cyan',
   cyan: 'pink',
   lemon: 'pink',
@@ -447,8 +442,8 @@ export const VAPOR_OPPOSITE: Record<VaporName, VaporName> = {
   lavender: 'mint',
 };
 
-/** The night colour a hue maps to: reds and oranges pink, yellows lemon, greens mint, blues cyan, violets lavender. */
-export function vaporName(color: string): VaporName {
+/** The block colour a hue maps to: reds and oranges pink, yellows lemon, greens mint, blues cyan, violets lavender. */
+export function popBlockName(color: string): PopBlockName {
   const o = toHsl(color);
   if (!o || (o.s ?? 0) < 0.08 || o.h === undefined) return 'cyan';
   const h = o.h;
@@ -459,13 +454,15 @@ export function vaporName(color: string): VaporName {
   return 'lavender';
 }
 
-/** A hue's night colour. */
-export function vaporFill(color: string): string {
-  return VAPOR[vaporName(color)];
+/** A hue's block colour under a dark look; the colour itself under a light one. */
+export function popBlockFill(color: string, look: PopLook): string {
+  return look.blocks ? look.blocks[popBlockName(color)] : color;
 }
 
-/** The big number's night marker: three hard bands, top to bottom. */
-export const VAPOR_HERO_BANDS: readonly [string, string, string] = [VAPOR.lemon, mix(VAPOR.lemon, VAPOR.pink, 0.5), VAPOR.pink];
+/** The opposite of a block colour under a dark look (a web card's drop, a widget's shadow). */
+export function popBlockOpposite(fill: string, look: PopLook): string {
+  return look.blocks ? look.blocks[POP_BLOCK_OPPOSITE[popBlockName(fill)]] : look.ink;
+}
 
 /**
  * Home feed colour (Guy's pick H, Dec 6): an overdue card fills pink-red and
@@ -475,10 +472,9 @@ export const VAPOR_HERO_BANDS: readonly [string, string, string] = [VAPOR.lemon,
  */
 export type FeedRowTone = 'late' | 'today';
 
-export const POP_DUE_FILL: Record<FeedRowTone, { day: string; night: string }> = {
-  late: { day: '#FF9AA6', night: VAPOR.pink },
-  today: { day: '#FFE14D', night: VAPOR.lemon },
-};
+export function popDueFill(tone: FeedRowTone, look: PopLook): string {
+  return look[tone];
+}
 
 /** A to-do's due colour by its due date (YYYY-MM-DD): late before today, today on it, none later or undated. */
 export function taskDueTone(dueISO: string | null | undefined, todayISO: string): FeedRowTone | null {
@@ -498,11 +494,10 @@ export function feedGroupTone(groupKey: string, todayISO: string): FeedRowTone |
 /**
  * A household member's pill colour: the same colour as their avatar
  * (popPersonColour), so a pill and a face always match (Guy, Dec 6). Null for
- * an unknown or missing id. `night` is kept for callers; the avatar colours
- * already read on both grounds.
+ * an unknown or missing id. The same in every look: the avatar colours read
+ * on both grounds.
  */
-export function memberColor(userId: string | null | undefined, memberIds: readonly string[], night = false): string | null {
-  void night;
+export function memberColor(userId: string | null | undefined, memberIds: readonly string[]): string | null {
   if (!userId || !memberIds.includes(userId)) return null;
   return popPersonColour(userId);
 }
@@ -515,12 +510,11 @@ export function memberColor(userId: string | null | undefined, memberIds: readon
 export function memberColors(
   item: { assignedTo?: string | null; assignees?: readonly string[] | null },
   memberIds: readonly string[],
-  night = false,
 ): string[] {
   const ids = item.assignees && item.assignees.length > 0 ? item.assignees : item.assignedTo ? [item.assignedTo] : [];
   const out: string[] = [];
   for (const id of new Set(ids)) {
-    const c = memberColor(id, memberIds, night);
+    const c = memberColor(id, memberIds);
     if (c) out.push(c);
   }
   return out;
@@ -563,14 +557,15 @@ export const POP_SKY = {
 } as const;
 export type PopSkyName = keyof typeof POP_SKY;
 
-const VAPOR_SKY: Record<PopSkyName, string> = {
-  sun: VAPOR.lemon,
-  cloud: VAPOR.cyan,
-  rain: VAPOR.cyan,
-  snow: VAPOR.cyan,
-  night: VAPOR.lavender,
-  sunset: VAPOR.pink,
-  drying: VAPOR.mint,
+/** The same skies as a dark look's block colours. */
+const POP_SKY_BLOCK: Record<PopSkyName, PopBlockName> = {
+  sun: 'lemon',
+  cloud: 'cyan',
+  rain: 'cyan',
+  snow: 'cyan',
+  night: 'lavender',
+  sunset: 'pink',
+  drying: 'mint',
 };
 
 /**
@@ -635,20 +630,20 @@ export function popSkyName(weatherCode: number, afterSunset = false): PopSkyName
   return 'cloud';
 }
 
-/** A sky colour's fill and hard shadow (a deeper shade of the fill, or ink) for Pop day or Vapor night. */
-export function popSkyFill(name: PopSkyName, night = false): { fill: string; shadow: string } {
-  const fill = night ? VAPOR_SKY[name] : POP_SKY[name];
-  return { fill, shadow: night ? VAPOR.ink : popDeepShade(fill) };
+/** A sky colour's fill and hard shadow (a deeper shade of the fill, or ink) in a look. */
+export function popSkyFill(name: PopSkyName, look: PopLook = POP_LOOKS.day): { fill: string; shadow: string } {
+  const fill = look.blocks ? look.blocks[POP_SKY_BLOCK[name]] : POP_SKY[name];
+  return { fill, shadow: look.blocks ? look.ink : popDeepShade(fill, look.ink) };
 }
 
 /**
  * The soft band's fill (round 4 "Soft", HOUP-883): by day the sky colour washed toward white; at night the night
  * sky colour at a low opacity over the ground, so the band sits back on the dark page too.
  */
-export function popSkyWash(name: PopSkyName, night = false): string {
-  if (night) {
+export function popSkyWash(name: PopSkyName, look: PopLook = POP_LOOKS.day): string {
+  if (look.blocks) {
     const a = Math.round(POP_SKY_BAND.nightWash * 255).toString(16).padStart(2, '0');
-    return `${VAPOR_SKY[name]}${a}`.toUpperCase();
+    return `${look.blocks[POP_SKY_BLOCK[name]]}${a}`.toUpperCase();
   }
   const hex = POP_SKY[name].slice(1);
   const out = [0, 2, 4].map((i) => {

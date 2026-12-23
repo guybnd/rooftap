@@ -7,12 +7,7 @@ import type { Agent } from '@homeup/core';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, PlusIcon, XIcon } from "@/components/ui/icons";
-import { useRows } from '@homeup/core';
-
-const AGENT_COLORS = [
-  "#ef4444", "#f97316", "#f59e0b", "#84cc16", "#22c55e",
-  "#06b6d4", "#3b82f6", "#6366f1", "#a855f7", "#ec4899",
-];
+import { pickAgentColor, useRows } from '@homeup/core';
 
 interface AgentSelectorProps {
   value: string | null;
@@ -44,11 +39,7 @@ export function AgentSelector({ value, onChange }: AgentSelectorProps) {
 
   const handleAdd = () => {
     if (!newName.trim() || !group) return;
-    const used = new Set(agents.map((a) => a.color));
-    const available = AGENT_COLORS.filter((c) => !used.has(c));
-    const color = (available.length > 0 ? available : AGENT_COLORS)[
-      Math.floor(Math.random() * (available.length > 0 ? available : AGENT_COLORS).length)
-    ];
+    const color = pickAgentColor(agents);
     const id = crypto.randomUUID();
     writeRow({
       id,

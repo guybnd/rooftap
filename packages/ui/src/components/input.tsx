@@ -8,13 +8,10 @@ import { cn } from '../lib/cn';
 import { useSketchControl } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopOnBlockContext } from '../theme/pop-ink';
-import { VAPOR } from '@homeup/core';
 
 // Pop: room inside the pill so text never touches the outline; flat (a
 // shadow means press, audit pick Dec 5).
 const POP_FIELD: TextStyle = { paddingHorizontal: 14, minHeight: 40 };
-
-const INK_TEXT: TextStyle = { color: VAPOR.ink };
 
 export interface InputProps extends TextInputProps {
   className?: string;
@@ -33,11 +30,12 @@ function Input({ className, ref, style, ...props }: InputProps) {
   const sketch = bare ? undefined : control && pop ? [control, POP_FIELD] : control;
   // Vapor: on a bright block the field is white, so its text and hint go ink
   // (a TextInput doesn't take the block's ink from Text).
-  const onBlock = React.useContext(PopOnBlockContext) && pop;
-  const ink = onBlock ? INK_TEXT : undefined;
+  const block = React.useContext(PopOnBlockContext);
+  const onBlock = pop ? block : null;
+  const ink = onBlock?.ink;
   return (
     <TextInput
-      placeholderTextColor={onBlock ? VAPOR.inkSoft : undefined}
+      placeholderTextColor={onBlock?.soft.color}
       ref={ref}
       className={cn(
         // NativeWind's `placeholder:` variant maps to the native

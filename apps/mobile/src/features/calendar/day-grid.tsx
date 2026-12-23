@@ -28,32 +28,17 @@ import {
   type Appointment,
   type GoogleCalendarEventWithAttribution,
   type GroupEvent,
+  popEventFill,
 } from '@homeup/core';
 import { PopOnBlock, Text, cn, haptics, stickerStyle, useThemeMaterial } from '@homeup/ui';
 import { FOCUS_SCROLL_MS, FocusTint } from '@/components/focus-flash';
-
-// Pop (Guy's pick "event stickers", Dec 7): by day and night an event is a
-// soft-filled sticker in its category colour, ink outline and a hard drop,
-// lettered in ink. Replaces the night-only blocks (audit pick nightlow A).
-export const POP_EVENT_FILL: Record<string, string> = {
-  calendar: '#B5E2FF',
-  general: '#D9DEFF',
-  medical: '#FFBDC2',
-  social: '#F6C7FF',
-  household: '#ABF0D2',
-  finance: '#FCEA7F',
-  school: '#C9C2FF',
-  travel: '#A8EEFF',
-  work: '#FFD3A8',
-};
 
 /** The sticker style for an event under Pop, or null off Pop. `small` is the week grid's thin blocks. */
 export function usePopEventSticker(): ((kind: string, small?: boolean) => ViewStyle) | null {
   const material = useThemeMaterial();
   if (!material.pop) return null;
-  const night = material.scheme === 'dark';
   return (kind, small) =>
-    stickerStyle({ fill: POP_EVENT_FILL[kind] ?? POP_EVENT_FILL.general, line: small ? 1.5 : 2, drop: small ? [1, 2] : 's', tone: 'glow', shape: 'none' }, night);
+    stickerStyle({ fill: popEventFill(kind), line: small ? 1.5 : 2, drop: small ? [1, 2] : 's', tone: 'glow', shape: 'none' }, material.look);
 }
 
 /** A Google event's kind for its sticker: a suggestion keeps its dashed nudge. */
@@ -201,7 +186,7 @@ export function DayGrid({
   const timedEvents = groupEvents.filter((ev) => !ev.is_all_day && isEventStartDay(ev, day));
   // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
   const sticker = usePopEventSticker();
-  const night = useThemeMaterial().scheme === 'dark';
+  const { look } = useThemeMaterial();
   const dayLayout = computeDayOverlapLayout({ appointments, durationMinutes, calendar: calendarEvents, events: timedEvents });
   const appointmentLayout = dayLayout.appointments;
   const eventLayout = dayLayout.events;
@@ -262,7 +247,7 @@ export function DayGrid({
               className={`absolute z-10 overflow-hidden rounded-md px-1.5 py-1 ${calendarEventClasses(ev)}`}
               style={[{ top, height, left: `${col * widthPercent}%`, right: `${100 - (col + 1) * widthPercent}%`, marginRight: sticker ? 4 : 0 }, sticker && calendarStickerKind(ev) ? sticker('calendar') : null]}
             >
-              <PopOnBlock on={Boolean(sticker && calendarStickerKind(ev))} ink={night ? 'night' : 'day'}>
+              <PopOnBlock look={sticker && calendarStickerKind(ev) ? look : null}>
               <BlockText
                 time={formatClockTime(new Date(ev.starts_at))}
                 title={ev.title || 'Untitled event'}
@@ -286,7 +271,7 @@ export function DayGrid({
               className={cn('absolute z-10 overflow-hidden rounded-md px-1.5 py-1', groupEventClasses(ev.category))}
               style={[{ top, height, left: `${col * widthPercent}%`, right: `${100 - (col + 1) * widthPercent}%`, marginRight: sticker ? 4 : 0 }, sticker ? sticker(ev.category) : null]}
             >
-              <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
+              <PopOnBlock look={sticker ? look : null}>
               <BlockText
                 time={formatClockTime(new Date(ev.starts_at))}
                 title={ev.title}
@@ -381,7 +366,7 @@ interface AllDayBandProps {
 export function AllDayBand({ day, groupEvents, calendarEvents = [], onPressEvent, onPressCalendarEvent }: AllDayBandProps) {
   const allDayCalendarEvents = calendarEvents.filter((ev) => ev.is_all_day);
   const sticker = usePopEventSticker();
-  const night = useThemeMaterial().scheme === 'dark';
+  const { look } = useThemeMaterial();
   const allDayEvents = groupEvents.filter((ev) => ev.is_all_day || !isEventStartDay(ev, day));
   if (allDayCalendarEvents.length === 0 && allDayEvents.length === 0) return null;
 
@@ -399,7 +384,7 @@ export function AllDayBand({ day, groupEvents, calendarEvents = [], onPressEvent
             className={`min-h-7 justify-center rounded-md px-2 py-1 ${calendarEventClasses(ev)}`}
             style={sticker && calendarStickerKind(ev) ? sticker('calendar') : undefined}
           >
-            <PopOnBlock on={Boolean(sticker && calendarStickerKind(ev))} ink={night ? 'night' : 'day'}>
+            <PopOnBlock look={sticker && calendarStickerKind(ev) ? look : null}>
             <Text numberOfLines={1} className={`text-xs font-medium ${calendarEventTextClasses(ev)}`}>
               {ev.title || 'Untitled event'}
             </Text>
@@ -414,7 +399,7 @@ export function AllDayBand({ day, groupEvents, calendarEvents = [], onPressEvent
             className={cn('min-h-7 justify-center rounded-md px-2 py-1', groupEventClasses(ev.category))}
             style={sticker ? sticker(ev.category) : undefined}
           >
-            <PopOnBlock on={Boolean(sticker)} ink={night ? 'night' : 'day'}>
+            <PopOnBlock look={sticker ? look : null}>
             <Text numberOfLines={1} className="text-xs font-medium text-foreground">
               {ev.title}
             </Text>

@@ -4,7 +4,7 @@
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import { POP_BLOBS, POP_INK, VAPOR, edgeTileShadow, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue } from '@homeup/core';
+import { POP_BLOBS, edgeTileShadow, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
@@ -77,18 +77,18 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
   // and a deep glyph (ink on warm hues). Straight, never tilted.
   // Vapor (night): a tile in its night colour with an ink glyph; inside a
   // bright block it turns ink with its glyph in the block colour.
-  const night = material.pop && material.scheme === 'dark';
+  const { look } = material;
   const block = usePopBlock();
-  const popBase = material.pop ? popTile(tileHue, night) : null;
-  const pop = popBase && night && block ? { ...popBase, tile: VAPOR.ink, glyph: block } : popBase;
-  const ink = night ? VAPOR.ink : POP_INK;
+  const popBase = material.pop ? popTile(tileHue, look) : null;
+  const pop = popBase && look.dark && block ? { ...popBase, tile: look.ink, glyph: block } : popBase;
+  const ink = look.ink;
   // The sticker's style depends only on these, so it is built once, not on every draw of every row.
   const popFill = pop ? pop.tile : null;
   const { sketch: sketchLook, ink: sketchInk } = material;
   const sketch = React.useMemo(
     () =>
       popFill !== null
-        ? stickerStyle({ fill: popFill, line: 2, ink, drop: [2, 2], shape: blobCorners(popBlobIndex(tileHue), dims.box) }, night)
+        ? stickerStyle({ fill: popFill, line: 2, ink, drop: [2, 2], shape: blobCorners(popBlobIndex(tileHue), dims.box) }, look)
         : sketchLook
         ? {
             ...stickerStyle(
@@ -97,12 +97,12 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
                 drop: [0, 2],
                 shape: { borderTopLeftRadius: dims.radius, borderTopRightRadius: dims.radius * 2.4, borderBottomRightRadius: dims.radius * 0.9, borderBottomLeftRadius: dims.radius * 2.2 },
               },
-              false
+              POP_LOOKS.day
             ),
             transform: [{ rotate: '-3deg' }],
           }
         : null,
-    [popFill, ink, tileHue, dims, night, sketchLook, sketchInk]
+    [popFill, ink, tileHue, dims, look, sketchLook, sketchInk]
   );
   // Graphite (theme kit `glow: 'edge'`): a ring and a glow in the tile's own hue (core GRAPHITE_GLOW.tile).
   const edgeOn = material.kit.glow === 'edge';

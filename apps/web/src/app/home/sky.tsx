@@ -15,9 +15,10 @@
 
 import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
+import { usePopLook } from '@/hooks/use-pop-look';
 import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from "@/components/ui/icons";
 import type { RibbonHour } from '@homeup/core';
-import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, VAPOR, describeDayRibbon, isSkyDark, popSkyName, popSkyWash, smoothPath, displayLocale } from '@homeup/core';
+import { POP_HEADER_BAND, POP_SKY_BAND, describeDayRibbon, isSkyDark, popSkyName, popSkyWash, smoothPath, displayLocale } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { stickerAttrs } from '@/components/ui/sticker';
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
@@ -162,7 +163,6 @@ export function PopSkyBand({
   onToggle,
   canExpand,
   now,
-  night,
   onSettings,
 }: {
   /** Left out when the Weather tile is off but a tip is on: the band then holds the tips alone and fades as the header folds. */
@@ -173,7 +173,6 @@ export function PopSkyBand({
   onToggle: () => void;
   canExpand: boolean;
   now: Date;
-  night: boolean;
   /** The settings button beside the band (Customize summary). */
   onSettings?: () => void;
 }) {
@@ -181,8 +180,9 @@ export function PopSkyBand({
   const sky = weather ? iconAndLabelForCode(weather.weatherCode) : null;
   const temp = weather ? Math.round(weather.tempC) : 0;
   // Soft (round 4): no outline and no drop; at night the wash is dark, so the words take the ground's text colour.
-  const ink = night ? VAPOR.text : POP_INK;
-  const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', night);
+  const look = usePopLook();
+  const ink = look.text;
+  const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', look);
   const face: CSSProperties = { background: fill, borderRadius: B.radius };
   const words = [weather && sky ? `${temp} degrees, ${sky.label}. ${headline ?? ''}` : '', tips.map((t) => t.tag).join(', ')].filter(Boolean).join('. ');
   const Icon = sky?.Icon;
@@ -214,7 +214,7 @@ export function PopSkyBand({
         {weather && Icon && (
           <PopShrinkPart part="bandSky" className="pointer-events-none">
             {/* Folded, the bare temperature sits on the bar's ground, not on the band: at night it takes the ground's text colour. */}
-            <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={night ? VAPOR.text : ink} endScale={POP_HEADER_BAND.skyScale}>
+            <PopSkyFold Icon={Icon} tempC={weather.tempC} hours={weather.ahead} ink={ink} endScale={POP_HEADER_BAND.skyScale}>
               <span className="flex items-center" style={{ gap: B.tempGap }}>
                 <Icon aria-hidden style={{ width: B.iconPx, height: B.iconPx }} />
                 <span className="tabular-nums" style={{ fontFamily: 'var(--pop-font)', fontSize: B.tempPx, lineHeight: `${B.tempPx}px` }}>
@@ -250,12 +250,12 @@ export function PopSkyBand({
           aria-label="Customize summary"
           // A small white sticker (components/ui/sticker.tsx): its drop in ink, and a press sinks it onto that.
           // At night it is a quiet panel square, so the dark page keeps one bright block (Vapor rule).
-          {...(night
-            ? { className: 'flex items-center justify-center', style: { width: G.px, height: G.px, borderRadius: G.radius, background: VAPOR.panel, color: VAPOR.sub } }
+          {...(look.dark
+            ? { className: 'flex items-center justify-center', style: { width: G.px, height: G.px, borderRadius: G.radius, background: look.panel, color: look.line } }
             : stickerAttrs(
                 { drop: G.drop },
                 'flex items-center justify-center',
-                { width: G.px, height: G.px, borderRadius: G.radius, border: `${G.line}px solid ${POP_INK}`, background: '#fff', color: POP_INK },
+                { width: G.px, height: G.px, borderRadius: G.radius, border: `${G.line}px solid ${look.ink}`, background: look.panel, color: look.ink },
               ))}
         >
           <Settings aria-hidden style={{ width: G.iconPx, height: G.iconPx }} />
@@ -270,10 +270,11 @@ export function PopSkyBand({
 
 
 /** The date under "to do today" in the Pop header (round 4 top A, HOUP-883): "Fri, Dec 11". Phone twin: features/home/sky.tsx. */
-export function PopHeaderDate({ now, night }: { now: Date; night: boolean }) {
+export function PopHeaderDate({ now }: { now: Date }) {
+  const look = usePopLook();
   const B = POP_SKY_BAND;
   return (
-    <span className="block font-semibold" style={{ fontSize: B.datePx, color: night ? VAPOR.text : B.dateInk, opacity: night ? 0.8 : 1 }}>
+    <span className="block font-semibold" style={{ fontSize: B.datePx, color: look.dark ? look.text : B.dateInk, opacity: look.dark ? 0.8 : 1 }}>
       {now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })}
     </span>
   );

@@ -34,7 +34,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { DONE_STAMP, POP_DROPS, POP_INK, POP_LIFT, popSpring, POP_PRESS, POP_SLAP, VAPOR, springPhysics } from '@homeup/core';
+import { DONE_STAMP, POP_DROPS, POP_LIFT, popSpring, POP_PRESS, POP_SLAP, springPhysics, type PopLook } from '@homeup/core';
 import { POP_FACE, type PopRowFrame } from '../theme/sketch';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { DoneStamp } from './done-stamp';
@@ -841,8 +841,8 @@ export function PopFlyHost({ onBusy, onLift }: { onBusy?: (busy: boolean) => voi
 /** A sticker on its way from a field to its place on the page (the mock's addItem and land). */
 function Fly({ spec, onDone, onStart }: { spec: FlySpec; onDone: () => void; onStart: () => void }) {
   const { from, to, frame, node } = spec;
-  const night = useThemeMaterial().scheme === 'dark';
-  const ink = frame?.ink ?? (night ? VAPOR.ink : POP_INK);
+  const { look } = useThemeMaterial();
+  const ink = frame?.ink ?? look.ink;
   const sticker = React.useMemo(() => flattenKeeping(frame?.sticker).flat, [frame?.sticker]);
   const own = parseHardShadow(sticker.boxShadow);
   const dropX = own?.dx ?? 3;
@@ -966,7 +966,7 @@ function Fly({ spec, onDone, onStart }: { spec: FlySpec; onDone: () => void; onS
 function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
   const { rect, frame, node, acts, waitFor } = spec;
   const material = useThemeMaterial();
-  const night = material.scheme === 'dark';
+  const { look } = material;
   const still = useStillMotion();
   // A lift drawn ahead waits for the pop. It shows on the UI thread's frame of the pop
   // (`shownStyle`), and its moves start as soon as the JS thread hears of it.
@@ -991,7 +991,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
     [waitFor]
   );
   const win = useWindowDimensions();
-  const ink = frame?.ink ?? (night ? VAPOR.ink : POP_INK);
+  const ink = frame?.ink ?? look.ink;
   // The sticker's own hard shadow: its size, colour and corners, as the row draws it.
   const sticker = React.useMemo(() => flattenKeeping(frame?.sticker).flat, [frame?.sticker]);
   const own = parseHardShadow(sticker.boxShadow);
@@ -1422,7 +1422,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
     const to = [spec.pickNow, ...acts].find((a) => a?.leave === 'carry' && a.carryTo)?.carryTo;
     // 'plain': the fill and drop a row sticker with no fill of its own has (useSketchBox).
     // A place not up yet (no Tomorrow line: the screen puts it up at the pick) has the look its screen said.
-    return to && (places.get(to)?.look ?? callerLooks.get(to)) === 'plain' ? { fill: night ? VAPOR.panel : '#FFFFFF', drop: ink } : null;
+    return to && (places.get(to)?.look ?? callerLooks.get(to)) === 'plain' ? { fill: look.panel, drop: ink } : null;
   });
   // It turns on the UI thread's clock (a JS timer was 400 ms late, film 848j).
   const lookAt = POP_LIFT.carryLookMs / POP_LIFT.carryMs;
@@ -1433,7 +1433,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
       style={{
         flex: 1,
         justifyContent: 'center',
-        backgroundColor: night ? VAPOR.panel : '#FFFFFF',
+        backgroundColor: look.panel,
         borderColor: ink,
         borderWidth: 2.5,
         borderRadius: 16,
@@ -1462,7 +1462,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
     // two frames when the page redrew (848p: the copy showed under Friday after `handed`).
     <View pointerEvents={handedDrawn ? 'none' : 'box-none'} style={handedDrawn ? HIDDEN_FILL : FILL}>
     <Animated.View ref={root} onLayout={onRootLayout} pointerEvents={going ? 'box-none' : 'none'} style={[FILL, shownStyle]}>
-      {!spec.pickNow && <Animated.View pointerEvents="none" style={[FILL, { backgroundColor: night ? POP_LIFT.scrim.night : POP_LIFT.scrim.day }, scrimStyle]} />}
+      {!spec.pickNow && <Animated.View pointerEvents="none" style={[FILL, { backgroundColor: look.scrim }, scrimStyle]} />}
       <Pressable accessibilityLabel="Put the row back" onPress={drop} style={FILL} />
       <Animated.View
         pointerEvents="none"
@@ -1519,7 +1519,7 @@ function Lift({ spec, onDone }: { spec: LiftSpec; onDone: () => void }) {
               gone={gone}
               hover={hover}
               ink={ink}
-              night={night}
+              look={look}
               still={still}
               onBox={(next) => {
                 if (!boxes.current[i]) setLaid((n) => n + 1);
@@ -1548,7 +1548,7 @@ function ActSticker({
   gone,
   hover,
   ink,
-  night,
+  look,
   still,
   onBox,
   onPress,
@@ -1561,7 +1561,7 @@ function ActSticker({
   gone: SharedValue<number>;
   hover: SharedValue<number>;
   ink: string;
-  night: boolean;
+  look: PopLook;
   still: boolean;
   onBox: (box: LayoutRectangle) => void;
   onPress: () => void;
@@ -1601,7 +1601,7 @@ function ActSticker({
   }));
   return (
     <Animated.View style={style} onLayout={(e) => onBox(e.nativeEvent.layout)}>
-      <PopMoveSticker kind={act.kind} label={act.label} icon={act.icon} ink={ink} night={night} size="act" onPress={onPress} dropStyle={dropStyle} faceStyle={faceStyle} />
+      <PopMoveSticker kind={act.kind} label={act.label} icon={act.icon} ink={ink} look={look} size="act" onPress={onPress} dropStyle={dropStyle} faceStyle={faceStyle} />
     </Animated.View>
   );
 }

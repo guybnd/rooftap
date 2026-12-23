@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { THEME_IDS } from './theme-colors';
 import { GRAPHITE_DONE, GRAPHITE_MOTION, GRAPHITE_PAGE, GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_GROUP, GRAPHITE_SHADOWS } from './graphite-theme';
 import { POP_DROPS } from './pop-sticker';
-import { SOFT_DROPS, softDropCssVars, softDropShadow, themeKit } from './theme-kit';
+import { POP_LOOKS } from './pop-look';
+import { isPopTheme } from './theme-preference';
+import { SOFT_DROPS, softDropCssVars, softDropShadow, themeKit, themeLookScheme } from './theme-kit';
 
 describe('themeKit', () => {
   it('gives Pop hard stickers and the sink press, Graphite soft stickers, the lean press and the edge light', () => {
@@ -10,8 +12,11 @@ describe('themeKit', () => {
     // Marker sketch sinks its stickers through the shared press at once (snap), and keeps the Hearth parts otherwise.
     expect(themeKit('marker-day')).toMatchObject({ press: 'snap', glow: 'none', now: 'card', tabbar: 'bar' });
     expect(themeKit('e-ink').press).toBe('plain');
-    expect(themeKit('pop-night')).toEqual(themeKit('pop-day'));
+    // The same parts and moves by day and night: only the colour table differs.
+    expect(themeKit('pop-night')).toEqual({ ...themeKit('pop-day'), look: POP_LOOKS.night });
+    expect(themeKit('pop-day').look).toBe(POP_LOOKS.day);
     expect(themeKit('graphite')).toEqual({
+      look: null,
       sticker: 'soft',
       press: 'lean',
       glow: 'edge',
@@ -27,6 +32,16 @@ describe('themeKit', () => {
       hold: 'tray',
       swipe: 'well',
     });
+  });
+
+  // A new look is listed in three places (.docs/design/new-theme.md): these fail when one is missed.
+  it('gives every hard-sticker theme a look of its own, and lists it as a Pop theme', () => {
+    const hard = THEME_IDS.filter((id) => themeKit(id).sticker === 'hard');
+    expect(THEME_IDS.filter(isPopTheme)).toEqual(hard);
+    expect(THEME_IDS.filter((id) => themeKit(id).look)).toEqual(hard);
+    expect(new Set(hard.map((id) => themeKit(id).look)).size).toBe(hard.length);
+    expect(Object.values(POP_LOOKS)).toHaveLength(hard.length);
+    expect(hard.map(themeLookScheme)).toEqual(hard.map((id) => (themeKit(id).look!.dark ? 'dark' : 'light')));
   });
 
   it('keeps the page glow on the Hearth themes and none on e-ink, Marker sketch and Pop', () => {

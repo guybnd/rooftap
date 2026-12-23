@@ -8,7 +8,7 @@
 // tailwind-merge. Color is intentionally left alone (inherited/explicit),
 // to avoid changing anything beyond the font-family leak this fixes.
 import * as React from 'react';
-import { POP_HERO_GLOW, PopHeroGlowContext } from './pop-marker';
+import { PopHeroGlowContext } from './pop-marker';
 import { Text as RNText, type TextProps, type TextStyle } from 'react-native';
 import { hasPrimaryText, popLinkClass, textClassInfo } from '../lib/text-class';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -37,7 +37,8 @@ function Text({ className: rawClass, style, ...props }: TextProps) {
   // Vapor: on a bright block every text is ink (an explicit style colour still wins).
   const blockInk = usePopBlockInk(className);
   // Night hero (audit pick B): a hero number in a PopHeroMark glows.
-  const glow = React.useContext(PopHeroGlowContext) && info.hero ? POP_HERO_GLOW : null;
+  const heroGlow = React.useContext(PopHeroGlowContext);
+  const glow = info.hero ? heroGlow : null;
   return <RNText className={info.merged} style={popFace || popMeta || blockInk || glow ? [popFace, popMeta, blockInk, style, glow] : style} {...props} />;
 }
 

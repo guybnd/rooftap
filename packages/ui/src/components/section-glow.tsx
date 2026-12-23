@@ -190,7 +190,7 @@ export function TabGround({ sectionId, driftX = GLOW_DRIFT_REST, children }: Tab
   );
   const glow = sectionId in borrowed ? borrowed[sectionId] : sectionId;
   // Pop (Hearth 10.5): no glow; the ground takes a faint cool tint of the page's ground colour.
-  const popGround = material.pop ? { backgroundColor: popTints(popPage(sectionHue(glow ?? 'home'), material.scheme === 'dark')).ground } : undefined;
+  const popGround = material.pop ? { backgroundColor: popTints(popPage(sectionHue(glow ?? 'home'), material.look)).ground } : undefined;
   return (
     <View className="flex-1 bg-background" style={popGround}>
       <KitGround />

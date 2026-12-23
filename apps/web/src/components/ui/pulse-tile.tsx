@@ -7,6 +7,7 @@
 // fraction of a whole) render meter-less.
 
 import { type CSSProperties, type ReactNode } from 'react';
+import { usePopLook } from "@/hooks/use-pop-look";
 import type { IconComponent } from "@/components/ui/icons";
 import { POP_HOME_CHIP, popCalm, type HomeChipKey } from '@homeup/core';
 import { cn } from '@/lib/utils';
@@ -76,25 +77,25 @@ export interface PopHomeChipProps {
   selected?: boolean;
   onPress?: () => void;
   ariaLabel?: string;
-  night?: boolean;
   /** Over budget: the value and the bar turn red. */
   tone?: PulseTileTone;
 }
 
-export function PopHomeChip({ chip, label, Icon, value, valueEnd, sub, meter, selected, onPress, ariaLabel, night, tone }: PopHomeChipProps) {
+export function PopHomeChip({ chip, label, Icon, value, valueEnd, sub, meter, selected, onPress, ariaLabel, tone }: PopHomeChipProps) {
   const danger = tone === 'danger';
   // The chip's name is what it says on both lines, so a screen reader hears the second line too.
   const words = ariaLabel ?? [label, typeof value === 'string' ? `${value}${valueEnd ? ` ${valueEnd}` : ''}` : null, sub].filter(Boolean).join(', ');
   const C = POP_HOME_CHIP;
   const colour = C.colour[chip];
-  const ink = night ? C.nightInk : C.ink;
+  const look = usePopLook();
+  const { ink } = look;
   const style: CSSProperties = {
     minHeight: C.minHeight,
     padding: `${C.pad.y}px ${C.pad.x}px`,
     gap: C.inner,
     border: `${C.line}px solid ${ink}`,
     borderRadius: C.radius,
-    background: night ? popCalm(colour.fill) : colour.fill,
+    background: look.dark ? popCalm(colour.fill) : colour.fill,
     color: ink,
     // Through a variable, so the pressed class can take the drop away.
     ['--chip-drop' as string]: selected ? 'none' : `${C.drop.x}px ${C.drop.y}px 0 ${colour.shade}`,

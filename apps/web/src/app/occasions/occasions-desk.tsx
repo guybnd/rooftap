@@ -5,14 +5,14 @@
 // maths is core occasions-dashboard.ts. Marks are neutral ink; the next one is
 // drawn larger, not in a status hue (Hearth H2).
 // Phone twin: apps/mobile/src/features/occasions/occasions-desk.tsx.
-import { formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark } from '@homeup/core';
+import { POP_SOFT_FILL, formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark } from '@homeup/core';
 import { StatTile } from '@/components/ui/stat-tile';
 import { cn } from '@/lib/utils';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
 /** Pop (Guy's pick A, Dec 7): stat tiles filled in soft colours. */
-const OCC_FILL = { cherry: '#FFBDC2', sun: '#FCEA7F', mint: '#ABF0D2', sky: '#B5E2FF' } as const;
+const OCC_FILL = POP_SOFT_FILL;
 
 export function OccasionsKpiStrip({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf: (o: OccasionsKpis['noGift'][number]) => string }) {
   const { soon, thisMonth, spentCents, budgetCents, noGift, openWishes } = kpis;

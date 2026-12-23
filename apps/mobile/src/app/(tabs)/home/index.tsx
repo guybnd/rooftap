@@ -178,6 +178,7 @@ import {
   GRAPHITE_COLORS,
   GRAPHITE_SKY_CHART,
   weatherWaiting,
+  todayBarCardFill,
 } from '@homeup/core';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
@@ -202,7 +203,7 @@ import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowConte
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace, type HomeSpaceProps } from '@/features/home/home-spaces';
-import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, POP_DUE_FILL, POP_INK, VAPOR, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -413,9 +414,8 @@ function PendingProgress({ progress, openIds, children }: { progress: TodayProgr
   return <>{children(n || coming ? { left: progress.left - n - coming, done: progress.done + n, total: progress.total - coming } : progress)}</>;
 }
 
-function RowSticker({ fill, bands, night, children }: { fill?: string | null; bands?: readonly string[]; night?: boolean; children: React.ReactNode }) {
+function RowSticker({ fill, bands, ink, children }: { fill?: string | null; bands?: readonly string[]; ink: string; children: React.ReactNode }) {
   const box = useSketchBox({ rowSticker: true, rowFill: fill });
-  const ink = night ? VAPOR.ink : POP_INK;
   // box.style is the sticker, or [sticker, night ink text vars]; the vars stay here.
   const parts = (Array.isArray(box.style) ? box.style : [box.style]) as StyleProp<ViewStyle>[];
   const sticker = parts[0] as ViewStyle | undefined;
@@ -1398,9 +1398,8 @@ function HomeSectionBody() {
   const nextUpCards: NowCardPagerItem[] = nextUpItem
     ? [{ ...toNowCard(nextUpItem), id: `next:${nextUpItem.id}`, eyebrow: 'Next up', eyebrowTone: 'muted', onComplete: undefined, footer: undefined, meta: feedDayLabel(nextUpItem.dueDate!, todayISOStr) }]
     : [];
-  const popDark = material.scheme === 'dark';
   // At night the empty day's card keeps its own colour: a white card would be the brightest thing on a dark page.
-  const cardFill = popSide ? (allClear ? (popDark ? undefined : POP_TODAY_BAR.emptyCard.day) : POP_TODAY_BAR.cardFill[popDark ? 'night' : 'day']) : undefined;
+  const cardFill = popSide ? todayBarCardFill(material.look, allClear) : undefined;
   const tomorrowIds = feedGroups.find((g) => g.key === tomorrowISO)?.items.map((i) => i.id);
   // Where a row carried to Tomorrow lands: its sorted place among tomorrow's rows.
   // Undefined: the row does not land under Tomorrow (not on this page, or it moves to a later day).
@@ -1862,15 +1861,14 @@ function HomeSectionBody() {
                     <View style={ROW_STICKER_GAP}>
                       {drawn.map((item) => {
                         const tone = feedRowTone(item, feedGroup.key, todayISOStr);
-                        const night = material.scheme === 'dark';
                         return (
                           <PopRowLeave key={item.id} id={item.id} open={!item.done} gap={ROW_STICKER_GAP.gap}>
                             {/* Tomorrow's rows: a row carried there lands in its sorted place, under one of them. */}
                             <PopLiftSlot place={feedGroup.key === tomorrowISO ? 'tomorrow' : null} id={item.id} ids={feedGroup.key === tomorrowISO ? tomorrowIds : undefined}>
                               <RowSticker
-                                fill={tone ? POP_DUE_FILL[tone][night ? 'night' : 'day'] : null}
-                                bands={memberColors(item, memberIds, night)}
-                                night={night}
+                                fill={tone ? material.look[tone] : null}
+                                bands={memberColors(item, memberIds)}
+                                ink={material.look.ink}
                               >
                                 {renderHeroRow(item)}
                               </RowSticker>

@@ -3,7 +3,7 @@
 // Values: the pick page's live mock (design/home-top-tidy/src/live.html).
 import type { HeroItem } from './hero';
 import { heroItemEnded } from './feed';
-import { VAPOR } from './pop-theme';
+import { popColour, popPick, type PopLook } from './pop-look';
 
 export type TodayBarState = 'done' | 'late' | 'today';
 
@@ -22,8 +22,8 @@ export const POP_TODAY_BAR = {
   cardGap: 14,
   fill: {
     day: { done: '#CDF24A', late: '#FF8FA0', today: '#8CC4FF', current: '#C9BEFF' },
-    // The mock drew day only: night takes the Vapor colours of the same roles.
-    night: { done: VAPOR.mint, late: VAPOR.pink, today: VAPOR.cyan, current: VAPOR.lavender },
+    // The mock drew day only: a dark look takes its block colours of the same roles.
+    night: { done: 'mint', late: 'pink', today: 'cyan', current: 'lavender' },
   },
   /** A hold this long on the bar shows the key under it, for `keyShowMs`. There is no key otherwise. */
   keyHoldMs: 450,
@@ -42,16 +42,28 @@ export const POP_TODAY_BAR = {
     overhang: 3,
     line: 4,
     radius: 8,
-    /** At night the ink is the dark Vapor ink, so the outline and pointer are white. */
-    nightLine: '#FFFFFF',
     /** A triangle under the mark, its top `overlap` above the mark's bottom edge; the tip meets the card. */
     pointer: { w: 18, h: 11, overlap: 2 },
   },
   /** The card shows in the current segment's colour, so the two read as one. */
-  cardFill: { day: '#C9BEFF', night: VAPOR.lavender },
-  /** A day with nothing left: one full segment, and the next item on a white card with no slider. */
-  emptyCard: { day: '#FFFFFF' },
+  cardFill: { day: '#C9BEFF', night: 'lavender' },
 } as const;
+
+/** The bar's segment colours in a look. */
+export function todayBarFills(look: PopLook): Record<TodayBarState | 'current', string> {
+  const fill = look.dark ? POP_TODAY_BAR.fill.night : POP_TODAY_BAR.fill.day;
+  return { done: popColour(look, fill.done), late: popColour(look, fill.late), today: popColour(look, fill.today), current: popColour(look, fill.current) };
+}
+
+/**
+ * The Now card's fill under the bar: the current segment's colour. A day with
+ * nothing left has one full segment and the next item on a white card with no
+ * slider; a dark look keeps the card's own colour there (undefined).
+ */
+export function todayBarCardFill(look: PopLook, allClear: boolean): string | undefined {
+  if (allClear) return look.dark ? undefined : look.panel;
+  return popPick(look, POP_TODAY_BAR.cardFill);
+}
 
 /**
  * The bar's segments: done first, then the Now card's queue in its order, then

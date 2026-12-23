@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from '@homeup/ui/src/icons';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { POP_FACE, PopMarker, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
-import { POP_HEADER_BAND, POP_INK, POP_SKY_BAND, VAPOR, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, displayLocale, type RibbonHour, type WeatherData } from '@homeup/core';
+import { POP_HEADER_BAND, POP_SKY_BAND, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, displayLocale, type RibbonHour, type WeatherData, POP_RAIN_HOUR, popPick } from '@homeup/core';
 import { iconAndLabelForCode } from './weather-icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
@@ -145,10 +145,10 @@ export function PopSkyBand({
   const B = POP_SKY_BAND;
   const G = B.gear;
   // Soft (round 4): no outline and no drop; at night the wash is dark, so the words take the ground's text colour.
-  const ink = page.night ? VAPOR.text : POP_INK;
+  const ink = page.look.text;
   const sky = weather ? iconAndLabelForCode(weather.weatherCode) : null;
   const temp = weather ? Math.round(weather.tempC) : 0;
-  const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', page.night);
+  const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', page.look);
   const press = canExpand && !!weather;
   const words = [weather && sky ? `${temp} degrees, ${sky.label}. ${headline ?? ''}` : '', tips.map((t) => t.tag).join(', ')].filter(Boolean).join('. ');
   const Icon = sky?.Icon;
@@ -226,12 +226,12 @@ export function PopSkyBand({
           // At night it is a quiet panel square, so the dark page keeps one bright block (Vapor rule).
           style={[
             { width: G.px, height: G.px },
-            page.night
-              ? { backgroundColor: VAPOR.panel, borderRadius: G.radius }
-              : stickerStyle({ fill: '#fff', line: G.line, ink: POP_INK, dropColor: POP_INK, drop: G.drop, shape: G.radius }, false),
+            page.look.dark
+              ? { backgroundColor: page.look.panel, borderRadius: G.radius }
+              : stickerStyle({ fill: page.look.panel, line: G.line, drop: G.drop, shape: G.radius }, page.look),
           ]}
         >
-          <Settings size={G.iconPx} color={page.night ? VAPOR.sub : POP_INK} />
+          <Settings size={G.iconPx} color={page.look.line} />
         </PopPressable>
       </PopShrinkPart>
     )}
@@ -244,7 +244,7 @@ export function PopHeaderDate({ now }: { now: Date }) {
   const page = usePopPage();
   const B = POP_SKY_BAND;
   return (
-    <Text className="font-semibold" style={{ fontSize: B.datePx, color: page.night ? VAPOR.text : B.dateInk, opacity: page.night ? 0.8 : 1 }}>
+    <Text className="font-semibold" style={{ fontSize: B.datePx, color: page.look.dark ? page.look.text : B.dateInk, opacity: page.look.dark ? 0.8 : 1 }}>
       {now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })}
     </Text>
   );
@@ -293,9 +293,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
   const centers = shown.map((h, i): [number, number] => [(i + 0.5) * col, top(h.tempC) + STICKER_H / 2]);
   const at = picked != null ? shown[picked] : null;
   const fill = (h: RibbonHour) =>
-    page.night
-      ? h.isNow ? VAPOR.pink : h.rainLikely ? VAPOR.lavender : VAPOR.cyan
-      : h.isNow ? page.accent : h.rainLikely ? '#BFE3FF' : page.tints.buttonFill;
+    h.isNow ? page.accent : h.rainLikely ? popPick(page.look, POP_RAIN_HOUR) : page.tints.buttonFill;
   return (
     <View>
       <View className="mb-2 h-5 flex-row items-center justify-between" accessibilityLiveRegion="polite">
@@ -305,7 +303,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
           </View>
         ) : (
           <View className="self-start px-1.5">
-            <PopMarker color={page.night ? VAPOR.pink : page.accent} seed={12} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />
+            <PopMarker color={page.accent} seed={12} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />
             <Text className="text-[12px] font-bold" style={{ color: ink }}>Next 12 hours</Text>
           </View>
         )}
@@ -314,7 +312,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessible accessibilityLabel={describeDayRibbon(hours)} style={{ height: STICKER_ROW_H }}>
         {width > 0 && centers.length > 1 && (
           <Svg width={width} height={STICKER_ROW_H} style={{ position: 'absolute' }}>
-            <Path d={centers.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={page.night ? '#EADCFF' : ink} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" fill="none" />
+            <Path d={centers.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={page.look.line} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" fill="none" />
           </Svg>
         )}
         {width > 0 &&
@@ -342,7 +340,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 3,
-                  ...stickerStyle({ fill: fill(h), line: 2, ink, drop: picked === i ? [1, 1] : 's' }, page.night),
+                  ...stickerStyle({ fill: fill(h), line: 2, drop: picked === i ? [1, 1] : 's' }, page.look),
                   transform: h.isNow ? [{ rotate: '-5deg' }] : picked === i ? [{ translateY: 2 }] : [],
                 }}
               >
@@ -354,7 +352,7 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
       </View>
       <View className="mt-1 flex-row">
         {shown.map((h) => (
-          <Text key={h.key} className="flex-1 text-center text-[11px] font-bold" style={{ color: page.night ? '#FFFFFF' : ink }}>
+          <Text key={h.key} className="flex-1 text-center text-[11px] font-bold" style={{ color: page.look.text }}>
             {h.dayStart ?? h.label}
           </Text>
         ))}

@@ -57,8 +57,6 @@ import {
 } from '@homeup/ui';
 import {
   MOTION_DURATIONS_MS,
-  POP_INK,
-  VAPOR,
   REARRANGE_HOLD_MS,
   SPACE_GRID_CELL_HEIGHT,
   moveItem,
@@ -82,9 +80,9 @@ const MICRO_LABEL =
 
 /** Pop: the small ink badge on a More tile that is already in the bottom bar. */
 function InBarMark({ inline = false }: { inline?: boolean }) {
-  const { scheme } = useThemeMaterial();
-  const ink = scheme === 'dark' ? VAPOR.ink : POP_INK;
-  const fg = scheme === 'dark' ? VAPOR.lemon : '#FFFFFF';
+  const { look } = useThemeMaterial();
+  const { ink } = look;
+  const fg = look.blocks ? look.blocks[look.fixed.main] : look.panel;
   return (
     <View
       importantForAccessibility="no-hide-descendants"

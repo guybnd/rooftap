@@ -15,7 +15,6 @@ import {
   formatTime12h,
   meterSegments,
   oklchToHex,
-  isPopTheme,
   resolveThemePreference,
   sectionHueSwatch,
   themeHueScheme,
@@ -31,6 +30,7 @@ import {
   type WidgetGrocerySnapshotItem,
   type WidgetSummary,
   type WidgetTaskSnapshotItem,
+  themeKit,
 } from '@homeup/core';
 import { type WidgetGlyph } from './widget-glyphs';
 import { PopTasksWidget } from './PopWidget';
@@ -428,7 +428,8 @@ export interface TasksWidgetProps {
 export function TasksWidget(props: TasksWidgetProps) {
   const { items, summary, themeId = 'ember-day' } = props;
   // Pop by day and Vapor by night get the sticker widget (Guy's pick B, Dec 5).
-  if (isPopTheme(themeId)) return <PopTasksWidget {...props} night={themeId === 'pop-night'} />;
+  const { look } = themeKit(themeId);
+  if (look) return <PopTasksWidget {...props} look={look} />;
   const palette = paletteForTheme(themeId);
   const today = todayISO();
   const sections = widgetSections(summary, items.length);

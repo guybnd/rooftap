@@ -33,7 +33,6 @@ import { cn } from '../lib/cn';
 import { pop as popHaptic, zipper } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { usePopInk, usePopPage } from '../theme/sketch';
-import { VAPOR } from '@homeup/core';
 
 const THUMB = 48;
 const INSET = 4;
@@ -168,17 +167,17 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
           if (e.nativeEvent.actionName === 'activate' && !disabled && !finished) finishFromAction();
         }}
         className={cn('relative h-14 justify-center overflow-hidden rounded-full bg-muted', disabled && 'opacity-50')}
-        style={popTheme ? { borderWidth: 2.5, borderColor: ink, backgroundColor: page.night ? VAPOR.panel : '#FFFFFF' } : undefined}
+        style={popTheme ? { borderWidth: 2.5, borderColor: ink, backgroundColor: page.look.panel } : undefined}
       >
         <Animated.View style={[fillStyle, popTheme && { backgroundColor: page.tints.buttonFill, left: INSET }]} className="absolute bottom-0 left-0 top-0 rounded-full bg-primary/15" />
         <Animated.View style={labelStyle} className="absolute inset-0 items-center justify-center pl-10">
-          <Text className="text-body font-semibold text-muted-foreground" style={popTheme ? { color: page.night ? '#FFFFFF' : ink, fontWeight: '700' } : undefined}>
+          <Text className="text-body font-semibold text-muted-foreground" style={popTheme ? { color: page.look.text, fontWeight: '700' } : undefined}>
             {finished ? 'Done' : label}
           </Text>
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View
-            style={[{ width: THUMB, height: THUMB, marginLeft: INSET }, thumbStyle, popTheme && { backgroundColor: page.night ? VAPOR.lemon : page.accent, borderWidth: 2.5, borderColor: ink }]}
+            style={[{ width: THUMB, height: THUMB, marginLeft: INSET }, thumbStyle, popTheme && { backgroundColor: page.tints.main, borderWidth: 2.5, borderColor: ink }]}
             className="items-center justify-center rounded-full bg-primary"
           >
             {finished ? (

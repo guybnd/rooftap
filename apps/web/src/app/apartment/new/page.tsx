@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { MultiAgentSelector } from "@/components/multi-agent-selector";
 import { OfflineHint } from "@/components/offline-hint";
-import { useRows } from '@homeup/core';
+import { pickAgentColor, useRows } from '@homeup/core';
 
 const MAX_PDF_SIZE = 20 * 1024 * 1024; // 20MB
 const REA_LISTING_RE = /^https?:\/\/(www\.)?realestate\.com\.au\/property-[^?#]+/;
@@ -252,7 +252,6 @@ function NewApartmentPage() {
           : [];
 
       if (parsedAgents.length > 0 && group) {
-        const colors = ["#ef4444","#f97316","#f59e0b","#84cc16","#22c55e","#06b6d4","#3b82f6","#6366f1","#a855f7","#ec4899"];
         const resolvedIds: string[] = [];
         let currentAgents = agents;
 
@@ -263,10 +262,7 @@ function NewApartmentPage() {
           if (match) {
             resolvedIds.push(match.id);
           } else {
-            const used = new Set(currentAgents.map((a) => a.color));
-            const available = colors.filter((c) => !used.has(c));
-            const pool = available.length > 0 ? available : colors;
-            const color = pool[Math.floor(Math.random() * pool.length)];
+            const color = pickAgentColor(currentAgents);
             const newAgent: Agent = {
               id: crypto.randomUUID(),
               user_id: currentUserId ?? "",

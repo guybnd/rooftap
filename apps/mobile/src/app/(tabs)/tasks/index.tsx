@@ -103,9 +103,6 @@ import {
   filterTasksByWho,
   TASK_WHO_FILTERS,
   type TaskWhoFilter,
-  POP_DUE_FILL as TASK_DUE_FILL,
-  POP_INK as TASK_INK,
-  VAPOR as TASK_VAPOR,
   localDateISO as taskTodayISO,
   memberColors as taskMemberColors,
   taskDueTone,
@@ -1038,10 +1035,10 @@ const FILL_RADIUS = 10;
  */
 function TaskRowFrame({ task, pos, memberIds, children }: { task: HouseholdTask; pos: string; memberIds: readonly string[]; children: React.ReactNode }) {
   const material = useTaskMaterial();
-  const night = material.scheme === 'dark';
+  const { look } = material;
   const tone = material.pop && !task.done && !isWaitingHeld(task) ? taskDueTone(task.due_date, taskTodayISO(new Date())) : null;
-  const bandKey = material.pop ? taskMemberColors({ assignedTo: task.assigned_to, assignees: task.assignees }, memberIds, night).join(' ') : '';
-  const fill = tone ? TASK_DUE_FILL[tone][night ? 'night' : 'day'] : null;
+  const bandKey = material.pop ? taskMemberColors({ assignedTo: task.assigned_to, assignees: task.assignees }, memberIds).join(' ') : '';
+  const fill = tone ? look[tone] : null;
   const top = pos === 'first' || pos === 'only';
   const bottom = pos === 'last' || pos === 'only';
   const frame = React.useMemo<PopRowFrame | null>(() => {
@@ -1050,7 +1047,7 @@ function TaskRowFrame({ task, pos, memberIds, children }: { task: HouseholdTask;
       left: 22,
       right: 0,
       band: bandKey ? bandKey.split(' ') : null,
-      ink: night ? TASK_VAPOR.ink : TASK_INK,
+      ink: look.ink,
       sticker: fill
         ? {
             backgroundColor: fill,
@@ -1062,11 +1059,11 @@ function TaskRowFrame({ task, pos, memberIds, children }: { task: HouseholdTask;
         : undefined,
       flat: true,
     };
-  }, [material.pop, bandKey, night, fill, top, bottom]);
+  }, [material.pop, bandKey, look, fill, top, bottom]);
   if (!frame) return <>{children}</>;
   return (
     <PopRowFrameContext.Provider value={frame}>
-      <PopOnBlock on={night && !!fill}>{children}</PopOnBlock>
+      <PopOnBlock look={look.dark && fill ? look : null}>{children}</PopOnBlock>
     </PopRowFrameContext.Provider>
   );
 }

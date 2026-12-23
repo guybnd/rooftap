@@ -7,7 +7,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Blocks, CircleUser, House, Info, Plug, type IconComponent } from '@homeup/ui/src/icons';
 import { LeadingTile, PopPressable, Text, cn, haptics, stickerStyle, usePopInk, usePopPage, useThemeMaterial } from '@homeup/ui';
-import { SETTINGS_TABS, VAPOR, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
+import { SETTINGS_TABS, hueSwatch, settingsMenuHue, type SettingsTabId } from '@homeup/core';
 
 const SETTINGS_TAB_ICONS: Record<SettingsTabId, IconComponent> = {
   you: CircleUser,
@@ -27,7 +27,7 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
   const popTab = (on: boolean) => ({
     ...stickerStyle(
       {
-        fill: on ? (page.night ? VAPOR.pink : page.tints.markHero) : page.night ? VAPOR.panel : '#FFFFFF',
+        fill: on ? page.tints.picked : page.look.panel,
         line: 2,
         ink,
         drop: on ? [1, 1] : 'm',
@@ -36,7 +36,7 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
         // In the style, not only the class: the press layers copy their corners from it.
         shape: 14,
       },
-      page.night
+      page.look
     ),
     transform: on ? [{ translateX: 2 }, { translateY: 3 }] : [],
   });
@@ -74,7 +74,7 @@ export function SettingsTabBar({ active, onChange }: { active: SettingsTabId; on
             <Text
               numberOfLines={1}
               className={cn('text-xs font-semibold', on || material.pop ? 'text-foreground' : 'text-muted-foreground')}
-              style={material.pop && on && page.night ? { color: VAPOR.ink } : undefined}
+              style={material.pop && on && page.look.dark ? { color: page.look.ink } : undefined}
             >
               {tab.label}
             </Text>

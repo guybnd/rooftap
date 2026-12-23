@@ -10,6 +10,7 @@
 //   drop when it has `onPress` (Hearth 8.2), so no sticker writes a pressed
 //   style of its own.
 import * as React from 'react';
+import { POP_LOOKS } from '@homeup/core';
 import { View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { PopPressable, type PopPressableProps } from '../primitives/pop-press';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -20,16 +21,16 @@ export { stickerStyle, type StickerLook };
 /** `stickerStyle` with day or night, and hard or soft (the theme kit), read from the theme. */
 export function useStickerStyle(look: StickerLook): ViewStyle {
   const material = useThemeMaterial();
-  const night = material.pop && material.scheme === 'dark';
+  const colours = material.pop ? material.look : POP_LOOKS.day;
   const { fill, drop, line, ink, dropColor, tone, shape } = look;
   const kind = look.kind ?? (material.kit.sticker === 'soft' ? 'soft' : 'hard');
   const dropKey = Array.isArray(drop) ? drop.join('x') : drop;
   const shapeKey = typeof shape === 'object' ? JSON.stringify(shape) : shape;
   return React.useMemo(
-    () => stickerStyle({ fill, drop, line, ink, dropColor, tone, shape, kind }, night),
+    () => stickerStyle({ fill, drop, line, ink, dropColor, tone, shape, kind }, colours),
     // The look's parts, not the object, so a fresh literal does not rebuild it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fill, dropKey, line, ink, dropColor, tone, shapeKey, night, kind]
+    [fill, dropKey, line, ink, dropColor, tone, shapeKey, colours, kind]
   );
 }
 

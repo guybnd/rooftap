@@ -38,11 +38,11 @@ export function StatTile({
   // A stat is read, not tapped: under Pop it lies flat (no drop).
   const flat = useSketchSmall(false);
   const pop = useThemeMaterial().pop;
-  const night = usePopPage().night;
+  const { look } = usePopPage();
   const filled = Boolean(pop && fill && flat);
   const sketch = filled ? { ...flat, backgroundColor: fill } : flat;
   return (
-    <PopOnBlock on={filled} ink={night ? 'night' : 'day'}>
+    <PopOnBlock look={filled ? look : null}>
     {/* A block of its page, so a dashboard's tiles move with the page's arrive (HOUP-783). */}
     <ArriveView className={cn('min-w-[46%] flex-1 rounded-2xl bg-card px-3.5 py-3', className)} style={sketch}>
       <Text numberOfLines={1} className="text-xs text-muted-foreground">

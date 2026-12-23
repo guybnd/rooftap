@@ -24,6 +24,7 @@
 // button that wears a coral dot while any is on. Quick add went: the tab
 // bar's + already adds.
 
+import { usePopLook } from '@/hooks/use-pop-look';
 import { NewCommentsCard } from '@/components/new-comments-card';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
@@ -101,12 +102,10 @@ import {
   showMoreLabel,
   wasJustAdded,
   type HeroTypeFilter,
-  POP_DUE_FILL,
+  popDueFill,
   feedRowTone,
   memberColors,
   blockBandCss,
-  POP_INK,
-  VAPOR,
 } from '@homeup/core';
 
 type MemberProfiles = Record<string, { email: string; name: string | null; avatar: string | null }>;
@@ -215,6 +214,7 @@ export function TodayHero({
   onQuickAddTask,
   groupId,
 }: TodayHeroProps) {
+  const look = usePopLook();
   const router = useRouter();
   const board = layout === 'board';
   const boardRef = useRef<HTMLDivElement>(null);
@@ -597,10 +597,10 @@ export function TodayHero({
                   // card; the person it is for wears a raised pill on the left.
                   const tone = feedRowTone(item, feedGroup.key, today);
                   // Several people: one block each, ink lines between (Guy's pick B, Dec 7).
-                  const band = blockBandCss(memberColors(item, memberIds), POP_INK);
+                  const band = blockBandCss(memberColors(item, memberIds), look.ink);
                   const vars = {
-                    ...(tone ? { '--row-fill': POP_DUE_FILL[tone].day, '--row-fill-night': POP_DUE_FILL[tone].night } : {}),
-                    ...(band ? { '--row-band': band, '--row-band-night': blockBandCss(memberColors(item, memberIds, true), VAPOR.ink) ?? band } : {}),
+                    ...(tone ? { '--row-fill': popDueFill(tone, look) } : {}),
+                    ...(band ? { '--row-band': band } : {}),
                   } as CSSProperties;
                   return (
                     <div key={item.id} ref={(el) => slapIn(el, item.task?.id)} className="pop-row" data-due={tone ?? undefined} data-band={band ? '' : undefined} style={vars}>

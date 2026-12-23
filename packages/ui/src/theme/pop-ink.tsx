@@ -1,23 +1,21 @@
-// Vapor (Pop night): text that sits on a bright block (a yellow, mint, pink
-// or cyan card) must be dark ink, not the night's white. NativeWind's vars()
-// overrides proved unreliable for this on the phone (a spread loses them), so
-// a block says so through this context and Text paints its own colour.
+// Text on a bright fill (a yellow, mint, pink or cyan card, a main button)
+// must be dark ink, not a dark look's white. NativeWind's vars() overrides
+// proved unreliable for this on the phone (a spread loses them), so a block
+// says so through this context and Text paints its own colour.
 import * as React from 'react';
-import { VAPOR } from '@homeup/core';
+import type { PopLook } from '@homeup/core';
+import { cacheByLook } from '../lib/key-cache';
 
 type BlockInk = { ink: { color: string }; soft: { color: string } };
 
-const VAPOR_INK: BlockInk = { ink: { color: VAPOR.ink }, soft: { color: VAPOR.inkSoft } };
-/** Pop day's ink: a lime or yellow main button is lettered in it, never white. */
-export const POP_DAY_INK = '#161616';
-const DAY_INK: BlockInk = { ink: { color: POP_DAY_INK }, soft: { color: '#3D3D3D' } };
+const blockInk = cacheByLook((look): BlockInk => ({ ink: { color: look.ink }, soft: { color: look.inkSoft } }));
 
 /** The ink inside a bright block, or null off one. */
 export const PopOnBlockContext = React.createContext<BlockInk | null>(null);
 
-/** `ink`: 'day' letters a bright Pop day surface (the main button) in black ink; the default is Vapor's night ink. */
-export function PopOnBlock({ on, ink, children }: { on: boolean; ink?: 'day' | 'night'; children?: React.ReactNode }) {
-  return <PopOnBlockContext.Provider value={on ? (ink === 'day' ? DAY_INK : VAPOR_INK) : null}>{children}</PopOnBlockContext.Provider>;
+/** Letters everything inside in this look's ink; null for no bright fill here. */
+export function PopOnBlock({ look, children }: { look: PopLook | null; children?: React.ReactNode }) {
+  return <PopOnBlockContext.Provider value={look ? blockInk(look) : null}>{children}</PopOnBlockContext.Provider>;
 }
 
 /** The ink colour for a Text's classes on a bright block, or null off one. */

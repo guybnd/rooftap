@@ -19,6 +19,7 @@
       // The theme is part of the scene: ?theme=ember-day for a day shot.
       const theme = new URLSearchParams(location.search).get("theme") || "ember-night";
       document.documentElement.setAttribute("data-theme", theme);
+      if (theme.startsWith("pop-")) document.documentElement.setAttribute("data-look", theme.endsWith("night") ? "dark" : "light");
       if (theme.endsWith("night")) document.documentElement.classList.add("dark");
     </script>
     <script type="module" src="./demo.tsx"></script>

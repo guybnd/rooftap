@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { POP_PAGES, popLabelStrokeSvg, popTints, type NamedHue } from "@homeup/core";
+import { popLabelStrokeSvg, popPage, popTints, type NamedHue } from "@homeup/core";
 
 /**
  * The site's title marks: the app's label stroke (core POP_LABEL_STROKE,
@@ -20,7 +20,7 @@ const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(sv
 /** `--mark-<section>` (pale, section titles) and `--mark-<section>-hero` (the accent, the hero title). Spread on each page root. */
 export const SITE_MARKER_VARS = Object.fromEntries(
   SECTIONS.flatMap(([name, hue]) => {
-    const tints = popTints(POP_PAGES[hue]);
+    const tints = popTints(popPage(hue));
     return [
       [`--mark-${name}`, svgUrl(popLabelStrokeSvg(tints.markLabel))],
       [`--mark-${name}-hero`, svgUrl(popLabelStrokeSvg(tints.markHero))],

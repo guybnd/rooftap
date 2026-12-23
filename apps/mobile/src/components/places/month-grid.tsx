@@ -5,7 +5,7 @@
 // Web twin: apps/web/src/components/places/month-grid.tsx.
 import * as React from "react";
 import { Pressable, View } from "react-native";
-import { RENT_GRID_LOOK as L, type RentCell } from "@homeup/core";
+import { RENT_GRID_LOOK as L, RENT_OPEN_LINE, popPick, type RentCell } from "@homeup/core";
 import { Text, cn, useThemeMaterial } from "@homeup/ui";
 
 export function MonthGrid({
@@ -17,8 +17,7 @@ export function MonthGrid({
   selected?: string | null;
   onPick: (cell: RentCell) => void;
 }) {
-  const { pop, scheme } = useThemeMaterial();
-  const night = scheme === "dark";
+  const { pop, look } = useThemeMaterial();
   const rows: RentCell[][] = [];
   for (let i = 0; i < cells.length; i += L.columns)
     rows.push(cells.slice(i, i + L.columns));
@@ -30,18 +29,14 @@ export function MonthGrid({
             const filled = c.state === "in" || c.state === "late";
             const popStyle = pop
               ? {
-                  backgroundColor: L.fill[c.state][night ? "night" : "day"],
-                  borderColor: night
-                    ? filled
-                      ? L.fill[c.state].night
-                      : "rgba(255,255,255,0.35)"
-                    : L.ink,
+                  backgroundColor: popPick(look, L.fill[c.state]),
+                  borderColor: look.dark && filled ? popPick(look, L.fill[c.state]) : popPick(look, RENT_OPEN_LINE),
                 }
               : undefined;
             const ink = pop
-              ? night && !filled
+              ? look.dark && !filled
                 ? undefined
-                : L.ink
+                : look.black
               : undefined;
             return (
               <Pressable

@@ -3,7 +3,7 @@
 // live here once, so the phone (`Sticker` in @homeup/ui) and the web (the
 // `--pop-drop-*` variables in globals.css) read the same numbers. A theme
 // that changes how stickers look changes this file, not each screen.
-import { POP_INK, VAPOR } from './pop-theme';
+import { POP_LOOKS, type PopLook } from './pop-look';
 
 /**
  * The named drops, as [right, down] in px. Hearth names `m` for a sticker and
@@ -37,28 +37,26 @@ export function popDropShadow(drop: PopDrop, color: string): string {
 }
 
 /**
- * The colours a sticker's outline and drop take. `ink` is the outline colour
- * by day and night. `glow` drops the same ink by day and Vapor pink at night,
- * as the tab bar, the + button's menu and the Costs tiles do.
+ * The colours a sticker's outline and drop take, both roles of the look
+ * (pop-look.ts). `ink` is the outline colour. `glow` is the drop of a sticker
+ * that floats over the page: ink by day and pink at night, as the tab bar,
+ * the + button's menu and the Costs tiles wear.
  */
-export const POP_STICKER_TONES = {
-  ink: { day: POP_INK, night: VAPOR.ink },
-  glow: { day: POP_INK, night: VAPOR.pink },
-} as const;
-export type PopStickerTone = keyof typeof POP_STICKER_TONES;
+export type PopStickerTone = 'ink' | 'glow';
+const TONES: readonly PopStickerTone[] = ['ink', 'glow'];
 
-/** The colour of a tone in this scheme. */
-export function popTone(tone: PopStickerTone, night: boolean): string {
-  return night ? POP_STICKER_TONES[tone].night : POP_STICKER_TONES[tone].day;
+/** The colour of a tone in a look. */
+export function popTone(tone: PopStickerTone, look: PopLook = POP_LOOKS.day): string {
+  return look[tone];
 }
 
 /**
- * The tones as CSS custom properties for the web, one block per scheme:
+ * The tones as CSS custom properties for the web, one block per look:
  * `--pop-tone-ink` and `--pop-tone-glow`. A sticker rule reads
  * `var(--pop-drop-m) 0 0 var(--pop-tone-glow)`, so night needs no rule of its own.
  */
-export function popToneCssVars(night: boolean): string {
-  return (Object.keys(POP_STICKER_TONES) as PopStickerTone[]).map((t) => `--pop-tone-${t}:${popTone(t, night)}`).join(';');
+export function popToneCssVars(look: PopLook = POP_LOOKS.day): string {
+  return TONES.map((t) => `--pop-tone-${t}:${popTone(t, look)}`).join(';');
 }
 
 /**

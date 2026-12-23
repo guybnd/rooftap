@@ -7,12 +7,12 @@
 // does Back, and so does the stamp itself a little later (POP_ALL_CLEAR.stayMs).
 //
 // Other themes keep the Moment screen (moment.tsx). The numbers are in core
-// POP_ALL_CLEAR, the colours in POP/VAPOR.
+// POP_ALL_CLEAR, the colours in the theme's look.
 import * as React from 'react';
 import { AccessibilityInfo, BackHandler, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, runOnJS, runOnUI, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { Flame } from '../icons';
-import { POP_ALL_CLEAR, POP_DROPS, POP_INK, VAPOR, springAt } from '@homeup/core';
+import { POP_ALL_CLEAR, POP_DROPS, springAt } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_FACE } from '../theme/sketch';
 import { InkDust } from './ink-dust';
@@ -53,9 +53,9 @@ export interface AllClearStampProps {
 export function AllClearStamp({ open, onDismiss, streak, onHit, delayMs = 0 }: AllClearStampProps) {
   const material = useThemeMaterial();
   const still = useStillMotion();
-  const night = material.scheme === 'dark';
+  const { look } = material;
   const { width: screenW } = useWindowDimensions();
-  const ink = night ? VAPOR.ink : POP_INK;
+  const ink = look.ink;
   const place = React.useRef<View>(null);
 
   // One clock, in ms since the stamp was set going, drives the slam and the streak. It rests at
@@ -247,10 +247,10 @@ export function AllClearStamp({ open, onDismiss, streak, onHit, delayMs = 0 }: A
 
   if (!open || !material.pop) return null;
 
-  const fill = night ? VAPOR.lemon : '#D2F53C';
-  const shadow = night ? VAPOR.pink : ink;
-  const streakFill = night ? VAPOR.lavender : '#FFE566';
-  const streakShadow = night ? VAPOR.mint : ink;
+  const fill = look.go;
+  const shadow = look.glow;
+  const streakFill = look.streak;
+  const streakShadow = look.streakDrop;
 
   return (
     // Over the screen, at the mock's own place: 312 px from the top, in the middle across.
@@ -276,14 +276,14 @@ export function AllClearStamp({ open, onDismiss, streak, onHit, delayMs = 0 }: A
               ...FILL,
               alignItems: 'center',
               justifyContent: 'center',
-              ...stickerStyle({ fill, ink, line: STAMP.line, drop: 'none', shape: STAMP.radius }, night),
+              ...stickerStyle({ fill, ink, line: STAMP.line, drop: 'none', shape: STAMP.radius }, look),
             }}
           >
             <Text style={[POP_FACE, { fontSize: 46, lineHeight: 52, letterSpacing: -1.5, color: ink }]}>All clear</Text>
           </View>
         </Animated.View>
         {/* The ink is there from the start and flies at the hit, on the same clock as the slam. */}
-        <InkDust key={run} width={STAMP.width} height={STAMP.height} colour={night ? VAPOR.pink : ink} shape={POP_ALL_CLEAR.dust} clock={clock} atMs={POP_ALL_CLEAR.waitMs + POP_ALL_CLEAR.slamMs} />
+        <InkDust key={run} width={STAMP.width} height={STAMP.height} colour={look.glow} shape={POP_ALL_CLEAR.dust} clock={clock} atMs={POP_ALL_CLEAR.waitMs + POP_ALL_CLEAR.slamMs} />
         {streak != null && (
           // The mock sets it on the stamp's lower right corner, overlapping it.
           <Animated.View
@@ -299,12 +299,12 @@ export function AllClearStamp({ open, onDismiss, streak, onHit, delayMs = 0 }: A
                 alignItems: 'center',
                 gap: 6,
                 transformOrigin: POP_ALL_CLEAR.streakOrigin,
-                ...stickerStyle({ fill: streakFill, ink, drop: 'm', dropColor: streakShadow, shape: 14 }, night),
+                ...stickerStyle({ fill: streakFill, ink, drop: 'm', dropColor: streakShadow, shape: 14 }, look),
               },
               streakStyle,
             ]}
           >
-            <Flame size={18} color={night ? '#912061' : '#FF5A6E'} strokeWidth={2.6} />
+            <Flame size={18} color={look.flame} strokeWidth={2.6} />
             <Text style={[POP_FACE, { fontSize: 13, lineHeight: 16, color: ink }]}>{streak}</Text>
           </Animated.View>
         )}

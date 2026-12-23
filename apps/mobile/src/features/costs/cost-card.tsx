@@ -101,6 +101,7 @@ import {
   hueSchemeTone,
   type GroupMember,
   currencySymbol,
+  POP_COST_FILL,
 } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { CostDocuments } from './cost-documents';
@@ -155,26 +156,6 @@ export const CATEGORY_BAR_FILL: Record<CostCategory | 'rest', string> = {
   other: 'bg-slate-400',
   income: 'bg-green-400',
   rest: 'bg-foreground/45',
-};
-
-/** Pop: each category's strong colour (blocks, chart columns, sticker chips). No brown, no amber. */
-export const CATEGORY_POP: Record<CostCategory | 'rest', string> = {
-  rent: '#4D8DFF',
-  utilities: '#F7E64A',
-  internet: '#29C9F0',
-  insurance: '#9B7BFF',
-  subscription: '#FF6FB5',
-  grocery_estimate: '#8BD94A',
-  moving: '#FF7A45',
-  purchase: '#E05CF0',
-  outing: '#4FB8FF',
-  transport: '#6C74F5',
-  health: '#2DD4B4',
-  pets: '#3DD68C',
-  family: '#FF8FA3',
-  other: '#B4B9CC',
-  income: '#2FBF5F',
-  rest: '#6B6F80',
 };
 
 const CATEGORY_TILE: Record<'light' | 'dark', Record<CostCategory, { tile: string; glyph: string; title: string }>> = {
@@ -255,7 +236,7 @@ export function CategoryChip({ category, keyword }: { category: CostCategory | n
   return (
     <View
       className={cn('h-7 w-7 items-center justify-center rounded-[9px]', tint?.tile ?? 'bg-muted')}
-      style={material.pop ? [stickerStyle({ fill: CATEGORY_POP[category ?? 'other'], line: 2, ink, drop: 's' }, false), { width: 32, height: 32 }] : undefined}
+      style={material.pop ? [stickerStyle({ fill: POP_COST_FILL[category ?? 'other'], line: 2, drop: 's' }, material.look), { width: 32, height: 32 }] : undefined}
     >
       <Icon size={material.pop ? 17 : 15} className={tint?.glyph ?? 'text-muted-foreground'} color={material.pop ? ink : undefined} />
     </View>

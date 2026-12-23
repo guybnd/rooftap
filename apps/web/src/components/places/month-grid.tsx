@@ -6,10 +6,12 @@
 // the mock; the cells from rentYearCells.
 // Phone twin: apps/mobile/src/components/places/month-grid.tsx.
 import type { CSSProperties } from 'react';
-import { RENT_GRID_LOOK as L, type RentCell } from '@homeup/core';
+import { RENT_GRID_LOOK as L, popPick, type RentCell } from '@homeup/core';
+import { usePopLook } from '@/hooks/use-pop-look';
 import { cn } from '@/lib/utils';
 
 export function MonthGrid({ cells, selected, onPick }: { cells: readonly RentCell[]; selected?: string | null; onPick: (cell: RentCell) => void }) {
+  const look = usePopLook();
   return (
     <div className="grid" style={{ gridTemplateColumns: `repeat(${L.columns}, minmax(0, 1fr))`, gap: L.gap }}>
       {cells.map((c) => (
@@ -24,9 +26,7 @@ export function MonthGrid({ cells, selected, onPick }: { cells: readonly RentCel
           style={
             {
               borderStyle: c.state === 'missing' ? 'dashed' : 'solid',
-              '--cell-day': L.fill[c.state].day,
-              '--cell-night': L.fill[c.state].night,
-              '--cell-night-edge': c.state === 'in' || c.state === 'late' ? L.fill[c.state].night : 'var(--border)',
+              '--cell': popPick(look, L.fill[c.state]),
             } as CSSProperties
           }
         >

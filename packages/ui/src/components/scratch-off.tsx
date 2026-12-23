@@ -23,12 +23,12 @@ export function ScratchOff({ done, animate, color, children }: { done: boolean; 
   const ink = usePopInk();
   const still = useStillMotion();
   const onBlock = React.useContext(PopOnBlockContext);
-  const night = material.scheme === 'dark';
+  const { look } = material;
   // Theme kit `done: 'flare'` (Graphite): the words fade to .55 over the sink's 300 ms and the strike draws in 260 ms.
   const flare = material.kit.done === 'flare';
   // The line takes the text's colour: ink on light fills and bright blocks,
   // white on a night panel.
-  const stroke = color ?? (material.pop ? (night && !onBlock ? '#FFFFFF' : ink) : night ? 'rgba(255,255,255,0.85)' : 'rgba(22,22,22,0.8)');
+  const stroke = color ?? (material.pop ? (onBlock ? ink : material.look.text) : material.scheme === 'dark' ? 'rgba(255,255,255,0.85)' : 'rgba(22,22,22,0.8)');
   return (
     <View style={{ position: 'relative', minWidth: 0, flexShrink: 1, alignSelf: 'flex-start' }}>
       <ScratchOffDoneContext.Provider value={done}>

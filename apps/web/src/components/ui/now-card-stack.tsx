@@ -20,7 +20,7 @@
 // a card that leaves is animated with the Web Animations API, which the
 // pager already uses for a card arriving.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
-import { POP_CARD_STAMP, POP_STACK, VAPOR, nowQueueIndex, nowStackRankIds, nowStackSteps, popTile, sectionHue, type NowCardLink } from '@homeup/core';
+import { POP_CARD_STAMP, POP_STACK, nowQueueIndex, nowStackRankIds, nowStackSteps, popTile, sectionHue, type NowCardLink, type PopLook } from '@homeup/core';
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 import { prefersReducedMotion } from './slide-to-complete';
@@ -42,8 +42,8 @@ const FLY_EASE = 'cubic-bezier(.4,0,1,1)';
 
 type Drag = { pointerId: number; x: number; y: number; t: number; dragging: boolean };
 
-function colours(sectionId: string, night: boolean) {
-  const tile = popTile(sectionHue(sectionId), night);
+function colours(sectionId: string, look: PopLook) {
+  const tile = popTile(sectionHue(sectionId), look);
   return { fill: tile.cardFill, shade: tile.cardShadow };
 }
 
@@ -51,7 +51,7 @@ export function NowCardStack({
   items,
   className,
   finishAs,
-  night,
+  look,
   fill: cardFill,
   onTop,
   handle,
@@ -60,14 +60,14 @@ export function NowCardStack({
   items: NowCardPagerItem[];
   className?: string;
   finishAs?: NowCardProps['finishAs'];
-  night: boolean;
+  look: PopLook;
   /** Every card in this colour (Home's card under the today bar, HOUP-884), and no dots row under it. */
   fill?: string | null;
   onTop?: (id: string | null, index: number, count: number) => void;
   handle?: Ref<NowCardPagerHandle>;
   link?: NowCardLink<NowStackPos> | null;
 }) {
-  const step = night ? NIGHT_STEP : DAY_STEP;
+  const step = look.dark ? NIGHT_STEP : DAY_STEP;
   // Which item the person flicked to (null follows the head) and where it was.
   const [anchor, setAnchor] = useState<{ id: string | null; index: number }>({ id: null, index: 0 });
   // The rank on top. It only counts: a flick adds one, a pull back takes one.
@@ -429,8 +429,8 @@ export function NowCardStack({
             aria-hidden
             className="pointer-events-none absolute inset-0 rounded-3xl border-[2.5px]"
             style={{
-              borderColor: night ? VAPOR.ink : '#161616',
-              background: cardFill ?? colours(edge.item.sectionId, night).fill,
+              borderColor: look.ink,
+              background: cardFill ?? colours(edge.item.sectionId, look).fill,
               transform: `translate(${step.dx * slot(edge.rank)}px, ${step.dy * slot(edge.rank)}px)`,
               ...move,
             }}
@@ -442,10 +442,10 @@ export function NowCardStack({
             ref={nextRef}
             item={nextItem}
             role="next"
-            night={night}
+            look={look}
             stacked={stacked}
             finishAs={finishAs}
-            paint={cardFill ? { fill: cardFill, night } : undefined}
+            paint={cardFill ? { fill: cardFill, look } : undefined}
             style={{ transform: `translate(${step.dx * slot(rank + 1)}px, ${step.dy * slot(rank + 1)}px)`, ...move }}
             hideContent={dragX >= 0 && !leaving}
           />
@@ -455,10 +455,10 @@ export function NowCardStack({
           ref={leaving ? outRef : topRef}
           item={topItem}
           role="top"
-          night={night}
+          look={look}
           stacked={stacked}
           finishAs={finishAs}
-          paint={cardFill ? { fill: cardFill, night } : undefined}
+          paint={cardFill ? { fill: cardFill, look } : undefined}
           style={
             leaving
               ? {}
@@ -492,10 +492,10 @@ export function NowCardStack({
             key="incoming"
             item={incoming}
             role="in"
-            night={night}
+            look={look}
             stacked={false}
             finishAs={finishAs}
-            paint={cardFill ? { fill: cardFill, night } : undefined}
+            paint={cardFill ? { fill: cardFill, look } : undefined}
             style={{
               transform: `translateX(${inX ?? 0}px) rotate(${Math.max(-POP_STACK.backTiltMax, Math.min(0, (inX ?? 0) / POP_STACK.backTiltPer))}deg)`,
               ...(dragging ? {} : { transition: 'transform var(--pop-stack-land-ms,320ms) var(--pop-stack-land,ease-out)' }),
@@ -528,7 +528,7 @@ function StackCard({
   ref,
   item,
   role,
-  night,
+  look,
   stacked,
   style,
   hideContent,
@@ -540,7 +540,7 @@ function StackCard({
   ref?: React.Ref<HTMLDivElement>;
   item: NowCardPagerItem;
   role: 'top' | 'next' | 'in';
-  night: boolean;
+  look: PopLook;
   stacked: boolean;
   style: CSSProperties;
   hideContent?: boolean;
@@ -548,7 +548,7 @@ function StackCard({
   stamp?: () => void;
   hitKey?: number;
   /** The card in this colour (Home's card under the today bar). */
-  paint?: { fill: string; night: boolean };
+  paint?: { fill: string; look: PopLook };
   finishAs?: NowCardProps['finishAs'];
   expanded?: boolean;
   onToggleExpanded?: () => void;
@@ -556,7 +556,8 @@ function StackCard({
   onComplete?: () => void;
   headProps?: React.HTMLAttributes<HTMLDivElement>;
 }) {
-  const shade = paint ? (night ? VAPOR.ink : '#161616') : colours(item.sectionId, night).shade;
+  const step = look.dark ? NIGHT_STEP : DAY_STEP;
+  const shade = paint ? look.ink : colours(item.sectionId, look).shade;
   return (
     <div
       ref={ref}
@@ -577,7 +578,7 @@ function StackCard({
         footer={item.footer}
         {...rest}
         onComplete={rest.onComplete ?? (item.onComplete ? NOTHING : undefined)}
-        deck={{ fill: role !== 'top', hideContent, paint, shadow: stacked && role === 'top' ? 'none' : `${night ? 6 : 5}px ${night ? 7 : 6}px 0 0 ${shade}` }}
+        deck={{ fill: role !== 'top', hideContent, paint, shadow: stacked && role === 'top' ? 'none' : `${step.dx}px ${step.dy}px 0 0 ${shade}` }}
         className="w-full"
       />
       {stamp && (

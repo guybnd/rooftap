@@ -39,7 +39,6 @@ import { useRows } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const POP_TILE_GAP = { gap: 14 } as const;
-const POP_NIGHT_FIELD = { backgroundColor: '#FFFFFF', boxShadow: 'none' } as const;
 const HIDDEN = { display: 'none' } as const;
 
 export function GroceriesWidget({
@@ -158,15 +157,15 @@ export function GroceriesWidget({
   // Pop: rows and chips are white stickers with ink text (also on the
   // night tile, which is a bright block). The add row is one pill with its + inside, each item its own
   // sticker on the tile, chips are small outlined stickers.
-  const { pop, scheme } = useThemeMaterial();
-  const popNight = pop && scheme === 'dark';
+  const { pop, look } = useThemeMaterial();
+  const onTile = pop && look.dark;
   const addPill = useSearchPill();
   const popInk = usePopInk();
-  const popChip = { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: popInk, overflow: 'hidden' as const };
+  const popChip = { backgroundColor: look.onBlock, borderWidth: 2, borderColor: popInk, overflow: 'hidden' as const };
   const popRow = pop
     ? // A white sticker standing off the tile; at night its drop is pink so it
       // never reads as a doubled ink edge (Guy, Dec 5).
-      { ...stickerStyle({ fill: '#FFFFFF', line: 2, ink: popInk, tone: 'glow', shape: 16 }, popNight), overflow: 'hidden' as const }
+      { ...stickerStyle({ fill: look.onBlock, line: 2, tone: 'glow', shape: 16 }, look), overflow: 'hidden' as const }
     : undefined;
   return (
     <Card sectionId="groceries">
@@ -182,7 +181,7 @@ export function GroceriesWidget({
         </Pressable>
 
         {/* The pill sits on the tile, a bright block at night: white with ink (useSearchPill runs outside the tile, so it can't tell). */}
-        <View className="flex-row items-center gap-2" style={addPill && popNight ? [addPill, POP_NIGHT_FIELD] : addPill}>
+        <View className="flex-row items-center gap-2" style={addPill && onTile ? [addPill, { backgroundColor: look.onBlock, boxShadow: 'none' }] : addPill}>
           {addPill ? <Plus size={16} strokeWidth={2.5} color={popInk} /> : <Plus size={14} className="text-muted-foreground" />}
           <IngredientNameInput
             value={quickAddDraft}
@@ -231,7 +230,7 @@ export function GroceriesWidget({
           <View className="gap-1.5">
             {renderedItems.map((item) => (
               <View key={item.id} style={cardIds.has(item.id) ? popRow : HIDDEN}>
-                <PopFillScope fill="#FFFFFF" bright={popNight}>
+                <PopFillScope fill={look.onBlock} bright={onTile}>
                 <GroceryItemCard
                   item={item}
                   customAisles={customAisles}

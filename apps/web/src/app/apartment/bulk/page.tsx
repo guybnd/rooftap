@@ -13,7 +13,7 @@ import { apartments$, agents$, apartmentAgents$, useReconnectSync, useStoreHelpe
 import type { Agent } from '@homeup/core';
 import { Button } from "@/components/ui/button";
 import { useBulkUploadSession } from "@/hooks/use-bulk-upload-session";
-import { useRows } from '@homeup/core';
+import { pickAgentColor, useRows } from '@homeup/core';
 
 type UrlStatus = "queued" | "parsing" | "saving" | "done" | "failed";
 
@@ -104,7 +104,6 @@ export default function BulkUploadPage() {
             : [];
 
         const resolvedAgentIds: string[] = [];
-        const colors = ["#ef4444","#f97316","#f59e0b","#84cc16","#22c55e","#06b6d4","#3b82f6","#6366f1","#a855f7","#ec4899"];
 
         for (const pa of parsedAgents) {
           const match = agents.find(
@@ -113,10 +112,7 @@ export default function BulkUploadPage() {
           if (match) {
             resolvedAgentIds.push(match.id);
           } else {
-            const used = new Set(agents.map((a) => a.color));
-            const available = colors.filter((c) => !used.has(c));
-            const pool = available.length > 0 ? available : colors;
-            const color = pool[Math.floor(Math.random() * pool.length)];
+            const color = pickAgentColor(agents);
             const newAgentId = crypto.randomUUID();
             writeAgent({
               id: newAgentId,

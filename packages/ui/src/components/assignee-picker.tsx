@@ -7,7 +7,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Check, Lock, Search, UserPlus } from '../icons';
-import { GRAPHITE_HEAD, POP_INK, VAPOR, popPersonColour, type GroupMember } from '@homeup/core';
+import { GRAPHITE_HEAD, popPersonColour, type GroupMember } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';
 import { CachedImage } from './cached-image';
@@ -46,8 +46,8 @@ function memberAvatar(userId: string | null, profiles: MemberProfiles): string |
  * ink outline. Unassigned is a dashed ink circle (PopUnassigned).
  */
 function usePopAvatarInk(): string | null {
-  const { pop, scheme } = useThemeMaterial();
-  return pop ? (scheme === 'dark' ? VAPOR.ink : POP_INK) : null;
+  const { pop, look } = useThemeMaterial();
+  return pop ? look.ink : null;
 }
 
 export function PopUnassigned({ size = 24 }: { size?: number }) {
@@ -66,13 +66,14 @@ export function Avatar({ userId, profiles, size = 24, ringed = false }: { userId
   const avatarUrl = memberAvatar(userId, profiles);
   const label = memberLabel(userId, profiles);
   const ink = usePopAvatarInk();
-  const soft = useThemeMaterial().kit.sticker === 'soft';
+  const { kit, look } = useThemeMaterial();
+  const soft = kit.sticker === 'soft';
 
   if (ink) {
     const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: ink } as const;
     if (avatarUrl) return <CachedImage uri={avatarUrl} style={ring} />;
     return (
-      <View style={[ring, { backgroundColor: userId ? popPersonColour(userId) : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }]}>
+      <View style={[ring, { backgroundColor: userId ? popPersonColour(userId) : look.onBlock, alignItems: 'center', justifyContent: 'center' }]}>
         <Text style={{ fontSize: size * 0.44, lineHeight: size * 0.5, includeFontPadding: false, fontFamily: 'ArchivoBlack_400Regular', color: ink }}>
           {label.charAt(0).toUpperCase()}
         </Text>

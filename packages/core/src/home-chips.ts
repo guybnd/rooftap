@@ -7,7 +7,6 @@ import { daysUntilLabel } from './hero';
 import type { UpcomingBill } from './home/hero-modules';
 import { formatMoney } from './money-format';
 import { formatDate } from './locale';
-import { POP_INK, VAPOR } from './pop-theme';
 
 export type HomeChipKey = 'budgetPulse' | 'billsDue' | 'shoppingList';
 
@@ -37,9 +36,6 @@ export const POP_HOME_CHIP = {
     billsDue: { fill: '#FFB38A', shade: '#B4572A' },
     shoppingList: { fill: '#8EE6C4', shade: '#2A7457' },
   } satisfies Record<HomeChipKey, { fill: string; shade: string }>,
-  ink: POP_INK,
-  /** The mock drew day only: at night the chips take Vapor's ink for the line and ring. */
-  nightInk: VAPOR.ink,
 } as const;
 
 export interface HomeChipLines {

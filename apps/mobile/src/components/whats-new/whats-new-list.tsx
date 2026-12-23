@@ -6,18 +6,16 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronRight, Sparkles } from '@homeup/ui/src/icons';
 import { LeadingTile, ListGroup, ShowMoreRow, useDrawInSteps, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing, Text, usePopBlock, usePopInk, useThemeMaterial } from '@homeup/ui';
-import { VAPOR } from '@homeup/core';
 
 /**
  * Pop: the grey inset read muddy on a coloured card with dark text on it
  * (Guy's About shot, Dec 5): the rows sit on the card inside one frame.
  */
 function usePopInsetFrame(): object | undefined {
-  const { pop, scheme } = useThemeMaterial();
-  const ink = usePopInk();
+  const { pop, look } = useThemeMaterial();
   const onBlock = usePopBlock() !== null;
   if (!pop) return undefined;
-  return { borderWidth: 2, borderRadius: 16, borderColor: scheme === 'dark' && !onBlock ? VAPOR.divider : ink, backgroundColor: 'transparent' };
+  return { borderWidth: 2, borderRadius: 16, borderColor: onBlock ? look.ink : look.rule, backgroundColor: 'transparent' };
 }
 import {
   changesLabel,

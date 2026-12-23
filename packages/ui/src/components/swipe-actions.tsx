@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, runOnUI, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
-import { GRAPHITE_HOLD, GRAPHITE_SWIPE, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, popPeelFoldAt, springPhysics } from '@homeup/core';
+import { GRAPHITE_HOLD, GRAPHITE_SWIPE, POP_GOOD_FILL, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, POP_REMOVE_FILL, popPeelFoldAt, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, select, tick } from '../lib/haptics';
 import { popPressLetGo, popPressThud, usePopPress } from '../primitives/pop-press';
@@ -30,9 +30,6 @@ import { useTouchLayer } from '../primitives/touch-layer';
 import { depsGate, ref, useFields, useOnce, useStableFns } from '../lib/row-kit';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-
-const POP_SWIPE_GO = '#8EF0B4';
-const POP_SWIPE_STOP = '#FF7FC0';
 
 export interface SwipeConfig {
   /** Background tint class shown while dragging below the trigger threshold. */
@@ -1128,7 +1125,7 @@ function SwipeRow({
   // the underlay is an outlined sticker block.
   const boxFill = usePopBoxFill();
   const popInk = usePopInk();
-  const night = !!usePopPage().night;
+  const { look } = usePopPage();
   const iconTone = entry && React.isValidElement(entry.cfg.icon)
     ? (entry.cfg.icon.props as { className?: string }).className
     : undefined;
@@ -1158,7 +1155,7 @@ function SwipeRow({
           <PeelTray
             state={peel}
             ink={popInk}
-            night={night}
+            look={look}
             corners={place.corners ? cornerStyle(place.corners) : undefined}
           />
         </Animated.View>
@@ -1192,7 +1189,7 @@ function SwipeRow({
                   borderColor: popInk,
                   borderRadius: 16,
                   // Pop: a bright sticker block, mint to finish, pink to remove.
-                  backgroundColor: entry.positive ? POP_SWIPE_GO : POP_SWIPE_STOP,
+                  backgroundColor: entry.positive ? POP_GOOD_FILL : POP_REMOVE_FILL,
                   opacity: active ? 1 : 0.85,
                 }
               : null,
@@ -1261,8 +1258,8 @@ function SwipeRow({
                 {(peelSide !== null || primed) && st && (
                   <Svg pointerEvents="none" style={LIP_BOX} width={faceBox.w + 2 * LIP_ROOM} height={faceBox.h + 2 * LIP_ROOM} onLayout={lipOnScreen}>
                     <G x={LIP_ROOM} y={LIP_ROOM}>
-                      <AnimatedPath animatedProps={st.lip} fill={night ? 'rgba(6,0,14,0.45)' : 'rgba(22,22,22,0.24)'} translateX={PF.lipShadow[0]} translateY={PF.lipShadow[1]} />
-                      <AnimatedPath animatedProps={st.lip} fill={night ? PF.flap.night : isWhite(frame.sticker?.backgroundColor) ? PF.flap.dayOnWhite : PF.flap.day} stroke={popInk} strokeWidth={2.5} strokeLinejoin="round" />
+                      <AnimatedPath animatedProps={st.lip} fill={look.lipShade} translateX={PF.lipShadow[0]} translateY={PF.lipShadow[1]} />
+                      <AnimatedPath animatedProps={st.lip} fill={isWhite(frame.sticker?.backgroundColor) ? look.flapOnWhite : look.flap} stroke={popInk} strokeWidth={2.5} strokeLinejoin="round" />
                     </G>
                   </Svg>
                 )}
@@ -1304,7 +1301,7 @@ function SwipeRow({
                 fromLeft={s === 'right'}
                 forSide={s === 'right' ? 1 : -1}
                 ink={popInk}
-                night={night}
+                look={look}
                 open={openSide === s}
                 onChoose={chooseTapped}
                 onHit={(at) => stampHit(s === 'right' ? 1 : -1, at)}

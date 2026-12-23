@@ -7,6 +7,7 @@ import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { Text } from 'react-native';
+import { POP_LOOKS } from '@homeup/core';
 
 const counts = vi.hoisted(() => ({ style: 0, value: 0, reaction: 0 }));
 vi.mock('react-native-reanimated', async () => {
@@ -86,7 +87,7 @@ describe('Pop pieces at rest', () => {
 describe('a sticker style stays the same object between draws', () => {
   it('popSticker hands back one object per fill and ink', () => {
     expect(popSticker('#FFE566')).toBe(popSticker('#FFE566'));
-    expect(popSticker('#FFE566', '#000000')).not.toBe(popSticker('#FFE566'));
+    expect(popSticker('#FFE566', POP_LOOKS.day, '#000000')).not.toBe(popSticker('#FFE566'));
   });
 
   it('a fresh array of the same parts keeps the last style, so the press does not split it again', () => {

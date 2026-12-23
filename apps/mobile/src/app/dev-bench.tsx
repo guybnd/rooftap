@@ -12,7 +12,7 @@ import * as React from 'react';
 import { PixelRatio, ScrollView, View, type ViewStyle } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { POP_INK, isThemePreference, popDropShadow } from '@homeup/core';
+import { POP_LOOKS, isThemePreference, popDropShadow } from '@homeup/core';
 import {
   Card,
   ListGroup,
@@ -44,7 +44,8 @@ const CARDS = Array.from({ length: 8 }, (_, i) => ({
 }));
 
 const LINE = 2.5;
-const INK = POP_INK;
+const LOOK = POP_LOOKS.day;
+const INK = LOOK.ink;
 const UNEVEN: ViewStyle = { borderTopLeftRadius: 22, borderTopRightRadius: 26, borderBottomRightRadius: 20, borderBottomLeftRadius: 28 };
 const EVEN: ViewStyle = { borderRadius: 24 };
 const EDGE: ViewStyle = { borderWidth: LINE, borderColor: INK };
@@ -124,8 +125,8 @@ function Lists({ count = 10 }: { count?: number }) {
 function Boxes({ draw }: { draw: string }) {
   const style = DRAWS[draw] ?? DRAWS.border;
   return Array.from({ length: 20 }, (_, i) => (
-    <View key={i} testID="bench-box" style={[{ height: 140, backgroundColor: '#FFFFFF' }, style]}>
-      <View style={{ height: 60, backgroundColor: '#C4F030' }} />
+    <View key={i} testID="bench-box" style={[{ height: 140, backgroundColor: LOOK.panel }, style]}>
+      <View style={{ height: 60, backgroundColor: LOOK.ticked }} />
     </View>
   ));
 }

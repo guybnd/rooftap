@@ -8,11 +8,12 @@ import { Pressable, Text, type PressableProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { PopPressable, StickerPressable, type PopPressableProps } from '../primitives/pop-press';
-import { POP_FACE, POP_ON_BLOCK_FILL, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
-import { POP_DAY_INK, PopOnBlock } from '../theme/pop-ink';
+import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
+import { PopOnBlock } from '../theme/pop-ink';
 import { Text as UiText } from './text';
 import { inkClassName } from '../lib/pop-ink-class';
-import { VAPOR, popDropShadow } from '@homeup/core';
+import { popDropShadow } from '@homeup/core';
+import { cacheByLook } from '../lib/key-cache';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 /** An icon child of a lit Pop sticker, recoloured to ink (a Text child gets ink from PopOnBlock). */
@@ -23,7 +24,7 @@ function inkIcon(child: React.ReactElement, ink: string): React.ReactElement {
   return React.cloneElement(child as React.ReactElement<{ className?: string; color?: string }>, { className, color: ink });
 }
 
-const POP_PRIMARY_TEXT = { ...POP_FACE, color: '#161616', fontWeight: '400' } as const;
+const popPrimaryText = cacheByLook((look) => ({ ...POP_FACE, color: look.ink, fontWeight: '400' }) as const);
 
 const buttonVariants = cva(
   'flex-row shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent active:translate-y-px disabled:opacity-50',
@@ -112,38 +113,36 @@ function Button({
   // ink; inside a bright block a quiet button is white with ink text (an ink
   // fill there hid its label, Guy's About and Groceries shots, Dec 5).
   const block = usePopBlock();
-  const night = !!page.night;
-  const nightQuietInBlock = night && sketchKind === 'quiet' && !!block;
+  const { look } = page;
+  const quietInDarkBlock = look.dark && sketchKind === 'quiet' && !!block;
   // Pop, disabled (audit pick offsys A): a dashed outline, no fill, no
   // shadow, so it reads as off and never as a muddy fill at night.
   const popOff = material.pop && sketchKind && props.disabled;
   // Its label sits on the ground, so at night it is pale, not ink (ink on
   // the dark ground could not be read); on a bright block it stays ink.
-  const popOffText = popOff ? { color: night && !block ? VAPOR.sub : night ? VAPOR.ink : '#161616' } : undefined;
+  const popOffText = popOff ? { color: block ? look.ink : look.line } : undefined;
   const popText = popOffText ??
     (material.pop && sketchKind === 'primary'
-      ? night
-        ? { ...POP_PRIMARY_TEXT, color: VAPOR.ink }
-        : POP_PRIMARY_TEXT
-      : material.pop && night && sketchKind === 'quiet'
-        ? { color: VAPOR.ink }
+      ? popPrimaryText(look)
+      : material.pop && look.dark && sketchKind === 'quiet'
+        ? { color: look.ink }
         : undefined);
   // A lit Pop sticker (the day's main button, any night button) letters
   // everything in ink: a label passed as its own Text through PopOnBlock, an
   // icon through its colour. Callers often pass text-primary-foreground (white),
   // which could not be read on lime or yellow (Guy's Start cooking shot, Dec 6).
-  const popLit = material.pop && sketchKind && !popOff && (night || sketchKind === 'primary');
-  const popIconInk = popLit ? (night ? VAPOR.ink : POP_DAY_INK) : null;
-  const popFill = sketchKind === 'primary' ? (night ? VAPOR.lemon : page.accent) : nightQuietInBlock ? POP_ON_BLOCK_FILL : page.tints.buttonFill;
+  const popLit = material.pop && sketchKind && !popOff && (look.dark || sketchKind === 'primary');
+  const popIconInk = popLit ? look.ink : null;
+  const popFill = sketchKind === 'primary' ? page.tints.main : quietInDarkBlock ? look.onBlock : page.tints.buttonFill;
   // Kept between draws (same values, same object), so the sticker press does
   // not flatten and fingerprint a new style on every draw.
   const { pop: isPop, ink: sketchInk, sketchSurface, sketchPrimary } = material;
   const sketchStyle = React.useMemo(
     () =>
       popOff
-        ? { ...popSticker('transparent', night && !block ? VAPOR.sub : night ? VAPOR.ink : undefined), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
+        ? { ...popSticker('transparent', look, block ? look.ink : look.line), borderStyle: 'dashed' as const, backgroundColor: 'transparent', boxShadow: 'none', transform: [], opacity: 1 }
         : isPop && sketchKind
-        ? popSticker(popFill, night ? VAPOR.ink : undefined)
+        ? popSticker(popFill, look)
         : sketchKind
         ? {
             borderWidth: SKETCH_LINE,
@@ -154,7 +153,7 @@ function Button({
             boxShadow: sketchKind === 'primary' ? popDropShadow([0, 4], sketchInk) : popDropShadow('m', sketchInk),
           }
         : null,
-    [popOff, isPop, sketchKind, popFill, night, block, sketchInk, sketchSurface, sketchPrimary]
+    [popOff, isPop, sketchKind, popFill, look, block, sketchInk, sketchSurface, sketchPrimary]
   );
   const rootStyle = React.useMemo(() => (sketchStyle && typeof style !== 'function' ? [sketchStyle, style] : style), [sketchStyle, style]);
   // M2 44px floor: `xs`/`icon-xs` are 24dp visual and `sm`/`icon-sm` are 36dp
@@ -183,7 +182,7 @@ function Button({
     <Root {...rootProps} {...(pressedFill && Root === StickerPressable ? { pressedFill } : null)}>
       {/* Vapor: every lit sticker is lettered in ink, so a label passed as
           its own Text (not a bare string) gets ink too. */}
-      <PopOnBlock on={!!popLit} ink={night ? 'night' : 'day'}>
+      <PopOnBlock look={popLit ? look : null}>
       {(() => {
         // Wrap bare string/number children — RN throws "Text strings must be
         // rendered within a <Text> component" for raw text in a Pressable.

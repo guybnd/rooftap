@@ -7,12 +7,7 @@ import type { Agent } from '@homeup/core';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PlusIcon, XIcon } from "@/components/ui/icons";
-import { useRows } from '@homeup/core';
-
-const AGENT_COLORS = [
-  "#ef4444", "#f97316", "#f59e0b", "#84cc16", "#22c55e",
-  "#06b6d4", "#3b82f6", "#6366f1", "#a855f7", "#ec4899",
-];
+import { pickAgentColor, useRows } from '@homeup/core';
 
 interface MultiAgentSelectorProps {
   value: string[];
@@ -47,10 +42,7 @@ export function MultiAgentSelector({ value, onChange }: MultiAgentSelectorProps)
 
   const handleCreate = () => {
     if (!newName.trim() || !group) return;
-    const used = new Set(agents.map((a) => a.color));
-    const available = AGENT_COLORS.filter((c) => !used.has(c));
-    const pool = available.length > 0 ? available : AGENT_COLORS;
-    const color = pool[Math.floor(Math.random() * pool.length)];
+    const color = pickAgentColor(agents);
     const id = crypto.randomUUID();
     writeRow({
       id,

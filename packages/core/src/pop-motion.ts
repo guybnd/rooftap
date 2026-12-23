@@ -400,8 +400,7 @@ export const POP_PEEL_FOLD = {
   cornerPx: 21,
   /** The strip's shadow, offset from it. */
   lipShadow: [3, 4] as const,
-  /** The strip's fill (the mock's `--flap`): white, light grey on a white sticker so the back reads, lilac at night. */
-  flap: { day: '#FFFFFF', dayOnWhite: '#e9ecf3', night: '#eadcff' } as const,
+  // The strip's fill (the mock's `--flap`) is the look's `flap` and `flapOnWhite` (pop-look.ts).
   /** A command: its height, the gap between two, its drop at rest. */
   cmdHeightPx: 40,
   cmdGapPx: 7,
@@ -664,8 +663,7 @@ export const POP_LIFT = {
   settle: popSpring(0.7, 0.5),
   /** Made mine: the person's mark springs in on the row. */
   mine: popSpring(0.7, 0.5),
-  /** The page washes out under it, as far as the sticker is up. */
-  scrim: { day: 'rgba(239,250,247,0.76)', night: 'rgba(4,0,10,0.62)' },
+  // The page washes out under it in the look's `scrim` (pop-look.ts), as far as the sticker is up.
   /** Ink flies off as it pops. */
   dust: { count: 10, ms: 280, gap: 9, grow: 0.5, fadeAt: 0.45 },
   /** The rows next to it get a nudge: the one above, the one below, and the one after that a beat later. */
@@ -686,14 +684,14 @@ export const POP_LIFT = {
   act: popSpring(0.75, 0.6),
   /** Its lean when out; it starts at three times that and rests at half. */
   actTiltDeg: [-5, 3, -3, 5] as const,
-  /** The moves' colours: the sticker by day, then the sticker and its drop at night. */
+  /** The moves' colours: the sticker by day, then the sticker and its drop as a dark look's block colours. */
   actFill: {
-    done: { day: '#c4f030', night: '#f7ed6c', nightDrop: '#ff7fc0' },
-    tomorrow: { day: '#bcdcff', night: '#45dcfc', nightDrop: '#ff7fc0' },
-    mine: { day: '#ffe566', night: '#c09aff', nightDrop: '#35f3b5' },
+    done: { day: '#c4f030', night: 'lemon', nightDrop: 'pink' },
+    tomorrow: { day: '#bcdcff', night: 'cyan', nightDrop: 'pink' },
+    mine: { day: '#ffe566', night: 'lavender', nightDrop: 'mint' },
     /** HOUP-892: the lift's Comment move takes Mine's sticker colours. */
-    comment: { day: '#ffe566', night: '#c09aff', nightDrop: '#35f3b5' },
-    more: { day: '#ffffff', night: '#ff7fc0', nightDrop: '#45dcfc' },
+    comment: { day: '#ffe566', night: 'lavender', nightDrop: 'mint' },
+    more: { day: '#ffffff', night: 'pink', nightDrop: 'cyan' },
   },
   /** Reach of a move for the finger that slides onto it. */
   actReachPx: { x: 5, y: 12 },

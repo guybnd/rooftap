@@ -18,11 +18,12 @@ import { Pressable, Text, View, type PressableProps, type TextProps, type ViewPr
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { cva } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { cacheByLook } from '../lib/key-cache';
 import { kitFaceStyle } from '../lib/kit-face';
 import { EdgeLight } from './edge-light';
 import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
-import { LIST_ROWS, LIST_TITLE_LINES, POP_INK, POP_LIFT, POP_PRESS, VAPOR, capRows, listShowMoreLabel, useFocusReveal, useLatched } from '@homeup/core';
+import { LIST_ROWS, LIST_TITLE_LINES, POP_LIFT, POP_PRESS, capRows, listShowMoreLabel, useFocusReveal, useLatched } from '@homeup/core';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { PopPressContext, PopSinkBox, usePopPress, usePopPressScope } from '../primitives/pop-press';
 import { notePopGrowSource } from '../primitives/pop-grow-source';
@@ -172,8 +173,7 @@ export interface ListGroupProps extends ViewProps {
  */
 const NIGHT_SKETCH_DIVIDER = { backgroundColor: 'rgba(255, 255, 255, 0.22)' };
 // Pop (Guy, Dec 5: "like today but maybe slightly thicker lines"): 2px ink rules between rows.
-const POP_DIVIDER = { height: 2, backgroundColor: '#161616' };
-const POP_DIVIDER_NIGHT = { height: 2, backgroundColor: '#43236B' };
+const popDivider = cacheByLook((look) => ({ height: 2, backgroundColor: look.rule }));
 
 const GROUP_CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 
@@ -198,7 +198,7 @@ function ListGroup({ className, style, children, bordered = true, pressable = fa
       <RowHost>
         {items.map((child, index) => (
           <React.Fragment key={React.isValidElement(child) && child.key != null ? child.key : index}>
-            {index > 0 && <View className="h-px bg-border" style={material.pop ? (material.scheme === 'dark' ? POP_DIVIDER_NIGHT : POP_DIVIDER) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
+            {index > 0 && <View className="h-px bg-border" style={material.pop ? popDivider(material.look) : nightSketch ? NIGHT_SKETCH_DIVIDER : undefined} />}
             {child}
           </React.Fragment>
         ))}
@@ -249,12 +249,12 @@ function ListItemContent({ className, ...props }: ViewProps) {
 export const PopPenLineContext = React.createContext<SharedValue<number> | null>(null);
 
 function PenLine({ run }: { run: SharedValue<number> }) {
-  const night = useThemeMaterial().scheme === 'dark';
+  const { look } = useThemeMaterial();
   const line = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, run.value)) * 100}%` }));
   return (
     <Animated.View
       pointerEvents="none"
-      style={[{ position: 'absolute', left: 0, top: `${POP_LIFT.pen.at * 100}%`, height: POP_LIFT.pen.px, backgroundColor: night ? VAPOR.ink : POP_INK }, line]}
+      style={[{ position: 'absolute', left: 0, top: `${POP_LIFT.pen.at * 100}%`, height: POP_LIFT.pen.px, backgroundColor: look.ink }, line]}
     />
   );
 }

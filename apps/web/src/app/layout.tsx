@@ -15,6 +15,7 @@ import {
   LIGHT_THEME_IDS,
   THEME_FAMILIES,
   THEME_IDS,
+  themeLookScheme,
   THEME_MODES,
   THEME_PREFERENCE_STORAGE_KEY,
   parseThemePreference,
@@ -93,7 +94,9 @@ for (const legacy of ["system", ...THEME_IDS]) {
   BOOT_PREFS[legacy] = [resolveThemePreference(pref, "light"), resolveThemePreference(pref, "dark")];
 }
 const LIGHT_THEMES = JSON.stringify(LIGHT_THEME_IDS);
-const THEME_BOOT_SCRIPT = `try{var p=localStorage.getItem(${JSON.stringify(THEME_PREFERENCE_STORAGE_KEY)}),m=${JSON.stringify(BOOT_PREFS)},light=${LIGHT_THEMES},e=m[p]||m[${JSON.stringify(DEFAULT_THEME_PREFERENCE)}],t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?e[1]:e[0];document.documentElement.setAttribute("data-theme",t);if(light.indexOf(t)<0)document.documentElement.classList.add("dark");if(localStorage.getItem(${JSON.stringify(DESKTOP_LAYOUT_STORAGE_KEY)})==="classic")document.documentElement.setAttribute("data-layout","classic")}catch(e){}`;
+/** The themes whose kit has a look (core pop-look.ts), as theme-provider.tsx sets it. */
+const LOOK_SCHEMES = JSON.stringify(Object.fromEntries(THEME_IDS.flatMap((id) => (themeLookScheme(id) ? [[id, themeLookScheme(id)]] : []))));
+const THEME_BOOT_SCRIPT = `try{var p=localStorage.getItem(${JSON.stringify(THEME_PREFERENCE_STORAGE_KEY)}),m=${JSON.stringify(BOOT_PREFS)},light=${LIGHT_THEMES},looks=${LOOK_SCHEMES},e=m[p]||m[${JSON.stringify(DEFAULT_THEME_PREFERENCE)}],t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?e[1]:e[0];document.documentElement.setAttribute("data-theme",t);if(looks[t])document.documentElement.setAttribute("data-look",looks[t]);if(light.indexOf(t)<0)document.documentElement.classList.add("dark");if(localStorage.getItem(${JSON.stringify(DESKTOP_LAYOUT_STORAGE_KEY)})==="classic")document.documentElement.setAttribute("data-layout","classic")}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "Rooftap",

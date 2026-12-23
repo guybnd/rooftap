@@ -8,8 +8,8 @@
 // The soft drops sit beside Pop's hard ones (POP_DROPS in pop-sticker.ts).
 import type { ThemeId } from './theme-colors';
 import { GRAPHITE_FILLS, GRAPHITE_GROUND_LIGHT, GRAPHITE_SHADOWS, GRAPHITE_VARIANTS } from './graphite-theme';
+import { POP_LOOKS, type PopLook } from './pop-look';
 import type { PopDropSize } from './pop-sticker';
-import { isGraphiteTheme, isPopTheme, isSketchTheme, isStillTheme } from './theme-preference';
 
 /** A lit ground: a linear fill and a light above the top (graphite-theme.ts GRAPHITE_GROUND_LIGHT). */
 export interface KitGround {
@@ -25,6 +25,12 @@ export interface ThemeKit {
    * the Hearth themes, whose parts draw their own card shadow.
    */
   sticker: 'hard' | 'soft' | 'plain';
+  /**
+   * A 'hard' kit's colours (pop-look.ts): every role its stickers, panels and
+   * letters are painted in. Null for the other kits, which paint from their
+   * theme tokens or their own values file.
+   */
+  look: PopLook | null;
   /**
    * What a press does. 'sink' = Pop: the sticker sinks onto its drop
    * (POP_PRESS). 'snap' = Marker sketch: the same sink, at once with no
@@ -106,14 +112,17 @@ export interface ThemeKit {
   swipe: 'peel' | 'well' | 'plain';
 }
 
-const HEARTH: ThemeKit = { sticker: 'plain', press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp', page: 'shift', hold: 'menu', swipe: 'plain' };
+const HEARTH: ThemeKit = { sticker: 'plain', look: null, press: 'plain', glow: 'page', now: 'card', tabbar: 'bar', face: null, ground: null, type: 'theme', head: 'plain', groups: 'list', done: 'stamp', page: 'shift', hold: 'menu', swipe: 'plain' };
 /** E-ink and Marker sketch: Hearth parts with no section glow. */
 const NO_GLOW: ThemeKit = { ...HEARTH, glow: 'none' };
 /** Marker sketch: no glow; its stickers sink onto their drop through the shared press, at once (no spring). */
 const MARKER: ThemeKit = { ...NO_GLOW, press: 'snap' };
-const POP: ThemeKit = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp', page: 'sweep', hold: 'lift', swipe: 'peel' };
+const POP: Omit<ThemeKit, 'look'> = { sticker: 'hard', press: 'sink', glow: 'none', now: 'stack', tabbar: 'sticker', face: null, ground: null, type: 'theme', head: 'pop', groups: 'list', done: 'stamp', page: 'sweep', hold: 'lift', swipe: 'peel' };
+const POP_DAY: ThemeKit = { ...POP, look: POP_LOOKS.day };
+const POP_NIGHT: ThemeKit = { ...POP, look: POP_LOOKS.night };
 const GRAPHITE: ThemeKit = {
   sticker: 'soft',
+  look: null,
   press: GRAPHITE_VARIANTS.press === 'tilt' ? 'lean' : 'plain',
   glow: 'edge',
   now: GRAPHITE_VARIANTS.now,
@@ -129,13 +138,31 @@ const GRAPHITE: ThemeKit = {
   swipe: 'well',
 };
 
+/** A hard-sticker theme's kit names its look; the web says on the page whether that look is light or dark (`data-look`), so its CSS never names a theme. */
+export function themeLookScheme(themeId: ThemeId): 'light' | 'dark' | null {
+  const { look } = themeKit(themeId);
+  return look ? (look.dark ? 'dark' : 'light') : null;
+}
+
+/** One row per theme: the row is what makes a new theme draw like Pop, Graphite or Hearth. */
+const KITS: Record<ThemeId, ThemeKit> = {
+  'ember-night': HEARTH,
+  'ember-day': HEARTH,
+  'sorbet-day': HEARTH,
+  'sorbet-night': HEARTH,
+  'lavender-day': HEARTH,
+  'lavender-night': HEARTH,
+  'e-ink': NO_GLOW,
+  'marker-day': MARKER,
+  'marker-night': MARKER,
+  'pop-day': POP_DAY,
+  'pop-night': POP_NIGHT,
+  graphite: GRAPHITE,
+};
+
 /** The kit a theme wears. */
 export function themeKit(themeId: ThemeId): ThemeKit {
-  if (isPopTheme(themeId)) return POP;
-  if (isGraphiteTheme(themeId)) return GRAPHITE;
-  if (isSketchTheme(themeId)) return MARKER;
-  if (isStillTheme(themeId)) return NO_GLOW;
-  return HEARTH;
+  return KITS[themeId];
 }
 
 /**

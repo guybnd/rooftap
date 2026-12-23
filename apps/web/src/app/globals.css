@@ -553,7 +553,7 @@
   /* ========================================================================
      Pop (Dec 2026, Hearth section 10.5): the comic-sticker day theme and the
      default by day. White ground with a faint cool page tint, ink outlines
-     and text, hard offset shadows. The look is the `[data-theme="pop-day"]`
+     and text, hard offset shadows. The look is the `[data-look]`
      block after the base layer; page colours come from lib/section-hue-css.ts.
      Its night is Ember Night. Mirrors core THEME_TOKENS["pop-day"].
      ======================================================================== */
@@ -1018,78 +1018,79 @@
    warning is bold ink. Keys on data-slot and on the classes shared
    components already wear, so no screen checks the theme. Unlayered.
    ========================================================================== */
-[data-theme^="pop-"] {
-  --pop-ink: #161616;
+[data-look] {
+  --pop-ink: var(--look-ink);
   --pop-w: 2.5px;
   --pop-font: var(--font-pop), var(--font-heading);
   --pop-card-r: 22px 26px 20px 28px / 26px 20px 28px 22px;
-  --pop-drop-ink: rgb(22 22 22 / 0.9);
+  --pop-drop-ink: var(--look-sticker-drop);
   --pop-drop: 3px 4px 0 0 var(--pop-drop-ink);
-  --pop-hatch-line: rgb(22 22 22 / 0.55);
-  --pop-hatch-bg: #fff;
+  --pop-hatch-line: var(--look-meter-hatch);
+  --pop-hatch-bg: var(--look-meter-ground);
   --pop-btn-text: var(--pop-ink);
-  --warning: #161616;
+  --pop-warn-text: var(--look-warn-text);
+  --warning: var(--look-warn-text);
 }
-[data-theme^="pop-"] .section-glow,
-[data-theme^="pop-"] .noise-overlay::after {
+[data-look] .section-glow,
+[data-look] .noise-overlay::after {
   display: none;
 }
 
 /* Cards: ink outline, comic corners, a hard shadow. A small one-section
    card is filled in its tile colour with a halftone fade in one corner;
    lists and mixed cards are white with a page-colour shadow. */
-[data-theme^="pop-"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) {
+[data-look] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) {
   position: relative;
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: var(--pop-card-r);
-  background-color: var(--pop-card-fill, #fff);
+  background-color: var(--pop-card-fill, var(--look-panel));
   box-shadow: var(--pop-drop-xl, 5px 6px) 0 0 var(--pop-card-shadow, var(--pop-page));
 }
-[data-theme^="pop-"] :is([data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]):has(.hue-tile)::after {
+[data-look] :is([data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]):has(.hue-tile)::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background-image: var(--pop-dots, radial-gradient(rgb(22 22 22 / 0.28) 1.1px, transparent 1.5px));
+  background-image: var(--pop-dots, radial-gradient(color-mix(in srgb, var(--look-black) 28%, transparent) 1.1px, transparent 1.5px));
   background-size: 6px 6px;
   mask-image: linear-gradient(120deg, transparent 58%, #000 100%);
 }
-[data-theme^="pop-"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
+[data-look] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
   border-color: var(--pop-ink);
 }
-[data-theme^="pop-"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]):not(select) {
-  background-color: color-mix(in oklab, var(--pop-card-shadow, var(--pop-page)) 16%, #fff);
+[data-look] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]):not(select) {
+  background-color: color-mix(in oklab, var(--pop-card-shadow, var(--pop-page)) 16%, var(--look-panel));
 }
 
 /* Icon tiles: an organic blob per hue, pale fill, ink outline, small ink drop. */
-[data-theme^="pop-"] .hue-tile {
+[data-look] .hue-tile {
   background-color: var(--pop-tile);
   color: var(--pop-glyph);
   border: 2px solid var(--pop-ink);
   border-radius: var(--pop-blob);
   box-shadow: 2px 2px 0 0 var(--pop-ink);
 }
-[data-theme^="pop-"] .hue-tile svg {
+[data-look] .hue-tile svg {
   color: var(--pop-glyph);
 }
 
 /* Lettering: Archivo Black on the big number, headings and uppercase
    labels; row titles a touch heavier; secondary text ink, never grey. */
-[data-theme^="pop-"] :is(.text-hero, .text-hero-section, [data-hero]) {
+[data-look] :is(.text-hero, .text-hero-section, [data-hero]) {
   font-family: var(--pop-font);
   font-weight: 400;
   letter-spacing: -0.03em;
 }
-[data-theme^="pop-"] :is(h1, h2, h3, [class~="font-heading"]):not([class~="tabular-nums"], .text-hero, .text-hero-section) {
+[data-look] :is(h1, h2, h3, [class~="font-heading"]):not([class~="tabular-nums"], .text-hero, .text-hero-section) {
   font-family: var(--pop-font);
   font-weight: 400;
   letter-spacing: -0.02em;
 }
-[data-theme^="pop-"] [data-slot="list-item"] [class~="font-medium"] {
+[data-look] [data-slot="list-item"] [class~="font-medium"] {
   font-weight: 650;
 }
-[data-theme^="pop-"] [class~="uppercase"][class*="tracking"] {
+[data-look] [class~="uppercase"][class*="tracking"] {
   font-family: var(--pop-font);
   font-weight: 400;
   letter-spacing: 0.06em;
@@ -1099,14 +1100,14 @@
 /* Sticker buttons, filters, chips and selects: a tinted pill, a ring in the
    button's own colour, then a hard ink drop. They sit straight, and a press
    sinks them onto the drop (the press, below). */
-[data-theme^="pop-"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) {
+[data-look] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 9999px;
   background-color: var(--pop-btn);
   color: var(--pop-btn-text);
   box-shadow: var(--pop-drop);
 }
-[data-theme^="pop-"] :is(button, a)[class~="bg-primary"] {
+[data-look] :is(button, a)[class~="bg-primary"] {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 9999px;
   background-color: var(--pop-accent);
@@ -1115,7 +1116,7 @@
   font-family: var(--pop-font);
   font-weight: 400;
 }
-[data-theme^="pop-"] :is(button, a)[class~="bg-primary"] svg {
+[data-look] :is(button, a)[class~="bg-primary"] svg {
   color: var(--pop-ink);
 }
 /* The press (Hearth section 8.2, Guy's pick Dec 7 2026): a sticker sinks
@@ -1126,10 +1127,10 @@
    that is pulled away comes up at once. A touch browser shows :active only
    once the finger rests, and drops it when a scroll starts, so a finger that
    comes to scroll or swipe never presses. */
-[data-theme^="pop-"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]) {
+[data-look] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]) {
   transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
-[data-theme^="pop-"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]):active:not(:disabled) {
+[data-look] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"], [class~="bg-primary"]), a[class~="bg-primary"]):active:not(:disabled) {
   transform: translate(3px, 4px);
   box-shadow: 0 0 0 0 var(--pop-drop-ink);
   transition-duration: var(--pop-press-down-ms);
@@ -1149,17 +1150,17 @@
    the phone's): .pop-press draws the hard drop in --press-drop and sinks onto
    it. `data-drop` picks a size from core POP_DROPS (default m); the press
    moves by the same size. */
-[data-theme^="pop-"] .pop-press {
+[data-look] .pop-press {
   --sticker-dx: var(--pop-drop-m-x, 3px);
   --sticker-dy: var(--pop-drop-m-y, 4px);
   box-shadow: var(--sticker-dx) var(--sticker-dy) 0 0 var(--press-drop, var(--pop-drop-ink));
   transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
-[data-theme^="pop-"] .pop-press[data-drop="s"] { --sticker-dx: var(--pop-drop-s-x); --sticker-dy: var(--pop-drop-s-y); }
-[data-theme^="pop-"] .pop-press[data-drop="l"] { --sticker-dx: var(--pop-drop-l-x); --sticker-dy: var(--pop-drop-l-y); }
-[data-theme^="pop-"] .pop-press[data-drop="xl"] { --sticker-dx: var(--pop-drop-xl-x); --sticker-dy: var(--pop-drop-xl-y); }
-[data-theme^="pop-"] .pop-press[data-drop="xxl"] { --sticker-dx: var(--pop-drop-xxl-x); --sticker-dy: var(--pop-drop-xxl-y); }
-[data-theme^="pop-"] .pop-press:active:not(:disabled) {
+[data-look] .pop-press[data-drop="s"] { --sticker-dx: var(--pop-drop-s-x); --sticker-dy: var(--pop-drop-s-y); }
+[data-look] .pop-press[data-drop="l"] { --sticker-dx: var(--pop-drop-l-x); --sticker-dy: var(--pop-drop-l-y); }
+[data-look] .pop-press[data-drop="xl"] { --sticker-dx: var(--pop-drop-xl-x); --sticker-dy: var(--pop-drop-xl-y); }
+[data-look] .pop-press[data-drop="xxl"] { --sticker-dx: var(--pop-drop-xxl-x); --sticker-dy: var(--pop-drop-xxl-y); }
+[data-look] .pop-press:active:not(:disabled) {
   transform: translate(var(--sticker-dx), var(--sticker-dy));
   box-shadow: 0 0 0 0 var(--press-drop, var(--pop-drop-ink));
   transition-duration: var(--pop-press-down-ms);
@@ -1167,24 +1168,24 @@
 }
 /* A card that is pressed as one thing sinks as one sticker: the big card,
    by its head, and a card that is one row (Tonight). */
-[data-theme^="pop-"] :is(section.pop-main, [data-slot="list-group"][data-pressable]) {
+[data-look] :is(section.pop-main, [data-slot="list-group"][data-pressable]) {
   transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
-[data-theme^="pop-"] :is(section.pop-main:has([data-press]:active), [data-slot="list-group"][data-pressable]:has(> [data-slot="list-item"]:active)) {
+[data-look] :is(section.pop-main:has([data-press]:active), [data-slot="list-group"][data-pressable]:has(> [data-slot="list-item"]:active)) {
   transform: translate(5px, 6px);
   box-shadow: 0 0 0 0 var(--pop-card-shadow, var(--pop-page));
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
 }
 /* Fields and the add field: outlined, a paler tint, a hard drop. */
-[data-theme^="pop-"] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"], div[class~="rounded-xl"][class~="border-border"][class~="bg-card"]) {
+[data-look] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"], div[class~="rounded-xl"][class~="border-border"][class~="bg-card"]) {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 16px 20px 14px 22px / 20px 14px 22px 16px;
   background-color: var(--pop-field);
   box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow);
 }
 /* Segmented controls and filter rows: loose stickers, the picked one in the accent. */
-[data-theme^="pop-"] [data-slot="segmented"] {
+[data-look] [data-slot="segmented"] {
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -1194,72 +1195,71 @@
 }
 /* Unpicked segments lie flat (outline only); the picked one is the only full
    sticker and sits above its neighbours, so no rim draws over it. */
-[data-theme^="pop-"] [data-slot="segmented"] button {
+[data-look] [data-slot="segmented"] button {
   position: relative;
   z-index: 1;
   border: 2px solid var(--pop-ink);
   border-radius: 9999px;
-  background-color: rgb(255 255 255 / 0.75);
+  background-color: var(--look-segment);
   color: var(--pop-ink);
   box-shadow: none;
   font-weight: 600;
   opacity: 0.85;
   padding-inline: 12px;
 }
-[data-theme^="pop-"] [data-slot="segmented"] button:not([aria-checked="true"]):active:not(:disabled) {
+[data-look] [data-slot="segmented"] button:not([aria-checked="true"]):active:not(:disabled) {
   transform: translateY(1px);
   box-shadow: none;
 }
-[data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] {
+[data-look] [data-slot="segmented"] button[aria-checked="true"] {
   z-index: 2;
   border-width: var(--pop-w);
   background-color: var(--pop-accent);
   color: var(--pop-ink);
-  box-shadow: var(--pop-drop-m, 3px 4px) 0 0 rgb(22 22 22 / 0.85);
+  box-shadow: var(--pop-drop-m, 3px 4px) 0 0 color-mix(in srgb, var(--look-black) 85%, transparent);
   font-weight: 700;
   opacity: 1;
 }
-[data-theme="pop-night"] :is([data-slot="segmented"] button:not([aria-checked="true"]), nav.desk-top > div > a:not([aria-current="page"])) {
-  background: transparent;
-  border-color: #eadcff;
-  color: #eadcff;
+[data-look="dark"] :is([data-slot="segmented"] button:not([aria-checked="true"]), nav.desk-top > div > a:not([aria-current="page"])) {
+  border-color: var(--look-line);
+  color: var(--look-line);
 }
 /* A section's page tabs (Shopping list, Item library): the same, as links. */
-[data-theme^="pop-"] nav.desk-top > div {
+[data-look] nav.desk-top > div {
   background: transparent;
   gap: 9px;
   overflow: visible;
 }
-[data-theme^="pop-"] nav.desk-top > div > a {
+[data-look] nav.desk-top > div > a {
   border: 2px solid var(--pop-ink);
-  background: rgb(255 255 255 / 0.75);
+  background: var(--look-segment);
   color: var(--pop-ink);
   box-shadow: none;
 }
-[data-theme^="pop-"] nav.desk-top > div > a[aria-current="page"] {
+[data-look] nav.desk-top > div > a[aria-current="page"] {
   position: relative;
   z-index: 2;
   background: var(--pop-accent);
   font-weight: 700;
-  box-shadow: var(--pop-drop-m, 3px 4px) 0 0 rgb(22 22 22 / 0.85);
+  box-shadow: var(--pop-drop-m, 3px 4px) 0 0 color-mix(in srgb, var(--look-black) 85%, transparent);
 }
-[data-theme^="pop-"] :is(input[type="checkbox"], [role="checkbox"]) {
+[data-look] :is(input[type="checkbox"], [role="checkbox"]) {
   border: 2px solid var(--pop-ink);
   border-radius: 4px;
 }
 /* The roof (capture) button: the app icon as a sticker, the Chunky roof on
    its yellow tile, ink outline and a hard ink drop. No glow: a hold only
    grows it. */
-[data-theme^="pop-"] button[data-slot="capture-fab"] {
+[data-look] button[data-slot="capture-fab"] {
   --fab-drop: var(--pop-ink);
   border-radius: 9999px;
   border: var(--pop-w) solid var(--pop-ink);
-  background: #f5ee22;
+  background: var(--rooftap-tile);
   box-shadow: 3px 5px 0 0 var(--fab-drop) !important;
   /* Its own transform carries the hold and the swipe up, so the press moves it with `translate`. */
   transition: transform var(--motion-fast) var(--motion-ease-out), translate var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
-[data-theme^="pop-"] button[data-slot="capture-fab"]:active:not(:disabled) {
+[data-look] button[data-slot="capture-fab"]:active:not(:disabled) {
   translate: 3px 5px;
   box-shadow: 0 0 0 0 var(--fab-drop) !important;
   transition-duration: var(--motion-fast), var(--pop-press-down-ms), var(--pop-press-down-ms);
@@ -1269,62 +1269,62 @@
 .pop-glyph {
   display: none;
 }
-[data-theme^="pop-"] .pop-glyph {
+[data-look] .pop-glyph {
   display: revert;
 }
-[data-theme^="pop-"] .lucide-glyph {
+[data-look] .lucide-glyph {
   display: none;
 }
 /* Keyword pictures (core pop-keywords.ts): a keyword icon takes the tile's
    glyph spot; on rows with no tile a small one sits after the title. */
-[data-theme^="pop-"] .hue-tile:has(.kw-glyph) .kw-base {
+[data-look] .hue-tile:has(.kw-glyph) .kw-base {
   display: none;
 }
-[data-theme^="pop-"] .kw-mark {
-  color: var(--pop-kw, #c0123a);
+[data-look] .kw-mark {
+  color: var(--pop-kw);
 }
 
 /* The roof button's mark: white with a hard ink drop, under Pop only. */
-html:not([data-theme^="pop-"]) .rooftap-drop {
+html:not([data-look]) .rooftap-drop {
   display: none;
 }
 
 /* Warning: bold ink text, clean yellow chips and dots. */
-[data-theme^="pop-"] [class~="text-warning"] {
+[data-look] [class~="text-warning"] {
   color: var(--pop-ink);
   font-weight: 750;
 }
-[data-theme^="pop-"] :is([class~="bg-warning/10"], [class~="bg-warning/15"], [class~="bg-warning/20"]) {
-  background-color: #ffe566;
+[data-look] :is([class~="bg-warning/10"], [class~="bg-warning/15"], [class~="bg-warning/20"]) {
+  background-color: var(--look-warn-chip);
 }
-[data-theme^="pop-"] [class~="bg-warning"] {
-  background-color: #ffcc00;
+[data-look] [class~="bg-warning"] {
+  background-color: var(--look-warn-dot);
   box-shadow: 0 0 0 1.5px var(--pop-ink);
 }
-[data-theme^="pop-"] :is([class~="border-warning"], [class~="border-warning/70"]) {
+[data-look] :is([class~="border-warning"], [class~="border-warning/70"]) {
   border-color: var(--pop-ink);
 }
 
-[data-theme^="pop-"] :is([class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
+[data-look] :is([class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
   color: var(--pop-ink);
 }
 
 /* Bars: 10px, ink outline, flat accent fill, hatched remainder. */
-[data-theme^="pop-"] [class~="h-[3px]"] {
+[data-look] [class~="h-[3px]"] {
   height: 10px;
   border: 2px solid var(--pop-ink);
   border-radius: 3px;
   background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] [class~="h-[3px]"] > * {
+[data-look] [class~="h-[3px]"] > * {
   height: 100%;
   border-radius: 0;
   background: var(--pop-accent);
   border-right: 2px solid var(--pop-ink);
 }
 /* Costs budget bar: 22px with a hard shadow and ink dividers. */
-[data-theme^="pop-"] div[class~="h-3"][class~="rounded-full"][class~="bg-muted"] {
+[data-look] div[class~="h-3"][class~="rounded-full"][class~="bg-muted"] {
   height: 22px;
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 7px;
@@ -1332,71 +1332,71 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   box-shadow: var(--pop-drop-m, 3px 4px) 0 0 var(--pop-ink);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] div[class~="h-3"][class~="rounded-full"][class~="bg-muted"] > * {
+[data-look] div[class~="h-3"][class~="rounded-full"][class~="bg-muted"] > * {
   border-radius: 0;
 }
-[data-theme^="pop-"] div[class~="h-3"] [class*="cat-idx-"] {
+[data-look] div[class~="h-3"] [class*="cat-idx-"] {
   border-right: 2px solid var(--pop-ink);
 }
-[data-theme^="pop-"] [class*="cat-idx-"] {
+[data-look] [class*="cat-idx-"] {
   filter: saturate(1.6);
 }
 /* Chart columns: ink outline, months to come hatched, this month capped in the accent. */
-[data-theme^="pop-"] span[class~="flex-col-reverse"][class~="rounded-[4px]"] {
+[data-look] span[class~="flex-col-reverse"][class~="rounded-[4px]"] {
   border: 2px solid var(--pop-ink);
   border-radius: 4px 4px 0 0;
   box-shadow: 2px 0 0 0 var(--pop-ink);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] button:not([class~="opacity-45"]) > span[class~="flex-col-reverse"][class~="rounded-[4px]"] {
+[data-look] button:not([class~="opacity-45"]) > span[class~="flex-col-reverse"][class~="rounded-[4px]"] {
   box-shadow: 3px 0 0 0 var(--pop-ink), 0 -7px 0 -2px var(--pop-accent);
 }
-[data-theme^="pop-"] span[class~="border-dashed"][class~="rounded-t-[4px]"] {
+[data-look] span[class~="border-dashed"][class~="rounded-t-[4px]"] {
   border: 2px dashed var(--pop-ink);
   border-bottom: 0;
   background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
   opacity: 0.6;
 }
-[data-theme^="pop-"] button[class~="opacity-45"] {
+[data-look] button[class~="opacity-45"] {
   opacity: 1;
 }
 /* Other meter tracks (cover filled, where it goes, quotes): the same chunky bar. */
-[data-theme^="pop-"] :is(div, span)[class~="overflow-hidden"][class~="rounded-full"][class~="bg-muted"]:is([class~="h-1"], [class~="h-1.5"], [class~="h-2"]) {
+[data-look] :is(div, span)[class~="overflow-hidden"][class~="rounded-full"][class~="bg-muted"]:is([class~="h-1"], [class~="h-1.5"], [class~="h-2"]) {
   height: 12px;
   border: 2px solid var(--pop-ink);
   border-radius: 4px;
   background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] :is(div, span)[class~="overflow-hidden"][class~="rounded-full"][class~="bg-muted"]:is([class~="h-1"], [class~="h-1.5"], [class~="h-2"]) > * {
+[data-look] :is(div, span)[class~="overflow-hidden"][class~="rounded-full"][class~="bg-muted"]:is([class~="h-1"], [class~="h-1.5"], [class~="h-2"]) > * {
   height: 100%;
   border-radius: 0;
   background: var(--pop-page);
   border-right: 2px solid var(--pop-ink);
 }
 /* Insurance: the policy timeline rows are chunky outlined bars, the month columns outlined blocks. */
-[data-theme^="pop-"] span[class~="h-4"][class~="rounded-[5px]"][class~="bg-muted"] {
+[data-look] span[class~="h-4"][class~="rounded-[5px]"][class~="bg-muted"] {
   height: 18px;
   border: 2px solid var(--pop-ink);
   border-radius: 6px;
   background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
   overflow: hidden;
 }
-[data-theme^="pop-"] span[class~="h-4"][class~="rounded-[5px]"] > span[class~="bg-foreground/20"] {
+[data-look] span[class~="h-4"][class~="rounded-[5px]"] > span[class~="bg-foreground/20"] {
   background: var(--pop-btn);
   border-right: 2px solid var(--pop-ink);
   border-radius: 0;
 }
-[data-theme^="pop-"] span[class~="w-full"][class~="rounded-[4px]"]:is([class~="bg-foreground"], [class~="bg-foreground/55"], [class~="bg-foreground/20"]) {
+[data-look] span[class~="w-full"][class~="rounded-[4px]"]:is([class~="bg-foreground"], [class~="bg-foreground/55"], [class~="bg-foreground/20"]) {
   border: 2px solid var(--pop-ink);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] span[class~="w-full"][class~="rounded-[4px]"][class~="bg-foreground"] { background: var(--pop-accent); }
-[data-theme^="pop-"] span[class~="w-full"][class~="rounded-[4px]"][class~="bg-foreground/55"] { background: var(--pop-page); }
-[data-theme^="pop-"] span[class~="w-full"][class~="rounded-[4px]"][class~="bg-foreground/20"] { background: var(--pop-btn); }
+[data-look] span[class~="w-full"][class~="rounded-[4px]"][class~="bg-foreground"] { background: var(--pop-accent); }
+[data-look] span[class~="w-full"][class~="rounded-[4px]"][class~="bg-foreground/55"] { background: var(--pop-page); }
+[data-look] span[class~="w-full"][class~="rounded-[4px]"][class~="bg-foreground/20"] { background: var(--pop-btn); }
 /* The hold menu's picked chat: no spectrum gradient under Pop; an outlined
    sticker with a hard drop in the page accent. */
-[data-theme^="pop-"] [role="option"][aria-selected="true"] {
+[data-look] [role="option"][aria-selected="true"] {
   background: var(--pop-btn) !important;
   border: 2px solid var(--pop-ink) !important;
   box-shadow: var(--pop-drop-m, 3px 4px) 0 0 var(--pop-accent);
@@ -1405,7 +1405,7 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
    screen an inset card, 10px from the sides and the foot, round on every corner, ink border and a hard drop.
    Wider screens keep the docked card. */
 @media (max-width: 767px) {
-  [data-theme^="pop-"] .pop-float-sheet {
+  [data-look] .pop-float-sheet {
     --pop-float-gap: 10px;
     left: 10px;
     right: 10px;
@@ -1415,72 +1415,69 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
     box-shadow: var(--pop-drop-xl, 5px 6px) 0 0 var(--pop-tone-glow);
     padding-bottom: 1rem;
   }
-  [data-theme="pop-night"] .pop-float-sheet {
-    background: #300d55;
+  [data-look="dark"] .pop-float-sheet {
+    background: var(--look-panel);
   }
 }
 /* Blocks shown only under Pop, and the ones Pop replaces. */
 .pop-only {
   display: none;
 }
-[data-theme^="pop-"] .pop-only {
+[data-look] .pop-only {
   display: block;
 }
-[data-theme^="pop-"] .pop-hide {
+[data-look] .pop-hide {
   display: none;
 }
 /* The weather stickers (Home 12 hour ribbon). */
-[data-theme^="pop-"] .pop-wx {
+[data-look] .pop-wx {
   border: 2px solid var(--pop-ink);
   border-radius: 9999px;
   background: var(--pop-btn);
   color: var(--pop-ink);
   box-shadow: var(--pop-drop-s, 2px 3px) 0 0 var(--pop-ink);
 }
-[data-theme^="pop-"] .pop-wx[data-rain] {
-  background: #bfe3ff;
+[data-look] .pop-wx[data-rain] {
+  background: var(--pop-rain);
 }
-[data-theme^="pop-"] .pop-wx[data-now] {
+[data-look] .pop-wx[data-now] {
   background: var(--pop-accent);
   transform: rotate(-5deg);
 }
-[data-theme^="pop-"] .pop-wx[aria-pressed="true"] {
+[data-look] .pop-wx[aria-pressed="true"] {
   box-shadow: 1px 1px 0 0 var(--pop-ink);
   transform: translateY(2px);
-}
-[data-theme="pop-night"] .pop-wx[data-rain] {
-  background: #c09aff;
 }
 .pop-stickers .pop-mk-label {
   padding: 0 6px;
   color: var(--pop-ink);
   background: linear-gradient(transparent 30%, var(--pop-accent) 30% 92%, transparent 92%);
 }
-[data-theme="pop-night"] .pop-stickers {
-  --pop-dots-line: #eadcff;
+[data-look="dark"] .pop-stickers {
+  --pop-dots-line: var(--look-line);
 }
 /* The weather card: a small Pop card, outlined with a hard drop in the page colour. */
-[data-theme^="pop-"] .pop-sky {
+[data-look] .pop-sky {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 16px;
   background: var(--pop-btn);
   box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-page);
 }
 /* Quiet grey buttons and pills (Arrange, "1 unassigned"): stickers in the page tint. */
-[data-theme^="pop-"] button:is([class~="bg-muted"], [class~="bg-card/70"], [class~="bg-secondary"]):not([data-slot]) {
+[data-look] button:is([class~="bg-muted"], [class~="bg-card/70"], [class~="bg-secondary"]):not([data-slot]) {
   border: 2px solid var(--pop-ink);
   background-color: var(--pop-btn);
   color: var(--pop-ink);
 }
 /* Insurance cover map: a covered cell is a block in the page tint, outlined. */
-[data-theme^="pop-"] [class~="bg-foreground/[0.08]"] {
+[data-look] [class~="bg-foreground/[0.08]"] {
   border: 2px solid var(--pop-ink);
   background-color: var(--pop-btn);
   color: var(--pop-ink);
 }
 /* Home feed (Guy picked "Row stickers", Dec 5): no card around a day's rows;
    each row is its own sticker with a hard drop in the page colour. */
-[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers {
+[data-look] [data-slot="list-group"].pop-row-stickers {
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1489,29 +1486,28 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   box-shadow: none !important;
   overflow: visible;
 }
-[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > * {
+[data-look] [data-slot="list-group"].pop-row-stickers > * {
   --row-drop: var(--pop-page);
   border: 2px solid var(--pop-ink) !important;
   border-radius: 16px;
-  background: #fff;
+  background: var(--look-panel);
   box-shadow: var(--pop-drop-m, 3px 4px) 0 0 var(--row-drop);
   overflow: hidden;
   transition: transform var(--pop-press-up-ms) var(--pop-press-up), box-shadow var(--pop-press-up-ms) var(--pop-press-up);
 }
-[data-theme="pop-night"] [data-slot="list-group"].pop-row-stickers > * {
-  --row-drop: #ff7fc0;
-  background: #300d55;
+[data-look="dark"] [data-slot="list-group"].pop-row-stickers > * {
+  --row-drop: var(--look-glow);
 }
 /* The press on a row sticker (Hearth section 8.2). A control inside the row
    (its tick, a chip, a link) is pressed on its own and leaves the sticker up. */
-[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :active:not([data-swiping], :has(:is(button, a, input, select, textarea, label, [role="checkbox"], [role="menu"], [role="dialog"]):not([data-slot="list-item"]):active, [data-swiping])) {
+[data-look] [data-slot="list-group"].pop-row-stickers > :active:not([data-swiping], :has(:is(button, a, input, select, textarea, label, [role="checkbox"], [role="menu"], [role="dialog"]):not([data-slot="list-item"]):active, [data-swiping])) {
   transform: translate(3px, 4px);
   box-shadow: 0 0 0 0 var(--row-drop);
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
 }
 /* Pulled while pressed: the row comes up at once, with no bounce. */
-[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :is([data-swiping], :has([data-swiping])) {
+[data-look] [data-slot="list-group"].pop-row-stickers > :is([data-swiping], :has([data-swiping])) {
   transition-duration: var(--pop-press-go-ms);
   transition-timing-function: var(--pop-press-go);
 }
@@ -1523,14 +1519,14 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   from { transform: translate(calc(var(--pop-hold-px) * -1), 0) rotate(calc(var(--pop-hold-lean) * -1)); }
   to { transform: translate(var(--pop-hold-px), 0) rotate(var(--pop-hold-lean)); }
 }
-[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :is([data-holding], :has([data-holding])),
-[data-theme^="pop-"] [data-slot="list-item"][data-holding] {
+[data-look] [data-slot="list-group"].pop-row-stickers > :is([data-holding], :has([data-holding])),
+[data-look] [data-slot="list-item"][data-holding] {
   animation: pop-hold-shake var(--pop-hold-step-ms) steps(2, end) infinite alternate;
 }
-[data-theme^="pop-"] [data-slot="list-item"][data-holding] .hold-fill-overlay { display: none; }
+[data-look] [data-slot="list-item"][data-holding] .hold-fill-overlay { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  [data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers > :is([data-holding], :has([data-holding])),
-  [data-theme^="pop-"] [data-slot="list-item"][data-holding] { animation: none; }
+  [data-look] [data-slot="list-group"].pop-row-stickers > :is([data-holding], :has([data-holding])),
+  [data-look] [data-slot="list-item"][data-holding] { animation: none; }
 }
 /* Due fill and person pill (Guy's picks H and K, Dec 6). Overdue cards fill
    pink-red, today's fill yellow; the drop takes a deep shade of the fill. */
@@ -1539,37 +1535,34 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
 /* The fill goes on every due row, on Home and inside the Tasks list card (Guy's pick, Dec 7).
    No child combinator: a list wraps its rows (arrive slices), and a row whose fill
    fell off kept its ink text on the dark card (HOUP-820). */
-[data-theme^="pop-"] .pop-row[data-due] {
+[data-look] .pop-row[data-due] {
   background: var(--row-fill);
-}
-[data-theme="pop-night"] .pop-row[data-due] {
-  background: var(--row-fill-night);
 }
 /* A filled row is a bright block: every text role on the row itself is ink, as
    on a bright night block (lib/pop-css.ts). Only the row's own list item: a
    panel opened inside the row (the snooze picker) keeps the dark panel roles. */
-[data-theme="pop-night"] .pop-row[data-due] [data-slot="list-item"] {
-  --foreground: #1a0b3a;
-  --card-foreground: #1a0b3a;
-  --muted-foreground: #3b2466;
-  --pop-warn-text: #1a0b3a;
-  --pop-muted-in: rgb(26 11 58 / 0.14);
-  --pop-rule: #1a0b3a;
-  color: #1a0b3a;
+[data-look="dark"] .pop-row[data-due] [data-slot="list-item"] {
+  --foreground: var(--pop-ink);
+  --card-foreground: var(--pop-ink);
+  --muted-foreground: var(--look-ink-soft);
+  --pop-warn-text: var(--pop-ink);
+  --pop-muted-in: color-mix(in srgb, var(--pop-ink) 14%, transparent);
+  --pop-rule: var(--pop-ink);
+  color: var(--pop-ink);
 }
-[data-theme^="pop-"] [data-slot="list-group"].pop-row-stickers .pop-row[data-due] {
+[data-look] [data-slot="list-group"].pop-row-stickers .pop-row[data-due] {
   --row-drop: color-mix(in srgb, var(--row-fill) 40%, var(--pop-ink));
 }
-[data-theme="pop-night"] [data-slot="list-group"].pop-row-stickers .pop-row[data-due] {
-  --row-drop: color-mix(in srgb, var(--row-fill-night) 45%, #000);
+[data-look="dark"] [data-slot="list-group"].pop-row-stickers .pop-row[data-due] {
+  --row-drop: color-mix(in srgb, var(--row-fill) 45%, #000);
 }
-[data-theme="pop-night"] .pop-row[data-due] :is([data-slot="list-item-title"], [data-slot="list-item-meta"], [data-slot="list-item-meta"] *, [data-assignee-name]) {
-  color: #1a0b3a !important;
+[data-look="dark"] .pop-row[data-due] :is([data-slot="list-item-title"], [data-slot="list-item-meta"], [data-slot="list-item-meta"] *, [data-assignee-name]) {
+  color: var(--pop-ink) !important;
 }
-[data-theme^="pop-"] .pop-row[data-band] > :not(.pop-row-band) { padding-left: 18px; }
+[data-look] .pop-row[data-band] > :not(.pop-row-band) { padding-left: 18px; }
 /* Documents: an expiry band on the row itself (Guy's pick, Dec 7). */
-[data-theme^="pop-"] [data-doc-band] { padding-left: 28px; }
-[data-theme^="pop-"] .pop-row-band {
+[data-look] [data-doc-band] { padding-left: 28px; }
+[data-look] .pop-row-band {
   display: block;
   position: absolute;
   left: 7px;
@@ -1583,38 +1576,33 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   border: 2px solid var(--pop-ink);
   box-shadow: 2px 2px 0 var(--pop-ink);
 }
-[data-theme="pop-night"] .pop-row-band {
-  background: var(--row-band-night);
-  border-color: #1a0b3a;
-  box-shadow: 2px 2px 0 #1a0b3a;
-}
 /* Rows in a list (Guy, Dec 5: "like today but maybe slightly thicker lines"): 2px ink rules. */
-[data-theme^="pop-"] [data-slot="list-group"]:not(.pop-row-stickers) > :not(:last-child) {
+[data-look] [data-slot="list-group"]:not(.pop-row-stickers) > :not(:last-child) {
   border-bottom-width: 2px;
   border-color: var(--pop-ink);
 }
-[data-theme="pop-night"] [data-slot="list-group"]:not(.pop-row-stickers) > :not(:last-child) {
-  border-color: #43236b;
+[data-look="dark"] [data-slot="list-group"]:not(.pop-row-stickers) > :not(:last-child) {
+  border-color: var(--look-rule);
 }
 /* Sparklines and the weather curve. */
-[data-theme^="pop-"] svg polyline {
+[data-look] svg polyline {
   stroke: var(--pop-ink);
   stroke-width: 2.6;
   stroke-linejoin: miter;
 }
-[data-theme^="pop-"] svg polyline + circle {
+[data-look] svg polyline + circle {
   fill: var(--pop-accent);
   stroke: var(--pop-ink);
   stroke-width: 1.6;
 }
-[data-theme^="pop-"] path[fill^="url(#ribbon"] {
+[data-look] path[fill^="url(#ribbon"] {
   fill: var(--pop-mk-label);
   stroke: var(--pop-ink);
   stroke-width: 2px;
 }
 
 /* Costs stat cards: a markered title in small capitals, a 30px number, a rule, the note in bold. */
-[data-theme^="pop-"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child {
+[data-look] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child {
   font-family: var(--pop-font);
   font-size: 10.5px;
   letter-spacing: 0.05em;
@@ -1625,13 +1613,13 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   padding: 4px 8px;
   margin-left: -6px;
 }
-[data-theme^="pop-"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:nth-child(2) {
+[data-look] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:nth-child(2) {
   font-size: 30px;
   line-height: 1.05;
   margin-top: 7px;
   color: var(--pop-ink);
 }
-[data-theme^="pop-"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:nth-child(3) {
+[data-look] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:nth-child(3) {
   font-size: 12px;
   font-weight: 650;
   color: var(--pop-ink);
@@ -1643,61 +1631,61 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
 /* Marker strokes: a few crisp lines behind the big number (accent), the
    section labels and stat card titles (pale accent) and the picked bottom
    bar tab (page colour). Bigger than the text, never out of its box. */
-[data-theme^="pop-"] :is(.text-hero, .text-hero-section, [data-hero], [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *)) {
+[data-look] :is(.text-hero, .text-hero-section, [data-hero], [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *)) {
   position: relative;
   isolation: isolate;
 }
-[data-theme^="pop-"] :is(.text-hero, .text-hero-section, [data-hero]) {
+[data-look] :is(.text-hero, .text-hero-section, [data-hero]) {
   padding: 2px 10px;
   margin-left: -10px;
 }
-[data-theme^="pop-"] :is(.text-hero, .text-hero-section, [data-hero])::before,
-[data-theme^="pop-"] :is([class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *))::before {
+[data-look] :is(.text-hero, .text-hero-section, [data-hero])::before,
+[data-look] :is([class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *))::before {
   content: "";
   position: absolute;
   z-index: -1;
   pointer-events: none;
 }
-[data-theme^="pop-"] :is(.text-hero, .text-hero-section, [data-hero])::before {
+[data-look] :is(.text-hero, .text-hero-section, [data-hero])::before {
   inset: 6% -4px 0 -4px;
   background: var(--pop-mk-hero);
   mask: var(--pop-mk-h0) center / 100% 100% no-repeat;
   transform: rotate(-1.5deg);
 }
-[data-theme^="pop-"] [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *) {
+[data-look] [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *) {
   display: inline-block;
   width: fit-content;
   padding: 4px 9px;
   margin-left: -6px;
 }
-[data-theme^="pop-"] :is([class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *))::before {
+[data-look] :is([class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child, [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *))::before {
   inset: -1px -3px;
   background: var(--pop-mk-label);
   mask: var(--pop-mk-l0) center / 100% 100% no-repeat;
   transform: rotate(-1deg);
 }
-[data-theme^="pop-"] :nth-child(4n + 2) > [class~="uppercase"][class*="tracking"]::before,
-[data-theme^="pop-"] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 2) > p:first-child::before {
+[data-look] :nth-child(4n + 2) > [class~="uppercase"][class*="tracking"]::before,
+[data-look] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 2) > p:first-child::before {
   mask-image: var(--pop-mk-l1);
   transform: rotate(0.8deg);
 }
-[data-theme^="pop-"] :nth-child(4n + 3) > [class~="uppercase"][class*="tracking"]::before,
-[data-theme^="pop-"] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 3) > p:first-child::before {
+[data-look] :nth-child(4n + 3) > [class~="uppercase"][class*="tracking"]::before,
+[data-look] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 3) > p:first-child::before {
   mask-image: var(--pop-mk-l2);
   transform: rotate(-0.4deg);
 }
-[data-theme^="pop-"] :nth-child(4n + 4) > [class~="uppercase"][class*="tracking"]::before,
-[data-theme^="pop-"] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 4) > p:first-child::before {
+[data-look] :nth-child(4n + 4) > [class~="uppercase"][class*="tracking"]::before,
+[data-look] [class~="rounded-2xl"][class~="px-4"]:nth-child(4n + 4) > p:first-child::before {
   mask-image: var(--pop-mk-l3);
   transform: rotate(1.2deg);
 }
 
 /* Section titles (h2 outside cards, "Upcoming"): one pale accent stroke under the lower part. */
-[data-theme^="pop-"] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *) {
+[data-look] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *) {
   position: relative;
   isolation: isolate;
 }
-[data-theme^="pop-"] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *)::before {
+[data-look] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *)::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -1710,7 +1698,7 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
 
 /* Phone bottom bar: a sticker bar with a hard shadow; the picked tab gets
    three marker lines penned in one at a time, alternating direction. */
-[data-theme^="pop-"] [data-slot="tab-bar"] {
+[data-look] [data-slot="tab-bar"] {
   margin: 0 10px 10px;
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 24px;
@@ -1719,18 +1707,18 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   backdrop-filter: none;
   overflow: visible;
 }
-[data-theme^="pop-"] [data-slot="tab-bar"] [data-slot="tab-glide"] {
+[data-look] [data-slot="tab-bar"] [data-slot="tab-glide"] {
   display: none;
 }
-[data-theme^="pop-"] [data-slot="tab-bar"] button[aria-current="page"],
-[data-theme^="pop-"] [data-slot="tab-bar"] button[aria-current="page"] * {
+[data-look] [data-slot="tab-bar"] button[aria-current="page"],
+[data-look] [data-slot="tab-bar"] button[aria-current="page"] * {
   color: var(--pop-ink);
   font-weight: 800;
 }
-[data-theme^="pop-"] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child {
+[data-look] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child {
   isolation: isolate;
 }
-[data-theme^="pop-"] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child::before {
+[data-look] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -1752,43 +1740,43 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
   100% { mask-size: 100% 100%, 100% 100%, 100% 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-theme^="pop-"] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child::before {
+  [data-look] [data-slot="tab-bar"] button[aria-current="page"] > span:first-child::before {
     animation: none;
   }
 }
 
 /* Desktop top bar: every tile a straight sticker in its own colour; the open one larger, with its name. */
-[data-theme^="pop-"] header.desk-top {
+[data-look] header.desk-top {
   border-bottom: var(--pop-w) solid var(--pop-ink);
-  background-color: #fff;
+  background-color: var(--look-panel);
   backdrop-filter: none;
   overflow: visible;
 }
-[data-theme^="pop-"] .topbar-tabs {
+[data-look] .topbar-tabs {
   gap: 7px;
   align-items: center;
 }
-[data-theme^="pop-"] .topbar-tabs [data-slot="tab-glide"] {
+[data-look] .topbar-tabs [data-slot="tab-glide"] {
   display: none;
 }
-[data-theme^="pop-"] .topbar-tab {
+[data-look] .topbar-tab {
   height: 40px;
   width: 42px;
   padding-top: 6px;
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 14px;
   background-color: var(--pop-st);
-  box-shadow: 0 0 0 2.5px var(--pop-st), 2px 3px 0 2.5px rgb(22 22 22 / 0.9);
+  box-shadow: 0 0 0 2.5px var(--pop-st), 2px 3px 0 2.5px color-mix(in srgb, var(--look-black) 90%, transparent);
 }
-[data-theme^="pop-"] .topbar-tab,
-[data-theme^="pop-"] .topbar-tab * {
+[data-look] .topbar-tab,
+[data-look] .topbar-tab * {
   color: var(--pop-ink);
 }
-[data-theme^="pop-"] .topbar-tab[aria-current="page"] {
+[data-look] .topbar-tab[aria-current="page"] {
   height: 52px;
   width: 58px;
   background-color: var(--pop-st-open);
-  box-shadow: 0 0 0 2.5px var(--pop-st-open), 2px 3px 0 2.5px rgb(22 22 22 / 0.9);
+  box-shadow: 0 0 0 2.5px var(--pop-st-open), 2px 3px 0 2.5px color-mix(in srgb, var(--look-black) 90%, transparent);
 }
 
 /* ── Vapor: Pop's night (Guy picked Dec 5) ─────────────────────────────────
@@ -1797,117 +1785,97 @@ html:not([data-theme^="pop-"]) .rooftap-drop {
    small one-section cards are bright blocks (one of five night colours)
    with ink text and a shadow in the opposite colour (lib/pop-css.ts).
    Quiet stickers cyan, the picked one pink, the main action lemon. */
-[data-theme="pop-night"] {
-  --pop-ink: #1a0b3a;
-  --pop-drop-ink: #1a0b3a;
-  --pop-hatch-line: rgb(255 255 255 / 0.32);
-  --pop-hatch-bg: #1a0b3a;
-  --pop-warn-text: oklch(0.93 0.15 105);
-  --warning: oklch(0.93 0.15 105);
-}
-html[data-theme="pop-night"],
-html[data-theme="pop-night"] body {
+html[data-look="dark"],
+html[data-look="dark"] body {
   background-image:
-    linear-gradient(rgb(90 205 245 / 0.12) 1.5px, transparent 1.5px),
-    linear-gradient(90deg, rgb(90 205 245 / 0.12) 1.5px, transparent 1.5px);
+    linear-gradient(var(--look-grid) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, var(--look-grid) 1.5px, transparent 1.5px);
   background-size: 34px 34px;
   background-attachment: local;
 }
-[data-theme="pop-night"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
-  border-color: var(--pop-rule, oklch(0.34 0.12 300));
+[data-look="dark"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
+  border-color: var(--pop-rule, var(--look-rule));
 }
-[data-theme="pop-night"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]):not(button, select) {
-  background-color: var(--pop-muted-in, oklch(0.34 0.12 300));
+[data-look="dark"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]):not(button, select) {
+  background-color: var(--pop-muted-in, var(--look-rule));
 }
-[data-theme="pop-night"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) :is(button, select):is([class~="bg-muted"], [class~="bg-muted/40"], [class~="bg-card/70"]) {
+[data-look="dark"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) :is(button, select):is([class~="bg-muted"], [class~="bg-muted/40"], [class~="bg-card/70"]) {
   background-color: var(--pop-btn);
   color: var(--pop-btn-text);
 }
 /* Costs stat cards: bright blocks in the page colour, ink text. */
-[data-theme="pop-night"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] {
+[data-look="dark"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] {
   --pop-card-fill: var(--pop-page);
   --pop-card-shadow: var(--pop-opp);
-  --foreground: #1a0b3a;
-  --card-foreground: #1a0b3a;
-  --muted-foreground: #3b2466;
-  --pop-warn-text: #1a0b3a;
-  color: #1a0b3a;
+  --foreground: var(--pop-ink);
+  --card-foreground: var(--pop-ink);
+  --muted-foreground: var(--look-ink-soft);
+  --pop-warn-text: var(--pop-ink);
+  color: var(--pop-ink);
 }
-[data-theme="pop-night"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] svg polyline {
-  stroke: #1a0b3a;
+[data-look="dark"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] svg polyline {
+  stroke: var(--pop-ink);
 }
-[data-theme="pop-night"] .hue-tile {
+[data-look="dark"] .hue-tile {
   background-color: var(--pop-tile-in, var(--pop-tile));
   color: var(--pop-glyph-in, var(--pop-glyph));
 }
-[data-theme="pop-night"] .hue-tile svg {
+[data-look="dark"] .hue-tile svg {
   color: var(--pop-glyph-in, var(--pop-glyph));
 }
-[data-theme="pop-night"] :is(button, a)[class~="bg-primary"] {
-  background-color: oklch(0.93 0.15 105);
+[data-look="dark"] :is(button, a)[class~="bg-primary"] {
+  background-color: var(--look-main);
   box-shadow: var(--pop-drop);
 }
-[data-theme="pop-night"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) * {
+[data-look="dark"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) * {
   color: var(--pop-btn-text);
 }
-[data-theme="pop-night"] input::placeholder {
-  color: oklch(0.916 0.049 303.6);
+[data-look="dark"] input::placeholder {
+  color: var(--look-text-soft);
 }
-[data-theme="pop-night"] button[data-slot="capture-fab"] {
-  --fab-drop: oklch(0.76 0.19 350);
-  background: #f5ee22;
+[data-look="dark"] button[data-slot="capture-fab"] {
+  --fab-drop: var(--primary);
+  background: var(--rooftap-tile);
 }
 /* Text: white on the ground and panels, ink on bright blocks. */
-[data-theme="pop-night"] [class~="uppercase"][class*="tracking"] {
+[data-look="dark"] [class~="uppercase"][class*="tracking"] {
   color: var(--card-foreground);
 }
-[data-theme="pop-night"] [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *),
-[data-theme="pop-night"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child {
-  color: #fff;
+[data-look="dark"] [class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *),
+[data-look="dark"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] > p:first-child {
+  color: var(--look-text);
 }
-[data-theme="pop-night"] :is(.text-hero, .text-hero-section, [data-hero]) {
-  color: var(--pop-ink);
+[data-look="dark"] [class~="text-primary"] {
+  color: var(--look-button);
 }
-/* The big number's marker: three hard bands, lemon, lemon-pink, pink. */
-[data-theme="pop-night"] :is(.text-hero, .text-hero-section, [data-hero])::before {
-  background: linear-gradient(to bottom, oklch(0.93 0.15 105) 0 36%, color-mix(in oklch, oklch(0.93 0.15 105), oklch(0.76 0.19 350)) 36% 68%, oklch(0.76 0.19 350) 68%);
+[data-look="dark"] [class~="text-destructive"] {
+  color: var(--destructive);
 }
-[data-theme="pop-night"] [class~="text-primary"] {
-  color: oklch(0.83 0.13 215);
-}
-[data-theme="pop-night"] [class~="text-destructive"] {
-  color: #ff9bd8;
-}
-[data-theme="pop-night"] :is([class~="bg-destructive"], [class~="bg-primary/10"], [class~="bg-destructive/10"]) {
-  background-color: oklch(0.76 0.19 350);
+[data-look="dark"] :is([class~="bg-destructive"], [class~="bg-primary/10"], [class~="bg-destructive/10"]) {
+  background-color: var(--primary);
   color: var(--pop-ink);
 }
 /* Warning: lemon text on panels, ink on blocks; lemon chips with ink text. */
-[data-theme="pop-night"] :is([class~="text-warning"], [class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
+[data-look="dark"] :is([class~="text-warning"], [class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
   color: var(--pop-warn-text);
 }
-[data-theme="pop-night"] :is([class~="bg-warning/10"], [class~="bg-warning/15"], [class~="bg-warning/20"]) {
+[data-look="dark"] :is([class~="bg-warning/10"], [class~="bg-warning/15"], [class~="bg-warning/20"]) {
   --pop-warn-text: var(--pop-ink);
-  background-color: oklch(0.93 0.15 105);
   color: var(--pop-ink);
 }
-[data-theme="pop-night"] [class~="bg-warning"] {
-  background-color: oklch(0.93 0.15 105);
-}
 /* Bars: ink track, mint fill. */
-[data-theme="pop-night"] [class~="h-[3px]"] > * {
-  background: oklch(0.86 0.17 165);
+[data-look="dark"] [class~="h-[3px]"] > * {
+  background: var(--look-meter);
 }
-[data-theme="pop-night"] svg polyline {
+[data-look="dark"] svg polyline {
   stroke: var(--card-foreground);
 }
-[data-theme="pop-night"] [data-slot="tab-bar"] button[aria-current="page"],
-[data-theme="pop-night"] [data-slot="tab-bar"] button[aria-current="page"] * {
-  color: #fff;
+[data-look="dark"] [data-slot="tab-bar"] button[aria-current="page"],
+[data-look="dark"] [data-slot="tab-bar"] button[aria-current="page"] * {
+  color: var(--look-text);
 }
-[data-theme="pop-night"] header.desk-top {
-  background-color: oklch(0.265 0.12 300);
-  box-shadow: 0 4px 0 0 oklch(0.76 0.19 350);
+[data-look="dark"] header.desk-top {
+  box-shadow: 0 4px 0 0 var(--primary);
 }
 
 [data-theme="e-ink"] .cat-idx-0, [data-theme="e-ink"] .cat-idx-1, [data-theme="e-ink"] .cat-idx-2,
@@ -2856,24 +2824,20 @@ html:not([data-layout="classic"]) .desk-classic {
 }
 
 /* Occasions gift chips: small stickers that read on any card colour. */
-[data-theme^="pop-"] .pop-gift {
+[data-look] .pop-gift {
   border: 2px solid var(--pop-ink);
   border-radius: 9999px;
-  background-color: #fff;
+  background-color: var(--look-on-block);
   color: var(--pop-ink);
 }
-[data-theme^="pop-"] .pop-gift[data-done] {
-  background-color: #8ef0b4;
-}
-[data-theme="pop-night"] .pop-gift {
-  border-color: #1a0b3a;
-  color: #1a0b3a;
+[data-look] .pop-gift[data-done] {
+  background-color: var(--pop-good);
 }
 
 /* Pick-one toggle (Guy's pick A, "Joined bar, pressed in"): one sticker split
    by ink lines; the picked segment wears the accent and sits pressed in.
    Rows of five or more options keep the loose stickers above. */
-[data-theme^="pop-"] [data-slot="segmented"]:not(:has(> :nth-child(5))) {
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) {
   gap: 0;
   padding: 0;
   overflow: hidden;
@@ -2882,7 +2846,7 @@ html:not([data-layout="classic"]) .desk-classic {
   background-color: var(--pop-btn);
   box-shadow: var(--pop-drop-m, 3px 4px) 0 0 var(--pop-ink);
 }
-[data-theme^="pop-"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button {
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) button {
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -2894,10 +2858,10 @@ html:not([data-layout="classic"]) .desk-classic {
   padding-bottom: 9px;
   transform: none;
 }
-[data-theme^="pop-"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button + button {
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) button + button {
   border-left: 2.5px solid var(--pop-ink);
 }
-[data-theme^="pop-"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button[aria-checked="true"] {
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) button[aria-checked="true"] {
   border-width: 0;
   background-color: var(--pop-accent);
   color: var(--pop-ink);
@@ -2905,27 +2869,26 @@ html:not([data-layout="classic"]) .desk-classic {
   padding-top: 12px;
   padding-bottom: 6px;
 }
-[data-theme^="pop-"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button[aria-checked="true"] + button,
-[data-theme^="pop-"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button + button[aria-checked="true"] {
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) button[aria-checked="true"] + button,
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) button + button[aria-checked="true"] {
   border-left: 2.5px solid var(--pop-ink);
 }
-[data-theme="pop-night"] [data-slot="segmented"]:not(:has(> :nth-child(5))) {
-  border-color: #1a0b3a;
-  background-color: #45dcfc;
+[data-look="dark"] [data-slot="segmented"]:not(:has(> :nth-child(5))) {
+  background-color: var(--look-button);
 }
-[data-theme="pop-night"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button,
-[data-theme="pop-night"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button:not([aria-checked="true"]) {
+[data-look="dark"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button,
+[data-look="dark"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button:not([aria-checked="true"]) {
   background: transparent;
-  border-color: #1a0b3a;
-  color: #1a0b3a;
+  border-color: var(--pop-ink);
+  color: var(--pop-ink);
 }
-[data-theme="pop-night"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button[aria-checked="true"] {
-  background-color: #ff7fc0;
-  color: #1a0b3a;
+[data-look="dark"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button[aria-checked="true"] {
+  background-color: var(--look-accent);
+  color: var(--pop-ink);
 }
 
 /* Pop: times and counts drop the typewriter face; tabular figures keep them lined up. */
-[data-theme^="pop-"] .font-mono {
+[data-look] .font-mono {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
@@ -2957,17 +2920,15 @@ html:not([data-layout="classic"]) .desk-classic {
   transform: rotate(-8deg); pointer-events: none;
   animation: done-stamp 300ms cubic-bezier(.5,0,.7,1) 120ms both;
 }
-[data-theme^="pop-"] .done-stamp {
-  background: #D2F53C; color: #161616; border: 2.5px solid #161616; border-radius: 8px;
-  box-shadow: 3px 3px 0 #161616; font-family: var(--font-pop), var(--font-sans); font-weight: 400;
+[data-look] .done-stamp {
+  background: var(--look-go); color: var(--pop-ink); border: 2.5px solid var(--pop-ink); border-radius: 8px;
+  box-shadow: 3px 3px 0 var(--look-stamp-drop); font-family: var(--font-pop), var(--font-sans); font-weight: 400;
 }
-[data-theme="pop-night"] .done-stamp { background: #F7ED6C; color: #1A0B3A; border-color: #1A0B3A; box-shadow: 3px 3px 0 #0d0020; }
 /* The big stamp, on Home's card as it is finished (Hearth 8.2). */
-[data-theme^="pop-"] .done-stamp.is-big {
+[data-look] .done-stamp.is-big {
   height: 58px; padding: 0 17px; margin-left: 0; border-width: 3px; border-radius: 13px;
-  box-shadow: var(--pop-drop-l, 4px 5px) 0 var(--stamp-drop, #161616); font-size: 32px; letter-spacing: -0.9px;
+  box-shadow: var(--pop-drop-l, 4px 5px) 0 var(--look-stamp-drop); font-size: 32px; letter-spacing: -0.9px;
 }
-[data-theme="pop-night"] .done-stamp.is-big { --stamp-drop: #0d0020; }
 @keyframes done-stamp {
   0% { opacity: 0; transform: rotate(-14deg) scale(2.3); }
   65% { opacity: 1; transform: rotate(-8deg) scale(.86); }
@@ -2982,49 +2943,45 @@ html:not([data-layout="classic"]) .desk-classic {
    soft tint (night ground in Vapor; labels already wear Pop's marker), row
    glyphs sit in chips (section colour via LeadingTile, else .menu-chip), and
    the pick fills yellow with an ink tick. Mirrors packages/ui sheet-row.tsx. */
-[data-theme^="pop-"] [data-slot="pop-menu"] { background: var(--pop-bg, #F4FBF8); backdrop-filter: none; border: 2.5px solid #161616; }
-[data-theme="pop-night"] [data-slot="pop-menu"] { background: #1A0034; border-color: #1A0B3A; }
-[data-theme^="pop-"] .menu-chip {
+[data-look] [data-slot="pop-menu"] { background: var(--pop-bg); backdrop-filter: none; border: 2.5px solid var(--pop-ink); }
+[data-look] .menu-chip {
   display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px;
-  background: #EDEDED; color: #161616; border: 2px solid #161616; box-shadow: 2px 2px 0 #161616;
+  background: var(--look-quiet); color: var(--pop-ink); border: 2px solid var(--pop-ink); box-shadow: 2px 2px 0 var(--look-stamp-drop);
 }
-[data-theme="pop-night"] .menu-chip { background: #EADCFF; color: #1A0B3A; border-color: #1A0B3A; box-shadow: 2px 2px 0 #0d0020; }
-[data-theme^="pop-"] [data-slot="menu-item"][data-active] { background: #FFE14D; color: #161616; font-weight: 700; }
-[data-theme="pop-night"] [data-slot="menu-item"][data-active] { background: #F7ED6C; color: #1A0B3A; }
-[data-theme^="pop-"] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] {
-  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; background: #161616;
+[data-look] [data-slot="menu-item"][data-active] { background: var(--look-today); color: var(--pop-ink); font-weight: 700; }
+[data-look] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; background: var(--pop-ink);
 }
-[data-theme="pop-night"] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] { background: #1A0B3A; }
-[data-theme^="pop-"] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] svg { color: #fff; width: 13px; height: 13px; stroke-width: 3; }
+[data-look] [data-slot="menu-item"][data-active] [data-slot="menu-tick"] svg { color: var(--look-on-block); width: 13px; height: 13px; stroke-width: 3; }
 
 /* Design audit picks (Dec 5).
    sel C: the picked segment keeps its colour and gains a tick and bold type. */
-[data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] { font-weight: 800; }
-[data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"]::before {
+[data-look] [data-slot="segmented"] button[aria-checked="true"] { font-weight: 800; }
+[data-look] [data-slot="segmented"] button[aria-checked="true"]::before {
   content: "\2713";
   margin-right: 5px;
   font-weight: 900;
 }
 /* press A: a stat tile is read, not tapped, so it lies flat. */
-[data-theme^="pop-"] [data-slot="stat-tile"] { box-shadow: none !important; }
+[data-look] [data-slot="stat-tile"] { box-shadow: none !important; }
 /* Occasions (Guy's pick A, Dec 7): stat tiles in soft fills, lettered in ink. */
-[data-theme^="pop-"] [data-slot="stat-tile"][data-fill] { background: var(--tile-fill) !important; }
-[data-theme^="pop-"] [data-slot="stat-tile"][data-fill] :is(p, span) { color: #1a0b3a; }
-[data-theme^="pop-"] [data-slot="stat-tile"][data-fill] :is(.text-muted-foreground) { color: #3d3456; }
-[data-theme^="pop-"] [data-person-card] { border: 2px solid var(--pop-ink) !important; box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow) !important; }
+[data-look] [data-slot="stat-tile"][data-fill] { background: var(--tile-fill) !important; }
+[data-look] [data-slot="stat-tile"][data-fill] :is(p, span) { color: var(--look-soft-ink); }
+[data-look] [data-slot="stat-tile"][data-fill] :is(.text-muted-foreground) { color: var(--look-soft-ink-soft); }
+[data-look] [data-person-card] { border: 2px solid var(--pop-ink) !important; box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow) !important; }
 /* The tick takes the place of a labelled segment's own icon. */
-[data-theme^="pop-"] [data-slot="segmented"] button[aria-checked="true"] [data-seg-icon] { display: none; }
+[data-look] [data-slot="segmented"] button[aria-checked="true"] [data-seg-icon] { display: none; }
 /* press A: a field lies flat; only what you tap casts a shadow. */
-[data-theme^="pop-"] :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) { box-shadow: none !important; }
+[data-look] :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) { box-shadow: none !important; }
 /* hero B: at night the hero number has no marker block; it glows yellow with a hard pink drop. */
-[data-theme="pop-night"] :is(.text-hero, .text-hero-section, [data-hero])::before { display: none; }
-[data-theme="pop-night"] :is(.text-hero, .text-hero-section, [data-hero]) {
-  color: #F7ED6C;
-  text-shadow: 3px 3px 0 #FF7FC0;
+[data-look="dark"] :is(.text-hero, .text-hero-section, [data-hero])::before { display: none; }
+[data-look="dark"] :is(.text-hero, .text-hero-section, [data-hero]) {
+  color: var(--look-hero);
+  text-shadow: 3px 3px 0 var(--look-hero-drop);
 }
 /* links A: small coral text links read as errors. Inline links are ink and underlined;
    red stays for overdue and errors. */
-[data-theme^="pop-"] :is(a, button):is([class~="text-primary"], [class*="text-primary/"]):not([class*="bg-"]) {
+[data-look] :is(a, button):is([class~="text-primary"], [class*="text-primary/"]):not([class*="bg-"]) {
   color: var(--foreground) !important;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -3033,79 +2990,79 @@ html:not([data-layout="classic"]) .desk-classic {
 
 /* Audit pick meters A: a status fill means the same in both themes.
    Fine = teal, running low = yellow, over or expired = red. */
-[data-theme^="pop-"] [data-status="fine"] { background: #14c2b0 !important; }
-[data-theme^="pop-"] [data-status="low"] { background: #f5ee22 !important; }
-[data-theme^="pop-"] [data-status="over"] { background: #ff4d5e !important; }
+[data-look] [data-status="fine"] { background: var(--pop-status-fine) !important; }
+[data-look] [data-status="low"] { background: var(--pop-status-low) !important; }
+[data-look] [data-status="over"] { background: var(--pop-status-over) !important; }
 
 /* Audit pick bugs A: a flex label with a count ("Expiring soon 3") keeps its
    gap. The label rule above made it inline-block, which drops the flex gap. */
-[data-theme^="pop-"] [class~="flex"][class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *) {
+[data-look] [class~="flex"][class~="uppercase"][class*="tracking"]:not(:is([data-slot="list-item"], button, nav, header, aside, [role="dialog"], [data-slot="card"], [data-slot="list-group"], [class~="bg-card"]) *) {
   display: inline-flex;
 }
 
 /* Audit bugs A: at night a primary pill is a lemon sticker with ink text, so
    "1 to OK" no longer vanishes on a cyan block. */
-[data-theme="pop-night"] [data-slot="pill"][data-variant="primary"] {
-  background: #f7ed6c;
-  color: #1a0b3a;
-  border: 1.5px solid #1a0b3a;
+[data-look="dark"] [data-slot="pill"][data-variant="primary"] {
+  background: var(--look-main);
+  color: var(--pop-ink);
+  border: 1.5px solid var(--pop-ink);
 }
 
 /* Audit pick rowmarks A: one avatar style. A circle in the person's colour,
    ink outline, ink initial. Unassigned is a dashed ink circle. */
-[data-theme^="pop-"] [data-avatar] {
+[data-look] [data-avatar] {
   border: 2px solid var(--pop-ink);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] span[data-avatar] {
-  background: var(--pop-person, #fff);
-  color: #1a0b3a;
+[data-look] span[data-avatar] {
+  background: var(--pop-person, var(--look-on-block));
+  color: var(--look-soft-ink);
   font-family: var(--font-pop);
   font-weight: 400;
 }
-[data-theme^="pop-"] [data-unassigned] {
+[data-look] [data-unassigned] {
   border: 2px dashed var(--pop-ink);
   background: transparent;
 }
-[data-theme^="pop-"] [data-unassigned] svg {
+[data-look] [data-unassigned] svg {
   color: var(--pop-ink);
 }
 
 /* Audit pick offsys A: a disabled button is a dashed outline with no fill and
    no shadow (it went muddy brown at night). */
-[data-theme^="pop-"] button[data-slot="button"]:disabled {
+[data-look] button[data-slot="button"]:disabled {
   background: transparent !important;
   border: 2px dashed var(--pop-ink) !important;
   box-shadow: none !important;
   color: var(--foreground) !important;
   opacity: 0.75;
 }
-[data-theme="pop-night"] button[data-slot="button"]:disabled {
-  border-color: #eadcff !important;
+[data-look="dark"] button[data-slot="button"]:disabled {
+  border-color: var(--look-line) !important;
 }
 
 /* Audit pick type A: meta lines are 13px under Pop, never the faintest 12px.
    Uppercase labels keep their own step. */
-[data-theme^="pop-"] :is([class~="text-caption"], [class~="text-xs"]):not([class~="uppercase"]) {
+[data-look] :is([class~="text-caption"], [class~="text-xs"]):not([class~="uppercase"]) {
   font-size: 13px;
   line-height: 18px;
 }
 
 /* Audit pick empty A: under Pop an empty page is centred, with a big sticker
    of the page icon, one line, the action and a faded example row. */
-[data-theme^="pop-"] [data-slot="empty-try"] {
+[data-look] [data-slot="empty-try"] {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   padding-block: 40px;
 }
-[data-theme^="pop-"] [data-slot="empty-try"] > div:first-child {
+[data-look] [data-slot="empty-try"] > div:first-child {
   display: flex;
   flex-direction: column;
   align-items: center;
 }
-[data-theme^="pop-"] [data-slot="empty-example"] {
+[data-look] [data-slot="empty-example"] {
   display: block;
   width: 100%;
   max-width: 28rem;
@@ -3117,21 +3074,21 @@ html:not([data-layout="classic"]) .desk-classic {
 /* Audit pick sheets A: one sheet anatomy. A plain sheet with a 3px ink top
    edge, no grey footer band, Save as a full-width sticker in the page colour,
    Cancel as plain text. */
-[data-theme^="pop-"] [data-slot="item-form-sheet"] {
+[data-look] [data-slot="item-form-sheet"] {
   border-top: 3px solid var(--pop-ink);
 }
-[data-theme^="pop-"] [data-slot="form-footer"] {
+[data-look] [data-slot="form-footer"] {
   background: transparent;
   border-top: 0;
 }
-[data-theme^="pop-"] [data-slot="form-actions"] {
+[data-look] [data-slot="form-actions"] {
   flex: 1;
   margin-left: 0;
 }
-[data-theme^="pop-"] [data-slot="form-actions"] > button[type="submit"] {
+[data-look] [data-slot="form-actions"] > button[type="submit"] {
   flex: 1;
 }
-[data-theme^="pop-"] [data-slot="form-actions"] > button[data-role="cancel"] {
+[data-look] [data-slot="form-actions"] > button[data-role="cancel"] {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -3140,16 +3097,16 @@ html:not([data-layout="classic"]) .desk-classic {
 
 /* Audit pick topbar C: the desktop top bar's stickers grow to about 60px and
    each carries its short name under the icon, so a space is found by name. */
-[data-theme^="pop-"] .topbar-tab {
+[data-look] .topbar-tab {
   height: 54px;
   width: 60px;
   padding-top: 7px;
 }
-[data-theme^="pop-"] .topbar-tab[aria-current="page"] {
+[data-look] .topbar-tab[aria-current="page"] {
   height: 58px;
   width: 64px;
 }
-[data-theme^="pop-"] .topbar-tab .topbar-name {
+[data-look] .topbar-tab .topbar-name {
   display: block;
   margin-top: 5px;
   max-width: 54px;
@@ -3159,19 +3116,19 @@ html:not([data-layout="classic"]) .desk-classic {
 
 /* Audit pick desk A: marker strokes stop at the word, never a swoosh across
    the whole page. */
-[data-theme^="pop-"] :is(.text-hero, .text-hero-section, [data-hero]) {
+[data-look] :is(.text-hero, .text-hero-section, [data-hero]) {
   width: fit-content;
   max-width: 100%;
 }
 /* A stretched (flex-1) label still gets a stroke only as wide as its word. */
-[data-theme^="pop-"] [class~="uppercase"][class*="tracking"][class~="flex-1"] {
+[data-look] [class~="uppercase"][class*="tracking"][class~="flex-1"] {
   flex: 0 1 auto;
   margin-right: auto;
 }
 
 /* Audit pick hometop A: the Home meter is one thin outlined track split by
    ink lines, not a row of hatched pills that read as buttons. */
-[data-theme^="pop-"] [data-slot="segment-meter"] {
+[data-look] [data-slot="segment-meter"] {
   gap: 0;
   height: 12px;
   border: 2px solid var(--pop-ink);
@@ -3180,22 +3137,22 @@ html:not([data-layout="classic"]) .desk-classic {
   background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] [data-slot="segment-meter"] > span {
+[data-look] [data-slot="segment-meter"] > span {
   height: 100%;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-[data-theme^="pop-"] [data-slot="segment-meter"] > span + span {
+[data-look] [data-slot="segment-meter"] > span + span {
   border-left: 2px solid var(--pop-ink);
 }
-[data-theme^="pop-"] [data-slot="segment-meter"] > span > span {
+[data-look] [data-slot="segment-meter"] > span > span {
   border-radius: 0;
 }
 
 /* Audit pick links A: a small action on a line (Add all, Review) is an
    outline sticker with no shadow, in ink, never coral text. */
-[data-theme^="pop-"] button[data-ghost] {
+[data-look] button[data-ghost] {
   border: 2px solid var(--pop-ink) !important;
   border-radius: 999px !important;
   background: transparent !important;
@@ -3206,39 +3163,34 @@ html:not([data-layout="classic"]) .desk-classic {
   min-height: 30px;
   text-decoration: none;
 }
-[data-theme="pop-night"] button[data-ghost] {
-  border-color: #eadcff !important;
+[data-look="dark"] button[data-ghost] {
+  border-color: var(--look-line) !important;
 }
 
 /* Calendar (Guy's pick "event stickers", Dec 7): by day and night an event is
    a soft-filled sticker in its category colour, ink outline and a hard drop,
    lettered in ink. Phone twin: apps/mobile/src/features/calendar/day-grid.tsx
    POP_EVENT_FILL. Replaces the night-only blocks (audit pick nightlow A). */
-[data-theme^="pop-"] [data-cal-block] {
-  --cal-fill: #d9deff;
+[data-look] [data-cal-block] {
+  --cal-fill: var(--pop-event-general);
   background: var(--cal-fill) !important;
   border: 2px solid var(--pop-ink) !important;
   box-shadow: var(--pop-drop-s, 2px 3px) 0 0 var(--pop-tone-glow);
-  color: #161616 !important;
+  color: var(--pop-ink) !important;
 }
-[data-theme^="pop-"] [data-cal-block] * { color: #161616 !important; }
-[data-theme^="pop-"] [data-cal-block="calendar"] { --cal-fill: #b5e2ff; }
-[data-theme^="pop-"] [data-cal-block="medical"] { --cal-fill: #ffbdc2; }
-[data-theme^="pop-"] [data-cal-block="social"] { --cal-fill: #f6c7ff; }
-[data-theme^="pop-"] [data-cal-block="household"] { --cal-fill: #abf0d2; }
-[data-theme^="pop-"] [data-cal-block="finance"] { --cal-fill: #fcea7f; }
-[data-theme^="pop-"] [data-cal-block="school"] { --cal-fill: #c9c2ff; }
-[data-theme^="pop-"] [data-cal-block="travel"] { --cal-fill: #a8eeff; }
-[data-theme^="pop-"] [data-cal-block="work"] { --cal-fill: #ffd3a8; }
-[data-theme="pop-night"] [data-cal-block] {
-  border-color: #1a0b3a !important;
-  color: #1a0b3a !important;
-}
-[data-theme="pop-night"] [data-cal-block] * { color: #1a0b3a !important; }
+[data-look] [data-cal-block] * { color: var(--pop-ink) !important; }
+[data-look] [data-cal-block="calendar"] { --cal-fill: var(--pop-event-calendar); }
+[data-look] [data-cal-block="medical"] { --cal-fill: var(--pop-event-medical); }
+[data-look] [data-cal-block="social"] { --cal-fill: var(--pop-event-social); }
+[data-look] [data-cal-block="household"] { --cal-fill: var(--pop-event-household); }
+[data-look] [data-cal-block="finance"] { --cal-fill: var(--pop-event-finance); }
+[data-look] [data-cal-block="school"] { --cal-fill: var(--pop-event-school); }
+[data-look] [data-cal-block="travel"] { --cal-fill: var(--pop-event-travel); }
+[data-look] [data-cal-block="work"] { --cal-fill: var(--pop-event-work); }
 
 /* Audit pick hometop A: the Home meter is one thin outlined track split by
    ink lines, not a row of hatched pills that read as buttons. */
-[data-theme^="pop-"] [data-slot="segment-meter"] {
+[data-look] [data-slot="segment-meter"] {
   gap: 0;
   height: 12px;
   border: 2px solid var(--pop-ink);
@@ -3247,22 +3199,22 @@ html:not([data-layout="classic"]) .desk-classic {
   background: repeating-linear-gradient(135deg, var(--pop-hatch-line) 0 1.5px, transparent 1.5px 5px), var(--pop-hatch-bg);
   box-sizing: border-box;
 }
-[data-theme^="pop-"] [data-slot="segment-meter"] > span {
+[data-look] [data-slot="segment-meter"] > span {
   height: 100%;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-[data-theme^="pop-"] [data-slot="segment-meter"] > span + span {
+[data-look] [data-slot="segment-meter"] > span + span {
   border-left: 2px solid var(--pop-ink);
 }
-[data-theme^="pop-"] [data-slot="segment-meter"] > span > span {
+[data-look] [data-slot="segment-meter"] > span > span {
   border-radius: 0;
 }
 
 /* Audit pick links A: a small action on a line (Add all, Review) is an
    outline sticker with no shadow, in ink, never coral text. */
-[data-theme^="pop-"] button[data-ghost] {
+[data-look] button[data-ghost] {
   border: 2px solid var(--pop-ink) !important;
   border-radius: 999px !important;
   background: transparent !important;
@@ -3273,32 +3225,23 @@ html:not([data-layout="classic"]) .desk-classic {
   min-height: 30px;
   text-decoration: none;
 }
-[data-theme="pop-night"] button[data-ghost] {
-  border-color: #eadcff !important;
+[data-look="dark"] button[data-ghost] {
+  border-color: var(--look-line) !important;
 }
 
 /* Audit pick nightlow A: at night a calendar event is a filled block with ink
-   text, not purple on purple. */
-[data-theme="pop-night"] [data-cal-block] {
-  background: #c09aff !important;
-  border: 2px solid #1a0b3a !important;
-  color: #1a0b3a !important;
-}
-[data-theme="pop-night"] [data-cal-block="calendar"] {
-  background: #45dcfc !important;
-}
-[data-theme="pop-night"] [data-cal-block] * {
-  color: #1a0b3a !important;
-}
+   text, not purple on purple: a Google event in the button colour, the rest in the chart's soft one. */
+[data-look="dark"] [data-cal-block] { --cal-fill: var(--look-chart-soft); }
+[data-look="dark"] [data-cal-block="calendar"] { --cal-fill: var(--look-button); }
 
 /* Audit pick hometop A: under Pop the weather is a small square sticker on
    the date row, and the big weather card beside the Hero steps aside. */
-[data-theme^="pop-"] .pop-sky-mini {
+[data-look] .pop-sky-mini {
   display: flex;
   border: var(--pop-w) solid var(--pop-ink);
   box-shadow: var(--pop-drop-s, 2px 3px) 0 0 var(--pop-ink);
 }
-[data-theme^="pop-"] .pop-sky {
+[data-look] .pop-sky {
   display: none;
 }
 
@@ -3361,45 +3304,36 @@ html:not([data-layout="classic"]) .desk-classic {
 .rent-cell[data-state="late"] { background: color-mix(in srgb, var(--warning) 34%, var(--card)); }
 .rent-cell[data-state="missing"] { border-style: dashed; }
 .rent-cell[data-state="upcoming"] { color: var(--muted-foreground); }
-[data-theme^="pop-"] .rent-cell { border-color: var(--pop-ink, #161616); color: #161616; background: var(--cell-day); }
-[data-theme="pop-night"] .rent-cell { border-color: var(--cell-night-edge); background: var(--cell-night); color: var(--foreground); }
+[data-look] .rent-cell { border-color: var(--pop-ink); color: var(--pop-ink); background: var(--cell); }
+[data-look="dark"] .rent-cell { border-color: var(--border); color: var(--foreground); }
 .rent-cell-picked { border-width: 3.5px; transform: translateY(-3px); box-shadow: 0 3px 0 currentColor; }
-[data-theme="pop-night"] .rent-cell:is([data-state="in"], [data-state="late"]) { color: #1a0b3a; }
+[data-look="dark"] .rent-cell:is([data-state="in"], [data-state="late"]) { border-color: var(--cell); color: var(--pop-ink); }
 
 /* ChoiceChips sticker={colour}: Pop day draws the chips as the mock's .chip (34 high, 2.5px ink edge, 2px 2px drop), the picked one filled. */
-[data-theme="pop-day"] .choice-sticker { gap: 10px; }
-[data-theme="pop-day"] .choice-sticker > button { height: 34px; border: 2.5px solid #161616; background: #fff; color: #161616; font-size: 13px; font-weight: 600; box-shadow: 2px 2px 0 0 #161616; padding-inline: 12px; }
-[data-theme="pop-day"] .choice-sticker > button[aria-checked="true"] { background: var(--chip-on); }
+[data-look="light"] .choice-sticker { gap: 10px; }
+[data-look="light"] .choice-sticker > button { height: 34px; border: 2.5px solid var(--pop-ink); background: var(--look-panel); color: var(--pop-ink); font-size: 13px; font-weight: 600; box-shadow: 2px 2px 0 0 var(--pop-ink); padding-inline: 12px; }
+[data-look="light"] .choice-sticker > button[aria-checked="true"] { background: var(--chip-on); }
 
 /* ── Item sheet, Guy's pick S3 (HOUP-926) ──────────────────────────────────
    The moves under the title wear the held row's sticker colours with an ink
    drop (S3 mock `.mv .act`: 2.5px ink edge, 2px by 3px drop, dark words by
    day and night), and the "Not set" list takes the ink on its dashed edge.
    Important: Pop's general sticker-button rules must not repaint them. */
-[data-theme^="pop-"] button[data-slot="item-move"] {
-  --move-ink: #161616;
-  background: var(--move-day) !important;
+[data-look] button[data-slot="item-move"] {
+  --move-ink: var(--look-edge);
+  background: var(--move-fill) !important;
   border: 2.5px solid var(--move-ink) !important;
   box-shadow: var(--pop-drop-s, 2px 3px) 0 0 var(--move-ink) !important;
-  color: #161616 !important;
+  color: var(--look-black) !important;
   font-weight: 700;
 }
-[data-theme="pop-night"] button[data-slot="item-move"] {
-  --move-ink: #c09aff;
-  background: var(--move-night) !important;
-}
-[data-theme^="pop-"] [data-slot="property-not-set"],
-[data-theme^="pop-"] [data-slot="property-not-set-row"],
-[data-theme^="pop-"] [data-slot="property-detail-chip"] {
-  border-color: #161616;
-}
-[data-theme="pop-night"] [data-slot="property-not-set"],
-[data-theme="pop-night"] [data-slot="property-not-set-row"],
-[data-theme="pop-night"] [data-slot="property-detail-chip"] {
-  border-color: #c09aff;
+[data-look] [data-slot="property-not-set"],
+[data-look] [data-slot="property-not-set-row"],
+[data-look] [data-slot="property-detail-chip"] {
+  border-color: var(--look-edge);
 }
 /* The "Not set" label in the heading face (mock: Archivo Black 11px, .08em, 70%). */
-[data-theme^="pop-"] [data-slot="property-not-set-label"] {
+[data-look] [data-slot="property-not-set-label"] {
   font-family: var(--pop-font);
   font-weight: 400;
   color: inherit;
@@ -3447,7 +3381,7 @@ html:not([data-layout="classic"]) .desk-classic {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-[data-theme^="pop-"] [data-slot="field-chip"] {
+[data-look] [data-slot="field-chip"] {
   --field-chip-set: var(--pop-btn, var(--ring));
 }
 
@@ -3462,13 +3396,13 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-slot="hint-tile"] {
   color: var(--muted-foreground);
 }
-[data-theme^="pop-"] [data-slot="hint-tile"] {
+[data-look] [data-slot="hint-tile"] {
   color: var(--pop-btn, var(--muted-foreground));
 }
 /* By day a page's button colour can be a pale tint, too faint for a glyph on
    grey: the glyphs of hint tiles and set chips are ink there. */
-[data-theme="pop-day"] [data-slot="hint-tile"],
-[data-theme="pop-day"] [data-slot="field-chip"][data-set] svg {
+[data-look="light"] [data-slot="hint-tile"],
+[data-look="light"] [data-slot="field-chip"][data-set] svg {
   color: var(--foreground);
 }
 
@@ -3478,7 +3412,7 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-slot="ask-line"] [data-ask-spark] {
   color: var(--primary);
 }
-[data-theme^="pop-"] [data-slot="ask-line"] button[type="submit"] {
+[data-look] [data-slot="ask-line"] button[type="submit"] {
   background-color: var(--primary);
   border-radius: 14px;
 }

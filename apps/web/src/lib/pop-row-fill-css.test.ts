@@ -21,14 +21,14 @@ describe("Pop due row fill", () => {
   });
 
   it("fills a due row by day and at night", () => {
-    expect(rule('[data-theme^="pop-"] .pop-row[data-due]')).toContain("background: var(--row-fill)");
-    expect(rule('[data-theme="pop-night"] .pop-row[data-due]')).toContain("background: var(--row-fill-night)");
+    // One fill for every look: the row sets the colour its look wears (core popDueFill).
+    expect(rule('[data-look] .pop-row[data-due]')).toContain("background: var(--row-fill)");
   });
 
   it("letters every text role in ink on a filled night row", () => {
     // On the row's list item only: the snooze picker inside the row is a dark panel and keeps its own roles.
-    expect(rule('[data-theme="pop-night"] .pop-row[data-due]')).not.toContain("--foreground");
-    const night = rule('[data-theme="pop-night"] .pop-row[data-due] [data-slot="list-item"]');
+    expect(rule('[data-look] .pop-row[data-due]')).not.toContain("--foreground");
+    const night = rule('[data-look="dark"] .pop-row[data-due] [data-slot="list-item"]');
     for (const role of ["--foreground", "--card-foreground", "--muted-foreground", "--pop-warn-text", "--pop-muted-in"]) expect(night).toContain(role);
   });
 });

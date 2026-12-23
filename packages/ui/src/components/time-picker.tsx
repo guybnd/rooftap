@@ -64,8 +64,7 @@ const SETTLE = springPhysics(POP_SPRING);
 export function usePickerLook(): PickerLook | null {
   const material = useThemeMaterial();
   const page = usePopPage();
-  const night = material.scheme === 'dark';
-  return React.useMemo(() => pickerLook(material.kit, night, page.accent), [material.kit, night, page.accent]);
+  return React.useMemo(() => pickerLook(material.kit, page.accent), [material.kit, page.accent]);
 }
 
 function faceStyle(look: PickerLook | null, size: number): TextStyle {

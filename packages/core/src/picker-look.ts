@@ -9,7 +9,6 @@
 // Vapor at night (ink outline, hard drop), 'soft' = Graphite (no outline,
 // soft drop, Geist), 'plain' = the Hearth themes (the theme's primary).
 import { GRAPHITE_COLORS } from './graphite-theme';
-import { POP_INK, VAPOR } from './pop-theme';
 import type { ThemeKit } from './theme-kit';
 
 /** The drums. Sizes in px, times in ms. */
@@ -79,8 +78,6 @@ export interface PickerLook {
   todayRing: string;
 }
 
-/** Quiet text on Pop by day (the mock's --mut). */
-const POP_MUTE = '#2C2C36';
 const GRAPHITE_RAISED = '0 1px 1px rgba(0,0,0,0.7), 0 3px 8px rgba(0,0,0,0.5)';
 const GRAPHITE_WELL = 'inset 0 0 0 1px rgba(255,255,255,0.07), inset 0 1px 2px rgba(0,0,0,0.6)';
 
@@ -89,7 +86,7 @@ const GRAPHITE_WELL = 'inset 0 0 0 1px rgba(255,255,255,0.07), inset 0 1px 2px r
  * `accent` is the screen's Pop accent by day (popPage(hue).accent, lime on
  * Settings), the same colour as the switch and the picked chip nearby.
  */
-export function pickerLook(kit: Pick<ThemeKit, 'sticker'>, night: boolean, accent: string): PickerLook | null {
+export function pickerLook(kit: Pick<ThemeKit, 'sticker' | 'look'>, accent: string): PickerLook | null {
   const B = PICKER_DRUM.band;
   if (kit.sticker === 'soft') {
     return {
@@ -107,36 +104,22 @@ export function pickerLook(kit: Pick<ThemeKit, 'sticker'>, night: boolean, accen
       todayRing: GRAPHITE_COLORS.accent,
     };
   }
-  if (kit.sticker !== 'hard') return null;
-  if (night) {
-    return {
-      kind: 'hard',
-      band: VAPOR.lemon,
-      bandOutline: VAPOR.ink,
-      bandDrop: { offset: B.drop, color: VAPOR.pink },
-      bandInk: VAPOR.ink,
-      ink: VAPOR.text,
-      chip: VAPOR.ground,
-      chipOutline: VAPOR.lavender,
-      chipDrop: { offset: PICKER_CHIP.drop, color: VAPOR.lavender },
-      face: 'pop',
-      mute: VAPOR.sub,
-      todayRing: VAPOR.lavender,
-    };
-  }
+  const { look } = kit;
+  if (kit.sticker !== 'hard' || !look) return null;
   return {
     kind: 'hard',
-    band: accent,
-    bandOutline: POP_INK,
-    bandDrop: { offset: B.drop, color: POP_INK },
-    bandInk: POP_INK,
-    ink: POP_INK,
-    chip: '#FFFFFF',
-    chipOutline: POP_INK,
-    chipDrop: { offset: PICKER_CHIP.drop, color: POP_INK },
+    band: look.blocks ? look.blocks[look.fixed.main] : accent,
+    bandOutline: look.ink,
+    bandDrop: { offset: B.drop, color: look.glow },
+    bandInk: look.ink,
+    ink: look.text,
+    // Dark: a chip is a hole down to the ground, ringed so it shows.
+    chip: look.ground ?? look.panel,
+    chipOutline: look.edge,
+    chipDrop: { offset: PICKER_CHIP.drop, color: look.edge },
     face: 'pop',
-    mute: POP_MUTE,
-    todayRing: POP_INK,
+    mute: look.textSoft,
+    todayRing: look.edge,
   };
 }
 

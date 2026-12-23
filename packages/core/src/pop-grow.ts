@@ -170,6 +170,5 @@ export const POP_SHEET_FLOAT = {
   radius: 26,
   border: 2.5,
   drop: { x: 5, y: 6 },
-  night: { fill: '#300D55', drop: '#FF7FC0' },
 } as const;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POP_DROPS, POP_INK, VAPOR, popDropCssVars, popDropOffset, popDropShadow, popTone } from './index';
+import { POP_DROPS, POP_INK, POP_LOOKS, popDropCssVars, popDropOffset, popDropShadow, popTone } from './index';
 
 describe('pop stickers', () => {
   it('names the two Hearth drops: 3x4 for a sticker, 5x6 for a card', () => {
@@ -16,10 +16,10 @@ describe('pop stickers', () => {
   });
 
   it('gives each tone its day and night colour', () => {
-    expect(popTone('ink', false)).toBe(POP_INK);
-    expect(popTone('ink', true)).toBe(VAPOR.ink);
-    expect(popTone('glow', false)).toBe(POP_INK);
-    expect(popTone('glow', true)).toBe(VAPOR.pink);
+    expect(popTone('ink', POP_LOOKS.day)).toBe(POP_INK);
+    expect(popTone('ink', POP_LOOKS.night)).toBe(POP_LOOKS.night.ink);
+    expect(popTone('glow', POP_LOOKS.day)).toBe(POP_INK);
+    expect(popTone('glow', POP_LOOKS.night)).toBe(POP_LOOKS.night.blocks.pink);
   });
 
   it('hands the web the same sizes', () => {

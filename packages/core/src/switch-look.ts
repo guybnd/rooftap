@@ -9,7 +9,6 @@
 // Graphite (same shape, no outline, soft drop, scales on press), 'plain' =
 // the Hearth themes, which keep their small switch.
 import { GRAPHITE_COLORS } from './graphite-theme';
-import { POP_INK, VAPOR } from './pop-theme';
 import { popDropShadow } from './pop-sticker';
 import type { ThemeKit } from './theme-kit';
 
@@ -71,7 +70,7 @@ const GRAPHITE_KNOB = '0 1px 1px rgba(0,0,0,0.7), 0 3px 8px rgba(0,0,0,0.5)';
  * pick was "on is the same colour as the picked chip nearby". At night Vapor
  * is lemon with a pink drop, and Graphite its own accent.
  */
-export function switchLook(kit: Pick<ThemeKit, 'sticker'>, night: boolean, accent: string): SwitchLook | null {
+export function switchLook(kit: Pick<ThemeKit, 'sticker' | 'look'>, accent: string): SwitchLook | null {
   if (kit.sticker === 'soft') {
     const state = (track: string): SwitchStateLook => ({
       track,
@@ -84,21 +83,21 @@ export function switchLook(kit: Pick<ThemeKit, 'sticker'>, night: boolean, accen
     });
     return { kind: 'soft', press: 'scale', off: state(GRAPHITE_COLORS.raised), on: state(GRAPHITE_COLORS.accent) };
   }
-  if (kit.sticker !== 'hard') return null;
-  if (night) {
-    const knob = { knob: '#FFFFFF', knobOutline: VAPOR.ink, knobDrop: drop(2, 2, VAPOR.ink), glyph: POP_INK };
-    return {
-      kind: 'hard',
-      press: 'sink',
-      off: { track: VAPOR.ground, outline: VAPOR.lavender, trackDrop: drop(3, 3, VAPOR.lavender), ...knob },
-      on: { track: VAPOR.lemon, outline: VAPOR.ink, trackDrop: drop(3, 3, VAPOR.pink), ...knob },
-    };
-  }
-  const base = { outline: POP_INK, trackDrop: drop(2, 2, POP_INK), knob: '#FFFFFF', knobOutline: POP_INK, knobDrop: drop(2.5, 2.5, POP_INK), glyph: POP_INK };
-  return { kind: 'hard', press: 'sink', off: { ...base, track: '#FFFFFF' }, on: { ...base, track: accent } };
+  const { look } = kit;
+  if (kit.sticker !== 'hard' || !look) return null;
+  const knobDrop = look.dark ? 2 : 2.5;
+  const trackDrop = look.dark ? 3 : 2;
+  const knob = { knob: look.onBlock, knobOutline: look.ink, knobDrop: drop(knobDrop, knobDrop, look.ink), glyph: look.black };
+  return {
+    kind: 'hard',
+    press: 'sink',
+    off: { track: look.ground ?? look.panel, outline: look.edge, trackDrop: drop(trackDrop, trackDrop, look.edge), ...knob },
+    on: { track: look.blocks ? look.blocks[look.fixed.main] : accent, outline: look.ink, trackDrop: drop(trackDrop, trackDrop, look.glow), ...knob },
+  };
 }
 
 /** How far the hard look sinks: onto the track's drop. */
-export function switchSink(look: SwitchLook, night: boolean): number {
-  return look.kind === 'hard' && night ? 3 : SWITCH_KNOB.pressPx;
+export function switchSink(look: SwitchLook): number {
+  const { trackDrop } = look.off;
+  return 'offset' in trackDrop ? trackDrop.offset[0] : SWITCH_KNOB.pressPx;
 }

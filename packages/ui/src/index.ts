@@ -5,6 +5,7 @@
 export * from './theme';
 
 export * from './lib/cn';
+export { cacheByLook } from './lib/key-cache';
 export * as haptics from './lib/haptics';
 export * from './lib/toast-store';
 export * from './lib/virtual-list';

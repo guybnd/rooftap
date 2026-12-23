@@ -10,7 +10,7 @@
 import * as React from 'react';
 import { Text } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
-import { DONE_STAMP, POP_INK, VAPOR } from '@homeup/core';
+import { DONE_STAMP } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit } from '../lib/haptics';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -100,13 +100,13 @@ function Stamp({ play = true, big = false, delayMs = DONE_STAMP.delayMs, onHit }
     return { opacity: Math.min(1, v / hitAt), transform: [{ rotate: `${tilt}deg` }, { scale }] };
   });
 
-  const night = material.scheme === 'dark';
-  const ink = night ? VAPOR.ink : POP_INK;
+  const { look } = material;
+  const ink = look.ink;
   const popStyle = material.pop
     ? {
         ...stickerStyle(
-          { fill: night ? VAPOR.lemon : DONE_STAMP.fill, ink, line: big ? 3 : 2.5, drop: big ? 'l' : [3, 3], dropColor: night ? '#0d0020' : ink, shape: big ? 13 : 8 },
-          night
+          { fill: look.go, ink, line: big ? 3 : 2.5, drop: big ? 'l' : [3, 3], dropColor: look.stampDrop, shape: big ? 13 : 8 },
+          look
         ),
       }
     : undefined;

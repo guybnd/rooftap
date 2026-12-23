@@ -6,7 +6,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Text, cn, StatTile, useThemeMaterial, usePopInk } from '@homeup/ui';
-import { changeLabel, costCategoryLabel, formatMoney, type CostKpis } from '@homeup/core';
+import { changeLabel, costCategoryLabel, formatMoney, type CostKpis, POP_GOOD_FILL, POP_UP_FILL } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
@@ -38,7 +38,7 @@ export function ChangeChip({ percent }: { percent: number }) {
   return (
     <View
       className={cn('rounded-md px-1.5', percent > 0 ? 'bg-warning/15' : 'bg-success/15')}
-      style={pop ? { borderWidth: 2, borderColor: ink, borderRadius: 999, paddingHorizontal: 7, backgroundColor: percent > 0 ? '#F7EC5C' : '#8EF0B4' } : undefined}
+      style={pop ? { borderWidth: 2, borderColor: ink, borderRadius: 999, paddingHorizontal: 7, backgroundColor: percent > 0 ? POP_UP_FILL : POP_GOOD_FILL } : undefined}
     >
       <Text className={cn('text-[11px] font-semibold', percent > 0 ? 'text-warning' : 'text-success')} style={pop ? [TABULAR, { color: ink, fontWeight: '800' }] : TABULAR}>
         {changeLabel(percent)}

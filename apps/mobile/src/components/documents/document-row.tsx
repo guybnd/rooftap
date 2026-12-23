@@ -73,6 +73,7 @@ import {
   documentMetadataValue,
   type DocumentLink,
   type UnifiedDocument,
+  popPick,
 } from '@homeup/core';
 
 export function memberLabel(
@@ -186,7 +187,7 @@ function DocumentRowView({
   // Pop: a band down the left edge says expired (red) or expiring soon (gold).
   const material = useThemeMaterial();
   const band = material.pop ? documentExpiryBand(expiryDays) : null;
-  const night = material.scheme === 'dark';
+  const { look } = material;
   // Footer: who filed it and where it came from (core documentFooter, same on both apps).
   const footer = documentFooter(doc, (id) => memberLabel(id, memberProfiles), costNames);
   const holdFill = useHoldFill(LONG_PRESS_MS);
@@ -262,7 +263,7 @@ function DocumentRowView({
             top: 10,
             bottom: 12,
             width: 10,
-            ...stickerStyle({ fill: DOCUMENT_EXPIRY_BAND_COLOR[band][night ? 'night' : 'day'], line: 2, drop: [2, 2], shape: 6 }, night),
+            ...stickerStyle({ fill: popPick(look, DOCUMENT_EXPIRY_BAND_COLOR[band]), line: 2, drop: [2, 2], shape: 6 }, look),
           }}
         />
       )}

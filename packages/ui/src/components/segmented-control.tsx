@@ -7,10 +7,10 @@ import { Check } from '../icons';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
-import { VAPOR, popDropShadow } from '@homeup/core';
+import { popDropShadow, type PopLook } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopPressable } from '../primitives/pop-press';
-import { cacheByKey } from '../lib/key-cache';
+import { cacheByLook } from '../lib/key-cache';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -48,75 +48,68 @@ export interface SegmentedControlProps<T extends string> {
 const SKETCH_PICKED = { backgroundColor: '#FFD24A', borderColor: 'transparent', boxShadow: 'none', borderRadius: 14 } as const;
 const SKETCH_PICKED_TEXT = { color: '#2B2233' } as const;
 const POP_ROW = { borderWidth: 0, backgroundColor: 'transparent', gap: 9, padding: 4, overflow: 'visible' } as const;
-const POP_SEGMENT_TEXT = { color: '#161616', fontWeight: '700' } as const;
 const POP_PICKED = { paddingHorizontal: 12, zIndex: 2, elevation: 2 } as const;
 const POP_FLAT_PRESSED = { transform: [{ translateY: 1 }] } as const;
-const popFlat = (night: boolean) => popFlatByKey(night ? '1' : '0');
-const popFlatByKey = cacheByKey((k: string) => popFlatOf(k === '1'));
-function popFlatOf(night: boolean) {
+const popFlat = cacheByLook((look) => {
   return {
     paddingHorizontal: 12,
     borderWidth: 2,
     borderRadius: 999,
-    borderColor: night ? VAPOR.sub : '#161616',
-    backgroundColor: night ? 'transparent' : 'rgba(255,255,255,0.75)',
+    borderColor: look.line,
+    backgroundColor: look.segment,
     boxShadow: 'none',
     zIndex: 1,
   } as const;
-}
+});
 // Pick-one toggle (Guy's pick A): one joined sticker split by ink lines, the
 // picked segment filled with the accent and pressed in. Rows of five or more
 // options keep the loose stickers above.
-const popBar = (night: boolean, tint: string) => popBarByKey(`${night ? 1 : 0}|${tint}`);
-const popBarByKey = cacheByKey((k: string) => popBarOf(k[0] === '1', k.slice(2)));
-function popBarOf(night: boolean, tint: string) {
-  const ink = night ? VAPOR.ink : '#161616';
+const popBar = cacheByLook((look, tint) => {
   return {
     borderWidth: 2.5,
-    borderColor: ink,
+    borderColor: look.ink,
     borderRadius: 999,
     overflow: 'hidden',
     padding: 0,
     gap: 0,
     columnGap: 0,
     rowGap: 0,
-    backgroundColor: night ? VAPOR.cyan : tint,
-    boxShadow: popDropShadow('m', ink),
+    backgroundColor: tint,
+    boxShadow: popDropShadow('m', look.ink),
   } as const;
-}
+});
 // Each style factory keeps one object per input, so a segment's style stays
 // the same object between draws (Pop batch 4).
-const popBarSegment = (night: boolean, first: boolean, picked: boolean, accent: string) =>
-  popBarSegmentByKey(`${night ? 1 : 0}${first ? 1 : 0}${picked ? 1 : 0}|${accent}`);
-const popBarSegmentByKey = cacheByKey((k: string) => popBarSegmentOf(k[0] === '1', k[1] === '1', k[2] === '1', k.slice(4)));
-function popBarSegmentOf(night: boolean, first: boolean, picked: boolean, accent: string) {
+const popBarSegment = (look: PopLook, first: boolean, picked: boolean, accent: string) =>
+  popBarSegmentByKey(look, `${first ? 1 : 0}${picked ? 1 : 0}|${accent}`);
+const popBarSegmentByKey = cacheByLook((look, k) => popBarSegmentOf(look, k[0] === '1', k[1] === '1', k.slice(3)));
+function popBarSegmentOf(look: PopLook, first: boolean, picked: boolean, accent: string) {
   return {
     borderTopWidth: 0,
     borderRightWidth: 0,
     borderBottomWidth: 0,
     borderLeftWidth: first ? 0 : 2.5,
-    borderColor: night ? VAPOR.ink : '#161616',
+    borderColor: look.ink,
     borderRadius: 0,
     margin: 0,
     paddingHorizontal: 10,
     // The pick sits pressed in: its label 2px lower, a dark band along its top.
     paddingTop: picked ? 11 : 9,
     paddingBottom: picked ? 7 : 9,
-    backgroundColor: picked ? (night ? VAPOR.pink : accent) : 'transparent',
+    backgroundColor: picked ? accent : 'transparent',
     boxShadow: 'none',
     overflow: 'hidden',
     transform: [],
   } as const;
 }
 /** The pressed-in band: a plain View, since Android draws inset shadows unevenly. */
-const POP_BAR_TEXT = { color: '#161616', fontWeight: '600' } as const;
-const POP_BAR_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '600' } as const;
+const popBarText = cacheByLook((look) => ({ color: look.ink, fontWeight: '600' }) as const);
 // Audit pick "selected" C (Dec 5): the pick keeps its colour and gains a
 // tick and bold type, so it reads as on in both themes.
 const POP_PICKED_WEIGHT = { fontWeight: '800' } as const;
-const POP_SEGMENT_TEXT_IDLE = { color: '#161616', fontWeight: '600', opacity: 0.8 } as const;
-const POP_SEGMENT_TEXT_IDLE_NIGHT = { color: VAPOR.sub, fontWeight: '600' } as const;
-const POP_SEGMENT_TEXT_NIGHT = { color: VAPOR.ink, fontWeight: '700' } as const;
+// A loose segment not picked sits on the ground: the ground's own line colour, a little faded where that is ink.
+const popIdleText = cacheByLook((look) => (look.dark ? ({ color: look.line, fontWeight: '600' } as const) : ({ color: look.line, fontWeight: '600', opacity: 0.8 } as const)));
+const popPickedText = cacheByLook((look) => ({ color: look.ink, fontWeight: '700' }) as const);
 
 export function SegmentedControl<T extends string>({
   options,
@@ -137,10 +130,10 @@ export function SegmentedControl<T extends string>({
   const page = usePopPage();
   const [pressing, setPressing] = React.useState<string | null>(null);
   const bar = pop && options.length <= 4;
-  const night = !!page.night;
+  const { look } = page;
   return (
     <View
-      style={bar ? popBar(night, page.tints.buttonFill) : pop ? POP_ROW : sketch}
+      style={bar ? popBar(look, page.tints.buttonFill) : pop ? POP_ROW : sketch}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
       className={cn(
@@ -187,15 +180,15 @@ export function SegmentedControl<T extends string>({
             )}
             style={
               bar
-                ? popBarSegment(night, i === 0, active, page.accent)
+                ? popBarSegment(look, i === 0, active, page.accent)
                 : pop
                 ? active
                   ? // The picked one is the only full sticker (accent fill, rim,
                     // hard drop) and paints above its neighbours, so a later
                     // sibling's rim never covers it.
-                    [popSticker(page.accent, page.night ? VAPOR.ink : undefined), POP_PICKED]
+                    [popSticker(page.accent, look), POP_PICKED]
                   : // The rest lie flat: outline only, no rim or drop.
-                    [popFlat(!!page.night), pressing === opt.value && POP_FLAT_PRESSED]
+                    [popFlat(look), pressing === opt.value && POP_FLAT_PRESSED]
                 : isSketch && active
                   ? SKETCH_PICKED
                   : undefined
@@ -204,7 +197,7 @@ export function SegmentedControl<T extends string>({
             {/* Pop: the picked segment shows a tick in place of its own icon
                 (an icon-only bar keeps its icon, the only thing it shows). */}
             {pop && active && !iconOnly ? (
-              <Check size={size === 'sm' ? 12 : 14} strokeWidth={3.5} color={night ? VAPOR.ink : '#161616'} />
+              <Check size={size === 'sm' ? 12 : 14} strokeWidth={3.5} color={look.ink} />
             ) : (
               opt.icon
             )}
@@ -216,7 +209,7 @@ export function SegmentedControl<T extends string>({
                   size === 'sm' ? 'text-xs' : 'text-sm',
                   active ? (tone === 'accent' ? 'text-primary' : 'text-foreground') : 'text-muted-foreground'
                 )}
-                style={bar ? [night ? POP_BAR_TEXT_NIGHT : POP_BAR_TEXT, active && POP_PICKED_WEIGHT] : pop ? (active ? (page.night ? POP_SEGMENT_TEXT_NIGHT : POP_SEGMENT_TEXT) : page.night ? POP_SEGMENT_TEXT_IDLE_NIGHT : POP_SEGMENT_TEXT_IDLE) : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
+                style={bar ? [popBarText(look), active && POP_PICKED_WEIGHT] : pop ? (active ? popPickedText(look) : popIdleText(look)) : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
               >
                 {opt.label}
               </Text>

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AgentSelector } from "@/components/agent-selector";
 import { ShareDestinationPicker } from "@/components/share-destination-picker";
-import { useRows } from '@homeup/core';
+import { pickAgentColor, useRows } from '@homeup/core';
 
 type Status = "picking-destination" | "loading" | "parsing" | "confirm" | "confirm-calendar" | "saving" | "done" | "error" | "unavailable";
 
@@ -191,11 +191,7 @@ function ShareTargetContent() {
         if (match) {
           setAgentId(match.id);
         } else {
-          const colors = ["#ef4444","#f97316","#f59e0b","#84cc16","#22c55e","#06b6d4","#3b82f6","#6366f1","#a855f7","#ec4899"];
-          const used = new Set(agents.map((a) => a.color));
-          const available = colors.filter((c) => !used.has(c));
-          const pool = available.length > 0 ? available : colors;
-          const color = pool[Math.floor(Math.random() * pool.length)];
+          const color = pickAgentColor(agents);
           const newAgent = await insertAgent(createClient(), { name: data.agent_name, phone: data.agent_phone || null, color, group_id: group!.id });
           if (newAgent) {
             setAgentId(newAgent.id);

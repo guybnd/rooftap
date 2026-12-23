@@ -32,19 +32,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { randomUUID } from '@/lib/uuid';
 import { AgentDetailPopup } from './agent-detail-popup';
 import { SettingsInset, SettingsPanel } from './settings-panel';
-import { useRows } from '@homeup/core';
-
-const AGENT_COLORS = [
-  '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e',
-  '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899',
-];
-
-function randomColor(existing: Agent[]): string {
-  const used = new Set(existing.map((a) => a.color));
-  const available = AGENT_COLORS.filter((c) => !used.has(c));
-  const pool = available.length > 0 ? available : AGENT_COLORS;
-  return pool[Math.floor(Math.random() * pool.length)];
-}
+import { pickAgentColor, useRows } from '@homeup/core';
 
 export function AgentsManager() {
   const { group, currentUserId } = useDataCache();
@@ -78,7 +66,7 @@ export function AgentsManager() {
       group_id: group.id,
       name: newName.trim(),
       phone: newPhone.trim() || null,
-      color: randomColor(agents),
+      color: pickAgentColor(agents),
       notes: null,
       deleted: false,
       created_at: null as unknown as string,

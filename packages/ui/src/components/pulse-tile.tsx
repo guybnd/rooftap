@@ -80,7 +80,7 @@ function PlainPulseTile({ label, Icon, value, meter, tone = 'neutral', className
   // Vapor: the tile is a bright block, so its text is ink. The shared Text
   // reads the block (an RN Text kept the night's white: HOUP-724).
   const content = (
-    <PopOnBlock on={material.pop && material.scheme === 'dark'}>
+    <PopOnBlock look={material.pop && material.look.dark ? material.look : null}>
       <View className="flex-row items-center gap-1">
         {Icon && <PulseTileGlyph Icon={Icon} />}
         <Text numberOfLines={1} className="text-micro-label uppercase text-muted-foreground">
@@ -140,7 +140,7 @@ function PopHomeChip({ label, Icon, value, valueEnd, sub, meter, onPress, select
   const page = usePopPage();
   const C = POP_HOME_CHIP;
   const colour = C.colour[chip];
-  const ink = page.night ? C.nightInk : C.ink;
+  const ink = page.look.ink;
   const danger = tone === 'danger';
   // The chip's text is its name: what it says on both lines, so a screen reader hears the second line too.
   const words = accessibilityLabel ?? [label, typeof value === 'string' ? `${value}${valueEnd ? ` ${valueEnd}` : ''}` : null, sub].filter(Boolean).join(', ');
@@ -160,7 +160,7 @@ function PopHomeChip({ label, Icon, value, valueEnd, sub, meter, onPress, select
     borderColor: ink,
     borderRadius: C.radius,
     // The mock drew day only: at night the chip calms like the other small cards.
-    backgroundColor: page.night ? popCalm(colour.fill) : colour.fill,
+    backgroundColor: page.look.dark ? popCalm(colour.fill) : colour.fill,
     // Picked: pressed onto its drop, with a ring around it.
     boxShadow: selected ? 'none' : `${C.drop.x}px ${C.drop.y}px 0px ${colour.shade}`,
     transform: selected ? [{ translateX: C.selected.dx }, { translateY: C.selected.dy }] : [],

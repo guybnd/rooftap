@@ -29,7 +29,7 @@ import { Pressable, View, type LayoutChangeEvent, type StyleProp, type ViewStyle
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type AnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { ChevronDown, ChevronLeft, ChevronRight } from '../icons';
-import { MOTION_DURATIONS_MS, VAPOR, createNowCardLink, nowQueueIndex, type NowCardLink } from '@homeup/core';
+import { MOTION_DURATIONS_MS, createNowCardLink, nowQueueIndex, type NowCardLink } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
 import { useLatestCallback } from '../lib/use-latest-callback';
@@ -364,8 +364,8 @@ const DECK_FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }
 function PagerStrip({ index, count, onPick }: { index: number; count: number; onPick: (at: number) => void }) {
   const page = usePopPage();
   const ink = usePopInk();
-  const track = page.night ? VAPOR.lemon : '#FFFFFF';
-  const on = page.night ? VAPOR.pink : page.accent;
+  const track = page.tints.meterTrack;
+  const on = page.accent;
   const shown = Math.min(count, 8);
   return (
     <View

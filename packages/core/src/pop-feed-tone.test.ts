@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PERSON_COLOURS, feedGroupTone, popPersonColour, setHouseholdMembers, memberColor, memberColors, blockBandCss } from './pop-theme';
+import { PERSON_COLOURS } from './pop-palette';
+import { feedGroupTone, popPersonColour, setHouseholdMembers, memberColor, memberColors, blockBandCss } from './pop-theme';
 
 describe('feedGroupTone', () => {
   it('colours overdue and today only', () => {
@@ -14,7 +15,7 @@ describe('memberColor', () => {
   const ids = ['c', 'a', 'b'];
   it('matches the person avatar colour, day and night', () => {
     expect(memberColor('a', ids)).toBe(popPersonColour('a'));
-    expect(memberColor('b', ids, true)).toBe(popPersonColour('b'));
+    expect(memberColor('b', ids)).toBe(popPersonColour('b'));
   });
   it('gives no colour to nobody or a stranger', () => {
     expect(memberColor(null, ids)).toBeNull();
@@ -26,7 +27,7 @@ describe('memberColors', () => {
   const ids = ['a', 'b', 'c'];
   it('gives one colour per person on a shared row, in added order', () => {
     expect(memberColors({ assignedTo: 'b', assignees: ['b', 'a'] }, ids)).toEqual([popPersonColour('b'), popPersonColour('a')]);
-    expect(memberColors({ assignedTo: 'c', assignees: ['c', 'z'] }, ids, true)).toEqual([popPersonColour('c')]);
+    expect(memberColors({ assignedTo: 'c', assignees: ['c', 'z'] }, ids)).toEqual([popPersonColour('c')]);
   });
   it('falls back to the one person, or none', () => {
     expect(memberColors({ assignedTo: 'a' }, ids)).toEqual([popPersonColour('a')]);

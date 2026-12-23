@@ -5,12 +5,12 @@
 import * as React from 'react';
 import { StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { GRAPHITE_HEAD, graphiteHeaderLabelMute, HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, VAPOR, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
+import { GRAPHITE_HEAD, graphiteHeaderLabelMute, HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { SKETCH_MONEY_FACE, usePopPage } from '../theme/sketch';
-import { PopMarker } from './pop-marker';
+import { PopMarker, popHeroGlow } from './pop-marker';
 import { ArriveView } from './arrive';
 import { PopShrinkPart, usePopShrinkProgress } from './pop-shrink-header';
 import { useLoop } from '../primitives/use-loop';
@@ -185,7 +185,7 @@ function TickedValue({ ticked, children }: { ticked?: boolean; children: React.R
             left={box.w / 2 - box.h * 0.26}
             top={box.h * 0.66}
             tilt={tiltDeg[i] ?? 0}
-            colour={page.night ? VAPOR.pink : '#FF5A6E'}
+            colour={page.look.alert}
           />
         ))}
     </View>
@@ -244,16 +244,16 @@ function HeroValue({ value, className, style }: { value: React.ReactNode; classN
   // Vapor (night): ink on the bright marker bands.
   const base = money
     ? [{ fontVariant: ['tabular-nums' as const] }, SKETCH_MONEY_FACE]
-    : material.pop && page.night
+    : material.pop && page.look.dark
       ? // Audit pick "hero" B (Dec 5): no marker block at night; the number
         // itself glows yellow with a hard pink drop.
-        { fontVariant: ['tabular-nums' as const], color: VAPOR.lemon, textShadowColor: VAPOR.pink, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 }
+        { fontVariant: ['tabular-nums' as const], ...popHeroGlow(page.look) }
       : { fontVariant: ['tabular-nums' as const] };
   const text = style ? [base, style] : base;
   return (
     <View style={roll ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {/* Pop: three marker strokes in the page's accent, bigger than the number. */}
-      {material.pop && !page.night && <PopMarker color={page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
+      {material.pop && !page.look.dark && <PopMarker color={page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
       {material.sketch && !material.pop && !money && (
         <View pointerEvents="none" style={{ position: 'absolute', left: -2, right: -2, top: '58%', bottom: '10%', backgroundColor: material.sketchHighlight }} />
       )}
@@ -331,12 +331,11 @@ export interface SegmentMeterProps extends ViewProps {
  * empty ones stay visible as a faint track with clear gaps between them, so
  * the meter reads as segments from the first item, not as one line.
  */
-const POP_METER_DONE = { backgroundColor: '#C4F030' } as const;
 
 export function SegmentMeter({ done, total, max = 10, tone = 'primary', head: inHead, className, ...props }: SegmentMeterProps) {
   const raised = useThemeMaterial().kit.head === 'number' && !!inHead;
   const { count, filled } = meterSegments(done, total, raised ? GRAPHITE_HEAD.segments.max : max);
-  const popFill = useMeterFill();
+  const popFill = useMeterFill(tone === 'success');
   if (count === 0) return null;
   // Graphite (mock .segs): raised, sunk-in segments with clear gaps; the next one to fill pulses.
   if (raised) {
@@ -371,7 +370,7 @@ export function SegmentMeter({ done, total, max = 10, tone = 'primary', head: in
             key={i}
             style={[
               { flex: 1, height: '100%' },
-              i < filled ? [popFill, tone === 'success' ? POP_METER_DONE : null, { borderRightWidth: 0 }] : null,
+              i < filled ? [popFill, { borderRightWidth: 0 }] : null,
               i < count - 1 ? { borderRightWidth: 2, borderColor: popFill.borderColor } : null,
             ]}
           />
@@ -419,8 +418,7 @@ function MeterSegment({ filled, tone, next, raised }: { filled: boolean; tone: '
   const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value }] }));
   // Pop: a lit segment is a solid colour, never a theme var (on a Vapor block
   // the success var turns ink, so a filled segment vanished into the hatching).
-  const popFill = useMeterFill();
-  const popDone = popFill && tone === 'success' ? [popFill, POP_METER_DONE] : popFill;
+  const popDone = useMeterFill(tone === 'success');
   if (raised) {
     return (
       <View className="flex-1 overflow-hidden" style={RAISED_TRACK}>

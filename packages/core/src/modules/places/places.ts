@@ -13,7 +13,6 @@ import type { RowMenu } from '../../row-actions';
 import type { Document } from '../../types';
 import { compareStrings } from '../../sort';
 import { countryName } from '../insurance/insurance';
-import { POP_INK, VAPOR } from '../../pop-theme';
 import type { LinkedCost } from '../../asset-links/asset-links';
 
 export type PlaceRole = 'we_pay' | 'we_are_paid';
@@ -115,10 +114,9 @@ export const RENT_GRID_LOOK = {
   padX: 2,
   labelSize: 11,
   daySize: 12,
-  ink: POP_INK,
   fill: {
-    in: { day: '#C4F030', night: VAPOR.mint },
-    late: { day: '#FFE566', night: VAPOR.lemon },
+    in: { day: '#C4F030', night: 'mint' },
+    late: { day: '#FFE566', night: 'lemon' },
     missing: { day: '#FFFFFF', night: 'transparent' },
     upcoming: { day: '#FFFFFF', night: 'transparent' },
   },

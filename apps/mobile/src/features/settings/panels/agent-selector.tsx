@@ -15,21 +15,7 @@ import { agents$, useReconnectSync, useStoreHelpers } from '@homeup/core';
 import type { Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { randomUUID } from '@/lib/uuid';
-import { useRows } from '@homeup/core';
-
-const AGENT_COLORS = [
-  '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e',
-  '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899',
-];
-
-// Module-level (not a render-scoped closure) so react-hooks/purity doesn't
-// flag the Math.random() call as an impure call reachable during render.
-function pickAgentColor(existing: Agent[]): string {
-  const used = new Set(existing.map((a) => a.color));
-  const available = AGENT_COLORS.filter((c) => !used.has(c));
-  const pool = available.length > 0 ? available : AGENT_COLORS;
-  return pool[Math.floor(Math.random() * pool.length)];
-}
+import { pickAgentColor, useRows } from '@homeup/core';
 
 interface AgentSelectorProps {
   value: string | null;

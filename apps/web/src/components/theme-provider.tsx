@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useLayoutEffect, useState, useCallback } from "react";
 import {
   DEFAULT_THEME_PREFERENCE,
   isLightTheme,
   parseThemePreference,
   resolveThemePreference,
+  themeLookScheme,
   type ThemeId,
   type ThemePreference,
 } from "@homeup/core";
@@ -33,6 +34,9 @@ const ThemeCtx = createContext<ThemeContext>({
 
 function applyTheme(id: ThemeId) {
   document.documentElement.setAttribute("data-theme", id);
+  const scheme = themeLookScheme(id);
+  if (scheme) document.documentElement.setAttribute("data-look", scheme);
+  else document.documentElement.removeAttribute("data-look");
   document.documentElement.classList.toggle("dark", !isLightTheme(id));
 }
 
@@ -40,7 +44,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
   const [scheme, setScheme] = useState<"light" | "dark">("light");
 
-  useEffect(() => {
+  // Layout effects: the saved theme is on the page before the browser paints, so
+  // a colour set in code (usePopLook) never shows the default theme first.
+  useLayoutEffect(() => {
     setPreferenceState(parseThemePreference(readLocalPref('theme.preference')));
     setScheme(deviceScheme());
     const media = window.matchMedia?.(DARK_QUERY);
@@ -52,7 +58,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const theme = resolveThemePreference(preference, scheme);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTheme(theme);
   }, [theme]);
 

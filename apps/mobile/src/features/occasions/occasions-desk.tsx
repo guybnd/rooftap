@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { StatTile, Text, cn, MeterTrack, CardBox, useThemeMaterial, GroupLabel, useSketchSmall } from '@homeup/ui';
-import { formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark } from '@homeup/core';
+import { formatMoney, inDaysLabel, monthShort, type OccasionsKpis, type PersonCard, type RibbonMark, POP_GOOD_FILL, POP_SOFT_FILL } from '@homeup/core';
 
 const MICRO = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -19,17 +19,14 @@ function Meter({ value, max }: { value: number; max: number }) {
   );
 }
 
-/** Pop (Guy's pick A, Dec 7): stat tiles filled in soft colours. */
-const OCC_FILL = { cherry: '#FFBDC2', sun: '#FCEA7F', mint: '#ABF0D2', sky: '#B5E2FF' } as const;
-
 export function OccasionsKpiGrid({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf: (o: OccasionsKpis['noGift'][number]) => string }) {
   const { soon, thisMonth, spentCents, budgetCents, noGift, openWishes } = kpis;
   return (
     <View className="flex-row flex-wrap gap-2.5">
-      {soon > 0 && <StatTile fill={OCC_FILL.cherry} label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
+      {soon > 0 && <StatTile fill={POP_SOFT_FILL.cherry} label="Next 60 days" value={String(soon)} caption={`${thisMonth} in the next 30 days`} />}
       {(spentCents > 0 || budgetCents != null) && (
         <StatTile
-        fill={OCC_FILL.sun}
+        fill={POP_SOFT_FILL.sun}
         label="Gifts this month"
         value={formatMoney(spentCents)}
         tone={budgetCents != null && spentCents > budgetCents ? 'up' : undefined}
@@ -38,8 +35,8 @@ export function OccasionsKpiGrid({ kpis, nameOf }: { kpis: OccasionsKpis; nameOf
         {budgetCents ? <Meter value={spentCents} max={budgetCents} /> : null}
       </StatTile>
       )}
-      {noGift.length > 0 && <StatTile fill={OCC_FILL.mint} label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
-      {openWishes > 0 && <StatTile fill={OCC_FILL.sky} label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
+      {noGift.length > 0 && <StatTile fill={POP_SOFT_FILL.mint} label="Still no gift" value={String(noGift.length)} caption={noGift.slice(0, 3).map(nameOf).join(', ')} />}
+      {openWishes > 0 && <StatTile fill={POP_SOFT_FILL.sky} label="Wishlist items" value={String(openWishes)} caption="nobody has taken yet" />}
     </View>
   );
 }
@@ -89,13 +86,10 @@ export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: Rib
 }
 
 /** Pop: gift chips are small ink-outlined stickers, readable on any card colour. */
-const GIFT_POP = { borderWidth: 2, borderColor: '#1A0B3A', borderRadius: 999, backgroundColor: '#FFFFFF' } as const;
-const GIFT_POP_DONE = { ...GIFT_POP, backgroundColor: '#8EF0B4' } as const;
-const GIFT_POP_TEXT = { color: '#1A0B3A' } as const;
 const GIFT_WORD = { bought: 'bought', booked: 'booked', watching: 'watching', idea: 'idea' } as const;
 
 export function PeopleCards({ people, onOpen }: { people: PersonCard[]; onOpen: (p: PersonCard) => void }) {
-  const giftPop = useThemeMaterial().pop;
+  const { pop: giftPop, look } = useThemeMaterial();
   // Pop (Guy's pick A, Dec 7): each person card is outlined with a drop, like a sticker.
   const personCard = useSketchSmall(true);
   if (people.length === 0) return null;
@@ -126,8 +120,8 @@ export function PeopleCards({ people, onOpen }: { people: PersonCard[]; onOpen: 
               {p.gifts.slice(0, 3).map((g, i) => {
                 const settled = g.status === 'bought' || g.status === 'booked';
                 return (
-                  <View key={i} className={cn('max-w-full rounded-md px-1.5 py-0.5', settled ? 'bg-success/15' : 'bg-muted')} style={giftPop ? (settled ? GIFT_POP_DONE : GIFT_POP) : undefined}>
-                    <Text numberOfLines={1} className={cn('text-[11px]', settled ? 'font-medium text-success' : 'text-muted-foreground')} style={giftPop ? GIFT_POP_TEXT : undefined}>
+                  <View key={i} className={cn('max-w-full rounded-md px-1.5 py-0.5', settled ? 'bg-success/15' : 'bg-muted')} style={giftPop ? { borderWidth: 2, borderColor: look.ink, borderRadius: 999, backgroundColor: settled ? POP_GOOD_FILL : look.onBlock } : undefined}>
+                    <Text numberOfLines={1} className={cn('text-[11px]', settled ? 'font-medium text-success' : 'text-muted-foreground')} style={giftPop ? { color: look.ink } : undefined}>
                       {g.title}, {GIFT_WORD[g.status]}
                     </Text>
                   </View>

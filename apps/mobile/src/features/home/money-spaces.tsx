@@ -17,7 +17,6 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, Receipt, Wallet } from '@homeup/ui/src/icons';
 import { Card, PopPressable, ProgressBar, Text, popSticker, usePopPage, useThemeMaterial } from '@homeup/ui';
-import { VAPOR } from '@homeup/core';
 import {
   SPACE_COLLAPSED_ROWS,
   buildBillsLens,
@@ -74,9 +73,9 @@ export function BudgetSpace({
   // Pop: Add cost is a quiet sticker (tint, ink outline, hard drop), so it reads as a button.
   const addCostMaterial = useThemeMaterial();
   const addCostPage = usePopPage();
-  const addCostInk = addCostPage.night ? VAPOR.ink : '#161616';
+  const addCostInk = addCostPage.look.ink;
   const addCostPop = addCostMaterial.pop
-    ? popSticker(addCostPage.night ? VAPOR.cyan : addCostPage.tints.buttonFill, addCostInk)
+    ? popSticker(addCostPage.tints.buttonFill, addCostPage.look)
     : undefined;
   const month = useCurrentCostMonth(costItems);
   const lens = buildBudgetLens(costItems, budgetCents, now, useMonthTotals(costItems));

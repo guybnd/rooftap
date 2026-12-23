@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 import { docTypeLabel, type UnifiedDocument } from '@/lib/documents';
 import { PopMenu, MenuItem, MenuDivider } from '@/app/setup/pop-menu';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
-import { useFileSuggestions, documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR } from '@homeup/core';
+import { useFileSuggestions, documentMetadataValue, documentExpiryLabel, expiryDaysOf, documentExpiryBand, documentTypeHue, DOCUMENT_EXPIRY_BAND_COLOR, popPick } from '@homeup/core';
+import { usePopLook } from '@/hooks/use-pop-look';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { dialog } from '@homeup/core';
 import { memberLabel } from '@/app/setup/member-label';
@@ -171,6 +172,7 @@ export function DocumentCard({
   const TypeGlyph = DOC_TYPE_GLYPH[doc.docType] ?? FileText;
   // Pop only (CSS): a band down the left edge says expired (red) or expiring soon (gold).
   // The wide table has its own Expires column, so it skips the band.
+  const look = usePopLook();
   const band = layout === 'table' ? null : documentExpiryBand(expiryDays);
   const metaFields = metadataSummary(doc.docType, doc.metadata);
   // Footer: who filed it and where it came from (core documentFooter, same on both apps).
@@ -260,7 +262,7 @@ export function DocumentCard({
       // the first time an action needs a store row.
       holdProgress={longPress.progress}
       data-doc-band={band ?? undefined}
-      style={band ? ({ '--row-band': DOCUMENT_EXPIRY_BAND_COLOR[band].day, '--row-band-night': DOCUMENT_EXPIRY_BAND_COLOR[band].night } as React.CSSProperties) : undefined}
+      style={band ? ({ '--row-band': popPick(look, DOCUMENT_EXPIRY_BAND_COLOR[band]) } as React.CSSProperties) : undefined}
       {...withRowMenu(longPress.handlers, rowMenu)}
     >
       {rowMenu.menu}

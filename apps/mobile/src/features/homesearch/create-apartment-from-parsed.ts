@@ -11,17 +11,12 @@
 // HOUP-149: geocoding is now wired here too, mirroring apartment/new/page.tsx's
 // handleSubmit — best-effort and fire-and-forget so it never blocks
 // navigation or the bulk-import loop (the row is already saved locally).
-import { addListingPhotos } from '@homeup/core';
+import { addListingPhotos, pickAgentColor } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { randomUUID } from '@/lib/uuid';
 import type { ParsedListingAgent } from './parse-listing-api';
 import { fetchNearestPoiDistances, geocodeAddress } from '@/lib/geocode-api';
-
-export const AGENT_COLORS = [
-  '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e',
-  '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899',
-];
 
 /**
  * Matches each parsed agent against the group's existing agents by
@@ -48,10 +43,7 @@ export function resolveParsedAgents(
       continue;
     }
 
-    const used = new Set(currentAgents.map((a) => a.color));
-    const available = AGENT_COLORS.filter((c) => !used.has(c));
-    const pool = available.length > 0 ? available : AGENT_COLORS;
-    const color = pool[Math.floor(Math.random() * pool.length)];
+    const color = pickAgentColor(currentAgents);
 
     const newAgent: Agent = {
       id: randomUUID(),

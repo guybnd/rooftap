@@ -26,9 +26,7 @@ import {
   graphiteHeaderMove,
   POP_HEADER,
   POP_HEADER_BAND,
-  POP_INK,
   popBandChrome,
-  VAPOR,
   popHeaderBarBottom,
   popHeaderCorrection,
   popHeaderLabelBeside,
@@ -145,8 +143,8 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
   const statusBottom = -belowStatusPx;
   const barBottom = graphite ? graphiteHeaderBarBottom(statusBottom) : popHeaderBarBottom(statusBottom);
   const on = enabled && (material.pop || graphite);
-  const night = material.scheme === 'dark';
-  const ground = popTints(popPage(sectionHue(sectionId), night)).ground;
+  const { look } = material;
+  const ground = popTints(popPage(sectionHue(sectionId), look)).ground;
   // The mock's p: the scroll over the header's height less the bar.
   const progress = useDerivedValue(() => (on ? popHeaderProgress(scrollY.value, height.value - barBottom) : 0));
 
@@ -285,7 +283,7 @@ export function PopShrinkHeader({ scrollY, belowStatusPx, sectionId = 'home', en
               className={graphite ? 'bg-border' : undefined}
               style={[
                 { position: 'absolute', left: 0, right: 0, bottom: 0, height: graphite ? GRAPHITE_HEADER.line.px : POP_HEADER.line.px },
-                graphite ? null : { backgroundColor: night ? VAPOR.divider : POP_INK },
+                graphite ? null : { backgroundColor: look.rule },
                 lineStyle,
               ]}
             />

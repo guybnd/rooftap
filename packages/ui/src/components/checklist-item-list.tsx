@@ -27,7 +27,6 @@ import {
   type ChecklistTaskItem,
   formatPastDay,
   currencySymbol,
-  VAPOR,
   useScratchHold,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
@@ -51,7 +50,6 @@ const POP_ADD_ROW = { backgroundColor: 'transparent', paddingHorizontal: 0 } as 
 
 // Pop (Guy, Dec 5): a box is a sticker in the page's button colour; ticked
 // fills lime with an ink check. Done rows stay readable (no fade).
-const POP_TICKED = '#C4F030';
 const POP_CHECK_BOX = { width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' } as const;
 // The inline list (Now card, task rows) gets one ink frame so it reads as a list, not loose text.
 const POP_INLINE_FRAME = { borderWidth: 2, borderRadius: 16, overflow: 'hidden' } as const;
@@ -59,24 +57,23 @@ const POP_INLINE_FRAME = { borderWidth: 2, borderRadius: 16, overflow: 'hidden' 
 /** Pop's checkbox style, or undefined off Pop. */
 function usePopCheckbox(): ((done: boolean) => object) | undefined {
   const pop = useThemeMaterial().pop;
-  const ink = usePopInk();
   const page = usePopPage();
   return React.useMemo(() => {
     if (!pop) return undefined;
-    const open = page.night ? VAPOR.cyan : page.tints.buttonFill;
+    const open = page.tints.buttonFill;
     return (done: boolean) => {
       // A little sticker: outlined box with a hard drop; ticked, it is
       // pressed in (no drop, moved onto it) and lime.
-      const sticker = popSticker(done ? POP_TICKED : open, ink);
+      const sticker = popSticker(done ? page.look.ticked : open, page.look);
       return {
         ...sticker,
         ...POP_CHECK_BOX,
         borderWidth: 2.5,
-        boxShadow: stickerStyle({ ink, drop: done ? 'none' : 's' }, false).boxShadow,
+        boxShadow: stickerStyle({ drop: done ? 'none' : 's' }, page.look).boxShadow,
         transform: done ? [{ translateX: 2 }, { translateY: 3 }] : [],
       };
     };
-  }, [pop, ink, page]);
+  }, [pop, page]);
 }
 
 const DONE_CFG: SwipeConfig = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Check size={18} className="text-success-foreground" />, label: 'Done' };
@@ -198,7 +195,7 @@ export function ChecklistAddWell({ checklist, onAdd, autoFocusAdd, orderedItems 
             accessibilityLabel="Add item"
             hitSlop={6}
             style={[
-              popSticker(addPage.night ? VAPOR.cyan : addPage.tints.buttonFill, addInk),
+              popSticker(addPage.tints.buttonFill, addPage.look),
               { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: !newLabel.trim() || duplicate ? 0.6 : 1 },
             ]}
           >

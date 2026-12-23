@@ -4,12 +4,13 @@
 // darker. Sits absolutely behind its text, a little bigger than it, and
 // never outside its box (the caller pads the label so the stroke fits).
 import * as React from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { POP_LABEL_STROKE, POP_PEN_LINE_MS, POP_PEN_STAGGER_MS, VAPOR, popMarker } from '@homeup/core';
+import { POP_LABEL_STROKE, POP_PEN_LINE_MS, POP_PEN_STAGGER_MS, popMarker } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
+import { cacheByLook } from '../lib/key-cache';
 
 export interface PopMarkerProps {
   /** One colour, or one per line (Vapor's hard bands, drawn opaque). */
@@ -81,9 +82,12 @@ function PenLine({ index, d, viewBox, color }: { index: number; d: string; viewB
   );
 }
 
-/** Inside a night PopHeroMark: the hero Text paints the glow (text.tsx). */
-export const PopHeroGlowContext = React.createContext(false);
-export const POP_HERO_GLOW = { color: VAPOR.lemon, textShadowColor: VAPOR.pink, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 } as const;
+/** Inside a dark look's PopHeroMark: the glow the hero Text paints (text.tsx). */
+export const PopHeroGlowContext = React.createContext<TextStyle | null>(null);
+/** A dark look's big number: its own colour, on a hard drop (no marker block). */
+export const popHeroGlow = cacheByLook((look): TextStyle | null =>
+  look.blocks ? { color: look.blocks[look.fixed.hero], textShadowColor: look.blocks[look.fixed.heroDrop], textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0.1 } : null
+);
 
 /**
  * A hero number that isn't a HeroLede (the Costs month total): under Pop it
@@ -95,7 +99,7 @@ export function PopHeroMark({ children, seed = 5 }: { children: React.ReactNode;
   if (!material.pop) return <>{children}</>;
   // Night: no marker block (audit pick "hero" B); the number glows yellow
   // with a hard pink drop, through PopHeroGlow for its Text.
-  if (page.night) return <PopHeroGlowContext.Provider value>{children}</PopHeroGlowContext.Provider>;
+  if (page.look.dark) return <PopHeroGlowContext.Provider value={popHeroGlow(page.look)}>{children}</PopHeroGlowContext.Provider>;
   return (
     <View>
       <PopMarker color={page.tints.markHero} seed={seed} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />

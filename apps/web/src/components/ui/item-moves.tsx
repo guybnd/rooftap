@@ -7,8 +7,9 @@
 // The look lives in globals.css under [data-slot="item-move"].
 // Phone twin: packages/ui/src/components/item-moves.tsx.
 import * as React from "react";
+import { usePopLook } from "@/hooks/use-pop-look";
 import type { IconComponent } from "@/components/ui/icons";
-import { ITEM_MOVES, POP_LIFT } from "@homeup/core";
+import { ITEM_MOVES, POP_LIFT, popPick } from "@homeup/core";
 import { tick } from "@/lib/haptics";
 
 export interface ItemMove {
@@ -22,6 +23,7 @@ export interface ItemMove {
 
 /** A row of moves for a sheet's band (ItemSheet `bandExtra`). */
 export function ItemMoves({ moves }: { moves: ItemMove[] }) {
+  const look = usePopLook();
   if (moves.length === 0) return null;
   return (
     <div role="toolbar" className="flex flex-wrap px-4" style={{ gap: ITEM_MOVES.gapPx, paddingBottom: ITEM_MOVES.bottomPx }}>
@@ -43,8 +45,7 @@ export function ItemMoves({ moves }: { moves: ItemMove[] }) {
                 paddingInline: ITEM_MOVES.padPx,
                 gap: ITEM_MOVES.markGapPx,
                 fontSize: ITEM_MOVES.fontPx,
-                "--move-day": fill.day,
-                "--move-night": fill.night,
+                "--move-fill": popPick(look, fill),
               } as React.CSSProperties
             }
           >

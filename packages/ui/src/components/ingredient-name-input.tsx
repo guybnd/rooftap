@@ -9,10 +9,9 @@
 // equivalent.
 import { useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
-import { POP_INK, VAPOR } from '@homeup/core';
 import { Text } from './text';
 import { useThemeMaterial } from '../theme/theme-provider';
-import { POP_ON_BLOCK_FILL, usePopBlock } from '../theme/sketch';
+import { usePopBlock } from '../theme/sketch';
 import { cn } from '../lib/cn';
 import { Input } from './input';
 import { stickerStyle } from '../lib/sticker-style';
@@ -61,15 +60,15 @@ export function IngredientNameInput({
   // white by day and on a bright night block, a purple panel elsewhere at night.
   const material = useThemeMaterial();
   const onBlock = usePopBlock() !== null;
-  const night = material.pop && material.scheme === 'dark';
+  const { look } = material;
   const popMenu: ViewStyle | undefined = material.pop
     ? {
-        ...stickerStyle({ fill: night && !onBlock ? VAPOR.panel : POP_ON_BLOCK_FILL, drop: 'l', tone: 'glow', shape: 16 }, night),
+        ...stickerStyle({ fill: onBlock ? look.onBlock : look.panel, drop: 'l', tone: 'glow', shape: 16 }, look),
         marginTop: 8,
         overflow: 'visible',
       }
     : undefined;
-  const popRule: ViewStyle | undefined = material.pop ? { borderTopWidth: 2, borderColor: night ? (onBlock ? VAPOR.ink : VAPOR.divider) : POP_INK } : undefined;
+  const popRule: ViewStyle | undefined = material.pop ? { borderTopWidth: 2, borderColor: onBlock ? look.ink : look.rule } : undefined;
 
   return (
     <View className={cn('relative', className)}>

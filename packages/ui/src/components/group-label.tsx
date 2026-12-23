@@ -4,7 +4,6 @@
 // other themes keep the plain muted small capitals.
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
-import { VAPOR } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopPage } from '../theme/sketch';
@@ -23,14 +22,14 @@ export function GroupLabel({ children, count, textClassName, className, ...props
   const material = useThemeMaterial();
   const page = usePopPage();
   const pop = material.pop;
-  const ink = pop && page.night ? { color: VAPOR.ink } : undefined;
+  const ink = pop && page.look.dark ? { color: page.look.ink } : undefined;
   return (
     <View
       accessibilityRole="header"
       className={cn('flex-row items-baseline gap-2', pop && '-ml-1.5 self-start px-2.5 py-1', className)}
       {...props}
     >
-      {pop && <PopMarker color={page.night ? VAPOR.pink : page.tints.markLabel} seed={21} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />}
+      {pop && <PopMarker color={page.look.dark ? page.accent : page.tints.markLabel} seed={21} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />}
       <Text className={cn('text-micro-label uppercase', pop ? 'text-foreground' : 'text-muted-foreground', textClassName)} style={ink}>
         {children}
       </Text>

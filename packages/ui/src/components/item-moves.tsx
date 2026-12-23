@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import type { IconComponent } from '../icons';
-import { ITEM_MOVES, POP_INK, VAPOR } from '@homeup/core';
+import { ITEM_MOVES } from '@homeup/core';
 import { Text } from './text';
 import { PopMoveSticker, type PopMoveKind } from './pop-move-sticker';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -24,8 +24,7 @@ export interface ItemMove {
 /** A row of moves for a sheet's band (ItemSheet `bandExtra`). */
 export function ItemMoves({ moves }: { moves: ItemMove[] }) {
   const material = useThemeMaterial();
-  const night = material.scheme === 'dark';
-  const ink = night ? VAPOR.lavender : POP_INK;
+  const ink = material.look.edge;
   if (moves.length === 0) return null;
   return (
     <View
@@ -46,7 +45,7 @@ export function ItemMoves({ moves }: { moves: ItemMove[] }) {
               label={m.label}
               icon={(colour) => <m.Icon size={ITEM_MOVES.iconPx} color={colour} strokeWidth={2.4} />}
               ink={ink}
-              night={night}
+              look={material.look}
               size="sheet"
               onPress={press}
               dropStyle={{ transform: [{ translateX: ITEM_MOVES.dropPx[0] }, { translateY: ITEM_MOVES.dropPx[1] }] }}

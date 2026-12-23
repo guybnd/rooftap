@@ -7,7 +7,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Check, Plus } from '@homeup/ui/src/icons';
 import { Text, haptics, usePopInk, usePopKeywordGlyph, usePopPage, useThemeMaterial, cn } from '@homeup/ui';
-import { VAPOR, type GroceryItem, type GroceryQuickAddMatches, type LibraryOverride } from '@homeup/core';
+import { type GroceryItem, type GroceryQuickAddMatches, type LibraryOverride } from '@homeup/core';
 
 const CHIP_CLASS = 'min-h-9 flex-row items-center gap-1 rounded-full border border-border bg-muted px-3 py-1.5';
 
@@ -46,7 +46,7 @@ function MatchChip({ name, label, onPress, onList }: { name: string; label?: str
       {onList ? (
         <Check size={12} className="text-muted-foreground" />
       ) : Keyword ? (
-        <Keyword size={16} color={page.night ? VAPOR.ink : page.tints.keywordMark} />
+        <Keyword size={16} color={page.look.dark ? page.look.ink : page.tints.keywordMark} />
       ) : (
         <Plus size={12} className="text-primary" />
       )}

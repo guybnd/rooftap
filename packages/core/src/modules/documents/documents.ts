@@ -36,6 +36,7 @@ import { gateFileUrl, gateRemoveFile, gateUpload, putToUploadLink } from '../../
 import { DOCUMENT_FILE_LIMITS } from '../../entitlements';
 import type { SectionHue } from '../../section-hues';
 import { formatDate } from '../../locale';
+import type { PopPair } from '../../pop-look';
 import { DOC_TYPE_META, DOC_TYPES, EXPIRY_CATEGORIES, normalizeTags } from './doc-kinds';
 export { DOC_TYPE_META, DOC_TYPES, EXPIRY_CATEGORIES, normalizeTags };
 
@@ -930,7 +931,7 @@ export function documentExpiryBand(days: number | null): DocumentExpiryBand | nu
 }
 
 /** Band colours, day and night (Vapor). */
-export const DOCUMENT_EXPIRY_BAND_COLOR: Record<DocumentExpiryBand, { day: string; night: string }> = {
+export const DOCUMENT_EXPIRY_BAND_COLOR: Record<DocumentExpiryBand, PopPair> = {
   expired: { day: '#FF3D5E', night: '#FF6B8A' },
   soon: { day: '#FFC21F', night: '#FFE14D' },
 };

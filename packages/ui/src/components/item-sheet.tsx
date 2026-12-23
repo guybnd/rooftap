@@ -46,8 +46,6 @@ import {
   weekStripMonth,
   weekStripOffsetFor,
   ITEM_SHEET_NOT_SET,
-  POP_INK,
-  VAPOR,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { stickerStyle } from '../lib/sticker-style';
@@ -682,7 +680,7 @@ function NotSetList({ children }: { children: React.ReactNode }) {
       <Text className="px-1 text-micro-label uppercase text-muted-foreground">Not set</Text>
       <View
         className="overflow-hidden rounded-2xl border-dashed border-border"
-        style={[{ borderWidth: ITEM_SHEET_NOT_SET.borderPx }, material.pop ? { borderColor: material.scheme === 'dark' ? VAPOR.lavender : POP_INK } : null]}
+        style={[{ borderWidth: ITEM_SHEET_NOT_SET.borderPx }, material.pop ? { borderColor: material.look.edge } : null]}
       >
         <ListGroup bordered={false}>{children}</ListGroup>
       </View>
@@ -853,7 +851,7 @@ export function PropertyDetailQuote({ name, text, more }: { name: string; text: 
 /** The names under a set row, such as its files, as small outlined chips (S3 mock: 2px border, 13px semibold). */
 export function PropertyDetailChips({ items }: { items: { key: string; label: string; Icon?: IconComponent }[] }) {
   const material = useThemeMaterial();
-  const edge = material.pop ? (material.scheme === 'dark' ? VAPOR.lavender : POP_INK) : undefined;
+  const edge = material.pop ? material.look.edge : undefined;
   return (
     <View className="flex-row flex-wrap" style={{ gap: 6 }}>
       {items.map(({ key, label, Icon }) => (
@@ -917,9 +915,6 @@ export interface ChoiceOption<T extends string> {
 }
 
 /** Quick choices as chips. Picking fires tick(). */
-/** Pop ink for sticker chips (Pop's POP_INK). */
-const STICKER_INK = '#161616';
-
 export function ChoiceChips<T extends string>({
   options,
   value,
@@ -938,9 +933,9 @@ export function ChoiceChips<T extends string>({
    */
   sticker?: string;
 }) {
-  const { pop, scheme } = useThemeMaterial();
-  // By day only: Pop's night keeps the quiet chips.
-  const stick = pop && scheme !== 'dark' && !!sticker;
+  const { pop, look } = useThemeMaterial();
+  // A light look only: a dark one keeps the quiet chips.
+  const stick = pop && !look.dark && !!sticker;
   return (
     <View className={cn('flex-row flex-wrap', stick ? 'gap-2.5' : 'gap-1.5')} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((o) => {
@@ -958,9 +953,9 @@ export function ChoiceChips<T extends string>({
               hitSlop={{ top: 4, bottom: 4 }}
               className="justify-center px-3"
               // The mock's .chip: 34 high, 12 across, 2.5 ink edge, a 2,2 drop.
-              style={[{ height: 34 }, stickerStyle({ fill: on ? sticker : '#FFFFFF', line: 2.5, drop: [2, 2], ink: STICKER_INK }, false)]}
+              style={[{ height: 34 }, stickerStyle({ fill: on ? sticker : look.panel, line: 2.5, drop: [2, 2] }, look)]}
             >
-              <Text className="text-caption font-semibold" style={{ color: STICKER_INK }}>
+              <Text className="text-caption font-semibold" style={{ color: look.ink }}>
                 {o.label}
               </Text>
             </Pressable>

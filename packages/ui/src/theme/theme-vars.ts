@@ -2,7 +2,7 @@
 // property record the Tailwind preset's `var(--color-x)` / `var(--radius-x)`
 // references resolve against (see ../../tailwind-preset.js). This is the
 // runtime half of the token bridge — the preset only ever declares names.
-import { deriveRadiusScale, isHueSetId, themeKit, type ThemeKit, isPopTheme, isSketchTheme, isStillTheme, themeHasGraffiti, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
+import { deriveRadiusScale, isHueSetId, themeKit, type ThemeKit, POP_LOOKS, type PopLook, isPopTheme, isSketchTheme, isStillTheme, themeHasGraffiti, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
 import { isLightOklch, resolveBoxShadowOklch, resolveOklchToRgba, resolveOklchToRgbTriplet } from './resolve-color';
 
 export type ThemeVars = Record<
@@ -151,6 +151,12 @@ export interface ResolvedThemeMaterial {
   still: boolean;
   /** Which variant of each shared part this theme wears (core theme-kit.ts). */
   kit: ThemeKit;
+  /**
+   * Every colour the hard-sticker parts paint, by role (core pop-look.ts): the
+   * kit's look. Themes with none get the look of their own brightness, for the
+   * few shared parts that borrow a colour.
+   */
+  look: PopLook;
 }
 
 function textureColorOf(triplet: string): string {
@@ -176,6 +182,7 @@ export function themeMaterial(themeId: ThemeId): ResolvedThemeMaterial {
     scheme: isStillTheme(themeId) ? 'ink' : isHueSetId(themeId) ? themeId : isLightOklch(THEME_TOKENS[themeId].colors.background) ? 'light' : 'dark',
     sectionGlow: themeKit(themeId).glow === 'page',
     kit: themeKit(themeId),
+    look: themeKit(themeId).look ?? (isLightOklch(THEME_TOKENS[themeId].colors.background) ? POP_LOOKS.day : POP_LOOKS.night),
     still: isStillTheme(themeId),
     sketch: isSketchTheme(themeId) || isPopTheme(themeId),
     pop: isPopTheme(themeId),

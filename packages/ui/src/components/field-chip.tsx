@@ -9,14 +9,10 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
-import { POP_ON_BLOCK_FILL, usePopBlock, usePopPage } from '../theme/sketch';
+import { usePopBlock, usePopPage } from '../theme/sketch';
 import { usePopBlockIconInk } from '../theme/pop-ink';
 import { Text } from './text';
 import type { IconComponent } from '../icons';
-
-/** An empty chip's faint ring under Pop, so the set ones lead (the add-a-file mock's own at night). */
-const CHIP_RIM_NIGHT = '#5B3A8A';
-const CHIP_RIM_DAY = '#BDBDC4';
 
 export interface FieldChipProps {
   label: string;
@@ -36,7 +32,7 @@ export function FieldChip({ label, icon: Icon, set = false, tone = 'field', disa
   // the chip's fill turns white and its icon takes the same ink.
   const block = usePopBlock();
   const iconInk = usePopBlockIconInk(false);
-  const ring = !material.pop || block || tone === 'good' ? undefined : set ? page.button : page.night ? CHIP_RIM_NIGHT : CHIP_RIM_DAY;
+  const ring = !material.pop || block || tone === 'good' ? undefined : set ? page.button : page.look.chipRim;
   const action = tone !== 'field';
   const text = tone === 'good' ? 'text-success-foreground' : set || action ? 'text-foreground' : 'text-muted-foreground';
   return (
@@ -59,7 +55,7 @@ export function FieldChip({ label, icon: Icon, set = false, tone = 'field', disa
           borderWidth: 1.5,
           ...(ring ? { borderColor: ring } : null),
           ...(block && tone !== 'good' ? { borderColor: iconInk ?? undefined } : null),
-          ...(block && tone === 'field' ? { backgroundColor: POP_ON_BLOCK_FILL } : null),
+          ...(block && tone === 'field' ? { backgroundColor: page.look.onBlock } : null),
         }}
       >
         {Icon && <Icon size={action ? 14 : 12} {...(iconInk ? { color: iconInk } : { className: text })} />}

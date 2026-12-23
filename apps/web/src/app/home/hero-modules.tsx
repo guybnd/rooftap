@@ -75,7 +75,7 @@ export interface HeroModuleContext {
   /** The weather block is showing, so the weather tip stays quiet (core heroTip). */
   skyShown?: boolean;
   /** Pop's phone layout (round 4 tiles A2, HOUP-885): Budget, Bills and Groceries draw as chips with two lines. */
-  popChips?: { night: boolean };
+  popChips?: boolean;
   /** The names still to buy, for the Groceries chip's second line. */
   groceryNames?: string[];
 }
@@ -262,7 +262,6 @@ const RENDERS: Partial<Record<string, NonNullable<HeroModule['render']>>> = {
           sub={lines.sub}
           meter={{ value: spend, total: ctx.budgetCents }}
           tone={tone}
-          night={ctx.popChips.night}
         />
       );
     }
@@ -283,7 +282,7 @@ const RENDERS: Partial<Record<string, NonNullable<HeroModule['render']>>> = {
     if (!next) return null;
     const chipLines = ctx.popChips ? homeChipBills(soonest, ctx.now) : null;
     if (ctx.popChips && chipLines) {
-      return <PopHomeChip {...chipTap(ctx, 'billsDue')} chip="billsDue" label="Bills" Icon={Receipt} value={chipLines.value} valueEnd={chipLines.valueEnd} sub={chipLines.sub} night={ctx.popChips.night} />;
+      return <PopHomeChip {...chipTap(ctx, 'billsDue')} chip="billsDue" label="Bills" Icon={Receipt} value={chipLines.value} valueEnd={chipLines.valueEnd} sub={chipLines.sub} />;
     }
     return (
       <PulseTile
@@ -312,7 +311,6 @@ const RENDERS: Partial<Record<string, NonNullable<HeroModule['render']>>> = {
           Icon={ShoppingCart}
           value={`${ctx.groceryToBuyCount} to buy`}
           sub={lines?.sub}
-          night={ctx.popChips.night}
         />
       );
     }

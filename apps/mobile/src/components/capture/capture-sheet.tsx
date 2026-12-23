@@ -58,7 +58,6 @@ import {
  holdForPopSlap,
   SheetPresence,
 } from '@homeup/ui';
-import { VAPOR } from '@homeup/core';
 import {
   checklists$,
   costItems$,
@@ -478,12 +477,12 @@ export function CaptureSheet() {
     ? {
         backgroundColor: capPage.tints.ground,
         borderBottomWidth: 2,
-        borderColor: capMaterial.scheme === 'dark' ? '#43236B' : '#161616',
+        borderColor: capMaterial.look.rule,
         // The floating Pop sheet has no grabber, so the head keeps its own room under the top edge.
         paddingTop: 12,
       }
     : undefined;
-  const cellRule = capMaterial.pop ? { borderLeftWidth: 2, borderColor: capMaterial.scheme === 'dark' ? '#43236B' : '#161616' } : undefined;
+  const cellRule = capMaterial.pop ? { borderLeftWidth: 2, borderColor: capMaterial.look.rule } : undefined;
 
   // Add-as chips, gated the same way (only offer types whose section is enabled).
   const addAsChips = [
@@ -503,12 +502,12 @@ export function CaptureSheet() {
             {/* Pop, round 2 "roof" (picked A): the roof badge the + flies into as the sheet grows out of it. */}
             {capMaterial.pop && (
               <PopGrowBadge>
-                <PopRoofFace size={ROOF_BADGE_PX} night={capMaterial.scheme === 'dark'} />
+                <PopRoofFace size={ROOF_BADGE_PX} look={capMaterial.look} />
               </PopGrowBadge>
             )}
             <View>
               <View className="self-start px-1">
-                {capMaterial.pop && <PopMarker color={capPage.night ? VAPOR.pink : capPage.tints.markLabel} seed={21} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />}
+                {capMaterial.pop && <PopMarker color={capPage.look.dark ? capPage.accent : capPage.tints.markLabel} seed={21} solid inset={{ top: -1, bottom: -1, left: -3, right: -3 }} />}
                 <Text className="font-heading text-title font-medium text-foreground">Capture</Text>
               </View>
               <Text className="text-caption text-muted-foreground">{canAsk ? 'Add, find or ask' : 'Add or find'}</Text>

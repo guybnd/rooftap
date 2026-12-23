@@ -88,10 +88,11 @@ import {
   costKpis,
   type CategoryTrend,
   type ScreenPanelsApi,
+  POP_COST_FILL,
 } from '@homeup/core';
 import { CategoryPickerSheet, type CategoryPick } from './category-picker';
 import { CostRowSheet, type CostRowSheetState } from './cost-row-sheet';
-import { CATEGORY_BAR_FILL, CATEGORY_POP, CategoryChip } from './cost-card';
+import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
 import { TransactionSheet } from './money-view';
 import { upBankApi } from './up-bank-api';
 import type { CostInsightsCardProps } from './cost-insights';
@@ -505,7 +506,8 @@ function Hero({
 }) {
   const segments = month.categories.filter((c) => c.paidCents > 0);
   const popMeter = usePopMeter();
-  const popFill = (c: CostCategory | null) => (kept.includes(c) ? CATEGORY_POP[c ?? 'rest'] : '#FFFFFF');
+  const { look } = useThemeMaterial();
+  const popFill = (c: CostCategory | null) => (kept.includes(c) ? POP_COST_FILL[c ?? 'rest'] : look.onBlock);
   const name = monthLongName(month.month);
   const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%` as const;
@@ -545,7 +547,7 @@ function Hero({
                 hitSlop={{ top: 12, bottom: 12 }}
                 onPress={() => onFocus(key)}
                 className={cn('h-full', fillOf(c.category), focus && focus !== key && 'opacity-30')}
-                style={[{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }, popMeter && { backgroundColor: popFill(c.category), borderRightWidth: 2, borderColor: '#161616' }]}
+                style={[{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }, popMeter && { backgroundColor: popFill(c.category), borderRightWidth: 2, borderColor: look.black }]}
               />
             );
           })}
@@ -594,7 +596,7 @@ const MonthChart = React.memo(function MonthChart({
   onClearFocus: () => void;
 }) {
   const ranks = React.useMemo(() => lineRanks(months, focus), [months, focus]);
-  const { pop } = useThemeMaterial();
+  const { pop, look } = useThemeMaterial();
   const ink = usePopInk();
   const bars = months.map((m) => monthBar(m, focus, ranks));
   const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => b.paid + b.toCome), 1);
@@ -602,7 +604,7 @@ const MonthChart = React.memo(function MonthChart({
   const pickedBar = bars[months.findIndex((m) => m.month === picked)];
   // Pop (audit pick charts B): at most three colours, named in a legend.
   const folded = pop && !focus ? foldBarCategories(bars) : null;
-  const foldColour = (k: CostCategory | null | 'rest') => (k === 'rest' ? '#FFFFFF' : CATEGORY_POP[k ?? 'rest']);
+  const foldColour = (k: CostCategory | null | 'rest') => (k === 'rest' ? look.onBlock : POP_COST_FILL[k ?? 'rest']);
   const focusLabel = focus ? costCategoryLabel(focus === 'none' ? null : (focus as CostCategory)) : null;
   return (
     <ArriveView accessibilityLabel="Costs by month" className="gap-1">
@@ -651,7 +653,7 @@ const MonthChart = React.memo(function MonthChart({
                       <View
                         key={seg.key}
                         className={cn(fillOf(seg.category), focus && SHADES[seg.shade % SHADES.length], focus && 'border-t border-background/40')}
-                        style={[{ height: Math.max(1, h(seg.cents)) }, pop && { backgroundColor: CATEGORY_POP[seg.category ?? 'rest'] }]}
+                        style={[{ height: Math.max(1, h(seg.cents)) }, pop && { backgroundColor: POP_COST_FILL[seg.category ?? 'rest'] }]}
                       />
                     ))}
               </View>
