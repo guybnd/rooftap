@@ -6,6 +6,7 @@
 // reaches the client-only synced stores).
 
 import type { DocumentFolder } from '../../types';
+import { folderBreadcrumb } from './document-folders';
 
 /** The kinds of file Documents takes (DOCUMENT_ACCEPTED_TYPES in documents.ts). */
 export type AcceptedDocumentType = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
@@ -47,7 +48,9 @@ const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.tr
 /**
  * Walks a folder path through the household's folders, matching names without
  * regard to case. Gives the deepest folder that exists (null = the root) and
- * the names still to create under it, in order.
+ * the names still to create under it, in order. A folder whose own name holds
+ * a slash ("Tax 2025/26") is found by its whole path, since the split takes
+ * its name apart.
  */
 export function planFolderPath(
   folders: readonly DocumentFolder[],
@@ -56,10 +59,21 @@ export function planFolderPath(
   let parentId: string | null = null;
   for (let i = 0; i < names.length; i++) {
     const found: DocumentFolder | undefined = folders.find((f) => (f.parent_id ?? null) === parentId && sameName(f.name, names[i]));
-    if (!found) return { parentId, missing: names.slice(i) };
+    if (!found) return slashedFolder(folders, names, i) ?? { parentId, missing: names.slice(i) };
     parentId = found.id;
   }
   return { parentId, missing: [] };
+}
+
+/** The deepest folder on the path that only its whole path finds, past the first `known` names. */
+function slashedFolder(folders: readonly DocumentFolder[], names: readonly string[], known: number): { parentId: string; missing: string[] } | null {
+  if (!folders.some((f) => f.name.includes('/'))) return null;
+  const paths = folders.map((f) => ({ id: f.id, names: splitFolderPath(folderBreadcrumb([...folders], f.id).map((p) => p.name).join('/')) }));
+  for (let end = names.length; end > known; end--) {
+    const found = paths.find((p) => p.names.length === end && p.names.every((n, i) => sameName(n, names[i])));
+    if (found) return { parentId: found.id, missing: names.slice(end) };
+  }
+  return null;
 }
 
 const MIME_BY_EXTENSION: Record<string, AcceptedDocumentType> = {

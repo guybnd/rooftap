@@ -276,7 +276,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnResult> {
       confirmation.cleanedText &&
       result.proposals.length === proposedBefore &&
       ran.length === res.toolCalls.length &&
-      ran.every((r) => r.ok) &&
+      ran.every((r) => r.ok && failedItems(r.result).length === 0) &&
       res.toolCalls.every((c) => !byName.get(c.name)?.lookup)
     ) {
       // The line moves to the end, so the stored turn reads change, result, reply.
@@ -333,4 +333,23 @@ export async function executeProposals(proposals: Proposal[], tools: AssistantTo
     }
   }
   return outcomes;
+}
+
+/**
+ * The items a tool could not change, for a note a person reads. A tool that
+ * changes many at once can do some and not others: it then answers ok with
+ * `failed: [{title, error}]`.
+ */
+export function failedItems(text: string | undefined): string[] {
+  if (!text?.includes('"failed"')) return [];
+  try {
+    const list = (JSON.parse(text) as { failed?: unknown } | null)?.failed;
+    if (!Array.isArray(list)) return [];
+    return (list as { title?: unknown; error?: unknown }[]).map(({ title, error }) => {
+      const reason = typeof error === "string" ? failureReason(error) : "";
+      return `"${String(title ?? "")}"${reason ? ` (${reason})` : ""}`;
+    });
+  } catch {
+    return [];
+  }
 }

@@ -93,6 +93,7 @@ const ROUTES: Record<string, RouteRule> = {
   "parse-bins": { auth: "session", module: "bins" },
   "parse-listing": { auth: "session", module: "search" },
   "documents/read": { auth: "session", module: "documents" },
+  "documents/tidy": { auth: "session", module: "documents" },
   "parse-receipt": { auth: "session", module: "groceries" },
   "invite/account": {
     auth: "public",

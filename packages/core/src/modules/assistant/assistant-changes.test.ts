@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHOW_ITEMS_TOOL, changeCaption, changeFromRun, changesFromRun, changeVerb, toolStatus } from './assistant-api';
+import { SHOW_ITEMS_TOOL, changeCaption, changeFromRun, changesFromRun, changeVerb, describeProposal, toolStatus } from './assistant-api';
 import { focusLink, focusParam } from './assistant-links';
 import { SHOWABLE_MODULES, changeGroups, shownGroups } from './assistant-view';
 
@@ -127,7 +127,47 @@ describe('changeUndo', () => {
     expect(run('added')).toEqual({ tool: 'delete_grocery_item', args: { grocery_item_id: 'g1' } });
   });
 
+  it('puts a file back with what the server says it held, never with the arguments', () => {
+    const args = { documents: [{ document_id: 'd1', current_title: 'IMG 1', title: 'Rego' }] };
+    const run = (item: object) => changesFromRun('update_documents', 'documents', args, JSON.stringify({ items: [item] }))[0].undo;
+    const undo = { document_id: 'd1', before: { title: null }, wrote: { title: 'Rego' } };
+    expect(run({ id: 'd1', undo })).toEqual({ tool: 'update_documents', args: undo });
+    expect(run({ id: 'd1' })).toBeUndefined();
+    expect(changesFromRun('update_documents', 'documents', args, '{"ok":true,"changed":0,"items":[]}')).toEqual([]);
+  });
+
+  it('shows no change for a folder that was there', () => {
+    expect(changesFromRun('create_document_folder', 'documents', { folder: 'Car' }, '{"ok":true,"id":"f1","already_there":true}')).toEqual([]);
+    expect(changesFromRun('create_document_folder', 'documents', { folder: 'Car' }, '{"ok":true,"id":"f1"}')).toHaveLength(1);
+  });
+
   it('has no Undo for other changes', () => {
     expect(changeFromRun('update_task', 'household', { task_id: 't1' }, '{"ok":true}').undo).toBeUndefined();
+  });
+});
+
+describe('the line for files', () => {
+  const line = (d: object) => describeProposal('update_documents', 'documents', { documents: [{ document_id: 'd1', current_title: 'IMG 1', ...d }] });
+
+  it('names every change, since it is what the person says yes to', () => {
+    expect(line({ title: 'Rego 2027', folder: 'Car', doc_type: 'vehicle', tags: ['rego', 'car'], expiry_date: '2027-03-01' })).toBe(
+      'Rename "IMG 1" to "Rego 2027", move it to Car, file it as Vehicle, tag it rego and car, set its expiry to 2027-03-01',
+    );
+    expect(line({ folder: '' })).toBe('Move "IMG 1" to the top level');
+    expect(line({ expiry_date: null, tags: [] })).toBe('Take the tags off "IMG 1", clear its expiry');
+    expect(line({})).toBe('Change "IMG 1"');
+  });
+
+  it('names every file', () => {
+    expect(describeProposal('update_documents', 'documents', { documents: [{ current_title: 'A', folder: 'Car' }, { current_title: 'B', folder: 'Car' }] })).toBe('Move "A" to Car. Move "B" to Car');
+    expect(describeProposal('update_documents', 'documents', {})).toBe('Change files in Documents');
+  });
+
+  it('names all that changes on a folder', () => {
+    const folder = (args: object) => describeProposal('update_document_folder', 'documents', { folder: 'Medical', ...args });
+    expect(folder({ name: 'Health', parent: 'Old / Junk', icon: 'health', colour: 'red' })).toBe('Rename the folder "Medical" to "Health", move it and everything in it to Old / Junk, give it the health picture, make it red');
+    expect(folder({ parent: '' })).toBe('Move the folder "Medical" and everything in it to the top level');
+    expect(folder({ icon: null, colour: null })).toBe('Give the folder "Medical" its automatic picture, give it its automatic colour');
+    expect(folder({})).toBe('Change the folder "Medical" in Documents');
   });
 });

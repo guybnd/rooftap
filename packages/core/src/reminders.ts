@@ -53,9 +53,8 @@ export function parseReminderKey(
 // Plain YYYY-MM-DD strings compare in date order. The old Date version
 // clamped to local midnight and then read the UTC day, so east of UTC the
 // "today" it returned was yesterday (HOUP-866).
-export function reminderLeadDate(expiryISO: string): string {
+export function reminderLeadDate(expiryISO: string, today = todayISO()): string {
   const lead = addDaysISO(expiryISO.slice(0, 10), -REMINDER_LEAD_DAYS);
-  const today = todayISO();
   return lead < today ? today : lead;
 }
 
@@ -172,6 +171,31 @@ export async function deleteReminders(
 
 // ── Document reminders ───────────────────────────────────────────────────────
 
+const documentReminderTitle = (name: string) => `Renew ${name}`;
+const documentReminderNotes = (expiryISO: string) => `Auto-reminder from Documents. Expires: ${expiryISO}.`;
+
+/**
+ * What a document's expiry reminder needs after its name or date changed:
+ * the to-do's new fields, 'remove' when the date is gone, or null for nothing.
+ * A title someone wrote themselves stays.
+ */
+export function documentReminderChange(
+  task: { title: string },
+  was: { name: string; expiryDate: string | null },
+  now: { name: string; expiryDate: string | null },
+  /** The person's own day: a server's can be yesterday. */
+  today?: string,
+): { title?: string; due_date?: string; notes?: string } | 'remove' | null {
+  if (now.expiryDate !== was.expiryDate && !now.expiryDate) return 'remove';
+  const change: { title?: string; due_date?: string; notes?: string } = {};
+  if (now.name !== was.name && task.title === documentReminderTitle(was.name)) change.title = documentReminderTitle(now.name);
+  if (now.expiryDate && now.expiryDate !== was.expiryDate) {
+    change.due_date = reminderLeadDate(now.expiryDate, today);
+    change.notes = documentReminderNotes(now.expiryDate);
+  }
+  return Object.keys(change).length ? change : null;
+}
+
 /** Auto-sync a document's expiry reminder. Removes it when expiry is cleared. */
 export async function syncDocumentReminder(
   supabase: SupabaseClient,
@@ -181,9 +205,9 @@ export async function syncDocumentReminder(
     groupId: doc.groupId,
     templateKey: reminderKey('document', doc.id, 'expiry'),
     date: doc.expiryDate,
-    title: `Renew ${doc.name}`,
+    title: documentReminderTitle(doc.name),
     assignedTo: doc.assignedTo ?? null,
-    notes: doc.expiryDate ? `Auto-reminder from Documents. Expires: ${doc.expiryDate}.` : undefined,
+    notes: doc.expiryDate ? documentReminderNotes(doc.expiryDate) : undefined,
   });
 }
 

@@ -70,7 +70,7 @@ import { loadHelperBrief } from "./helper-briefs";
 import { toolData } from "@/lib/mcp/tool-data";
 import { getEnabledModules } from "@/lib/server-modules";
 import { billingMode, householdTier } from "@/lib/limits";
-import { TurnTimeoutError, executeProposals, failureReason, runAssistantTurn, type Proposal, type TurnStreamEvent } from "./engine";
+import { TurnTimeoutError, executeProposals, failedItems, failureReason, runAssistantTurn, type Proposal, type TurnStreamEvent } from "./engine";
 import { isProviderBusy, llmClient, withFallbackModel, type ChatImage, type ChatMessage, type LlmClient } from "./llm";
 import { SERVER_BRAIN_KEYS, brainTakesPhotos, resolveAssistantBrain, resolveBackupBrain, type AssistantBrain } from "./provider";
 import { loadKeptPhotos, photoUrls, preparePhotos, sweepOldPhotos } from "./photos";
@@ -708,6 +708,8 @@ export interface ChatDeps {
  */
 export const TURN_ANSWER_BY_MS = 35_000;
 
+/** Changes one reply keeps, each with its row and Undo. One tidy call can make 30 (documents-tools.ts). */
+const CHANGES_KEPT = 120;
 const PHOTO_MISSING = "A photo didn't finish uploading. Attach it again.";
 
 /** Added to the system prompt when photos are in play. */
@@ -1001,7 +1003,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
   const changes = turn.ran
     .filter((r) => r.ok && r.write)
     .flatMap((r) => changesFromRun(r.tool, r.module as AssistantScope, r.args, r.result))
-    .slice(0, 40);
+    .slice(0, CHANGES_KEPT);
   const { data: replyRow } = await ctx.admin
     .from("assistant_messages")
     .insert({
@@ -1334,16 +1336,21 @@ export async function decideProposal(
         items: decided.items.map((p, i) => {
           const outcome = outcomes[i];
           if (!outcome?.ok) return p;
-          return { ...p, changes: changesFromRun(p.tool, p.module as AssistantScope, p.args, outcome.text).slice(0, 40) };
+          return { ...p, changes: changesFromRun(p.tool, p.module as AssistantScope, p.args, outcome.text).slice(0, CHANGES_KEPT) };
         }),
       };
     }
-    allDone = outcomes.length > 0 && outcomes.every((o) => o.ok);
-    const done = items.filter((_, i) => outcomes[i]?.ok).map((i) => i.summary);
+    const notDone = outcomes.map((o) => (o.ok ? failedItems(o.text) : []));
+    allDone = outcomes.length > 0 && outcomes.every((o, i) => o.ok && notDone[i].length === 0);
+    const done = items.flatMap((item, i) => {
+      if (!outcomes[i]?.ok) return [];
+      // Some of its items failed: only the ones it did are done.
+      return notDone[i].length ? changesFromRun(item.tool, item.module as AssistantScope, item.args, outcomes[i].text).map((c) => c.summary) : [item.summary];
+    });
     // The reason goes into the note, so the person (and the next turn's model) knows why.
     const failed = items.flatMap((item, i) => {
       const outcome = outcomes[i];
-      if (outcome?.ok) return [];
+      if (outcome?.ok) return notDone[i];
       const reason = outcome ? failureReason(outcome.text) : "";
       console.warn("[assistant] change failed", JSON.stringify({ conversation: row.conversation_id, tool: outcome?.tool, args: item.args, reason }));
       return [reason ? `${item.summary} (${reason})` : item.summary];

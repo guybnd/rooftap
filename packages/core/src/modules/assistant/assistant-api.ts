@@ -32,6 +32,9 @@ import { focusLink, itemLink, type FocusKind } from './assistant-links';
 import { shareInFlight } from '../../share-in-flight';
 import { FILE_PHOTO_TOOL, type AssistantPhoto, type AssistantPhotoSlot } from './assistant-photos';
 import { formatDate } from '../../locale';
+import { DOC_TYPE_META } from '../documents/doc-kinds';
+import { FOLDER_ICON_LABELS } from '../documents/folder-look';
+import type { FolderIcon } from '../documents/folder-glyphs';
 
 export interface AssistantConversation {
   id: string;
@@ -148,13 +151,23 @@ const UNDO_DELETE: Record<string, string> = {
 };
 const UNDO_LINK: Record<string, string> = { link_document: 'unlink_document', link_contact: 'unlink_contact' };
 
+/**
+ * A tool that answers each item with its own `undo`: what the item held before
+ * and what the tool wrote. They come from the server's rows, never from the
+ * model's arguments, and Undo runs the tool's own way back with them (the
+ * server's HouseholdTool.undo), which the model can't call.
+ */
+const UNDO_OWN: ReadonlySet<string> = new Set(['update_documents']);
+
 /** Every tool an Undo may run, for the server's check. */
 export const UNDO_TOOLS: ReadonlySet<string> = new Set([
+  ...UNDO_OWN,
   ...Object.values(UNDO_DELETE).map((v) => v.split(':')[0]),
   ...Object.values(UNDO_LINK),
 ]);
 
-export function changeUndo(tool: string, args: Record<string, unknown>, returnedId: string | null): AssistantChange['undo'] {
+export function changeUndo(tool: string, args: Record<string, unknown>, returnedId: string | null, own?: unknown): AssistantChange['undo'] {
+  if (UNDO_OWN.has(tool)) return own && typeof own === 'object' ? { tool, args: own as Record<string, unknown> } : null;
   const del = UNDO_DELETE[tool];
   if (del) {
     if (!returnedId) return null;
@@ -240,21 +253,26 @@ export function changesFromRun(tool: string, module: AssistantScope, args: Recor
   const summary = describeProposal(tool, module, args);
   const many = Array.isArray(parsed?.items)
     ? (parsed.items as unknown[]).filter(
-        (it): it is { id: string; link?: unknown; module?: unknown } =>
+        (it): it is { id: string; link?: unknown; module?: unknown; undo?: unknown } =>
           !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
       )
     : [];
   // An item can sit in another module than the tool's (a recipe's ingredients go to Groceries).
   if (many.length)
-    return many.map((it) => ({
-      tool,
-      module: typeof it.module === 'string' && it.module ? (it.module as AssistantScope) : module,
-      verb,
-      id: it.id,
-      summary,
-      href: appRoute(it.link) ?? defaultRoute(tool, module, args, it.id),
-      ...(changeUndo(tool, args, it.id) ? { undo: changeUndo(tool, args, it.id) } : {}),
-    }));
+    return many.map((it) => {
+      const undo = changeUndo(tool, args, it.id, it.undo);
+      return {
+        tool,
+        module: typeof it.module === 'string' && it.module ? (it.module as AssistantScope) : module,
+        verb,
+        id: it.id,
+        summary: (tool === 'update_documents' && documentChangeLine(args, it.id)) || summary,
+        href: appRoute(it.link) ?? defaultRoute(tool, module, args, it.id),
+        ...(undo ? { undo } : {}),
+      };
+    });
+  // Every file was already as asked, or the folder was there: nothing changed, so nothing to show or undo.
+  if ((UNDO_OWN.has(tool) && Array.isArray(parsed?.items)) || parsed?.already_there) return [];
   const returnedId = typeof parsed?.id === 'string' ? parsed.id : null;
   let id = returnedId;
   if (!id) {
@@ -618,6 +636,55 @@ const MODULE_NOUN: Partial<Record<ModuleId, string>> = {
   'money-insights': 'Money insights',
 };
 
+interface DocumentChangeArgs {
+  document_id?: unknown;
+  current_title?: unknown;
+  title?: unknown;
+  doc_type?: unknown;
+  tags?: unknown;
+  expiry_date?: unknown;
+  folder?: unknown;
+}
+
+/** `Rename "IMG_0912" to "Rego renewal 2027", move it to Car`: one file's part of an update_documents call, with everything it changes. */
+function documentLine(d: DocumentChangeArgs): string {
+  const now = quoted(d.current_title);
+  const parts: string[] = [];
+  // The first part names the file, the rest say "it".
+  const it = () => (parts.length ? 'it' : now);
+  if (typeof d.title === 'string' && d.title.trim() && d.title.trim() !== String(d.current_title ?? '').trim()) parts.push(`rename ${it()} to ${quoted(d.title)}`);
+  if (typeof d.folder === 'string') parts.push(`move ${it()} to ${d.folder.trim() || 'the top level'}`);
+  if (typeof d.doc_type === 'string') parts.push(`file ${it()} as ${DOC_TYPE_META[d.doc_type]?.label ?? 'another type'}`);
+  if (Array.isArray(d.tags)) parts.push(d.tags.length ? `tag ${it()} ${d.tags.map(String).join(' and ')}` : `take the tags off ${it()}`);
+  if (typeof d.expiry_date === 'string') parts.push(`set ${parts.length ? 'its expiry' : `the expiry of ${now}`} to ${d.expiry_date}`);
+  else if (d.expiry_date === null) parts.push(`clear ${parts.length ? 'its expiry' : `the expiry of ${now}`}`);
+  return sentence(parts, `change ${now}`);
+}
+
+/** `Rename the folder "Medical" to "Health", move it and everything in it to Old`: all that an update_document_folder call changes. */
+function folderLine(args: Record<string, unknown>): string {
+  const parts: string[] = [];
+  const it = () => (parts.length ? 'it' : `the folder ${quoted(args.folder)}`);
+  if (typeof args.name === 'string' && args.name.trim()) parts.push(`rename ${it()} to ${quoted(args.name)}`);
+  if (typeof args.parent === 'string') parts.push(`move ${it()} and everything in it to ${args.parent.trim() || 'the top level'}`);
+  if (args.icon !== undefined) parts.push(`give ${it()} ${args.icon ? `the ${(FOLDER_ICON_LABELS[args.icon as FolderIcon] ?? String(args.icon)).toLowerCase()} picture` : 'its automatic picture'}`);
+  if (args.colour !== undefined) parts.push(`${args.colour ? `make ${it()} ${String(args.colour)}` : `give ${it()} its automatic colour`}`);
+  return sentence(parts, `change ${it()} in Documents`);
+}
+
+const sentence = (parts: string[], none: string) => {
+  const line = parts.join(', ') || none;
+  return line[0].toUpperCase() + line.slice(1);
+};
+
+const documentArgs = (args: Record<string, unknown>): DocumentChangeArgs[] =>
+  Array.isArray(args.documents) ? args.documents.filter((d): d is DocumentChangeArgs => !!d && typeof d === 'object') : [];
+
+function documentChangeLine(args: Record<string, unknown>, id: string): string | null {
+  const mine = documentArgs(args).find((d) => d.document_id === id);
+  return mine ? documentLine(mine) : null;
+}
+
 /** Lines for the newer modules' changes (lib/mcp/tools on the server), or null for another tool. */
 function moduleProposal(tool: string, args: Record<string, unknown>): string | null {
   switch (tool) {
@@ -642,6 +709,15 @@ function moduleProposal(tool: string, args: Record<string, unknown>): string | n
       return typeof args.title === 'string' && args.title.trim() ? `Start the checklist ${quoted(args.title)}` : 'Start a checklist from a template';
     case 'save_recipe':
       return `Save the recipe ${quoted(args.title)}`;
+    case 'update_documents': {
+      // Every file is named: this line is what the person says yes to.
+      const lines = documentArgs(args).map(documentLine);
+      return lines.length ? lines.join('. ') : 'Change files in Documents';
+    }
+    case 'create_document_folder':
+      return `Make the folder ${quoted(args.folder)} in Documents`;
+    case 'update_document_folder':
+      return folderLine(args);
     case FILE_PHOTO_TOOL:
       return typeof args.title === 'string' && args.title.trim() ? `File the photo as ${quoted(args.title)} in Documents` : 'File the photo in Documents';
     case 'update_setup_item':

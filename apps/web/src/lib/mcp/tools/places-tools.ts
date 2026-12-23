@@ -15,7 +15,7 @@ import {
   type Place,
   type PlaceRentMonth,
 } from "@homeup/core";
-import { compact, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { ISO_DATE, compact, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
 import { ASSET_TARGETS, assetAssignParts, namedAssetItems, nonEmpty, visibleAssetItems, type AssetTarget } from "./asset-link-tools";
@@ -211,7 +211,7 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         place_id: z.string(),
         month: z.string().regex(/^\d{4}-\d{2}$/, "YYYY-MM").describe("The month, YYYY-MM."),
         status: z.enum(["in", "late", "missing"]),
-        came_in_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").nullable().optional(),
+        came_in_on: ISO_DATE.nullable().optional(),
       },
     },
     async ({ place_id, month, status, came_in_on }) => {

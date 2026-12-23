@@ -43,6 +43,15 @@ describe('folder paths the Assistant names', () => {
     expect(planFolderPath(folders, ['Australia'])).toEqual({ parentId: null, missing: ['Australia'] });
     expect(planFolderPath(folders, [])).toEqual({ parentId: null, missing: [] });
   });
+
+  it('finds a folder whose own name has a slash, and what is under it', () => {
+    const folders = [folder('t', 'Tax', null), folder('y', '2025/26', 't'), folder('r', 'Returns', 'y')];
+    const plan = (path: string) => planFolderPath(folders, splitFolderPath(path));
+    expect(plan('tax / 2025/26')).toEqual({ parentId: 'y', missing: [] });
+    expect(plan('Tax / 2025/26 / Returns')).toEqual({ parentId: 'r', missing: [] });
+    expect(plan('Tax / 2025/26 / Letters')).toEqual({ parentId: 'y', missing: ['Letters'] });
+    expect(plan('Tax / 2024')).toEqual({ parentId: 't', missing: ['2024'] });
+  });
 });
 
 describe('file types and names', () => {

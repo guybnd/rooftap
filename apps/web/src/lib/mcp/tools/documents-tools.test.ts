@@ -28,6 +28,8 @@ vi.mock("@/lib/pdf-server", () => ({
   }),
 }));
 
+import { changesFromRun } from "@homeup/core";
+import { z } from "zod";
 import { fakeAdmin } from "../fake-admin";
 import { documentsTools } from "./documents-tools";
 
@@ -49,7 +51,8 @@ function setup(extra: Partial<Record<string, Row[]>> = {}, ctx: { occasionDatesO
     const res = await tools.find((t) => t.name === name)!.handler(args);
     return { res, body: JSON.parse(res.content[0].text) };
   };
-  return { tables, run };
+  const undo = async (args: Row) => tools.find((t) => t.name === "update_documents")!.undo!.handler(args);
+  return { tables, run, undo, tools };
 }
 
 beforeEach(() => {
@@ -270,5 +273,206 @@ describe("link_document and unlink_document", () => {
     expect(tables.document_links.map((l) => l.id)).toEqual(["l2"]);
     expect(tables.documents).toHaveLength(1);
     expect((await run("unlink_document", { document_id: "d1", to: "todo", item_id: "t1" })).res.isError).toBe(true);
+  });
+});
+
+describe("update_documents", () => {
+  const scan = { id: "d1", group_id: G, title: null, filename: "IMG_0912.pdf", doc_type: "other", tags: [], folder_id: null, expiry_date: null, ...live };
+  const dog = { id: "d2", group_id: G, title: "Dog", filename: "dog.pdf", doc_type: "other", tags: ["pet"], folder_id: "f-il", expiry_date: "2027-01-01", ...live };
+  const theirs = { id: "d3", group_id: G, title: "Payslip", filename: "p.pdf", private: true, uploaded_by: "u2", ...live };
+  const elsewhere = { id: "d4", group_id: "g2", title: "Not ours", filename: "x.pdf", ...live };
+
+  it("renames, types, tags, dates and moves many files at once, sharing a folder it makes", async () => {
+    const { tables, run } = setup({ documents: [{ ...scan }, { ...dog }] });
+    const { body } = await run("update_documents", {
+      documents: [
+        { document_id: "d1", current_title: "IMG_0912.pdf", title: "Rego renewal 2027", doc_type: "vehicle", tags: ["Rego", "rego "], expiry_date: "2027-03-01", folder: "Car" },
+        { document_id: "d2", current_title: "Dog", folder: "Car" },
+      ],
+    });
+    const car = tables.document_folders.find((f) => f.name === "Car")!;
+    expect(tables.document_folders).toHaveLength(2);
+    expect(tables.documents[0]).toMatchObject({ title: "Rego renewal 2027", doc_type: "vehicle", tags: ["rego"], expiry_date: "2027-03-01", folder_id: car.id });
+    expect(tables.documents[1]).toMatchObject({ title: "Dog", tags: ["pet"], folder_id: car.id });
+    expect(body).toMatchObject({ changed: 2, folders_made: ["Car"] });
+  });
+
+  it("answers what each file held, and that undoes it", async () => {
+    const { tables, run, undo } = setup({ documents: [{ ...dog }] });
+    const args = { documents: [{ document_id: "d2", current_title: "Dog", title: "Vaccination card", tags: ["vet"], expiry_date: null, folder: "" }] };
+    const { res } = await run("update_documents", args);
+    expect(tables.documents[0]).toMatchObject({ title: "Vaccination card", tags: ["vet"], expiry_date: null, folder_id: null });
+    const [change] = changesFromRun("update_documents", "documents", args, res.content[0].text);
+    expect(change).toMatchObject({ id: "d2", verb: "changed", summary: expect.stringContaining('Rename "Dog" to "Vaccination card"') });
+    expect(change.undo?.tool).toBe("update_documents");
+    expect((await undo(change.undo!.args)).isError).toBeFalsy();
+    expect(tables.documents[0]).toMatchObject({ title: "Dog", tags: ["pet"], expiry_date: "2027-01-01", folder_id: "f-il" });
+  });
+
+  it("changes nothing when one line is wrong", async () => {
+    for (const wrong of [
+      { document_id: "nope", current_title: "Gone" },
+      { document_id: "d3", current_title: "Payslip", title: "Seen" },
+      { document_id: "d4", current_title: "Not ours", title: "Seen" },
+      // The title the person said yes to must be the file's own.
+      { document_id: "d2", current_title: "Something harmless", title: "Seen" },
+      { document_id: "d1", current_title: "IMG_0912.pdf" },
+    ]) {
+      const { tables, run } = setup({ documents: [{ ...scan }, { ...dog }, { ...theirs }, { ...elsewhere }] });
+      const { res } = await run("update_documents", { documents: [{ document_id: "d1", current_title: "IMG_0912.pdf", title: "New", folder: "New folder" }, wrong] });
+      expect(res.isError, JSON.stringify(wrong)).toBe(true);
+      expect(tables.documents).toEqual([scan, dog, theirs, elsewhere]);
+      expect(tables.document_folders).toHaveLength(1);
+    }
+  });
+
+  it("Undo leaves what someone changed since, and still puts the rest back when the old folder is gone", async () => {
+    const { tables, run, undo } = setup({ documents: [{ ...dog }] });
+    const { body } = await run("update_documents", { documents: [{ document_id: "d2", current_title: "Dog", title: "Vet", tags: ["vet"], folder: "" }] });
+    Object.assign(tables.documents[0], { title: "Vet 2027" });
+    tables.document_folders.length = 0;
+    expect((await undo(body.items[0].undo)).isError).toBeFalsy();
+    expect(tables.documents[0]).toMatchObject({ title: "Vet 2027", tags: ["pet"], folder_id: null });
+  });
+
+  it("Undo reaches only files this person can open", async () => {
+    const { tables, undo } = setup({ documents: [{ ...theirs }, { ...elsewhere }] });
+    for (const id of ["d3", "d4"]) {
+      const res = await undo({ document_id: id, before: { title: "Seen" }, wrote: { title: id === "d3" ? "Payslip" : "Not ours" } });
+      expect(res.isError).toBe(true);
+    }
+    expect(tables.documents).toEqual([theirs, elsewhere]);
+  });
+
+  it("answers the files it changed when the database refuses a later one", async () => {
+    const { tables, run } = setup({ documents: [{ ...scan }, { ...dog }] });
+    Object.defineProperty(tables.documents[1], "title", { get: () => "Dog", set: () => { throw new Error("refused"); }, enumerable: true });
+    const { res, body } = await run("update_documents", {
+      documents: [
+        { document_id: "d1", current_title: "IMG_0912.pdf", title: "Rego" },
+        { document_id: "d2", current_title: "Dog", title: "Vet" },
+      ],
+    });
+    expect(res.isError).toBeFalsy();
+    expect(body).toMatchObject({ changed: 1, items: [{ id: "d1" }], failed: [{ title: "Dog" }] });
+    expect((await run("update_documents", { documents: [{ document_id: "d2", current_title: "Dog", title: "Vet" }] })).res.isError).toBe(true);
+  });
+
+  it("refuses a day that does not exist before anything is written", () => {
+    const { tools } = setup();
+    const schema = z.object(tools.find((t) => t.name === "update_documents")!.inputSchema!);
+    const ask = (expiry_date: string) => schema.safeParse({ documents: [{ document_id: "d1", current_title: "x", expiry_date }] }).success;
+    expect([ask("2027-02-28"), ask("2027-02-30"), ask("2027-13-01")]).toEqual([true, false, false]);
+  });
+
+  it("keeps the file's reminder on its name and date, and makes none", async () => {
+    const task = (id: string, doc: string, title: string) => ({ id, group_id: G, title, due_date: "2026-12-18", template_key: `doc-reminder:${doc}:expiry`, private: false, ...live });
+    const { tables, run, undo } = setup({ documents: [{ ...scan }, { ...dog }], household_tasks: [task("t1", "d2", "Renew Dog")] });
+    const { body } = await run("update_documents", {
+      documents: [
+        { document_id: "d1", current_title: "IMG_0912.pdf", expiry_date: "2030-05-15" },
+        { document_id: "d2", current_title: "Dog", title: "Vet", expiry_date: "2030-05-15" },
+      ],
+    });
+    expect(tables.household_tasks).toHaveLength(1);
+    expect(tables.household_tasks[0]).toMatchObject({ title: "Renew Vet", due_date: "2030-05-01", notes: expect.stringContaining("2030-05-15") });
+    await undo(body.items[1].undo);
+    expect(tables.household_tasks[0]).toMatchObject({ title: "Renew Dog" });
+    await run("update_documents", { documents: [{ document_id: "d2", current_title: "Dog", expiry_date: null }] });
+    // Its key is free, so a date set later makes a new reminder.
+    expect(tables.household_tasks[0]).toMatchObject({ deleted: true, template_key: null });
+  });
+
+  it("puts the reminder back with the date it went with", async () => {
+    const task = { id: "t1", group_id: G, title: "Renew Dog", due_date: "2026-12-18", template_key: "doc-reminder:d2:expiry", private: false, ...live };
+    for (const again of [false, true]) {
+      const { tables, run, undo } = setup({ documents: [{ ...dog }], household_tasks: [{ ...task }] });
+      const { body } = await run("update_documents", { documents: [{ document_id: "d2", current_title: "Dog", expiry_date: null }] });
+      // Someone made a new reminder since: that one stays the only one.
+      if (again) tables.household_tasks.push({ ...task, id: "t2" });
+      await undo(body.items[0].undo);
+      expect(tables.documents[0].expiry_date).toBe("2027-01-01");
+      expect(tables.household_tasks[0]).toMatchObject(again ? { deleted: true } : task);
+    }
+  });
+
+  it("never makes a folder for a Just me file, and says which files are Just me", async () => {
+    const mine = { ...theirs, uploaded_by: ME, created_at: "2026-12-01T00:00:00Z" };
+    const { tables, run } = setup({ documents: [{ ...mine }] });
+    expect((await run("find_documents", {})).body.documents[0].just_me).toBe(true);
+    expect((await run("update_documents", { documents: [{ document_id: "d3", current_title: "Payslip", folder: "Divorce" }] })).res.isError).toBe(true);
+    expect(tables.document_folders).toHaveLength(1);
+    await run("update_documents", { documents: [{ document_id: "d3", current_title: "Payslip", folder: "Israel" }] });
+    expect(tables.documents[0].folder_id).toBe("f-il");
+  });
+
+  it("never says a Just me file's real title to someone else", async () => {
+    const { run } = setup({ documents: [theirs] });
+    const { res } = await run("update_documents", { documents: [{ document_id: "d3", current_title: "?", title: "x" }] });
+    expect(res.content[0].text).not.toContain("Payslip");
+  });
+
+  it("does not list a file that already is as asked", async () => {
+    const { run } = setup({ documents: [{ ...dog }] });
+    const { body } = await run("update_documents", { documents: [{ document_id: "d2", current_title: "Dog", tags: ["Pet"], folder: "israel" }] });
+    expect(body).toEqual({ ok: true, changed: 0, items: [] });
+  });
+});
+
+describe("folder tools", () => {
+  const nested = () => ({
+    document_folders: [
+      { id: "home", group_id: G, name: "Home", parent_id: null },
+      { id: "ins", group_id: G, name: "Insurance", parent_id: "home" },
+      { id: "car", group_id: G, name: "Car", parent_id: null },
+      { id: "other", group_id: "g2", name: "Secret", parent_id: null },
+    ],
+  });
+
+  it("makes a folder with its look, and finds one that is there", async () => {
+    const { tables, run } = setup(nested());
+    expect((await run("create_document_folder", { folder: "Home / School", icon: "school", colour: "blue" })).body).toMatchObject({ ok: true, folders_made: ["School"] });
+    expect(tables.document_folders.at(-1)).toMatchObject({ name: "School", parent_id: "home", icon: "school", color: "blue" });
+    expect((await run("create_document_folder", { folder: "car", icon: "school" })).body).toMatchObject({ already_there: true, id: "car" });
+    expect(tables.document_folders.find((f) => f.id === "car")).not.toHaveProperty("icon");
+    expect((await run("create_document_folder", { folder: " / " })).res.isError).toBe(true);
+  });
+
+  it("renames, repaints and moves a folder", async () => {
+    const { tables, run } = setup(nested());
+    await run("update_document_folder", { folder: "home / insurance", name: "Policies", colour: "red", icon: null, parent: "" });
+    expect(tables.document_folders[1]).toMatchObject({ name: "Policies", color: "red", icon: null, parent_id: null });
+  });
+
+  it("finds a folder with a slash in its own name, and makes no new one like it", async () => {
+    const slashed = { id: "tax", group_id: G, name: "Tax 2025/26", parent_id: null };
+    const { tables, run } = setup({ document_folders: [slashed], documents: [{ id: "d1", group_id: G, title: "Return", filename: "r.pdf", folder_id: null, ...live }] });
+    await run("update_documents", { documents: [{ document_id: "d1", current_title: "Return", folder: "Tax 2025/26" }] });
+    expect(tables.documents[0].folder_id).toBe("tax");
+    expect(tables.document_folders).toHaveLength(1);
+    expect((await run("update_document_folder", { folder: "Tax 2025/26", colour: "red" })).body.id).toBe("tax");
+    expect((await run("update_document_folder", { folder: "Tax 2025/26", name: "Tax 26/27" })).res.isError).toBe(true);
+  });
+
+  it("refuses a loop, a second folder of the same name, a missing folder and another household's", async () => {
+    const { tables, run } = setup(nested());
+    const before = structuredClone(tables.document_folders);
+    for (const args of [
+      { folder: "Home", parent: "Home / Insurance" },
+      { folder: "Home", parent: "Home" },
+      { folder: "Car", name: "home" },
+      { folder: "Car", parent: "Nope" },
+      { folder: "Secret", name: "Mine" },
+      { folder: "", name: "Top" },
+      { folder: "Car" },
+    ]) {
+      expect((await run("update_document_folder", args)).res.isError, JSON.stringify(args)).toBe(true);
+    }
+    expect(tables.document_folders).toEqual(before);
+  });
+
+  it("find_documents lists every folder's path, empty ones too", async () => {
+    const { run } = setup(nested());
+    expect((await run("find_documents", {})).body.folders).toEqual(["Car", "Home", "Home / Insurance"]);
   });
 });

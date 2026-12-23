@@ -195,6 +195,7 @@ export * from './modules/documents/use-entity-files';
 export * from './modules/documents/document-explorer';
 export * from './modules/documents/file-guess';
 export * from './modules/documents/file-reading';
+export * from './modules/documents/tidy';
 export * from './modules/documents/read-new-file';
 export * from './modules/documents/add-new-files';
 export * from './modules/documents/filed-card';

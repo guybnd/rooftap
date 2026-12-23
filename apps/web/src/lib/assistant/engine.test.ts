@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ANSWER_NOW_NOTE, MAX_TOOL_RESULT_CHARS, OUT_OF_TIME_REPLY, STEP_LIMIT_REPLY, TurnTimeoutError, executeProposals, failureReason, runAssistantTurn } from "./engine";
+import { ANSWER_NOW_NOTE, MAX_TOOL_RESULT_CHARS, OUT_OF_TIME_REPLY, STEP_LIMIT_REPLY, TurnTimeoutError, executeProposals, failedItems, failureReason, runAssistantTurn } from "./engine";
 import type { ChatImage, ChatMessage, LlmClient, LlmStep } from "./llm";
 import type { AssistantTool } from "./tools";
 
@@ -156,8 +156,21 @@ describe("failureReason", () => {
   });
 });
 
+describe("failedItems", () => {
+  it("names the items a tool could not change, and why", () => {
+    expect(failedItems('{"ok":true,"failed":[{"title":"Dog","error":"Folder is gone."},{"title":"Cat"}],"items":[]}')).toEqual(['"Dog" (Folder is gone)', '"Cat"']);
+    expect([failedItems('{"ok":true}'), failedItems('not json "failed"'), failedItems('{"failed":3}'), failedItems(undefined)]).toEqual([[], [], [], []]);
+  });
+});
+
 describe("a step that only made changes", () => {
   const change = (): AssistantTool => ({ ...tool("add_item", "run"), lookup: false });
+
+  it("goes back to the model when one of many items failed, so the reply does not say it is all done", async () => {
+    const some: AssistantTool = { ...tool("tidy", "run", '{"ok":true,"failed":[{"title":"Dog","error":"refused"}],"items":[]}'), lookup: false };
+    const llm = scripted({ text: "Renamed them all.", toolCalls: [{ id: "1", name: "tidy", args: {} }] }, { text: "One could not be renamed.", toolCalls: [] });
+    expect((await runAssistantTurn({ ...base, llm, tools: [some] })).reply).toBe("One could not be renamed.");
+  });
 
   it("answers with the line it wrote alongside them, without another model call", async () => {
     const llm = scripted({ text: "Added milk to the list.", toolCalls: [{ id: "1", name: "add_item", args: {} }] });

@@ -33,9 +33,11 @@ export async function undoChange(ctx: AssistantContext, messageId: string, index
   if (!meta || !ctx.enabled.has(meta.module)) return { ok: false, status: 409, error: "That section is switched off in this household." };
   const tool = householdTools({ admin: ctx.admin, userId: ctx.userId, groupId: ctx.groupId, enabled: ctx.enabled }).find((t) => t.name === undo.tool);
   if (!tool) return { ok: false, status: 409, error: "That change can't be undone here." };
-  const parsed = tool.inputSchema ? z.object(tool.inputSchema).safeParse(undo.args) : { success: true as const, data: {} };
+  // A tool with its own way back runs that, never itself again.
+  const back = tool.undo ?? tool;
+  const parsed = back.inputSchema ? z.object(back.inputSchema).safeParse(undo.args) : { success: true as const, data: {} };
   if (!parsed.success) return { ok: false, status: 400, error: "That change can't be undone here." };
-  const result = await tool.handler(parsed.data);
+  const result = await back.handler(parsed.data);
   if (result.isError) {
     const text = result.content.map((c) => c.text).join(" ");
     // The item is gone already (someone removed it): there is nothing left to take back.

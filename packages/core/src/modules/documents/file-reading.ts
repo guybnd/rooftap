@@ -34,6 +34,8 @@ export interface FileReading {
   title: string | null;
   docType: DocType | null;
   folderId: string | null;
+  /** A folder it thinks the household should make for this file, when it was asked for one (Tidy, tidy.ts). */
+  newFolder?: string | null;
   expiryDate: string | null;
   tags: string[];
   /** One sentence on what the file is, for the Filed card. */
@@ -56,6 +58,13 @@ const TITLE_MAX = 80;
 const SUMMARY_MAX = 200;
 const TAGS_MAX = 6;
 const SUGGESTIONS_MAX = 4;
+/** A folder card holds about this much of a name. */
+const NEW_FOLDER_MAX = 30;
+
+/** Two folder names a person would read as the same one. */
+export function sameFolderName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
 
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
@@ -70,10 +79,17 @@ const day = (v: unknown): string | null => {
 };
 
 /** The model's raw JSON as a FileReading: unknown types, folders and bad dates are dropped, never trusted. */
-export function cleanFileReading(raw: unknown, ctx: { folders: FileGuessFolder[] }): FileReading {
+export function cleanFileReading(raw: unknown, ctx: { folders: FileGuessFolder[]; mayAddFolder?: boolean }): FileReading {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const docType = typeof r.doc_type === 'string' && ROW_TYPES.has(r.doc_type) ? (r.doc_type as DocType) : null;
-  const folderId = typeof r.folder_id === 'string' && ctx.folders.some((f) => f.id === r.folder_id) ? r.folder_id : null;
+  let folderId = typeof r.folder_id === 'string' && ctx.folders.some((f) => f.id === r.folder_id) ? r.folder_id : null;
+  let newFolder: string | null = null;
+  if (ctx.mayAddFolder && !folderId) {
+    const name = typeof r.new_folder === 'string' ? text(r.new_folder.replace(/[/\\]+/g, ' '), NEW_FOLDER_MAX) : null;
+    // A name the household already has is that folder, not a second one.
+    folderId = (name && ctx.folders.find((f) => sameFolderName(f.name, name))?.id) ?? null;
+    newFolder = folderId ? null : name;
+  }
   const tags = Array.isArray(r.tags)
     ? normalizeTags(r.tags.filter((t): t is string => typeof t === 'string').map((t) => t.slice(0, 30))).slice(0, TAGS_MAX)
     : [];
@@ -92,6 +108,7 @@ export function cleanFileReading(raw: unknown, ctx: { folders: FileGuessFolder[]
     title: text(r.title, TITLE_MAX),
     docType,
     folderId,
+    ...(ctx.mayAddFolder ? { newFolder } : {}),
     expiryDate: day(r.expiry_date),
     tags,
     summary: text(r.summary, SUMMARY_MAX),

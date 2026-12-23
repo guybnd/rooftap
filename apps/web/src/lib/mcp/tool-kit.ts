@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { findMember, type ModuleId } from "@homeup/core";
+import { addDaysISO, findMember, type ModuleId } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
 import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
 import { toolData, type ToolData } from "./tool-data";
@@ -32,6 +32,12 @@ export interface HouseholdTool {
   // tool() call site still type-checks its own handler literal.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: (args: any) => Promise<ToolResult>;
+  /**
+   * The way back for one item this tool changed, with what the tool answered
+   * for it (`undo` in its items). Only the Undo button runs it (lib/assistant/
+   * undo-change.ts): the model and connected apps never see it.
+   */
+  undo?: Pick<HouseholdTool, "inputSchema" | "handler">;
 }
 
 export interface HouseholdToolContext {
@@ -84,7 +90,11 @@ export function basic<T extends object>(row: T, keys: readonly (keyof T)[]): Par
   return Object.fromEntries(keys.filter((k) => row[k] != null).map((k) => [k, row[k]])) as Partial<T>;
 }
 
-export const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
+export const ISO_DATE = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD")
+  // 30 February would only fail in the database, after the call wrote other rows.
+  .refine((v) => addDaysISO(v, 0) === v, "That day does not exist");
 
 // Read tools answer with the fields everyday questions need unless the agent
 // asks for the full row: a household's whole list in every column runs to
@@ -235,12 +245,13 @@ export function toolRegistrar(ctx: HouseholdToolContext) {
   const groupId = ctx.groupId ?? "";
   const db = toolData(ctx.admin, { userId: ctx.userId, groupId, shared: ctx.shared ?? false });
 
-  function tool<S extends z.ZodRawShape>(
+  function tool<S extends z.ZodRawShape, U extends z.ZodRawShape = z.ZodRawShape>(
     name: string,
-    config: { description: string; inputSchema?: S },
+    config: { description: string; inputSchema?: S; undo?: { inputSchema: U; handler: (args: z.infer<z.ZodObject<U>>) => Promise<ToolResult> } },
     handler: (args: z.infer<z.ZodObject<S>>) => Promise<ToolResult>,
     empty: unknown = [],
   ) {
+    const { undo } = config;
     const people = Object.entries(config.inputSchema ?? {})
       .filter(([, schema]) => isPersonField(schema as z.ZodType))
       .map(([key]) => key);
@@ -261,6 +272,12 @@ export function toolRegistrar(ctx: HouseholdToolContext) {
           return fail(err instanceof Error ? err.message : "Something went wrong");
         }
       }) as HouseholdTool["handler"],
+      ...(undo && {
+        undo: {
+          inputSchema: undo.inputSchema,
+          handler: (args) => (ctx.groupId ? undo.handler(args).catch((err: unknown) => fail(err instanceof Error ? err.message : "Something went wrong")) : Promise.resolve(fail(NO_GROUP))),
+        },
+      }),
     });
   }
 

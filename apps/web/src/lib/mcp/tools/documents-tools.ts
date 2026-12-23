@@ -1,30 +1,40 @@
 import { z } from "zod";
 import {
   ADDED_VIA_ASSISTANT,
+  ASSISTANT_FOLDER_NAME_MAX,
   ASSISTANT_UPLOAD_MAX_BYTES,
   ASSISTANT_UPLOAD_MAX_LABEL,
   DOCUMENT_TEXT_PAGE_CHARS,
+  FOLDER_COLOURS,
+  FOLDER_ICONS,
   addDaysISO,
+  canMoveFolder,
   compareStrings,
   documentMimeFromBytes,
+  documentReminderChange,
   folderBreadcrumb,
   folderPathProblem,
   normalizeTags,
   planFolderPath,
+  reminderKey,
+  reportError,
   documentDisplayFilename,
   safeDocumentFilename,
   splitFolderPath,
   textPage,
   tidyExtractedText,
+  tidyUndoPatch,
   type Document,
   type DocumentFolder,
 } from "@homeup/core";
 import { documentUploadRefusal, readDocumentFile, removeStoredDocumentFile, storeDocumentFile } from "@/lib/document-files";
-import { compact, fail, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { ISO_DATE, compact, fail, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 
 // Documents: the household's filed papers. find_documents finds them by
 // title, tag, folder or expiry; read_document reads the text of one PDF on
-// request (nothing is kept); upload_document files a new one into a folder.
+// request (nothing is kept); upload_document files a new one into a folder;
+// update_documents renames, tags and moves the ones there, and the two folder
+// tools make and change folders (HOUP-1132). No tool deletes a file or folder.
 // Documents are shared with the whole household in the app, so the tools
 // read them under the same household rule (tool-data.ts).
 
@@ -45,6 +55,10 @@ const DOC_TYPES = [
   "appliance_manual",
 ] as const;
 
+/** Folder paths find_documents lists. */
+const FOLDERS_LISTED = 100;
+/** Files one update_documents call changes: a whole tidy on one card. */
+const UPDATE_MAX = 30;
 /** Pages of a PDF read_document reads; a longer file says it was cut. */
 const READ_MAX_PAGES = 40;
 /** A bigger file is not parsed on the request (memory and time). */
@@ -58,11 +72,57 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { admin, userId } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
 
+  /**
+   * The folder at a path of names, made where it is missing. One call at a
+   * time per household plans and makes folders, so two calls in one turn share
+   * a new folder instead of making two.
+   */
+  const folderAt = (names: readonly string[]) =>
+    oneAtATime(groupId, async () => {
+      const plan = planFolderPath(await db.rows<DocumentFolder>("document_folders"), names);
+      let parent = plan.parentId;
+      for (const name of plan.missing) {
+        const folder = crypto.randomUUID();
+        await db.insert("document_folders", { id: folder, name, parent_id: parent, created_by: userId });
+        parent = folder;
+      }
+      return { folderId: parent, made: plan.missing };
+    });
+
+  /**
+   * Changes a file, and keeps its expiry reminder on the same name and date, as
+   * the edit form does. Answers the reminders it took away, for Undo.
+   */
+  const saveDocument = async (doc: Document, patch: Partial<Document>): Promise<string[]> => {
+    const gone: string[] = [];
+    const face = (d: Document) => ({ name: d.title || d.filename, expiryDate: d.expiry_date ?? null });
+    const was = face(doc);
+    const now = face({ ...doc, ...patch });
+    await db.update("documents", doc.id, patch);
+    if (was.name === now.name && was.expiryDate === now.expiryDate) return gone;
+    try {
+      const reminders = await db.rows<{ id: string; title: string }>("household_tasks", (q) => q.eq("template_key", reminderKey("document", doc.id)));
+      const today = reminders.length ? await personToday(admin, userId) : undefined;
+      for (const task of reminders) {
+        const change = documentReminderChange(task, was, now, today);
+        if (change === "remove") {
+          // Its key goes too, so a date set later makes a new reminder and does not find this one.
+          await db.update("household_tasks", task.id, { deleted: true, template_key: null });
+          gone.push(task.id);
+        } else if (change) await db.update("household_tasks", task.id, change);
+      }
+    } catch (err) {
+      // The file is changed already, so its answer must still say so.
+      reportError("[documents-tools] could not update a file's reminder", err);
+    }
+    return gone;
+  };
+
   tool(
     "find_documents",
     {
       description:
-        "Documents: find the household's filed papers (warranties, receipts, manuals, insurance, leases...) by words in the title, file name, tag or folder, or by type. expiring_within_days lists ones whose expiry date falls in that many days (and ones already expired in the last 30). Gives the id, title, type, expiry, tags and folder, and a link that opens the folder in the app. To read what a PDF says, pass its id to read_document.",
+        "Documents: find the household's filed papers (warranties, receipts, manuals, insurance, leases...) by words in the title, file name, tag or folder, or by type. expiring_within_days lists ones whose expiry date falls in that many days (and ones already expired in the last 30). Gives the id, title, type, expiry, tags and folder, and a link that opens the folder in the app, and folders, every folder's path. just_me marks a file only the person asking can see. To read what a PDF says, pass its id to read_document.",
       inputSchema: {
         query: z.string().optional(),
         doc_type: z.enum(DOC_TYPES).optional(),
@@ -80,6 +140,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         folderBreadcrumb(folders, id)
           .map((f) => f.name)
           .join(" / ");
+      const folderPaths = folders.map((f) => path(f.id)).sort(compareStrings);
       const needle = query?.trim().toLowerCase();
       const until = expiring_within_days ? addDaysISO(today, expiring_within_days) : null;
       const found = docs
@@ -101,13 +162,15 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
             expired: d.expiry_date && d.expiry_date < today ? true : null,
             tags: d.tags,
             folder: path(d.folder_id) || null,
+            just_me: d.private || null,
             added: d.created_at.slice(0, 10),
             link: d.folder_id ? `/documents?folder=${d.folder_id}` : "/documents",
           }),
         ),
+        folders: folderPaths.slice(0, FOLDERS_LISTED),
       });
     },
-    { total: 0, documents: [] },
+    { total: 0, documents: [], folders: [] },
   );
 
   tool(
@@ -171,7 +234,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         title: z.string().min(1).max(120),
         folder: z.string().max(400).optional(),
         doc_type: z.enum(DOC_TYPES).optional(),
-        expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").optional(),
+        expiry_date: ISO_DATE.optional(),
         tags: z.array(z.string().max(40)).max(10).optional(),
       },
     },
@@ -192,18 +255,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const path = `${groupId}/${id}/${crypto.randomUUID()}-${safeDocumentFilename(filename, mimeType)}`;
       const where = await storeDocumentFile(admin, { path, bytes, mimeType });
       try {
-        // One upload at a time per household plans and makes its folders, so
-        // two calls in one turn share a new folder instead of making two.
-        const { folderId, made } = await oneAtATime(groupId, async () => {
-          const plan = planFolderPath(await db.rows<DocumentFolder>("document_folders"), names);
-          let parent = plan.parentId;
-          for (const name of plan.missing) {
-            const folder = crypto.randomUUID();
-            await db.insert("document_folders", { id: folder, name, parent_id: parent, created_by: userId });
-            parent = folder;
-          }
-          return { folderId: parent, made: plan.missing };
-        });
+        const { folderId, made } = await folderAt(names);
         await db.insert("documents", {
           id,
           storage_path: path,
@@ -235,6 +287,172 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         await removeStoredDocumentFile(admin, path, where).catch(() => undefined);
         throw err;
       }
+    },
+    null,
+  );
+
+  const FOLDER_PATH = z.string().max(400);
+  /** The fields of a file that update_documents writes, as Undo holds them. */
+  const HELD = z
+    .object({ title: z.string().nullable(), doc_type: z.enum(DOC_TYPES).nullable(), tags: z.array(z.string()), expiry_date: z.string().nullable(), folder_id: z.string().nullable() })
+    .partial();
+  const LOOK = {
+    icon: z.enum(FOLDER_ICONS).nullable().optional().describe("The folder's picture. Leave it out for automatic (from the name); null puts it back to automatic."),
+    colour: z.enum(FOLDER_COLOURS).nullable().optional().describe("The folder's colour, automatic in the same way."),
+  };
+
+  tool(
+    "update_documents",
+    {
+      description: `Documents: rename, retype, tag, date or move files already in Documents, up to ${UPDATE_MAX} in one call. Use it to tidy: one call with every file, so the person sees the whole plan at once. Send only what changes for each file. folder is a path of folder names, root first ("Home / Insurance"); folders that don't exist yet are made, and "" is the top level. tags replaces the file's tags. A just_me file can only go into a folder that is there, since everyone sees folder names. Nothing is deleted.`,
+      inputSchema: {
+        documents: z
+          .array(
+            z.object({
+              document_id: z.string().describe("The document's id, from find_documents."),
+              current_title: z.string().max(300).describe("Its title now, as find_documents gave it. The person sees it next to the new one."),
+              title: z.string().trim().min(1).max(300).optional(),
+              doc_type: z.enum(DOC_TYPES).optional(),
+              tags: z.array(z.string().max(100)).max(50).optional(),
+              expiry_date: ISO_DATE.nullable().optional(),
+              folder: FOLDER_PATH.optional(),
+            }),
+          )
+          .min(1)
+          .max(UPDATE_MAX),
+      },
+      undo: {
+        inputSchema: { document_id: z.string(), before: HELD, wrote: HELD, reminders: z.array(z.string()).optional() },
+        handler: async ({ document_id, before, wrote, reminders }) => {
+          const doc = await db.row<Document>("documents", document_id);
+          if (!doc) return fail("Document not found");
+          const patch = tidyUndoPatch(before as Partial<Document>, wrote as Partial<Document>, doc);
+          // Its old folder can be gone by now: the rest still goes back.
+          if (patch.folder_id && !(await db.row("document_folders", patch.folder_id))) delete patch.folder_id;
+          if (Object.keys(patch).length) await saveDocument(doc, patch);
+          // The reminder that went with the date comes back with it, unless there is a new one.
+          const template_key = reminderKey("document", doc.id);
+          if (patch.expiry_date && reminders?.length && !(await db.rows("household_tasks", (q) => q.eq("template_key", template_key))).length) {
+            await db.update("household_tasks", reminders[0], { deleted: false, template_key });
+          }
+          return ok({ ok: true, id: doc.id });
+        },
+      },
+    },
+    async ({ documents }) => {
+      // Every line is checked before the first write, so a wrong one leaves nothing half done.
+      if (new Set(documents.map((d) => d.document_id)).size < documents.length) return fail("Each document can be in the list once.");
+      const [docs, folders] = await Promise.all([
+        db.rows<Document>("documents", (q) => q.in("id", documents.map((d) => d.document_id))),
+        db.rows<DocumentFolder>("document_folders"),
+      ]);
+      const byId = new Map(docs.map((d) => [d.id, d]));
+      for (const change of documents) {
+        const doc = byId.get(change.document_id);
+        if (!doc) return fail(`Document not found: "${change.current_title}"`);
+        const now = doc.title || doc.filename;
+        if (change.current_title.trim() !== now.trim()) return fail(`current_title is not that document's title. It is "${now}" now.`);
+        const names = splitFolderPath(change.folder);
+        const problem = folderPathProblem(names);
+        if (problem) return fail(problem);
+        if (doc.private && planFolderPath(folders, names).missing.length) {
+          return fail(`"${now}" is a Just me file, and everyone sees folder names. Move it to a folder that is there, or ask the person to make one.`);
+        }
+      }
+
+      const made: string[] = [];
+      const items = [];
+      // One file the database refuses does not hide what the others changed.
+      const failed: { title: string; error: string }[] = [];
+      for (const change of documents) {
+        const doc = byId.get(change.document_id)!;
+        const patch: Partial<Document> = {};
+        if (change.title !== undefined && change.title !== doc.title) patch.title = change.title;
+        if (change.doc_type && change.doc_type !== doc.doc_type) patch.doc_type = change.doc_type;
+        const tags = change.tags && normalizeTags(change.tags);
+        if (tags && tags.join("\n") !== (doc.tags ?? []).join("\n")) patch.tags = tags;
+        if (change.expiry_date !== undefined && change.expiry_date !== (doc.expiry_date ?? null)) patch.expiry_date = change.expiry_date;
+        let before: Partial<Document> = {};
+        let reminders: string[] = [];
+        try {
+          if (change.folder !== undefined) {
+            const at = await folderAt(splitFolderPath(change.folder));
+            made.push(...at.made);
+            if (at.folderId !== (doc.folder_id ?? null)) patch.folder_id = at.folderId;
+          }
+          if (Object.keys(patch).length === 0) continue;
+          before = Object.fromEntries((Object.keys(patch) as (keyof Document)[]).map((k) => [k, doc[k] ?? (k === "tags" ? [] : null)]));
+          reminders = await saveDocument(doc, patch);
+        } catch (err) {
+          failed.push({ title: doc.title || doc.filename, error: err instanceof Error ? err.message : "Something went wrong" });
+          continue;
+        }
+        const inFolder = patch.folder_id !== undefined ? patch.folder_id : (doc.folder_id ?? null);
+        items.push({
+          id: doc.id,
+          title: patch.title ?? doc.title ?? doc.filename,
+          link: inFolder ? `/documents?folder=${inFolder}` : "/documents",
+          undo: { document_id: doc.id, before, wrote: patch, ...(reminders.length ? { reminders } : {}) },
+        });
+      }
+      if (failed.length && items.length === 0) return fail(failed[0].error);
+      // `items` comes last: the model's copy of a long answer is cut (engine.ts), and what failed must not be.
+      // It stays when empty: it is how core knows that nothing changed.
+      return ok({ ok: true, changed: items.length, ...(failed.length ? { failed } : {}), ...(made.length ? { folders_made: made } : {}), items });
+    },
+    null,
+  );
+
+  tool(
+    "create_document_folder",
+    {
+      description:
+        'Documents: make a folder. folder is a path of folder names, root first ("Home / Insurance"); a folder on the way that is missing is made too. It gets a picture and colour from its name unless you choose them.',
+      inputSchema: { folder: FOLDER_PATH, ...LOOK },
+    },
+    async ({ folder, icon, colour }) => {
+      const names = splitFolderPath(folder);
+      if (names.length === 0) return fail("A folder needs a name.");
+      const problem = folderPathProblem(names);
+      if (problem) return fail(problem);
+      const { folderId, made } = await folderAt(names);
+      if (made.length === 0) return ok({ ok: true, id: folderId, folder: names.join(" / "), already_there: true, link: `/documents?folder=${folderId}` });
+      if (icon || colour) await db.update("document_folders", folderId!, { icon: icon ?? null, color: colour ?? null });
+      return ok({ ok: true, id: folderId, folder: names.join(" / "), folders_made: made, link: `/documents?folder=${folderId}` });
+    },
+    null,
+  );
+
+  tool(
+    "update_document_folder",
+    {
+      description:
+        "Documents: rename a folder, change its picture or colour, or move it into another folder with everything in it. folder is its path now. parent is the path of the folder to move it into, which must exist; \"\" is the top level.",
+      inputSchema: { folder: FOLDER_PATH, name: z.string().trim().min(1).max(ASSISTANT_FOLDER_NAME_MAX).optional(), parent: FOLDER_PATH.optional(), ...LOOK },
+    },
+    async ({ folder, name, parent, icon, colour }) => {
+      if (name?.includes("/")) return fail("A folder name can't have a / in it. To move the folder, use parent.");
+      const folders = await db.rows<DocumentFolder>("document_folders");
+      const at = planFolderPath(folders, splitFolderPath(folder));
+      const row = at.missing.length ? null : folders.find((f) => f.id === at.parentId);
+      if (!row) return fail(`Folder not found: "${folder}"`);
+      const patch: Partial<DocumentFolder> = {};
+      if (name) patch.name = name;
+      if (parent !== undefined) {
+        const into = planFolderPath(folders, splitFolderPath(parent));
+        if (into.missing.length) return fail(`Folder not found: "${parent}"`);
+        if (!canMoveFolder(folders, row.id, into.parentId)) return fail("A folder can't go inside itself.");
+        patch.parent_id = into.parentId;
+      }
+      if (icon !== undefined) patch.icon = icon;
+      if (colour !== undefined) patch.color = colour;
+      if (Object.keys(patch).length === 0) return fail("Say what to change: name, parent, icon or colour.");
+      const next = { ...row, ...patch };
+      if (folders.some((f) => f.id !== row.id && (f.parent_id ?? null) === (next.parent_id ?? null) && f.name.trim().toLowerCase() === next.name.trim().toLowerCase())) {
+        return fail(`There is already a folder called "${next.name}" there.`);
+      }
+      await db.update("document_folders", row.id, { ...patch, updated_at: new Date().toISOString() });
+      return ok({ ok: true, id: row.id, folder: next.name, link: `/documents?folder=${row.id}` });
     },
     null,
   );

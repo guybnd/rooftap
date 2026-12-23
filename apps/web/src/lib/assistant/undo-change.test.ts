@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const ownUndo = vi.fn(async (_args: unknown) => ({ content: [{ type: "text", text: '{"ok":true}' }] }));
 const handler = vi.fn(async (_args: unknown) => ({ content: [{ type: "text", text: '{"ok":true}' }] }));
 vi.mock("@/lib/mcp/household-tools", async () => {
   const { z } = await import("zod");
   return {
     householdTools: () => [
       { name: "delete_cost_item", inputSchema: { cost_item_id: z.string() }, handler },
+      { name: "update_documents", inputSchema: { documents: z.array(z.unknown()) }, handler, undo: { inputSchema: { document_id: z.string() }, handler: ownUndo } },
       { name: "unlink_document", inputSchema: { document_id: z.string(), to: z.string(), item_id: z.string() }, handler },
     ],
   };
@@ -48,6 +50,13 @@ describe("undoChange", () => {
     const saved = (a.update.mock.calls[0][0] as { proposal: { changes: { undone?: boolean }[]; items: { changes: { undone?: boolean }[] }[] } }).proposal;
     expect(saved.changes[0].undone).toBeUndefined();
     expect(saved.items[0].changes[0].undone).toBe(true);
+  });
+
+  it("runs a tool's own way back when it has one, never the tool again", async () => {
+    const change = { tool: "update_documents", module: "documents", verb: "changed", id: "d1", summary: "x", undo: { tool: "update_documents", args: { document_id: "d1" } } };
+    expect(await undoChange(ctx(admin(reply([change]))), "m1", 0)).toMatchObject({ ok: true });
+    expect(ownUndo).toHaveBeenCalledWith({ document_id: "d1" });
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it("only for the person whose turn it was", async () => {
