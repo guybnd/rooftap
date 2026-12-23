@@ -17,6 +17,7 @@ import { POP_CARD_CORNERS, POP_LOOKS, hueSwatch, popCalm, popDeepShade, popPage,
 import { useSectionId } from '../components/section-glow';
 import { useThemeMaterial } from './theme-provider';
 import { PopOnBlock, PopOnBlockContext } from './pop-ink';
+import { boxLine } from '../lib/ink-line';
 import { stickerStyle } from '../lib/sticker-style';
 import { registerSketchHue } from '../lib/sketch-hue';
 
@@ -129,11 +130,13 @@ export function useRegisterSketchHue(hue: SectionHue): void {
  * `style` is undefined off the sketch themes; wrap children in `Group`
  * either way (it renders them as they are when there is nothing to collect).
  */
-export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean; /** Pop: a list of details, always white, whatever tiles its rows wear (HOUP-934). */ plain?: boolean; rowFill?: string | null; /** Pop: a box in this colour whatever its tiles (Home's Now card under the today bar, HOUP-884). */ fill?: string | null }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
+export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; main?: boolean; /** Pop: a list of details, always white, whatever tiles its rows wear (HOUP-934). */ plain?: boolean; rowFill?: string | null; /** Pop: a box in this colour whatever its tiles (Home's Now card under the today bar, HOUP-884). */ fill?: string | null; /** The box's own classes: `border-dashed` keeps a border that can be dashed. */ className?: string }): { style: ViewStyle | undefined; Group: React.ComponentType<{ children?: React.ReactNode }> } {
   const rowSticker = !!opts?.rowSticker;
   // An unframed group (a ListGroup with no border) draws no box of its own:
   // its rows keep the block and fill of the box around it.
   const inherit = !!opts?.inherit;
+  // An outline (boxLine) would lie solid over a dashed border.
+  const linePixels = /\bborder-dashed\b/.test(opts?.className ?? '') ? null : undefined;
   const parentBlock = usePopBlock();
   const parentFill = usePopBoxFill();
   const material = useThemeMaterial();
@@ -268,9 +271,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
         return (blockFill ? [sticker, popBlockText(look)] : sticker) as ViewStyle;
       }
       const box: ViewStyle = {
-        borderWidth: SKETCH_LINE,
-        borderColor: look.ink,
-        ...POP_CORNERS,
+        ...boxLine(SKETCH_LINE, look.ink, POP_CORNERS, linePixels),
         backgroundColor: ownFill ?? look.panel,
         // A block drops a deep shade of its own fill; a white list an ink
         // drop; a night panel lies flat (audit pick, Dec 5: no other hues).
@@ -290,15 +291,13 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
     const block = distinct.length > 1 ? material.ink : hueSwatch(only ?? sectionHue(pageSection ?? 'home'), material.scheme).glow;
     const night = material.statusBarStyle === 'light';
     const style: ViewStyle = {
-      borderWidth: SKETCH_LINE,
-      borderColor: material.ink,
-      ...sketchCorners(seed),
+      ...boxLine(SKETCH_LINE, material.ink, sketchCorners(seed), linePixels),
       boxShadow: popDropShadow('xxl', block),
       ...(night && only ? { backgroundColor: sketchNightFill(only) } : null),
     };
     return style;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hues are read through hueKey
-  }, [material, rowSticker, rowFill, blockFill, look, popNight, singlePop?.cardShadow, nightFill, ownFill, pageSection, hueKey, seed, opts?.plain]);
+  }, [material, rowSticker, rowFill, blockFill, look, popNight, singlePop?.cardShadow, nightFill, ownFill, pageSection, hueKey, seed, opts?.plain, linePixels]);
   return { style, Group };
 }
 
@@ -421,9 +420,9 @@ export function useSketchSmall(pressable = true): ViewStyle | undefined {
   // Pop (audit picks shadow A + press A): the drop is a deeper shade of the
   // card itself (ink under white), and an info tile you can't tap lies flat.
   if (material.pop && page.look.dark)
-    return { borderWidth: SKETCH_LINE, borderColor: page.look.ink, ...POP_CORNERS, backgroundColor: page.look.panel, boxShadow: pressable ? popDropShadow('xxl', popDeepShade(page.look.panel, page.look.ink)) : 'none' };
-  if (material.pop) return { borderWidth: SKETCH_LINE, borderColor: page.look.ink, ...POP_CORNERS, backgroundColor: page.look.panel, boxShadow: pressable ? popDropShadow('xl', page.look.ink) : 'none' };
-  return { borderWidth: SKETCH_LINE, borderColor: material.ink, ...SKETCH_SMALL_CORNERS, boxShadow: popDropShadow('m', material.ink) };
+    return { ...boxLine(SKETCH_LINE, page.look.ink, POP_CORNERS), backgroundColor: page.look.panel, boxShadow: pressable ? popDropShadow('xxl', popDeepShade(page.look.panel, page.look.ink)) : 'none' };
+  if (material.pop) return { ...boxLine(SKETCH_LINE, page.look.ink, POP_CORNERS), backgroundColor: page.look.panel, boxShadow: pressable ? popDropShadow('xl', page.look.ink) : 'none' };
+  return { ...boxLine(SKETCH_LINE, material.ink, SKETCH_SMALL_CORNERS), boxShadow: popDropShadow('m', material.ink) };
 }
 
 /**
@@ -440,29 +439,23 @@ export function useSketchControl(pressed = false, drop = true): ViewStyle | unde
     // Vapor: a dark field on a bright block hides its text (Guy, Dec 5): it
     // goes white with ink text, as the chips on the block do.
     return {
-      borderWidth: SKETCH_LINE,
-      borderColor: page.look.ink,
+      ...boxLine(SKETCH_LINE, page.look.ink, POP_FIELD_CORNERS),
       backgroundColor: page.look.onBlock,
-      ...POP_FIELD_CORNERS,
       boxShadow: 'none',
     };
   }
   if (material.pop) {
     // Pop: fields wear a pale tint of the page's button colour, outlined and flat.
     return {
-      borderWidth: SKETCH_LINE,
-      borderColor: page.look.ink,
+      ...boxLine(SKETCH_LINE, page.look.ink, POP_FIELD_CORNERS),
       backgroundColor: page.tints.fieldFill,
-      ...POP_FIELD_CORNERS,
       // Shadow means press (audit pick, Dec 5): a field lies flat.
       boxShadow: 'none',
     };
   }
   return {
-    borderWidth: SKETCH_LINE,
-    borderColor: material.ink,
+    ...boxLine(SKETCH_LINE, material.ink, SKETCH_PILL_CORNERS),
     backgroundColor: material.sketchSurface,
-    ...SKETCH_PILL_CORNERS,
     boxShadow: drop && !pressed ? popDropShadow('m', material.ink) : 'none',
     transform: drop && pressed ? [{ translateX: 3 }, { translateY: 4 }] : [],
   };

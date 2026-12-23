@@ -27,15 +27,14 @@ import {
   haptics,
 } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { api, serverSession } from '@/lib/api-client';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import {
   MCP_TOOLS,
   connectedAppMeta,
   connectedAppName,
   connectedAppSince,
   mcpToolsForModules,
-  saveUserSettings,
   useConnectedApps,
   useModules,
   type AppAccess,
@@ -100,11 +99,11 @@ function ToolGroup({
  * null/empty semantics defined web-side in src/lib/mcp-settings.ts.
  */
 export function McpSettings() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, saving, failed } = useSaveSettings();
   const [enabled, setEnabledState] = React.useState(true);
   const [readOnly, setReadOnlyState] = React.useState(false);
   const [checked, setChecked] = React.useState<Set<string>>(new Set(ALL_TOOL_NAMES));
-  const [saving, setSaving] = React.useState(false);
   const modules = useModules();
   const shown = mcpToolsForModules(modules.enabled);
   const readTools = shown.filter((t) => t.kind === 'read');
@@ -116,33 +115,19 @@ export function McpSettings() {
     setReadOnlyState(userSettings.mcp_read_only ?? false);
     const allowed = userSettings.mcp_allowed_tools;
     setChecked(allowed == null ? new Set(ALL_TOOL_NAMES) : new Set(allowed));
-  }, [userSettings]);
-
-  const persist = React.useCallback(
-    async (patch: { mcp_enabled?: boolean; mcp_read_only?: boolean; mcp_allowed_tools?: string[] | null }) => {
-      setSaving(true);
-      try {
-        await saveUserSettings(getCurrentSupabaseClient(), patch);
-        // Refresh even when the save fails, so the panel shows the stored value again.
-        await refresh();
-      } finally {
-        setSaving(false);
-      }
-    },
-    [refresh]
-  );
+  }, [userSettings, failed]);
 
   const toggleEnabled = React.useCallback(() => {
     const next = !enabled;
     setEnabledState(next);
-    persist({ mcp_enabled: next });
-  }, [enabled, persist]);
+    void save({ mcp_enabled: next });
+  }, [enabled, save]);
 
   const toggleReadOnly = React.useCallback(() => {
     const next = !readOnly;
     setReadOnlyState(next);
-    persist({ mcp_read_only: next });
-  }, [readOnly, persist]);
+    void save({ mcp_read_only: next });
+  }, [readOnly, save]);
 
   const toggleTool = React.useCallback(
     (name: string) => {
@@ -151,9 +136,9 @@ export function McpSettings() {
       else next.add(name);
       setChecked(next);
       const allChecked = ALL_TOOL_NAMES.every((n) => next.has(n));
-      persist({ mcp_allowed_tools: allChecked ? null : ALL_TOOL_NAMES.filter((n) => next.has(n)) });
+      void save({ mcp_allowed_tools: allChecked ? null : ALL_TOOL_NAMES.filter((n) => next.has(n)) });
     },
-    [checked, persist]
+    [checked, save]
   );
 
   return (

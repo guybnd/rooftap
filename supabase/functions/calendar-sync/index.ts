@@ -15,6 +15,7 @@
 // module is off, so the reconcile pass takes those events back out.
 import { createAdmin, requireServiceRole } from "../_shared/send-push.ts";
 import { createModuleLookup, type ModuleLookup } from "../_shared/modules.ts";
+import { readAllRows } from "../_shared/read-all-rows.ts";
 import {
   deleteEventTolerant,
   getFreshAccessToken,
@@ -33,6 +34,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.111.
 
 type EntityType = "task" | "appointment";
 type EntityRecord = Record<string, any>;
+type PushedMapping = { user_id: string; entity_type: string; entity_id: string; gcal_event_id: string; synced_at: string };
 
 // FLUX-228: these are now per-connection (pull_window_past_days/
 // pull_window_future_days) — kept here only as the defensive fallback if a
@@ -147,12 +149,12 @@ async function pullConnection(
   const timeMin = isoOffsetDays(-pastDays);
   const timeMax = isoOffsetDays(futureDays);
 
-  const { data: pushedRows, error: pushedErr } = await admin
-    .from("google_calendar_pushed_events")
-    .select("gcal_event_id")
-    .eq("user_id", connection.user_id);
+  const { data: pushedRows, error: pushedErr } = await readAllRows<{ gcal_event_id: string }>(
+    () => admin.from("google_calendar_pushed_events").select("entity_id, gcal_event_id").eq("user_id", connection.user_id),
+    { key: "entity_id" },
+  );
   if (pushedErr) throw pushedErr;
-  const pushedIds = new Set((pushedRows ?? []).map((r) => r.gcal_event_id as string));
+  const pushedIds = new Set((pushedRows ?? []).map((r) => r.gcal_event_id));
 
   for (const calendarId of connection.selected_calendar_ids?.length ? connection.selected_calendar_ids : ["primary"]) {
     const events = await listEvents(accessToken, calendarId, timeMin, timeMax);
@@ -272,14 +274,15 @@ async function reconcilePush(
   let orphansRemoved = 0;
   let revoked = 0;
 
-  const { data: mappings, error: mapErr } = await admin
-    .from("google_calendar_pushed_events")
-    .select("user_id, entity_type, entity_id, gcal_event_id, synced_at");
+  const { data: mappings, error: mapErr } = await readAllRows<PushedMapping>(
+    () => admin.from("google_calendar_pushed_events").select("user_id, entity_type, entity_id, gcal_event_id, synced_at"),
+    { by: "entity_id", key: "user_id" },
+  );
   if (mapErr) throw mapErr;
 
   // Batched once for all mappings (not per-mapping) to avoid an N+1 query —
   // settings staleness needs each pushing member's user_settings.updated_at.
-  const mappingUserIds = Array.from(new Set((mappings ?? []).map((m) => m.user_id as string)));
+  const mappingUserIds = Array.from(new Set((mappings ?? []).map((m) => m.user_id)));
   const settingsUpdatedAtByUser = new Map<string, string>();
   if (mappingUserIds.length > 0) {
     const { data: settingsRows, error: settingsErr } = await admin
@@ -353,15 +356,15 @@ async function reconcilePush(
   }
 
   const [{ data: appointments, error: apErr }, { data: tasks, error: taskErr }] = await Promise.all([
-    admin.from("appointments").select("*"),
-    admin.from("household_tasks").select("*").eq("deleted", false),
+    readAllRows<EntityRecord>(() => admin.from("appointments").select("*")),
+    readAllRows<EntityRecord>(() => admin.from("household_tasks").select("*").eq("deleted", false)),
   ]);
   if (apErr) throw apErr;
   if (taskErr) throw taskErr;
 
   const entities: { type: EntityType; record: EntityRecord }[] = [
-    ...(appointments ?? []).map((r) => ({ type: "appointment" as const, record: r as EntityRecord })),
-    ...(tasks ?? []).map((r) => ({ type: "task" as const, record: r as EntityRecord })),
+    ...(appointments ?? []).map((record) => ({ type: "appointment" as const, record })),
+    ...(tasks ?? []).map((record) => ({ type: "task" as const, record })),
   ];
 
   for (const { type, record } of entities) {

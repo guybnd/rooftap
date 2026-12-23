@@ -3,6 +3,7 @@ import { DOCUMENT_ACCEPTED_TYPES, DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS } fro
 import { documentUploadRefusal } from "@/lib/document-files";
 import { fileGate, UPLOAD_URL_TTL_SECONDS } from "@/lib/files/gate";
 import { isFileKind } from "@/lib/files/kinds";
+import { householdOfPath } from "@/lib/files/moved";
 import { groupIdFromPath, isUuid, safePathParts } from "@/lib/files/paths";
 import { defaultStores } from "@/lib/files/store";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -127,7 +128,8 @@ async function byPath(admin: Admin, userId: string, op: Op, body: Body) {
   if (stores.primary.name !== "s3") return NextResponse.json({ provider: "supabase", r2: false });
   if (bucket !== DOCUMENTS_BUCKET) return NextResponse.json({ provider: "supabase" });
 
-  const groupId = groupIdFromPath(path);
+  // A new file goes in the folder the path names; one that is there may have changed household.
+  const groupId = op === "upload" ? groupIdFromPath(path) : await householdOfPath(admin, path);
   if (!groupId) return bad("Invalid path");
   const gate = fileGate(admin, userId, stores);
   const key = `${DOCUMENTS_BUCKET}/${path}`;

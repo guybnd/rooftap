@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureDocumentStorage } from '../modules/documents/document-storage';
 import { setErrorSink } from '../report';
-import { gateAvailable, gateFileUrl, gateFileUrls, gateRemoveFile, gateUpload, putToUploadLink, UPLOAD_FAILED_ERROR } from './file-gate-client';
+import { gateAvailable, gateFileUrl, gateFileUrls, gateRemoveFile, gateUpload, putToUploadLink, removeStoredFile, UPLOAD_FAILED_ERROR } from './file-gate-client';
 
 // The apps' side of the file gate (HOUP-849): what each answer of
 // POST /api/storage means, and when the apps fall back to Supabase Storage
@@ -57,6 +57,14 @@ describe('file gate client', () => {
     expect(await gateRemoveFile('documents', 'p')).toBe(true);
     server(() => { throw fail(404, { error: 'Not found', gate: true }); });
     expect(await gateRemoveFile('documents', 'p')).toBe(false);
+  });
+
+  it('says so when the file of a deleted row was refused, instead of leaving it there without a word', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server(() => { throw fail(404, { error: 'Not found', gate: true }); });
+    expect(await removeStoredFile({} as never, 'documents', 'p')).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 
   it('uploads to the link the gate names and keeps its path', async () => {

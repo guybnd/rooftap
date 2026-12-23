@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ASSISTANT_PHOTOS_BUCKET, ASSISTANT_PHOTO_MAX_BYTES, assistantPhotoPath, expiredPhotoDays } from "@homeup/core";
 import { serverFiles } from "@/lib/files/server-files";
 import { PHOTO_URL_TTL_SECONDS } from "@/lib/files/gate";
+import { isHouseholdFile, movedInto } from "@/lib/files/moved";
 import type { ChatImage } from "./llm";
 
 // Photos in Assistant chats, on the server (core assistant-photos.ts has the
@@ -134,7 +135,11 @@ async function replaceWithSmall(admin: SupabaseClient, path: string, small: Buff
 /** Deletes a household's photos older than its keep time, a whole day folder at a time. */
 export async function sweepOldPhotos(admin: SupabaseClient, groupId: string, keepDays: number, now = new Date()): Promise<number> {
   const files = serverFiles(admin);
-  const all = await files.list(ASSISTANT_PHOTOS_BUCKET, groupId);
+  // Also what someone brought from a household they left; not what somebody took to another one.
+  const moved = await movedInto(admin, [groupId]);
+  const listed = (await Promise.all([groupId, ...moved.folders].map((folder) => files.list(ASSISTANT_PHOTOS_BUCKET, folder)))).flat();
+  const all: string[] = [];
+  for (const p of new Set([...listed, ...moved.files])) if (await isHouseholdFile(admin, p, groupId)) all.push(p);
   // Paths are <group>/<yyyy-mm-dd>/<user>-<id>.<ext>.
   const days = [...new Set(all.map((p) => p.split("/")[1]).filter(Boolean))];
   const expired = new Set(expiredPhotoDays(days, keepDays, now));

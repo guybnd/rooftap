@@ -1,9 +1,9 @@
 "use client";
 
-import { saveUserSettings, type HouseholdDaysColumn } from "@homeup/core";
-import { useState, useEffect, useRef } from "react";
-import { createClient } from "@/lib/supabase/client";
+import type { HouseholdDaysColumn } from "@homeup/core";
+import { useState, useEffect } from "react";
 import { useDataCache } from "@/lib/data-cache";
+import { useSaveSettings, useSettingsApp } from "@/lib/use-save-settings";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
@@ -14,27 +14,18 @@ const DEFAULT_LEAD_DAYS = 14;
 
 /** A whole-days user_settings field edited as text and debounce-saved. */
 function useDaysSetting(column: HouseholdDaysColumn, fallback: number, min: number) {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, saving, failed } = useSaveSettings();
   const [days, setDays] = useState("");
-  const [saving, setSaving] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const v = userSettings?.[column];
     setDays(v != null ? v.toString() : fallback.toString());
-  }, [userSettings, column, fallback]);
+  }, [userSettings, column, fallback, failed]);
 
   const changeDays = (val: string) => {
     setDays(val);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      setSaving(true);
-      const parsed = val ? Math.max(min, Math.round(Number(val))) : fallback;
-      await saveUserSettings(createClient(), { [column]: parsed });
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-      setSaving(false);
-    }, 800);
+    void save({ [column]: val ? Math.max(min, Math.round(Number(val))) : fallback }, 800);
   };
 
   return { days, saving, changeDays };
@@ -49,12 +40,12 @@ function useDaysSetting(column: HouseholdDaysColumn, fallback: number, min: numb
 export function HouseholdSettings() {
   const lead = useDaysSetting("reminder_lead_days", DEFAULT_LEAD_DAYS, 0);
   const upcoming = useDaysSetting("tasks_upcoming_days", DEFAULT_UPCOMING_WINDOW_DAYS, 1);
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
   const canStartPrivate = useModules().server("tasks.default-private");
   const [startPrivate, setStartPrivate] = useUserSetting(
     "tasks_default_private",
     userSettings?.tasks_default_private,
-    { client: createClient, refresh },
+    useSettingsApp(),
   );
 
   return (

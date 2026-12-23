@@ -8,7 +8,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { OfflineHint } from '@/components/offline-hint';
 import type { CostDocument, DocType } from '@homeup/core';
 import { dialog } from '@homeup/core';
-import { deleteCostDocument, gateFileUrl, gateRemoveFile, gateUpload, getEnabledModules, insertCostDocument, isFeatureEnabled, listCostDocuments } from '@homeup/core';
+import { deleteCostDocument, gateFileUrl, gateUpload, getEnabledModules, insertCostDocument, isFeatureEnabled, listCostDocuments } from '@homeup/core';
 import { registerDocument, linkDocument, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
 import { FileText, Upload, Trash2, Loader2, ExternalLink } from "@/components/ui/icons";
 
@@ -129,11 +129,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
 
   const handleDelete = async (doc: CostDocument) => {
     if (!(await dialog.confirm({ title: `Delete "${doc.filename}"?`, destructive: true }))) return;
-    const supabase = createClient();
-    if ((await gateRemoveFile(BUCKET, doc.storage_path)) === undefined) {
-      await supabase.storage.from(BUCKET).remove([doc.storage_path]);
-    }
-    await deleteCostDocument(supabase, doc.id);
+    if (!(await deleteCostDocument(createClient(), doc))) setError("Couldn't delete one document");
     await load();
   };
 

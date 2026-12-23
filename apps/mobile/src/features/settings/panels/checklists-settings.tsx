@@ -5,46 +5,30 @@
 // section-preferences.tsx; applies live, no Save (M4). Each list can still
 // override these on this device from its own header menu
 // (use-checklist-view-prefs.ts) — these are just the starting point.
-import { saveUserSettings, CHECKLIST_SORT_OPTIONS } from "@homeup/core";
+import { CHECKLIST_SORT_OPTIONS } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { ListChecks } from '@homeup/ui/src/icons';
 import { SegmentedControl } from '@homeup/ui';
 import { type ChecklistSortMode } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
-async function persist(payload: Record<string, unknown>) {
-  try {
-    await saveUserSettings(getCurrentSupabaseClient(), payload);
-  } catch {
-    // Offline, or the client isn't bound yet — local state already reflects
-    // the change; the next successful edit will persist it.
-  }
-}
 
 export function ChecklistsSettings() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save } = useSaveSettings();
 
   const completedToBottom = userSettings?.checklists_completed_to_bottom ?? true;
   const collapseCompleted = userSettings?.checklists_collapse_completed ?? false;
   const defaultSort = (userSettings?.checklists_default_sort as ChecklistSortMode | null) ?? 'manual';
 
-  const toggleCompletedToBottom = async (on: boolean) => {
-    await persist({ checklists_completed_to_bottom: on });
-    await refresh();
-  };
+  const toggleCompletedToBottom = (on: boolean) => save({ checklists_completed_to_bottom: on });
 
-  const toggleCollapseCompleted = async (on: boolean) => {
-    await persist({ checklists_collapse_completed: on });
-    await refresh();
-  };
+  const toggleCollapseCompleted = (on: boolean) => save({ checklists_collapse_completed: on });
 
-  const changeDefaultSort = async (mode: ChecklistSortMode) => {
-    await persist({ checklists_default_sort: mode });
-    await refresh();
-  };
+  const changeDefaultSort = (mode: ChecklistSortMode) => save({ checklists_default_sort: mode });
 
   return (
     <SettingsPanel

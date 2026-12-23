@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { UserSettings } from '../types';
 import { createWriteGate } from '../hero';
-import { saveUserSettings } from '../module-settings';
+import { saveSetting } from '../use-user-setting';
 
 type Countdown = UserSettings['home_hero_countdown'];
 
@@ -61,7 +61,7 @@ export function useHeroModuleConfig({ userSettings, currentUserId, refresh }: He
       async (next) => {
         const userId = currentUserIdRef.current;
         if (!userId) return;
-        await saveUserSettings(getClientRef.current(), { home_hero_countdown: next }, { userId });
+        await saveSetting(getClientRef.current, { home_hero_countdown: next }, { userId });
         // Reload either way: a refused write puts the stored value back on screen.
         await refreshRef.current();
       },
@@ -91,20 +91,22 @@ export function useHeroModuleConfig({ userSettings, currentUserId, refresh }: He
     configRef.current = next;
     setConfig(next);
 
-    const supabase = getClient();
     pendingWrites.current += 1;
     const write = writeQueue.current.then(() =>
-      saveUserSettings(supabase, { home_hero_modules: next }, { userId: currentUserId })
+      saveSetting(getClient, { home_hero_modules: next }, { userId: currentUserId })
     );
     writeQueue.current = write.then(
       () => undefined,
       () => undefined
     );
+    let saved = false;
     try {
-      await write;
+      saved = await write;
       await refresh();
     } finally {
       pendingWrites.current -= 1;
+      // Not saved: the stored toggles come back, unless a later change is still on its way.
+      if (!saved && pendingWrites.current === 0) setSettleTick((t) => t + 1);
     }
   };
 

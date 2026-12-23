@@ -25,7 +25,7 @@ import { useParams, useRouter } from "next/navigation";
 import { use$ } from "@legendapp/state/react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreAnswered, currencySymbol, updateHomeProfile } from "@homeup/core";
+import { OWNER_ONLY_ERROR, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, formatRelativeDay, useReconnectSync, useStoreHelpers, useStoreAnswered, currencySymbol, updateHomeProfile } from "@homeup/core";
 import type { Agent, Apartment, ApartmentAgent, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { geocodeAddress } from "@/lib/gateways/maps";
@@ -179,7 +179,7 @@ export default function ApartmentPage() {
         });
 
       if (error) {
-        toast.error("Failed to set home profile");
+        toast.error(error.message === OWNER_ONLY_ERROR ? OWNER_ONLY_ERROR : "Failed to set home profile");
       } else {
         toast.success("Home profile updated from this listing");
         refresh();

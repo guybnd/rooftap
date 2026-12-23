@@ -1,12 +1,11 @@
 "use client";
 
-import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect } from "react";
 import { useSectionSettings } from "@/lib/use-section";
 import { getEnabledSections, useModules } from "@homeup/core";
 import { sectionIcons } from "@/lib/section-icons";
 import { useDataCache } from "@/lib/data-cache";
-import { createClient } from "@/lib/supabase/client";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { Button } from "@/components/ui/button";
 import {
   SettingsChoiceRow,
@@ -19,11 +18,11 @@ import { History, Loader2, SlidersHorizontal } from "@/components/ui/icons";
 
 export function SectionPreferences() {
   const { settings, loading, updateDefaultSection } = useSectionSettings();
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, saving: savingCalendarToggle } = useSaveSettings();
   const modules = useModules();
   const [selectedDefault, setSelectedDefault] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [savingCalendarToggle, setSavingCalendarToggle] = useState(false);
 
   useEffect(() => {
     if (!loading) {
@@ -42,18 +41,7 @@ export function SectionPreferences() {
 
   const showCalendarEventsInTodo = userSettings?.calendar_show_pulled_events_in_todo ?? true;
 
-  async function handleToggleCalendarEventsInTodo() {
-    setSavingCalendarToggle(true);
-    try {
-      await saveUserSettings(createClient(), {
-        calendar_show_pulled_events_in_todo: !showCalendarEventsInTodo,
-      });
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-    } finally {
-      setSavingCalendarToggle(false);
-    }
-  }
+  const handleToggleCalendarEventsInTodo = () => save({ calendar_show_pulled_events_in_todo: !showCalendarEventsInTodo });
 
   // HOUP-50 bug 4: no early-return on `loading` here — the static section list
   // (below) renders on first paint immediately; `selectedDefault` already

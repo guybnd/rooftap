@@ -23,6 +23,7 @@ import {
 } from "@homeup/core";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
+import { LoadFailed } from "@/components/load-failed";
 import { stickerAttrs } from "@/components/ui/sticker";
 import { useCommentSendMotion } from "@/components/comment-send-motion";
 
@@ -45,6 +46,8 @@ interface EntityCommentsProps {
    * after it are marked New; null marks them all; undefined marks none.
    */
   newSince?: string | null;
+  /** Someone else's comment came in while the list is open (core useCommentsRead). */
+  onArrived?: () => void;
   /**
    * HOUP-892: the comments sheet. The box stays at the foot while the
    * comments scroll above it, and the @ list opens in place over the box.
@@ -74,6 +77,7 @@ export function EntityComments({
   itemLabel = "item",
   highlightId,
   newSince,
+  onArrived,
   pinBox = false,
   listRef,
   noun = "comment",
@@ -82,11 +86,12 @@ export function EntityComments({
   const { memberProfiles, currentUserId } = useDataCache();
   const supabase = createClient();
   const target = useMemo(() => ({ table, fkColumn, entityId }), [table, fkColumn, entityId]);
-  const { comments, loading, submitting, error, addComment, removeComment } = useEntityComments(
+  const { comments, loading, submitting, error, loadFailed, reload, addComment, removeComment } = useEntityComments(
     supabase,
     target,
     currentUserId,
-    onChanged
+    onChanged,
+    onArrived
   );
   const canTag = useModules().server("comments.mentions");
   const people = useMemo(
@@ -225,6 +230,8 @@ export function EntityComments({
       <div className="flex items-center justify-center py-3">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
+    ) : loadFailed ? (
+      <LoadFailed message="Couldn't load updates" onRetry={reload} />
     ) : comments.length === 0 ? (
       <p className="px-1 py-1 text-xs text-muted-foreground">No updates yet.</p>
     ) : (
@@ -287,6 +294,8 @@ export function EntityComments({
         <div className="flex items-center justify-center py-4">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
+      ) : loadFailed ? (
+        <LoadFailed message="Couldn't load comments" onRetry={reload} />
       ) : comments.length === 0 ? (
         <p className="py-2 text-center text-xs text-muted-foreground">
           No comments yet. Be the first to add one.

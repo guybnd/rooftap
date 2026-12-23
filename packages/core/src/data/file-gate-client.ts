@@ -9,6 +9,7 @@
 // still guard it. A server that predates the gate answers these requests in
 // its older { provider } shape, which is how it is told apart.
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDocumentStorage, type DocumentStorageEnvironment } from '../modules/documents/document-storage';
 import { reportError } from '../report';
 
@@ -95,6 +96,51 @@ export async function gateRemoveFile(bucket: string, path: string): Promise<bool
   const reply = await ask({ v: 2, op: 'delete', bucket, path });
   if (reply === 'denied') return false;
   return reply?.ok === true ? true : undefined;
+}
+
+/**
+ * Removes a stored file whose row is already gone. The row always goes first:
+ * a file can't be brought back, so a refused delete must find it still there.
+ * A failure here is only logged (and answered with false): it leaves an unused
+ * file behind, never a row without one. `older` runs on a server from before
+ * the gate.
+ */
+export async function removeStoredFile(supabase: SupabaseClient, bucket: string, path: string, older?: () => Promise<unknown>): Promise<boolean> {
+  try {
+    const gated = await gateRemoveFile(bucket, path);
+    if (gated === false) throw new Error('the server refused');
+    if (gated === undefined) {
+      const { error } = await supabase.storage.from(bucket).remove([path]);
+      if (error) throw error;
+      await older?.();
+    }
+    return true;
+  } catch (error) {
+    console.warn('[files] a stored file was not removed', error);
+    return false;
+  }
+}
+
+/**
+ * Deletes a cost receipt (a cost_documents row, which goes for good) and its
+ * file. Answers what went wrong, or null.
+ *
+ * A Just me receipt goes the other way round, file first: its row is what
+ * tells the storage rules that the file is one person's, so without the row
+ * the household could open whatever is left of it. The row stays until the
+ * file is gone, and deleting it again finishes the job.
+ */
+export async function deleteCostReceipt(supabase: SupabaseClient, id: string, bucket: string, path: string): Promise<string | null> {
+  // Every column, not `private` by name: a server from before Just me files has none.
+  const { data: row, error: unread } = await supabase.from('cost_documents').select('*').eq('id', id).maybeSingle();
+  if (unread) return unread.message;
+  const justMe = (row as { private?: boolean } | null)?.private === true;
+  if (justMe && !(await removeStoredFile(supabase, bucket, path))) return 'The file could not be deleted';
+  const { data, error } = await supabase.from('cost_documents').delete().eq('id', id).select('id');
+  if (error) return error.message;
+  if (!data?.length) return 'The server did not delete the document';
+  if (!justMe) await removeStoredFile(supabase, bucket, path);
+  return null;
 }
 
 /** The kinds of file the gate takes uploads for (apps/web/src/lib/files/kinds.ts). */

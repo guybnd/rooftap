@@ -71,7 +71,7 @@ export default function OccasionsPage() {
   const [panelsOpen, setPanelsOpen] = useState(false);
   const canSavePanels = modules.server('screen-panels');
   const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
   const features = { costs: modules.feature('occasions.costs'), shopper: modules.feature('occasions.shopper') };
   const api = useOccasions(group?.id, currentUserId, features);
   const wide = useWideLayout();

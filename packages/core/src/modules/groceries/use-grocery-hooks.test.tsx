@@ -79,7 +79,7 @@ function query(rows: unknown[]) {
   const q: Record<string, unknown> = {
     then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(res, rej),
   };
-  for (const m of ['select', 'eq', 'order']) q[m] = () => q;
+  for (const m of ['select', 'eq', 'order', 'limit']) q[m] = () => q;
   return q;
 }
 
@@ -97,6 +97,16 @@ describe('useGroceryAux', () => {
     const first = result.current;
     rerender();
     expect(result.current).toBe(first);
+  });
+
+  it("reads the aisles again when an item lands in one another member made", async () => {
+    let rows = [{ id: 'a1', name: 'Pets', sort_order: 0 }];
+    const getClient = () => fakeClient(rows);
+    const { result, rerender } = renderHook(({ items }) => useGroceryAux('g3', getClient, items), { initialProps: { items: [item()] } });
+    await waitFor(() => expect(result.current.customAisles).toHaveLength(1));
+    rows = [...rows, { id: 'a2', name: 'Garden', sort_order: 1 }];
+    rerender({ items: [item(), item({ id: 'gi2', aisle: 'Garden' })] });
+    await waitFor(() => expect(result.current.customAisles.map((a) => a.name)).toEqual(['Pets', 'Garden']));
   });
 
   it('fetches nothing without a group, and survives a client that throws', async () => {

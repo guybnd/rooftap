@@ -69,7 +69,7 @@ export function hardShadow(drop: PopDropSpec): string {
 
 const RADIUS_KEYS = ['borderRadius', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'] as const;
 /** What a face paints: its fill and its outline. The outline's width stays on the box too, so the content keeps its inset. */
-const PAINT_KEYS = ['backgroundColor', 'borderColor', 'borderStyle'] as const;
+const PAINT_KEYS = ['backgroundColor', 'borderColor', 'borderStyle', 'outlineColor', 'outlineOffset', 'outlineStyle', 'outlineWidth'] as const;
 
 /** The corner radii of a style, as their own style. */
 export function cornersOf(style: PlainStyle | null | undefined): Record<string, unknown> {

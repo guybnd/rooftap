@@ -186,6 +186,7 @@ describe("toolData", () => {
         const q = {
           select: (cols: string) => (selects.push(cols), q),
           eq: () => q,
+          order: () => q,
           then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
         };
         return q;

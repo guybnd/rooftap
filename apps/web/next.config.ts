@@ -56,6 +56,10 @@ const withSerwist = withSerwistInit({
   // FLUX-1547: also populate the document/RSC caches on client-side (next/link)
   // navigations, not only cold document loads.
   cacheOnNavigation: true,
+  // The default reloads the page on every "online" event, so a short drop
+  // wiped whatever was being typed. The stores send and refresh by themselves
+  // on reconnect, and the offline page reloads itself (reload-when-back.ts).
+  reloadOnOnline: false,
   manifestTransforms: [
     (entries) => {
       const offlineShellRevision = createHash("md5")

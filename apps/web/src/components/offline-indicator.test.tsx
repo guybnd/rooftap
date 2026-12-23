@@ -111,8 +111,9 @@ describe("OfflineIndicator", () => {
 
     await renderIndicator();
 
-    expect(container.textContent).toContain("A change to household tasks couldn't be saved.");
-    expect(container.textContent).toContain("statement timeout");
+    expect(container.textContent).toContain("A change in Tasks & Reminders couldn't be saved. Others can't see it.");
+    // The database's own words mean nothing to the person.
+    expect(container.textContent).not.toContain("statement timeout");
 
     const button = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Dismiss");
     await act(async () => {

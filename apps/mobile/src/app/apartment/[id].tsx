@@ -91,7 +91,7 @@ import { ChecklistScoring } from '@/features/homesearch/checklist-scoring';
 import { PhotoGallery } from '@/features/homesearch/photo-gallery';
 import { PreliminaryScoreDetail } from '@/features/homesearch/preliminary-score';
 import { fetchNearestPoiDistances, geocodeAddress } from '@/lib/geocode-api';
-import { updateHomeProfile, useRows } from '@homeup/core';
+import { OWNER_ONLY_ERROR, updateHomeProfile, useRows } from '@homeup/core';
 import { displayLocale } from '@homeup/core';
 
 type ViewMode = 'full' | 'checklist';
@@ -270,7 +270,8 @@ export default function ApartmentDetailScreen() {
           home_lng: apartment.lng,
           chosen_apartment_id: apartment.id,
         });
-      if (!error) await refresh();
+      if (error) toast.error(error.message === OWNER_ONLY_ERROR ? OWNER_ONLY_ERROR : "Couldn't set this as your home. Try again");
+      else await refresh();
     } finally {
       setSettingAsHome(false);
     }

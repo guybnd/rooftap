@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Home as HomeIcon, Link as LinkIcon, X } from '@homeup/ui/src/icons';
 import { Text, Button, DatePicker, FieldRow, FormSection, Input } from '@homeup/ui';
 import { SettingsPanel } from './settings-panel';
-import { addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, updateHomeProfile, useModules } from '@homeup/core';
+import { OWNER_ONLY_ERROR, addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, updateHomeProfile, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { geocodeAddress } from '@/lib/geocode-api';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -103,7 +103,7 @@ export function HomeProfileSettings() {
       }
 
       if (updateError) {
-        setError("Couldn't save. Try again");
+        setError(updateError.message === OWNER_ONLY_ERROR ? OWNER_ONLY_ERROR : "Couldn't save. Try again");
       } else {
         if (reminderFailed) setError("Saved, but the lease reminder didn't update. Save again to retry");
         await refresh();
@@ -126,7 +126,7 @@ export function HomeProfileSettings() {
       const updateError = await updateHomeProfile(supabase, group.id, { chosen_apartment_id: null });
 
       if (updateError) {
-        setError("Couldn't unlink apartment. Try again");
+        setError(updateError.message === OWNER_ONLY_ERROR ? OWNER_ONLY_ERROR : "Couldn't unlink apartment. Try again");
       } else {
         await refresh();
       }

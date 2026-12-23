@@ -7,7 +7,6 @@
 // from. Reads/writes default_section + calendar_show_pulled_events_in_todo
 // straight off `userSettings` via the same persist-then-refresh upsert
 // pattern this ticket's household-settings.tsx/costs-settings.tsx panels use.
-import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { History, SlidersHorizontal } from '@homeup/ui/src/icons';
@@ -15,24 +14,14 @@ import { Button, Text } from '@homeup/ui';
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 import { getEnabledSections, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { sectionIcons } from '@/lib/section-icons';
 
-async function persistUserSettings(payload: Record<string, unknown>) {
-  try {
-    await saveUserSettings(getCurrentSupabaseClient(), payload);
-  } catch {
-    // Offline, or the client isn't bound yet — local state already reflects
-    // the change; the next successful edit will persist it.
-  }
-}
-
 export function SectionPreferences() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, saving } = useSaveSettings();
   const modules = useModules();
   const [selectedDefault, setSelectedDefault] = React.useState<string | null>(null);
-  const [saving, setSaving] = React.useState(false);
-  const [savingCalendarToggle, setSavingCalendarToggle] = React.useState(false);
   // Hydrate the radio selection once from the loaded settings row, then this
   // becomes the source of truth for local edits (mirrors household/costs
   // settings' single-hydrate-effect pattern).
@@ -47,25 +36,8 @@ export function SectionPreferences() {
   const hasChanged = selectedDefault !== (userSettings?.default_section ?? null);
   const showCalendarEventsInTodo = userSettings?.calendar_show_pulled_events_in_todo ?? true;
 
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      await persistUserSettings({ default_section: selectedDefault });
-      await refresh();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleToggleCalendarEventsInTodo = async () => {
-    setSavingCalendarToggle(true);
-    try {
-      await persistUserSettings({ calendar_show_pulled_events_in_todo: !showCalendarEventsInTodo });
-      await refresh();
-    } finally {
-      setSavingCalendarToggle(false);
-    }
-  };
+  const handleSave = () => save({ default_section: selectedDefault });
+  const handleToggleCalendarEventsInTodo = () => save({ calendar_show_pulled_events_in_todo: !showCalendarEventsInTodo });
 
   return (
     <SettingsPanel icon={SlidersHorizontal} title="Tile preferences">
@@ -109,7 +81,7 @@ export function SectionPreferences() {
             description="Show events pulled from Google Calendar on Home's to-do feed. Events Rooftap pushed to Google are never pulled back."
             checked={showCalendarEventsInTodo}
             onChange={() => void handleToggleCalendarEventsInTodo()}
-            disabled={savingCalendarToggle}
+            disabled={saving}
           />
         </SettingsInset>
       )}

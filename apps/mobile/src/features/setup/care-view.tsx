@@ -157,7 +157,7 @@ export function CareView({
   const [panelsOpen, setPanelsOpen] = React.useState(false);
   const canSavePanels = modules.server('screen-panels');
   const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
-  const panels = useScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const panels = useScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
   const careToday = todayISO();
   const kpis = React.useMemo(() => careKpis(jobs, careToday), [jobs, careToday]);
   const year = React.useMemo(() => careYearStrip(jobs, careToday), [jobs, careToday]);

@@ -24,6 +24,9 @@ export interface UseEntityCommentsResult {
   loading: boolean;
   submitting: boolean;
   error: string | null;
+  /** The comments could not be read: say so with Try again (`reload`), never "no comments". */
+  loadFailed: boolean;
+  reload: () => void;
   /** Resolves true on success, false on failure (caller decides whether to restore input text). */
   addComment: (content: string, mentions?: readonly string[]) => Promise<boolean>;
   removeComment: (commentId: string) => Promise<void>;
@@ -33,26 +36,39 @@ export function useEntityComments(
   supabase: SupabaseClient,
   target: EntityCommentsTarget,
   currentUserId: string | null | undefined,
-  onChanged?: () => void
+  onChanged?: () => void,
+  /** Someone else's comment came in while the list is open (useCommentsRead's `onArrived`). */
+  onArrived?: () => void
 ): UseEntityCommentsResult {
   const [comments, setComments] = useState<EntityComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const reload = useCallback(() => setTries((n) => n + 1), []);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    listEntityComments(supabase, target).then((rows) => {
-      if (cancelled) return;
-      setComments(rows);
-      setLoading(false);
-    });
+    setLoadFailed(false);
+    listEntityComments(supabase, target)
+      .then(
+        (rows) => {
+          if (!cancelled) setComments(rows);
+        },
+        () => {
+          if (!cancelled) setLoadFailed(true);
+        }
+      )
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, target.table, target.fkColumn, target.entityId]);
+  }, [supabase, target.table, target.fkColumn, target.entityId, tries]);
 
   // HOUP-920 (arrive=A): someone else's comment comes in live while the list
   // is open, marked 'arrived' so it plays its move once. Your own echo is
@@ -61,8 +77,16 @@ export function useEntityComments(
   // Posts from this box still in flight, so their echo is not taken twice.
   // Your own comments from another device or the Assistant still come in.
   const posting = useRef<string[]>([]);
+  const arrived = useRef(onArrived);
+  arrived.current = onArrived;
   const onLive = useCallback(
     (payload: GroupRowPayload) => {
+      if (payload.eventType === 'DELETE') {
+        const gone = (payload.old as { id?: string } | undefined)?.id;
+        // Every household's deletes come by here: only one on show changes anything.
+        if (gone) setComments((prev) => (prev.some((c) => c.id === gone) ? prev.filter((c) => c.id !== gone) : prev));
+        return;
+      }
       if (payload.eventType !== 'INSERT') return;
       const row = payload.new as unknown as EntityComment;
       if (!row?.id) return;
@@ -74,12 +98,14 @@ export function useEntityComments(
         }
       }
       setComments((prev) => (prev.some((c) => c.id === row.id) ? prev : [{ ...row, fresh: 'arrived' }, ...prev]));
+      if (row.user_id !== currentUserId) arrived.current?.();
     },
     [currentUserId]
   );
   useTableRealtime({
     table: target.table,
     filter: `${target.fkColumn}=eq.${target.entityId}`,
+    allDeletes: true,
     enabled: !!target.entityId && !!currentUserId && storeEnvironmentReady(),
     onChange: onLive,
   });
@@ -145,7 +171,7 @@ export function useEntityComments(
     [supabase, target.table, comments, onChanged]
   );
 
-  return { comments, loading, submitting, error, addComment, removeComment };
+  return { comments, loading, submitting, error, loadFailed, reload, addComment, removeComment };
 }
 
 export interface UseEntityCommentCountResult {
@@ -174,11 +200,16 @@ export function useEntityCommentCount(
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    summarizeEntityComments(supabase, target).then((s) => {
-      if (cancelled) return;
-      setSummary(s);
-      setLoading(false);
-    });
+    summarizeEntityComments(supabase, target)
+      .then((s) => {
+        if (!cancelled) setSummary(s);
+      })
+      .catch(() => {
+        // A failed load keeps the last summary.
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };

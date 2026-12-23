@@ -8,6 +8,7 @@ import * as React from 'react';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './text';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
+import { boxLine } from '../lib/ink-line';
 import { ITEM_MOVES, POP_LIFT, POP_MOVE_CORNERS, popColour, popPick, type PopLook } from '@homeup/core';
 
 const corners = ([tl, tr, br, bl]: readonly number[]) => ({
@@ -60,7 +61,7 @@ export function PopMoveSticker({ kind, label, icon, ink, look, size, onPress, dr
           accessibilityRole="button"
           accessibilityLabel={label}
           style={[
-            s.shape,
+            boxLine(2.5, ink, s.shape),
             {
               height: s.height,
               paddingLeft: s.padLeft,
@@ -69,8 +70,6 @@ export function PopMoveSticker({ kind, label, icon, ink, look, size, onPress, dr
               alignItems: 'center',
               gap: MARK_GAP[size] ?? 5,
               backgroundColor: popPick(look, fill),
-              borderColor: ink,
-              borderWidth: 2.5,
             },
           ]}
         >

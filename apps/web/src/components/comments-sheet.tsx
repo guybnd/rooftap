@@ -77,14 +77,15 @@ export function CommentsSheetHost() {
 function SheetComments({ target, listRef }: { target: CommentsSheetTarget; listRef: (el: HTMLElement | null) => void }) {
   const { currentUserId } = useDataCache();
   const supabase = useMemo(() => createClient(), []);
-  const newSince = useCommentsRead(supabase, currentUserId, target.kind, target.entityId);
+  const read = useCommentsRead(supabase, currentUserId, target.kind, target.entityId);
   return (
     <EntityComments
       {...commentsSheetSource(target)}
       onChanged={target.onChanged}
       privacy={target.privacy}
       highlightId={target.highlightId}
-      newSince={newSince}
+      newSince={read.since}
+      onArrived={read.onArrived}
       pinBox
       listRef={listRef}
     />

@@ -321,6 +321,7 @@ function makeListingSupabase(rowsByTable: Record<string, unknown[]>) {
       eq: () => builder,
       not: () => builder,
       order: () => builder,
+      limit: () => builder,
       then: (resolve: (r: QueryResult) => unknown) => resolve({ data: rowsByTable[table] ?? [], error: null }),
     };
     return builder;

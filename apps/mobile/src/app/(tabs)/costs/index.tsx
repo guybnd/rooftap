@@ -31,9 +31,7 @@ import {
   toISODate,
   type Apartment,
   type CostInsightMarks,
-  type UserSettings,
   readRecentSpendPrefs,
-  saveUserSettings,
   COSTS_PANELS,
   useScreenPanels,
   type ScreenPanelsPrefs,
@@ -50,6 +48,7 @@ import {
   memberLabel,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { randomUUID } from '@/lib/uuid';
@@ -121,9 +120,7 @@ function CostsScreenBody() {
     if (userSettings?.costs_hide_section_suggestions != null) setHideSectionSuggestions(userSettings.costs_hide_section_suggestions);
   }, [cacheLoading, userSettings]);
 
-  const persistSettings = React.useCallback(async (payload: Partial<UserSettings>) => {
-    await saveUserSettings(getCurrentSupabaseClient(), payload);
-  }, []);
+  const { save: persistSettings } = useSaveSettings();
 
   // Money insights: what this person hid and the subscriptions they kept
   // (user_settings.money_insight_marks). Older servers lack the column: the
@@ -131,9 +128,9 @@ function CostsScreenBody() {
   const insightsOn = modules.isEnabled('money-insights');
   const canSaveMarks = modules.server('costs.insight-marks');
   const canSavePanels = modules.server('screen-panels');
-  const savePanels = React.useCallback((next: ScreenPanelsPrefs) => void persistSettings({ screen_panels: next }), [persistSettings]);
+  const savePanels = React.useCallback((next: ScreenPanelsPrefs) => persistSettings({ screen_panels: next }), [persistSettings]);
   const panels = useScreenPanels('costs', COSTS_PANELS, userSettings?.screen_panels, canSavePanels ? savePanels : null);
-  const saveMarks = React.useCallback((marks: CostInsightMarks) => void persistSettings({ money_insight_marks: marks }), [persistSettings]);
+  const saveMarks = React.useCallback((marks: CostInsightMarks) => persistSettings({ money_insight_marks: marks }), [persistSettings]);
   const [insightMarks, updateMarks] = useInsightMarks(userSettings?.money_insight_marks, canSaveMarks ? saveMarks : null);
   // Assistant summaries (money-summary.ts) and recent spending (recent-spend.ts) are set in Costs settings.
   const canSummarise = insightsOn && modules.isEnabled('assistant');
@@ -163,7 +160,9 @@ function CostsScreenBody() {
 
   const dismissSectionSuggestions = () => {
     setHideSectionSuggestions(true);
-    void persistSettings({ costs_hide_section_suggestions: true });
+    void persistSettings({ costs_hide_section_suggestions: true }).then((saved) => {
+      if (!saved) setHideSectionSuggestions(false);
+    });
   };
 
   const openItem = (it: CostItem) => {

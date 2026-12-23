@@ -79,6 +79,16 @@ const SECURE_STORE_ALLOWED: Record<string, string> = {
   "apps/mobile/src/lib/local-prefs.ts": "moves old UI flags out of SecureStore once",
 };
 
+/** Saves that don't tell the person, or tell them another way. */
+const QUIET_SAVE_ALLOWED: Record<string, string> = {
+  "packages/core/src/module-settings.ts": "the writer itself",
+  "packages/core/src/use-user-setting.ts": "saveSetting, which says when a save failed",
+  "apps/web/src/lib/use-section.ts": "the last used tile: nobody chose it, the next visit writes it again",
+  "apps/web/src/app/groceries/page.tsx": "the sort order: a pending marker keeps it in this browser until it saved",
+  "apps/web/src/components/appointment-modal.tsx": "the usual length, saved on the side of an appointment",
+  "apps/mobile/src/features/appointments/appointment-modal.tsx": "the usual length, saved on the side of an appointment",
+};
+
 describe("settings gateway", () => {
   it("finds the source files", () => {
     expect(sourceFiles("apps/web/src").length).toBeGreaterThan(100);
@@ -100,6 +110,16 @@ describe("settings gateway", () => {
       });
     }
     expect(found).toEqual([]);
+  });
+
+  it("never lets a setting fail to save in silence", () => {
+    checkAllowed(
+      "QUIET_SAVE_ALLOWED",
+      sourceFiles("apps/web/src", "apps/mobile/src", "packages/core/src").filter((f) => !isServerFile(f)),
+      /\bsaveUserSettings\(/,
+      QUIET_SAVE_ALLOWED,
+      "Save through useSaveSettings (each app's lib/use-save-settings.ts) or core saveSetting, and put the stored value back on false:",
+    );
   });
 
   it("touches localStorage on the web only in the local prefs adapter", () => {

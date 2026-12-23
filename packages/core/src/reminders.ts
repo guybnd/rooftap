@@ -5,6 +5,7 @@
 // the original cost-only cost-reminders.ts (which now delegates here).
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readAllRows } from './data/read-all-rows';
 import { addDaysISO, todayISO } from './date-utils';
 
 export const REMINDER_LEAD_DAYS = 14;
@@ -234,10 +235,8 @@ export async function listDocumentReminderTasks(
   supabase: SupabaseClient,
   groupId: string,
 ): Promise<{ id: string; template_key: string | null }[]> {
-  const { data } = await supabase
-    .from('household_tasks')
-    .select('id, template_key')
-    .eq('group_id', groupId)
-    .like('template_key', 'doc-reminder:%');
-  return (data ?? []) as { id: string; template_key: string | null }[];
+  const { data } = await readAllRows<{ id: string; template_key: string | null }>(() =>
+    supabase.from('household_tasks').select('id, template_key').eq('group_id', groupId).like('template_key', 'doc-reminder:%'),
+  );
+  return data ?? [];
 }

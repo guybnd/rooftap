@@ -1,7 +1,7 @@
 "use client";
 
-import { fetchCustomAisles, saveUserSettings, GROCERY_UNIT_SUGGESTIONS } from "@homeup/core";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { fetchCustomAisles, GROCERY_UNIT_SUGGESTIONS } from "@homeup/core";
+import { useState, useEffect, useRef } from "react";
 import {
   DndContext,
   DragEndEvent,
@@ -21,6 +21,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingsLabel, SettingsPanel } from "@/components/settings-panel";
@@ -37,13 +38,24 @@ import { ShoppingCart, RotateCcw, GripVertical } from "@/components/ui/icons";
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { removeLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
+/** This browser's copy of the aisle order, for the first paint. */
+function keepOrderHere(order: string[] | null | undefined) {
+  try {
+    if (order?.length) writeLocalPref('groceries.aisleOrder', JSON.stringify(order));
+    else removeLocalPref('groceries.aisleOrder');
+  } catch {
+    /* storage blocked */
+  }
+}
+
 /**
  * FLUX-65: Groceries aisle settings. Drag the rows to reorder how aisles group on
  * your shopping list (synced via user_settings.grocery_aisle_order), and set a
  * default unit per aisle (user_settings.grocery_aisle_units) that prefills new items.
  */
 export function GroceriesSettings() {
-  const { userSettings, group, refresh } = useDataCache();
+  const { userSettings, group } = useDataCache();
+  const { save, failed } = useSaveSettings();
 
   const [customAisles, setCustomAisles] = useState<GroceryCustomAisle[]>([]);
   const [order, setOrder] = useState<string[]>(AISLE_ORDER as string[]);
@@ -59,12 +71,19 @@ export function GroceriesSettings() {
     void fetchCustomAisles(supabase, group.id).then(setCustomAisles);
   }, [group?.id]);
 
+  // A save that failed: fill both in again from the stored settings.
+  useEffect(() => {
+    if (!failed) return;
+    orderHydratedRef.current = false;
+    unitsHydratedRef.current = false;
+  }, [failed]);
+
   // Hydrate units once from synced settings (DB wins).
   useEffect(() => {
     if (unitsHydratedRef.current || !userSettings) return;
     unitsHydratedRef.current = true;
     setUnits(userSettings.grocery_aisle_units ?? {});
-  }, [userSettings]);
+  }, [userSettings, failed]);
 
   // Build the order: DB order on first hydration, preserved thereafter, always
   // re-merged with every built-in + custom aisle so late-loading aisles appear.
@@ -81,7 +100,7 @@ export function GroceriesSettings() {
       // Avoid churn when nothing actually changed.
       return merged.length === prev.length && merged.every((a, i) => a === prev[i]) ? prev : merged;
     });
-  }, [userSettings, customAisles]);
+  }, [userSettings, customAisles, failed]);
 
   const isCustomOrder =
     Array.isArray(userSettings?.grocery_aisle_order) && userSettings!.grocery_aisle_order!.length > 0;
@@ -91,23 +110,10 @@ export function GroceriesSettings() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const persist = useCallback(
-    async (payload: {
-      grocery_aisle_order?: string[] | null;
-      grocery_aisle_units?: Record<string, string>;
-      grocery_suggest_dismiss?: string | null;
-    }) => {
-      await saveUserSettings(createClient(), payload);
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-    },
-    [refresh],
-  );
-
   const dismissSetting: GroceryDismissSetting =
     resolveGroceryDismissAction(userSettings?.grocery_suggest_dismiss) ?? "ask";
   const changeDismiss = (setting: GroceryDismissSetting) =>
-    void persist({ grocery_suggest_dismiss: groceryDismissSettingValue(setting) });
+    void save({ grocery_suggest_dismiss: groceryDismissSettingValue(setting) });
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -117,31 +123,28 @@ export function GroceriesSettings() {
     if (oldIdx === -1 || newIdx === -1) return;
     const next = arrayMove(order, oldIdx, newIdx);
     setOrder(next);
-    try { writeLocalPref('groceries.aisleOrder', JSON.stringify(next)); } catch { /* noop */ }
-    void persist({ grocery_aisle_order: next });
-  };
-
-  // Debounce unit edits so typing doesn't hammer the DB.
-  const unitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setUnit = (aisle: string, value: string) => {
-    setUnits((prev) => {
-      const next = { ...prev };
-      if (value.trim()) next[aisle] = value.trim();
-      else delete next[aisle];
-      if (unitTimer.current) clearTimeout(unitTimer.current);
-      unitTimer.current = setTimeout(() => void persist({ grocery_aisle_units: next }), 600);
-      return next;
+    keepOrderHere(next);
+    void save({ grocery_aisle_order: next }).then((saved) => {
+      if (!saved) keepOrderHere(userSettings?.grocery_aisle_order);
     });
   };
-  useEffect(() => () => { if (unitTimer.current) clearTimeout(unitTimer.current); }, []);
+
+  const setUnit = (aisle: string, value: string) => {
+    const next = { ...units };
+    if (value.trim()) next[aisle] = value.trim();
+    else delete next[aisle];
+    setUnits(next);
+    // Once typing settles, not on every letter.
+    void save({ grocery_aisle_units: next }, 600);
+  };
 
   const resetOrder = async () => {
     setResetting(true);
     try {
       orderHydratedRef.current = true; // keep DB-null from re-applying a stale order
       setOrder([...(AISLE_ORDER as string[]), ...customAisles.map((a) => a.name)]);
-      try { removeLocalPref('groceries.aisleOrder'); } catch { /* noop */ }
-      await persist({ grocery_aisle_order: null });
+      keepOrderHere(null);
+      if (!(await save({ grocery_aisle_order: null }))) keepOrderHere(userSettings?.grocery_aisle_order);
     } finally {
       setResetting(false);
     }

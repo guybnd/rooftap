@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDataCache } from '@/lib/data-cache';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { createClient } from '@/lib/supabase/client';
-import type { CostItem, CostCategory, Apartment, CostInsightMarks, SubscriptionLine, UserSettings } from '@homeup/core';
+import type { CostItem, CostCategory, Apartment, CostInsightMarks, SubscriptionLine } from '@homeup/core';
 import { toast } from '@/lib/toast';
 import { ArrowLeft, X } from "@/components/ui/icons";
 import {
@@ -22,7 +23,7 @@ import {
   pageReady,
   memberLabel,
 } from '@homeup/core';
-import { COSTS_PANELS, useScreenPanels, type ScreenPanelsPrefs, deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, saveUserSettings, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
+import { COSTS_PANELS, useScreenPanels, type ScreenPanelsPrefs, deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -43,7 +44,7 @@ import { SkeletonPage } from "@/components/ui/skeleton";
 // sheet, and "All payments" (the raw bank list, behind the ⋯ menu).
 
 export default function CostsPage() {
-  const { group, memberProfiles, currentUserId, userSettings, refresh: refreshCache, loading: cacheLoading } = useDataCache();
+  const { group, memberProfiles, currentUserId, userSettings, loading: cacheLoading } = useDataCache();
   const modules = useModules();
   // A link to one cost line (?focus=<id>, the Assistant's rows) opens its category.
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -91,16 +92,13 @@ export default function CostsPage() {
     if (userSettings?.costs_hide_section_suggestions != null) setHideSectionSuggestions(userSettings.costs_hide_section_suggestions);
   }, [cacheLoading, userSettings]);
 
-  const persistSettings = useCallback(
-    async (payload: Partial<UserSettings>) => {
-      if (await saveUserSettings(createClient(), payload)) refreshCache();
-    },
-    [refreshCache],
-  );
+  const { save: persistSettings } = useSaveSettings();
 
   const dismissSectionSuggestions = () => {
     setHideSectionSuggestions(true);
-    persistSettings({ costs_hide_section_suggestions: true });
+    void persistSettings({ costs_hide_section_suggestions: true }).then((saved) => {
+      if (!saved) setHideSectionSuggestions(false);
+    });
   };
 
   // Money insights: what this person hid and the subscriptions they kept
@@ -109,9 +107,9 @@ export default function CostsPage() {
   const insightsOn = modules.isEnabled('money-insights');
   const canSaveMarks = modules.server('costs.insight-marks');
   const canSavePanels = modules.server('screen-panels');
-  const savePanels = useCallback((next: ScreenPanelsPrefs) => void persistSettings({ screen_panels: next }), [persistSettings]);
+  const savePanels = useCallback((next: ScreenPanelsPrefs) => persistSettings({ screen_panels: next }), [persistSettings]);
   const panels = useScreenPanels('costs', COSTS_PANELS, userSettings?.screen_panels, canSavePanels ? savePanels : null);
-  const saveMarks = useCallback((marks: CostInsightMarks) => void persistSettings({ money_insight_marks: marks }), [persistSettings]);
+  const saveMarks = useCallback((marks: CostInsightMarks) => persistSettings({ money_insight_marks: marks }), [persistSettings]);
   const [insightMarks, updateMarks] = useInsightMarks(userSettings?.money_insight_marks, canSaveMarks ? saveMarks : null);
   // Assistant summaries (money-summary.ts) and recent spending (recent-spend.ts) are set in Costs settings.
   const canSummarise = insightsOn && modules.isEnabled('assistant');

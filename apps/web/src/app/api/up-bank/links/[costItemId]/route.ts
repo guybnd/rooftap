@@ -19,7 +19,6 @@ async function detail(req: BankCaller, costItemId: string): Promise<CostBankDeta
       from: new Date(Date.now() - LOOKBACK_MS).toISOString(),
       to: new Date(Date.now() + 86_400_000).toISOString(),
       scope: "all",
-      limit: 5000,
     }),
     req.admin.from("cost_items").select("amount, is_estimate").eq("id", costItemId).maybeSingle(),
   ]);

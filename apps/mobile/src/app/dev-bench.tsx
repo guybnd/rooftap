@@ -9,7 +9,7 @@
 // - box: bare boxes with Pop's uneven corners, one way of drawing per `draw`,
 //   to see what one shape costs a frame.
 import * as React from 'react';
-import { PixelRatio, ScrollView, View, type ViewStyle } from 'react-native';
+import { ScrollView, View, type ViewStyle } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { POP_LOOKS, isThemePreference, popDropShadow } from '@homeup/core';
@@ -25,6 +25,7 @@ import {
   Text,
 } from '@homeup/ui';
 import { ListChecks } from '@homeup/ui/src/icons';
+import { boxDrop, boxLine } from '@homeup/ui/src/lib/ink-line';
 import { Application } from '@/lib/platform/application';
 import { isDevVariant } from '@/lib/dev-sign-in';
 import { useAppTheme } from '@/lib/theme-context';
@@ -49,22 +50,13 @@ const INK = LOOK.ink;
 const UNEVEN: ViewStyle = { borderTopLeftRadius: 22, borderTopRightRadius: 26, borderBottomRightRadius: 20, borderBottomLeftRadius: 28 };
 const EVEN: ViewStyle = { borderRadius: 24 };
 const EDGE: ViewStyle = { borderWidth: LINE, borderColor: INK };
-/** The same line as EDGE, drawn as an outline inside the box: Android strokes it with no clip. */
-const LINED: ViewStyle = {
-  borderWidth: LINE,
-  borderColor: 'transparent',
-  outlineWidth: LINE,
-  outlineColor: INK,
-  outlineStyle: 'solid',
-  // Android draws an outline 0.8 px closer in than asked (OutlineDrawable gapBetweenPaths).
-  outlineOffset: -LINE + 0.8 / PixelRatio.get(),
-};
 const DROP: ViewStyle = { boxShadow: popDropShadow('xl', INK) };
 
 const DRAWS: Record<string, ViewStyle> = {
   fill: UNEVEN,
   border: { ...UNEVEN, ...EDGE },
-  line: { ...UNEVEN, ...LINED },
+  line: boxLine(LINE, INK, UNEVEN),
+  band: { ...UNEVEN, ...boxDrop({ dx: 5, dy: 6, color: INK }, UNEVEN) },
   drop: { ...UNEVEN, ...DROP },
   clip: { ...UNEVEN, overflow: 'hidden' },
   'even-border': { ...EVEN, ...EDGE },

@@ -24,6 +24,7 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useDataCache } from '@/lib/data-cache';
+import { LoadFailed } from '@/components/load-failed';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Composer, MessageBubble, Thinking } from './assistant-parts';
@@ -40,18 +41,6 @@ function ThreadLoading() {
         <div className="h-3 w-4/5 rounded-full bg-muted/40" />
         <div className="h-3 w-2/5 rounded-full bg-muted/40" />
       </div>
-    </div>
-  );
-}
-
-/** A load that failed (offline, timed out): why, and Try again. */
-function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card px-4 py-3">
-      <p className="min-w-0 flex-1 text-sm text-muted-foreground">{message}</p>
-      <Button variant="outline" className="h-11" onClick={onRetry}>
-        Try again
-      </Button>
     </div>
   );
 }

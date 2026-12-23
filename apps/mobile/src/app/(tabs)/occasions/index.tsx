@@ -99,7 +99,7 @@ export default function OccasionsScreen() {
   const [panelsOpen, setPanelsOpen] = React.useState(false);
   const canSavePanels = modules.server('screen-panels');
   const savePanels = useSaveUserSettings({ client: getCurrentSupabaseClient, refresh });
-  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const panels = useScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
   const scrollRef = React.useRef<ScrollView>(null);
   const listY = React.useRef(0);
   const features = React.useMemo(

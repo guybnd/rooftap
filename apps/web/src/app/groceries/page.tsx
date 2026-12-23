@@ -25,6 +25,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useDataCache } from '@/lib/data-cache';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { createClient } from '@/lib/supabase/client';
 import type { GroceryItem, GroceryAisle, GroceryCustomAisle, GrocerySession, GrocerySortMode } from '@homeup/core';
 import { dialog, groceryQuickAddMatches, justCleared, POP_IN_HOLD_MS } from '@homeup/core';
@@ -82,7 +83,7 @@ import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PopMenu, MenuItem, MenuLabel } from '../setup/pop-menu';
 import { getRegionProvider, groceryItems$, loyaltyCards$, sortLoyaltyCards, type LoyaltyCard, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker, pageReady } from '@homeup/core';
-import { fetchCustomAisles, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle, fetchItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, type LibraryOverride } from '@homeup/core';
+import { fetchCustomAisles, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle, fetchItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, unknownAisles, useReadForMissing, type LibraryOverride } from '@homeup/core';
 import { TrackShopPrompt, ShopTrackingPill, FinishShopSheet, TrackShopLink } from './grocery-session-panel';
 import { uploadReceipt } from '@/lib/grocery-sessions';
 import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
@@ -314,16 +315,13 @@ export default function GroceriesPage() {
     if (saved.length) setCollapsedAisles(new Set(saved));
   }, []);
 
-  const persistAisleOrder = useCallback(async (order: string[]) => {
-    saveAisleOrder(order); // localStorage mirror (offline / first paint)
-    try {
-      await saveUserSettings(createClient(), { grocery_aisle_order: order });
-      // Refresh even when the save fails, as before the settings gateway.
-      refreshCache();
-    } catch {
-      /* offline — localStorage mirror still holds the order */
-    }
-  }, [refreshCache]);
+  const { save: saveSettings } = useSaveSettings();
+  const persistAisleOrder = useCallback(async (order: string[], before: string[]) => {
+    saveAisleOrder(order); // localStorage mirror (first paint)
+    if (await saveSettings({ grocery_aisle_order: order })) return;
+    saveAisleOrder(before);
+    setAisleOrder(before);
+  }, [saveSettings]);
 
   const persistSortMode = useCallback(async (mode: GrocerySortMode) => {
     // Written unconditionally up front, mirroring persistAisleOrder: neither
@@ -389,6 +387,15 @@ export default function GroceriesPage() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  const applyCustomAisles = useCallback((aisles: GroceryCustomAisle[]) => {
+    setCustomAisles(aisles);
+    // Merge new custom aisles into order
+    setAisleOrder((prev) => {
+      const extra = aisles.map((a) => a.name).filter((n) => !prev.includes(n));
+      return extra.length ? [...prev, ...extra] : prev;
+    });
+  }, []);
+
   const fetchItems = useCallback(async () => {
     if (!group?.id) return;
     try {
@@ -401,26 +408,31 @@ export default function GroceriesPage() {
         fetchItemLibrary(supabase, group.id),
         fetchTodaySession(supabase, group.id),
       ]);
-      setCustomAisles(fetchedCustomAisles);
+      applyCustomAisles(fetchedCustomAisles);
       setLibrary(libraryRows);
       setSession(todaySession);
-      // Merge new custom aisles into order
-      if (fetchedCustomAisles.length) {
-        setAisleOrder((prev) => {
-          const extra = fetchedCustomAisles.map((a) => a.name).filter((n) => !prev.includes(n));
-          return extra.length ? [...prev, ...extra] : prev;
-        });
-      }
     } catch (err) {
       reportError('Failed to fetch grocery items:', err instanceof Error ? err.message : err);
     } finally {
       setLoading(false);
     }
-  }, [group?.id]);
+  }, [group?.id, applyCustomAisles]);
 
   useEffect(() => {
     if (group?.id) fetchItems();
   }, [group?.id, fetchItems]);
+
+  // An aisle another member just made: read when their item lands in it.
+  useReadForMissing(
+    useMemo(() => (loading ? '' : unknownAisles(items, customAisles)), [loading, items, customAisles]),
+    () => !!group?.id,
+    () => {
+      void fetchCustomAisles(createClient(), group!.id).then((aisles) => {
+        // An empty answer is a failed read here: the item's aisle is known to be missing.
+        if (aisles.length) applyCustomAisles(aisles);
+      });
+    }
+  );
 
   // ── Keep today's session cost line in sync with the cart ────────────────────
   useEffect(() => {
@@ -607,7 +619,7 @@ export default function GroceriesPage() {
       if (oldIdx === -1 || newIdx === -1) return;
       const next = arrayMove(aisleOrder, oldIdx, newIdx);
       setAisleOrder(next);
-      persistAisleOrder(next);
+      void persistAisleOrder(next, aisleOrder);
       return;
     }
 

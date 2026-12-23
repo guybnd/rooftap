@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDataCache } from "@/lib/data-cache";
 import { useLegendPendingCount } from "@/lib/legend/sync-status";
-import { dismissWriteFailures, useWriteFailures, type WriteFailure } from "@homeup/core";
+import { useWriteFailureNotice } from "@homeup/core";
 import { WifiOffIcon, Loader2Icon, CheckIcon, AlertCircleIcon } from "@/components/ui/icons";
 
 // How long the brief "synced" confirmation stays up once pending drains to 0.
@@ -18,7 +18,7 @@ export function OfflineIndicator() {
   const totalPending = useLegendPendingCount();
   // Writes the server refused (dropped from the outbox), so a change that
   // never landed is said out loud instead of hanging as "Syncing" forever.
-  const failures = useWriteFailures();
+  const refused = useWriteFailureNotice();
 
   // Tracks whether there was pending work recently, so draining to 0 shows a
   // brief "synced" confirmation instead of silently vanishing — distinct from
@@ -39,7 +39,7 @@ export function OfflineIndicator() {
     }
   }, [isOnline, totalPending]);
 
-  if (isOnline && failures.length > 0) return <WriteFailureBanner failures={failures} />;
+  if (isOnline && refused) return <WriteFailureBanner {...refused} />;
 
   if (isOnline && totalPending === 0 && !showSynced) return null;
 
@@ -104,29 +104,17 @@ function SyncChip({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function tableLabel(collection: string): string {
-  return collection.replace(/_/g, " ");
-}
-
-function WriteFailureBanner({ failures }: { failures: WriteFailure[] }) {
-  const latest = failures[failures.length - 1];
-  const count = failures.length;
+function WriteFailureBanner({ text, dismiss }: { text: string; dismiss: () => void }) {
   return (
     <div
       role="alert"
       className="mx-4 mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive md:mx-6"
     >
       <AlertCircleIcon className="mt-px h-3.5 w-3.5 shrink-0" />
-      <span className="min-w-0 flex-1">
-        {count === 1
-          ? `A change to ${tableLabel(latest.collection)} couldn't be saved.`
-          : `${count} changes couldn't be saved.`}{" "}
-        It stays on this device only.
-        <span className="mt-0.5 block break-words opacity-70">{latest.message}</span>
-      </span>
+      <span className="min-w-0 flex-1">{text}</span>
       <button
         type="button"
-        onClick={dismissWriteFailures}
+        onClick={dismiss}
         className="shrink-0 rounded-md px-2 py-0.5 font-medium hover:bg-destructive/15"
       >
         Dismiss

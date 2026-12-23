@@ -2,7 +2,7 @@
 // HOUP-893: the hooks over comment-reads.ts. useCommentsRead gives the comments
 // sheet the time I last read an item (so it marks what is new) and then marks
 // it read; useUnreadComments lists the items with new comments for Home.
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { COMMENT_KINDS, type CommentKind } from '../comments-sheet';
 import {
@@ -16,20 +16,43 @@ import {
 import { useModules } from '../modules-store';
 import { authGateway } from '../auth/gateway';
 import { reportError } from '../report';
+import { getStoreEnvironment, storeEnvironmentReady } from './store-environment';
+
+export interface CommentsRead {
+  /**
+   * When I last read this item's comments, as the sheet opened (with no mark,
+   * 30 days ago), or undefined while loading or on a server without read marks
+   * (so nothing is marked new).
+   */
+  since: string | undefined;
+  /** Someone's comment came in while the sheet is open: I am reading it now. */
+  onArrived: () => void;
+}
 
 /**
- * When I last read this item's comments, as the sheet opened (with no mark,
- * 30 days ago), or undefined while loading or on a server without read marks (so nothing is
- * marked new). Opening marks the item read.
+ * Opening an item's comments marks it read, and so does each comment that
+ * comes in while they are open. One that lands while the app is out of sight
+ * counts as read once the sheet closes, not before.
  */
 export function useCommentsRead(
   supabase: SupabaseClient,
   me: string | null | undefined,
   kind: CommentKind,
   entityId: string
-): string | undefined {
+): CommentsRead {
   const supported = useModules().server('comments.reads');
   const [since, setSince] = useState<string | undefined>(undefined);
+  /** A comment came in that is not marked read yet. */
+  const owed = useRef(false);
+  const mark = useCallback(async () => {
+    if (!supported || !me) return;
+    owed.current = false;
+    try {
+      await markCommentsRead(supabase, me, kind, entityId);
+    } catch {
+      owed.current = true;
+    }
+  }, [supabase, me, kind, entityId, supported]);
   useEffect(() => {
     setSince(undefined);
     if (!supported || !me) return;
@@ -39,16 +62,21 @@ export function useCommentsRead(
         const last = await fetchCommentRead(supabase, me, kind, entityId);
         if (!live) return;
         setSince(newCommentsSince(last));
-        await markCommentsRead(supabase, me, kind, entityId);
+        await mark();
       } catch {
         // No marks: nothing shows as new, the comments still show.
       }
     })();
     return () => {
       live = false;
+      if (owed.current) void mark();
     };
-  }, [supabase, me, kind, entityId, supported]);
-  return since;
+  }, [supabase, me, kind, entityId, supported, mark]);
+  const onArrived = useCallback(() => {
+    owed.current = true;
+    if (!storeEnvironmentReady() || getStoreEnvironment().isForeground()) void mark();
+  }, [mark]);
+  return { since, onArrived };
 }
 
 export interface UseUnreadCommentsResult {

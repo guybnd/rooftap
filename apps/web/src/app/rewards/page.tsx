@@ -65,7 +65,7 @@ export default function RewardsPage() {
   const [panelsOpen, setPanelsOpen] = useState(false);
   const canSavePanels = modules.server('screen-panels');
   const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const panels = useScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
   const rewards = useRewards(group?.id, currentUserId);

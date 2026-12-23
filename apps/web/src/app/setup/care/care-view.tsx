@@ -82,7 +82,7 @@ export function CareView({
   const [panelsOpen, setPanelsOpen] = useState(false);
   const canSavePanels = modules.server('screen-panels');
   const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const panels = useScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
   const { jobs, loaded, southern } = care;
   const today = todayISO();
 

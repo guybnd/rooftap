@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchProfileLabels, inviteToGroup } from './group-admin';
+import {
+  cancelGroupInvitation,
+  fetchProfileLabels,
+  inviteToGroup,
+  removeGroupMember,
+  renameGroup,
+  setGroupCurrency,
+  setGroupRegion,
+  setHomePlace,
+  updateHomeProfile,
+} from './group-admin';
 
 function fakeSupabase(rpcData: unknown, insertError: unknown = null) {
   const insert = vi.fn(() => Promise.resolve({ error: insertError }));
@@ -48,5 +58,26 @@ describe('fetchProfileLabels', () => {
       u2: 'e@x',
       abcdefghij: 'abcdefgh',
     });
+  });
+});
+
+// The database refuses a member's update by matching no row, without an error,
+// and "Home profile saved" showed while nothing was.
+describe('a write the server let through but that changed no row', () => {
+  const answering = (rows: unknown[]) => {
+    const q = { eq: () => q, select: () => Promise.resolve({ data: rows, error: null }), then: (r: (v: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(r) };
+    return { from: () => ({ update: () => q, delete: () => q }) } as unknown as SupabaseClient;
+  };
+  it.each<[string, (s: SupabaseClient) => Promise<{ message: string } | null>]>([
+    ['renameGroup', (s) => renameGroup(s, 'g1', 'Home')],
+    ['setGroupRegion', (s) => setGroupRegion(s, 'g1', 'AU')],
+    ['setGroupCurrency', (s) => setGroupCurrency(s, 'g1', 'EUR')],
+    ['setHomePlace', (s) => setHomePlace(s, 'g1', { address: 'x', lat: null, lng: null })],
+    ['updateHomeProfile', (s) => updateHomeProfile(s, 'g1', { lease_end_date: '2028-06-30' })],
+    ['removeGroupMember', (s) => removeGroupMember(s, 'g1', 'u1')],
+    ['cancelGroupInvitation', (s) => cancelGroupInvitation(s, 'i1')],
+  ])('%s says it failed', async (_name, write) => {
+    expect(await write(answering([]))).toMatchObject({ message: "Only the household's owner can change this" });
+    expect(await write(answering([{ id: 'x' }]))).toBeNull();
   });
 });

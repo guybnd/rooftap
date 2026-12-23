@@ -8,8 +8,6 @@ import { bankRoute, visibleBankTransactions } from "@/lib/up-bank";
 // people shows the caller's own copy once.
 
 const PAGE = 50;
-/** A month at once, up to this many rows. */
-const MONTH_MAX = 1500;
 
 export const GET = bankRoute(async (req) => {
   const beforeMs = Date.parse(req.query.get("before") ?? "");
@@ -27,7 +25,7 @@ export const GET = bankRoute(async (req) => {
     to: ranged ? new Date(toMs).toISOString() : Number.isFinite(beforeMs) ? new Date(beforeMs).toISOString() : undefined,
     hidden: req.query.get("hidden") === "1",
     scope,
-    limit: ranged ? MONTH_MAX : PAGE * 2,
+    limit: ranged ? undefined : PAGE * 2,
   });
 
   // Keep the caller's own copy of a joint account's transaction.

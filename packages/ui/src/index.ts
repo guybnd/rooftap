@@ -31,6 +31,7 @@ export * from './components/background-texture';
 export * from './components/screen-background';
 export * from './components/section-screen';
 export * from './components/empty-state';
+export * from './components/load-failed';
 export * from './components/button';
 export * from './components/add-button';
 export * from './components/arrive';

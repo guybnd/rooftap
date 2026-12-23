@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Photo } from '../../types';
-import { gateAvailable, gateFileUrls, gateRemoveFile, gateUpload } from '../../data/file-gate-client';
+import { gateAvailable, gateFileUrls, gateUpload, removeStoredFile } from '../../data/file-gate-client';
 
 export const APARTMENT_PHOTO_BUCKET = 'apartment-photos';
 
@@ -151,15 +151,12 @@ async function homeGroupId(supabase: SupabaseClient, apartmentId: string): Promi
   return (data as { group_id?: string } | null)?.group_id ?? undefined;
 }
 
-/** Remove a photo's stored file (when it has one) and its row. Returns false if the row delete failed. */
+/** Remove a photo's row, then its stored file (when it has one). Returns false if the row delete failed. */
 export async function deleteApartmentPhoto(supabase: SupabaseClient, photo: Photo): Promise<boolean> {
-  if (!photo.storage_path.startsWith('http')) {
-    if ((await gateRemoveFile(APARTMENT_PHOTO_BUCKET, photo.storage_path)) === undefined) {
-      await supabase.storage.from(APARTMENT_PHOTO_BUCKET).remove([photo.storage_path]);
-    }
-  }
-  const { error } = await supabase.from('photos').delete().eq('id', photo.id);
-  return !error;
+  const { data, error } = await supabase.from('photos').delete().eq('id', photo.id).select('id');
+  if (error || !data?.length) return false;
+  if (!photo.storage_path.startsWith('http')) await removeStoredFile(supabase, APARTMENT_PHOTO_BUCKET, photo.storage_path);
+  return true;
 }
 
 /**

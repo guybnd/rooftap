@@ -1,9 +1,9 @@
 "use client";
 import { api } from "@/lib/api-client";
-import { authGateway, saveUserSettings, type UserSettings } from "@homeup/core";
+import { authGateway } from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { CalendarClock, Unlink } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import {
 } from "@/components/settings-panel";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { TimePicker } from "@/components/time-picker";
 import type { GoogleCalendarSuggestMode, GoogleCalendarEventVisibility } from '@homeup/core';
 import { MACHINE_LOCALE } from "@homeup/core";
@@ -92,7 +93,7 @@ const COMMON_TIMEZONES = [
 ];
 
 export function CalendarSetup() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
   const [status, setStatus] = useState<Status>({ state: "checking" });
   const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
   const [keywordsInput, setKeywordsInput] = useState("");
@@ -241,14 +242,7 @@ export function CalendarSetup() {
     updateSettings({ pull_window_future_days: clamped });
   };
 
-  const patchUserSettings = useCallback(
-    async (patch: Partial<UserSettings>) => {
-      await saveUserSettings(createClient(), patch);
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-    },
-    [refresh]
-  );
+  const { save: patchUserSettings, failed } = useSaveSettings();
 
   const setTodoSchedule = (value: (typeof TODO_SCHEDULE_OPTIONS)[number]["value"]) => {
     if (value === "all_day") {
@@ -272,25 +266,15 @@ export function CalendarSetup() {
   const [localTodoTime, setLocalTodoTime] = useState(
     userSettings?.calendar_todo_default_time ?? "09:00"
   );
-  const todoTimeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setLocalTodoTime(userSettings?.calendar_todo_default_time ?? "09:00");
-  }, [userSettings?.calendar_todo_default_time]);
-
-  useEffect(() => {
-    return () => {
-      if (todoTimeDebounceRef.current) clearTimeout(todoTimeDebounceRef.current);
-    };
-  }, []);
+  }, [userSettings?.calendar_todo_default_time, failed]);
 
   const handleTodoTimeChange = useCallback(
     (value: string) => {
       setLocalTodoTime(value);
-      if (todoTimeDebounceRef.current) clearTimeout(todoTimeDebounceRef.current);
-      todoTimeDebounceRef.current = setTimeout(() => {
-        patchUserSettings({ calendar_todo_default_time: value });
-      }, 500);
+      void patchUserSettings({ calendar_todo_default_time: value }, 500);
     },
     [patchUserSettings]
   );

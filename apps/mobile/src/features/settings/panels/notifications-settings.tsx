@@ -6,7 +6,6 @@
 // since native has no cookie jar for the web origin. The registered
 // token is persisted in SecureStore so the toggle state survives app restarts
 // and disable can DELETE the exact token that was registered.
-import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Notifications } from '@/lib/platform/notifications';
@@ -22,8 +21,8 @@ import {
   useModules,
   type ModuleId,
 } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { useDataCache } from '@/lib/data-cache';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { readSnoozePick, saveSnoozePick } from '@/lib/notification-snooze';
 import { TOKEN_KEY, enablePush } from '@/lib/push-registration';
 import { api } from '@/lib/api-client';
@@ -234,22 +233,17 @@ export function SnoozeSettings() {
 
 /** How long before leaving an event's "time to leave" push comes (user_settings.leave_alert_minutes). */
 function LeaveAlertSetting() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, failed } = useSaveSettings();
   const modules = useModules();
   const saved = String(leaveAlertMinutes(userSettings));
   const [value, setValue] = React.useState(saved);
-  React.useEffect(() => setValue(saved), [saved]);
+  React.useEffect(() => setValue(saved), [saved, failed]);
   if (!modules.enabled.has('calendar')) return null;
 
-  const change = async (next: string) => {
+  const change = (next: string) => {
     setValue(next);
-    try {
-      await saveUserSettings(getCurrentSupabaseClient(), { leave_alert_minutes: Number(next) });
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-    } catch {
-      // Offline: the choice shows now and is saved the next time it changes online.
-    }
+    void save({ leave_alert_minutes: Number(next) });
   };
 
   // The control sits under the text at full width: beside the label it ran
@@ -265,7 +259,7 @@ function LeaveAlertSetting() {
       <SegmentedControl
         options={LEAVE_ALERT_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
         value={value}
-        onChange={(v) => void change(v)}
+        onChange={change}
         size="sm"
         accessibilityLabel="Time to leave alert"
       />

@@ -91,7 +91,6 @@ export async function householdCostMonths(
       from: new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() - 12, 1)).toISOString(),
       to: new Date(Date.now() + DAY_MS).toISOString(),
       scope: "household",
-      limit: 8000,
     }).catch(() => []),
     bankLinkRows(admin, groupId).catch(() => []),
   ]);

@@ -8,6 +8,7 @@ import {
   guessCadence,
   normaliseBankMatch,
   ownCostCategory,
+  readAllRows,
   squashVendor,
   type BankScope,
   type BankTransaction,
@@ -171,7 +172,6 @@ async function previewFor(
     groupId: c.groupId,
     scope: scopeOf(c),
     from: new Date(Date.now() - LOOKBACK_MS).toISOString(),
-    limit: 5000,
   });
   const same = Array.from(
     new Map(
@@ -478,17 +478,20 @@ type ShopRow = Pick<
 async function shopRows(c: BankCaller, vendor: string): Promise<ShopRow[]> {
   const key = squashVendor(vendor.replace(/[\\\s]+$/, ""));
   const sharing = await bankSharing(c.admin, c.userId, c.groupId);
-  const { data } = await c.admin
-    .from("bank_transactions")
-    .select(
-      "id, user_id, source, external_id, account_id, account_name, description, amount_cents, occurred_at, is_transfer, cost_item_id, cost_category",
-    )
-    .eq("group_id", c.groupId)
-    .eq("is_transfer", false)
-    .gte("occurred_at", new Date(Date.now() - LOOKBACK_MS).toISOString())
-    .order("occurred_at", { ascending: false })
-    .limit(5000);
-  return ((data ?? []) as ShopRow[]).filter(
+  const since = new Date(Date.now() - LOOKBACK_MS).toISOString();
+  const { data } = await readAllRows<ShopRow>(
+    () =>
+      c.admin
+        .from("bank_transactions")
+        .select(
+          "id, user_id, source, external_id, account_id, account_name, description, amount_cents, occurred_at, is_transfer, cost_item_id, cost_category",
+        )
+        .eq("group_id", c.groupId)
+        .eq("is_transfer", false)
+        .gte("occurred_at", since),
+    { by: "occurred_at", descending: true },
+  );
+  return (data ?? []).filter(
     (r) =>
       bankRowVisible(r, sharing, scopeOf(c)) &&
       squashVendor(r.description.replace(/[\\\s]+$/, "")) === key,

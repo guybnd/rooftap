@@ -72,6 +72,44 @@ describe('useDocumentsPage', () => {
   });
 });
 
+describe('a file someone else moved into a folder this page has not read', () => {
+  const page = (tables: Parameters<typeof client>[0]) => {
+    const supabase = client(tables);
+    const rows = [storeRow('a', '2026-03-01')];
+    return renderHook(({ rows }) =>
+      useDocumentsPage({ groupId: 'g1', userId: 'u1', storeRows: rows, storeReady: true, getClient: () => supabase, costs: false, groceries: false }),
+      { initialProps: { rows } }
+    );
+  };
+  const moved = [{ ...storeRow('a', '2026-03-01'), folder_id: 'f9' } as Document];
+
+  it('stays on the page, and the folder is read', async () => {
+    const tables = { document_folders: [] as unknown[] };
+    const { result, rerender } = page(tables);
+    await flush();
+    tables.document_folders = [{ id: 'f9', name: 'Tax', parent_id: null }];
+    rerender({ rows: moved });
+    expect(result.current.docs.map((d) => d.folderId)).toEqual([null]);
+    await flush();
+    expect(result.current.folders.map((f) => f.name)).toEqual(['Tax']);
+    expect(result.current.docs.map((d) => d.folderId)).toEqual(['f9']);
+  });
+
+  it('is asked about once when the server does not know the folder either', async () => {
+    let reads = 0;
+    const tables = { get document_folders() { reads++; return []; } };
+    const { result, rerender } = page(tables);
+    await flush();
+    expect(reads).toBe(1);
+    rerender({ rows: moved });
+    await flush();
+    rerender({ rows: [...moved] });
+    await flush();
+    expect(reads).toBe(2);
+    expect(result.current.docs.map((d) => d.folderId)).toEqual([null]);
+  });
+});
+
 describe('store rows read in place', () => {
   it('a row object changed in place gets a fresh document, an unchanged one keeps its own', async () => {
     const { unifiedStoreDocuments } = await import('./documents');
@@ -83,7 +121,7 @@ describe('store rows read in place', () => {
   });
 
   it('a store change drops the page edits the store already holds, and keeps the others', async () => {
-    const supabase = client({});
+    const supabase = client({ document_folders: [{ id: 'f1', name: 'Tax', parent_id: null }, { id: 'f2', name: 'Car', parent_id: null }] });
     const rows1 = [storeRow('a', '2026-03-01'), storeRow('b', '2026-02-01')];
     const { result, rerender } = renderHook(({ rows }) =>
       useDocumentsPage({ groupId: 'g1', userId: 'u1', storeRows: rows, storeReady: true, getClient: () => supabase, costs: false, groceries: false }),

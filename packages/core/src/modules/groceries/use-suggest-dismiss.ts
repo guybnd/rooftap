@@ -11,13 +11,7 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GroceryItem } from '../../types';
 import { resolveGroceryDismissAction, type GroceryDismissAction } from './grocery-dismiss';
-import { saveUserSettings } from '../../module-settings';
-
-/** Saves the pick to user_settings. Offline it does nothing; the local pick still applies for the session. */
-export async function saveGroceryDismissAction(supabase: SupabaseClient, action: GroceryDismissAction | null) {
-  // Offline it answers false: the local pick still applies for this session.
-  await saveUserSettings(supabase, { grocery_suggest_dismiss: action });
-}
+import { saveSetting } from '../../use-user-setting';
 
 export function useSuggestDismiss(opts: {
   /** "Not now": hide the suggestion for this have-it stint (with its Undo pill). */
@@ -39,15 +33,10 @@ export function useSuggestDismiss(opts: {
     else opts.hide(item);
     if (!dismissAction) {
       setPicked(action);
-      void (async () => {
-        try {
-          await saveGroceryDismissAction(opts.getClient(), action);
-        } catch {
-          // The client isn't bound yet: the local pick still applies.
-          return;
-        }
-        opts.refresh();
-      })();
+      void saveSetting(opts.getClient, { grocery_suggest_dismiss: action }).then((saved) => {
+        if (saved) opts.refresh();
+        else setPicked(null);
+      });
     }
   };
 

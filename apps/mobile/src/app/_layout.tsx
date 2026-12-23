@@ -13,6 +13,7 @@ import '@/global.css';
 // NetInfo/AppState online+reconnect detection) before any Legend-State store
 // is used. Side-effect import only — see src/lib/legend/environment.ts.
 import '@/lib/legend/environment';
+import '@/lib/use-save-settings';
 // Where documents-store files live (R2 or Supabase), .docs/r2-storage.md.
 import '@/lib/document-storage-env';
 import '@/lib/haptics-pref';
@@ -58,7 +59,8 @@ import { OfflineBanner } from '@/components/offline-banner';
 import { ShareIntentHandler } from '@/components/share-intent-handler';
 import { WhatsNewSheet } from '@/components/whats-new/whats-new-sheet';
 import { NotificationAsk } from '@/components/notification-ask';
-import { DataCacheProvider } from '@/lib/data-cache';
+import { DataCacheProvider, useDataCache } from '@/lib/data-cache';
+import { useStartSyncedStores } from '@homeup/core';
 import { CommentsSheetHost } from '@/components/comments/comments-sheet-host';
 import { PRE_AUTH_ROUTES } from '@/lib/pre-auth-routes';
 import { AppThemeProvider } from '@/lib/theme-context';
@@ -99,6 +101,13 @@ function WidgetSync() {
 // Mounted inside the tree, after fonts load, so ToastHost is already up.
 function UpdateToasts() {
   useUpdateToasts();
+  return null;
+}
+
+// Changes made offline go out once the app is open, without opening their page first.
+function UnsentChanges() {
+  const { group } = useDataCache();
+  useStartSyncedStores(group?.id, true);
   return null;
 }
 
@@ -233,6 +242,7 @@ function AppShell() {
                 <RouteNow />
                 <WidgetSync />
                 <UpdateToasts />
+                <UnsentChanges />
                 <AssistantAnswers />
                 <CookAlarms />
                 <ModuleRouteGuard />

@@ -11,6 +11,7 @@ import {
   ListItemTitle,
   ListItemMeta,
 } from "@/components/ui/list-item";
+import { useReloadWhenBack } from "./reload-when-back";
 import { pickOfflineSummary, type OfflineRow, type OfflineSummary } from "./offline-summary";
 
 function useOfflineSummaries(
@@ -115,6 +116,8 @@ export default function OfflineShellPage() {
   useLayoutEffect(() => {
     setPathname(window.location.pathname);
   }, []);
+
+  useReloadWhenBack();
 
   const { group, loading } = useDataCache();
   const { enabled, isSectionEnabled: sectionOn } = useModules();

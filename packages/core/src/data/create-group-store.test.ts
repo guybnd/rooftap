@@ -251,11 +251,18 @@ describe('writeErrorAction', () => {
     expect(writeErrorAction(error, 409, { online: true, attempts: MAX_SERVER_ERROR_ATTEMPTS })).toBe('drop');
   });
 
-  it('retries a server error a few times, then drops it', () => {
+  it('waits as long as it takes for a server that is down or busy, or a new sign-in', () => {
+    const late = { online: true, attempts: 500 };
+    expect(writeErrorAction({ message: 'JWT expired', code: 'PGRST301' }, 401, late)).toBe('retry');
+    expect(writeErrorAction({ message: 'Too many requests' }, 429, late)).toBe('retry');
+    expect(writeErrorAction({ message: 'Bad gateway' }, 502, late)).toBe('retry');
+    expect(writeErrorAction({ message: 'too many connections', code: '53300' }, 503, late)).toBe('retry');
+  });
+
+  it('retries a row the database itself fails on a few times, then drops it', () => {
     const error = { message: 'canceling statement due to statement timeout', code: '57014' };
     expect(writeErrorAction(error, 500, { online: true, attempts: MAX_SERVER_ERROR_ATTEMPTS - 1 })).toBe('retry');
     expect(writeErrorAction(error, 500, { online: true, attempts: MAX_SERVER_ERROR_ATTEMPTS })).toBe('drop');
-    expect(writeErrorAction({ message: 'JWT expired', code: 'PGRST301' }, 401, { online: true, attempts: MAX_SERVER_ERROR_ATTEMPTS })).toBe('drop');
   });
 });
 

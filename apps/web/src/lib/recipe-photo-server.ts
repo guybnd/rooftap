@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { RECIPE_PHOTO_BUCKET, RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
 import { fetchImage } from "@/lib/assistant/web-tools";
 import type { Dial } from "@/lib/public-fetch";
-import { isPathInGroup } from "@/lib/files/paths";
+import { isHouseholdFile } from "@/lib/files/moved";
 import { serverFiles } from "@/lib/files/server-files";
 
 // Copies a web page's recipe picture into the household's recipe-photos
@@ -49,7 +49,7 @@ export async function copyRecipePhoto(
  * household's folder is left alone.
  */
 export async function removeStoredRecipePhoto(admin: SupabaseClient, groupId: string, path: string): Promise<void> {
-  if (!isPathInGroup(path, groupId)) return;
+  if (!(await isHouseholdFile(admin, path, groupId))) return;
   await serverFiles(admin).remove(RECIPE_PHOTO_BUCKET, [path]);
 }
 

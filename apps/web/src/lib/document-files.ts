@@ -9,7 +9,7 @@ import {
   type DocumentSource,
 } from "@homeup/core";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { pathInGroup } from "@/lib/files/paths";
+import { isHouseholdFile } from "@/lib/files/moved";
 import { defaultStores, type FileStore, type GateStores } from "@/lib/files/store";
 
 // Server-side reads and writes of documents-store files, for the routes and
@@ -45,7 +45,7 @@ export async function documentUploadRefusal(admin: Admin, groupId: string, sizeB
 
 /**
  * A stored document's bytes, or null when the file is missing from every
- * store or its path is not in this household's folder. The admin client
+ * store or it is not this household's. The admin client
  * skips the bucket policies, and a member can edit a row's storage_path, so
  * the path's own household is checked here, as the file gate does.
  */
@@ -55,7 +55,7 @@ export async function readDocumentFile(
   doc: { storage_path: string; source: DocumentSource | string },
   stores: GateStores = defaultStores(admin),
 ): Promise<ArrayBuffer | null> {
-  if (!pathInGroup(doc.storage_path, groupId)) return null;
+  if (!(await isHouseholdFile(admin, doc.storage_path, groupId))) return null;
   const key = `${documentBucket(doc.source as DocumentSource)}/${doc.storage_path}`;
   const bytes = await stores.primary.get(key);
   if (bytes || !stores.fallback) return bytes;

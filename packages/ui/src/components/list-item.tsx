@@ -188,7 +188,7 @@ function ListGroup({ className, style, children, bordered = true, pressable = fa
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a block in the rows' section hue; at
   // night the dividers go faint white on the plum card.
-  const sketch = useSketchBox({ inherit: !bordered, plain });
+  const sketch = useSketchBox({ inherit: !bordered, plain, className: pressable ? undefined : className });
   const nightSketch = material.sketch && material.statusBarStyle === 'light';
   const rows = (
     <sketch.Group>

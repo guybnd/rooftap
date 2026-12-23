@@ -4,7 +4,11 @@
 // apps/web/src/components/entity-comments.tsx (which was the sole implementation)
 // so the mobile tasks Comments portal chip doesn't fork this logic.
 
+// Every read here throws when it fails: an empty answer would say "no comments"
+// about an item that has some.
+
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readAllRows } from './data/read-all-rows';
 
 export interface EntityComment {
   id: string;
@@ -32,11 +36,12 @@ export async function listEntityComments(
   supabase: SupabaseClient,
   target: EntityCommentsTarget
 ): Promise<EntityComment[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from(target.table)
     .select('*')
     .eq(target.fkColumn, target.entityId)
     .order('created_at', { ascending: false });
+  if (error) throw error;
   return (data ?? []) as EntityComment[];
 }
 
@@ -45,10 +50,11 @@ export async function countEntityComments(
   supabase: SupabaseClient,
   target: EntityCommentsTarget
 ): Promise<number> {
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from(target.table)
     .select('id', { count: 'exact', head: true })
     .eq(target.fkColumn, target.entityId);
+  if (error) throw error;
   return count ?? 0;
 }
 
@@ -56,7 +62,8 @@ export async function countEntityComments(
  * HOUP-185: the list-level sibling of `countEntityComments` — one query for
  * every entity in a list instead of a per-row head-count query each. Fetches
  * only the fk column (no row bodies, no `count: 'exact'` per row) and tallies
- * client-side, so a list of N rows costs one round trip instead of N.
+ * client-side, so a list of N rows costs one round trip instead of N (one per
+ * 1000 comments: the API answers with no more at once).
  */
 export async function countEntityCommentsBulk(
   supabase: SupabaseClient,
@@ -65,9 +72,10 @@ export async function countEntityCommentsBulk(
   entityIds: string[]
 ): Promise<Record<string, number>> {
   if (entityIds.length === 0) return {};
-  const { data } = await supabase.from(table).select(fkColumn).in(fkColumn, entityIds);
+  const { data, error } = await readAllRows<Record<string, string>>(() => supabase.from(table).select(`id, ${fkColumn}`).in(fkColumn, entityIds));
+  if (error) throw error;
   const counts: Record<string, number> = {};
-  for (const row of (data ?? []) as unknown as Record<string, string>[]) {
+  for (const row of data ?? []) {
     const id = row[fkColumn];
     counts[id] = (counts[id] ?? 0) + 1;
   }
@@ -99,12 +107,13 @@ export function summarizeCommentRows(rows: readonly (LatestComment & Record<stri
 
 /** One item's count and newest comment, in one query. */
 export async function summarizeEntityComments(supabase: SupabaseClient, target: EntityCommentsTarget): Promise<EntityCommentSummary> {
-  const { data, count } = await supabase
+  const { data, count, error } = await supabase
     .from(target.table)
     .select('user_id, content, created_at', { count: 'exact' })
     .eq(target.fkColumn, target.entityId)
     .order('created_at', { ascending: false })
     .limit(1);
+  if (error) throw error;
   const latest = ((data ?? []) as LatestComment[])[0] ?? null;
   return { count: count ?? (latest ? 1 : 0), latest };
 }
@@ -128,7 +137,7 @@ export async function summarizeEntityCommentsBulk(
 ): Promise<Record<string, EntityCommentSummary>> {
   if (entityIds.length === 0) return {};
   const [ids, newest] = await Promise.all([
-    supabase.from(table).select(fkColumn).in(fkColumn, entityIds).order('created_at', { ascending: false }),
+    readAllRows<Record<string, string>>(() => supabase.from(table).select(`id, ${fkColumn}`).in(fkColumn, entityIds)),
     supabase
       .from(table)
       .select(`${fkColumn}, user_id, content, created_at`)
@@ -137,16 +146,16 @@ export async function summarizeEntityCommentsBulk(
       .limit(BULK_LATEST_ROWS),
   ]);
   if (ids.error) throw ids.error;
+  if (newest.error) throw newest.error;
   const latest = summarizeCommentRows((newest.data ?? []) as unknown as (LatestComment & Record<string, unknown>)[], fkColumn);
   const out: Record<string, EntityCommentSummary> = {};
-  for (const r of (ids.data ?? []) as unknown as Record<string, unknown>[]) {
-    const id = r[fkColumn] as string;
+  for (const r of ids.data ?? []) {
+    const id = r[fkColumn];
     const s = out[id];
     if (s) s.count += 1;
     else out[id] = { count: 1, latest: latest[id]?.latest ?? null };
   }
-  // The id query is capped by the server too: an item it cut off still shows
-  // what the newest query saw.
+  // A comment written between the two reads: only the newest query saw it.
   for (const [id, s] of Object.entries(latest)) {
     const o = out[id];
     if (!o) out[id] = s;

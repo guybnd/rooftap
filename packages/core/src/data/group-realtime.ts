@@ -43,6 +43,11 @@ export interface TableRealtimeOptions {
   table: string | readonly string[];
   /** A server-side row filter such as `user_id=eq.<id>`. RLS still decides which rows arrive. */
   filter?: string;
+  /**
+   * With a filter: hear every delete on the table too. A delete carries only
+   * the row's id, so the filter drops it; match it by id in `onChange`.
+   */
+  allDeletes?: boolean;
   /** Set false to keep the subscription off. Defaults true. */
   enabled?: boolean;
   /** Called for every insert/update/delete on the table(s). */
@@ -63,10 +68,10 @@ export interface TableRealtimeOptions {
  * does NOT resubscribe.
  *
  * Note: filtered DELETE events require the table to have `replica identity
- * full` so the old row still carries the filtered column. Leave `filter` off
- * for a table without it.
+ * full` so the old row still carries the filtered column. For a table without
+ * it, leave `filter` off or pass `allDeletes`.
  */
-export function useTableRealtime({ table, filter, enabled = true, onChange, topicKey }: TableRealtimeOptions): void {
+export function useTableRealtime({ table, filter, allDeletes = false, enabled = true, onChange, topicKey }: TableRealtimeOptions): void {
   const cb = useRef(onChange);
   useEffect(() => {
     cb.current = onChange;
@@ -88,6 +93,9 @@ export function useTableRealtime({ table, filter, enabled = true, onChange, topi
         filter ? { event: '*', schema: 'public', table: name, filter } : { event: '*', schema: 'public', table: name },
         (payload) => cb.current(payload as GroupRowPayload),
       );
+      if (filter && allDeletes) {
+        channel = channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table: name }, (payload) => cb.current(payload as GroupRowPayload));
+      }
     }
     channel.subscribe((status) => trace?.('realtime:subscribe:status', `${tables} ${status}`));
 
@@ -95,7 +103,7 @@ export function useTableRealtime({ table, filter, enabled = true, onChange, topi
       trace?.('realtime:teardown:start', tables);
       void Promise.resolve(supabase.removeChannel(channel)).then(() => trace?.('realtime:teardown:done', tables));
     };
-  }, [tables, filter, key, enabled]);
+  }, [tables, filter, allDeletes, key, enabled]);
 }
 
 /**

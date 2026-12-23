@@ -79,7 +79,7 @@ function InsuranceScreen() {
   const [panelsOpen, setPanelsOpen] = useState(false);
   const canSavePanels = modules.server('screen-panels');
   const savePanels = useSaveUserSettings({ client: createClient, refresh });
-  const panels = useScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => void savePanels({ screen_panels: next }) : null);
+  const panels = useScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, canSavePanels ? (next) => savePanels({ screen_panels: next }) : null);
 
   const members = useMemo(() => distinctFirstNames(groupMembers.map((m) => ({ id: m.user_id, label: memberLabel(m.user_id, memberProfiles) }))), [groupMembers, memberProfiles]);
   const map = useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);

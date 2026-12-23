@@ -29,7 +29,19 @@ describe("Just me files: row-level security", () => {
     const update = newestPolicy("Group members can update documents");
     expect(update.slice(0, update.indexOf("with check"))).toMatch(OWNER_ONLY);
     expect(update.slice(update.indexOf("with check"))).toMatch(OWNER_ONLY);
-    expect(newestPolicy("Uploader or group owner can delete documents")).toMatch(OWNER_ONLY);
+    expect(newestPolicy("Group members can delete documents")).toMatch(OWNER_ONLY);
+  });
+
+  it("documents: a housemate's change of a shared file goes through, a file added in someone else's name does not", () => {
+    // Every change is an upsert, which the insert policy checks too.
+    expect(newestPolicy("Group members can add documents")).toMatch(
+      /uploaded_by = auth\.uid\(\)\s+or \(not private and public\.document_is_shared\(id, group_id, uploaded_by\)\)/,
+    );
+    const sql = readFileSync(path.join(dir, "20261223130000_synced_table_rules.sql"), "utf8");
+    const fn = sql.slice(sql.indexOf("function public.document_is_shared"), sql.indexOf("$$;"));
+    expect(fn).toMatch(/security definer\s+set search_path = public/);
+    expect(fn).toMatch(/is_group_member\(p_group\) and exists/);
+    expect(fn).toMatch(/not d\.private and d\.uploaded_by is not distinct from p_uploader/);
   });
 
   it("cost_documents: a Just me receipt is only for its uploader", () => {
@@ -82,9 +94,10 @@ describe("Just me files: what the database does on its own", () => {
     expect(sql).toMatch(/before insert or update on household_tasks/);
   });
 
-  it("counts only rows of the path's own household in the storage rule", () => {
-    const fn = sql.slice(sql.indexOf("create or replace function public.storage_file_is_private_to_other"));
-    expect(fn).toMatch(/d\.group_id::text = \(storage\.foldername\(p_name\)\)\[1\]/);
-    expect(fn).toMatch(/ci\.group_id::text = \(storage\.foldername\(p_name\)\)\[1\]/);
+  it("counts only rows of the file's own household in the storage rule, also after the household moved", () => {
+    const moved = readFileSync(path.join(dir, "20261223120000_join_household_moves_everything.sql"), "utf8");
+    const fn = moved.slice(moved.indexOf("create or replace function public.storage_file_is_private_to_other"));
+    expect(fn).toMatch(/d\.group_id = storage_file_household\(p_name\)/);
+    expect(fn).toMatch(/ci\.group_id = storage_file_household\(p_name\)/);
   });
 });

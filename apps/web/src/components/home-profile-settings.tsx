@@ -10,7 +10,7 @@ import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
 import { HomeIcon, LinkIcon, X } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
-import { describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, updateHomeProfile, useModules } from "@homeup/core";
+import { OWNER_ONLY_ERROR, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, updateHomeProfile, useModules } from "@homeup/core";
 
 export function HomeProfileSettings() {
   const { group, refresh } = useDataCache();
@@ -98,7 +98,7 @@ export function HomeProfileSettings() {
       }
 
       if (error) {
-        toast.error("Failed to save home profile");
+        toast.error(error.message === OWNER_ONLY_ERROR ? OWNER_ONLY_ERROR : "Failed to save home profile");
       } else {
         toast.success("Home profile saved");
         refresh();
@@ -120,7 +120,7 @@ export function HomeProfileSettings() {
       const error = await updateHomeProfile(supabase, group.id, { chosen_apartment_id: null });
 
       if (error) {
-        toast.error("Failed to unlink apartment");
+        toast.error(error.message === OWNER_ONLY_ERROR ? OWNER_ONLY_ERROR : "Failed to unlink apartment");
       } else {
         toast.success("Apartment unlinked");
         refresh();

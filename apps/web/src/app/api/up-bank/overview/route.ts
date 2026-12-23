@@ -45,7 +45,6 @@ export const GET = bankRoute(async (req) => {
       to: new Date(now + 86_400_000).toISOString(),
       // The same accounts as the month, so a line's payments match its category.
       scope: scope ?? "all",
-      limit: 8000,
     }),
     visibleBankAccounts(req.admin, req.userId, req.groupId, scope ?? "all"),
     bankLinkRows(req.admin, req.groupId),

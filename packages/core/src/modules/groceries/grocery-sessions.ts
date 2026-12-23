@@ -5,6 +5,7 @@ import { learnItemPrice } from './item-library';
 import type { GrocerySession, GroceryItem } from '../../types';
 import type { DocumentUploadInput } from '../documents/documents';
 import { gateUpload } from '../../data/file-gate-client';
+import { readAllRows } from '../../data/read-all-rows';
 import { isFeatureEnabled } from '../../module-features';
 import { getEnabledModules } from '../../modules-store';
 import { formatDate } from '../../locale';
@@ -42,8 +43,8 @@ export function effectiveSessionTotal(
  * HOUP-908.
  */
 export async function fetchGroceryItemsFromServer(supabase: SupabaseClient, groupId: string): Promise<GroceryItem[]> {
-  const { data } = await supabase.from('grocery_items').select('*').eq('group_id', groupId);
-  return (data ?? []) as GroceryItem[];
+  const { data } = await readAllRows<GroceryItem>(() => supabase.from('grocery_items').select('*').eq('group_id', groupId));
+  return data ?? [];
 }
 
 const todaySessionQuery = (supabase: SupabaseClient, groupId: string) =>

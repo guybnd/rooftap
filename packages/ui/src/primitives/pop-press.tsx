@@ -41,7 +41,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { POP_PRESS, springPhysics } from '@homeup/core';
-import { flattenKeeping, hardShadow, splitBox, splitSticker } from '../lib/pop-drop';
+import { flattenKeeping, splitBox, splitSticker } from '../lib/pop-drop';
+import { boxDrop } from '../lib/ink-line';
 import { notePopGrowSource, type PopGrowSource } from './pop-grow-source';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { useTouchLayer } from './touch-layer';
@@ -322,7 +323,7 @@ export function PopSinkBox({ press, travel, wrapperStyle, wrapperClassName, styl
   }, [press, shown, still, faceRef, latest]);
   return (
     <Animated.View style={[wrapperStyle, shownStyle]} className={wrapperClassName}>
-      {drop ? <View pointerEvents="none" style={[REST, corners as ViewStyle, { boxShadow: hardShadow(drop) }]} /> : null}
+      {drop ? <View pointerEvents="none" style={[REST, boxDrop(drop, corners as ViewStyle)]} /> : null}
       {drop && press ? <PressUnder sink={press.sink} eager={eagerUnder} style={[under, corners as ViewStyle, { backgroundColor: drop.color }]} /> : null}
       <Animated.View ref={faceRef} style={[face as ViewStyle, ...(kept as ViewStyle[]), sinkStyle]} {...props}>
         {children}
@@ -448,8 +449,9 @@ export const StickerPressable = React.forwardRef<View, PopPressableProps>(functi
     >
       {split ? (
         <>
-          {/* The drop stays where it is while the box slides onto it. */}
-          <SnapLayer sink={press.sink} pressedFill={pressedFill} style={[LAYER, cover, split.parts.corners as ViewStyle, { boxShadow: hardShadow(split.drop) }, stay]} />
+          {/* The drop stays where it is while the box slides onto it. A disabled box fades, and Android fades each layer by
+              itself: a drop that reaches in under the face would show through it, so there it is the cut-out shadow. */}
+          <SnapLayer sink={press.sink} pressedFill={pressedFill} style={[LAYER, cover, boxDrop(split.drop, split.parts.corners as ViewStyle, reach, props.disabled ? null : undefined), stay]} />
           {/* Marker's snap never passes its rest: no bounce, nothing under the sticker to show. */}
           {snap ? null : <PressUnder sink={press.sink} style={[LAYER, under, split.parts.corners as ViewStyle, { backgroundColor: split.drop.color }]} />}
           <SnapLayer sink={press.sink} pressedFill={snapFill} restFill={restFill} style={[LAYER, cover, split.parts.face as ViewStyle]} />

@@ -11,7 +11,7 @@
 // and getStoredServer() works fine offline, so self-priming keeps this
 // correct regardless of mount order and no-ops cleanly (loading=false, no
 // throw) on the first-run picker/login screens where no server is stored yet.
-import { authGateway, saveUserSettings } from "@homeup/core";
+import { authGateway, saveSetting } from "@homeup/core";
 import * as React from 'react';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -365,23 +365,25 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   const updateUserSettings = React.useCallback<DataCache['updateUserSettings']>(
     async (patch) => {
       const prev = userSettingsRef.current;
-      if (prev) {
-        const next = { ...prev, ...patch };
+      const show = (next: UserSettings) => {
         userSettingsRef.current = next;
         setUserSettings(next);
         const cached = readDataCacheSnapshot();
         if (cached) writeDataCacheSnapshot({ ...cached, userSettings: next });
-      }
-      try {
-        const server = await getStoredServer();
-        if (!server) return;
-        if (!(await saveUserSettings(getSupabaseClient(server.config), patch))) return;
+      };
+      if (prev) show({ ...prev, ...patch });
+      const server = await getStoredServer();
+      if (!server) return;
+      if (await saveSetting(() => getSupabaseClient(server.config), patch)) {
         // A new user has no row to patch yet: read back the one just made.
         if (!prev) await fetchAll();
-      } catch {
-        // Offline: this device already shows the change; the next edit that
-        // reaches the server carries it.
+        return;
       }
+      // Not saved: put back what this change replaced, and nothing a later one set.
+      const now = userSettingsRef.current;
+      if (!prev || !now) return;
+      const keys = (Object.keys(patch) as (keyof typeof patch)[]).filter((k) => now[k] === patch[k]);
+      show({ ...now, ...Object.fromEntries(keys.map((k) => [k, prev[k]])) });
     },
     [fetchAll, setUserSettings]
   );

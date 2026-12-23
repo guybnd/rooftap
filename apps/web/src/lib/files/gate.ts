@@ -3,8 +3,9 @@ import { reportError } from "@homeup/core";
 import { APARTMENT_PHOTO_BUCKET, RECIPE_PHOTO_BUCKET, SIGNED_URL_TTL_SECONDS } from "@homeup/core";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { documentUploadRefusal } from "@/lib/document-files";
-import { FILE_KINDS, homePhotoGroups, isLegacyPdfPath, type FileKind, type FileKindId, type FileRef, type FoundFile } from "./kinds";
-import { groupIdFromPath, isUuid, safeFileName, safePathParts } from "./paths";
+import { COST_DOCUMENTS_AREA, FILE_KINDS, homePhotoGroups, isLegacyPdfPath, type FileKind, type FileKindId, type FileRef, type FoundFile } from "./kinds";
+import { householdOfPath } from "./moved";
+import { isUuid, safeFileName, safePathParts } from "./paths";
 import { defaultStores, type FileStore, type GateStores } from "./store";
 
 export type { GateStores };
@@ -18,7 +19,7 @@ export type { GateStores };
 //   1. finds the row that owns the file (kinds.ts), never a path the app sent;
 //   2. checks the person is a member of that row's household;
 //   3. checks the row's privacy rule ("Just me", hidden from, private chats);
-//   4. checks the row's path sits in that household's folder;
+//   4. checks the row's path sits in that household's folder (or one that moved to it, moved.ts);
 //   5. only then builds the key and asks the store.
 // Anything that fails answers "not found", the same as a missing file, so a
 // guess learns nothing.
@@ -59,6 +60,16 @@ export function viewTtl(area: string): number {
 /** What a person sees when the file store won't take uploads from their web address. */
 export const BROWSER_BLOCKED_ERROR =
   "This server's file store doesn't accept uploads from this web address yet. Try the phone app, or ask whoever runs the server.";
+
+/** The tables a file's folder can name an item of, for an area whose files belong to a household's item. */
+const ITEM_TABLES: Record<string, readonly string[]> = {
+  [RECIPE_PHOTO_BUCKET]: ["recipes"],
+  [COST_DOCUMENTS_AREA]: ["cost_items", "grocery_sessions"],
+  [APARTMENT_PHOTO_BUCKET]: ["apartments"],
+};
+
+/** A receipt sent straight to storage, with no trip known: "<household>/grocery-receipts/<date>-<time>.<ext>" (core uploadReceipt). */
+const LOOSE_RECEIPT = /^\d{4}-\d{2}-\d{2}-\d+\.\w+$/;
 
 // Answers per store and origin. A yes holds an hour; a no is asked again
 // after a few minutes, so a fixed bucket rule takes effect without a
@@ -153,7 +164,7 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
     if (area === APARTMENT_PHOTO_BUCKET) {
       const parts = safePathParts(path);
       if (!parts) return null;
-      if (parts.length === 3 && parts[0] === "pdf-extracts" && isUuid(parts[1])) return parts[1];
+      if (parts.length === 3 && parts[0] === "pdf-extracts" && isUuid(parts[1])) return householdOfPath(admin, path);
       if (parts.length === 3 && isUuid(parts[0]) && isUuid(parts[1])) {
         const { data } = await admin.from("apartments").select("group_id").eq("id", parts[1]).maybeSingle();
         return (data as { group_id: string } | null)?.group_id ?? null;
@@ -163,7 +174,7 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
       const groups = await homePhotoGroups(admin, path);
       return groups.size === 1 ? [...groups][0] : null;
     }
-    return groupIdFromPath(path);
+    return householdOfPath(admin, path);
   }
 
   /**
@@ -189,21 +200,28 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
   /**
    * A file no row names that a member may still delete: a document upload
    * whose row was never saved ("<household>/<new id>/<file>", no such
-   * document), or a recipe's old picture after the recipe moved to a new one
-   * ("<household>/<recipe>/<file>", a recipe of this household).
+   * document), a recipe's old picture after the recipe moved to a new one
+   * ("<household>/<recipe>/<file>", a recipe of this household), or a receipt
+   * or home photo whose row was deleted ("<household>/<cost, grocery trip or
+   * home>/<file>"): the apps delete the row first, the file after it. Two
+   * older shapes count too: LOOSE_RECEIPT, and a home photo in its uploader's
+   * folder ("<person>/<home>/<file>"), which belongs to the home's household.
    */
   async function isLeftover(area: string, groupId: string, path: string): Promise<boolean> {
     const parts = safePathParts(path);
-    if (!parts || parts.length !== 3 || parts[0] !== groupId || !isUuid(parts[1])) return false;
+    if (!parts || parts.length !== 3) return false;
+    const inHousehold = (await householdOfPath(admin, path)) === groupId;
+    if (inHousehold && area === COST_DOCUMENTS_AREA && parts[1] === "grocery-receipts") return LOOSE_RECEIPT.test(parts[2]);
+    if (!isUuid(parts[1]) || !(inHousehold || (area === APARTMENT_PHOTO_BUCKET && isUuid(parts[0])))) return false;
     if (area === "documents") {
       const { data, error } = await admin.from("documents").select("id").eq("id", parts[1]).maybeSingle();
       if (error) throw new Error(`documents: ${error.message}`);
       return !data;
     }
-    if (area === RECIPE_PHOTO_BUCKET) {
-      const { data, error } = await admin.from("recipes").select("group_id").eq("id", parts[1]).maybeSingle();
-      if (error) throw new Error(`recipes: ${error.message}`);
-      return (data as { group_id: string } | null)?.group_id === groupId;
+    for (const table of ITEM_TABLES[area] ?? []) {
+      const { data, error } = await admin.from(table).select("group_id").eq("id", parts[1]).maybeSingle();
+      if (error) throw new Error(`${table}: ${error.message}`);
+      if (data) return (data as { group_id: string }).group_id === groupId;
     }
     return false;
   }

@@ -31,7 +31,6 @@
 // controls, session panel, suggest-re-add, and add-custom-aisle control are
 // shared between both branches via `GroceriesListHeader`/`GroceriesAddAisleFooter`.
 import { reportError, pageReady } from '@homeup/core';
-import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,6 +58,7 @@ import {
 import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
 import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -250,7 +250,7 @@ export default function GroceriesSectionScreen() {
     []
   );
 
-  const { customAisles, library, libMap, priceFor, refresh: refreshAux } = useGroceryAux(group?.id);
+  const { customAisles, library, libMap, priceFor, refresh: refreshAux } = useGroceryAux(group?.id, items);
   whyRender('groceries:aux', { customAisles, library, libMap, priceFor, refreshAux });
 
   const [session, setSession] = React.useState<GrocerySession | null>(null);
@@ -367,14 +367,7 @@ export default function GroceriesSectionScreen() {
     if (dbMode === 'aisle' || dbMode === 'flat') setSortMode(dbMode);
   }, [cacheLoading, userSettings]);
 
-  const persistSortMode = React.useCallback(async (mode: GrocerySortMode) => {
-    try {
-      await saveUserSettings(getCurrentSupabaseClient(), { grocery_sort_mode: mode });
-    } catch {
-      // Offline — local state already reflects the change; the next
-      // successful write will persist it (AC 9: reaches the DB "next write").
-    }
-  }, []);
+  const { save: saveSettings } = useSaveSettings();
 
   // HOUP-317: switching to One list exits Reorder — One list has no
   // drag-to-reorder.
@@ -382,9 +375,11 @@ export default function GroceriesSectionScreen() {
     if (mode === sortMode) return;
     haptics.select();
     setSortMode(mode);
-    void persistSortMode(mode);
+    void saveSettings({ grocery_sort_mode: mode }).then((saved) => {
+      if (!saved) setSortMode(sortMode);
+    });
     if (mode === 'flat') setReorderMode(false);
-  }, [sortMode, persistSortMode]);
+  }, [sortMode, saveSettings]);
 
   // Session fetch (once per group); realtime below keeps the mounted screen in
   // step with other clients while actions still re-set local state immediately.

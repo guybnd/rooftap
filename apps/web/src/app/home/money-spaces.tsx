@@ -29,7 +29,6 @@ import {
   goalTone,
   monthLongName,
   readRecentSpendPrefs,
-  saveUserSettings,
   useCurrentCostMonth,
   useInsightMarks,
   useModules,
@@ -43,7 +42,7 @@ import { CategoryGlyph } from '@/app/costs/category-glyph';
 import { CostsGlanceCard } from '@/app/costs/costs-glance';
 import { GoalStatusLines } from '@/app/costs/goal-status';
 import { useDataCache } from '@/lib/data-cache';
-import { createClient } from '@/lib/supabase/client';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { HubTile, TileHeader, stopNav } from './hub-shared';
 
 export function BudgetSpace({
@@ -63,7 +62,7 @@ export function BudgetSpace({
 }) {
   const router = useRouter();
   const modules = useModules();
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
   const { writeRow } = useStoreHelpers(costItems$(group.id), currentUserId);
   const [modalOpen, setModalOpen] = useState(false);
   const month = useCurrentCostMonth(costItems);
@@ -77,14 +76,8 @@ export function BudgetSpace({
 
   // Worth a look keeps the marks Costs keeps (user_settings.money_insight_marks).
   const insightsOn = modules.feature('hub.money-insights');
-  const saveMarks = useCallback(
-    (marks: CostInsightMarks) => {
-      void saveUserSettings(createClient(), { money_insight_marks: marks }).then((ok) => {
-        if (ok) void refresh();
-      });
-    },
-    [refresh],
-  );
+  const { save } = useSaveSettings();
+  const saveMarks = useCallback((marks: CostInsightMarks) => save({ money_insight_marks: marks }), [save]);
   const [marks, onMarks] = useInsightMarks(userSettings?.money_insight_marks, modules.server('costs.insight-marks') ? saveMarks : null);
 
   return (

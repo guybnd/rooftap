@@ -1,15 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { apartments$, agents$, apartmentChecklistItems$, savedSearches$, useReconnectSync } from "@homeup/core";
+import { useAcceptInvitation, type GroupInvitation } from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { ArrowRightLeftIcon, Trash2Icon } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
-import type { Agent, Apartment, ChecklistItem, GroupInvitation, SavedSearch } from '@homeup/core';
-import { useRows } from '@homeup/core';
+import { cn } from "@/lib/utils";
 
 export function AcceptInvitationDialog({
   invitation,
@@ -20,84 +18,53 @@ export function AcceptInvitationDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const [processing, setProcessing] = useState(false);
   const { group, refresh } = useDataCache();
+  const { target, lede, choices, busy, accept } = useAcceptInvitation(createClient(), invitation, group?.id);
 
-  const apts$ = apartments$(group?.id);
-  const agentsStore$ = agents$(group?.id);
-  const checklistItemsStore$ = apartmentChecklistItems$(group?.id);
-  const savedSearchesStore$ = savedSearches$(group?.id);
-  useReconnectSync(apts$);
-  useReconnectSync(agentsStore$);
-  useReconnectSync(checklistItemsStore$);
-  useReconnectSync(savedSearchesStore$);
-  const apartments = useRows(apts$);
-  const agents = useRows(agentsStore$);
-  const checklistItems = useRows(checklistItemsStore$);
-  const savedSearches = useRows(savedSearchesStore$);
-
-  const handleAccept = async (mode: "merge" | "abandon") => {
-    setProcessing(true);
-    const supabase = createClient();
-    const rpcName = mode === "merge" ? "accept_invitation_merge" : "accept_invitation_abandon";
-    const { error } = await supabase.rpc(rpcName, { invitation_id: invitation.id });
-    if (error) {
-      toast.error("Failed to accept invitation");
-      setProcessing(false);
+  const handleAccept = async (keep: boolean) => {
+    if (!(await accept(keep))) {
+      toast.error("Could not accept the invitation. Try again.");
       return;
     }
-    toast.success(mode === "merge" ? "Data merged into new group!" : "Joined new group!");
+    toast.success(`You joined ${target}`);
     await refresh();
     onClose();
-    setProcessing(false);
   };
-
-  const dataCount = apartments.length + agents.length + checklistItems.length + savedSearches.length;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Join {invitation.group_name ?? "Group"}</DialogTitle>
-          <DialogDescription>
-            Choose how to handle your existing data ({dataCount} item{dataCount !== 1 ? "s" : ""}).
-          </DialogDescription>
+          <DialogTitle>Join {target}</DialogTitle>
+          <DialogDescription>{lede}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-2">
-          <button
-            type="button"
-            disabled={processing}
-            onClick={() => handleAccept("merge")}
-            className="w-full rounded-lg border border-primary/30 bg-primary/5 p-3 text-left transition-colors hover:bg-primary/10 disabled:opacity-50"
-          >
-            <div className="flex items-center gap-2 font-medium text-sm">
-              <ArrowRightLeftIcon className="h-4 w-4 text-primary" />
-              Merge Data
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Move all your apartments ({apartments.length}), agents ({agents.length}), checklist items ({checklistItems.length}), and saved searches ({savedSearches.length}) into the new group.
-            </p>
-          </button>
-
-          <button
-            type="button"
-            disabled={processing}
-            onClick={() => handleAccept("abandon")}
-            className="w-full rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-left transition-colors hover:bg-destructive/10 disabled:opacity-50"
-          >
-            <div className="flex items-center gap-2 font-medium text-sm">
-              <Trash2Icon className="h-4 w-4 text-destructive" />
-              Start Fresh
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Delete all your existing data and join the group with a clean slate. This cannot be undone.
-            </p>
-          </button>
+          {choices.map(({ keep, label, body }) => {
+            const Icon = keep ? ArrowRightLeftIcon : Trash2Icon;
+            return (
+              <button
+                key={label}
+                type="button"
+                disabled={busy}
+                onClick={() => handleAccept(keep)}
+                className={cn(
+                  "w-full rounded-lg border p-3 text-left transition-colors disabled:opacity-50",
+                  keep ? "border-primary/30 bg-primary/5 hover:bg-primary/10" : "border-destructive/30 bg-destructive/5 hover:bg-destructive/10"
+                )}
+              >
+                <div className="flex items-center gap-2 font-medium text-sm">
+                  <Icon className={cn("h-4 w-4", keep ? "text-primary" : "text-destructive")} />
+                  {label}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{body}</p>
+              </button>
+            );
+          })}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={processing}>
+          <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
         </DialogFooter>

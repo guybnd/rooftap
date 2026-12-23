@@ -1,8 +1,9 @@
 // HOUP-908: the legacy cost_documents rows behind the web cost card's files.
-// The files themselves go through the file gate; these are the table reads
-// and writes, so the screen never queries the table by hand.
+// Opening and uploading a file goes through the file gate; these are the table
+// reads and writes, so the screen never queries the table by hand.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CostDocument } from '../../types';
+import { deleteCostReceipt } from '../../data/file-gate-client';
 
 /** A cost line's files, newest first. */
 export async function listCostDocuments(supabase: SupabaseClient, costItemId: string): Promise<CostDocument[]> {
@@ -23,7 +24,7 @@ export async function insertCostDocument(
   if (error) throw error;
 }
 
-/** Removes a file's row (the caller removes the file itself through the file gate). */
-export async function deleteCostDocument(supabase: SupabaseClient, id: string): Promise<void> {
-  await supabase.from('cost_documents').delete().eq('id', id);
+/** Removes a file and its row. Returns false if that failed. */
+export async function deleteCostDocument(supabase: SupabaseClient, doc: Pick<CostDocument, 'id' | 'storage_path'>): Promise<boolean> {
+  return (await deleteCostReceipt(supabase, doc.id, 'cost-documents', doc.storage_path)) === null;
 }

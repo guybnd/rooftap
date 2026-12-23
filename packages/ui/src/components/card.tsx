@@ -29,7 +29,7 @@ export interface CardProps extends ViewProps {
 function Card({ className, size = 'default', style, children, sectionId, plain, ...props }: CardProps) {
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a colour block (theme/sketch.tsx).
-  const sketch = useSketchBox({ plain });
+  const sketch = useSketchBox({ plain, className });
   return (
     <ArriveView
       className={cn(
@@ -56,10 +56,11 @@ function Card({ className, size = 'default', style, children, sectionId, plain, 
  */
 function CardBox({ style, children, ...props }: ViewProps) {
   const material = useThemeMaterial();
-  const sketch = useSketchBox();
+  const { className } = props as { className?: string };
+  const sketch = useSketchBox({ className });
   // A block of its page like Card (HOUP-783): it moves with the page's arrive. As a plain View, Costs snapped in.
   // Only a box that clips its rows is their place (HOUP-774): in one that does not, a fill out to its sides would show past its corners.
-  const clips = /\boverflow-hidden\b/.test((props as { className?: string }).className ?? '');
+  const clips = /\boverflow-hidden\b/.test(className ?? '');
   return (
     <ArriveView style={[{ boxShadow: material.cardShadow }, kitFaceStyle(material.kit.face), sketch.style, style]} {...props}>
       <sketch.Group>

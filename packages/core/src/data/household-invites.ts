@@ -87,6 +87,86 @@ export async function joinByInvite(supabase: SupabaseClient, token: string): Pro
   return data === 'joined' || data === 'already_member' || data === 'invited' ? data : 'failed';
 }
 
+/** The home a person leaves when they accept an invitation. */
+export interface MovePlan {
+  household: string;
+  /** Other people live there, so its things stay with them. */
+  shared: boolean;
+  things: number;
+  /** The home they join shows another currency, and amounts are not converted. */
+  otherCurrency: boolean;
+}
+
+/**
+ * What accepting an invitation does to the home the person is in now.
+ * 'no_home': they have none. 'old_server': a self-hosted server from before
+ * household_move_plan, whose merge moves home search and deletes the rest.
+ */
+export type MoveAnswer = MovePlan | 'no_home' | 'old_server';
+
+export async function fetchMovePlan(supabase: SupabaseClient, invitationId: string): Promise<MoveAnswer> {
+  const { data, error } = await supabase.rpc('household_move_plan', { p_invitation: invitationId });
+  if (error?.code === 'PGRST202') return 'old_server';
+  if (error) throw new Error(error.message);
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return 'no_home';
+  return { household: row.household || 'Your home', shared: !!row.shared, things: row.things ?? 0, otherCurrency: !!row.other_currency };
+}
+
+/** Joins the invitation's household, with the person's own things (`keep`) or without them. */
+export async function acceptInvitation(supabase: SupabaseClient, invitationId: string, keep: boolean): Promise<boolean> {
+  const { error } = await supabase.rpc(keep ? 'accept_invitation_merge' : 'accept_invitation_abandon', { invitation_id: invitationId });
+  return !error;
+}
+
+export interface JoinChoice {
+  keep: boolean;
+  label: string;
+  body: string;
+}
+
+/** What the accept dialog says and offers. `answer` is null while it loads and when it could not be read. */
+export function joinWords(answer: MoveAnswer | null, target: string): { lede: string; choices: JoinChoice[] } {
+  const join = (lede: string, body: string) => ({ lede, choices: [{ keep: true, label: `Join ${target}`, body }] });
+  if (answer === 'no_home') return join('You have no home here yet.', `You share everything in ${target} from now on.`);
+  const fresh: JoinChoice = {
+    keep: false,
+    label: 'Start Fresh',
+    body: 'Delete all your existing data and join with a clean slate. This cannot be undone.',
+  };
+  if (answer === 'old_server') {
+    return {
+      lede: 'This server runs an older version of Rooftap. Update it first to bring everything with you.',
+      choices: [
+        { keep: true, label: 'Merge Data', body: 'Move only your home search: homes, agents, checklists and saved searches. Everything else in your home is deleted.' },
+        fresh,
+      ],
+    };
+  }
+  const money = answer?.otherCurrency ? ` ${target} uses another currency: your amounts keep their numbers and are not converted.` : '';
+  if (answer?.shared) {
+    return join(
+      `You leave ${answer.household} when you join.`,
+      `What ${answer.household} shares stays with the people still in it. Your Just me things come with you.${money}`,
+    );
+  }
+  if (answer?.things === 0) return join(`${answer.household} has nothing in it yet.`, `You share everything in ${target} from now on.`);
+  const home = answer?.household ?? 'your home';
+  return {
+    lede: answer
+      ? `${home} has ${answer.things} ${answer.things === 1 ? 'thing' : 'things'} in it. Choose what happens to them.`
+      : 'Choose what happens to the things in your home.',
+    choices: [
+      {
+        keep: true,
+        label: 'Merge Data',
+        body: `Move everything in ${home} into ${target}: to-dos, groceries, costs, recipes, files and the rest. Connections like Home Assistant or your own AI key need setting up again.${money}`,
+      },
+      fresh,
+    ],
+  };
+}
+
 /** Words both apps use for invites. Hearth copy: no em dashes, no emoji. */
 export const INVITE_COPY = {
   title: 'Invite someone',

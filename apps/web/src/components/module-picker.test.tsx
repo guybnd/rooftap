@@ -19,7 +19,7 @@ const cache = vi.hoisted(() => ({
   refresh: vi.fn(async () => {}),
 }));
 const upsert = vi.hoisted(() => vi.fn(async () => ({ error: null as { message: string } | null })));
-const update = vi.hoisted(() => vi.fn((_row: Record<string, unknown>) => ({ eq: async () => ({ error: null }) })));
+const update = vi.hoisted(() => vi.fn((_row: Record<string, unknown>) => ({ eq: () => ({ select: async () => ({ data: [{ id: "group-a" }], error: null }) }) })));
 const rpc = vi.hoisted(() => vi.fn(async () => ({ data: [{ token: "tok123", expires_at: "2027-01-01" }], error: null })));
 
 vi.mock("@/lib/data-cache", () => ({ useDataCache: () => cache }));

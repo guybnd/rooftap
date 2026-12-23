@@ -62,7 +62,7 @@ export function CommentsSheetHost({ supabase, currentUserId, memberProfiles }: C
 
 /** The item's comments, marking what is new since I last opened them (HOUP-893). */
 function SheetComments({ target, ...host }: CommentsSheetHostProps & { target: CommentsSheetTarget }) {
-  const newSince = useCommentsRead(host.supabase, host.currentUserId, target.kind, target.entityId);
+  const read = useCommentsRead(host.supabase, host.currentUserId, target.kind, target.entityId);
   return (
     <EntityComments
       {...commentsSheetSource(target)}
@@ -70,7 +70,8 @@ function SheetComments({ target, ...host }: CommentsSheetHostProps & { target: C
       onChanged={target.onChanged}
       privacy={target.privacy}
       highlightId={target.highlightId}
-      newSince={newSince}
+      newSince={read.since}
+      onArrived={read.onArrived}
       pinBox
     />
   );

@@ -55,6 +55,9 @@ function fakeAdmin(tables: Record<string, Row[]>) {
         in: (col: string, vals: unknown[]) => (filters.push([col, { in: vals }]), q),
         like: (col: string, pattern: string) => (filters.push([col, { like: pattern }]), q),
         not: () => q,
+        order: () => q,
+        limit: () => q,
+        range: () => q,
         maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
         then: (resolve: (v: { data: Row[]; error: null }) => unknown) => resolve({ data: run(), error: null }),
       };
@@ -397,6 +400,44 @@ describe("file gate", () => {
     expect(fallback.keys.has(c.key)).toBe(false);
   });
 
+  // Someone who joins another household brings their files, and a file stays
+  // at the path it was uploaded to: household_files_moved says whose it is now.
+  describe("after its owner changed household", () => {
+    const OLD = "33333333-3333-4333-8333-333333333333";
+    const move = (path: string, extra: Record<string, unknown> = {}): Record<string, Row[]> => ({
+      group_members: members,
+      documents: [{ id: id(50), group_id: MINE, storage_path: path, source: "upload", deleted: false, uploaded_by: ME, ...extra }],
+    });
+    const gateFor = (tables: Record<string, Row[]>, user: string, path: string) =>
+      fileGate(fakeAdmin(tables) as never, user, { primary: fakeStore("s3", [`documents/${path}`]), fallback: null });
+
+    it("opens a file from the old household's folder for the new household only", async () => {
+      const path = `${OLD}/${id(50)}/lease.pdf`;
+      const tables: Record<string, Row[]> = { ...move(path), household_files_moved: [{ path: OLD, group_id: MINE }] };
+      for (const user of [ME, HOUSEMATE]) {
+        expect(await gateFor(tables, user, path).view("document", { id: id(50) })).toBe(`s3://get/documents/${path}`);
+        expect((await gateFor(tables, user, path).viewPaths("documents", [path])).size).toBe(1);
+      }
+      expect(await gateFor(tables, STRANGER, path).view("document", { id: id(50) })).toBeNull();
+      expect((await gateFor(tables, STRANGER, path).viewPaths("documents", [path])).size).toBe(0);
+      expect(await gateFor(tables, ME, path).removePath("documents", path)).toBe(true);
+    });
+
+    it("keeps one Just me file with its owner, and the rest of that folder with the old household", async () => {
+      const mine = `${THEIRS}/${id(50)}/passport.pdf`;
+      const theirs = `${THEIRS}/${id(51)}/bill.pdf`;
+      const tables: Record<string, Row[]> = { ...move(mine, { private: true }), household_files_moved: [{ path: mine, group_id: MINE }] };
+      expect(await gateFor(tables, ME, mine).view("document", { id: id(50) })).not.toBeNull();
+      expect(await gateFor(tables, HOUSEMATE, mine).view("document", { id: id(50) })).toBeNull();
+      // The old household can't reach it, not even from a row of its own.
+      tables.documents.push({ id: id(52), group_id: THEIRS, storage_path: mine, source: "upload", deleted: false, uploaded_by: STRANGER });
+      expect(await gateFor(tables, STRANGER, mine).view("document", { id: id(52) })).toBeNull();
+      // And the mover can't reach what stayed.
+      tables.documents.push({ id: id(53), group_id: MINE, storage_path: theirs, source: "upload", deleted: false, uploaded_by: ME });
+      expect(await gateFor(tables, ME, theirs).view("document", { id: id(53) })).toBeNull();
+    });
+  });
+
   describe("by bucket and path (the apps' lists)", () => {
     const PDF = "pdf-extracts/99999999-9999-4999-8999-999999999999.jpg";
     const signed = (path: string) => `https://x.supabase.co/storage/v1/object/sign/apartment-photos/${path}?token=t`;
@@ -469,6 +510,55 @@ describe("file gate", () => {
       expect(await fileGate(fakeAdmin(tables) as never, STRANGER, { primary: store, fallback: null }).removePath("recipe-photos", path)).toBe(false);
       expect(await fileGate(fakeAdmin(tables) as never, ME, { primary: store, fallback: null }).removePath("recipe-photos", `${MINE}/${id(61)}/x.jpg`)).toBe(false);
       expect(await fileGate(fakeAdmin(tables) as never, ME, { primary: store, fallback: null }).removePath("recipe-photos", path)).toBe(true);
+      expect(store.keys.size).toBe(0);
+    });
+
+    it("lets a member delete the file of a document a housemate added, once its row is deleted, but not a Just me one", async () => {
+      const path = `${MINE}/${id(1)}/lease.pdf`;
+      const row = { id: id(1), group_id: MINE, storage_path: path, source: "capture", deleted: true, uploaded_by: HOUSEMATE, private: false };
+      const store = fakeStore("s3", [`documents/${path}`]);
+      const remove = (user: string, over: Row) =>
+        fileGate(fakeAdmin({ group_members: members, documents: [{ ...row, ...over }] }) as never, user, { primary: store, fallback: null }).removePath("documents", path);
+      expect(await remove(ME, { private: true })).toBe(false);
+      expect(await remove(STRANGER, {})).toBe(false);
+      expect(store.keys.size).toBe(1);
+      expect(await remove(ME, {})).toBe(true);
+      expect(store.keys.size).toBe(0);
+    });
+
+    it.each([
+      ["cost-documents", "cost_items"],
+      ["cost-documents", "grocery_sessions"],
+      ["apartment-photos", "apartments"],
+    ])("lets a member delete a file in %s of their own %s row once the row that named it is gone", async (area, table) => {
+      const path = `${MINE}/${id(2)}/file.pdf`;
+      const tables = { group_members: members, [table]: [{ id: id(2), group_id: MINE, deleted: false }] };
+      const store = fakeStore("s3", [`${area}/${path}`]);
+      const gate = (user: string) => fileGate(fakeAdmin(tables) as never, user, { primary: store, fallback: null });
+      expect(await gate(STRANGER).removePath(area, path)).toBe(false);
+      expect(await gate(ME).removePath(area, `${MINE}/${id(3)}/x.pdf`)).toBe(false);
+      expect(store.keys.size).toBe(1);
+      expect(await gate(ME).removePath(area, path)).toBe(true);
+      expect(store.keys.size).toBe(0);
+    });
+
+    // The row goes before its file, so the file has to be recognised with no row left to name it.
+    it.each([
+      ["a receipt sent straight to storage", "cost-documents", `${MINE}/grocery-receipts/2026-12-20-1766200000000.jpg`],
+      ["a home photo in its uploader's folder", "apartment-photos", `${HOUSEMATE}/${id(2)}/1766200000000-front.jpg`],
+    ])("lets a member delete %s once no row names it, and nobody else", async (_what, area, path) => {
+      const store = fakeStore("s3", [`${area}/${path}`]);
+      const remove = (user: string, over: Record<string, Row[]> = {}, at = path) =>
+        fileGate(fakeAdmin({ group_members: members, apartments: [{ id: id(2), group_id: MINE, deleted: false }], ...over }) as never, user, { primary: store, fallback: null }).removePath(area, at);
+      expect(await remove(STRANGER)).toBe(false);
+      // Not a file these uploads make, or of a home that isn't there.
+      expect(await remove(ME, {}, `${MINE}/grocery-receipts/bill.pdf`)).toBe(false);
+      expect(await remove(ME, {}, `${HOUSEMATE}/${id(3)}/front.jpg`)).toBe(false);
+      // A Just me row still names it.
+      const named = { id: id(30), group_id: MINE, storage_path: path, source: "cost", deleted: true, private: true, uploaded_by: HOUSEMATE };
+      if (area === "cost-documents") expect(await remove(ME, { documents: [named] })).toBe(false);
+      expect(store.keys.size).toBe(1);
+      expect(await remove(ME)).toBe(true);
       expect(store.keys.size).toBe(0);
     });
 

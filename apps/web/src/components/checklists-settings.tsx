@@ -1,44 +1,33 @@
 "use client";
 
-import { saveUserSettings, type UserSettings, CHECKLIST_SORT_OPTIONS } from "@homeup/core";
+import { CHECKLIST_SORT_OPTIONS } from "@homeup/core";
 // HOUP-327: account-wide checklist defaults — sink completed items to a
 // collapsible band (default on), start that band collapsed (default off),
 // and a default sort mode. Persist-then-refresh upsert exactly like
 // apps/web/src/components/costs-settings.tsx; applies live, no Save (M4).
 // Each list can still override these on this device from its own header menu
 // (use-checklist-view-prefs.ts) — these are just the starting point.
-import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { type ChecklistSortMode } from "@homeup/core";
 import { ListChecks } from "@/components/ui/icons";
 
-async function persist(payload: Partial<UserSettings>) {
-  await saveUserSettings(createClient(), payload);
-}
 
 export function ChecklistsSettings() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save } = useSaveSettings();
 
   const completedToBottom = userSettings?.checklists_completed_to_bottom ?? true;
   const collapseCompleted = userSettings?.checklists_collapse_completed ?? false;
   const defaultSort = (userSettings?.checklists_default_sort as ChecklistSortMode | null) ?? "manual";
 
-  const toggleCompletedToBottom = async (on: boolean) => {
-    await persist({ checklists_completed_to_bottom: on });
-    await refresh();
-  };
+  const toggleCompletedToBottom = (on: boolean) => save({ checklists_completed_to_bottom: on });
 
-  const toggleCollapseCompleted = async (on: boolean) => {
-    await persist({ checklists_collapse_completed: on });
-    await refresh();
-  };
+  const toggleCollapseCompleted = (on: boolean) => save({ checklists_collapse_completed: on });
 
-  const changeDefaultSort = async (mode: ChecklistSortMode) => {
-    await persist({ checklists_default_sort: mode });
-    await refresh();
-  };
+  const changeDefaultSort = (mode: ChecklistSortMode) => save({ checklists_default_sort: mode });
 
   return (
     <SettingsPanel

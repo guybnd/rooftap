@@ -2,32 +2,53 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ALL_MODULE_IDS, resetModulesStore, setModuleRows, type GroupModuleRow, type ModuleId } from "@homeup/core";
+import {
+  ALL_MODULE_IDS,
+  GROUP_STORES,
+  configureStoreEnvironment,
+  resetModulesStore,
+  setModuleRows,
+  type GroupModuleRow,
+  type ModuleId,
+} from "@homeup/core";
 
 // Modules (.docs/modules.md, step 8): the app-wide bootstrap activates only
 // the stores of modules that are on, and a module switched on starts its
-// stores without a reload. Each store is swapped for a spy that records
-// which group it was opened for.
-const opened = vi.hoisted(() => new Map<string, string[]>());
+// stores without a reload. The fake client records which tables are pulled,
+// and for which household.
+const opened = new Map<string, string[]>();
 
-vi.mock("@homeup/core", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@homeup/core")>();
-  const spyStore = (store: { collection: string }) =>
-    Object.assign(
-      (groupId: string | null | undefined) => {
-        if (groupId) opened.set(store.collection, [...(opened.get(store.collection) ?? []), groupId]);
-        return { get: () => ({}) };
-      },
-      { collection: store.collection },
-    );
-  const swapped: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(actual)) {
-    if (typeof value === "function" && "collection" in value) swapped[name] = spyStore(value as { collection: string });
-  }
-  return { ...actual, ...swapped };
+// A new household for each test: a store runs once per household.
+let group = { id: "" };
+vi.mock("@/lib/data-cache", () => ({ useDataCache: () => ({ group }) }));
+
+const channel = () => {
+  const c = { on: () => c, subscribe: () => c, unsubscribe: () => {} };
+  return c;
+};
+configureStoreEnvironment({
+  supabase: {
+    from: (table: string) => {
+      const q: Record<string, unknown> = {
+        eq: (column: string, value: string) => {
+          if (column === "group_id") opened.set(table, [...(opened.get(table) ?? []), value]);
+          return q;
+        },
+        then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
+      };
+      for (const m of ["select", "gt", "order", "limit"]) q[m] = () => q;
+      return q;
+    },
+    channel,
+  } as never,
+  getPersistConfig: () => ({}),
+  isOnline: () => true,
+  isForeground: () => true,
+  subscribeReconnect: () => () => {},
+  subscribeForeground: () => () => {},
+  keyValue: { getItem: () => null, setItem: () => {} },
+  randomUUID: () => crypto.randomUUID(),
 });
-
-vi.mock("@/lib/data-cache", () => ({ useDataCache: () => ({ group: { id: "group-a" } }) }));
 
 import { LegendSyncBootstrap } from "./sync-status";
 
@@ -46,6 +67,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   opened.clear();
+  group = { id: crypto.randomUUID() };
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -55,39 +77,40 @@ afterEach(() => {
   resetModulesStore();
 });
 
-function mount() {
-  act(() => root.render(<LegendSyncBootstrap />));
+async function mount() {
+  await act(async () => root.render(<LegendSyncBootstrap />));
 }
 
 describe("LegendSyncBootstrap", () => {
-  it("activates every store with every module on", () => {
+  it("activates every store with every module on", async () => {
     setModuleRows(rowsWithOff());
-    mount();
-    expect([...opened.keys()]).toContain("grocery_items");
-    expect([...opened.keys()]).toContain("apartments");
-    expect(opened.get("household_tasks")).toEqual(["group-a"]);
+    await mount();
+    // All of them, places and contacts too: a hand-kept list left 27 out, and
+    // what was added offline there waited until somebody opened its page.
+    expect([...opened.keys()].sort()).toEqual([...GROUP_STORES.keys()].sort());
+    expect(opened.get("household_tasks")).toEqual([group.id]);
   });
 
-  it("skips the stores of switched-off modules", () => {
+  it("skips the stores of switched-off modules", async () => {
     setModuleRows(rowsWithOff("groceries", "search"));
-    mount();
+    await mount();
     expect(opened.has("grocery_items")).toBe(false);
     expect(opened.has("apartments")).toBe(false);
     expect(opened.has("appointments")).toBe(false);
     expect(opened.has("cost_items")).toBe(true);
   });
 
-  it("keeps tasks syncing for reminders while Costs is on, even with Tasks off", () => {
+  it("keeps tasks syncing for reminders while Costs is on, even with Tasks off", async () => {
     setModuleRows(rowsWithOff("household"));
-    mount();
+    await mount();
     expect(opened.has("household_tasks")).toBe(true);
   });
 
-  it("starts a module's stores when it is switched on, without remounting", () => {
+  it("starts a module's stores when it is switched on, without remounting", async () => {
     setModuleRows(rowsWithOff("groceries"));
-    mount();
+    await mount();
     expect(opened.has("grocery_items")).toBe(false);
-    act(() => setModuleRows(rowsWithOff()));
-    expect(opened.get("grocery_items")).toEqual(["group-a"]);
+    await act(async () => setModuleRows(rowsWithOff()));
+    expect(opened.get("grocery_items")).toEqual([group.id]);
   });
 });

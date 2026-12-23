@@ -1,4 +1,4 @@
-import type { GoogleCalendarEventWithAttribution } from '@homeup/core';
+import { readAllRows, type GoogleCalendarEventWithAttribution } from '@homeup/core';
 import { refuse, sessionRoute } from "@/lib/api-route";
 
 // FLUX-157: overlay feed for the /calendar page + /home hub. Merges the
@@ -45,25 +45,24 @@ export const GET = sessionRoute({ modules: ["google-calendar"] }, async ({ userI
   const sharedUserIds = otherUserIds.filter((id) => !pullDisabledUserIds.has(id));
 
   const ownQuery = pullEnabledForSelf
-    ? admin
-        .from("google_calendar_events")
-        .select("*")
-        .eq("user_id", userId)
-        .gte("starts_at", from)
-        .lte("starts_at", to)
+    ? readAllRows<GoogleCalendarEventWithAttribution>(() =>
+        admin.from("google_calendar_events").select("*").eq("user_id", userId).gte("starts_at", from).lte("starts_at", to),
+      )
     : null;
 
   // Never queried unless sharedUserIds is non-empty — a private row of member A
   // structurally cannot reach this response for member B (Note 1).
   const sharedQuery =
     sharedUserIds.length > 0
-      ? admin
-          .from("google_calendar_events")
-          .select("*")
-          .in("user_id", sharedUserIds)
-          .eq("visibility", "group")
-          .gte("starts_at", from)
-          .lte("starts_at", to)
+      ? readAllRows<GoogleCalendarEventWithAttribution>(() =>
+          admin
+            .from("google_calendar_events")
+            .select("*")
+            .in("user_id", sharedUserIds)
+            .eq("visibility", "group")
+            .gte("starts_at", from)
+            .lte("starts_at", to),
+        )
       : null;
 
   const [ownResult, sharedResult] = await Promise.all([
@@ -73,8 +72,8 @@ export const GET = sessionRoute({ modules: ["google-calendar"] }, async ({ userI
   if (ownResult.error) throw ownResult.error;
   if (sharedResult.error) throw sharedResult.error;
 
-  const own: GoogleCalendarEventWithAttribution[] = (ownResult.data ?? []) as GoogleCalendarEventWithAttribution[];
-  const shared: GoogleCalendarEventWithAttribution[] = ((sharedResult.data ?? []) as GoogleCalendarEventWithAttribution[]).map(
+  const own: GoogleCalendarEventWithAttribution[] = ownResult.data ?? [];
+  const shared: GoogleCalendarEventWithAttribution[] = (sharedResult.data ?? []).map(
     (row) => ({ ...row, sharedByUserId: row.user_id })
   );
 

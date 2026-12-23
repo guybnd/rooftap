@@ -4,48 +4,28 @@
 // native Appointments screen (HOUP-81, apps/mobile/src/app/appointments)
 // already reads via useDataCache().userSettings — no new plumbing needed
 // for that screen to pick up an edit made here.
-import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Clock } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { SavingHint, SettingsPanel } from './settings-panel';
 
 export function AppointmentSettings() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, cancel, saving, failed } = useSaveSettings();
   const [duration, setDuration] = React.useState('20');
-  const [saving, setSaving] = React.useState(false);
-  const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     setDuration((userSettings?.appointment_duration_minutes ?? 20).toString());
-  }, [userSettings]);
-
-  const save = (value: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      const parsed = parseInt(value, 10);
-      if (Number.isNaN(parsed) || parsed < 1 || parsed > 180) return;
-
-      setSaving(true);
-      try {
-        await saveUserSettings(getCurrentSupabaseClient(), { appointment_duration_minutes: parsed });
-        // Refresh even when the save fails, so the panel shows the stored value again.
-        await refresh();
-      } catch {
-        // Offline, or the client isn't bound yet — local state already
-        // reflects the change; the next successful edit will persist it.
-      } finally {
-        setSaving(false);
-      }
-    }, 800);
-  };
+  }, [userSettings, failed]);
 
   const handleChange = (val: string) => {
     setDuration(val);
-    save(val);
+    const parsed = parseInt(val, 10);
+    if (Number.isNaN(parsed) || parsed < 1 || parsed > 180) cancel();
+    else void save({ appointment_duration_minutes: parsed }, 800);
   };
 
   return (

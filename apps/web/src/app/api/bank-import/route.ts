@@ -6,6 +6,7 @@ import {
   csvTransactionIds,
   householdCurrency,
   isBankShareMode,
+  readAllRows,
   type BankAccountRow,
   type BankImportInput,
   type BankImportResult,
@@ -32,31 +33,39 @@ import { refuse } from "@/lib/api-route";
 
 const SOURCE = csvBankConnector.source;
 
-async function importStatus(req: { admin: Parameters<typeof upConnectionRow>[0]; userId: string }): Promise<BankImportStatus> {
-  const [{ data: accounts }, { data: rows }, { data: settings }, up] = await Promise.all([
+type ImportCaller = { admin: Parameters<typeof upConnectionRow>[0]; userId: string };
+
+/** How many payments an account holds and the days they span, counted by the database: a file can hold more than one read returns. */
+async function accountSpan(req: ImportCaller, accountId: string): Promise<Pick<ImportedAccount, "count" | "from" | "to">> {
+  const edge = (ascending: boolean) =>
+    req.admin
+      .from("bank_transactions")
+      .select("occurred_at", ascending ? { count: "exact" } : undefined)
+      .eq("user_id", req.userId)
+      .eq("source", SOURCE)
+      .eq("account_id", accountId)
+      .order("occurred_at", { ascending })
+      .limit(1);
+  const [first, last] = await Promise.all([edge(true), edge(false)]);
+  const day = (rows: { occurred_at: string }[] | null) => rows?.[0]?.occurred_at.slice(0, 10) ?? null;
+  return { count: first.count ?? 0, from: day(first.data), to: day(last.data) };
+}
+
+async function importStatus(req: ImportCaller): Promise<BankImportStatus> {
+  const [{ data: accounts }, { data: settings }, up] = await Promise.all([
     req.admin.from("bank_accounts").select("external_id, name, ownership, updated_at").eq("user_id", req.userId).eq("source", SOURCE).order("created_at"),
-    req.admin.from("bank_transactions").select("account_id, occurred_at").eq("user_id", req.userId).eq("source", SOURCE).limit(50_000),
     req.admin.from("bank_feed_settings").select("share_mode, auto_costs").eq("user_id", req.userId).maybeSingle(),
     upConnectionRow(req.admin, req.userId),
   ]);
-  const byAccount = new Map<string, { count: number; from: string | null; to: string | null }>();
-  for (const r of (rows ?? []) as { account_id: string | null; occurred_at: string }[]) {
-    const day = r.occurred_at.slice(0, 10);
-    const entry = byAccount.get(r.account_id ?? "") ?? { count: 0, from: null, to: null };
-    entry.count += 1;
-    if (!entry.from || day < entry.from) entry.from = day;
-    if (!entry.to || day > entry.to) entry.to = day;
-    byAccount.set(r.account_id ?? "", entry);
-  }
-  const list: ImportedAccount[] = ((accounts ?? []) as { external_id: string; name: string; ownership: string; updated_at: string }[]).map((a) => ({
-    id: a.external_id,
-    name: a.name,
-    joint: a.ownership === "JOINT",
-    count: byAccount.get(a.external_id)?.count ?? 0,
-    from: byAccount.get(a.external_id)?.from ?? null,
-    to: byAccount.get(a.external_id)?.to ?? null,
-    updatedAt: a.updated_at,
-  }));
+  const list: ImportedAccount[] = await Promise.all(
+    ((accounts ?? []) as { external_id: string; name: string; ownership: string; updated_at: string }[]).map(async (a) => ({
+      id: a.external_id,
+      name: a.name,
+      joint: a.ownership === "JOINT",
+      ...(await accountSpan(req, a.external_id)),
+      updatedAt: a.updated_at,
+    })),
+  );
   const mode = settings?.share_mode;
   return {
     accounts: list,
@@ -120,14 +129,10 @@ export const POST = bankRoute(async (req) => {
   };
   await saveBankAccounts(req.admin, { userId: req.userId }, SOURCE, [account]);
 
-  const { data: known } = await req.admin
-    .from("bank_transactions")
-    .select("external_id")
-    .eq("user_id", req.userId)
-    .eq("source", SOURCE)
-    .eq("account_id", accountId)
-    .limit(50_000);
-  const seen = new Set(((known ?? []) as { external_id: string }[]).map((r) => r.external_id));
+  const { data: known } = await readAllRows<{ external_id: string }>(() =>
+    req.admin.from("bank_transactions").select("id, external_id").eq("user_id", req.userId).eq("source", SOURCE).eq("account_id", accountId),
+  );
+  const seen = new Set((known ?? []).map((r) => r.external_id));
   const rows: Omit<BankTransaction, "id">[] = list.map((t, i) => ({
     group_id: req.groupId,
     user_id: req.userId,

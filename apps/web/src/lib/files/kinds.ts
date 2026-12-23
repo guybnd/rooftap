@@ -8,11 +8,13 @@ import {
   RECIPE_PHOTO_TYPES,
   apartmentPhotoPath,
   documentBucket,
+  readAllRows,
   type DocumentSource,
 } from "@homeup/core";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { canSee } from "@/lib/mcp/tool-data";
-import { isUuid, pathInGroup, safePathParts } from "./paths";
+import { householdOfPath, isHouseholdFile } from "./moved";
+import { isUuid, safePathParts } from "./paths";
 import { canSee as canSeeRow } from "@homeup/core";
 
 // Every kind of hosted file, and how the file gate finds one from its row.
@@ -106,11 +108,11 @@ const HOME_PHOTO_TYPES = [...RECIPE_PHOTO_TYPES, "image/gif", "image/heic", "ima
  * for uploads; listing PDF pictures in "pdf-extracts/<household>/<file>", or,
  * from before that, "pdf-extracts/<file>" and "<uploader>/pdf-extracts/<file>".
  */
-function homePhotoPathFits(path: string, home: Row): boolean {
+async function homePhotoPathFits(admin: Admin, path: string, home: Row): Promise<boolean> {
   const parts = safePathParts(path);
   if (!parts) return false;
   if (parts.length === 3 && isUuid(parts[0]) && parts[1] === home.id) return true;
-  if (parts[0] === "pdf-extracts") return parts.length === 2 || (parts.length === 3 && parts[1] === home.group_id);
+  if (parts[0] === "pdf-extracts") return parts.length === 2 || (parts.length === 3 && (await householdOfPath(admin, path)) === home.group_id);
   return parts.length === 3 && isUuid(parts[0]) && parts[1] === "pdf-extracts";
 }
 
@@ -172,11 +174,11 @@ export const FILE_KINDS = {
       const row = await one(admin, "documents", "*", ref.id);
       if (!row || (row.deleted === true && !opts?.anyState)) return null;
       const groupId = String(row.group_id);
-      if (!pathInGroup(row.storage_path, groupId)) return null;
+      if (!(await isHouseholdFile(admin, row.storage_path, groupId))) return null;
       return {
         groupId,
         area: documentBucket(row.source as DocumentSource),
-        path: row.storage_path,
+        path: row.storage_path as string,
         visibleTo: ruled("documents", row, groupId),
       };
     },
@@ -194,12 +196,12 @@ export const FILE_KINDS = {
       const item = await one(admin, "cost_items", "*", String(row.cost_item_id));
       if (!item || (item.deleted === true && !opts?.anyState)) return null;
       const groupId = String(item.group_id);
-      if (!pathInGroup(row.storage_path, groupId)) return null;
+      if (!(await isHouseholdFile(admin, row.storage_path, groupId))) return null;
       const itemVisible = ruled("cost_items", item, groupId);
       return {
         groupId,
         area: COST_DOCUMENTS_AREA,
-        path: row.storage_path,
+        path: row.storage_path as string,
         // HOUP-851: a "Just me" receipt is only for the person who uploaded it.
         visibleTo: (userId) => itemVisible(userId) && canSeeRow("cost_documents", row, { userId }),
       };
@@ -216,8 +218,8 @@ export const FILE_KINDS = {
       const row = await one(admin, "grocery_sessions", "id, group_id, receipt_path", ref.id);
       if (!row) return null;
       const groupId = String(row.group_id);
-      if (!pathInGroup(row.receipt_path, groupId)) return null;
-      return { groupId, area: COST_DOCUMENTS_AREA, path: row.receipt_path, visibleTo: everyone };
+      if (!(await isHouseholdFile(admin, row.receipt_path, groupId))) return null;
+      return { groupId, area: COST_DOCUMENTS_AREA, path: row.receipt_path as string, visibleTo: everyone };
     },
     namedBy(admin, groupId, area, path): Promise<FoundFile[]> {
       return idsWhere(admin, "grocery_sessions", (q) => q.eq("group_id", groupId).eq("receipt_path", path)).then((ids) => foundAll(this, admin, ids, groupId, area));
@@ -238,8 +240,8 @@ export const FILE_KINDS = {
       const row = await one(admin, "recipes", "*", ref.id);
       if (!row || (row.deleted === true && !opts?.anyState)) return null;
       const groupId = String(row.group_id);
-      if (!pathInGroup(row.photo_path, groupId)) return null;
-      return { groupId, area: RECIPE_PHOTO_BUCKET, path: row.photo_path, visibleTo: ruled("recipes", row, groupId) };
+      if (!(await isHouseholdFile(admin, row.photo_path, groupId))) return null;
+      return { groupId, area: RECIPE_PHOTO_BUCKET, path: row.photo_path as string, visibleTo: ruled("recipes", row, groupId) };
     },
     namedBy(admin, groupId, area, path): Promise<FoundFile[]> {
       return idsWhere(admin, "recipes", (q) => q.eq("group_id", groupId).eq("photo_path", path)).then((ids) => foundAll(this, admin, ids, groupId, area));
@@ -256,7 +258,7 @@ export const FILE_KINDS = {
       if (!home || (home.deleted === true && !opts?.anyState)) return null;
       // Rows from a listing PDF hold the bucket's own URL; it maps back to the path.
       const path = apartmentPhotoPath(String(row.storage_path ?? ""));
-      if (!path || !homePhotoPathFits(path, home)) return null;
+      if (!path || !(await homePhotoPathFits(admin, path, home))) return null;
       // An older listing PDF picture's path names no household: every row naming
       // it must be in this one, so a row can't be pointed at another's file.
       if (isLegacyPdfPath(path)) {
@@ -283,15 +285,17 @@ export const FILE_KINDS = {
       const chat = await one(admin, "assistant_conversations", "id, group_id, kind, owner_id, deleted", String(row.conversation_id));
       if (!chat || (chat.deleted === true && !opts?.anyState) || chat.group_id !== row.group_id) return null;
       const groupId = String(row.group_id);
-      if (!pathInGroup(path, groupId)) return null;
+      if (!(await isHouseholdFile(admin, path, groupId))) return null;
       // Same rule as the chat itself: a household chat is everyone's, a private chat its owner's.
       return { groupId, area: ASSISTANT_PHOTOS_BUCKET, path, visibleTo: (userId) => chat.kind === "household" || chat.owner_id === userId };
     },
     async namedBy(admin, groupId, area, path): Promise<FoundFile[]> {
       // Matched here rather than with a "contains" filter, which breaks on a path with a comma or brace.
-      const { data, error } = await (admin as Query).from("assistant_messages").select("id, photos").eq("group_id", groupId).not("photos", "is", null);
+      const { data, error } = await readAllRows<{ id: string; photos: string[] | null }>(() =>
+        (admin as Query).from("assistant_messages").select("id, photos").eq("group_id", groupId).not("photos", "is", null),
+      );
       if (error) throw new Error(`assistant_messages: ${error.message}`);
-      const rows = ((data ?? []) as { id: string; photos: string[] | null }[]).filter((r) => (r.photos ?? []).includes(path));
+      const rows = (data ?? []).filter((r) => (r.photos ?? []).includes(path));
       const at = new Map(rows.map((r) => [r.id, (r.photos ?? []).flatMap((p, i) => (p === path ? [{ id: r.id, index: i }] : []))]));
       return foundAll(this, admin, [...at.keys()], groupId, area, (id) => at.get(id) ?? []);
     },

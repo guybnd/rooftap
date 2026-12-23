@@ -2,6 +2,7 @@
 // its look. Plain data in and out, so it is tested without a renderer.
 import type { ViewStyle } from 'react-native';
 import { popDropShadow, popTone, softDropShadow, type PopDrop, type PopLook, type PopStickerTone } from '@homeup/core';
+import { boxLine } from './ink-line';
 
 /** What a sticker looks like. Every field is optional; the defaults are a white pill with an ink outline and an `m` drop. */
 export interface StickerLook {
@@ -43,8 +44,7 @@ export function stickerStyle(look: StickerLook, colours: PopLook): ViewStyle {
   const shape = look.shape ?? 'pill';
   const corners: ViewStyle = shape === 'pill' ? { borderRadius: 999 } : shape === 'none' ? {} : typeof shape === 'number' ? { borderRadius: shape } : shape;
   return {
-    ...(line > 0 ? { borderWidth: line, borderColor: ink } : null),
-    ...corners,
+    ...(line > 0 ? boxLine(line, ink, corners) : corners),
     ...(look.fill !== undefined ? { backgroundColor: look.fill } : null),
     boxShadow: popDropShadow(look.drop ?? 'm', dropColor, look.dropScale),
   };

@@ -21,6 +21,7 @@ function chainable(row: unknown, error: unknown = null, rows: unknown[] = []) {
     select: () => builder,
     eq: () => builder,
     in: () => builder,
+    order: () => builder,
     limit: () => builder,
     update: () => builder,
     then: (resolve: (v: unknown) => void) => resolve({ data: rows, error: null }),

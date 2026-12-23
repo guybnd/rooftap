@@ -28,7 +28,6 @@ import {
   goalTone,
   monthLongName,
   readRecentSpendPrefs,
-  saveUserSettings,
   useCurrentCostMonth,
   useInsightMarks,
   useModules,
@@ -44,7 +43,7 @@ import { CATEGORY_BAR_FILL, CategoryChip } from '@/features/costs/cost-card';
 import { CostsGlanceCard } from '@/features/costs/costs-glance';
 import { GoalStatusLines } from '@/features/costs/goal-status';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { TileHeader } from './section-tiles';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
@@ -87,7 +86,8 @@ export function BudgetSpace({
 
   // Worth a look keeps the marks Costs keeps (user_settings.money_insight_marks).
   const insightsOn = modules.feature('hub.money-insights');
-  const saveMarks = React.useCallback((marks: CostInsightMarks) => void saveUserSettings(getCurrentSupabaseClient(), { money_insight_marks: marks }), []);
+  const { save } = useSaveSettings();
+  const saveMarks = React.useCallback((marks: CostInsightMarks) => save({ money_insight_marks: marks }), [save]);
   const [marks, onMarks] = useInsightMarks(userSettings?.money_insight_marks, modules.server('costs.insight-marks') ? saveMarks : null);
 
   return (

@@ -5,47 +5,29 @@
 // persisting them here already unblocks that screen's apartment-card
 // color-coding once it ships — settings and its downstream consumer commonly
 // land as separate tickets on native, unlike web where one page owns both.
-import { saveUserSettings } from "@homeup/core";
 import * as React from 'react';
 import { View } from 'react-native';
 import { Banknote } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { householdCurrency } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { SavingHint, SettingsPanel } from './settings-panel';
 
 export function BudgetSettings() {
-  const { userSettings, group, refresh } = useDataCache();
+  const { userSettings, group } = useDataCache();
+  const { save: saveSettings, saving, failed } = useSaveSettings();
   const currencyCode = householdCurrency(group);
   const [min, setMin] = React.useState('');
   const [max, setMax] = React.useState('');
-  const [saving, setSaving] = React.useState(false);
-  const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     setMin(userSettings?.rent_min?.toString() ?? '');
     setMax(userSettings?.rent_max?.toString() ?? '');
-  }, [userSettings]);
+  }, [userSettings, failed]);
 
-  const save = (rentMin: string, rentMax: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      setSaving(true);
-      try {
-        await saveUserSettings(getCurrentSupabaseClient(), {
-          rent_min: rentMin ? parseInt(rentMin, 10) : null,
-          rent_max: rentMax ? parseInt(rentMax, 10) : null,
-        });
-        await refresh();
-      } catch {
-        // Offline, or the client isn't bound yet — local state already
-        // reflects the change; the next successful edit will persist it.
-      } finally {
-        setSaving(false);
-      }
-    }, 800);
-  };
+  const save = (rentMin: string, rentMax: string) =>
+    void saveSettings({ rent_min: rentMin ? parseInt(rentMin, 10) : null, rent_max: rentMax ? parseInt(rentMax, 10) : null }, 800);
 
   const handleMinChange = (val: string) => {
     setMin(val);

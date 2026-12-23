@@ -26,7 +26,7 @@ type Row = Record<string, unknown>;
 
 let online = true;
 const rowsByTable = new Map<string, Row[]>();
-// HOUP-267: every upsert (create/update) the fake "server" receives, so
+// HOUP-267: every write (create/update) the fake "server" receives, so
 // tests can assert on OUTBOUND writes — not just the resulting row state —
 // e.g. proving a local-only removal never echoes a redundant push.
 const pullCounts = new Map<string, number>();
@@ -43,15 +43,16 @@ function table(name: string): Row[] {
 }
 
 // Minimal fake matching exactly the surface syncedSupabase + create-group-store.ts
-// touch: from().select/.eq/.in/.gt (read+filter), from().upsert().select() (our
-// idempotent create/update override), and channel().on().subscribe() (realtime).
+// touch: from().select/.eq/.in/.gt (read+filter), from().upsert().select() (a new
+// row, added only when it is not there), from().update().eq().select() (an edit
+// of the row it was made on), and channel().on().subscribe() (realtime).
 type FakeResult = { data: Row[] | null; error: { message: string; code?: string } | null; status?: number };
 
 class FakeBuilder implements PromiseLike<FakeResult> {
   private filters: Array<(r: Row) => boolean> = [];
   constructor(
     private tableName: string,
-    private op: "select" | "upsert",
+    private op: "select" | "upsert" | "update",
     private payload?: Row,
   ) {}
 
@@ -65,6 +66,13 @@ class FakeBuilder implements PromiseLike<FakeResult> {
   }
   gt(col: string, val: unknown) {
     this.filters.push((r) => new Date(String(r[col])).getTime() > new Date(String(val)).getTime());
+    return this;
+  }
+  // Reads go through core's readAllRows; these lists always fit one page.
+  order() {
+    return this;
+  }
+  limit() {
     return this;
   }
   select() {
@@ -89,17 +97,20 @@ class FakeBuilder implements PromiseLike<FakeResult> {
     if (this.op === "select") {
       return { data: rows.filter((r) => this.filters.every((f) => f(r))), error: null };
     }
-    // upsert(onConflict: 'id') — the idempotent create/update path (FLUX-263/265).
     const item = this.payload!;
     const refused = await beforeUpsert?.(this.tableName, item);
     if (refused) return { data: null, ...refused };
-    upsertCalls.push({ table: this.tableName, payload: item });
-    const existing = rows.find((r) => r.id === item.id);
-    if (existing) {
-      Object.assign(existing, item, { updated_at: new Date().toISOString() });
+    const updated_at = new Date().toISOString();
+    if (this.op === "update") {
+      const existing = rows.find((r) => this.filters.every((f) => f(r)));
+      if (!existing) return { data: [], error: null };
+      upsertCalls.push({ table: this.tableName, payload: { ...item, id: existing.id } });
+      Object.assign(existing, item, { updated_at });
       return { data: [existing], error: null };
     }
-    const created = { ...item, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    upsertCalls.push({ table: this.tableName, payload: item });
+    if (rows.some((r) => r.id === item.id)) return { data: [], error: null };
+    const created = { ...item, created_at: updated_at, updated_at };
     rows.push(created);
     return { data: [created], error: null };
   }
@@ -110,6 +121,7 @@ const fakeClient = {
     return {
       select: () => new FakeBuilder(name, "select"),
       upsert: (payload: Row) => new FakeBuilder(name, "upsert", payload),
+      update: (payload: Row) => new FakeBuilder(name, "update", payload),
     };
   },
   channel(_name: string) {
@@ -388,6 +400,36 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
       .filter((call) => call.table === "grocery_items" && call.payload.id === itemId);
     expect(redundantWrites).toEqual([]);
   });
+
+  it("a row that was removed is gone from this browser's copy too, not back after a reload", async () => {
+    const { groceryItems$, reconcileDeletedRows } = await importStores();
+    const groupId = "group-removed";
+    const goneId = "00000000-0000-4000-8000-0000000002b1";
+    const keptId = "00000000-0000-4000-8000-0000000002b2";
+    const at = new Date().toISOString();
+    for (const id of [goneId, keptId]) table("grocery_items").push({ id, group_id: groupId, deleted: false, name: id, created_at: at, updated_at: at });
+    const store$ = groceryItems$(groupId) as unknown as Record<string, { peek: () => unknown }>;
+    await waitForInitialLoad(store$);
+    await sleep(300);
+
+    table("grocery_items").find((r) => r.id === goneId)!.deleted = true;
+    await reconcileDeletedRows({ supabase: fakeClient } as never, "grocery_items", groupId, store$ as never);
+    await sleep(300);
+
+    // What the browser holds, read past the app: the page starts from this after a reload.
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open("HomeUp");
+      open.onsuccess = () => resolve(open.result);
+    });
+    const saved = await new Promise<IDBValidKey[]>((resolve) => {
+      const keys = db.transaction("grocery_items").objectStore("grocery_items").getAllKeys();
+      keys.onsuccess = () => resolve(keys.result);
+    });
+    db.close();
+    expect(saved).toContain(`${groupId}/${keptId}`);
+    expect(saved).not.toContain(`${groupId}/${goneId}`);
+  });
+
   it("saves a checklist's items when they reach the server before the checklist does", async () => {
     // A checklist made from a template writes the checklist and its items to
     // two stores, which push on their own. The server refuses an item whose

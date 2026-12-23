@@ -5,6 +5,7 @@
 import * as React from 'react';
 import { TextInput, type TextInputProps, type TextStyle } from 'react-native';
 import { cn } from '../lib/cn';
+import { fieldLine } from '../lib/ink-line';
 import { useSketchControl } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopOnBlockContext } from '../theme/pop-ink';
@@ -44,7 +45,7 @@ function Input({ className, ref, style, ...props }: InputProps) {
         !onBlock && 'placeholder:text-muted-foreground',
         className
       )}
-      style={sketch || ink ? [sketch, ink, style] : style}
+      style={fieldLine(sketch || ink ? [sketch, ink, style] : style)}
       {...props}
     />
   );

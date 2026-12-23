@@ -317,6 +317,14 @@ When you add a tool:
 3. Give a write tool a line in `describeProposal` (`packages/core/src/modules/assistant/assistant-api.ts`) if the generic line does not say clearly what it changes.
 4. Update the table's `reach` in the manifest.
 
+### When someone joins another household
+
+`enter_household` (`supabase/migrations/20261223120000_join_household_moves_everything.sql`) moves a person's things to the household they join. It reads the tables from the database catalog, so a new table with a `group_id` moves without any work. Three cases need a decision, and `household-move.test.ts` or `account-deletion.test.ts` in `apps/web/src/lib/` fails until you make it:
+
+- The table must stay with the old household, for example a plan or an invite. Add it to `household_table_rules`.
+- The table has a unique rule that two households can both meet. Say in `move_household` which row wins.
+- The table names its author in a column that deletes the row with the account. When a person leaves a household, the rows they shared go to another member's name. If each row is one person's own (a comment, a device), add the table to `household_personal_tables`.
+
 ## 15. Adding a module
 
 ### The manifest

@@ -9,6 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HouseholdTask } from '../../types';
 import { getRegionProvider } from '../../region';
+import { readAllRows } from '../../data/read-all-rows';
 import { addDaysISO, daysBetweenISO, todayISO } from '../../date-utils';
 
 /**
@@ -166,12 +167,10 @@ export async function syncMovingTaskDates(params: {
  * server so a stale local view can never cause duplicate rows. HOUP-908.
  */
 export async function fetchTaskTemplateKeys(supabase: SupabaseClient, groupId: string): Promise<Set<string>> {
-  const { data } = await supabase
-    .from('household_tasks')
-    .select('template_key')
-    .eq('group_id', groupId)
-    .not('template_key', 'is', null);
-  return new Set((data ?? []).map((r) => (r as { template_key: string }).template_key));
+  const { data } = await readAllRows<{ template_key: string }>(() =>
+    supabase.from('household_tasks').select('id, template_key').eq('group_id', groupId).not('template_key', 'is', null),
+  );
+  return new Set((data ?? []).map((r) => r.template_key));
 }
 
 /**
@@ -181,11 +180,8 @@ export async function fetchTaskTemplateKeys(supabase: SupabaseClient, groupId: s
  * waiting to-do is not late). HOUP-908.
  */
 export async function fetchOpenTasksDueBefore(supabase: SupabaseClient, groupId: string, beforeDate: string): Promise<HouseholdTask[]> {
-  const { data } = await supabase
-    .from('household_tasks')
-    .select('*')
-    .eq('group_id', groupId)
-    .eq('done', false)
-    .lt('due_date', beforeDate);
-  return (data ?? []) as HouseholdTask[];
+  const { data } = await readAllRows<HouseholdTask>(() =>
+    supabase.from('household_tasks').select('*').eq('group_id', groupId).eq('done', false).lt('due_date', beforeDate),
+  );
+  return data ?? [];
 }

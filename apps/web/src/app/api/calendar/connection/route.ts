@@ -1,4 +1,4 @@
-import { reportError } from "@homeup/core";
+import { readAllRows, reportError } from "@homeup/core";
 import { deleteEvent, getFreshAccessToken, revokeToken } from "@/lib/google-calendar";
 import type { GoogleCalendarConnection, GoogleCalendarPushedEvent } from '@homeup/core';
 import { sessionRoute } from "@/lib/api-route";
@@ -21,15 +21,15 @@ export const DELETE = sessionRoute({ modules: ["google-calendar"] }, async ({ us
 
   const typedConnection = connection as GoogleCalendarConnection;
 
-  const { data: pushedEvents, error: pushedError } = await admin
-    .from("google_calendar_pushed_events")
-    .select("*")
-    .eq("user_id", userId);
+  const { data: pushedEvents, error: pushedError } = await readAllRows<GoogleCalendarPushedEvent>(
+    () => admin.from("google_calendar_pushed_events").select("*").eq("user_id", userId),
+    { key: "entity_id" },
+  );
   if (pushedError) throw pushedError;
 
   try {
     const accessToken = await getFreshAccessToken(typedConnection);
-    for (const pushed of (pushedEvents ?? []) as GoogleCalendarPushedEvent[]) {
+    for (const pushed of pushedEvents ?? []) {
       // origin:'import' mappings alias the user's OWN pre-existing Google
       // event (Decision 6 echo control) — never delete it on disconnect,
       // only the mapping row itself (cleared below).

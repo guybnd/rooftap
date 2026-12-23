@@ -9,9 +9,11 @@
 import { useCallback, useMemo } from 'react';
 import { useServerRead } from '../../data/use-server-read';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { GroceryCustomAisle } from '../../types';
+import type { GroceryCustomAisle, GroceryItem } from '../../types';
 import { buildLibraryMap, fetchItemLibrary, resolveItemDefaults, type LibraryOverride } from './item-library';
 import { fetchCustomAisles } from './custom-aisles';
+import { missingNames } from '../../data/use-read-for-missing';
+import { AISLE_ORDER } from './groceries';
 
 export interface GroceryAux {
   /** Custom aisles for the group, in their sort order. */
@@ -28,8 +30,21 @@ export interface GroceryAux {
 
 const NO_AUX: { aisles: GroceryCustomAisle[]; library: LibraryOverride[] } = { aisles: [], library: [] };
 
-/** `getClient` must be stable (a module function), or the read reruns each render. */
-export function useGroceryAux(groupId: string | null | undefined, getClient: () => SupabaseClient): GroceryAux {
+/** The aisles `items` sit in that are neither built in nor in `aisles`: another member just made them. */
+export function unknownAisles(items: readonly GroceryItem[], aisles: readonly GroceryCustomAisle[]): string {
+  return missingNames(items.map((i) => (i.deleted ? null : i.aisle)), new Set([...AISLE_ORDER, ...aisles.map((a) => a.name)]));
+}
+
+/**
+ * `getClient` must be stable (a module function), or the read reruns each
+ * render. A screen that stays open passes its live `items`, so an aisle
+ * another member makes is read when their item lands in it.
+ */
+export function useGroceryAux(
+  groupId: string | null | undefined,
+  getClient: () => SupabaseClient,
+  items?: readonly GroceryItem[]
+): GroceryAux {
   // Through core useServerRead (HOUP-1042): a screen that mounts after another
   // reader (Groceries after Home's card) starts with the last aisles and
   // library, and an equal answer keeps the same lists, so its rows draw once
@@ -40,7 +55,8 @@ export function useGroceryAux(groupId: string | null | undefined, getClient: () 
     const [aisles, library] = await Promise.all([fetchCustomAisles(supabase, groupId as string), fetchItemLibrary(supabase, groupId as string)]);
     return { aisles, library };
   }, [groupId, getClient]);
-  const { data, refresh: reread } = useServerRead('groceries.aux', groupId, read, { empty: NO_AUX });
+  const missing = useCallback((held: unknown) => (items ? unknownAisles(items, (held as typeof NO_AUX).aisles) : ''), [items]);
+  const { data, refresh: reread } = useServerRead('groceries.aux', groupId, read, { empty: NO_AUX, missing });
   const { aisles: customAisles, library } = data ?? NO_AUX;
 
   const libMap = useMemo(() => buildLibraryMap(library), [library]);

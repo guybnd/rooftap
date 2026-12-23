@@ -44,6 +44,7 @@ import { BottomSheetScrollView } from './bottom-sheet-scroll-view';
 import Animated from 'react-native-reanimated';
 import { CommentMotionRow, useCommentSend } from './comment-send-motion';
 import { CachedImage } from './cached-image';
+import { LoadFailed } from './load-failed';
 
 export interface EntityCommentsProps {
   /** Comments table, e.g. "household_task_comments" */
@@ -68,6 +69,8 @@ export interface EntityCommentsProps {
    * after it are marked New; null marks them all; undefined marks none.
    */
   newSince?: string | null;
+  /** Someone else's comment came in while the list is open (core useCommentsRead). */
+  onArrived?: () => void;
   /**
    * HOUP-892: the comments sheet. The box stays at the foot while the
    * comments scroll above it, and the @ list opens in place over the box.
@@ -95,16 +98,18 @@ export function EntityComments({
   itemLabel = 'item',
   highlightId,
   newSince,
+  onArrived,
   pinBox = false,
   noun = 'comment',
   waitingSince,
 }: EntityCommentsProps) {
   const target = React.useMemo(() => ({ table, fkColumn, entityId }), [table, fkColumn, entityId]);
-  const { comments, loading, error, addComment, removeComment } = useEntityComments(
+  const { comments, loading, error, loadFailed, reload, addComment, removeComment } = useEntityComments(
     supabase,
     target,
     currentUserId,
     onChanged,
+    onArrived,
   );
   const canTag = useModules().server('comments.mentions');
   const people = React.useMemo(
@@ -138,7 +143,7 @@ export function EntityComments({
     const n = e.nativeEvent;
     atEnd.current = n.contentOffset.y + n.layoutMeasurement.height >= n.contentSize.height - 40;
   };
-  const onArrived = React.useCallback(() => {
+  const showArrived = React.useCallback(() => {
     if (atEnd.current) requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
   }, []);
   // The sheet opens on the newest comment, by the box, or on the one a push asks for.
@@ -152,7 +157,7 @@ export function EntityComments({
     },
     [pinBox, highlightId],
   );
-  const send = useCommentSend({ pinBox, onSent: toEnd, onArrived, onRowY });
+  const send = useCommentSend({ pinBox, onSent: toEnd, onArrived: showArrived, onRowY });
   // A pick moves the caret once, after the tag; the next selection event lets go.
   const [place, setPlace] = React.useState<{ start: number; end: number } | undefined>();
   const [glowing, setGlowing] = React.useState(false);
@@ -206,6 +211,8 @@ export function EntityComments({
     <View className="items-center py-3">
       <ActivityIndicator />
     </View>
+  ) : loadFailed ? (
+    <LoadFailed message="Couldn't load updates" onRetry={reload} />
   ) : comments.length === 0 ? (
     <Text className="px-1 text-caption text-muted-foreground">No updates yet.</Text>
   ) : (
@@ -368,6 +375,8 @@ export function EntityComments({
         <View className="items-center py-4">
           <ActivityIndicator />
         </View>
+      ) : loadFailed ? (
+        <LoadFailed message="Couldn't load comments" onRetry={reload} />
       ) : comments.length === 0 ? (
         <Text className="py-2 text-center text-caption text-muted-foreground">
           No comments yet. Be the first to add one.

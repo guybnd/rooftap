@@ -9,8 +9,7 @@
 // the same calls web uses (expo-router's usePathname has an identical
 // signature to next/navigation's), so the "current section stays visible"
 // guard ports verbatim. Persists hidden_sections/section_order via the same
-// getCurrentSupabaseClient() upsert pattern as this ticket's sibling panels.
-import { saveUserSettings } from "@homeup/core";
+// useSaveSettings as the sibling panels.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { usePathname } from 'expo-router';
@@ -29,22 +28,14 @@ import {
 } from '@homeup/ui';
 import { getEnabledSections, getSectionByPath, orderSections, useModules, type Section } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { sectionIcons } from '@/lib/section-icons';
 import { SettingsPanel } from './settings-panel';
 
-async function persistUserSettings(payload: Record<string, unknown>) {
-  try {
-    await saveUserSettings(getCurrentSupabaseClient(), payload);
-  } catch {
-    // Offline, or the client isn't bound yet — local state already reflects
-    // the change; the next successful edit will persist it.
-  }
-}
-
 export function NavigationSettings() {
   const pathname = usePathname();
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, saving: busy, failed } = useSaveSettings();
   // Only modules the household has on; switched-off ones live in Settings > Modules.
   const modules = useModules();
 
@@ -54,15 +45,15 @@ export function NavigationSettings() {
   // edit's optimistic state is never clobbered by a slower network echo).
   const [hidden, setHidden] = React.useState<string[]>([]);
   const [order, setOrder] = React.useState<string[]>([]);
-  const [busy, setBusy] = React.useState(false);
-  const hydrated = React.useRef(false);
+  const hydrated = React.useRef<number | null>(null);
 
   React.useEffect(() => {
-    if (hydrated.current || !userSettings) return;
-    hydrated.current = true;
+    // Once, and again after a save that failed: the stored values come back.
+    if (hydrated.current === failed || !userSettings) return;
+    hydrated.current = failed;
     setHidden(userSettings.hidden_sections ?? []);
     setOrder(userSettings.section_order ?? []);
-  }, [userSettings]);
+  }, [userSettings, failed]);
 
   const currentSection = getSectionByPath(pathname);
   const orderedSections = orderSections(getEnabledSections(modules.enabled), order);
@@ -70,19 +61,13 @@ export function NavigationSettings() {
   const visibleCount = visibleSections.length;
   const lastPrimaryVisibleId = visibleCount > 4 ? visibleSections[2]?.id : undefined;
 
-  const toggle = async (id: string, isHidden: boolean) => {
+  const toggle = (id: string, isHidden: boolean) => {
     const next = isHidden ? hidden.filter((h) => h !== id) : [...hidden, id];
     setHidden(next);
-    setBusy(true);
-    try {
-      await persistUserSettings({ hidden_sections: next });
-      await refresh();
-    } finally {
-      setBusy(false);
-    }
+    void save({ hidden_sections: next });
   };
 
-  const move = async (id: string, dir: -1 | 1) => {
+  const move = (id: string, dir: -1 | 1) => {
     const ids = orderedSections.map((s) => s.id);
     const idx = ids.indexOf(id);
     const swapIdx = idx + dir;
@@ -90,24 +75,12 @@ export function NavigationSettings() {
     const next = [...ids];
     [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
     setOrder(next);
-    setBusy(true);
-    try {
-      await persistUserSettings({ section_order: next });
-      await refresh();
-    } finally {
-      setBusy(false);
-    }
+    void save({ section_order: next });
   };
 
-  const reorderSections = async (nextIds: string[]) => {
+  const reorderSections = (nextIds: string[]) => {
     setOrder(nextIds);
-    setBusy(true);
-    try {
-      await persistUserSettings({ section_order: nextIds });
-      await refresh();
-    } finally {
-      setBusy(false);
-    }
+    void save({ section_order: nextIds });
   };
 
   return (

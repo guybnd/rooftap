@@ -1,8 +1,9 @@
 import { reportError } from "@homeup/core";
 import { authGateway } from "@homeup/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { apartmentPhotoPath, documentBucket, type DocumentSource } from "@homeup/core";
+import { apartmentPhotoPath, documentBucket, readAllRows, type DocumentSource } from "@homeup/core";
 import { homePhotoGroups, isLegacyPdfPath } from "@/lib/files/kinds";
+import { householdOfPath, movedInto } from "@/lib/files/moved";
 import { safePathParts } from "@/lib/files/paths";
 import { serverFiles } from "@/lib/files/server-files";
 import { isDemoUser } from "@/lib/demo-account/reset";
@@ -18,8 +19,8 @@ import { refuse, sessionRoute } from "@/lib/api-route";
 //
 // The body must say { confirm: "delete" }, so a stray POST can't do it.
 
-// Each keeps its files under <household id>/; home search photos can also
-// sit under the uploader's id or in pdf-extracts/, found through their rows.
+// Each keeps its files under <household id>/, or under the id of a household
+// someone moved in from (files/moved.ts); home search photos can also sit under the uploader's id or in pdf-extracts/, found through their rows.
 const BUCKETS = ["documents", "cost-documents", "assistant-photos", "apartment-photos", "recipe-photos"];
 
 export const POST = sessionRoute({}, async (req) => {
@@ -40,7 +41,9 @@ export const POST = sessionRoute({}, async (req) => {
   if (planError) return refuse(500, "Could not read your households");
   const goingIds = ((plan ?? []) as { group_id: string; outcome: string }[]).filter((r) => r.outcome === "deleted").map((r) => r.group_id);
   let homePhotoPaths: string[] = [];
+  let moved: { folders: string[]; files: string[] } = { folders: [], files: [] };
   try {
+    moved = await movedInto(admin, goingIds);
     if (goingIds.length > 0) homePhotoPaths = await homePhotoPathsOf(admin, goingIds);
   } catch (e) {
     reportError("[account/delete] could not read home search photos:", e instanceof Error ? e.message : e);
@@ -49,21 +52,17 @@ export const POST = sessionRoute({}, async (req) => {
 
   // HOUP-851: the person's own "Just me" files leave with them, also from
   // households that stay. Their rows go with the account; their bytes here.
-  const { data: justMeRows, error: justMeError } = await admin
-    .from("documents")
-    .select("storage_path, source")
-    .eq("uploaded_by", userId)
-    .eq("private", true);
+  const { data: justMeRows, error: justMeError } = await readAllRows<{ storage_path: string; source: DocumentSource }>(() =>
+    admin.from("documents").select("id, storage_path, source").eq("uploaded_by", userId).eq("private", true),
+  );
   if (justMeError) return refuse(500, "Could not read your files");
-  const { data: justMeReceipts, error: receiptError } = await admin
-    .from("cost_documents")
-    .select("storage_path")
-    .eq("uploaded_by", userId)
-    .eq("private", true);
+  const { data: justMeReceipts, error: receiptError } = await readAllRows<{ storage_path: string }>(() =>
+    admin.from("cost_documents").select("id, storage_path").eq("uploaded_by", userId).eq("private", true),
+  );
   if (receiptError) return refuse(500, "Could not read your files");
   const justMeFiles = [
-    ...((justMeRows ?? []) as { storage_path: string; source: DocumentSource }[]).map((r) => ({ bucket: documentBucket(r.source), path: r.storage_path })),
-    ...((justMeReceipts ?? []) as { storage_path: string }[]).map((r) => ({ bucket: "cost-documents", path: r.storage_path })),
+    ...(justMeRows ?? []).map((r) => ({ bucket: documentBucket(r.source), path: r.storage_path })),
+    ...(justMeReceipts ?? []).map((r) => ({ bucket: "cost-documents", path: r.storage_path })),
   ];
 
   const { data: deleted, error: prepError } = await admin.rpc("prepare_account_deletion", { p_user: userId });
@@ -78,7 +77,7 @@ export const POST = sessionRoute({}, async (req) => {
     return refuse(500, "Could not delete your account");
   }
 
-  await removeHouseholdFiles(admin, (deleted ?? []) as string[], homePhotoPaths).catch((err) =>
+  await removeHouseholdFiles(admin, (deleted ?? []) as string[], homePhotoPaths, moved).catch((err) =>
     reportError("[account/delete] file cleanup failed:", err)
   );
   for (const f of justMeFiles) {
@@ -90,18 +89,40 @@ export const POST = sessionRoute({}, async (req) => {
   return { ok: true };
 });
 
-async function removeHouseholdFiles(admin: SupabaseClient, groupIds: string[], homePhotoPaths: string[]) {
+async function removeHouseholdFiles(
+  admin: SupabaseClient,
+  groupIds: string[],
+  homePhotoPaths: string[],
+  moved: { folders: string[]; files: string[] }
+) {
+  if (groupIds.length === 0) return;
   const files = serverFiles(admin);
-  for (const groupId of groupIds) {
+  // Someone who left may have taken files along: those now belong to a household
+  // that stays. A file that came from elsewhere is nobody's by now (null).
+  const stillHere = async (paths: string[]) => {
+    const out: string[] = [];
+    for (const p of paths) {
+      const home = await householdOfPath(admin, p);
+      if (home === null || groupIds.includes(home)) out.push(p);
+    }
+    return out;
+  };
+  for (const folder of new Set([...groupIds, ...moved.folders])) {
     for (const bucket of BUCKETS) {
       try {
-        await files.remove(bucket, await files.list(bucket, groupId));
+        await files.remove(bucket, await stillHere(await files.list(bucket, folder)));
         // Listing PDF pictures sit in "pdf-extracts/<household>/".
-        if (bucket === "apartment-photos") await files.remove(bucket, await files.list(bucket, `pdf-extracts/${groupId}`));
+        if (bucket === "apartment-photos") await files.remove(bucket, await stillHere(await files.list(bucket, `pdf-extracts/${folder}`)));
       } catch (e) {
         reportError(`[account/delete] could not remove files in ${bucket}:`, e instanceof Error ? e.message : e);
       }
     }
+  }
+  // A single file someone brought names no bucket, and a path is only in one.
+  for (const bucket of moved.files.length ? BUCKETS : []) {
+    await files.remove(bucket, moved.files).catch((e) =>
+      reportError(`[account/delete] could not remove moved files in ${bucket}:`, e instanceof Error ? e.message : e)
+    );
   }
   await files.remove("apartment-photos", homePhotoPaths).catch((e) =>
     reportError("[account/delete] could not remove home search photos:", e instanceof Error ? e.message : e)
@@ -119,10 +140,13 @@ async function homePhotoPathsOf(admin: SupabaseClient, groupIds: string[]): Prom
   const { data: homes } = await admin.from("apartments").select("id").in("group_id", groupIds);
   const homeIds = new Set(((homes ?? []) as { id: string }[]).map((h) => h.id));
   if (homeIds.size === 0) return [];
-  const { data: photos } = await admin.from("photos").select("storage_path").in("apartment_id", [...homeIds]);
+  const { data: photos, error } = await readAllRows<{ storage_path: string | null }>(() =>
+    admin.from("photos").select("id, storage_path").in("apartment_id", [...homeIds]),
+  );
+  if (error) throw new Error(error.message);
   const going = new Set(groupIds);
   const out = new Set<string>();
-  for (const row of (photos ?? []) as { storage_path: string | null }[]) {
+  for (const row of photos ?? []) {
     const path = apartmentPhotoPath(row.storage_path ?? "");
     const parts = path ? safePathParts(path) : null;
     if (!path || !parts) continue;

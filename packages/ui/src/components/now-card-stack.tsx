@@ -62,6 +62,7 @@ import {
   type PopLook,
 } from '@homeup/core';
 import { popPressThud, usePopPress, type PopPress } from '../primitives/pop-press';
+import { boxDrop, boxLine } from '../lib/ink-line';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { POP_CORNERS, SKETCH_LINE, usePopPage } from '../theme/sketch';
 import { ArriveView } from './arrive';
@@ -990,7 +991,7 @@ function StackEdge({ deck, rank, off, ink, fill }: { deck: Deck; rank: number; o
   });
   // One view: the sticker is the moving view itself (Home's view budget). Made again only if the colours change.
   return React.useMemo(
-    () => <Animated.View pointerEvents="none" style={[FILL, POP_CORNERS, { borderWidth: SKETCH_LINE, borderColor: ink, backgroundColor: fill }, style]} />,
+    () => <Animated.View pointerEvents="none" style={[FILL, boxLine(SKETCH_LINE, ink, POP_CORNERS), { backgroundColor: fill }, style]} />,
     [style, ink, fill]
   );
 }
@@ -1178,8 +1179,8 @@ function StackCard({ deck, item, rank, leaving = false, top, off, look, stacked,
   // The shadow and the veil draw on their moving views themselves (Home's view budget). Their look changes
   // only with the theme or the card's colour, the only times those views are made again.
   const veilInk = look.ink;
-  const dropLook = React.useMemo(() => ({ boxShadow: `${dx}px ${dy}px 0px 0px ${shade}` }), [dx, dy, shade]);
-  const veilLook = React.useMemo(() => ({ borderWidth: SKETCH_LINE, borderColor: veilInk, backgroundColor: fill }), [veilInk, fill]);
+  const dropLook = React.useMemo(() => boxDrop({ dx, dy, color: shade }, POP_CORNERS), [dx, dy, shade]);
+  const veilLook = React.useMemo(() => ({ ...boxLine(SKETCH_LINE, veilInk, POP_CORNERS), backgroundColor: fill }), [veilInk, fill]);
   // The animated views, made once (frozen-slots.tsx): React never draws them again, so a redraw of the
   // stack (it landed, the queue changed) cannot put a card back where it first stood.
   const tree = React.useMemo(
@@ -1188,12 +1189,12 @@ function StackCard({ deck, item, rank, leaving = false, top, off, look, stacked,
         <Animated.View style={[BOX, boxStyle]} pointerEvents="box-none">
           <Animated.View style={[FILL, cardStyle]} pointerEvents="box-none">
             {/* Both shadow views are always there (the lift draws only on the card that peels off), so a card keeps its views. */}
-            <Animated.View pointerEvents="none" style={[FILL, POP_CORNERS, dropLook, dropStyle]} />
+            <Animated.View pointerEvents="none" style={[FILL, dropLook, dropStyle]} />
             <Animated.View pointerEvents="none" style={[FILL, liftStyle]}>
               <Slot name="lift" />
             </Animated.View>
             <Slot name="face" />
-            <Animated.View pointerEvents="none" style={[FILL, POP_CORNERS, veilLook, veilStyle]} />
+            <Animated.View pointerEvents="none" style={[FILL, veilLook, veilStyle]} />
             <Slot name="stamp" />
           </Animated.View>
         </Animated.View>

@@ -53,11 +53,16 @@ describe("signing out goes through one door", () => {
   it("names every saved copy through cacheScope", () => {
     const store = files.find((f) => f.path === "packages/core/src/data/create-group-store.ts")!.text;
     expect(store).toContain("env.getPersistConfig(storageName, scope)");
+    expect(store).toContain("const scope = cacheScope(groupId);");
+    // Looks for unsent changes in the copy the store itself would open.
+    const starter = files.find((f) => f.path === "packages/core/src/data/synced-stores.ts")!.text;
+    expect(starter.match(/getPersistConfig\([^;]*?\) as/g)).toEqual(["getPersistConfig(store$.storageName, cacheScope(groupId)) as"]);
     expect(using(/getPersistConfig\(/)).toEqual([
       "apps/mobile/src/lib/legend/environment.ts",
       "apps/web/src/lib/legend/environment.ts",
       "packages/core/src/data/create-group-store.ts",
       "packages/core/src/data/store-environment.ts",
+      "packages/core/src/data/synced-stores.ts",
     ]);
   });
 });

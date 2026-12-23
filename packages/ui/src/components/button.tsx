@@ -11,6 +11,7 @@ import { PopPressable, StickerPressable, type PopPressableProps } from '../primi
 import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
 import { PopOnBlock } from '../theme/pop-ink';
 import { Text as UiText } from './text';
+import { boxLine } from '../lib/ink-line';
 import { inkClassName } from '../lib/pop-ink-class';
 import { hardDropOf, popDropShadow } from '@homeup/core';
 import { cacheByLook } from '../lib/key-cache';
@@ -145,9 +146,7 @@ function Button({
         ? popSticker(popFill, look)
         : sketchKind
         ? {
-            borderWidth: SKETCH_LINE,
-            borderColor: sketchInk,
-            ...SKETCH_PILL_CORNERS,
+            ...boxLine(SKETCH_LINE, sketchInk, SKETCH_PILL_CORNERS),
             // The fill goes in the style, not only the class: the shared press paints it on its face layer.
             backgroundColor: sketchKind === 'quiet' ? sketchSurface : sketchPrimary,
             boxShadow: sketchKind === 'primary' ? hardDropOf(0, 4, sketchInk) : popDropShadow('m', sketchInk),

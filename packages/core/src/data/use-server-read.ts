@@ -11,10 +11,12 @@
 // - keeps the old object when the server answers with the same data, so
 //   nothing that reads it draws again;
 // - reads again only when the page asks (`refresh`), its scope or variant
-//   changes, never because a store or a render changed.
+//   changes, or its rows name something the answer lacks (`missing`), never
+//   because a store or a render changed.
 // page-reads.test.ts fails a page that hand-rolls a server load into its state.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useReadForMissing } from './use-read-for-missing';
 import { readLocalPref, readLocalPrefJson, removeLocalPref, writeLocalPref, writeLocalPrefJson } from '../local-prefs';
 
 export interface ServerReadOptions {
@@ -35,6 +37,11 @@ export interface ServerReadOptions {
    * answer equal to it keeps it and draws nothing.
    */
   empty?: unknown;
+  /**
+   * What the page's live rows name that an answer lacks (missingNames): a new
+   * value reads again, once.
+   */
+  missing?: (data: unknown) => string;
 }
 
 export interface ServerRead<T> {
@@ -149,11 +156,14 @@ export function useServerRead<T>(
 
   // Each read's number: a read that a newer one overtook drops its answer.
   const seq = useRef(0);
+  /** The key whose first read this mount has landed. */
+  const landed = useRef<string | null>(null);
   const run = useCallback(async () => {
     if (!key) return;
     const mine = ++seq.current;
     const data = await readRef.current();
     if (mine !== seq.current) return;
+    landed.current = key;
     const json = JSON.stringify(data) ?? 'null';
     // The answer on screen (or the last one held): the same answer keeps it.
     const shown = shownFor(stateRef.current, derivedRef.current, key);
@@ -195,5 +205,11 @@ export function useServerRead<T>(
   );
 
   const entry = current.entry;
+  const { missing } = options;
+  useReadForMissing(
+    useMemo(() => (entry && missing ? missing(entry.data) : ''), [entry, missing]),
+    () => landed.current === key,
+    () => run().catch((e) => onErrorRef.current?.(e))
+  );
   return { data: (entry?.data as T | undefined) ?? null, loading: empty === undefined && !entry && !current.failed, refresh: run, update };
 }

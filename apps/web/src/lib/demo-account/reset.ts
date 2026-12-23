@@ -2,7 +2,7 @@ import { authGateway } from "@homeup/core";
 import { appEnv, envRecord, setProcessTimeZone } from "@/lib/env";
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ALL_MODULE_IDS, buildPlanToBuyCost, buildPlanToBuyTask, formatCents } from "@homeup/core";
+import { ALL_MODULE_IDS, buildPlanToBuyCost, buildPlanToBuyTask, formatCents, readAllRows } from "@homeup/core";
 import { copyShiftDays, dateIn, daysBetween, demoUuid, relabelRow, toDbValue, type Retime } from "./seed-rows";
 import { demoPdf } from "./demo-pdf";
 import { defaultStores } from "@/lib/files/store";
@@ -248,14 +248,9 @@ export async function clearOthers(admin: SupabaseClient, table: string, keep: st
     return hard.error ? `${table}: ${hard.error.message}` : null;
   }
   const kept = new Set(keep);
-  const others: string[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await admin.from(table).select("id").eq("group_id", groupId).order("id").range(from, from + 999);
-    if (error) return /group_id/.test(error.message) ? null : `${table}: ${error.message}`;
-    const page = data as { id: string }[];
-    for (const r of page) if (!kept.has(r.id)) others.push(r.id);
-    if (page.length < 1000) break;
-  }
+  const { data, error } = await readAllRows<{ id: string }>(() => admin.from(table).select("id").eq("group_id", groupId));
+  if (error) return /group_id/.test(error.message) ? null : `${table}: ${error.message}`;
+  const others = (data ?? []).map((r) => r.id).filter((id) => !kept.has(id));
   for (let i = 0; i < others.length; i += 100) {
     const chunk = others.slice(i, i + 100);
     const soft = await admin.from(table).update({ deleted: true }).in("id", chunk).eq("deleted", false);

@@ -1,10 +1,11 @@
 "use client";
 
 import { reportError } from "@homeup/core";
-import { authGateway, readUserSettings, saveUserSettings, useTableRealtime } from "@homeup/core";
-import { useEffect, useState, useCallback } from "react";
+import { authGateway, readUserSettings, saveSetting, saveUserSettings, useTableRealtime } from "@homeup/core";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getSection } from "@homeup/core";
+import "@/lib/use-save-settings"; // so a failed save here has its toast
 import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
 // Same-tab broadcast so every useSectionSettings() instance (notably the sidebar,
@@ -39,6 +40,12 @@ function readOrderMirror(): string[] {
   return readStringArrayMirror("sections.order");
 }
 
+/** Mirrors a list to localStorage and tells every instance on the page (this one too), so the switcher changes with no reload. */
+function showHere(key: "sections.hidden" | "sections.order", event: string, ids: string[]) {
+  try { writeLocalPref(key, JSON.stringify(ids)); } catch { /* noop */ }
+  window.dispatchEvent(new CustomEvent(event, { detail: ids }));
+}
+
 export function useSectionSettings() {
   const [settings, setSettings] = useState<SectionSettings>({
     defaultSection: null,
@@ -52,6 +59,8 @@ export function useSectionSettings() {
     // the saved order mirror is applied post-mount by the effect below.
     sectionOrder: [],
   });
+  const settingsNow = useRef(settings);
+  settingsNow.current = settings;
   const [loading, setLoading] = useState(true);
 
   // Apply the localStorage mirrors after mount (not during the initial render) so
@@ -222,29 +231,19 @@ export function useSectionSettings() {
   const updateDefaultSection = useCallback(async (sectionId: string | null) => {
     if (sectionId && !getSection(sectionId)) return;
 
+    const before = settingsNow.current.defaultSection;
     setSettings((prev) => ({ ...prev, defaultSection: sectionId }));
-
-    try {
-      await saveUserSettings(createClient(), { default_section: sectionId });
-    } catch {
-      // Silently fail
+    if (!(await saveSetting(createClient, { default_section: sectionId }))) {
+      setSettings((prev) => ({ ...prev, defaultSection: before }));
     }
   }, []);
 
   const updateHiddenSections = useCallback(async (ids: string[]) => {
     const next = ids.filter((id) => !!getSection(id));
-
-    // Optimistic: update this instance, mirror to localStorage, and broadcast to
-    // sibling instances (sidebar) so the switcher reflects the change with no reload.
-    setSettings((prev) => ({ ...prev, hiddenSections: next }));
-    try { writeLocalPref('sections.hidden', JSON.stringify(next)); } catch { /* noop */ }
-    window.dispatchEvent(new CustomEvent(HIDDEN_SECTIONS_EVENT, { detail: next }));
-
-    // Persist (upsert: the settings row may not exist yet for a new user).
-    try {
-      await saveUserSettings(createClient(), { hidden_sections: next });
-    } catch (error) {
-      // Silently fail if persistence fails (columns may not exist yet)
+    const before = settingsNow.current.hiddenSections;
+    showHere("sections.hidden", HIDDEN_SECTIONS_EVENT, next);
+    if (!(await saveSetting(createClient, { hidden_sections: next }))) {
+      showHere("sections.hidden", HIDDEN_SECTIONS_EVENT, before);
     }
   }, []);
 
@@ -252,18 +251,10 @@ export function useSectionSettings() {
     // Keep only real sections (drops stale ids); the sidebar appends any section
     // missing from this list in declaration order, so a shorter list is safe.
     const next = ids.filter((id) => !!getSection(id));
-
-    // Optimistic: update this instance, mirror to localStorage, and broadcast to
-    // sibling instances (sidebar) so the switcher reflects the change with no reload.
-    setSettings((prev) => ({ ...prev, sectionOrder: next }));
-    try { writeLocalPref('sections.order', JSON.stringify(next)); } catch { /* noop */ }
-    window.dispatchEvent(new CustomEvent(SECTION_ORDER_EVENT, { detail: next }));
-
-    // Persist (upsert: the settings row may not exist yet for a new user).
-    try {
-      await saveUserSettings(createClient(), { section_order: next });
-    } catch (error) {
-      // Silently fail if persistence fails (columns may not exist yet)
+    const before = settingsNow.current.sectionOrder;
+    showHere("sections.order", SECTION_ORDER_EVENT, next);
+    if (!(await saveSetting(createClient, { section_order: next }))) {
+      showHere("sections.order", SECTION_ORDER_EVENT, before);
     }
   }, []);
 

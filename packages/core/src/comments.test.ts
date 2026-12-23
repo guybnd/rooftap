@@ -9,6 +9,7 @@ import {
   summarizeEntityCommentsBulk,
   type EntityCommentsTarget,
 } from './comments';
+import { fakeCappedServer } from './data/fake-capped-server';
 
 type QueryResult = { data: unknown; error: unknown };
 
@@ -16,8 +17,9 @@ function makeQueryBuilder(result: QueryResult) {
   const builder: Record<string, unknown> = {
     select: vi.fn(() => builder),
     eq: vi.fn(() => builder),
-    in: vi.fn(() => Promise.resolve(result)),
-    order: vi.fn(() => Promise.resolve(result)),
+    in: vi.fn(() => builder),
+    order: vi.fn(() => Object.assign(Promise.resolve(result), builder)),
+    limit: vi.fn(() => Promise.resolve(result)),
     insert: vi.fn(() => builder),
     delete: vi.fn(() => builder),
     single: vi.fn(() => Promise.resolve(result)),
@@ -51,6 +53,13 @@ describe('listEntityComments', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await listEntityComments(supabase as any, target);
     expect(result).toEqual([]);
+  });
+});
+
+describe('a read that fails', () => {
+  it('throws, so an item with comments never says it has none', async () => {
+    const failing = () => makeFakeSupabase({ data: null, error: new Error('Failed to fetch') }) as never;
+    await expect(listEntityComments(failing(), target)).rejects.toThrow('Failed to fetch');
   });
 });
 
@@ -170,7 +179,7 @@ describe('summarizeEntityCommentsBulk (HOUP-894)', () => {
               const rows = newestFirst.filter((r) => r.household_task_id === one);
               return Promise.resolve({ data: rows.slice(0, limit), count: rows.length }).then(resolve);
             }
-            if (cols === 'household_task_id') return Promise.resolve({ data: all.map((r) => ({ household_task_id: r.household_task_id })) }).then(resolve);
+            if (cols === 'id, household_task_id') return Promise.resolve({ data: all.map((r, i) => ({ id: `c${i}`, household_task_id: r.household_task_id })) }).then(resolve);
             return Promise.resolve({ data: newestFirst.slice(0, Math.min(limit, cap)) }).then(resolve);
           },
         };
@@ -188,6 +197,26 @@ describe('summarizeEntityCommentsBulk (HOUP-894)', () => {
     const out = await summarizeEntityCommentsBulk(fake(rows, 2) as never, 'household_task_comments', 'household_task_id', ['busy', 'quiet']);
     expect(out.busy).toEqual({ count: 2, latest: { user_id: 'a', content: 'new 1', created_at: '2026-12-10T10:00:00Z' } });
     expect(out.quiet).toMatchObject({ count: 1, latest: { user_id: 'b', content: 'old', created_at: '2026-11-01T09:00:00Z' } });
+  });
+});
+
+describe('more comments than one answer holds', () => {
+  const comments = Array.from({ length: 2300 }, (_, i) => ({
+    id: `c${String(i).padStart(5, '0')}`,
+    household_task_id: i < 2200 ? 'busy' : 'quiet',
+    user_id: 'a',
+    content: `note ${i}`,
+    created_at: new Date(Date.UTC(2026, 11, 1) - i * 60_000).toISOString(),
+  }));
+  const server = () => fakeCappedServer({ household_task_comments: comments }).client as never;
+
+  it('counts them all', async () => {
+    expect(await countEntityCommentsBulk(server(), 'household_task_comments', 'household_task_id', ['busy', 'quiet'])).toEqual({ busy: 2200, quiet: 100 });
+  });
+  it('counts them all on the comment lines too', async () => {
+    const out = await summarizeEntityCommentsBulk(server(), 'household_task_comments', 'household_task_id', ['busy', 'quiet']);
+    expect(out.busy).toMatchObject({ count: 2200, latest: { content: 'note 0' } });
+    expect(out.quiet).toMatchObject({ count: 100, latest: { content: 'note 2200' } });
   });
 });
 

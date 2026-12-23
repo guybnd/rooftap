@@ -1,9 +1,8 @@
 "use client";
 
-import { saveUserSettings } from "@homeup/core";
-import { useState, useEffect, useRef } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useState, useEffect } from "react";
 import { useDataCache } from "@/lib/data-cache";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsPanel } from "@/components/settings-panel";
@@ -11,31 +10,19 @@ import { Banknote } from "@/components/ui/icons";
 import { householdCurrency } from "@homeup/core";
 
 export function BudgetSettings() {
-  const { userSettings, group, refresh } = useDataCache();
+  const { userSettings, group } = useDataCache();
+  const { save: saveSettings, saving, failed } = useSaveSettings();
   const currencyCode = householdCurrency(group);
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
-  const [saving, setSaving] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setMin(userSettings?.rent_min?.toString() ?? "");
     setMax(userSettings?.rent_max?.toString() ?? "");
-  }, [userSettings]);
+  }, [userSettings, failed]);
 
-  const save = (rentMin: string, rentMax: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      setSaving(true);
-      await saveUserSettings(createClient(), {
-        rent_min: rentMin ? parseInt(rentMin, 10) : null,
-        rent_max: rentMax ? parseInt(rentMax, 10) : null,
-      });
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-      setSaving(false);
-    }, 800);
-  };
+  const save = (rentMin: string, rentMax: string) =>
+    void saveSettings({ rent_min: rentMin ? parseInt(rentMin, 10) : null, rent_max: rentMax ? parseInt(rentMax, 10) : null }, 800);
 
   const handleMinChange = (val: string) => {
     setMin(val);

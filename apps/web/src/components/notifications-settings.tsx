@@ -1,15 +1,14 @@
 "use client";
 
 import { api } from "@/lib/api-client";
-import { saveUserSettings } from "@homeup/core";
 import { useState, useEffect, useCallback } from "react";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { ReplyNotificationRows } from "@/components/assistant-settings";
 import { Bell, BellRing, Smartphone } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { OfflineHint } from "@/components/offline-hint";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { createClient } from "@/lib/supabase/client";
 import { enableWebPush, readWebPush, type WebPushSupport } from "@/lib/web-push";
 import {
   IOS_HOME_SCREEN_STEPS,
@@ -203,18 +202,17 @@ export function NotificationKinds() {
 
 /** How long before leaving an event's "time to leave" push comes (user_settings.leave_alert_minutes). */
 function LeaveAlertSetting() {
-  const { userSettings, refresh, isOnline } = useDataCache();
+  const { userSettings, isOnline } = useDataCache();
+  const { save, failed } = useSaveSettings();
   const modules = useModules();
   const saved = String(leaveAlertMinutes(userSettings));
   const [value, setValue] = useState(saved);
-  useEffect(() => setValue(saved), [saved]);
+  useEffect(() => setValue(saved), [saved, failed]);
   if (!modules.enabled.has("calendar")) return null;
 
-  const change = async (next: string) => {
+  const change = (next: string) => {
     setValue(next);
-    await saveUserSettings(createClient(), { leave_alert_minutes: Number(next) });
-    // Refresh even when the save fails, so the panel shows the stored value again.
-    await refresh();
+    void save({ leave_alert_minutes: Number(next) });
   };
 
   return (
@@ -230,7 +228,7 @@ function LeaveAlertSetting() {
         ariaLabel="Time to leave alert"
         size="sm"
         value={value}
-        onChange={(v) => void change(v)}
+        onChange={change}
         options={LEAVE_ALERT_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
       />
     </div>

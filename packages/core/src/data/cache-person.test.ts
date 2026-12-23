@@ -22,15 +22,28 @@ const row = (id: string, title: string): Row => ({ id, group_id: 'g', title, del
 const readable = (who: string | null): Row[] => (who ? [row('shared', 'Bins'), who === 'ann' ? row('ann-1', "Ann's surprise") : row('ben-1', "Ben's surprise")] : []);
 
 function from() {
+  let id = '';
   let answer: () => unknown = () => ({ data: readable(session), error: null });
   const builder = {
     select: () => builder,
-    eq: () => builder,
+    eq: (column: string, value: string) => {
+      if (column === 'id') id = value;
+      return builder;
+    },
     gt: () => builder,
+    order: () => builder,
+    limit: () => builder,
     upsert: (input: Row) => {
       answer = () => {
         pushed.push({ as: session, id: input.id });
         return { data: [{ ...input, created_at: at, updated_at: at }], error: null };
+      };
+      return builder;
+    },
+    update: (patch: Partial<Row>) => {
+      answer = () => {
+        pushed.push({ as: session, id });
+        return { data: [{ ...readable(session).find((r) => r.id === id), ...patch, updated_at: at }], error: null };
       };
       return builder;
     },

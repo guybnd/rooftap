@@ -148,7 +148,6 @@ async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, gr
       groupId,
       from: new Date(Math.min(now.getTime() - LOOKBACK_MS, new Date(now.getFullYear(), 0, 1).getTime())).toISOString(),
       to: new Date(now.getTime() + DAY_MS).toISOString(),
-      limit: 5000,
       scope: "household",
     }),
     visibleBankAccounts(admin, conn.user_id, groupId, "household"),

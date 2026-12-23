@@ -17,11 +17,14 @@ vi.mock("@/lib/supabase/admin", () => ({
     rpc: async (fn: string, a: { p_bytes?: number; p_limit?: number }) => ({ data: fn === "hold_document_bytes" ? usedBytes + a.p_bytes! <= a.p_limit! : usedBytes, error: null }),
     from: (table: string) => {
       const filters: [string, unknown][] = [];
-      const run = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => (v && typeof v === "object" && "contains" in v ? (v.contains as unknown[]).every((x) => ((r[c] as unknown[]) ?? []).includes(x)) : r[c] === v)));
+      const run = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => (v && typeof v === "object" && "contains" in v ? (v.contains as unknown[]).every((x) => ((r[c] as unknown[]) ?? []).includes(x)) : v && typeof v === "object" && "startsWith" in v ? String(r[c]).startsWith(v.startsWith as string) : r[c] === v)));
       const q = {
         select: () => q,
         eq: (col: string, val: unknown) => (filters.push([col, val]), q),
         contains: (col: string, vals: unknown[]) => (filters.push([col, { contains: vals }]), q),
+        like: (col: string, pattern: string) => (filters.push([col, { startsWith: pattern.slice(0, -1) }]), q),
+        order: () => q,
+        range: () => q,
         not: () => q,
         maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
         then: (resolve: (v: unknown) => unknown) => resolve({ data: run(), error: null }),
@@ -152,6 +155,15 @@ describe("POST /api/storage, by path (apps from before the gate)", () => {
     expect(status).toBe(404);
     expect(json.url).toBeUndefined();
     expect(removed).toEqual([]);
+  });
+
+  it("opens a file someone brought from a household they left, and still takes no upload there", async () => {
+    const path = `${THEIRS}/${NEW_DOC}/lease.pdf`;
+    s3Keys.add(`documents/${path}`);
+    tables.documents.push({ id: NEW_DOC, group_id: MINE, storage_path: path, source: "upload", deleted: false });
+    tables.household_files_moved = [{ path: THEIRS, group_id: MINE }];
+    expect((await call({ op: "view", bucket: "documents", path })).json).toEqual({ provider: "r2", url: `s3://get/documents/${path}` });
+    expect((await call({ op: "upload", bucket: "documents", path: `${THEIRS}/${NEW_DOC}/new.pdf`, mimeType: "application/pdf", sizeBytes: 10 })).status).toBe(404);
   });
 
   it("gives no link for a path no row names", async () => {

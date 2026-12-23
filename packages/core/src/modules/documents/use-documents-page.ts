@@ -13,6 +13,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CostItem, Document, DocumentFolder, DocumentLink } from '../../types';
+import { missingNames } from '../../data/use-read-for-missing';
 import { useServerRead } from '../../data/use-server-read';
 import { listCostItems } from '../costs/cost-items';
 import { listDocumentReminderTasks } from '../../reminders';
@@ -28,6 +29,8 @@ interface DocumentsPageReads {
   tags: string[];
   folders: DocumentFolder[];
 }
+
+const folderIds = (folders: DocumentFolder[]) => new Set(folders.map((f) => f.id));
 
 const NONE: DocumentsPageReads = { legacy: [], links: [], costItems: [], reminderByDoc: {}, tags: [], folders: [] };
 
@@ -119,11 +122,16 @@ export function useDocumentsPage(opts: DocumentsPageOptions): DocumentsPage {
     if (!storeReadyRef.current) setReadFailed(true);
     onErrorRef.current?.(e);
   }, []);
+  const missing = useCallback(
+    (data: unknown) => missingNames(storeRows.map((r) => (r.deleted ? null : r.folder_id)), folderIds((data as DocumentsPageReads).folders)),
+    [storeRows]
+  );
   const reads = useServerRead('documents.page', scope, read, {
     keep: true,
     variant: `${costs ? 'c' : ''}${groceries ? 'g' : ''}`,
     onError,
     onLand,
+    missing,
   });
   const data = reads.data ?? NONE;
 
@@ -133,7 +141,17 @@ export function useDocumentsPage(opts: DocumentsPageOptions): DocumentsPage {
     const live = edits.filter((e) => !e.rows || e.rows === storeRows);
     return live.length === edits.length ? edits : live;
   }, [edits, storeRows]);
-  const docs = useMemo(() => liveEdits.reduce((list, e) => e.edit(list), merged), [merged, liveEdits]);
+  // A file in a folder this answer lacks shows at the top level until the read
+  // that brings the folder, never in no list at all.
+  const { folders } = data;
+  const landed = reads.data !== null;
+  const docs = useMemo(() => {
+    const list = liveEdits.reduce((l, e) => e.edit(l), merged);
+    if (!landed) return list;
+    const known = folderIds(folders);
+    const lost = (d: UnifiedDocument) => !!d.folderId && !known.has(d.folderId);
+    return list.some(lost) ? list.map((d) => (lost(d) ? { ...d, folderId: null } : d)) : list;
+  }, [merged, liveEdits, folders, landed]);
   const setDocs = useCallback((edit: ListEdit, opts?: { inStore?: boolean }) => {
     const entry: PageEdit = { edit, rows: opts?.inStore ? rowsRef.current : null };
     setEdits((prev) => [...prev, entry]);

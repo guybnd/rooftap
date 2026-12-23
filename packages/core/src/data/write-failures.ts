@@ -7,6 +7,8 @@
 
 import { observable } from '@legendapp/state';
 import { use$ } from '@legendapp/state/react';
+import { getModule } from '../modules';
+import { STORE_MODULES } from '../store-modules';
 
 export interface WriteFailure {
   /** Supabase table of the refused row, e.g. `household_tasks`. */
@@ -39,6 +41,17 @@ export function dismissWriteFailures(): void {
   writeFailures$.set([]);
 }
 
-export function useWriteFailures(): WriteFailure[] {
-  return use$(() => writeFailures$.get());
+/** What to tell the person, in the app's words: the database's own text means nothing to them. */
+export function writeFailureText(failures: readonly WriteFailure[]): string | null {
+  if (!failures.length) return null;
+  if (failures.length > 1) return `${failures.length} changes couldn't be saved. Others can't see them.`;
+  // The first one listed is the module the table belongs to.
+  const label = getModule(STORE_MODULES[failures[0].collection]?.[0] ?? '')?.label;
+  return `A change${label ? ` in ${label}` : ''} couldn't be saved. Others can't see it.`;
+}
+
+/** The notice about refused changes, the same on web and phone. Null while there is nothing to say. */
+export function useWriteFailureNotice(): { text: string; dismiss: () => void } | null {
+  const text = use$(() => writeFailureText(writeFailures$.get()));
+  return text ? { text, dismiss: dismissWriteFailures } : null;
 }

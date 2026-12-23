@@ -68,7 +68,6 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
         from: new Date(start).toISOString(),
         to: new Date(end).toISOString(),
         scope,
-        limit: 5000,
       });
       const words = search?.trim().toLowerCase();
       if (words) rows = rows.filter((r) => `${r.description} ${r.message ?? ""} ${(r.tags ?? []).join(" ")}`.toLowerCase().includes(words));

@@ -14,8 +14,8 @@
 //    for pre-sync paint) is dropped — native has no localStorage and
 //    `userSettings` already round-trips through the DataCacheProvider
 //    snapshot for the equivalent cold-start behavior.
-import { fetchCustomAisles, saveUserSettings, GROCERY_UNIT_SUGGESTIONS } from "@homeup/core";
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchCustomAisles, GROCERY_UNIT_SUGGESTIONS } from "@homeup/core";
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronUp, GripVertical, RotateCcw, ShoppingCart } from '@homeup/ui/src/icons';
 import {
@@ -42,11 +42,13 @@ import {
   type GroceryDismissSetting,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useSaveSettings } from '@/lib/use-save-settings';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { SettingsLabel, SettingsPanel } from './settings-panel';
 
 export function GroceriesSettings() {
-  const { userSettings, group, refresh } = useDataCache();
+  const { userSettings, group } = useDataCache();
+  const { save, failed } = useSaveSettings();
 
   const [customAisles, setCustomAisles] = useState<GroceryCustomAisle[]>([]);
   const [order, setOrder] = useState<string[]>(AISLE_ORDER as string[]);
@@ -62,12 +64,19 @@ export function GroceriesSettings() {
     void fetchCustomAisles(supabase, group.id).then(setCustomAisles);
   }, [group?.id]);
 
+  // A save that failed: fill both in again from the stored settings.
+  useEffect(() => {
+    if (!failed) return;
+    orderHydratedRef.current = false;
+    unitsHydratedRef.current = false;
+  }, [failed]);
+
   // Hydrate units once from synced settings (DB wins).
   useEffect(() => {
     if (unitsHydratedRef.current || !userSettings) return;
     unitsHydratedRef.current = true;
     setUnits(userSettings.grocery_aisle_units ?? {});
-  }, [userSettings]);
+  }, [userSettings, failed]);
 
   // Build the order: DB order on first hydration, preserved thereafter, always
   // re-merged with every built-in + custom aisle so late-loading aisles appear.
@@ -84,28 +93,15 @@ export function GroceriesSettings() {
       // Avoid churn when nothing actually changed.
       return merged.length === prev.length && merged.every((a, i) => a === prev[i]) ? prev : merged;
     });
-  }, [userSettings, customAisles]);
+  }, [userSettings, customAisles, failed]);
 
   const isCustomOrder =
     Array.isArray(userSettings?.grocery_aisle_order) && (userSettings!.grocery_aisle_order!.length > 0);
 
-  const persist = useCallback(
-    async (payload: {
-      grocery_aisle_order?: string[] | null;
-      grocery_aisle_units?: Record<string, string>;
-      grocery_suggest_dismiss?: string | null;
-    }) => {
-      await saveUserSettings(getCurrentSupabaseClient(), payload);
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-    },
-    [refresh]
-  );
-
   const dismissSetting: GroceryDismissSetting =
     resolveGroceryDismissAction(userSettings?.grocery_suggest_dismiss) ?? 'ask';
   const changeDismiss = (setting: GroceryDismissSetting) =>
-    void persist({ grocery_suggest_dismiss: groceryDismissSettingValue(setting) });
+    void save({ grocery_suggest_dismiss: groceryDismissSettingValue(setting) });
 
   const move = (aisle: string, dir: -1 | 1) => {
     const idx = order.indexOf(aisle);
@@ -116,39 +112,29 @@ export function GroceriesSettings() {
     next[idx] = next[swapIdx];
     next[swapIdx] = tmp;
     setOrder(next);
-    void persist({ grocery_aisle_order: next });
+    void save({ grocery_aisle_order: next });
   };
 
   const reorderAisles = (nextOrder: string[]) => {
     setOrder(nextOrder);
-    void persist({ grocery_aisle_order: nextOrder });
+    void save({ grocery_aisle_order: nextOrder });
   };
 
-  // Debounce unit edits so typing doesn't hammer the DB.
-  const unitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setUnit = (aisle: string, value: string) => {
-    setUnits((prev) => {
-      const next = { ...prev };
-      if (value.trim()) next[aisle] = value.trim();
-      else delete next[aisle];
-      if (unitTimer.current) clearTimeout(unitTimer.current);
-      unitTimer.current = setTimeout(() => void persist({ grocery_aisle_units: next }), 600);
-      return next;
-    });
+    const next = { ...units };
+    if (value.trim()) next[aisle] = value.trim();
+    else delete next[aisle];
+    setUnits(next);
+    // Once typing settles, not on every letter.
+    void save({ grocery_aisle_units: next }, 600);
   };
-  useEffect(
-    () => () => {
-      if (unitTimer.current) clearTimeout(unitTimer.current);
-    },
-    []
-  );
 
   const resetOrder = async () => {
     setResetting(true);
     try {
       orderHydratedRef.current = true; // keep DB-null from re-applying a stale order
       setOrder([...(AISLE_ORDER as string[]), ...customAisles.map((a) => a.name)]);
-      await persist({ grocery_aisle_order: null });
+      await save({ grocery_aisle_order: null });
     } finally {
       setResetting(false);
     }

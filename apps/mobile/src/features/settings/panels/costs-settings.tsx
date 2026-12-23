@@ -23,37 +23,26 @@ import {
   type UpBankStatus,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
+import { useSaveSettings, useSettingsApp } from '@/lib/use-save-settings';
 import { upBankApi } from '@/features/costs/up-bank-api';
 import { SavingHint, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
-
-function useSaver() {
-  const { refresh } = useDataCache();
-  return { client: getCurrentSupabaseClient, refresh };
-}
 
 /** The monthly goal, in cents in user_settings.costs_budget_monthly. */
 export function CostsSettings() {
   const { userSettings, group } = useDataCache();
   const currencyCode = householdCurrency(group);
-  const [goal, setGoal] = useUserSetting('costs_budget_monthly', userSettings?.costs_budget_monthly, useSaver());
+  const goal = userSettings?.costs_budget_monthly;
+  const { save, saving, failed } = useSaveSettings();
   const [draft, setDraft] = React.useState('');
-  const [saving, setSaving] = React.useState(false);
-  const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     setDraft(goal != null ? (goal / 100).toString() : '');
-  }, [goal]);
+  }, [goal, failed]);
 
   const change = (val: string) => {
     setDraft(val);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      const dollars = val ? Number(val) : null;
-      setSaving(true);
-      setGoal(dollars && dollars > 0 ? Math.round(dollars * 100) : null);
-      setTimeout(() => setSaving(false), 600);
-    }, 700);
+    const dollars = val ? Number(val) : null;
+    void save({ costs_budget_monthly: dollars && dollars > 0 ? Math.round(dollars * 100) : null }, 700);
   };
 
   return (
@@ -85,7 +74,7 @@ export function CostsRecentSettings() {
   const [stored, setStored] = useUserSetting(
     'costs_recent_spend',
     userSettings?.costs_recent_spend,
-    useSaver(),
+    useSettingsApp(),
     modules.server('costs.recent-spend')
   );
   if (!modules.server('connectors.up-bank')) return null;
@@ -136,7 +125,7 @@ export function CostsSubscriptionsSettings() {
   const { userSettings } = useDataCache();
   const modules = useModules();
   const on = modules.isEnabled('money-insights') && modules.server('costs.insight-marks');
-  const [marks, setMarks] = useUserSetting('money_insight_marks', userSettings?.money_insight_marks, useSaver());
+  const [marks, setMarks] = useUserSetting('money_insight_marks', userSettings?.money_insight_marks, useSettingsApp());
   if (!on) return null;
   const current = askAgainMonths(marks);
 
@@ -169,7 +158,7 @@ export function CostsSummariesSettings() {
   const modules = useModules();
   const on = modules.isEnabled('money-insights') && modules.isEnabled('assistant') && modules.server('costs.money-summaries');
   const upBank = modules.server('connectors.up-bank');
-  const [stored, setStored] = useUserSetting('money_summaries', userSettings?.money_summaries, useSaver());
+  const [stored, setStored] = useUserSetting('money_summaries', userSettings?.money_summaries, useSettingsApp());
   const [status, setStatus] = React.useState<UpBankStatus | null>(null);
   React.useEffect(() => {
     if (on && upBank) upBankApi.status().then(setStatus, () => {});

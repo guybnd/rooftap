@@ -1,41 +1,27 @@
 "use client";
 
-import { saveUserSettings } from "@homeup/core";
-import { useState, useEffect, useRef } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useState, useEffect } from "react";
 import { useDataCache } from "@/lib/data-cache";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsPanel } from "@/components/settings-panel";
 import { Clock } from "@/components/ui/icons";
 
 export function AppointmentSettings() {
-  const { userSettings, refresh } = useDataCache();
+  const { userSettings } = useDataCache();
+  const { save, cancel, saving, failed } = useSaveSettings();
   const [duration, setDuration] = useState("20");
-  const [saving, setSaving] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setDuration((userSettings?.appointment_duration_minutes ?? 20).toString());
-  }, [userSettings]);
-
-  const save = (value: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      const parsed = parseInt(value, 10);
-      if (isNaN(parsed) || parsed < 1 || parsed > 180) return;
-
-      setSaving(true);
-      await saveUserSettings(createClient(), { appointment_duration_minutes: parsed });
-      // Refresh even when the save fails, so the panel shows the stored value again.
-      await refresh();
-      setSaving(false);
-    }, 800);
-  };
+  }, [userSettings, failed]);
 
   const handleChange = (val: string) => {
     setDuration(val);
-    save(val);
+    const parsed = parseInt(val, 10);
+    if (Number.isNaN(parsed) || parsed < 1 || parsed > 180) cancel();
+    else void save({ appointment_duration_minutes: parsed }, 800);
   };
 
   return (

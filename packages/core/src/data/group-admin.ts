@@ -4,7 +4,24 @@
 // Each call returns the Supabase error (or null) so callers keep their own
 // toast/alert wording.
 
-import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
+import { PostgrestError, type SupabaseClient } from '@supabase/supabase-js';
+
+/** What to say when the server let the write through but changed nothing: only the owner may change the household. */
+export const OWNER_ONLY_ERROR = "Only the household's owner can change this";
+
+/**
+ * Runs a write that must change a row. Row-level security refuses an update or
+ * a delete by leaving the row out, with no error, so a member who saved the
+ * home profile read "saved" while nothing was.
+ */
+async function mustWrite(
+  write: { select: (column: string) => PromiseLike<{ data: unknown[] | null; error: PostgrestError | null }> },
+  column = 'id',
+): Promise<PostgrestError | null> {
+  const { data, error } = await write.select(column);
+  if (error || data?.length) return error;
+  return new PostgrestError({ message: OWNER_ONLY_ERROR, details: '', hint: '', code: '42501' });
+}
 
 /** Display labels (name, else email, else short id) for the given user ids. */
 export async function fetchProfileLabels(
@@ -21,19 +38,16 @@ export async function fetchProfileLabels(
 }
 
 export async function renameGroup(supabase: SupabaseClient, groupId: string, name: string): Promise<PostgrestError | null> {
-  const { error } = await supabase.from('groups').update({ name }).eq('id', groupId);
-  return error;
+  return mustWrite(supabase.from('groups').update({ name }).eq('id', groupId));
 }
 
 export async function setGroupRegion(supabase: SupabaseClient, groupId: string, region: string): Promise<PostgrestError | null> {
-  const { error } = await supabase.from('groups').update({ region }).eq('id', groupId);
-  return error;
+  return mustWrite(supabase.from('groups').update({ region }).eq('id', groupId));
 }
 
 /** null = follow the region's currency. */
 export async function setGroupCurrency(supabase: SupabaseClient, groupId: string, currency: string | null): Promise<PostgrestError | null> {
-  const { error } = await supabase.from('groups').update({ currency }).eq('id', groupId);
-  return error;
+  return mustWrite(supabase.from('groups').update({ currency }).eq('id', groupId));
 }
 
 export type GroupInviteResult = 'sent' | 'not_found' | 'already_member' | 'already_invited' | 'failed';
@@ -71,8 +85,7 @@ export async function inviteToGroup(
 }
 
 export async function cancelGroupInvitation(supabase: SupabaseClient, invitationId: string): Promise<PostgrestError | null> {
-  const { error } = await supabase.from('group_invitations').delete().eq('id', invitationId);
-  return error;
+  return mustWrite(supabase.from('group_invitations').delete().eq('id', invitationId));
 }
 
 export async function declineGroupInvitation(supabase: SupabaseClient, invitationId: string): Promise<PostgrestError | null> {
@@ -85,8 +98,7 @@ export async function removeGroupMember(
   groupId: string,
   userId: string,
 ): Promise<PostgrestError | null> {
-  const { error } = await supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId);
-  return error;
+  return mustWrite(supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId), 'user_id');
 }
 
 /**
@@ -101,8 +113,7 @@ export async function setHomePlace(
 ): Promise<PostgrestError | null> {
   const update: Record<string, unknown> = { home_address: place.address, home_lat: place.lat, home_lng: place.lng };
   if (place.region && /^[A-Z]{2}$/.test(place.region)) update.region = place.region;
-  const { error } = await supabase.from('groups').update(update).eq('id', groupId);
-  return error;
+  return mustWrite(supabase.from('groups').update(update).eq('id', groupId));
 }
 
 /** The fields of the household's home profile a screen can change (HOUP-908). */
@@ -122,6 +133,5 @@ export async function updateHomeProfile(
   groupId: string,
   update: HomeProfileUpdate,
 ): Promise<PostgrestError | null> {
-  const { error } = await supabase.from('groups').update(update).eq('id', groupId);
-  return error;
+  return mustWrite(supabase.from('groups').update(update).eq('id', groupId));
 }

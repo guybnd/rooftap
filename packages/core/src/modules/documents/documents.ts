@@ -28,11 +28,14 @@ import type {
   PickerOption,
 } from '../../types';
 import { syncState, type Observable } from '@legendapp/state';
+import { onChangeRemote } from '@legendapp/state/sync';
+import { writeErrorAction } from '../../data/create-group-store';
 import { documents$ } from '../../data/stores';
 import { envRandomUUID } from '../../data/store-environment';
+import { readAllRows } from '../../data/read-all-rows';
 import type { ModuleFeatureId } from '../../module-features';
 import { getDocumentStorage, requestDocumentStorage } from './document-storage';
-import { gateFileUrl, gateRemoveFile, gateUpload, putToUploadLink } from '../../data/file-gate-client';
+import { deleteCostReceipt, gateFileUrl, gateRemoveFile, gateUpload, putToUploadLink, removeStoredFile } from '../../data/file-gate-client';
 import { DOCUMENT_FILE_LIMITS } from '../../entitlements';
 import type { SectionHue } from '../../section-hues';
 import { formatDate } from '../../locale';
@@ -383,17 +386,16 @@ export async function listDocuments(
   groupId: string,
   filters?: ListDocumentsFilters
 ): Promise<Document[]> {
-  let query = supabase
-    .from('documents')
-    .select('*')
-    .eq('group_id', groupId)
-    .order('created_at', { ascending: false });
-
-  if (filters?.docType) query = query.eq('doc_type', filters.docType);
-  if (filters?.source) query = query.eq('source', filters.source);
-
-  const { data } = await query;
-  return (data ?? []) as Document[];
+  const { data } = await readAllRows<Document>(
+    () => {
+      let query = supabase.from('documents').select('*').eq('group_id', groupId);
+      if (filters?.docType) query = query.eq('doc_type', filters.docType);
+      if (filters?.source) query = query.eq('source', filters.source);
+      return query;
+    },
+    { by: 'created_at', descending: true },
+  );
+  return data ?? [];
 }
 
 /** Distinct tags used across a group's documents — for tag autocomplete (FLUX-114). */
@@ -401,12 +403,11 @@ export async function listDocumentTags(
   supabase: SupabaseClient,
   groupId: string
 ): Promise<string[]> {
-  const { data } = await supabase
-    .from('documents')
-    .select('tags')
-    .eq('group_id', groupId);
+  const { data } = await readAllRows<{ tags: string[] | null }>(() =>
+    supabase.from('documents').select('id, tags').eq('group_id', groupId),
+  );
   const set = new Set<string>();
-  for (const row of (data ?? []) as Array<{ tags: string[] | null }>) {
+  for (const row of data ?? []) {
     for (const t of row.tags ?? []) set.add(t);
   }
   return [...set].sort();
@@ -417,11 +418,10 @@ export async function listLinksForGroup(
   supabase: SupabaseClient,
   groupId: string
 ): Promise<DocumentLink[]> {
-  const { data } = await supabase
-    .from('document_links')
-    .select('*')
-    .eq('group_id', groupId);
-  return (data ?? []) as DocumentLink[];
+  const { data } = await readAllRows<DocumentLink>(() =>
+    supabase.from('document_links').select('*').eq('group_id', groupId),
+  );
+  return data ?? [];
 }
 
 /** List the documents linked to one service (e.g. a cost item), newest first. */
@@ -461,6 +461,9 @@ export async function listCostDocumentPaths(
 // in /documents by unioning store rows with live legacy rows, deduped by storage
 // path (a store row wins, since it's richer/manageable). Legacy entries are
 // open-only and carry the service they belong to as a static chip.
+
+type LegacyCostDocument = { id: string; storage_path: string; filename: string; doc_type: string; created_at: string; cost_item_id: string };
+type LegacyReceipt = { id: string; receipt_path: string; receipt_name: string | null; created_at: string };
 
 export interface UnifiedDocument {
   key: string;                 // stable react key
@@ -560,20 +563,24 @@ export async function listLegacyDocuments(
   const [{ data: costDocs }, { data: sessions }] = await Promise.all([
     legacy.costs === false
       ? Promise.resolve({ data: [] })
-      : supabase
-          .from('cost_documents')
-          .select('id, storage_path, filename, doc_type, created_at, cost_item_id, cost_items!inner(group_id)')
-          .eq('cost_items.group_id', groupId),
+      : readAllRows<LegacyCostDocument>(() =>
+          supabase
+            .from('cost_documents')
+            .select('id, storage_path, filename, doc_type, created_at, cost_item_id, cost_items!inner(group_id)')
+            .eq('cost_items.group_id', groupId),
+        ),
     legacy.groceries === false
       ? Promise.resolve({ data: [] })
-      : supabase
-          .from('grocery_sessions')
-          .select('id, receipt_path, receipt_name, created_at')
-          .eq('group_id', groupId)
-          .not('receipt_path', 'is', null),
+      : readAllRows<LegacyReceipt>(() =>
+          supabase
+            .from('grocery_sessions')
+            .select('id, receipt_path, receipt_name, created_at')
+            .eq('group_id', groupId)
+            .not('receipt_path', 'is', null),
+        ),
   ]);
   const out: UnifiedDocument[] = [];
-  for (const r of (costDocs ?? []) as Array<{ id: string; storage_path: string; filename: string; doc_type: string; created_at: string; cost_item_id: string }>) {
+  for (const r of costDocs ?? []) {
     out.push({
       key: `cost_documents:${r.id}`, storeId: null, title: null, filename: r.filename,
       docType: r.doc_type, source: 'cost', createdAt: r.created_at,
@@ -582,7 +589,7 @@ export async function listLegacyDocuments(
       impliedEntity: { type: 'cost_item', id: r.cost_item_id },
     });
   }
-  for (const r of (sessions ?? []) as Array<{ id: string; receipt_path: string; receipt_name: string | null; created_at: string }>) {
+  for (const r of sessions ?? []) {
     out.push({
       key: `grocery_sessions:${r.id}`, storeId: null, title: null, filename: r.receipt_name ?? 'Receipt',
       docType: 'receipt', source: 'grocery', createdAt: r.created_at,
@@ -773,28 +780,35 @@ export async function updateDocumentMetadata(
 }
 
 /**
- * Delete a document: remove the storage object and soft-delete the row.
- * Only remove the storage object when it lives in the `documents` bucket —
- * objects in legacy buckets (grocery/cost/warranty) are owned by their legacy
- * tables, so we drop only the store row. The row itself is tombstoned
- * (`deleted: true`) through the Legend store, not hard-deleted — the
- * Documents page reads from `documents$`, and a hard Supabase delete leaves
- * the row alive in IndexedDB, resurrecting it on next paint (FLUX-150 review).
+ * Delete a document: tombstone the row (`deleted: true`, never a hard delete,
+ * which would come back from a device's cache), then remove the stored file.
+ * The row goes first, straight to the server: the file can't be brought back,
+ * so nothing may touch it until the server has agreed to the delete. A refused
+ * delete throws and leaves both in place. Offline the row's delete waits in
+ * the store like any other change, and the file is left alone.
+ * Only a file in the `documents` bucket is removed: objects in legacy buckets
+ * (grocery/cost/warranty) are owned by their legacy tables.
  */
 export async function deleteDocument(
   supabase: SupabaseClient,
   doc: Pick<Document, 'id' | 'storage_path' | 'source' | 'group_id'>
 ): Promise<void> {
-  if (documentBucket(doc.source) === DOCUMENTS_BUCKET) {
-    // The file gate deletes from every store; a server from before it gets the old two steps.
-    if ((await gateRemoveFile(DOCUMENTS_BUCKET, doc.storage_path)) === undefined) {
-      await supabase.storage.from(DOCUMENTS_BUCKET).remove([doc.storage_path]);
-      // The R2 copy too, if the file has one (a no-op elsewhere).
-      await requestDocumentStorage({ op: 'delete', bucket: DOCUMENTS_BUCKET, path: doc.storage_path });
-    }
-  }
   const store$ = documents$(doc.group_id) as unknown as Record<string, Observable<Document>>;
-  store$[doc.id].assign({ deleted: true });
+  const { data, error, status } = await supabase.from('documents').update({ deleted: true }).eq('id', doc.id).select('id');
+  if (error) {
+    if (writeErrorAction(error, status, { online: true, attempts: 0 }) === 'drop') throw new Error(error.message);
+    store$[doc.id].assign({ deleted: true });
+    return;
+  }
+  if (!data?.length) throw new Error('The server did not delete the document');
+  onChangeRemote(() => {
+    store$[doc.id].delete();
+  });
+  if (documentBucket(doc.source) !== DOCUMENTS_BUCKET) return;
+  // Before the file gate, the R2 copy had its own delete (a no-op elsewhere).
+  await removeStoredFile(supabase, DOCUMENTS_BUCKET, doc.storage_path, () =>
+    requestDocumentStorage({ op: 'delete', bucket: DOCUMENTS_BUCKET, path: doc.storage_path }),
+  );
 }
 
 // ── Legacy file management (FLUX-138) ────────────────────────────────────────
@@ -838,8 +852,10 @@ export async function adoptLegacyDocument(
 }
 
 /**
- * Delete a legacy file from its owning origin (the store doesn't own it). Removes
- * the storage object and clears/deletes the origin reference per legacy kind.
+ * Delete a legacy file from its owning origin (the store doesn't own it): clears
+ * or deletes the origin's reference per legacy kind, then removes the stored
+ * file, in that order for the reason deleteDocument gives (a Just me receipt
+ * the other way round, see deleteCostReceipt).
  */
 export async function deleteLegacyDocument(
   supabase: SupabaseClient,
@@ -849,15 +865,15 @@ export async function deleteLegacyDocument(
   const table = doc.key.slice(0, sep);
   const id = doc.key.slice(sep + 1);
 
-  if ((await gateRemoveFile(doc.bucket, doc.storagePath)) === undefined) {
-    await supabase.storage.from(doc.bucket).remove([doc.storagePath]);
-  }
-
   if (table === 'cost_documents') {
-    await supabase.from('cost_documents').delete().eq('id', id);
-  } else if (table === 'grocery_sessions') {
-    await supabase.from('grocery_sessions').update({ receipt_path: null, receipt_name: null }).eq('id', id);
+    const failed = await deleteCostReceipt(supabase, id, doc.bucket, doc.storagePath);
+    if (failed) throw new Error(failed);
+    return;
   }
+  const { data, error } = await supabase.from('grocery_sessions').update({ receipt_path: null, receipt_name: null }).eq('id', id).select('id');
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error('The server did not delete the document');
+  await removeStoredFile(supabase, doc.bucket, doc.storagePath);
 }
 
 // ── Browse-view pure helpers (HOUP-83) ──────────────────────────────────────

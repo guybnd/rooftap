@@ -160,7 +160,11 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
         onPress: async () => {
           const row = storeDocs.find((d) => d.id === doc.storeId);
           if (!row) return;
-          await deleteDocument(getCurrentSupabaseClient(), row);
+          try {
+            await deleteDocument(getCurrentSupabaseClient(), row);
+          } catch {
+            toast.error("Couldn't delete one document");
+          }
         },
       },
     ]);

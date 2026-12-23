@@ -1,5 +1,5 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { assigneePatch, canSee as canSeeRow, TABLE_PRIVACY, type PrivacyRule } from "@homeup/core";
+import { assigneePatch, canSee as canSeeRow, READ_PAGE_ROWS, TABLE_PRIVACY, type PrivacyRule } from "@homeup/core";
 
 // The privacy layer for the Assistant's household tools.
 //
@@ -153,12 +153,24 @@ export function toolData(admin: Admin, viewer: Viewer) {
 
   async function rows<T>(table: ToolTable, where?: (q: Query) => Query, columns = "*"): Promise<T[]> {
     const select = columns === "*" ? "*" : [...new Set([...columns.split(",").map((c) => c.trim()), ...ruleColumns(table)])].join(", ");
-    let q = from(table).select(select).eq("group_id", viewer.groupId);
-    if (isSoft(table)) q = q.eq("deleted", false);
-    if (where) q = where(q);
-    const res = (await q) as Result;
-    check(res);
-    return ((res.data ?? []) as Row[]).filter((r) => canSee(table, r, viewer)) as T[];
+    const query = () => {
+      let q = from(table).select(select).eq("group_id", viewer.groupId);
+      if (isSoft(table)) q = q.eq("deleted", false);
+      if (where) q = where(q);
+      // After the caller's own order, so the pages below never share or skip a tied row.
+      return q.order("id");
+    };
+    const found: Row[] = [];
+    for (;;) {
+      // The API answers with at most READ_PAGE_ROWS rows; a full answer means there may be more.
+      // eslint-disable-next-line no-await-in-loop
+      const res = (await (found.length ? query().range(found.length, found.length + READ_PAGE_ROWS - 1) : query())) as Result;
+      check(res);
+      const page = (res.data ?? []) as Row[];
+      found.push(...page);
+      if (page.length < READ_PAGE_ROWS) break;
+    }
+    return found.filter((r) => canSee(table, r, viewer)) as T[];
   }
 
   /**

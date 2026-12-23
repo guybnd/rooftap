@@ -16,6 +16,8 @@ Every hosted file is reached through one server component, the file gate (`apps/
 - A member could point a row of their own at someone's private file. So the gate opens a file only for a person who may see every row, of every kind, that names it. The cost: a member can lock a shared file away from the rest of the household with a private row of their own. Nothing leaks, and the row's owner can undo it.
 - `gate.test.ts` runs the household, privacy, path and upload checks on every kind of file. A new kind fails it until it has a case.
 
+A file stays at the path it was uploaded to. When its owner joins another household, `household_files_moved` notes the new household for the old folder or for one file. If that household is deleted, the row stays with no household, and nobody can open the file. The gate reads it through `householdOfPath` (`apps/web/src/lib/files/moved.ts`) and the storage policies read it through `storage_file_household`. Never compare a path with a household id yourself.
+
 ## How it works
 
 - Scope: the `documents` bucket only (the documents store). Legacy buckets (`cost-documents`, `apartment-photos`, `photos`) stay in Supabase.

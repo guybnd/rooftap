@@ -22,7 +22,11 @@ function admin(opts: { supabase?: Record<string, string>; plan?: string | null; 
       }),
     },
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: opts.plan ? { plan: opts.plan, plan_expires_at: null, billing_exempt: false } : null }) }) }),
+      select: () => ({
+        // household_files_moved: nothing moved.
+        like: () => ({ order: () => ({ range: async () => ({ data: [], error: null }) }) }),
+        eq: () => ({ maybeSingle: async () => ({ data: opts.plan ? { plan: opts.plan, plan_expires_at: null, billing_exempt: false } : null }) }),
+      }),
     }),
     // As the database does (20261223060000_usage_limits.sql).
     // PostgREST refuses a call whose argument names are off, so this does too.

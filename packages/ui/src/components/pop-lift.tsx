@@ -1610,4 +1610,3 @@ const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as c
 const HIDDEN_FILL = { ...FILL, opacity: 0 } as const;
 /** A row keeps this much room under its sticker for the sticker's drop. */
 const STICKER_ROOM = 5;
-const ACT_SHAPE = { borderTopLeftRadius: 16, borderTopRightRadius: 19, borderBottomRightRadius: 15, borderBottomLeftRadius: 20 } as const;

@@ -18,7 +18,6 @@ export const GET = bankRoute(async (req) => {
     from: new Date(now - LOOKBACK_MS).toISOString(),
     to: new Date(now + 86_400_000).toISOString(),
     scope: "all",
-    limit: 5000,
   });
   return bankPayees(rows, { category, query });
 });

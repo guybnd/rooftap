@@ -3,12 +3,14 @@
 // the one place, with the glow, a section hue may appear. Feed rows, Spaces
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
-import { View, type ViewProps } from 'react-native';
+import { View, type ViewProps, type ViewStyle } from 'react-native';
 import { POP_BLOBS, edgeTileShadow, hardDropOf, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, type LeadingTileSize } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
 import { useSectionId } from './section-glow';
+import { boxLine } from '../lib/ink-line';
+import { cornersOf } from '../lib/pop-drop';
 import { stickerStyle } from '../lib/sticker-style';
 import { cacheByKey } from '../lib/key-cache';
 
@@ -58,9 +60,11 @@ export interface LeadingTileProps extends ViewProps {
   glow?: 'tick' | 'art';
   /** The row's title: under Pop a keyword in it (the dentist, the bins) swaps the glyph for its picture. */
   keyword?: string | null;
+  /** A line of its own in place of the theme's (a tile already in the bar). */
+  line?: { width: number; color: string };
 }
 
-export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow = 'tick', className, style, ...props }: LeadingTileProps) {
+export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow = 'tick', line, className, style, ...props }: LeadingTileProps) {
   const contextSection = useSectionId();
   const material = useThemeMaterial();
   const Glyph = usePopKeywordGlyph(keyword) ?? Icon;
@@ -111,7 +115,7 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
   return (
     <View
       className={cn('shrink-0 items-center justify-center', className)}
-      style={[base, sketch, edge, style]}
+      style={[base, sketch, edge, line && boxLine(line.width, line.color, cornersOf({ ...base, ...sketch }) as ViewStyle), style]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       {...props}

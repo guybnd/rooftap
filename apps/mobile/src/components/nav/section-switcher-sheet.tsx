@@ -307,7 +307,8 @@ function SpaceTile({
                 sectionId={section.id}
                 Icon={Icon}
                 size="xl"
-                style={inBar && !pop ? { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: swatch.glyph } : undefined}
+                line={inBar && !pop ? { width: 1.5, color: swatch.glyph } : undefined}
+                style={inBar && !pop ? { backgroundColor: 'transparent' } : undefined}
               />
               {/* Pop: an empty ring looked ghosted next to the filled tiles
                   (Guy, Dec 6), so a tile already in the bar stays filled and

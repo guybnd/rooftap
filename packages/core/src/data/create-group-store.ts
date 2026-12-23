@@ -35,9 +35,14 @@ import { onChangeRemote } from '@legendapp/state/sync';
 import { syncedSupabase, configureSyncedSupabase } from '@legendapp/state/sync-plugins/supabase';
 import { useCallback, useEffect, useMemo } from 'react';
 import { getStoreEnvironment, envRandomUUID, type StoreEnvironment } from './store-environment';
+import { readAllRows } from './read-all-rows';
+import { createRowWriter, WRONG_PERSON } from './row-writes';
+import { keepNewerRows, rowVersions, sameVersion, underWaiting } from './newer-rows';
 import { reachedAgain, isReachable } from './reach';
 import { reportWriteFailure } from './write-failures';
 import { cachePerson, cacheScope, onCachePersonChange, sessionIsFor } from './cache-person';
+
+export { isDerivedId, MAX_SERVER_ERROR_ATTEMPTS, writeErrorAction, type WriteErrorAction } from './row-writes';
 
 // Minimum shape every synced row must have.
 export interface SyncedRow {
@@ -54,6 +59,8 @@ export type GroupRecord<T> = Record<string, T>;
  */
 export type GroupStore<T> = ((groupId: string | undefined | null) => Observable<GroupRecord<T>>) & {
   readonly collection: string;
+  /** The name of the store's local copy, for StoreEnvironment.getPersistConfig. */
+  readonly storageName: string;
 };
 
 let configured = false;
@@ -228,6 +235,10 @@ function markResetSyncDone(collection: string, groupId: string): void {
   } catch { /* noop — worst case the reset cadence just fires again next visit */ }
 }
 
+/** The rows with a change the server has not answered yet. That change finds out by itself what became of its row. */
+const waitingRows = (store$: unknown) =>
+  new Set(Object.keys(syncState(store$ as Observable).getPendingChanges?.() ?? {}).map((name) => name.split('/')[0]));
+
 // HOUP-243: reconcile soft-deletes independent of the `lastSync` watermark.
 // The Supabase plugin's realtime subscribe handler advances `lastSync` to the
 // `updated_at` of ANY delivered row on this collection (legend-state's
@@ -274,6 +285,7 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
     // matches no server row, and naming it would make Postgres refuse its
     // whole batch.
     const held = Object.keys(store$.peek() ?? {}).filter((id) => UUID_SHAPE.test(id));
+    const then = rowVersions(store$.peek());
     if (!held.length || !(await isMine(store$))) return;
     // One batch at a time, like reconcileHiddenRows: every store runs this on
     // each catch-up, so parallel batches made a burst of requests on resume.
@@ -293,7 +305,11 @@ export async function reconcileDeletedRows<T extends SyncedRow>(
       }
     }
     const current = store$.peek() ?? {};
-    const staleIds = deleted.filter((id) => id in current);
+    // A change waiting for one of them may be the Undo of that delete, and the
+    // answer to it says whether the row is still deleted.
+    const waiting = waitingRows(store$);
+    // One that changed since it was asked about may have been brought back.
+    const staleIds = deleted.filter((id) => sameVersion(id, then, current) && !waiting.has(id));
     if (!staleIds.length || !(await isMine(store$))) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const at = (id: string): any => (store$ as unknown as Record<string, Observable<T>>)[id];
@@ -347,6 +363,7 @@ export async function reconcileHiddenRows<T extends SyncedRow>(
       .filter((row): row is T => !!row && typeof row === 'object' && !!(row as T).id && !(row as T).deleted)
       .filter((row) => (row as unknown as { created_at?: string | null }).created_at != null)
       .map((row) => row.id);
+    const then = rowVersions(current);
     if (!known.length || !(await isMine(store$))) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const counted = await (env.supabase.from(collection) as any)
@@ -362,7 +379,8 @@ export async function reconcileHiddenRows<T extends SyncedRow>(
       // A failed batch proves nothing, so stop without removing anything.
       if (res?.error || !Array.isArray(res?.data)) return;
       const seen = new Set((res.data as { id: string }[]).map((row) => row.id));
-      for (const id of batch) if (!seen.has(id)) hidden.push(id);
+      const waiting = waitingRows(store$);
+      for (const id of batch) if (!seen.has(id) && !waiting.has(id) && sameVersion(id, then, store$.peek())) hidden.push(id);
     }
     if (!hidden.length || !(await isMine(store$))) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -375,53 +393,13 @@ export async function reconcileHiddenRows<T extends SyncedRow>(
   }
 }
 
-// FLUX-263: classify write failures. Anything that can succeed on a later
-// attempt MUST be thrown so Legend retries it — a swallowed transient error
-// permanently drops the row server-side while it stays visible in the local
-// cache (the "recipe shows 2 of 12 ingredients on every other device" bug).
-// Only genuinely permanent errors (RLS, constraint, schema) may be dropped.
-const FOREIGN_KEY_VIOLATION = '23503';
-const TRANSIENT_HTTP_STATUS = new Set([401, 408, 425, 429]);
-const TRANSIENT_MESSAGE =
-  /failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out|aborted/i;
-
-function isTransientWriteError(
-  error: { message?: string; code?: string },
-  status?: number,
-): boolean {
-  if (typeof status === 'number' && (status >= 500 || TRANSIENT_HTTP_STATUS.has(status))) return true;
-  if (TRANSIENT_MESSAGE.test(String(error.message ?? ''))) return true;
-  const code = String(error.code ?? '');
-  // PGRST301 = JWT expired/invalid — succeeds once the auth client refreshes.
-  if (code === 'PGRST301') return true;
-  // 23503 = foreign key violation. Each table's store pushes on its own, so a
-  // child row (a checklist's items, a recipe's ingredients) can reach the
-  // server before the parent written in the same tap. The parent lands a
-  // moment later, so this is retried like a server error (capped by
-  // writeErrorAction) instead of dropping every child at once.
-  return code === FOREIGN_KEY_VIOLATION;
-}
-
-// Stuck-sync fix: a server that answers with a "transient" error (5xx, 401,
-// 429, a statement timeout) on every attempt used to be retried forever, so
-// one bad row kept the "Syncing 1 pending change" banner up for good. Only a
-// write that got no answer at all (offline, dropped connection) may wait
-// indefinitely. One the server keeps refusing gets this many attempts
-// (1s + 2s + 4s + ... about 2 minutes with the backoff below), then it is
-// dropped and reported like a permanent error.
-export const MAX_SERVER_ERROR_ATTEMPTS = 8;
-
-export type WriteErrorAction = 'retry' | 'drop';
-
-export function writeErrorAction(
-  error: { message?: string; code?: string },
-  status: number | undefined,
-  context: { online: boolean; attempts: number },
-): WriteErrorAction {
-  if (!isTransientWriteError(error, status)) return 'drop';
-  // No HTTP status means the request never got an answer.
-  if (!context.online || !status) return 'retry';
-  return context.attempts < MAX_SERVER_ERROR_ATTEMPTS ? 'retry' : 'drop';
+/** Writes a store's waiting changes to its local copy, as Legend does after each write. */
+function savePending(config: unknown, pending: Record<string, unknown>): void {
+  const { name, plugin } = config as {
+    name?: string;
+    plugin?: { getMetadata: (table: string, config: unknown) => object | undefined; setMetadata: (table: string, metadata: object, config: unknown) => unknown };
+  };
+  if (name && plugin) void plugin.setMetadata(name, { ...plugin.getMetadata(name, config), pending }, config);
 }
 
 /**
@@ -476,10 +454,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
     stores.clear();
     for (const client of clients) dropStoreChannels(client);
     clients.clear();
-    serverErrorAttempts.clear();
   });
-  // Server-error attempts per row id since its last success (see writeErrorAction).
-  const serverErrorAttempts = new Map<string, number>();
   const empty$ = observable<GroupRecord<T>>({});
 
   function store$(groupId: string | undefined | null): Observable<GroupRecord<T>> {
@@ -495,54 +470,32 @@ export function createGroupStore<T extends SyncedRow>(config: {
       /** False once someone else took over, or while someone else or nobody is signed in. */
       const mine = async () => madeIn === turn && (await sessionIsFor(env.supabase, (owner ??= cachePerson())));
       clients.add(env.supabase);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const pushRow = async (input: any): Promise<any> => {
-        // Another person's session must not send this one's unsent change: it
-        // stays in their own copy until they are back (HOUP-1084).
-        if (!(await mine())) throw new Error(WRONG_PERSON);
-        const key = String(input?.id);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const res = await (env.supabase.from(collection) as any)
-          .upsert(input, { onConflict: 'id' })
-          .select();
-        const { data, error } = res;
-        if (error) {
-          // Refused because the session changed under it: not this change's fault, so it stays.
-          if (!(await mine())) throw new Error(WRONG_PERSON);
-          const attempts = (serverErrorAttempts.get(key) ?? 0) + 1;
-          if (res.status) serverErrorAttempts.set(key, attempts);
-          // Transient failure (network drop, aborted fetch, expired JWT,
-          // rate limit, 5xx) → rethrow so runWithRetry backs off and
-          // retries, and retrySync replays it across restarts (upsert is
-          // idempotent, so retrying is always safe). Returning instead of
-          // throwing marks the write SAVED and drops it permanently while
-          // the row stays visible in the local cache — that is how recipe
-          // ingredients and checklist items went missing on every other
-          // device (FLUX-263). A server that refuses it every time is capped
-          // by writeErrorAction, so the outbox can't stall on it forever.
-          if (writeErrorAction(error, res.status, { online: env.isOnline(), attempts }) === 'retry') {
-            throw error instanceof Error ? error : new Error(String(error.message ?? error));
-          }
-          // Permanent error (RLS / constraint / schema, or a server error
-          // that never cleared). Do NOT return {error} here: Legend's
-          // wrapSupabaseFn reads onError off the input row for the create
-          // path (a library quirk) and would throw a confusing TypeError.
-          // Log and report it ourselves, and drop the write.
-          serverErrorAttempts.delete(key);
+      const persistConfig = env.getPersistConfig(storageName, scope);
+      const pending = () => syncState(store as unknown as Observable).getPendingChanges();
+      const writer = createRowWriter({
+        store: () => store,
+        table: () => env.supabase.from(collection),
+        pending,
+        savePending: () => savePending(persistConfig, pending() ?? {}),
+        mine,
+        active: () => madeIn === turn,
+        isOnline: () => env.isOnline(),
+        normalizeRow: normalizeRow as ((row: Record<string, unknown>) => Record<string, unknown>) | undefined,
+        onRefused: (id, error) => {
           console.warn(logTag, error);
-          reportWriteFailure(collection, key, error);
-          return { data: null, error: null };
-        }
-        serverErrorAttempts.delete(key);
-        // wrapSupabaseFn hands this `data` straight to saveResult, which wants
-        // a single row — not the array .select() returns. Unwrap [0] here.
-        return { data: (data as unknown[] | null)?.[0] ?? null, error: null };
-      };
+          reportWriteFailure(collection, id, error);
+        },
+      });
 
       store = observable(
         syncedSupabase({
-          supabase: env.supabase,
+          supabase: watched(env.supabase, () => when(syncState(store as unknown as Observable).isLoaded), pending, writer.cameIn),
           collection,
+          // Paged (readAllRows), oldest change first: the API answers with at
+          // most 1000 rows, and one plain read lost the rest without a word.
+          // A row that changes while the pages load only moves to a later
+          // page, so none is skipped.
+          //
           // A full pull (first load, or the daily resetLastSync re-pull) skips
           // tombstones. Legend applies a full pull in 'set' mode, which writes
           // a deleted row in as a bare Symbol(delete) value instead of removing
@@ -555,20 +508,28 @@ export function createGroupStore<T extends SyncedRow>(config: {
           // person's rows must not land in this copy, so the session is checked
           // before the pull and again when its answer is here.
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          filter: (async (select: any, params?: { lastSync?: number }) => {
-            const inGroup = select.eq('group_id', groupId);
-            const query = params?.lastSync ? inGroup : inGroup.eq('deleted', false);
+          filter: (async (_select: any, params?: { lastSync?: number }) => {
+            let then = rowVersions(undefined);
             const answer = await untilReached(
               async () => {
                 if (!(await mine())) throw new Error(WRONG_PERSON);
-                const rows = await query;
+                then = rowVersions(store!.peek());
+                const rows = await readAllRows<T>(
+                  () => {
+                    const inGroup = env.supabase.from(collection).select().eq('group_id', groupId);
+                    return params?.lastSync ? inGroup.gt('updated_at', new Date(params.lastSync).toISOString()) : inGroup.eq('deleted', false);
+                  },
+                  { by: 'updated_at' },
+                );
                 if (!(await mine())) throw new Error(WRONG_PERSON);
                 return rows;
               },
               () => madeIn === turn,
               collection,
             );
-            return answer;
+            answer.data?.forEach((row) => writer.cameIn(row as unknown as Record<string, unknown>));
+            // Nothing may wait between this and Legend taking the rows.
+            return answer.data ? { ...answer, data: keepNewerRows(answer.data, { then, rows: store!.peek(), pending: pending(), full: !params?.lastSync }) } : answer;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
           }) as any,
           // No hard deletes — the `deleted` tombstone (configured globally in
@@ -576,39 +537,22 @@ export function createGroupStore<T extends SyncedRow>(config: {
           actions: ['read', 'create', 'update'],
           realtime: { filter: `group_id=eq.${groupId}` },
           // HOUP-333: per-row normaliser (see `normalizeRow` on the config type).
+          // Only when the store has one: it makes every load async, and a page then draws once more.
           ...(normalizeRow ? { transform: { load: (row: T) => normalizeRow(row) } } : {}),
-          // Idempotent create — the structural fix for the 409 duplicate-key loop.
-          // When the network drops a create's 201 response, Legend retries the
-          // INSERT, but the server already made the row → 409. upsert turns that
-          // retry into ON CONFLICT DO UPDATE; handle_times() preserves created_at
-          // and bumps updated_at, so the retry returns 200 with real timestamps
-          // instead of failing. Bonus: this self-heals any stale created_at:null
-          // rows left in IndexedDB by older builds — no manual cache clear needed.
-          //
-          // FLUX-265: update uses the same upsert — the "ghost row" fix for the
-          // UPDATE path. If a row exists in this device's local cache but never
-          // reached Supabase (a hole left by a dropped create, e.g.
-          // pre-FLUX-263), the default `.update().eq('id', ...)` matches 0
-          // server rows and returns `data: []` — treated as success, so the
-          // edit silently syncs nowhere. upsert self-heals the hole by
-          // recreating the row with the edit applied. Safe because deletes are
-          // soft (tombstone `deleted` column), so upsert can never resurrect a
-          // hard-deleted row, and the store syncs with updatePartial: false, so
-          // `input` here is always the full row — valid as an insert too.
-          create: pushRow,
-          update: pushRow,
+          // A new row is only ever added and an edit only goes onto the row it was made on: see row-writes.ts.
+          create: writer.push as never,
+          update: writer.push as never,
+          onAfterSet: writer.clearPending,
           // Gotcha 1: plugin must be passed explicitly — it is NOT inherited.
           // HOUP-70: also where the group-scoping fix lives — the env's
           // getPersistConfig keys the local cache by groupId, not just
           // storageName, so two groups' stores can't share one local table.
-          persist: env.getPersistConfig(storageName, scope),
+          persist: persistConfig,
           // Gotcha 2: delay + maxDelay are MILLISECONDS (not seconds).
           // 1s → 2s → 4s … capped at 30s: at most ~2 retries/min while offline.
           retry: { infinite: true, backoff: 'exponential', delay: 1000, maxDelay: 30_000 },
           // Gotcha 3: a push that fails while offline is expected — retrySync
           // persists and replays it. Only log genuine online failures.
-          // (409 duplicate-key is now handled structurally by the idempotent
-          // `create` above, so it never reaches here.)
           onError: (error: unknown) => {
             if (!env.isOnline() || madeIn !== turn || (error as Error | undefined)?.message === WRONG_PERSON) return;
             console.warn(logTag, error);
@@ -623,7 +567,34 @@ export function createGroupStore<T extends SyncedRow>(config: {
     }
     return store;
   }
-  return Object.assign(store$, { collection });
+  return Object.assign(store$, { collection, storageName });
+}
+
+/**
+ * The client as Legend uses it. Its realtime rows pass `underWaiting`, and they
+ * come in one by one, from the moment the store has loaded: Legend keeps
+ * earlier ones back and takes them all at once, and a change and a delete of
+ * one row in one go end its queue with an error. Nothing syncs after that.
+ */
+function watched(client: StoreEnvironment['supabase'], loaded: () => Promise<unknown>, pending: () => Parameters<typeof underWaiting>[1], cameIn: (row: Record<string, unknown>) => void): StoreEnvironment['supabase'] {
+  type Payload = { new?: Record<string, unknown> };
+  let last: Promise<unknown> = Promise.resolve();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const channel = (topic: string): any => ({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    on: (event: any, filter: any, tell: (payload: any) => void) =>
+      client.channel(topic).on(event, filter, (payload: Payload) => {
+        last = last
+          .then(loaded)
+          .then(() => {
+            if (!payload.new?.id) return tell(payload);
+            cameIn(payload.new);
+            tell({ ...payload, new: underWaiting(payload.new, pending()) });
+          })
+          .catch((error: unknown) => console.warn('[sync] a realtime row was not taken', error));
+      }),
+  });
+  return { from: (table: string) => client.from(table), channel } as unknown as StoreEnvironment['supabase'];
 }
 
 /** After the server is back, a sign-in that ran out offline may take this long to renew (auth-js waits 60 s after a failed try). */
@@ -695,8 +666,6 @@ function myTurn(collection: string): Promise<void> {
     join();
   });
 }
-
-const WRONG_PERSON = 'This copy belongs to someone who is not signed in now';
 
 /** Closes the channels Legend opened for its stores (topic "LS_..."); they would go on under the next person's session. */
 function dropStoreChannels(client: StoreEnvironment['supabase']): void {

@@ -43,6 +43,15 @@ describe('useHeroModuleConfig', () => {
     expect(source.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the stored toggles back when the save fails', async () => {
+    upsert.mockResolvedValueOnce({ data: null, error: { message: 'server error' } } as never);
+    const { result } = render();
+    await act(async () => {
+      await result.current.setModule('streak', true);
+    });
+    expect(result.current.config).toEqual({});
+  });
+
   it('builds each toggle on the latest one, even before a re-render', async () => {
     const { result } = render();
     await act(async () => {

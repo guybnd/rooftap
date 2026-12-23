@@ -5,7 +5,7 @@
 // links and accounts for the nudges only a bank can give. Both apps' "Worth a
 // look" card reads this, so they show the same list.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { costTargets } from '../costs/costs';
 import { monthKeys } from '../costs/cost-month';
 import { costInsights, type CostInsightMarks, type CostInsights } from './cost-insights';
@@ -41,21 +41,26 @@ export function useCostInsights(items: readonly CostItem[], opts: { goalCents?: 
  * What this person hid and the subscriptions they kept
  * (user_settings.money_insight_marks), for Costs and Home's Worth a look.
  * `save` stores the new marks; null (older servers lack the column) keeps
- * them until the screen closes.
+ * them until the screen closes. A save that failed (false) brings the stored
+ * marks back.
  */
 export function useInsightMarks(
   saved: CostInsightMarks | null | undefined,
-  save: ((marks: CostInsightMarks) => void) | null,
+  save: ((marks: CostInsightMarks) => Promise<boolean>) | null,
 ): [CostInsightMarks, (update: (cur: CostInsightMarks) => CostInsightMarks) => void] {
   const [marks, setMarks] = useState<CostInsightMarks>({});
   useEffect(() => {
     if (saved) setMarks(saved);
   }, [saved]);
+  const savedNow = useRef(saved);
+  savedNow.current = saved;
   const update = useCallback(
     (change: (cur: CostInsightMarks) => CostInsightMarks) => {
       setMarks((cur) => {
         const next = change(cur);
-        save?.(next);
+        void save?.(next).then((ok) => {
+          if (!ok) setMarks(savedNow.current ?? {});
+        });
         return next;
       });
     },

@@ -9,6 +9,7 @@ import {
   bankRowJoint,
   costCategoryFromUp,
   normaliseBankMatch,
+  readAllRows,
   vendorPlan,
   bankRowCountsOnLine,
   bankRowVisible,
@@ -306,9 +307,6 @@ export async function bankLinkRows(admin: SupabaseClient, groupId: string): Prom
   return (data ?? []) as BankLinkRow[];
 }
 
-/** Rows read per pass when applying link rules. */
-const LINK_BATCH = 5000;
-
 /**
  * Applies the household's link rules to stored payments: every payment a rule
  * fits gets that cost line, and a payment no rule fits any more loses its
@@ -349,16 +347,16 @@ async function linkPass(
   sharing: BankSharing,
   scope: { userId?: string; since?: string },
 ): Promise<boolean> {
-  let query = admin
-    .from("bank_transactions")
-    .select("id, user_id, account_id, account_name, description, raw_text, tags, amount_cents, is_transfer, cost_item_id, link_kind")
-    .eq("group_id", groupId)
-    .or("link_kind.is.null,link_kind.eq.rule")
-    .order("occurred_at", { ascending: false })
-    .limit(LINK_BATCH);
-  if (scope.userId) query = query.eq("user_id", scope.userId);
-  if (scope.since) query = query.gte("occurred_at", scope.since);
-  const { data, error } = await query;
+  const { data, error } = await readAllRows<LinkRow>(() => {
+    let query = admin
+      .from("bank_transactions")
+      .select("id, user_id, account_id, account_name, description, raw_text, tags, amount_cents, is_transfer, cost_item_id, link_kind")
+      .eq("group_id", groupId)
+      .or("link_kind.is.null,link_kind.eq.rule");
+    if (scope.userId) query = query.eq("user_id", scope.userId);
+    if (scope.since) query = query.gte("occurred_at", scope.since);
+    return query;
+  });
   if (error) {
     console.warn("[up-bank] links not applied", error.message);
     return false;
@@ -366,7 +364,7 @@ async function linkPass(
 
   // Group the changes by target so each line costs one update.
   const moves = new Map<string, string[]>();
-  for (const t of (data ?? []) as LinkRow[]) {
+  for (const t of data ?? []) {
     const target = linkedCostItem(t, rules, bankRowJoint(t, sharing));
     if ((t.cost_item_id ?? null) === target) continue;
     const key = target ?? "";
@@ -426,23 +424,26 @@ async function autoFileJointPayments(
   ];
   if (!people.length) return false;
 
-  const { data, error } = await admin
-    .from("bank_transactions")
-    .select("id, external_id, user_id, account_id, account_name, description, raw_text, tags, amount_cents, is_transfer, category, occurred_at, cost_item_id, link_kind")
-    .eq("group_id", groupId)
-    .in("user_id", people)
-    .is("cost_item_id", null)
-    .eq("hidden", false)
-    .eq("is_transfer", false)
-    .lt("amount_cents", 0)
-    .gte("occurred_at", new Date(Date.now() - AUTO_FILE_DAYS * DAY_MS).toISOString())
-    .order("occurred_at", { ascending: false })
-    .limit(LINK_BATCH);
+  const since = new Date(Date.now() - AUTO_FILE_DAYS * DAY_MS).toISOString();
+  const { data, error } = await readAllRows<FileRow>(
+    () =>
+      admin
+        .from("bank_transactions")
+        .select("id, external_id, user_id, account_id, account_name, description, raw_text, tags, amount_cents, is_transfer, category, occurred_at, cost_item_id, link_kind")
+        .eq("group_id", groupId)
+        .in("user_id", people)
+        .is("cost_item_id", null)
+        .eq("hidden", false)
+        .eq("is_transfer", false)
+        .lt("amount_cents", 0)
+        .gte("occurred_at", since),
+    { by: "occurred_at", descending: true },
+  );
   if (error) {
     console.warn("[up-bank] joint payments not filed", error.message);
     return false;
   }
-  const rows = ((data ?? []) as FileRow[]).filter((r) => bankRowJoint(r, sharing));
+  const rows = (data ?? []).filter((r) => bankRowJoint(r, sharing));
   if (!rows.length) return false;
 
   // One entry per payee; a joint payment read by two people counts once.
@@ -697,14 +698,12 @@ async function dropEmptyBankLineCopies(admin: SupabaseClient, groupId: string): 
   for (const l of lines as BankLineRow[]) keys.set(squashName(l.provider), (keys.get(squashName(l.provider)) ?? 0) + 1);
   const candidates = (lines as BankLineRow[]).filter((l) => (keys.get(squashName(l.provider)) ?? 0) > 1);
   if (!candidates.length) return;
-  const { data: paid, error: paidError } = await admin
-    .from("bank_transactions")
-    .select("cost_item_id")
-    .in("cost_item_id", candidates.map((l) => l.id))
-    .limit(LINK_BATCH);
+  const { data: paid, error: paidError } = await readAllRows<{ cost_item_id: string }>(() =>
+    admin.from("bank_transactions").select("id, cost_item_id").in("cost_item_id", candidates.map((l) => l.id)),
+  );
   if (paidError) return;
   const payments = new Map<string, number>();
-  for (const p of (paid ?? []) as { cost_item_id: string }[]) payments.set(p.cost_item_id, (payments.get(p.cost_item_id) ?? 0) + 1);
+  for (const p of paid ?? []) payments.set(p.cost_item_id, (payments.get(p.cost_item_id) ?? 0) + 1);
   const copies = emptyBankLineCopies(candidates, payments, Date.now());
   if (!copies.length) return;
   const { data: rules } = await admin
@@ -744,21 +743,24 @@ async function refreshBankLines(admin: SupabaseClient, groupId: string, rules: r
     .eq("deleted", false);
   // Before 20261022140000_bank_auto_costs there's no bank_source column.
   if (error || !lines?.length) return;
-  const { data: paid } = await admin
-    .from("bank_transactions")
-    .select("external_id, user_id, account_id, account_name, link_kind, cost_item_id, amount_cents, occurred_at, is_transfer")
-    .eq("group_id", groupId)
-    .not("cost_item_id", "is", null)
-    .eq("hidden", false)
-    .gte("occurred_at", new Date(Date.now() - 400 * DAY_MS).toISOString())
-    .limit(LINK_BATCH);
-  const byLine = new Map<string, Map<string, { amount_cents: number; occurred_at: string }>>();
-  const authors = new Map(rules.map((r) => [r.cost_item_id, r.created_by]));
+  const since = new Date(Date.now() - 400 * DAY_MS).toISOString();
   type PaidRow = Pick<
     BankTransaction,
     "external_id" | "user_id" | "account_id" | "account_name" | "link_kind" | "cost_item_id" | "amount_cents" | "occurred_at" | "is_transfer"
   >;
-  for (const p of (paid ?? []) as PaidRow[]) {
+  const { data: paid, error: paidError } = await readAllRows<PaidRow>(() =>
+    admin
+      .from("bank_transactions")
+      .select("id, external_id, user_id, account_id, account_name, link_kind, cost_item_id, amount_cents, occurred_at, is_transfer")
+      .eq("group_id", groupId)
+      .not("cost_item_id", "is", null)
+      .eq("hidden", false)
+      .gte("occurred_at", since),
+  );
+  if (paidError) return;
+  const byLine = new Map<string, Map<string, { amount_cents: number; occurred_at: string }>>();
+  const authors = new Map(rules.map((r) => [r.cost_item_id, r.created_by]));
+  for (const p of paid ?? []) {
     if (!p.cost_item_id || p.is_transfer || !bankRowCountsOnLine(p, sharing, authors.get(p.cost_item_id))) continue;
     const m = byLine.get(p.cost_item_id) ?? new Map();
     byLine.set(p.cost_item_id, m);
@@ -967,6 +969,7 @@ export async function visibleBankTransactions(
     groupId: string;
     from?: string;
     to?: string;
+    /** Only the newest this many, for a page of the list. Left out, every row between the two instants. */
     limit?: number;
     /** Always named by the caller, so an answer the household reads never takes "all" by default. */
     scope: BankScope;
@@ -979,23 +982,22 @@ export async function visibleBankTransactions(
   const sharing = await bankSharing(admin, input.userId, input.groupId);
   const people = bankScopePeople(sharing, scope);
   if (!people.length) return [];
-  let query = admin
-    .from("bank_transactions")
-    .select("*")
-    .eq("group_id", input.groupId)
-    .in("user_id", people)
-    .order("occurred_at", { ascending: false })
-    .limit(input.limit ?? 2000);
-  if (input.from) query = query.gte("occurred_at", input.from);
-  if (input.to) query = query.lt("occurred_at", input.to);
-  if (input.hidden !== undefined) query = query.eq("hidden", input.hidden);
-  const { data, error } = await query;
+  const { data, error } = await readAllRows<BankTransaction>(
+    () => {
+      let query = admin.from("bank_transactions").select("*").eq("group_id", input.groupId).in("user_id", people);
+      if (input.from) query = query.gte("occurred_at", input.from);
+      if (input.to) query = query.lt("occurred_at", input.to);
+      if (input.hidden !== undefined) query = query.eq("hidden", input.hidden);
+      return query;
+    },
+    { by: "occurred_at", descending: true, max: input.limit },
+  );
   if (error) throw new Error(error.message);
   if (input.read) {
     input.read.count = data?.length ?? 0;
-    input.read.oldest = data?.length ? (data[data.length - 1].occurred_at as string) : null;
+    input.read.oldest = data?.length ? data[data.length - 1].occurred_at : null;
   }
-  return ((data ?? []) as BankTransaction[]).filter((r) => bankRowVisible(r, sharing, scope));
+  return (data ?? []).filter((r) => bankRowVisible(r, sharing, scope));
 }
 
 // ── Route front half ─────────────────────────────────────────────────────
