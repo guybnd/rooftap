@@ -122,7 +122,7 @@ const finish = async () => {
   const slide = pans[Number((tracks[tracks.length - 1] as HTMLElement | undefined)?.dataset.pan ?? -1)];
   expect(slide?.onEnd).toBeTypeOf('function');
   await act(async () => {
-    slide.onEnd({ translationX: 0, velocityX: 0 });
+    slide.onEnd({ translationX: 0, velocityX: 0 }, true);
   });
 };
 

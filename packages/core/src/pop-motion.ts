@@ -6,6 +6,7 @@
 //
 // Worklet helpers come before anything that calls them (Reanimated reads a
 // module top to bottom).
+import { SWIPE_INTENT } from './swipe-intent';
 
 /**
  * A spring by feel. `response` is how long one swing would take with no
@@ -380,8 +381,12 @@ export const POP_MOVE_CORNERS = {
 export const POP_PEEL_FOLD = {
   /** Not the mock's: a stamped row still on the page this long after the hit did not finish, so it comes back down. */
   giveUpMs: 3000,
-  /** The pull that lands each command (the mock's SW_T + 2), whatever its word's width. */
-  armPx: 74,
+  /** The pull that lands the first command (the mock's SW_T + 2), whatever its word's width: it says what is coming. */
+  showPx: 74,
+  /** The pull that arms it, so letting go does it. Longer than the mock's, which armed as it landed (HOUP-1163). */
+  armPx: SWIPE_INTENT.armPx,
+  /** The second command lands this much further on than the first: far enough past `armPx` to let go in between. */
+  nextPx: 104,
   /** A command lands once the fold is this far past its far edge, and leaves once the fold is back within `leavePx`. */
   landPx: 10,
   leavePx: 2,
@@ -410,7 +415,7 @@ export const POP_PEEL_FOLD = {
   cmdTiltDeg: [-4, 3] as const,
   cmdIn: popSpring(0.6, 0.5),
   cmdOut: popSpring(0.4, 1),
-  /** Armed (one showing): it grows 13% and turns to -6 degrees. */
+  /** Armed (one showing, pulled past `armPx`): it grows 13% and turns to -6 degrees. */
   cmdArm: popSpring(0.5, 0.5),
   armGrow: 0.13,
   armTiltDeg: -6,
@@ -419,9 +424,6 @@ export const POP_PEEL_FOLD = {
   park: popSpring(1),
   off: popSpring(0.9, 1),
   offPastPx: 40,
-  /** A flick this fast (px a second) past `flickFoldPx` does the first command even before it is armed. */
-  flickPxS: 1000,
-  flickFoldPx: 30,
   /** The sticker thuds as it goes back down from a pull longer than this. */
   thudPastPx: 30,
   thud: 0.45,
@@ -443,10 +445,10 @@ export const POP_PEEL_FOLD = {
 /** Where the fold is after a pull of `a` px. `fs` are the folds that land each command, `line` the open line's rest. */
 export function popPeelFoldAt(a: number, fs: readonly number[], line: number): number {
   'worklet';
-  const arm = POP_PEEL_FOLD.armPx;
-  const f0 = fs.length > 0 ? fs[0] : arm;
-  const m = fs.length > 1 ? (fs[1] - fs[0]) / arm : 1;
-  const f = a <= arm ? (a * f0) / arm : f0 + (a - arm) * m;
+  const show = POP_PEEL_FOLD.showPx;
+  const f0 = fs.length > 0 ? fs[0] : show;
+  const m = fs.length > 1 ? (fs[1] - fs[0]) / POP_PEEL_FOLD.nextPx : 1;
+  const f = a <= show ? (a * f0) / show : f0 + (a - show) * m;
   return f <= line ? f : line + (f - line) * POP_PEEL_FOLD.give;
 }
 

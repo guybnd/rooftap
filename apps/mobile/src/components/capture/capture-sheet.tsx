@@ -473,6 +473,8 @@ export function CaptureSheet() {
             groupId={groupId}
             currentUserId={currentUserId}
             defaultName={grocery?.name || undefined}
+            customAisles={capture.customAisles}
+            libMap={capture.groceryLibrary}
             aisleUnits={userSettings?.grocery_aisle_units ?? undefined}
             memberProfiles={memberProfiles}
             onSave={(item) => {

@@ -403,15 +403,19 @@ export default function GroceriesPage() {
     try {
       setLoading(true);
       const supabase = createClient();
+      const keepHeld = () => {
+        // Offline: the page keeps what it has.
+        return null;
+      };
       // grocery_items now lives in the Legend-State store (FLUX-149); this fetch
       // only loads the auxiliary data (aisles / item library / today's session).
       const [fetchedCustomAisles, libraryRows, todaySession] = await Promise.all([
-        fetchCustomAisles(supabase, group.id),
-        fetchItemLibrary(supabase, group.id),
+        fetchCustomAisles(supabase, group.id).catch(keepHeld),
+        fetchItemLibrary(supabase, group.id).catch(keepHeld),
         fetchTodaySession(supabase, group.id),
       ]);
-      applyCustomAisles(fetchedCustomAisles);
-      setLibrary(libraryRows);
+      if (fetchedCustomAisles) applyCustomAisles(fetchedCustomAisles);
+      if (libraryRows) setLibrary(libraryRows);
       setSession(todaySession);
     } catch (err) {
       reportError('Failed to fetch grocery items:', err instanceof Error ? err.message : err);
@@ -429,9 +433,8 @@ export default function GroceriesPage() {
     useMemo(() => (loading ? '' : unknownAisles(items, customAisles)), [loading, items, customAisles]),
     () => !!group?.id,
     () => {
-      void fetchCustomAisles(createClient(), group!.id).then((aisles) => {
-        // An empty answer is a failed read here: the item's aisle is known to be missing.
-        if (aisles.length) applyCustomAisles(aisles);
+      void fetchCustomAisles(createClient(), group!.id).then(applyCustomAisles, () => {
+        // Offline: the aisles it has stay.
       });
     }
   );

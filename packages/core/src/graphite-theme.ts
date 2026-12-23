@@ -8,6 +8,7 @@
 // ratio), so `springPhysics` and `springCss` in pop-motion.ts turn them into
 // Reanimated and CSS springs.
 import type { PopSpring } from './pop-motion';
+import { SWIPE_INTENT } from './swipe-intent';
 
 const s = (response: number, damping: number): PopSpring => ({ response, damping });
 
@@ -368,14 +369,12 @@ export function graphiteDeckPlace(step: number): { scale: number; y: number; sha
  * `glowAlpha`) and hops from `icon.from` to 1 on GRAPHITE_ALIVE.hop; its
  * label (`label` px, 600) fades in over `labelFadeMs`. A light (`leak`) of
  * the colour follows the finger, as strong as the pull. Let go past the
- * line (or faster than `flickPxS` past `flickPart` of it) and the row flies
- * `flyPastPx` past the row's width on `fly`, at the finger's speed;
+ * line and the row flies `flyPastPx` past the row's width on `fly`, at the finger's speed;
  * otherwise it springs back on GRAPHITE_MOTION.release.
  */
 export const GRAPHITE_SWIPE = {
-  threshold: 96,
-  flickPxS: 900,
-  flickPart: 0.4,
+  /** Every theme's line (the mock's was 96, with a flick shortcut below it: HOUP-1163). */
+  threshold: SWIPE_INTENT.armPx,
   well: {
     fill: GRAPHITE_COLORS.ground,
     shadow: 'inset 0 2px 6px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.04)',

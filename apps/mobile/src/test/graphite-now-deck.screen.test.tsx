@@ -149,11 +149,22 @@ describe("Graphite's Now deck (HOUP-686)", () => {
     render(<Deck n={3} onDone={(id) => done.push(id)} />);
     const slide = topPans().at(-1)!;
     await act(async () => {
-      slide.onEnd({ translationX: 0, velocityX: 0 });
+      slide.onEnd({ translationX: 0, velocityX: 0 }, true);
     });
     act(() => void vi.advanceTimersByTime(4000));
     expect(done).toEqual(['i0']);
     expect(top().textContent).toContain('Item 1');
+  });
+
+  it('does not finish the item when the system takes the touch away at the end of the slide (HOUP-1163)', async () => {
+    const done: string[] = [];
+    render(<Deck n={3} onDone={(id) => done.push(id)} />);
+    await act(async () => {
+      topPans().at(-1)!.onEnd({ translationX: 0, velocityX: 0 }, false);
+    });
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(done).toEqual([]);
+    expect(top().textContent).toContain('Item 0');
   });
 
   it('takes an undone item back as a live top card, not a leaving one', async () => {
@@ -166,7 +177,7 @@ describe("Graphite's Now deck (HOUP-686)", () => {
     const r = render(view(all));
     const slide = topPans().at(-1)!;
     await act(async () => {
-      slide.onEnd({ translationX: 0, velocityX: 0 });
+      slide.onEnd({ translationX: 0, velocityX: 0 }, true);
     });
     act(() => void vi.advanceTimersByTime(800));
     r.rerender(view(all.slice(1)));
@@ -188,7 +199,7 @@ describe("Graphite's Now deck (HOUP-686)", () => {
     const r = render(view());
     const slide = topPans().at(-1)!;
     await act(async () => {
-      slide.onEnd({ translationX: 0, velocityX: 0 });
+      slide.onEnd({ translationX: 0, velocityX: 0 }, true);
     });
     // A Home render (the minute clock, a sync) mid-fling: every item is a new object.
     r.rerender(view());

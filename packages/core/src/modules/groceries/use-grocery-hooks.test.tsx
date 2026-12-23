@@ -109,6 +109,36 @@ describe('useGroceryAux', () => {
     await waitFor(() => expect(result.current.customAisles.map((a) => a.name)).toEqual(['Pets', 'Garden']));
   });
 
+  it('after a first read that failed, an item in an unknown aisle asks again', async () => {
+    let online = false;
+    const getClient = vi.fn(() => {
+      if (!online) throw new Error('offline');
+      return fakeClient([{ id: 'a1', name: 'Garden', sort_order: 0 }]);
+    });
+    const { result, rerender } = renderHook(({ items }) => useGroceryAux('g5', getClient, items), { initialProps: { items: [item()] } });
+    await act(async () => {});
+    expect(getClient).toHaveBeenCalledTimes(1);
+    online = true;
+    rerender({ items: [item(), item({ id: 'gi2', aisle: 'Garden' })] });
+    await waitFor(() => expect(result.current.customAisles.map((a) => a.name)).toEqual(['Garden']));
+  });
+
+  it('keeps the aisles and prices it has when a later read fails', async () => {
+    let failing = false;
+    const failed = { ...query([]), then: (res: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'offline' } }).then(res) };
+    for (const m of ['select', 'eq', 'order', 'limit'] as const) (failed as Record<string, unknown>)[m] = () => failed;
+    const good = fakeClient([{ id: 'a1', name: 'Pets', sort_order: 0 }], [{ item_name: 'Oat milk', typical_price_cents: 777 }]);
+    const from = vi.fn(() => failed);
+    const getClient = () => (failing ? ({ from } as unknown as SupabaseClient) : good);
+    const { result } = renderHook(() => useGroceryAux('g4', getClient));
+    await waitFor(() => expect(result.current.customAisles).toHaveLength(1));
+    failing = true;
+    await act(async () => result.current.refresh());
+    expect(from).toHaveBeenCalled();
+    expect(result.current.customAisles).toHaveLength(1);
+    expect(result.current.priceFor('Oat milk')).toBe(777);
+  });
+
   it('fetches nothing without a group, and survives a client that throws', async () => {
     const getClient = vi.fn(() => {
       throw new Error('not bound');

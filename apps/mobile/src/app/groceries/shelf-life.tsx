@@ -61,8 +61,12 @@ export default function ItemLibraryScreen() {
   const fetchData = React.useCallback(async () => {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
-    const [overrideRows, itemRows] = await Promise.all([fetchItemLibrary(supabase, group.id), fetchGroceryListAisles(supabase, group.id)]);
-    setOverrides(overrideRows as ShelfLifeOverride[]);
+    const keepHeld = () => {
+      // Offline: the page keeps what it has.
+      return null;
+    };
+    const [overrideRows, itemRows] = await Promise.all([fetchItemLibrary(supabase, group.id).catch(keepHeld), fetchGroceryListAisles(supabase, group.id)]);
+    if (overrideRows) setOverrides(overrideRows as ShelfLifeOverride[]);
     setListItems(itemRows as ListEntry[]);
     setLoading(false);
   }, [group]);

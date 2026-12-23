@@ -29,6 +29,9 @@ export interface GroceryItemForm {
   essential: boolean;
 }
 
+/** The fields, and which of the two the library can fill hold the person's own answer. */
+type Typed = GroceryItemForm & { ownPrice: boolean; ownShelfLife: boolean };
+
 export function useGroceryItemForm({
   open,
   item,
@@ -57,7 +60,7 @@ export function useGroceryItemForm({
   onSave: (item: GroceryItem) => void;
   onClose: () => void;
 }) {
-  const { form, start, changed, set, update } = useItemForm<GroceryItemForm>(open, () => ({
+  const { form: typed, start, set, update } = useItemForm<Typed>(open, () => ({
     name: item?.name ?? name,
     aisle: item?.aisle ?? aisle,
     status: item?.status ?? 'needed',
@@ -69,7 +72,23 @@ export function useGroceryItemForm({
     notes: item?.notes ?? '',
     assignedTo: item?.assigned_to ?? null,
     essential: item?.is_essential ?? false,
+    ownPrice: item?.price_cents != null,
+    ownShelfLife: item?.shelf_life_days != null,
   }));
+  // A new name fills in the price and shelf life the library knows of it. They
+  // follow the name, and a library that lands late, until the person sets them:
+  // "Oat" on the way to "Oat milk" must not leave its own price behind.
+  const { name: typedName } = typed;
+  const known = useMemo(
+    () => (typedName.length > 2 && typedName !== start.name ? resolveItemDefaults(typedName, library) : null),
+    [typedName, start.name, library],
+  );
+  const knownPrice = known?.priceCents != null ? known.priceCents / 100 : null;
+  const form: Typed = {
+    ...typed,
+    price: typed.ownPrice ? typed.price : knownPrice,
+    shelfLifeDays: typed.ownShelfLife ? typed.shelfLifeDays : known?.days || null,
+  };
   const aisleOptions = useMemo<PickerOption[]>(
     () => [...AISLE_ORDER.map((a) => ({ value: a, primary: getAisleMeta(a).label })), ...(customAisles ?? []).map((a) => ({ value: a.name, primary: a.name }))],
     [customAisles],
@@ -94,6 +113,7 @@ export function useGroceryItemForm({
       assigned_to: f.assignedTo,
     });
     const fields = fieldsOf(form);
+    const changed = JSON.stringify(fields) !== JSON.stringify(fieldsOf(start));
     // A status picked here is a new status now, and a recipe's note is for the shop
     // it was added for: it goes when the item is no longer needed.
     const moved = form.status !== start.status && form.status !== live?.status ? { status_changed_at: now, ...clearRecipeNoteOnLeaveNeeded(form.status) } : {};
@@ -128,19 +148,15 @@ export function useGroceryItemForm({
   };
 
   return {
-    form,
-    set,
-    /** Types the name, and fills an empty shelf life and price from what the library knows of it. */
-    setName: (next: string) =>
-      update((f) => {
-        const known = next.length > 2 && (f.shelfLifeDays == null || f.price == null) ? resolveItemDefaults(next, library) : null;
-        return {
-          ...f,
-          name: next,
-          shelfLifeDays: f.shelfLifeDays ?? (known?.days || null),
-          price: f.price ?? (known?.priceCents != null ? known.priceCents / 100 : null),
-        };
+    form: form as GroceryItemForm,
+    // A number field also reports its value when it is only tapped and left: the same number is not an answer.
+    set: (patch: Partial<GroceryItemForm>) =>
+      set({
+        ...patch,
+        ...('price' in patch && patch.price !== form.price && { ownPrice: true }),
+        ...('shelfLifeDays' in patch && patch.shelfLifeDays !== form.shelfLifeDays && { ownShelfLife: true }),
       }),
+    setName: (next: string) => set({ name: next }),
     /** Moves it to an aisle. A new item takes that aisle's unit, unless a unit was picked by hand. */
     setAisle: (next: string) =>
       update((f) => {

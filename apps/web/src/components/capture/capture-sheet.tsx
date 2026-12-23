@@ -90,7 +90,7 @@ const ADD_AS_ICON = { task: ListChecks, grocery: ShoppingCart, cost: Wallet };
 
 export function CaptureSheet() {
   const { open, setOpen, closeCapture } = useCapture();
-  const { group, isOnline, currentUserId, groupMembers, memberProfiles } = useDataCache();
+  const { group, isOnline, currentUserId, groupMembers, memberProfiles, userSettings } = useDataCache();
   const groupId = group?.id ?? null;
   const router = useRouter();
   // FLUX-193: highlight the launcher action for the section you're currently on,
@@ -551,6 +551,9 @@ export function CaptureSheet() {
           item={grocery?.item}
           groupId={groupId}
           defaultName={grocery?.name || undefined}
+          customAisles={capture.customAisles}
+          library={capture.groceryLibrary}
+          aisleUnits={userSettings?.grocery_aisle_units ?? undefined}
           onClose={closeEditor}
           onSave={(saved) => {
             const isNew = !grocery?.item;

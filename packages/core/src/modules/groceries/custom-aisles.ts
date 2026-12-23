@@ -5,11 +5,12 @@ import type { GroceryCustomAisle } from '../../types';
 
 /** The household's custom aisles, in their saved order. */
 export async function fetchCustomAisles(supabase: SupabaseClient, groupId: string): Promise<GroceryCustomAisle[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('grocery_aisles')
     .select('*')
     .eq('group_id', groupId)
     .order('sort_order', { ascending: true });
+  if (error) throw error;
   return (data ?? []) as GroceryCustomAisle[];
 }
 

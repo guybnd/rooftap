@@ -121,9 +121,10 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
           }
           if (click >= 0) runOnJS(fireZip)(click);
         })
-        .onEnd(() => {
+        .onEnd((_event, success) => {
           'worklet';
-          if (offset.value >= travel * FINISH_AT) {
+          // A touch the system took away is not a finish (HOUP-1163).
+          if (success && offset.value >= travel * FINISH_AT) {
             offset.value = withTiming(travel, { duration: MOTION_DURATIONS_MS.fast });
             runOnJS(finishLatest)();
           } else {

@@ -20,9 +20,9 @@ export interface ItemDefaults {
   aisle: string | null;
 }
 
-/** Fetch all library overrides for a group. */
+/** Fetch all library overrides for a group. Throws when the read fails, so a caller keeps what it has. */
 export async function fetchItemLibrary(supabase: SupabaseClient, groupId: string): Promise<LibraryOverride[]> {
-  const { data } = await readAllRows<LibraryOverride>(
+  const { data, error } = await readAllRows<LibraryOverride>(
     () =>
       supabase
         .from('grocery_item_library')
@@ -30,6 +30,7 @@ export async function fetchItemLibrary(supabase: SupabaseClient, groupId: string
         .eq('group_id', groupId),
     { key: 'item_name' },
   );
+  if (error) throw error;
   return data ?? [];
 }
 

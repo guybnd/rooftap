@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, runOnUI, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
-import { GRAPHITE_HOLD, GRAPHITE_SWIPE, POP_GOOD_FILL, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, POP_REMOVE_FILL, popPeelFoldAt, springPhysics } from '@homeup/core';
+import { GRAPHITE_HOLD, GRAPHITE_SWIPE, POP_GOOD_FILL, POP_HOLD, POP_LIFT, POP_PEEL_FOLD, POP_REMOVE_FILL, SWIPE_INTENT, popPeelFoldAt, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, select, tick } from '../lib/haptics';
 import { popPressLetGo, popPressThud, usePopPress } from '../primitives/pop-press';
@@ -96,7 +96,6 @@ export function closeOpenPeelLine(): void {
   close?.();
 }
 
-const TRIGGER = 72; // px past which the action fires on release
 const PF = POP_PEEL_FOLD;
 // Taps on an open line closer than this are one tap.
 const TAP_AGAIN_MS = 500;
@@ -278,7 +277,7 @@ function SwipeRow({
   // Graphite: the row slides over a lit well and flies out on a finish (swipe-well.tsx).
   const material = useThemeMaterial();
   const well = !popRow && material.kit.swipe === 'well';
-  const trigger = well ? GRAPHITE_SWIPE.threshold : TRIGGER;
+  const trigger = well ? GRAPHITE_SWIPE.threshold : SWIPE_INTENT.armPx;
   /** The row is out of its place (pulled, flying or springing home): the root lets it show past its edge. */
   const wellOut = ui.wellOut;
   const setWellOut = set.wellOut;
@@ -632,8 +631,9 @@ function SwipeRow({
   };
   const pan = Gesture.Pan()
     .enabled(!disabled)
-    .activeOffsetX([-8, 8])
-    .failOffsetY([-16, 16])
+    // Clearly sideways, or it is the list's scroll (core swipe-intent.ts, HOUP-1163).
+    .activeOffsetX([-SWIPE_INTENT.startPx, SWIPE_INTENT.startPx])
+    .failOffsetY([-SWIPE_INTENT.driftPx, SWIPE_INTENT.driftPx])
     .onBegin(() => {
       'worklet';
       // The finger landed: the row takes a slot on this thread at once, and its views take the slot's styles.
@@ -676,6 +676,7 @@ function SwipeRow({
       const s = values[i];
       // A row that flew out and whose move ran takes no new pull while the list lets go of it.
       if (well && (s.wellGone.value || s.wellBusy.value)) return;
+      s.armed.value = 0;
       if (peels && s.chosen.value < 0) {
         // A pull on a row whose line is open goes on from where its fold is.
         if (openLineNow) runOnJS(closeOpenPeelLine)();
@@ -688,7 +689,7 @@ function SwipeRow({
       const i = slotOf(values, me);
       if (i < 0) return;
       const s = values[i];
-      const { fold, side, shown, edges, offset, rowW, wellOutUI } = s;
+      const { fold, side, shown, armed, edges, offset, rowW, wellOutUI } = s;
       if (peels) {
         if (s.chosen.value >= 0) return;
         s.parked.value = 0;
@@ -698,6 +699,7 @@ function SwipeRow({
           // Pulled across to the other side: that side starts from nothing.
           side.value = d;
           shown.value = 0;
+          armed.value = 0;
           edges.value = [];
           fold.value = 0;
           runOnJS(showSide)(d);
@@ -713,8 +715,15 @@ function SwipeRow({
         const mask = peelShown(f, known, was);
         if (mask !== was) {
           shown.value = mask;
-          // A buzz as a command lands, and a firmer one as the first arms.
-          if (mask > was) runOnJS(mask === 1 ? tick : select)();
+          // A soft click as the second command lands. The first only shows what is coming: its click is the arming one.
+          if (mask > was && mask !== 1) runOnJS(select)();
+        }
+        // The first command arms further on than it lands (HOUP-1163): a firmer click says a let-go now
+        // does it, and a soft one that it no longer does.
+        const arm = Math.abs(x) >= PF.armPx ? 1 : 0;
+        if (arm !== armed.value) {
+          armed.value = arm;
+          if (mask === 1) runOnJS(arm ? tick : select)();
         }
         return;
       }
@@ -730,12 +739,12 @@ function SwipeRow({
       offset.value = clamped;
       runOnJS(syncDisplayOffset)(clamped);
     })
-    .onEnd((event) => {
+    .onEnd((event, success) => {
       'worklet';
       const i = slotOf(values, me);
       if (i < 0) return;
       const s = values[i];
-      const { fold, side, shown, edges, chosen, parked, face, offset, rowW, wellGone, wellBusy, wellFlying, wellOutUI } = s;
+      const { fold, side, shown, armed, edges, chosen, parked, face, offset, rowW, wellGone, wellBusy, wellFlying, wellOutUI } = s;
       if (peels) {
         const d = side.value;
         if (!d || chosen.value >= 0) return;
@@ -745,8 +754,9 @@ function SwipeRow({
         for (let i = 0; i < 4; i++) n += (mask >> i) & 1;
         // Moving at vd px a second the way it was pulled.
         const vd = event.velocityX * d;
-        // One command showing is armed: let go and it is done. A quick flick does the first one too.
-        if (n === 1 || (vd > PF.flickPxS && f > PF.flickFoldPx && n < 2)) {
+        // One command showing, and armed: let go and it is done. A touch the system took away (its back
+        // move, the notification shade) is not a let-go: nothing is chosen.
+        if (success && n < 2 && armed.value) {
           const stamps = d > 0 ? stampRight[0] : stampLeft[0];
           if (stamps) {
             chosen.value = 0;
@@ -768,7 +778,7 @@ function SwipeRow({
           return;
         }
         // Two showing: the line stays open, for a tap.
-        if (n >= 2) {
+        if (success && n >= 2) {
           const known = edges.value.length > 0 ? edges.value : EDGES_GUESS;
           const line = Math.max(...known) + PF.linePx;
           const span = Math.max(1, Math.abs(line - f));
@@ -791,12 +801,11 @@ function SwipeRow({
       const o = offset.value;
       if (well) {
         if (wellGone.value || wellBusy.value) return;
-        // The mock's let-go: past the line, or a quick flick past part of it.
-        const T = GRAPHITE_SWIPE.threshold;
         const v = event.velocityX;
         const d = o > 0 ? 1 : -1;
-        // A flick counts only the way the row was pulled: flicked back toward its place, nothing runs.
-        const go = o !== 0 && (Math.abs(o) >= T || (v * d > GRAPHITE_SWIPE.flickPxS && Math.abs(o) > T * GRAPHITE_SWIPE.flickPart));
+        // Only a let-go past the line runs the move: a flick short of it does not, and neither does a
+        // touch the system took away (HOUP-1163).
+        const go = success && Math.abs(o) >= GRAPHITE_SWIPE.threshold;
         if (go && (d > 0 ? flyRight : flyLeft)) {
           // Out past the edge at the finger's speed (the mock's |v| / W on a 0..1 spring), then the move.
           const w = Math.max(1, rowW.value);
@@ -825,8 +834,8 @@ function SwipeRow({
         runOnJS(syncDisplayOffset)(0);
         return;
       }
-      if (o >= TRIGGER) runOnJS(fireRight)();
-      else if (o <= -TRIGGER) runOnJS(fireLeft)();
+      if (success && o >= SWIPE_INTENT.armPx) runOnJS(fireRight)();
+      else if (success && o <= -SWIPE_INTENT.armPx) runOnJS(fireLeft)();
       offset.value = withTiming(0, { duration: 200 });
       runOnJS(syncDisplayOffset)(0);
     });

@@ -8,6 +8,7 @@ import type { Car } from './modules/cars/cars';
 import { useCarForm } from './modules/cars/use-car-form';
 import { useCostForm } from './modules/costs/use-cost-form';
 import { useDocumentForm } from './modules/documents/use-document-form';
+import { buildLibraryMap } from './modules/groceries/item-library';
 import { useGroceryItemForm } from './modules/groceries/use-grocery-item-form';
 import { useCareJobForm } from './modules/home-care/use-care-job-form';
 import { useIngredientForm } from './modules/recipes/use-ingredient-form';
@@ -79,6 +80,46 @@ describe('useGroceryItemForm', () => {
     const { result } = renderHook(() => useGroceryItemForm({ ...base, name: 'Olive oil', ...s }));
     act(() => result.current.submit());
     expect(s.onSave.mock.calls[0][0]).toMatchObject({ name: 'Olive oil', price_cents: null });
+  });
+
+  const library = buildLibraryMap([{ item_name: 'Oat milk', typical_price_cents: 777, shelf_life_days: 9, aisle: null }]);
+  const typeName = (form: { current: { setName: (name: string) => void } }, name: string) => {
+    for (let n = 1; n <= name.length; n++) act(() => form.current.setName(name.slice(0, n)));
+  };
+
+  it('typed letter by letter, a name ends on its own price and shelf life, not those of a word on the way', () => {
+    const { result } = renderHook(() => useGroceryItemForm({ ...base, library, ...saves() }));
+    typeName(result, 'Oat milk');
+    expect(result.current.form).toMatchObject({ name: 'Oat milk', price: 7.77, shelfLifeDays: 9 });
+  });
+
+  it('prices that land after the name was typed still fill in', () => {
+    const { result, rerender } = renderHook((p: { library?: typeof library }) => useGroceryItemForm({ ...base, ...p, ...saves() }), { initialProps: {} });
+    typeName(result, 'Oat milk');
+    rerender({ library });
+    expect(result.current.priceCents).toBe(777);
+  });
+
+  // The number fields call onChange when they are left, also with nothing typed.
+  it('a price field that is only tapped and left still follows the name', () => {
+    const { result } = renderHook(() => useGroceryItemForm({ ...base, library, ...saves() }));
+    act(() => result.current.set({ price: result.current.form.price, shelfLifeDays: result.current.form.shelfLifeDays }));
+    typeName(result, 'Oat mi');
+    act(() => result.current.set({ price: result.current.form.price, shelfLifeDays: result.current.form.shelfLifeDays }));
+    act(() => result.current.setName('Oat milk'));
+    expect(result.current.form).toMatchObject({ price: 7.77, shelfLifeDays: 9 });
+  });
+
+  it('a price that was typed or cleared by hand stays, whatever the name becomes', () => {
+    const s = saves();
+    const { result } = renderHook(() => useGroceryItemForm({ ...base, library, ...s }));
+    act(() => result.current.set({ price: 2 }));
+    typeName(result, 'Oat milk');
+    expect(result.current.priceCents).toBe(200);
+    act(() => result.current.set({ price: null }));
+    act(() => result.current.setName('Oat milk 1L'));
+    act(() => result.current.submit());
+    expect(s.onSave.mock.calls[0][0]).toMatchObject({ price_cents: null, shelf_life_days: 9 });
   });
 
   it('a cleared price is saved as no price', () => {

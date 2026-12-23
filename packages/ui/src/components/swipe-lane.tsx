@@ -74,6 +74,8 @@ export interface SwipeSlotValues {
   fold: SharedValue<number>;
   side: SharedValue<number>;
   shown: SharedValue<number>;
+  /** 1 once the pull is long enough that a let-go does the first command. */
+  armed: SharedValue<number>;
   edges: SharedValue<number[]>;
   parked: SharedValue<number>;
   chosen: SharedValue<number>;
@@ -140,6 +142,7 @@ function makeSlotValues(): SwipeSlotValues {
     fold: mutable(0),
     side: mutable(0),
     shown: mutable(0),
+    armed: mutable(0),
     edges: mutable<number[]>([]),
     parked: mutable(0),
     chosen: mutable(-1),
@@ -198,6 +201,7 @@ export function takeSlot(values: readonly SwipeSlotValues[], t: SlotTaker, bit: 
     v.owner.value = t.me;
     // What the last row left that a pull does not set again before it reads it.
     v.shown.value = 0;
+    v.armed.value = 0;
     v.edges.value = [];
     v.wellArmed.value = 0;
     v.wellHop.value = 1;
@@ -236,6 +240,7 @@ export function resetSlot(v: SwipeSlotValues): void {
   v.fold.value = 0;
   v.side.value = 0;
   v.shown.value = 0;
+  v.armed.value = 0;
   v.edges.value = [];
   v.parked.value = 0;
   v.chosen.value = -1;
@@ -305,7 +310,7 @@ export function SwipeLaneProvider({ children, slots = SWIPE_SLOTS }: { children:
       values,
       styles: new Array(slots).fill(undefined),
       owners: new Array(slots).fill(null),
-      peel: values.map((v) => ({ fold: v.fold, shown: v.shown, edges: v.edges, chosen: v.chosen, width: v.trayWidth, side: v.side, parked: v.parked })),
+      peel: values.map((v) => ({ fold: v.fold, shown: v.shown, armed: v.armed, edges: v.edges, chosen: v.chosen, width: v.trayWidth, side: v.side, parked: v.parked })),
     };
   });
   if (!lane) return <>{children}</>;

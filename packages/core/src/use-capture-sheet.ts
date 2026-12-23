@@ -4,10 +4,11 @@
 // cost, go to Rooftap as a question, or find something; and the editor that
 // opens over the page. The apps draw the sheet, the tiles and the editors.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAssistantUnread } from './modules/assistant/assistant-answers';
 import { openAssistantPopup } from './modules/assistant/assistant-popup';
 import { looksLikeQuestion } from './modules/assistant/assistant-view';
+import { useGroceryAux } from './modules/groceries/use-grocery-aux';
 import { useSetupStores } from './modules/setup/use-setup-list';
 import { setupRoomNames } from './modules/setup/setup-list-view';
 import { costItems$, groceryItems$, householdTasks$, setupItems$ } from './data/stores';
@@ -83,6 +84,18 @@ export function useCaptureSheet({
   const { stores: setupStores, addStore: addSetupStore } = useSetupStores(settingUp ? groupId : null, client);
   const setupRooms = useMemo(() => (settingUp ? setupRoomNames(readableRows<SetupItem>(setup$.peek())) : []), [settingUp, setup$]);
 
+  // The grocery editor fills in what the household last paid, not the built-in guess, and offers its own aisles.
+  const groceryOpen = editor?.kind === 'grocery';
+  const groceryUsed = useLatched(groceryOpen);
+  const { customAisles, libMap, refresh: refreshGroceryAux } = useGroceryAux(groceryUsed && modules.enabled.has('groceries') ? groupId : null, client);
+  // The first opening reads them by itself. The sheet stays mounted, so each later one asks again.
+  const groceryReopened = useRef(false);
+  useEffect(() => {
+    if (!groceryOpen) return;
+    if (groceryReopened.current) refreshGroceryAux();
+    groceryReopened.current = true;
+  }, [groceryOpen, refreshGroceryAux]);
+
   const show = (next: CaptureEditor) => {
     setEditor(next);
     close();
@@ -150,6 +163,8 @@ export function useCaptureSheet({
     writeTask,
     deleteTask,
     writeGrocery,
+    customAisles,
+    groceryLibrary: libMap,
     writeCost,
     writeSetup,
     deleteSetup,

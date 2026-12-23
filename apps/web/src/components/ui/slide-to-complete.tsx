@@ -139,12 +139,13 @@ export function SlideToComplete({
     setOffset(next);
   };
 
-  const onPointerEnd = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  /** `cancelled`: the browser took the touch away, which is not a finish (HOUP-1163). */
+  const release = (e: ReactPointerEvent<HTMLButtonElement>, cancelled: boolean) => {
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;
     setDragging(false);
-    if (offset >= travel() * FINISH_AT) finish();
+    if (!cancelled && offset >= travel() * FINISH_AT) finish();
     else setOffset(0);
   };
 
@@ -176,8 +177,8 @@ export function SlideToComplete({
           disabled={disabled || finished}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={onPointerEnd}
-          onPointerCancel={onPointerEnd}
+          onPointerUp={(e) => release(e, false)}
+          onPointerCancel={(e) => release(e, true)}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();

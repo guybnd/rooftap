@@ -408,6 +408,7 @@ export * from './pop-look';
 export * from './pop-palette';
 export * from './pop-widget-look';
 export * from './pop-theme';
+export * from './swipe-intent';
 export * from './pop-motion';
 export * from './pop-sticker';
 export * from './graphite-theme';

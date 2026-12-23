@@ -77,18 +77,18 @@ function Row({ log, label = 'Row' }: { log: string[]; label?: string }) {
 }
 
 /** A pull of `px` and the finger off. The row's own pan is the first one. */
-const pull = async (px: number, at = 0) => {
+const pull = async (px: number, { at = 0, velocityX = 0, success = true } = {}) => {
   const pan = pans[at];
   expect(pan?.onEnd).toBeTypeOf('function');
   await act(async () => {
     pan.onStart?.({ translationX: 0, velocityX: 0 });
-    pan.onUpdate?.({ translationX: px, velocityX: 0 });
-    pan.onEnd?.({ translationX: px, velocityX: 0 });
+    pan.onUpdate?.({ translationX: px, velocityX });
+    pan.onEnd?.({ translationX: px, velocityX }, success);
   });
 };
 
-/** How far the finger goes for `n` commands to have landed: the mock lands one every `armPx` of pull. */
-const forCommands = (n: number) => POP_PEEL_FOLD.armPx * n + 1;
+/** How far the finger goes for the first command to arm, or for the second to have landed. */
+const forCommands = (n: 1 | 2) => (n === 1 ? POP_PEEL_FOLD.armPx : POP_PEEL_FOLD.showPx + POP_PEEL_FOLD.nextPx) + 1;
 
 describe("Pop's peel swipe", () => {
   it('fires the first command in one move while only that one shows', async () => {
@@ -120,8 +120,26 @@ describe("Pop's peel swipe", () => {
   it('does nothing for a pull too short to land a command', async () => {
     const log: string[] = [];
     render(<Row log={log} />);
-    await pull(POP_PEEL_FOLD.armPx - 8);
+    await pull(POP_PEEL_FOLD.showPx - 8);
     expect(log).toEqual([]);
+  });
+
+  it('does nothing while the first command shows but has not armed, however fast the finger moves (HOUP-1163)', async () => {
+    const log: string[] = [];
+    render(<Row log={log} />);
+    await pull(-(POP_PEEL_FOLD.armPx - 4));
+    await pull(-40, { velocityX: -2500 });
+    await pull(POP_PEEL_FOLD.armPx - 4, { velocityX: 2500 });
+    expect(log).toEqual([]);
+  });
+
+  it('does nothing when the system takes the touch away, and opens no line (HOUP-1163)', async () => {
+    const log: string[] = [];
+    const r = render(<Row log={log} />);
+    await pull(-forCommands(1), { success: false });
+    await pull(-forCommands(2), { success: false });
+    expect(log).toEqual([]);
+    expect(r.queryByLabelText('Close the commands')).toBeNull();
   });
 
   it('puts an open line away when a tap lands on the row, and the tap does nothing else', async () => {

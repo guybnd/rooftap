@@ -156,14 +156,14 @@ export function useServerRead<T>(
 
   // Each read's number: a read that a newer one overtook drops its answer.
   const seq = useRef(0);
-  /** The key whose first read this mount has landed. */
-  const landed = useRef<string | null>(null);
+  /** The key whose first read this mount has settled: landed, or failed (what the rows name may then ask again). */
+  const settled = useRef<string | null>(null);
   const run = useCallback(async () => {
     if (!key) return;
     const mine = ++seq.current;
     const data = await readRef.current();
     if (mine !== seq.current) return;
-    landed.current = key;
+    settled.current = key;
     const json = JSON.stringify(data) ?? 'null';
     // The answer on screen (or the last one held): the same answer keeps it.
     const shown = shownFor(stateRef.current, derivedRef.current, key);
@@ -185,6 +185,7 @@ export function useServerRead<T>(
 
   useEffect(() => {
     run().catch((e) => {
+      if (key) settled.current = key;
       // Offline with nothing kept: stop waiting, so the page can say what it has.
       if (key) setState((s) => ({ key, entry: shownFor(s, derivedRef.current, key), failed: true }));
       onErrorRef.current?.(e);
@@ -208,7 +209,7 @@ export function useServerRead<T>(
   const { missing } = options;
   useReadForMissing(
     useMemo(() => (entry && missing ? missing(entry.data) : ''), [entry, missing]),
-    () => landed.current === key,
+    () => settled.current === key,
     () => run().catch((e) => onErrorRef.current?.(e))
   );
   return { data: (entry?.data as T | undefined) ?? null, loading: empty === undefined && !entry && !current.failed, refresh: run, update };

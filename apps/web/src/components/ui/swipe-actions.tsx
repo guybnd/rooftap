@@ -6,7 +6,7 @@
 // row consumer (groceries, the Today hero, and future ones).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { POP_PEEL_FOLD, isPopTheme, popPeelFoldAt, popPeelLip } from '@homeup/core';
+import { POP_PEEL_FOLD, SWIPE_INTENT, isPopTheme, popPeelFoldAt, popPeelLip, swipeIntent } from '@homeup/core';
 import { usePopLook } from '@/hooks/use-pop-look';
 import { cn } from '@/lib/utils';
 import { tick } from '@/lib/haptics';
@@ -55,8 +55,7 @@ export function closeOpenPeelLine(): void {
   close?.();
 }
 
-const START = 8;     // px of movement before a gesture is treated as a swipe
-const TRIGGER = 72;  // px past which the action fires on release
+const TRIGGER = SWIPE_INTENT.armPx; // px past which the action fires on release (one line for every theme)
 const MAX = 200;     // px clamp
 
 // Elements that own their own pointer interaction — swipe must not start on them.
@@ -89,6 +88,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   const sideRef = useRef(0);
   const moves = useRef<PeelCommandMove[]>([]);
   const shown = useRef(0);
+  /** The pull is long enough that a let-go does the first command. */
+  const armed = useRef(false);
   const edges = useRef<number[]>([]);
   const boxes = useRef<{ x: number; width: number }[]>([]);
   const chosen = useRef(-1);
@@ -124,11 +125,11 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   }, []);
   useEffect(() => () => { if (raf.current != null) cancelAnimationFrame(raf.current); }, []);
   /** cmdsSet: the commands that show follow the fold. */
-  const showFor = useCallback((f: number, feel = false) => {
+  const showFor = useCallback((f: number, feel = false, armTurned = false) => {
     const known = edges.current.length ? edges.current : EDGES_GUESS.slice(0, moves.current.length);
     const was = shown.current;
     const mask = peelShownWeb(f, known, was);
-    if (mask === was) return;
+    if (mask === was && !armTurned) return;
     shown.current = mask;
     moves.current.forEach((m, i) => {
       const on = !!((mask >> i) & 1);
@@ -136,10 +137,11 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
         m.on = on;
         m.t.go(on ? 1 : 0, on ? PF.cmdIn : PF.cmdOut, m.t.v);
       }
-      const armed = mask === 1 && i === 0;
-      if ((m.a.to === 1) !== armed) m.a.go(armed ? 1 : 0, PF.cmdArm, m.a.v);
+      const arms = mask === 1 && i === 0 && armed.current;
+      if ((m.a.to === 1) !== arms) m.a.go(arms ? 1 : 0, PF.cmdArm, m.a.v);
     });
-    if (feel && mask > was) tick();
+    // The first command only shows what is coming: its click is the arming one.
+    if (feel && mask > was && mask !== 1) tick();
     run();
   }, [run]);
   const startSide = useCallback((d: number) => {
@@ -148,6 +150,7 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     const count = d > 0 ? lineRight.length : d < 0 ? lineLeft.length : 0;
     moves.current = Array.from({ length: count }, () => ({ t: new PeelSpring(0), a: new PeelSpring(0), on: false, stamp: null }));
     shown.current = 0;
+    armed.current = false;
     edges.current = [];
     boxes.current = [];
     chosen.current = -1;
@@ -231,12 +234,12 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   }, [lineLeft, lineRight, onSwipeLeft, onSwipeRight]);
   /** swipeDo: Done peels the rest off and is stamped on the place; every other command closes first, then acts. */
   const lastTapAt = useRef(0);
-  const choose = useCallback((at: number, vd = 0) => {
+  const choose = useCallback((at: number, vd = 0, pulled = false) => {
     const d = sideRef.current;
     if (!d || chosen.current >= 0) return;
     // A fast second tap lands before the line is drawn shut: one tap, one command.
     const now = Date.now();
-    if (now - lastTapAt.current < 500) return;
+    if (!pulled && now - lastTapAt.current < 500) return;
     lastTapAt.current = now;
     if (openLineNow === closeRef.current) openLineNow = null;
     setOpenSide(null);
@@ -273,6 +276,7 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   const vx = useRef({ x: 0, t: 0, v: 0 });
 
   const startX = useRef<number | null>(null);
+  const startY = useRef(0);
   const isSwiping = useRef(false);
   const didSwipe = useRef(false);
   const crossedTrigger = useRef(false);
@@ -280,6 +284,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
   const clamp = (v: number) => Math.max(-MAX, Math.min(MAX, v));
 
   const onPointerDown = (e: React.PointerEvent) => {
+    // A new press: the last drag may have ended with no click (touch), and must not eat this one.
+    didSwipe.current = false;
     if (disabled) return;
     // A right-click is the row's context menu, not a swipe: capturing the
     // pointer here would retarget the contextmenu event to this wrapper,
@@ -287,8 +293,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if ((e.target as HTMLElement).closest(NO_SWIPE)) return; // let the control handle it
     startX.current = e.clientX;
+    startY.current = e.clientY;
     isSwiping.current = false;
-    didSwipe.current = false;
     crossedTrigger.current = false;
   };
 
@@ -301,8 +307,17 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       return;
     }
     const dx = e.clientX - startX.current;
-    if (!isSwiping.current && Math.abs(dx) > START) {
+    const intent = isSwiping.current ? 'swipe' : swipeIntent(dx, e.clientY - startY.current);
+    if (intent === 'scroll') {
+      // More up or down than sideways: it stays the page's scroll until the finger lifts (HOUP-1163).
+      // A mouse still clicks where it is let go: that click belongs to the drag, not to the row.
+      startX.current = null;
+      didSwipe.current = true;
+      return;
+    }
+    if (!isSwiping.current && intent === 'swipe') {
       isSwiping.current = true;
+      armed.current = false;
       // Capture only once it is a swipe. A capture from the press itself
       // sends the release to this wrapper, so the browser fires the click
       // on the wrapper instead of the row, and a plain mouse click on a
@@ -322,7 +337,11 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       if (card.current) size.current = { w: card.current.offsetWidth, h: card.current.offsetHeight };
       const known = edges.current.length ? edges.current : EDGES_GUESS.slice(0, moves.current.length);
       fold.set(popPeelFoldAt(Math.abs(dx), known.map((x) => x + PF.landPx), lineEnd()));
-      showFor(fold.x, true);
+      const arm = Math.abs(dx) >= PF.armPx;
+      const armTurned = arm !== armed.current;
+      armed.current = arm;
+      if (armTurned && arm) tick();
+      showFor(fold.x, true, armTurned);
       const now = performance.now();
       const was = vx.current;
       if (now > was.t) vx.current = { x: e.clientX, t: now, v: ((e.clientX - was.x) / (now - was.t)) * 1000 };
@@ -340,7 +359,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
     setOffset(clamp(next));
   };
 
-  const onPointerUp = (e: React.PointerEvent) => {
+  /** `cancelled`: the browser took the touch away (its own scroll or back move), so nothing is chosen. */
+  const release = (e: React.PointerEvent, cancelled: boolean) => {
     if (startX.current === null) return;
     try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* noop */ }
     startX.current = null;
@@ -354,10 +374,10 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       let n = 0;
       for (let k = 0; k < 4; k++) n += (mask >> k) & 1;
       const vd = (performance.now() - vx.current.t < 100 ? vx.current.v : 0) * d;
-      // One command showing is armed: let go and it is done. A quick flick does the first one too.
-      if (n === 1 || (vd > PF.flickPxS && f > PF.flickFoldPx && n < 2)) return choose(0, vd);
+      // One command showing, and armed: let go and it is done.
+      if (!cancelled && n < 2 && armed.current) return choose(0, vd, true);
       // Two showing: the line stays open, for a tap.
-      if (n >= 2) {
+      if (!cancelled && n >= 2) {
         const line = lineEnd();
         const span = Math.max(1, Math.abs(line - f));
         fold.go(line, PF.park, Math.min(Math.max(vd, -8 * span), 8 * span));
@@ -369,8 +389,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       backDown(f > 1 ? Math.min(Math.max(-vd, -8 * f), 8 * f) : 0);
       return;
     }
-    if (o >= TRIGGER) onSwipeRight?.();
-    else if (o <= -TRIGGER) onSwipeLeft?.();
+    if (!cancelled && o >= TRIGGER) onSwipeRight?.();
+    else if (!cancelled && o <= -TRIGGER) onSwipeLeft?.();
     setOffset(0);
   };
 
@@ -424,7 +444,7 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
       {/* Pop: the hatched place under the sticker. */}
       {peels && side !== 0 && <PeelTray look={look} />}
       {/* Background action layer */}
-      {!peels && abs > START && cfg && (
+      {!peels && abs > 0 && cfg && (
         <div
           className={cn(
             'absolute inset-0 flex items-center rounded-2xl transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease-out)]',
@@ -459,8 +479,8 @@ export function SwipeActions({ children, onSwipeRight, onSwipeLeft, right, left,
         }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerUp={(e) => release(e, false)}
+        onPointerCancel={(e) => release(e, true)}
         onClickCapture={onClickCapture}
         className="touch-pan-y relative z-10 select-none [-webkit-touch-callout:none]"
       >

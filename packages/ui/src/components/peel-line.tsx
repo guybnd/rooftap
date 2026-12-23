@@ -6,7 +6,7 @@
 // cmdsSet, stampCmd; numbers in core POP_PEEL_FOLD). The tray is the row's
 // place: an outlined, hatched block under the sticker. Each command lands on
 // it with a spring as the fold uncovers it, and pops away as the fold comes
-// back over it. One showing is armed: it grows and turns. Done is stamped in
+// back over it. One showing, pulled past the arming line, is armed: it grows and turns. Done is stamped in
 // the middle of the place when it is chosen.
 //
 // This file draws the tray and the commands. The fold itself, and what a
@@ -60,6 +60,8 @@ export interface PeelState {
   fold: SharedValue<number>;
   /** Which commands show, one bit each. */
   shown: SharedValue<number>;
+  /** 1 once the pull is long enough that a let-go does the first command (POP_PEEL_FOLD.armPx). */
+  armed: SharedValue<number>;
   /** Each command's far edge, measured from the pulled side, px. Empty until laid out. */
   edges: SharedValue<number[]>;
   /** The chosen command, stamped on its place; -1 while none is. */
@@ -235,7 +237,7 @@ function CommandSticker({
   onBox: (at: number, e: LayoutChangeEvent) => void;
   onHit: (at: number) => void;
 }) {
-  const { shown, chosen, width, side } = state;
+  const { shown, armed, chosen, width, side } = state;
   const still = useStillMotion();
   /** The mock's `_t` (landed), `_a` (armed), and the stamp's clock, hop and settle. */
   const t = useSharedValue(0);
@@ -253,7 +255,7 @@ function CommandSticker({
     () =>
       side.value !== forSide
         ? { on: 0, armed: 0, me: false, other: false }
-        : { on: (shown.value >> at) & 1, armed: shown.value === 1 && at === 0 ? 1 : 0, me: chosen.value === at, other: chosen.value >= 0 && chosen.value !== at },
+        : { on: (shown.value >> at) & 1, armed: shown.value === 1 && armed.value && at === 0 ? 1 : 0, me: chosen.value === at, other: chosen.value >= 0 && chosen.value !== at },
     (now, was) => {
       if (was && now.on === was.on && now.armed === was.armed && now.me === was.me && now.other === was.other) return;
       if (now.me) {

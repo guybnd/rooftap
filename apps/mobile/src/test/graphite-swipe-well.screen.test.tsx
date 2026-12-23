@@ -1,6 +1,6 @@
 // Graphite's swipe (HOUP-731, round 3 pick "lit well"). Springs jump to their
 // end here, so these tests check what a let-go means under the mock's rules:
-// past 96 px (or a quick flick past 40% of it) a finish flies the row out and
+// past the shared line (core SWIPE_INTENT) a finish flies the row out and
 // then runs its move once; short of it nothing runs; a move that keeps the
 // row runs and the row comes back. How it moves is filmed against the mock.
 import * as React from 'react';
@@ -77,13 +77,13 @@ function TaskRow({ log, themeId = 'graphite' }: { log: string[]; themeId?: strin
   );
 }
 
-const pull = async (px: number, velocityX = 0) => {
+const pull = async (px: number, velocityX = 0, success = true) => {
   const pan = pans[0];
   expect(pan?.onEnd).toBeTypeOf('function');
   await act(async () => {
     pan.onStart?.({ translationX: 0, velocityX: 0 });
     pan.onUpdate?.({ translationX: px, velocityX });
-    pan.onEnd?.({ translationX: px, velocityX });
+    pan.onEnd?.({ translationX: px, velocityX }, success);
   });
 };
 
@@ -107,7 +107,7 @@ describe("Graphite's lit well swipe (HOUP-731)", () => {
     expect(log).toEqual(['tomorrow']);
   });
 
-  it('runs nothing short of the line, also past the old 72 px one', async () => {
+  it('runs nothing short of the line', async () => {
     const log: string[] = [];
     render(<TaskRow log={log} />);
     await pull(T - 1);
@@ -115,23 +115,19 @@ describe("Graphite's lit well swipe (HOUP-731)", () => {
     expect(log).toEqual([]);
   });
 
-  it('takes a quick flick past part of the line', async () => {
+  it('runs nothing on a quick flick short of the line (HOUP-1163)', async () => {
     const log: string[] = [];
     render(<TaskRow log={log} />);
-    await pull(T * GRAPHITE_SWIPE.flickPart + 2, GRAPHITE_SWIPE.flickPxS + 50);
-    expect(log).toEqual(['done']);
-    pans.length = 0;
-    const slow: string[] = [];
-    cleanup();
-    render(<TaskRow log={slow} />);
-    await pull(T * GRAPHITE_SWIPE.flickPart + 2, GRAPHITE_SWIPE.flickPxS - 50);
-    expect(slow).toEqual([]);
+    await pull(T - 4, 2500);
+    await pull(-(T - 4), -2500);
+    expect(log).toEqual([]);
   });
 
-  it('runs nothing on a quick flick back toward the place', async () => {
+  it('runs nothing when the system takes the touch away past the line (HOUP-1163)', async () => {
     const log: string[] = [];
     render(<TaskRow log={log} />);
-    await pull(T * GRAPHITE_SWIPE.flickPart + 2, -(GRAPHITE_SWIPE.flickPxS + 50));
+    await pull(T + 20, 0, false);
+    act(() => void vi.advanceTimersByTime(2000));
     expect(log).toEqual([]);
   });
 
@@ -173,7 +169,7 @@ describe("Graphite's lit well swipe (HOUP-731)", () => {
   it('keeps the old swipe under other themes', async () => {
     const log: string[] = [];
     render(<TaskRow log={log} themeId="ember-day" />);
-    await pull(80);
+    await pull(T);
     expect(log).toEqual(['done exit']);
   });
 });

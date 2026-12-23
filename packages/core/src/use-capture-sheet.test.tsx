@@ -3,17 +3,21 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GlobalHit } from './hooks/use-global-search-index';
+import { buildLibraryMap } from './modules/groceries/item-library';
+import { useGroceryItemForm } from './modules/groceries/use-grocery-item-form';
 import { useCaptureSheet } from './use-capture-sheet';
 
-const state = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, popup: true, ask: true, opened: vi.fn(), storesFor: vi.fn() }));
+const state = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, on: ['groceries'], popup: true, ask: true, opened: vi.fn(), storesFor: vi.fn(), auxFor: vi.fn(), refreshAux: vi.fn(), libMap: new Map() }));
 vi.mock('./data/stores', () => {
   const store = (name: string) => () => ({ peek: () => Object.fromEntries((state.rows[name] ?? []).map((r) => [(r as { id: string }).id, r])) });
   return { householdTasks$: store('tasks'), groceryItems$: store('groceries'), costItems$: store('costs'), setupItems$: store('setup') };
 });
+vi.mock('./data/stores/grocery-items-store', () => ({ groceryItems$: vi.fn() }));
 vi.mock('./data/create-group-store', () => ({ useReconnectSync: () => {}, useStoreHelpers: () => ({ writeRow: vi.fn(), patchRow: vi.fn(), softDeleteRow: vi.fn() }) }));
-vi.mock('./modules-store', () => ({ useModules: () => ({ feature: () => state.ask, enabled: {} }) }));
+vi.mock('./modules-store', () => ({ useModules: () => ({ feature: () => state.ask, enabled: new Set(state.on) }) }));
 vi.mock('./store-modules', () => ({ syncedGroupId: () => 'g' }));
 vi.mock('./modules/setup/use-setup-list', () => ({ useSetupStores: (id: string | null) => (state.storesFor(id), { stores: [], addStore: vi.fn() }) }));
+vi.mock('./modules/groceries/use-grocery-aux', () => ({ useGroceryAux: (id: string | null) => (state.auxFor(id), { customAisles: [{ name: 'Pets' }], libMap: state.libMap, refresh: state.refreshAux }) }));
 vi.mock('./modules/assistant/assistant-popup', () => ({ openAssistantPopup: (r: unknown) => (state.opened(r), state.popup) }));
 
 function render(query = '') {
@@ -80,5 +84,37 @@ describe('useCaptureSheet', () => {
     act(() => result.current.add('recipe'));
     act(() => result.current.closeEditor());
     expect(result.current.recipeMounted).toBe(true);
+  });
+
+  it('fills in the price the household last paid, not the built-in one', () => {
+    state.libMap = buildLibraryMap([{ item_name: 'Oat milk', typical_price_cents: 777, shelf_life_days: null, aisle: null }]);
+    const { result } = render();
+    expect(state.auxFor).toHaveBeenLastCalledWith(null);
+    act(() => result.current.addAs('grocery', 'Oat'));
+    expect(state.auxFor).toHaveBeenLastCalledWith('g');
+    const form = renderHook(() =>
+      useGroceryItemForm({ open: true, groupId: 'g', currentUserId: 'u', name: 'Oat', library: result.current.groceryLibrary, onSave: vi.fn(), onClose: vi.fn() }),
+    );
+    act(() => form.result.current.setName('Oat milk'));
+    expect(form.result.current.priceCents).toBe(777);
+    expect(result.current.customAisles.map((a) => a.name)).toEqual(['Pets']);
+  });
+
+  it('asks for the prices again at each later opening, since the sheet stays mounted', () => {
+    state.refreshAux.mockClear();
+    const { result } = render();
+    act(() => result.current.add('grocery'));
+    expect(state.refreshAux).not.toHaveBeenCalled();
+    act(() => result.current.closeEditor());
+    act(() => result.current.add('grocery'));
+    expect(state.refreshAux).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads no prices while Groceries is off', () => {
+    state.on = [];
+    const { result } = render();
+    act(() => result.current.add('grocery'));
+    expect(state.auxFor).toHaveBeenLastCalledWith(null);
+    state.on = ['groceries'];
   });
 });

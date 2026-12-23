@@ -61,7 +61,9 @@ export function GroceriesSettings() {
   useEffect(() => {
     if (!group?.id) return;
     const supabase = getCurrentSupabaseClient();
-    void fetchCustomAisles(supabase, group.id).then(setCustomAisles);
+    void fetchCustomAisles(supabase, group.id).then(setCustomAisles, () => {
+      // Offline: the built-in aisles still show.
+    });
   }, [group?.id]);
 
   // A save that failed: fill both in again from the stored settings.
