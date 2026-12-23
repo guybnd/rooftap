@@ -80,8 +80,26 @@ async function open(width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`http://127.0.0.1:${port}/?live=1&theme=ember-night`);
-  await page.waitForSelector("#root *");
+  // A page that never draws often says why only here: a file that did not load
+  // raises no page error.
+  const seen = [];
+  const collect = (kind, text) => seen.push(`${kind}: ${text}`);
+  page.on("pageerror", (e) => collect("page error", e.stack || e.message));
+  page.on("console", (m) => m.type() === "error" && collect("console", m.text()));
+  page.on("requestfailed", (r) => collect("request failed", `${r.url()} (${r.failure()?.errorText ?? "no reason given"})`));
+  page.on("response", (r) => r.status() >= 400 && collect("response", `${r.status()} ${r.url()}`));
+  page.on("crash", () => collect("page crash", "the browser tab crashed"));
+  try {
+    await page.goto(`http://127.0.0.1:${port}/?live=1&theme=ember-night`);
+    await page.waitForSelector("#root *");
+  } catch (err) {
+    console.error(`\nThe demo did not open at ${width} px: ${err.message.split("\n")[0]}`);
+    console.error(seen.length ? seen.join("\n") : "The page reported no errors and no failed requests.");
+    if (failures.length) console.error(`Failures before it:\n${failures.join("\n")}`);
+    await browser.close();
+    server.close();
+    process.exit(1);
+  }
   return { page, errors };
 }
 
