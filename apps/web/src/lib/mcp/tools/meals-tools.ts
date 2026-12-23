@@ -43,7 +43,7 @@ export function mealsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       if (!enabled.has("recipes")) return fail("The Recipes module is off for this household");
       const timeZone = await personTimeZone(admin, userId);
       const today = todayIn(timeZone);
-      const week = await loadMealWeek(admin, { userId, groupId, weekStart: mealWeekStart(date ?? today), timeZone, enabled });
+      const week = await loadMealWeek(admin, { userId, groupId, weekStart: mealWeekStart(date ?? today), timeZone, enabled, shared: db.viewer.shared });
       const dishesByDate = mealDishesByDate(week.entries);
       const staples = enabled.has("groceries") ? (await loadRecipeMatch(db)).staples : undefined;
       const shoppingFor = (entries: MealPlanEntry[], fromDate: string) =>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { lookupRefusal } from "@/lib/limits";
 import { getSessionUser } from "@/lib/supabase/session";
 import { geocodeHomePlace, reverseGeocodeHomePlace } from "@/lib/gateways/maps";
 
@@ -18,6 +19,9 @@ export async function GET(request: NextRequest) {
   const lng = Number(searchParams.get("lng"));
   const hasPoint = searchParams.has("lat") && searchParams.has("lng") && Number.isFinite(lat) && Number.isFinite(lng);
   if (!q?.trim() && !hasPoint) return NextResponse.json({ error: "Missing q or lat/lng" }, { status: 400 });
+
+  const refused = await lookupRefusal(user.id);
+  if (refused) return refused;
 
   const place = hasPoint ? await reverseGeocodeHomePlace(lat, lng) : await geocodeHomePlace(q ?? "", searchParams.get("country"));
   if (!place) return NextResponse.json({ error: "Not found" }, { status: 404 });

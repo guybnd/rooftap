@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(async (host: string) => [{ address: host === "evil.example" ? "10.0.0.1" : "93.184.216.34", family: 4 }]),
 }));
+// Pages are opened through public-fetch, which uses undici's own fetch.
+vi.mock("undici", async (original) => ({
+  ...(await original<typeof import("undici")>()),
+  fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+}));
 const keys = new Map<string, string>();
 vi.mock("@/lib/admin-config", () => ({ resolveServerKey: vi.fn(async (k: string) => keys.get(k)) }));
 
@@ -27,8 +32,8 @@ describe("fetchPage", () => {
     expect(out).toEqual({ url: "https://example.com/b", html: "<p>hi</p>" });
   });
 
-  it("refuses a redirect to a host that resolves to a private address", async () => {
-    const f = vi.fn().mockResolvedValueOnce(page(302, "", { location: "https://evil.example/" }));
+  it("refuses a redirect to a private address", async () => {
+    const f = vi.fn().mockResolvedValueOnce(page(302, "", { location: "http://10.0.0.1/" }));
     expect(await fetchPage("https://example.com/a", f as never)).toEqual({ error: "That link can't be opened." });
     expect(f).toHaveBeenCalledTimes(1);
   });

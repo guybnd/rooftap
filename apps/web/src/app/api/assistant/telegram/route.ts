@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoRefusal } from "@/lib/demo-account/limits";
 import { assistantErrorResponse, assistantRequest } from "@/lib/assistant/service";
 import { createLinkCode, telegramConfig } from "@/lib/assistant/telegram";
 
@@ -26,6 +27,8 @@ export async function GET() {
 export async function POST() {
   const ctx = await assistantRequest();
   if ("error" in ctx) return ctx.error;
+  const refused = demoRefusal(ctx.userId);
+  if (refused) return refused;
   const config = await telegramConfig();
   if (!config) return assistantErrorResponse(404, "Telegram is not set up on this server.");
   try {

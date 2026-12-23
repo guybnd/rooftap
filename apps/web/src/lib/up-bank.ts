@@ -10,6 +10,7 @@ import {
   costCategoryFromUp,
   normaliseBankMatch,
   vendorPlan,
+  bankRowCountsOnLine,
   bankRowVisible,
   bankScopePeople,
   isBankShareMode,
@@ -333,7 +334,7 @@ export async function applyBankLinks(
     await linkPass(admin, groupId, rules, sharing, { since: new Date(Date.now() - AUTO_FILE_DAYS * DAY_MS).toISOString() });
   }
   await dropEmptyBankLineCopies(admin, groupId);
-  await refreshBankLines(admin, groupId);
+  await refreshBankLines(admin, groupId, rules, sharing);
   await keepAmountsInStep(admin, groupId, rules);
 }
 
@@ -732,9 +733,11 @@ function mostCommon(values: readonly string[]): string | null {
 
 /**
  * Keeps each line the bank made in step with its payments: how often and how
- * much (core vendorPlan). Its name and category stay the household's.
+ * much (core vendorPlan). Its name and category stay the household's. The
+ * line is shared, so only payments their person let onto it count
+ * (core bankRowCountsOnLine).
  */
-async function refreshBankLines(admin: SupabaseClient, groupId: string): Promise<void> {
+async function refreshBankLines(admin: SupabaseClient, groupId: string, rules: readonly BankLinkRow[], sharing: BankSharing): Promise<void> {
   const { data: lines, error } = await admin
     .from("cost_items")
     .select("id, amount, cadence, is_estimate, category, start_date")
@@ -745,15 +748,20 @@ async function refreshBankLines(admin: SupabaseClient, groupId: string): Promise
   if (error || !lines?.length) return;
   const { data: paid } = await admin
     .from("bank_transactions")
-    .select("external_id, cost_item_id, amount_cents, occurred_at, is_transfer")
+    .select("external_id, user_id, account_id, account_name, link_kind, cost_item_id, amount_cents, occurred_at, is_transfer")
     .eq("group_id", groupId)
     .not("cost_item_id", "is", null)
     .eq("hidden", false)
     .gte("occurred_at", new Date(Date.now() - 400 * DAY_MS).toISOString())
     .limit(LINK_BATCH);
   const byLine = new Map<string, Map<string, { amount_cents: number; occurred_at: string }>>();
-  for (const p of (paid ?? []) as Pick<BankTransaction, "external_id" | "cost_item_id" | "amount_cents" | "occurred_at" | "is_transfer">[]) {
-    if (!p.cost_item_id || p.is_transfer) continue;
+  const authors = new Map(rules.map((r) => [r.cost_item_id, r.created_by]));
+  type PaidRow = Pick<
+    BankTransaction,
+    "external_id" | "user_id" | "account_id" | "account_name" | "link_kind" | "cost_item_id" | "amount_cents" | "occurred_at" | "is_transfer"
+  >;
+  for (const p of (paid ?? []) as PaidRow[]) {
+    if (!p.cost_item_id || p.is_transfer || !bankRowCountsOnLine(p, sharing, authors.get(p.cost_item_id))) continue;
     const m = byLine.get(p.cost_item_id) ?? new Map();
     byLine.set(p.cost_item_id, m);
     m.set(p.external_id, p);
@@ -932,7 +940,7 @@ export async function visibleBankAccounts(
   admin: SupabaseClient,
   userId: string,
   groupId: string,
-  scope: BankScope = "all",
+  scope: BankScope,
 ): Promise<BankAccountRow[]> {
   const sharing = await bankSharing(admin, userId, groupId);
   const people = bankScopePeople(sharing, scope);
@@ -962,13 +970,14 @@ export async function visibleBankTransactions(
     from?: string;
     to?: string;
     limit?: number;
-    scope?: BankScope;
+    /** Always named by the caller, so an answer the household reads never takes "all" by default. */
+    scope: BankScope;
     hidden?: boolean;
     /** Filled with how many rows the read returned before the scope filter and the oldest one's time, for paging. */
     read?: { count: number; oldest: string | null };
   },
 ): Promise<BankTransaction[]> {
-  const scope = input.scope ?? "all";
+  const { scope } = input;
   const sharing = await bankSharing(admin, input.userId, input.groupId);
   const people = bankScopePeople(sharing, scope);
   if (!people.length) return [];
@@ -993,7 +1002,7 @@ export async function visibleBankTransactions(
 
 // ── Route front half ─────────────────────────────────────────────────────
 
-export type UpRequest = { error: NextResponse } | { admin: SupabaseClient; userId: string; groupId: string };
+export type UpRequest = { error: NextResponse } | { admin: SupabaseClient; userId: string; groupId: string; /** Only the person asking reads the answer. */ shared: false };
 
 /** A signed-in user (cookie or Bearer) in a household. */
 export async function upRequest(): Promise<UpRequest> {
@@ -1002,7 +1011,7 @@ export async function upRequest(): Promise<UpRequest> {
   const admin = createAdminClient();
   const groupId = await resolveGroupId(admin, user.id);
   if (!groupId) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
-  return { admin, userId: user.id, groupId };
+  return { admin, userId: user.id, groupId, shared: false };
 }
 
 export function upErrorResponse(err: unknown) {

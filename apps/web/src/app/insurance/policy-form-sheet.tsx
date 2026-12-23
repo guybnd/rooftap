@@ -22,6 +22,7 @@ import {
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
+  PRIVATE_POLICY_COSTS_NOTE,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { PeoplePicker, type PersonOption } from '@/components/ui/item-sheet';
@@ -244,6 +245,7 @@ export function PolicyFormSheet({
             <span className="min-w-0 flex-1 text-sm text-foreground">Just me</span>
             <Switch checked={f.isPrivate} onChange={f.setPrivate} label="Just me" />
           </div>
+          {costs && f.isPrivate && <p className="text-xs text-muted-foreground">{PRIVATE_POLICY_COSTS_NOTE}</p>}
           <FieldRow label="Notes" htmlFor="policy-notes">
             <Input id="policy-notes" value={f.notes} onChange={(e) => f.setNotes(e.target.value)} placeholder="What it covers, who to call" maxLength={2000} />
           </FieldRow>

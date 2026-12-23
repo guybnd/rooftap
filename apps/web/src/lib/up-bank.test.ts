@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { emptyBankLineCopies, insertBankLines, upSignatureValid, upWebhookUrl } from "./up-bank";
+import { applyBankLinks, emptyBankLineCopies, insertBankLines, upSignatureValid, upWebhookUrl } from "./up-bank";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 describe("upSignatureValid", () => {
@@ -123,5 +123,58 @@ describe("insertBankLines", () => {
     const { admin } = fakeAdmin([]);
     const made = await insertBankLines(admin, [{ group_id: "g", name: "Aldi", provider: "ALDI", bank_payee_key: "ALDI" }]);
     expect(made).toEqual([{ id: "new1", provider: "ALDI" }]);
+  });
+});
+
+describe("applyBankLinks (HOUP-1070)", () => {
+  type Row = Record<string, unknown>;
+  // Just enough of the admin client: the filters these passes use, and updates in place.
+  function memoryAdmin(tables: Record<string, Row[]>) {
+    return {
+      from(table: string) {
+        const filters: ((r: Row) => boolean)[] = [];
+        let patch: Row | null = null;
+        const rows = () => (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+        const b: Record<string, unknown> = {
+          eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), b),
+          neq: (k: string, v: unknown) => (filters.push((r) => r[k] !== v), b),
+          in: (k: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[k])), b),
+          not: (k: string) => (filters.push((r) => r[k] != null), b),
+          update: (p: Row) => ((patch = p), b),
+          maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+          then: (resolve: (v: unknown) => unknown) => {
+            const hit = rows();
+            if (patch) for (const r of hit) Object.assign(r, patch);
+            return Promise.resolve({ data: hit, error: null }).then(resolve);
+          },
+        };
+        for (const same of ["select", "order", "limit", "or", "gte", "lt", "gt", "is"]) b[same] ??= () => b;
+        return b;
+      },
+    } as unknown as SupabaseClient;
+  }
+
+  const run = async (ruleBy: string, aliceShares: "none" | "all") => {
+    const line = { id: "c1", group_id: "g1", name: "Line", amount: 1, cadence: "one_off", is_estimate: true, category: "other", start_date: null, bank_source: "up", deleted: false };
+    await applyBankLinks(
+      memoryAdmin({
+        bank_links: [{ cost_item_id: "c1", group_id: "g1", match: "clinic", keep_amount: false, created_by: ruleBy }],
+        bank_transactions: [
+          { id: "t1", group_id: "g1", user_id: "alice", source: "up", external_id: "e1", account_id: "a1", account_name: "Alice", description: "CITY CLINIC", raw_text: null, tags: [], amount_cents: -43210, is_transfer: false, hidden: false, status: "SETTLED", cost_item_id: null, link_kind: null, occurred_at: new Date(Date.now() - 86_400_000).toISOString() },
+        ],
+        cost_items: [line],
+        up_bank_connections: [{ user_id: "alice", group_id: "g1", share_mode: aliceShares }],
+      }),
+      "g1",
+    );
+    return line.amount;
+  };
+
+  it("never puts a housemate's unshared payment on a shared line because of someone else's rule", async () => {
+    expect(await run("bob", "none")).toBe(1);
+  });
+  it("still follows the person's own rule, and payments they share", async () => {
+    expect(await run("alice", "none")).toBe(43210);
+    expect(await run("bob", "all")).toBe(43210);
   });
 });

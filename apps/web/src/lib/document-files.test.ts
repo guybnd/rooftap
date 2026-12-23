@@ -8,7 +8,7 @@ const G2 = "22222222-2222-4222-8222-222222222222";
 const bytes = (s: string) => new TextEncoder().encode(s);
 const text = (b: ArrayBuffer | null) => (b ? new TextDecoder().decode(b) : null);
 
-function admin(opts: { supabase?: Record<string, string>; plan?: string | null; used?: number } = {}) {
+function admin(opts: { supabase?: Record<string, string>; plan?: string | null; used?: number; held?: number } = {}) {
   const uploads: { bucket: string; path: string }[] = [];
   const client = {
     storage: {
@@ -24,7 +24,17 @@ function admin(opts: { supabase?: Record<string, string>; plan?: string | null; 
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: opts.plan ? { plan: opts.plan, plan_expires_at: null, billing_exempt: false } : null }) }) }),
     }),
-    rpc: async () => ({ data: opts.used ?? 0, error: null }),
+    // As the database does (20261223060000_usage_limits.sql).
+    // PostgREST refuses a call whose argument names are off, so this does too.
+    rpc: async (fn: string, a: Record<string, unknown>) => {
+      const calls: Record<string, [string[], () => unknown]> = {
+        group_document_bytes: [["target_group_id"], () => opts.used ?? 0],
+        hold_document_bytes: [["p_bytes", "p_group_id", "p_limit"], () => (opts.used ?? 0) + (opts.held ?? 0) + Number(a.p_bytes) <= Number(a.p_limit)],
+      };
+      const [names, run] = calls[fn] ?? [[], () => null];
+      if (Object.keys(a).sort().join() !== names.join()) return { data: null, error: { message: `no function ${fn}(${Object.keys(a)})` } };
+      return { data: run(), error: null };
+    },
   };
   return { client: client as never, uploads };
 }
@@ -92,6 +102,7 @@ describe("documentUploadRefusal", () => {
   it("allows a small file and refuses one past the free plan's 2 GB total or 20 MB file", async () => {
     expect(await documentUploadRefusal(admin().client, G1, 1000)).toBeNull();
     expect(await documentUploadRefusal(admin({ used: 2 * 1024 ** 3 }).client, G1, 1000)).toMatch(/2 GB of document storage is full/);
+    expect(await documentUploadRefusal(admin({ held: 2 * 1024 ** 3 }).client, G1, 1000)).toMatch(/Other uploads .* Try again in 15 minutes/);
     expect(await documentUploadRefusal(admin().client, G1, 21 * 1024 ** 2)).toBe("File is too large (max 20 MB).");
   });
 });

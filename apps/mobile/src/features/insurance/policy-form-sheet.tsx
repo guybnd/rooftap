@@ -38,6 +38,7 @@ import {
   type InsuranceApi,
   type InsuranceKind,
   type InsurancePolicy,
+  PRIVATE_POLICY_COSTS_NOTE,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { Chip } from './chip';
@@ -263,6 +264,7 @@ export function PolicyFormSheet({
             <Text className="min-w-0 flex-1 text-sm text-foreground">Just me</Text>
             <Switch checked={f.isPrivate} onChange={f.setPrivate} label="Just me" />
           </View>
+          {costs && f.isPrivate && <Text className="text-xs text-muted-foreground">{PRIVATE_POLICY_COSTS_NOTE}</Text>}
           <FieldRow label="Notes">
             <Input value={f.notes} onChangeText={f.setNotes} placeholder="What it covers, who to call" maxLength={2000} />
           </FieldRow>

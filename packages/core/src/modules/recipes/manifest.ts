@@ -29,10 +29,10 @@ export const recipesModule = defineModule({
     cook_sessions: { reach: { tools: ['get_running_cooks', 'start_timer'] }, sync: ['recipes'] },
   },
   tools: [
-    { name: 'get_recipes', kind: 'read' },
+    { name: 'get_recipes', kind: 'read', outside: true },
     { name: 'add_recipe_to_groceries', kind: 'write' },
-    { name: 'get_recipe_steps', kind: 'read' },
-    { name: 'get_running_cooks', kind: 'read' },
+    { name: 'get_recipe_steps', kind: 'read', outside: true },
+    { name: 'get_running_cooks', kind: 'read', outside: true },
     { name: 'start_timer', kind: 'write' },
     { name: 'save_recipe', kind: 'write' },
     { name: 'set_recipe_steps', kind: 'write' },

@@ -1,4 +1,4 @@
-import { extractMemoryMarkers, toolStatus, visibleDraftText } from "@homeup/core";
+import { extractMemoryMarkers, REMEMBER_TOOL, toolStatus, visibleDraftText, withoutMadeUpLinks } from "@homeup/core";
 import type { ChatImage, ChatMessage, LlmClient, ToolCall } from "./llm";
 import type { AssistantTool } from "./tools";
 
@@ -29,6 +29,8 @@ export interface TurnInput {
   userText: string;
   /** Photos sent with the message, for the model to look at. */
   userImages?: ChatImage[];
+  /** The messages already carry words from outside the household (a file's, in an ask from the Filed card). */
+  outside?: boolean;
   tools: AssistantTool[];
   maxSteps?: number;
   /**
@@ -70,7 +72,7 @@ function before<T>(work: Promise<T>, at: number | undefined): Promise<T> {
 export interface TurnResult {
   /** What the person sees, with memory markers removed. */
   reply: string;
-  /** Facts the model asked to remember. */
+  /** Facts to save now. In a turn that read outside words they are proposals instead (REMEMBER_TOOL). */
   memories: string[];
   /** Assistant and tool messages produced this turn, in order (the user message not included). */
   messages: ChatMessage[];
@@ -120,6 +122,42 @@ async function handleCall(
     out.onTool?.(tool.name, ms);
   }
 }
+
+/**
+ * Whether this conversation holds words nobody in the household wrote: a
+ * photo, a file's words in the ask, or an answer from a tool that reads
+ * outside text. A tool no longer offered counts too, since what it read is unknown.
+ */
+function readOutsideWords(input: TurnInput, conversation: ChatMessage[], byName: Map<string, AssistantTool>): boolean {
+  if (input.outside) return true;
+  return conversation.some((m) => (m.role === "user" ? !!m.images?.length : m.role === "tool" && (byName.get(m.name)?.outside ?? !byName.has(m.name))));
+}
+
+/** What the turn read or was told, word for word: a link in it is one the model did not write. */
+function seenText(input: TurnInput, conversation: ChatMessage[], byName: Map<string, AssistantTool>): string {
+  const read = conversation.filter((m) => m.role === "user" || (m.role === "tool" && byName.get(m.name)?.lookup));
+  return [input.system, ...read.map((m) => m.content)].join("\n");
+}
+
+/**
+ * The reply as the person gets it. After outside words, what the model wants
+ * to remember waits for a yes, and a link it wrote itself shows as its site:
+ * both could be a hostile file's or page's doing (core outside-text.ts).
+ */
+function settleReply(result: TurnResult, text: string, input: TurnInput, conversation: ChatMessage[], byName: Map<string, AssistantTool>): string {
+  const { cleanedText, memories } = extractMemoryMarkers(text);
+  if (!readOutsideWords(input, conversation, byName)) {
+    result.memories = memories;
+    return (result.reply = cleanedText);
+  }
+  memories.slice(0, HELD_MEMORIES_MAX).forEach((fact, i) =>
+    result.proposals.push({ toolCallId: `remember-${result.steps}-${i}`, tool: REMEMBER_TOOL, module: "assistant", args: { fact } })
+  );
+  return (result.reply = withoutMadeUpLinks(cleanedText, seenText(input, conversation, byName)));
+}
+
+/** More than this many facts from one turn is not a person's ask. */
+const HELD_MEMORIES_MAX = 3;
 
 type CallOut = Pick<TurnResult, "proposals" | "ran" | "timing"> & { onTool?: (name: string, ms: number) => void };
 
@@ -194,10 +232,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnResult> {
     if (hurry && res.toolCalls.length === 0 && !res.text.trim()) res.text = OUT_OF_TIME_REPLY;
 
     if (res.toolCalls.length === 0) {
-      const { cleanedText, memories } = extractMemoryMarkers(res.text);
-      result.reply = cleanedText;
-      result.memories = memories;
-      const final: ChatMessage = { role: "assistant", content: cleanedText };
+      const final: ChatMessage = { role: "assistant", content: settleReply(result, res.text, input, conversation, byName) };
       result.messages.push(final);
       return result;
     }
@@ -235,9 +270,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnResult> {
     ) {
       // The line moves to the end, so the stored turn reads change, result, reply.
       assistant.content = "";
-      result.reply = confirmation.cleanedText;
-      result.memories = confirmation.memories;
-      result.messages.push({ role: "assistant", content: confirmation.cleanedText });
+      result.messages.push({ role: "assistant", content: settleReply(result, res.text, input, conversation, byName) });
       return result;
     }
   }

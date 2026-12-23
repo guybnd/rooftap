@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listCostItems, CATEGORY_META, summariseAccounts, summariseSpending, bankRowJoint, costCategoryFromUp, utcDayKey } from "@homeup/core";
+import { listCostItems, CATEGORY_META, summariseAccounts, summariseSpending, bankRowJoint, costCategoryFromUp, utcDayKey, type BankScope } from "@homeup/core";
 import { bankSharing, visibleBankAccounts, visibleBankTransactions } from "@/lib/up-bank";
 import {
   changeBankTransaction,
@@ -8,6 +8,7 @@ import {
   mergeCostLine,
   removeBankLinkRule,
   setBankLinkRule,
+  type BankCaller,
 } from "@/lib/bank-actions";
 import { fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { CATEGORY_CHOICES, costCategoryFrom } from "./costs-tools";
@@ -22,6 +23,11 @@ import { compareStrings } from '@homeup/core';
 export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { admin, userId } = ctx;
   const { tools, tool, groupId } = toolRegistrar(ctx);
+  // The household's chat and a shared device are read by everyone, so there
+  // the tools see and change only what people share (HOUP-1071).
+  const shared = ctx.shared ?? false;
+  const scope: BankScope = shared ? "household" : "all";
+  const caller: BankCaller = { admin, userId, groupId, shared };
 
   const bankResult = (result: { ok: unknown } | { error: string }, body: (ok: never) => unknown) =>
     "error" in result ? fail(result.error) : ok(body(result.ok as never));
@@ -61,6 +67,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
         groupId,
         from: new Date(start).toISOString(),
         to: new Date(end).toISOString(),
+        scope,
         limit: 5000,
       });
       const words = search?.trim().toLowerCase();
@@ -99,7 +106,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
         byCost.set(label, (byCost.get(label) ?? 0) + -t.amount_cents);
       }
       // Balances arrive with servers that have bank_accounts; older ones have none to show.
-      const balances = summariseAccounts(await visibleBankAccounts(admin, userId, groupId).catch(() => []));
+      const balances = summariseAccounts(await visibleBankAccounts(admin, userId, groupId, scope).catch(() => []));
       return ok({
         accounts: balances.accounts.map((a) => ({
           name: a.name,
@@ -161,7 +168,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
       if (category !== undefined) {
         const c = costCategoryFrom(category);
         if (!c || c === "income") return fail(`No Costs category called ${category}. Pick one of: ${CATEGORY_CHOICES}.`);
-        const done = await filePaymentInCategory({ admin, userId, groupId }, payment_id, c);
+        const done = await filePaymentInCategory(caller, payment_id, c);
         if ("error" in done) return fail(done.error);
         filed = {
           cost_item_id: done.ok.costItemId,
@@ -173,7 +180,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
           return ok({ ok: true, id: payment_id, ...filed });
         }
       }
-      const result = await changeBankTransaction({ admin, userId, groupId }, payment_id, { costItemId: cost_item_id, hidden, note });
+      const result = await changeBankTransaction(caller, payment_id, { costItemId: cost_item_id, hidden, note });
       return bankResult(
         result,
         (t: { id: string; description: string; cost_item_id: string | null; hidden: boolean; note: string | null }) => ({
@@ -205,7 +212,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
     async ({ payment_id, name, category, link_future_payments }) => {
       const c = category === undefined ? undefined : costCategoryFrom(category);
       if (c === null || c === "income") return fail(`No Costs category called ${category}. Pick one of: ${CATEGORY_CHOICES}.`);
-      const result = await makeCostFromPayment({ admin, userId, groupId }, payment_id, {
+      const result = await makeCostFromPayment(caller, payment_id, {
         name,
         linkPayee: link_future_payments === true,
         category: c,
@@ -232,7 +239,6 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
       },
     },
     async ({ cost_item_id, match, keep_amount }) => {
-      const caller = { admin, userId, groupId };
       if (match === null) {
         const removed = await removeBankLinkRule(caller, cost_item_id);
         return bankResult(removed, () => ({
@@ -262,7 +268,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
       },
     },
     async ({ cost_item_id, into_cost_item_id }) => {
-      const result = await mergeCostLine({ admin, userId, groupId }, cost_item_id, into_cost_item_id);
+      const result = await mergeCostLine(caller, cost_item_id, into_cost_item_id);
       return bankResult(result, () => ({
         ok: true,
         merged: cost_item_id,

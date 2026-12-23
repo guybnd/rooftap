@@ -32,9 +32,9 @@ describe("sendPushToUsers", () => {
   it("sends to browsers and devices and prunes the dead ones", async () => {
     const tables = {
       push_subscriptions: [
-        { user_id: "u1", endpoint: "https://push/live", p256dh: "k", auth: "a" },
-        { user_id: "u1", endpoint: "https://push/gone", p256dh: "k", auth: "a" },
-        { user_id: "u2", endpoint: "https://push/other", p256dh: "k", auth: "a" },
+        { user_id: "u1", endpoint: "https://push.example/live", p256dh: "k", auth: "a" },
+        { user_id: "u1", endpoint: "https://push.example/gone", p256dh: "k", auth: "a" },
+        { user_id: "u2", endpoint: "https://push.example/other", p256dh: "k", auth: "a" },
       ],
       device_push_tokens: [
         { user_id: "u1", expo_push_token: "ExpoPushToken[live]" },
@@ -54,13 +54,23 @@ describe("sendPushToUsers", () => {
     expect(JSON.parse(webPush.mock.calls[0][1])).toEqual(payload);
     const sentBody = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
     expect(sentBody[0]).toEqual({ to: "ExpoPushToken[live]", title: payload.title, body: payload.body, data: { url: payload.url } });
-    expect(tables.push_subscriptions.map((r) => r.endpoint)).toEqual(["https://push/live", "https://push/other"]);
+    expect(tables.push_subscriptions.map((r) => r.endpoint)).toEqual(["https://push.example/live", "https://push.example/other"]);
     expect(tables.device_push_tokens.map((r) => r.expo_push_token)).toEqual(["ExpoPushToken[live]"]);
+  });
+
+  it("never posts to an address inside the server's own network, and drops it", async () => {
+    const tables = {
+      push_subscriptions: ["https://127.0.0.1:9443/x", "https://[::ffff:10.0.0.1]/x", "http://push.example/x"].map((endpoint) => ({ user_id: "u1", endpoint, p256dh: "k", auth: "a" })),
+      device_push_tokens: [],
+    };
+    const webPush = vi.fn(async () => {});
+    expect(await sendPushToUsers(fakeAdmin(tables), ["u1"], payload, { webPush })).toEqual({ sent: 0, pruned: 3 });
+    expect(webPush).not.toHaveBeenCalled();
   });
 
   it("still sends to devices when browser push isn't configured", async () => {
     const tables = {
-      push_subscriptions: [{ user_id: "u1", endpoint: "https://push/live", p256dh: "k", auth: "a" }],
+      push_subscriptions: [{ user_id: "u1", endpoint: "https://push.example/live", p256dh: "k", auth: "a" }],
       device_push_tokens: [{ user_id: "u1", expo_push_token: "ExpoPushToken[live]" }],
     };
     const result = await sendPushToUsers(fakeAdmin(tables), ["u1"], payload, {

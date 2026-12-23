@@ -72,10 +72,19 @@ describe('webPageUrl', () => {
 
 describe('isPrivateAddress', () => {
   it('knows private and public addresses', () => {
-    for (const a of ['10.1.2.3', '172.16.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1']) {
+    for (const a of [
+      '10.1.2.3', '127.0.0.1', '0.0.0.0', '169.254.169.254', '172.16.0.1', '192.168.1.1', '192.0.0.8', '100.64.0.1', '198.18.0.5',
+      '224.0.0.1', '255.255.255.255', '::1', '::', 'fd00::1', 'fe80::1', 'fec0::1', 'ff02::1', ':::nonsense',
+    ]) {
       expect(isPrivateAddress(a), a).toBe(true);
     }
-    for (const a of ['8.8.8.8', '172.32.0.1', '2606:4700::1111']) expect(isPrivateAddress(a), a).toBe(false);
+    for (const a of ['8.8.8.8', '172.32.0.1', '192.0.78.12', '2606:4700::1111']) expect(isPrivateAddress(a), a).toBe(false);
+  });
+
+  it('sees through IPv6 addresses that carry an IPv4 one', () => {
+    for (const a of ['::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:a9fe:a9fe', '64:ff9b::a9fe:a9fe', '2002:c0a8:0101::1']) expect(isPrivateAddress(a), a).toBe(true);
+    for (const a of ['::ffff:5db8:d822', '2002:5db8:d822::1']) expect(isPrivateAddress(a), a).toBe(false);
+    expect(webPageUrl('http://[::ffff:127.0.0.1]/')).toBeNull();
   });
 });
 

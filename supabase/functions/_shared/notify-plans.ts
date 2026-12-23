@@ -66,6 +66,8 @@ export interface PushTask extends AssigneeFields {
   group_id: string;
   template_key: string | null;
   title: string;
+  /** A Just me to-do: only `assigned_to` hears of it. */
+  private?: boolean | null;
 }
 
 export interface DueTask extends PushTask {
@@ -144,7 +146,8 @@ export function commentSnippet(text: string | null | undefined, max = 80): strin
 
 /**
  * "New comment": to everyone on the task and everyone who commented before,
- * never to the person who wrote it.
+ * never to the person who wrote it. Once the to-do is Just me, only to its
+ * owner: the others can't open it any more.
  */
 export function taskCommentPush(
   task: PushTask,
@@ -162,6 +165,7 @@ export function taskCommentPush(
   if (!url) return null;
   const to = new Set<string>(assigneesOf(task));
   for (const id of priorCommenters) if (id) to.add(id);
+  if (task.private) for (const id of [...to]) if (id !== task.assigned_to) to.delete(id);
   to.delete(comment.user_id);
   for (const id of skip) to.delete(id);
   if (to.size === 0) return null;
@@ -201,12 +205,12 @@ export const COMMENT_TABLES: Record<CommentItem["kind"], { table: string; fkColu
 };
 
 /**
- * The people who can see an item: its owner for a Just me row, else the
- * household. The twin of core comment-mentions.ts itemReaders (checked by
+ * The people who can see an item: its owner for a Just me row (nobody when
+ * the owner is gone), else the household. The twin of core comment-mentions.ts itemReaders (checked by
  * comment-mentions.test.ts).
  */
 export function commentReaders(item: { private?: boolean | null; owner?: string | null }, members: readonly string[]): string[] {
-  if (item.private && item.owner) return members.includes(item.owner) ? [item.owner] : [];
+  if (item.private) return item.owner && members.includes(item.owner) ? [item.owner] : [];
   return [...new Set(members)];
 }
 

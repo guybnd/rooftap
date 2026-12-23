@@ -24,6 +24,7 @@ export async function GET(request: Request) {
       groupId: req.groupId,
       from: new Date(from).toISOString(),
       to: new Date(to).toISOString(),
+      scope: "all",
     });
     return NextResponse.json(summariseSpending(rows, month));
   } catch (err) {

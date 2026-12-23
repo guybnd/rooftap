@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoRefusal } from "@/lib/demo-account/limits";
 import {
   homeAssistantBaseUrl,
   homeAssistantTokenLast4,
@@ -57,6 +58,8 @@ export async function PUT(request: Request) {
   const ctx = await assistantRequest();
   if ("error" in ctx) return ctx.error;
   if (!ctx.isOwner) return assistantErrorResponse(403, OWNERS_ONLY);
+  const demo = demoRefusal(ctx.userId);
+  if (demo) return demo;
   const body = ((await request.json().catch(() => null)) ?? {}) as HomeAssistantSaveInput;
   const existing = await homeAssistantRow(ctx.admin, ctx.groupId);
 

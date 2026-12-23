@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoRefusal } from "@/lib/demo-account/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
 import { checkAuthorizeRequest, createAuthorizationCode, redirectWith } from "@/lib/mcp-oauth";
@@ -24,6 +25,8 @@ export async function POST(req: Request) {
   if (params.get("decision") !== "allow") {
     return NextResponse.redirect(redirectWith(request.redirectUri, { error: "access_denied", state: request.state }), 303);
   }
+  const refused = demoRefusal(user.id);
+  if (refused) return refused;
   const code = await createAuthorizationCode(admin, user.id, request, params.get("shared_device") === "on");
   return NextResponse.redirect(redirectWith(request.redirectUri, { code, state: request.state }), 303);
 }

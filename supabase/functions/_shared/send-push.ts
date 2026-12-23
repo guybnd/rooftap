@@ -7,6 +7,7 @@
 // client and Next app use, so no key reformatting is needed.
 import webpush from "npm:web-push@3.6.7";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.111.0";
+import { householdReaders } from "./push-readers.ts";
 import {
   expoMessage,
   isStaleWebPushStatus,
@@ -205,17 +206,21 @@ export async function sendWebPush(sub: PushRow, payload: PushPayload): Promise<S
 
 /**
  * Fan a single payload out to every web-push subscription AND native device
- * token belonging to `userIds`, pruning stale/unregistered entries
- * afterwards. Returns combined counts for logging.
+ * token belonging to the ones of `userIds` who are in household `groupId`,
+ * pruning stale/unregistered entries afterwards. Returns combined counts for
+ * logging.
  */
 export async function sendToUsers(
   admin: SupabaseClient,
+  groupId: string,
   userIds: string[],
   payload: PushPayload,
 ): Promise<{ sent: number; pruned: number }> {
+  const readers = await householdReaders(admin, groupId, userIds);
+  if (readers.length === 0) return { sent: 0, pruned: 0 };
   const [subs, deviceTokens] = await Promise.all([
-    fetchSubscriptionsForUsers(admin, userIds),
-    fetchDeviceTokensForUsers(admin, userIds),
+    fetchSubscriptionsForUsers(admin, readers),
+    fetchDeviceTokensForUsers(admin, readers),
   ]);
 
   const stale: string[] = [];

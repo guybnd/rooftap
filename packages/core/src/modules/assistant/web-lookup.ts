@@ -203,14 +203,16 @@ export function webPageUrl(value: unknown): URL | null {
 
 /**
  * True for an address a server must never fetch from a model's link: loopback,
- * private, link-local (cloud metadata), carrier NAT, multicast and the like.
+ * private, link-local (cloud metadata), carrier NAT, multicast and the like,
+ * also when an IPv6 address carries it (::ffff:7f00:1 is 127.0.0.1). The one
+ * list of such addresses; the server's public-fetch.ts asks it at dial time.
  * Host names that aren't IP literals return false; the caller checks what
  * they resolve to.
  */
 export function isPrivateAddress(address: string): boolean {
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(address);
   if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    const [a, b, c] = [Number(v4[1]), Number(v4[2]), Number(v4[3])];
     return (
       a === 0 ||
       a === 10 ||
@@ -219,24 +221,51 @@ export function isPrivateAddress(address: string): boolean {
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
-      (a === 192 && b === 0) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) || // the rest of 192.0/16 is public (WordPress.com)
       (a === 198 && (b === 18 || b === 19)) ||
       a >= 224
     );
   }
   if (!address.includes(':')) return false;
-  const v6 = address.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (mapped) return isPrivateAddress(mapped[1]);
+  const groups = expandIPv6(address);
+  // Unreadable counts as private.
+  if (!groups) return true;
+  const carried = embeddedIPv4(groups);
+  if (carried) return isPrivateAddress(carried);
+  const first = groups[0];
   return (
-    v6 === '::' ||
-    v6 === '::1' ||
-    v6.startsWith('fc') ||
-    v6.startsWith('fd') ||
-    /^fe[89ab]/.test(v6) ||
-    v6.startsWith('ff') ||
-    v6.startsWith('::ffff:')
+    (first & 0xfe00) === 0xfc00 || // private (fc00::/7)
+    (first & 0xffc0) === 0xfe80 || // link-local
+    (first & 0xffc0) === 0xfec0 || // site-local
+    (first & 0xff00) === 0xff00 // multicast
   );
+}
+
+/** The IPv4 address an IPv6 address carries (::a.b.c.d, ::ffff:a.b.c.d, 64:ff9b::/96, 2002::/16), if any. */
+function embeddedIPv4(groups: number[]): string | null {
+  const ipv4 = (hi: number, lo: number) => [hi >> 8, hi & 255, lo >> 8, lo & 255].join('.');
+  const zeros = (from: number, to: number) => groups.slice(from, to).every((g) => g === 0);
+  if (zeros(0, 5) && (groups[5] === 0xffff || groups[5] === 0)) return ipv4(groups[6], groups[7]);
+  if (groups[0] === 0x64 && groups[1] === 0xff9b && zeros(2, 6)) return ipv4(groups[6], groups[7]);
+  if (groups[0] === 0x2002) return ipv4(groups[1], groups[2]);
+  return null;
+}
+
+/** An IPv6 address as its eight 16-bit groups, or null when it isn't one. */
+function expandIPv6(v6: string): number[] | null {
+  let text = v6.toLowerCase().split('%')[0];
+  const dotted = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) {
+    const [a, b, c, d] = dotted[1].split('.').map(Number);
+    text = text.slice(0, -dotted[1].length) + `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = text.split('::');
+  const part = (s: string | undefined) => (s ? s.split(':').map((g) => parseInt(g, 16)) : []);
+  const left = part(head);
+  const right = part(tail);
+  const fill = tail === undefined ? 0 : 8 - left.length - right.length;
+  const groups = [...left, ...Array(Math.max(0, fill)).fill(0), ...right];
+  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? groups : null;
 }
 
 /** Where "near me" searches start from this turn. */

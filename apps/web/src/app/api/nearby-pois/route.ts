@@ -1,5 +1,6 @@
 import { reportError } from "@homeup/core";
 import { NextRequest, NextResponse } from "next/server";
+import { lookupRefusal } from "@/lib/limits";
 import { getSessionUser } from "@/lib/supabase/session";
 import { queryOverpass } from "@/lib/gateways/overpass";
 import type { NearbyPOI } from '@homeup/core';
@@ -58,7 +59,8 @@ function parseElements(elements: OverpassElement[], south: number, west: number,
 export async function GET(request: NextRequest) {
   // Signed-in people only: the middleware lets any request with a Bearer
   // header through to /api, so the route checks the token itself.
-  if (!(await getSessionUser())) {
+  const user = await getSessionUser();
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { searchParams } = request.nextUrl;
@@ -86,6 +88,9 @@ export async function GET(request: NextRequest) {
   if (cached && cached.expires > Date.now()) {
     return NextResponse.json({ pois: cached.pois });
   }
+
+  const refused = await lookupRefusal(user.id);
+  if (refused) return refused;
 
   try {
     const query = buildBBoxQuery(south, west, north, east);

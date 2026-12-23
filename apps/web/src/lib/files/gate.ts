@@ -290,14 +290,15 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
       if (spec.upload.maxBytes && sizeBytes > spec.upload.maxBytes) return { ok: false, status: 400, error: "File is too large." };
       if (!isUuid(itemId) || !(await isMember(groupId))) return { ok: false, status: 404, error: "Not found" };
       if (!(await spec.upload.itemOk(admin, groupId, itemId, userId))) return { ok: false, status: 404, error: "Not found" };
-      if (spec.upload.area === "documents" || spec.upload.area === "cost-documents") {
-        // Each household's cap comes from its plan (packages/core/src/entitlements.ts).
-        const refusal = await documentUploadRefusal(admin, groupId, sizeBytes);
-        if (refusal) return { ok: false, status: 400, error: refusal };
-      }
       const origin = webOrigin(req.origin);
       if (origin && !(await browserMayUpload(stores.primary, origin))) {
         return { ok: false, status: 400, error: BROWSER_BLOCKED_ERROR };
+      }
+      if (spec.upload.area === "documents" || spec.upload.area === "cost-documents") {
+        // Each household's cap comes from its plan (packages/core/src/entitlements.ts).
+        // Last, because it holds the space.
+        const refusal = await documentUploadRefusal(admin, groupId, sizeBytes);
+        if (refusal) return { ok: false, status: 400, error: refusal };
       }
       const path = `${groupId}/${itemId}/${randomUUID()}-${safeFileName(filename)}`;
       const { url, headers } = await stores.primary.uploadUrl(`${spec.upload.area}/${path}`, mimeType, sizeBytes, UPLOAD_URL_TTL_SECONDS);

@@ -66,12 +66,7 @@ export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     async ({ name, aisle, quantity, unit, status, notes, price_cents, shelf_life_days, expiry_date, is_essential, private: isPrivate }) => {
       // Like the app's quick add: the list keeps every item, so a name already
       // there comes back to needed instead of being added twice.
-      const [existing] = await db.rows<GroceryItem>("grocery_items", (q) =>
-        q.ilike(
-          "name",
-          name.trim().replace(/[\\%_]/g, (c: string) => `\\${c}`),
-        ),
-      );
+      const [existing] = await db.named<GroceryItem>("grocery_items", "name", name);
       if (existing) {
         if (existing.status === "needed") {
           return ok({ outcome: "already_needed", id: existing.id, name: existing.name });

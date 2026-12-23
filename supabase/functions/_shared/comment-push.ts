@@ -104,7 +104,7 @@ export async function sendCommentPushes(
     );
     if (plan) {
       tagged = plan.to;
-      const r = await sendToUsers(admin, plan.to, plan.payload);
+      const r = await sendToUsers(admin, loaded.groupId, plan.to, plan.payload);
       sent += r.sent;
       pruned += r.pruned;
     }
@@ -124,7 +124,7 @@ export async function sendCommentPushes(
       tagged,
     );
     if (plan) {
-      const r = await sendToUsers(admin, plan.to, plan.payload);
+      const r = await sendToUsers(admin, loaded.groupId, plan.to, plan.payload);
       sent += r.sent;
       pruned += r.pruned;
     }

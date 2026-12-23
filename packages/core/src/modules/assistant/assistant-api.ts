@@ -26,6 +26,7 @@ import {
 import { createAssistantStreamReader, type AssistantStreamEvent } from './assistant-stream';
 import { scoutTitle } from '../shopper/shopper-scout';
 import { SEND_FEEDBACK_TOOL } from './feedback';
+import { REMEMBER_TOOL } from './assistant-prompt';
 import type { WebHere } from './web-lookup';
 import { focusLink, itemLink, type FocusKind } from './assistant-links';
 import { shareInFlight } from '../../share-in-flight';
@@ -694,6 +695,7 @@ export function describeProposal(tool: string, module: AssistantScope, args: Rec
   }
   // The whole message, so the person sees exactly what leaves the household.
   if (tool === SEND_FEEDBACK_TOOL) return `Send this to the Rooftap team: ${quoted(args.message)}`;
+  if (tool === REMEMBER_TOOL) return `Remember for later chats: ${quoted(args.fact)}`;
   if (tool === 'start_scout') return `Ask Scout to find ${quoted(typeof args.text === 'string' ? scoutTitle({ text: args.text }) : null)}`;
   const specific = bankProposal(tool, args) ?? moduleProposal(tool, args);
   if (specific) return specific;

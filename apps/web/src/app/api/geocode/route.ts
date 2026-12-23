@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { lookupRefusal } from "@/lib/limits";
 import { getSessionUser } from "@/lib/supabase/session";
 import { geocodeAddress } from "@/lib/gateways/maps";
 
@@ -20,6 +21,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Missing address" }, { status: 400 });
   }
   const suburb = searchParams.get("suburb");
+
+  const refused = await lookupRefusal(user.id);
+  if (refused) return refused;
 
   const coords = await geocodeAddress(address, suburb);
   if (!coords) {

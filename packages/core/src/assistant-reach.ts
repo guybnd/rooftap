@@ -39,6 +39,8 @@ const PLATFORM_TABLES: Record<string, Reach> = {
   morning_summary_pushes: { none: SERVER },
   personal_access_tokens: { none: ACCOUNT },
   pat_rate_limits: { none: SERVER },
+  user_call_counts: { none: SERVER },
+  document_upload_holds: { none: SERVER },
   oauth_clients: { none: ACCOUNT },
   oauth_authorization_codes: { none: ACCOUNT },
   oauth_tokens: { none: ACCOUNT },

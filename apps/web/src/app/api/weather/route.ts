@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { lookupRefusal } from "@/lib/limits";
 import { getSessionUser } from "@/lib/supabase/session";
 import { openMeteoForecastUrl } from "@homeup/core";
 
@@ -67,7 +68,8 @@ function setCacheEntry(key: string, data: WeatherPayload): void {
 export async function GET(request: NextRequest) {
   // Signed-in people only: the middleware lets any request with a Bearer
   // header through to /api, so the route checks the token itself.
-  if (!(await getSessionUser())) {
+  const user = await getSessionUser();
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const latParam = request.nextUrl.searchParams.get("lat");
@@ -88,6 +90,9 @@ export async function GET(request: NextRequest) {
   if (cached && cached.expiresAt > Date.now()) {
     return NextResponse.json(cached.data);
   }
+
+  const refused = await lookupRefusal(user.id);
+  if (refused) return refused;
 
   const url = openMeteoForecastUrl({
     latitude: String(lat),

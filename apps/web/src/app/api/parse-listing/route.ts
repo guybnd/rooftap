@@ -9,12 +9,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { serverFiles } from "@/lib/files/server-files";
 import { getSessionUser } from "@/lib/supabase/session";
 import { requireModules } from "@/lib/server-modules";
-import { assertPublicUrl } from "@/lib/event-page";
+import { fetchPublic, readCapped, readWhole } from "@/lib/public-fetch";
 import { APARTMENT_PHOTO_URL_TTL_SECONDS } from "@homeup/core";
 
 export const maxDuration = 60;
 
 
+const LISTING_BYTES_MAX = 8_000_000;
+const PDF_BYTES_MAX = 40_000_000;
 const REA_LISTING_RE = /^https?:\/\/(www\.)?realestate\.com\.au\/property-[^?#]+/;
 
 function toReaPdfUrl(url: string): string | null {
@@ -25,18 +27,20 @@ function toReaPdfUrl(url: string): string | null {
 }
 
 async function fetchPdf(pdfUrl: string): Promise<ArrayBuffer> {
-  const res = await fetch(pdfUrl, {
+  const { res } = await fetchPublic(pdfUrl, {
     headers: {
       "User-Agent":
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36",
       Accept: "application/pdf,*/*",
     },
-    signal: AbortSignal.timeout(30_000),
+    timeoutMs: 30_000,
   });
   if (!res.ok) {
     throw new Error(`Failed to fetch PDF (HTTP ${res.status})`);
   }
-  return res.arrayBuffer();
+  const pdf = await readWhole(res, PDF_BYTES_MAX);
+  if (!pdf) throw new Error("The PDF is too big");
+  return pdf.buffer;
 }
 
 async function fetchListingHtml(url: string): Promise<string> {
@@ -57,36 +61,24 @@ async function fetchListingHtml(url: string): Promise<string> {
     return res.text();
   }
 
-  // A pasted link must not reach the server's own network (localhost, the
-  // LAN, cloud metadata), so every hop of a redirect is checked too.
-  let target = await assertPublicUrl(url);
-  let res: Response | null = null;
-  for (let hop = 0; hop < 5; hop++) {
-    res = await fetch(target, {
-      redirect: "manual",
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language": "en-AU,en;q=0.9",
-        "Sec-Fetch-Dest": "document",
-        "Sec-Fetch-Mode": "navigate",
-        "Sec-Fetch-Site": "none",
-        "Upgrade-Insecure-Requests": "1",
-      },
-      signal: AbortSignal.timeout(15_000),
-    });
-    const location = res.headers.get("location");
-    if (res.status < 300 || res.status >= 400 || !location) break;
-    target = await assertPublicUrl(new URL(location, target).toString());
-    res = null;
-  }
-  if (!res) throw new Error("The listing link redirected too many times.");
+  const { res } = await fetchPublic(url, {
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36",
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+      "Accept-Language": "en-AU,en;q=0.9",
+      "Sec-Fetch-Dest": "document",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Site": "none",
+      "Upgrade-Insecure-Requests": "1",
+    },
+    timeoutMs: 15_000,
+  });
 
   if (!res.ok) {
     throw new Error(`Listing site returned HTTP ${res.status}. Try a domain.com.au link, or add SCRAPER_API_KEY.`);
   }
-  return res.text();
+  return readCapped(res, LISTING_BYTES_MAX);
 }
 
 export async function POST(request: Request) {

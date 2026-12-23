@@ -6,6 +6,8 @@ import { NextRequest } from "next/server";
 // push/device-token/route.test.ts's shape for a Bearer-capable getSessionUser
 // route, plus the geocodeAddress found/not-found branches.
 const getSessionUserMock = vi.fn();
+const lookupRefusalMock = vi.fn(async (): Promise<Response | null> => null);
+vi.mock("@/lib/limits", () => ({ lookupRefusal: lookupRefusalMock }));
 vi.mock("@/lib/supabase/session", () => ({ getSessionUser: getSessionUserMock }));
 
 const geocodeAddressMock = vi.fn();

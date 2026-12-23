@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoRefusal } from "@/lib/demo-account/limits";
 import { isBankShareMode, upTokenLast4, upTokenLooksValid, type BankShareMode, type UpBankSaveInput, type UpBankSyncResult } from "@homeup/core";
 import { canStoreHouseholdKeys, decryptHouseholdKey, encryptHouseholdKey } from "@/lib/ai/household-keys";
 import {
@@ -65,6 +66,8 @@ export async function PUT(request: Request) {
   const shareMode = body.shareMode ?? (body.shared === undefined ? undefined : body.shared ? "all" : "none");
   const existing = await upConnectionRow(req.admin, req.userId);
   const pasted = typeof body.token === "string" ? body.token.trim() : "";
+  const refused = pasted ? demoRefusal(req.userId) : null;
+  if (refused) return refused;
 
   if (body.autoCosts !== undefined && typeof body.autoCosts !== "boolean") {
     return NextResponse.json({ error: "Filing payments as costs is on or off." }, { status: 400 });

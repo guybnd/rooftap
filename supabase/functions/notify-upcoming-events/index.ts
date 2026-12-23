@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
         if (daysBefore === null) continue;
         const text = eventReminderPayload(event, daysBefore, timeZone);
         const forecast = await forecastFor(event, timeZone);
-        const result = await sendToUsers(admin, [userId], eventReminderPush(event, daysBefore, timeZone, text, forecast));
+        const result = await sendToUsers(admin, event.group_id, [userId], eventReminderPush(event, daysBefore, timeZone, text, forecast));
         sent += result.sent;
         pruned += result.pruned;
       }

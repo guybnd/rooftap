@@ -52,6 +52,7 @@ const PERSONAL = new Set([
   "user_settings.user_id",
   "warranty_asset_comments.user_id",
   "wishlist_items.user_id", // a person's own wish list
+  "user_call_counts.user_id",
 ]);
 
 // Line comments first: a "--" comment can hold a "/*" (such as "api/calendar/*").

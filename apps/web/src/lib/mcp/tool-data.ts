@@ -1,5 +1,5 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { canSee as canSeeRow, TABLE_PRIVACY, type PrivacyRule } from "@homeup/core";
+import { assigneePatch, canSee as canSeeRow, TABLE_PRIVACY, type PrivacyRule } from "@homeup/core";
 
 // The privacy layer for the Assistant's household tools.
 //
@@ -130,6 +130,17 @@ function guardWrite(q: Query, table: ToolTable, viewer: Viewer): Query {
   return q;
 }
 
+/** A private row can only ever be the writer's own, as the database's WITH CHECK says to a person in the app. */
+function checkOwn(table: ToolTable, row: Row, viewer: Viewer): void {
+  const rule = ruleOf(table);
+  if (rule.kind !== "private" || !row.private || row[rule.owner] === viewer.userId) return;
+  throw new Error(
+    rule.owner === "assigned_to"
+      ? "A Just me item is only for one person, so it can't be for someone else."
+      : "Only the person who added it can make it Just me.",
+  );
+}
+
 function check(res: Result): void {
   if (res.error) throw new Error(res.error.message);
 }
@@ -150,6 +161,23 @@ export function toolData(admin: Admin, viewer: Viewer) {
     return ((res.data ?? []) as Row[]).filter((r) => canSee(table, r, viewer)) as T[];
   }
 
+  /**
+   * A change to who sees rows (private, or a private row's owner), as the
+   * database would hold a person to it. "Just me" on an item kept by its
+   * assignee makes it the writer's (core privateTogglePatch); on one kept by
+   * who added it, only that person may.
+   */
+  async function ownPatch(table: ToolTable, ids: string[], patch: object): Promise<object> {
+    const rule = ruleOf(table);
+    if (rule.kind !== "private" || !("private" in patch || rule.owner in patch)) return patch;
+    const mine =
+      (patch as Row).private === true && rule.owner === "assigned_to" && !("assigned_to" in patch)
+        ? { ...patch, ...assigneePatch([viewer.userId], table === "household_tasks") }
+        : patch;
+    for (const r of await rows<Row>(table, (q) => q.in("id", ids))) checkOwn(table, { ...r, ...mine }, viewer);
+    return mine;
+  }
+
   return {
     viewer,
 
@@ -164,10 +192,21 @@ export function toolData(admin: Admin, viewer: Viewer) {
       return (await rows<T>(table, (q) => q.eq("id", id)))[0] ?? null;
     },
 
+    /**
+     * The rows whose text column reads exactly this, whatever the case. The
+     * database reads *, % and _ as wildcards, so the match is made here.
+     */
+    async named<T>(table: ToolTable, column: string, text: string): Promise<T[]> {
+      const wanted = text.trim().toLowerCase();
+      const near = await rows<Row>(table, (q) => q.ilike(column, text.trim().replace(/[\\%*]/g, "_")));
+      return near.filter((r) => String(r[column] ?? "").trim().toLowerCase() === wanted) as T[];
+    },
+
     /** Adds rows to the household (group_id is always this household). */
     async insert(table: ToolTable, row: object | object[]): Promise<void> {
       const list = (Array.isArray(row) ? row : [row]).map((r) => ({ ...r, group_id: viewer.groupId }));
       if (list.length === 0) return;
+      for (const r of list) checkOwn(table, r, viewer);
       check((await from(table).insert(Array.isArray(row) ? list : list[0])) as Result);
     },
 
@@ -175,7 +214,8 @@ export function toolData(admin: Admin, viewer: Viewer) {
     async update(table: ToolTable, ids: string | readonly string[], patch: object): Promise<void> {
       const list = typeof ids === "string" ? [ids] : [...ids];
       if (list.length === 0) return;
-      const q = from(table).update(patch).eq("group_id", viewer.groupId).in("id", list);
+      const own = await ownPatch(table, list, patch);
+      const q = from(table).update(own).eq("group_id", viewer.groupId).in("id", list);
       check((await guardWrite(q, table, viewer)) as Result);
     },
 

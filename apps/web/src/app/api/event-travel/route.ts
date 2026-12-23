@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MAPBOX_PROFILE, isTravelMode } from "@homeup/core";
 import { geocodeAddress, mapToken, routeBetween, type RouteProfile } from "@/lib/gateways/maps";
+import { lookupRefusal } from "@/lib/limits";
 import { getSessionUser } from "@/lib/supabase/session";
 
 // Calendar "time to leave": travel minutes from the household's home
@@ -34,6 +35,9 @@ export async function GET(request: NextRequest) {
   const key = `${place.toLowerCase()}|${mode}|${origin}`;
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return NextResponse.json({ minutes: hit.minutes });
+
+  const refused = await lookupRefusal(user.id);
+  if (refused) return refused;
 
   let minutes: number | null = null;
   try {

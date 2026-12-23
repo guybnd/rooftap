@@ -1,4 +1,4 @@
-import { householdEntitlements } from "@/lib/limits";
+import { holdDocumentSpace, householdEntitlements, storedDocumentBytes } from "@/lib/limits";
 import {
   DOCUMENTS_BUCKET,
   SUPABASE_DOCUMENT_MAX_BYTES,
@@ -24,19 +24,21 @@ type Admin = ReturnType<typeof createAdminClient>;
 /**
  * Why this household can't store a file of this size, in words for the
  * person, or null when it can: one file's cap and the household's total
- * both come from its plan (packages/core/src/entitlements.ts).
+ * both come from its plan (packages/core/src/entitlements.ts). The space is
+ * held from this moment, so call it once, right before the upload.
  */
 export async function documentUploadRefusal(admin: Admin, groupId: string, sizeBytes: number): Promise<string | null> {
   const entitlements = await householdEntitlements(admin, groupId);
   const limit = documentFileLimit(entitlements);
   if (sizeBytes > limit.bytes) return `File is too large (max ${limit.label}).`;
   const total = documentStorageLimit(entitlements);
-  if (total) {
-    const { data: used, error } = await admin.rpc("group_document_bytes", { target_group_id: groupId });
-    if (error) throw new Error(`group_document_bytes: ${error.message}`);
-    if (Number(used ?? 0) + sizeBytes > total.bytes) {
-      return `Your household's ${total.label} of document storage is full. Delete some documents to make room.`;
+  if (total && !(await holdDocumentSpace(admin, groupId, sizeBytes, total.bytes))) {
+    // Uploads that started in the last minutes hold their space, also one that
+    // failed halfway. Say so when that is all that is in the way.
+    if (sizeBytes + (await storedDocumentBytes(admin, groupId)) <= total.bytes) {
+      return "Other uploads are using the last of your document storage. Try again in 15 minutes.";
     }
+    return `Your household's ${total.label} of document storage is full. Delete some documents to make room.`;
   }
   return null;
 }

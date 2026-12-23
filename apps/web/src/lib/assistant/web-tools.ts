@@ -1,13 +1,12 @@
 import { reportError } from "@homeup/core";
 import { serpapiRequest, serperRequest } from "@/lib/gateways/web-search";
-import { lookup as dnsLookup } from "node:dns/promises";
+import { PublicLinkError, fetchPublic, readCapped, readWhole, type Dial } from "@/lib/public-fetch";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   READ_PAGE_TOOL,
   WEB_PAGES_PER_DAY,
   WEB_SEARCHES_PER_DAY,
   WEB_SEARCH_TOOL,
-  isPrivateAddress,
   pageLinks,
   pageRecipe,
   pageImage,
@@ -39,7 +38,6 @@ const TIMEOUT_MS = 12_000;
 const SEARCH_COST_MICROS = { serper: 1_000, serpapi: 15_000 } as const;
 type SearchProvider = keyof typeof SEARCH_COST_MICROS;
 const PAGE_BYTES_MAX = 2_000_000;
-const REDIRECTS_MAX = 4;
 
 /** The links in a piece of text, each in the form read_page compares (see `linkKey`). */
 export function linksIn(text: string): string[] {
@@ -82,88 +80,39 @@ async function withinAllowance(admin: SupabaseClient, groupId: string, kind: Web
   return data === true;
 }
 
-/** The URL, once its host resolves only to public addresses. */
-async function publicUrl(raw: string): Promise<URL | null> {
-  const url = webPageUrl(raw);
-  if (!url) return null;
-  const host = url.hostname.replace(/^\[|\]$/g, "");
+/** Opens a public link, with the Assistant's words for what went wrong. */
+async function openPublic(raw: string, accept: string, dial?: Dial): Promise<{ url: URL; res: Response } | { error: string }> {
   try {
-    const addresses = await dnsLookup(host, { all: true });
-    if (addresses.length === 0 || addresses.some((a) => isPrivateAddress(a.address))) return null;
-  } catch {
-    return null;
+    const opened = await fetchPublic(raw, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; RooftapAssistant/1.0)", Accept: accept },
+      timeoutMs: TIMEOUT_MS,
+      dial,
+    });
+    return opened.res.ok ? opened : { error: `The page answered ${opened.res.status}.` };
+  } catch (err) {
+    return { error: err instanceof PublicLinkError ? err.message : "The page didn't answer." };
   }
-  return url;
-}
-
-/** Opens a public link, following redirects by hand so each hop is checked like the first. */
-async function openPublic(raw: string, accept: string, fetchImpl: typeof fetch): Promise<{ url: URL; res: Response } | { error: string }> {
-  let next = raw;
-  for (let hop = 0; hop <= REDIRECTS_MAX; hop++) {
-    const url = await publicUrl(next);
-    if (!url) return { error: "That link can't be opened." };
-    let res: Response;
-    try {
-      res = await fetchImpl(url, {
-        redirect: "manual",
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; RooftapAssistant/1.0)", Accept: accept },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch {
-      return { error: "The page didn't answer." };
-    }
-    const location = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && location) {
-      next = new URL(location, url).toString();
-      continue;
-    }
-    if (!res.ok) return { error: `The page answered ${res.status}.` };
-    return { url, res };
-  }
-  return { error: "The page redirects too many times." };
 }
 
 /** Opens a page. */
-export async function fetchPage(raw: string, fetchImpl: typeof fetch = fetch): Promise<{ url: string; html: string } | { error: string }> {
-  const opened = await openPublic(raw, "text/html,text/plain;q=0.9", fetchImpl);
+export async function fetchPage(raw: string, dial?: Dial): Promise<{ url: string; html: string } | { error: string }> {
+  const opened = await openPublic(raw, "text/html,text/plain;q=0.9", dial);
   if ("error" in opened) return opened;
   const type = opened.res.headers.get("content-type") ?? "";
   if (type && !/text\/html|text\/plain|application\/xhtml/i.test(type)) return { error: "That link isn't a web page." };
-  return { url: opened.url.toString(), html: await readCapped(opened.res) };
+  return { url: opened.url.toString(), html: await readCapped(opened.res, PAGE_BYTES_MAX) };
 }
 
 const IMAGE_BYTES_MAX = 8_000_000;
 
 /** Downloads a picture from a public link: its bytes, at most 8 MB. */
-export async function fetchImage(raw: string, fetchImpl: typeof fetch = fetch): Promise<{ bytes: Uint8Array } | { error: string }> {
-  const opened = await openPublic(raw, "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8", fetchImpl);
+export async function fetchImage(raw: string, dial?: Dial): Promise<{ bytes: Uint8Array } | { error: string }> {
+  const opened = await openPublic(raw, "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8", dial);
   if ("error" in opened) return opened;
   const type = opened.res.headers.get("content-type") ?? "";
   if (!/^image\//i.test(type) || /svg/i.test(type)) return { error: "That link isn't a picture." };
-  const length = Number(opened.res.headers.get("content-length") ?? 0);
-  if (length > IMAGE_BYTES_MAX) return { error: "The picture is too big." };
-  const buf = new Uint8Array(await opened.res.arrayBuffer());
-  if (buf.byteLength > IMAGE_BYTES_MAX) return { error: "The picture is too big." };
-  return { bytes: buf };
-}
-
-async function readCapped(res: Response): Promise<string> {
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let out = "";
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    out += decoder.decode(value, { stream: true });
-    if (bytes >= PAGE_BYTES_MAX) {
-      await reader.cancel();
-      break;
-    }
-  }
-  return out;
+  const bytes = await readWhole(opened.res, IMAGE_BYTES_MAX);
+  return bytes ? { bytes } : { error: "The picture is too big." };
 }
 
 /** One search through Serper: its JSON answer, in the same shapes the core parsers read. */
@@ -275,6 +224,7 @@ export async function webTools(
     module: "assistant",
     gate: "run",
     lookup: true,
+    outside: true,
     run: async (args) => {
       const query = typeof args.query === "string" ? args.query.trim().slice(0, 200) : "";
       if (!query) return fail("The search is empty.");
@@ -339,6 +289,7 @@ function readPageTool(admin: SupabaseClient, groupId: string, capped: boolean, a
     module: "assistant",
     gate: "run",
     lookup: true,
+    outside: true,
     run: async (args) => {
       const key = linkKey(args.url);
       if (!key) return fail("That link can't be opened.");

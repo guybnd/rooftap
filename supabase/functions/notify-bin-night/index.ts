@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
       if (markError) throw markError;
       nights += 1;
 
-      const result = await sendToUsers(admin, readers, binNightPush(plan.group_id, collection, bins));
+      const result = await sendToUsers(admin, plan.group_id, readers, binNightPush(plan.group_id, collection, bins));
       sent += result.sent;
       pruned += result.pruned;
     }

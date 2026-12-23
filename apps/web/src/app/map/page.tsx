@@ -62,7 +62,7 @@ function MapPage() {
 
   const [tab, setTab] = useState<MapTab>("itinerary");
   const [backfilling, setBackfilling] = useState(false);
-  const [backfillResult, setBackfillResult] = useState<{ updated: number; failed: number } | null>(null);
+  const [backfillResult, setBackfillResult] = useState<string | null>(null);
 
   const missingCoords = apartments.filter((a) => a.lat == null || a.lng == null).length;
 
@@ -82,7 +82,11 @@ function MapPage() {
     try {
       const res = await api.fetch("/api/geocode-backfill", { method: "POST" }, { timeoutMs: null });
       const data = await res.json();
-      setBackfillResult({ updated: data.updated, failed: data.failed });
+      if (!res.ok) {
+        setBackfillResult(data.error ?? "That didn't work. Try again.");
+        return;
+      }
+      setBackfillResult(`${data.updated} located${data.failed > 0 ? `, ${data.failed} failed` : ""}`);
       if (data.updated > 0) await refresh();
     } finally {
       setBackfilling(false);
@@ -120,8 +124,7 @@ function MapPage() {
               </Button>
               {backfillResult && (
                 <p className="text-xs text-muted-foreground">
-                  {backfillResult.updated} located
-                  {backfillResult.failed > 0 ? `, ${backfillResult.failed} failed` : ""}
+                  {backfillResult}
                 </p>
               )}
             </div>

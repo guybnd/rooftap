@@ -141,6 +141,12 @@ describe('new comment', () => {
     expect(plan?.payload).toMatchObject({ title: 'New comment: Paint the fence', body: 'Done the first coat', tag: 'comment-t1' });
   });
 
+  it('tells only the owner once the to-do is Just me', () => {
+    const mine = { ...t, private: true, assigned_to: 'ann', assignees: ['ann'] };
+    expect(taskCommentPush(mine, { user_id: 'ann', content: 'Clinic at 3' }, ['ben', 'cat'], ALL)).toBeNull();
+    expect(taskCommentPush(mine, { user_id: 'ben', content: 'hi' }, ['ben', 'cat'], ALL)?.to).toEqual(['ann']);
+  });
+
   it('sends nothing when the writer is the only person involved', () => {
     expect(taskCommentPush({ ...t, assigned_to: 'ann', assignees: ['ann'] }, { user_id: 'ann', content: 'note' }, ['ann'], ALL)).toBeNull();
   });

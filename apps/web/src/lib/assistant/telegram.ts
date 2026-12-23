@@ -128,7 +128,13 @@ async function send(api: TelegramApi, chatId: number, html: string, extra: Recor
       .call("sendMessage", { chat_id: chatId, text: parts[i], parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(last ? extra : {}) })
       .catch(async () => {
         // If Telegram rejects the HTML, the plain text still gets through.
-        await api.call("sendMessage", { chat_id: chatId, text: parts[i].replace(/<[^>]+>/g, ""), ...(last ? extra : {}) });
+        await api.call("sendMessage", {
+          chat_id: chatId,
+          text: parts[i].replace(/<[^>]+>/g, ""),
+          // Off here too: a preview makes Telegram open the link before anyone taps it.
+          link_preview_options: { is_disabled: true },
+          ...(last ? extra : {}),
+        });
       });
   }
 }

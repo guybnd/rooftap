@@ -2,6 +2,7 @@ import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RECIPE_PHOTO_BUCKET, RECIPE_PHOTO_MAX_SIDE, recipePhotoPath } from "@homeup/core";
 import { fetchImage } from "@/lib/assistant/web-tools";
+import type { Dial } from "@/lib/public-fetch";
 import { isPathInGroup } from "@/lib/files/paths";
 import { serverFiles } from "@/lib/files/server-files";
 
@@ -17,9 +18,10 @@ export async function copyRecipePhoto(
   groupId: string,
   recipeId: string,
   url: string,
-  fetchImpl: typeof fetch = fetch
+  /** For tests: without it the picture is opened by public-fetch. */
+  dial?: Dial
 ): Promise<{ path: string } | { error: string }> {
-  const image = await fetchImage(url, fetchImpl);
+  const image = await fetchImage(url, dial);
   if ("error" in image) return image;
   let jpeg: Buffer;
   try {

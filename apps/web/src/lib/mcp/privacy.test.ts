@@ -27,6 +27,7 @@ const ME = "u1";
 const OTHER = "u2";
 const G = "g1";
 const today = new Date().toISOString().slice(0, 10);
+const recent = new Date(Date.now() - 86_400_000).toISOString();
 const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
 
 const base = { group_id: G, deleted: false, created_at: soon, updated_at: soon };
@@ -123,7 +124,35 @@ function fixture(): Record<string, Row[]> {
       { ...base, id: "sw1", name: "Open want", query: "Open want", hidden_from: [], created_by: ME, status: "watching" },
       { ...base, id: "sw2", name: "SECRET want", query: "SECRET want", hidden_from: [ME], created_by: OTHER, status: "watching" },
     ],
+    // HOUP-1071: neither person shares their bank data with the home.
+    up_bank_connections: [
+      { group_id: G, user_id: ME, share_mode: "none" },
+      { group_id: G, user_id: OTHER, share_mode: "none" },
+    ],
+    bank_accounts: [
+      { ...base, id: "ba1", user_id: ME, external_id: "x1", name: "MINEONLY account", account_type: "TRANSACTIONAL", ownership: "INDIVIDUAL", balance_cents: 777, has_balance: true },
+      { ...base, id: "ba2", user_id: OTHER, external_id: "x2", name: "SECRET account", account_type: "TRANSACTIONAL", ownership: "INDIVIDUAL", balance_cents: 888, has_balance: true },
+    ],
+    bank_transactions: [
+      { ...base, id: "bt1", user_id: ME, source: "up", external_id: "p1", account_id: "x1", account_name: "MINEONLY account", description: "MINEONLY clinic", raw_text: null, tags: [], amount_cents: -4321, is_transfer: false, hidden: false, status: "SETTLED", cost_item_id: null, link_kind: null, category: null, parent_category: null, occurred_at: recent },
+      { ...base, id: "bt2", user_id: OTHER, source: "up", external_id: "p2", account_id: "x2", account_name: "SECRET account", description: "SECRET clinic", raw_text: null, tags: [], amount_cents: -1234, is_transfer: false, hidden: false, status: "SETTLED", cost_item_id: null, link_kind: null, category: null, parent_category: null, occurred_at: recent },
+    ],
   };
+}
+
+/** The caller's own Just me rows: theirs alone, so the household chat never shows them either. */
+function withOwnPrivateRows(tables: Record<string, Row[]>): Record<string, Row[]> {
+  const add = (table: string, row: Row) => (tables[table] = [...(tables[table] ?? []), { ...base, ...row }]);
+  add("household_tasks", { id: "m1", title: "MINEONLY task", private: true, assigned_to: ME, created_by: ME, due_date: today, completed: false, priority: "medium" });
+  // At dinner time, so the meal plan would hint at it.
+  add("events", { id: "m2", title: "MINEONLY event", private: true, created_by: ME, starts_at: `${today}T19:00:00Z`, ends_at: `${today}T20:00:00Z`, all_day: false, category: "other" });
+  add("grocery_items", { id: "m3", name: "MINEONLY grocery", private: true, assigned_to: ME, status: "needed", aisle: "Dairy" });
+  add("setup_items", { id: "m4", name: "MINEONLY setup", private: true, created_by: ME, assigned_to: ME, status: "needed", room: "Kitchen" });
+  add("loyalty_cards", { id: "m5", name: "MINEONLY card", number: "6014355511112222", format: "code128", private: true, created_by: ME, user_id: ME });
+  add("insurance_policies", { id: "m6", title: "MINEONLY policy", kind: "life", status: "active", private: true, created_by: ME, premium_period: "year", quotes: [] });
+  add("contacts", { id: "m7", name: "MINEONLY contact", role: "MINEONLY role", private: true, created_by: ME });
+  add("documents", { id: "m8", title: "MINEONLY payslip", filename: "MINEONLY.pdf", doc_type: "other", source: "upload", storage_path: `${G}/m8/x.pdf`, tags: [], metadata: {}, folder_id: null, expiry_date: null, private: true, uploaded_by: ME });
+  return tables;
 }
 
 function fakeAdmin(tables: Record<string, Row[]>) {
@@ -186,6 +215,29 @@ describe.each([
     }
     expect(text).not.toMatch(/SECRET/);
   });
+});
+
+describe("the caller's own private rows (HOUP-1071)", () => {
+  const run = async (name: string, shared: boolean) => {
+    const tool = householdTools({ admin: fakeAdmin(withOwnPrivateRows(fixture())), userId: ME, groupId: G, enabled, shared }).find((t) => t.name === name);
+    if (!tool) return "";
+    try {
+      return (await tool.handler({})).content.map((c) => ("text" in c ? c.text : "")).join("\n");
+    } catch (e) {
+      return `threw: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  };
+
+  it.each(READ_TOOLS)("%s keeps them out of the household chat", async (name) => {
+    expect(await run(name, true)).not.toMatch(/MINEONLY/);
+  });
+
+  it.each(["get_tasks", "get_bank_spending", "get_upcoming_calendar_events", "get_meal_plan", "find_documents", "get_contacts", "get_insurance_policies"])(
+    "%s still shows them in the caller's own chat",
+    async (name) => {
+      expect(await run(name, false)).toMatch(/MINEONLY/);
+    },
+  );
 });
 
 describe("a Just me file (HOUP-851)", () => {

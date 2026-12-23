@@ -666,6 +666,21 @@ export function bankRowVisible(
   return inScope(s, r.user_id, bankRowJoint(r, s), scope);
 }
 
+/**
+ * Whether a payment may set a shared cost line's amount, dates or cadence.
+ * Everyone in the household reads the line, so a payment counts only when its
+ * person shares it, filed it there by hand, or wrote the rule that filed it.
+ * Someone else's rule can match a payment they can't see; without this check
+ * the line would show them its amount and day (HOUP-1070).
+ */
+export function bankRowCountsOnLine(
+  r: Pick<BankTransaction, 'user_id' | 'account_id' | 'account_name' | 'link_kind'>,
+  s: BankSharing,
+  ruleAuthor: string | null | undefined,
+): boolean {
+  return r.link_kind === 'manual' || (!!ruleAuthor && ruleAuthor === r.user_id) || bankRowVisible(r, s, 'household');
+}
+
 /** People whose rows a scope can include, to narrow the database read. */
 export function bankScopePeople(s: BankSharing, scope: BankScope): string[] {
   if (scope === 'mine') return [s.viewerId];

@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
             written += 1;
           }
         }
-        const result = await sendToUsers(admin, [userId], morningSummaryPush(userId, date, text));
+        const result = await sendToUsers(admin, groupId, [userId], morningSummaryPush(userId, date, text));
         sent += result.sent;
         pruned += result.pruned;
       } catch (err) {

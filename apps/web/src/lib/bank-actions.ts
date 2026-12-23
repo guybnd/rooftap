@@ -9,6 +9,7 @@ import {
   normaliseBankMatch,
   ownCostCategory,
   squashVendor,
+  type BankScope,
   type BankTransaction,
   type CostCategory,
   type MakeCostPreview,
@@ -30,6 +31,11 @@ export interface BankCaller {
   admin: SupabaseClient;
   userId: string;
   groupId: string;
+  /**
+   * The household reads the answer (its shared chat, or a shared device), so
+   * only payments the household shares can be opened or changed.
+   */
+  shared: boolean;
 }
 
 export type BankResult<T> = { ok: T } | { error: string; status: number };
@@ -38,6 +44,8 @@ export const NOT_OWNER =
   "Only the person who connected this account can change it.";
 const NOTE_MAX = 500;
 const LOOKBACK_MS = 400 * 86_400_000;
+
+const scopeOf = (c: BankCaller): BankScope => (c.shared ? "household" : "all");
 
 export async function bankTransactionRow(
   c: BankCaller,
@@ -49,7 +57,9 @@ export async function bankTransactionRow(
     .eq("id", id)
     .eq("group_id", c.groupId)
     .maybeSingle();
-  return (data as BankTransaction | null) ?? null;
+  const row = (data as BankTransaction | null) ?? null;
+  if (!row || !c.shared) return row;
+  return bankRowVisible(row, await bankSharing(c.admin, c.userId, c.groupId), "household") ? row : null;
 }
 
 export async function costItemInGroup(
@@ -159,6 +169,7 @@ async function previewFor(
   const rows = await visibleBankTransactions(c.admin, {
     userId: c.userId,
     groupId: c.groupId,
+    scope: scopeOf(c),
     from: new Date(Date.now() - LOOKBACK_MS).toISOString(),
     limit: 5000,
   });
@@ -411,7 +422,10 @@ export async function mergeCostLine(
                   : !!from.joint_only,
               }
             : {}),
-          created_by: into?.created_by ?? c.userId,
+          // The rule's author is who its private payments answer to
+          // (bankRowCountsOnLine), so words from two people make the person
+          // who joined them the author, never the first one.
+          created_by: into && into.created_by !== from.created_by ? c.userId : (from.created_by ?? c.userId),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "cost_item_id" },
@@ -476,7 +490,7 @@ async function shopRows(c: BankCaller, vendor: string): Promise<ShopRow[]> {
     .limit(5000);
   return ((data ?? []) as ShopRow[]).filter(
     (r) =>
-      bankRowVisible(r, sharing, "all") &&
+      bankRowVisible(r, sharing, scopeOf(c)) &&
       squashVendor(r.description.replace(/[\\\s]+$/, "")) === key,
   );
 }

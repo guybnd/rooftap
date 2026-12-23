@@ -1,5 +1,5 @@
 import { reportError } from "@homeup/core";
-import { authGateway } from "@homeup/core";
+import { authGateway, webPageUrl } from "@homeup/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createRouteClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -20,15 +20,11 @@ function adminClient() {
   return createAdminClient();
 }
 
-// A push endpoint is later POSTed to verbatim by the service-role Edge Function, so
-// constrain it to a plain https:// URL to avoid a stored-SSRF vector (e.g. internal
-// hosts). Real push services (FCM, Mozilla, WNS) are all https.
+// A push endpoint is later POSTed to verbatim by the server, so it must be a
+// public https:// address, never one inside the server's own network. Real push
+// services (FCM, Mozilla, WNS) all are.
 function isValidEndpoint(endpoint: string): boolean {
-  try {
-    return new URL(endpoint).protocol === "https:";
-  } catch {
-    return false;
-  }
+  return webPageUrl(endpoint)?.protocol === "https:";
 }
 
 // POST: upsert the subscription for the current user (keyed on endpoint).

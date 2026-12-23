@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoRefusal } from "@/lib/demo-account/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
 import { patExpiryDays } from '@homeup/core';
@@ -37,6 +38,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const refused = demoRefusal(user.id);
+  if (refused) return refused;
   const expiresInDays = await requestedExpiryDays(req);
   if (expiresInDays === undefined) return invalidExpiry();
 
@@ -55,6 +58,8 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const refused = demoRefusal(user.id);
+  if (refused) return refused;
   const expiresInDays = await requestedExpiryDays(req);
   if (expiresInDays === undefined) return invalidExpiry();
 

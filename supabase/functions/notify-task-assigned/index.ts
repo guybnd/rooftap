@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
     const admin = createAdmin();
     const plan = assignedTaskPush(record, oldRecord, await createModuleLookup(admin)(record.group_id));
     if (!plan) return Response.json({ ok: true, skipped: true });
-    const { sent, pruned } = await sendToUsers(admin, plan.to, plan.payload);
+    const { sent, pruned } = await sendToUsers(admin, record.group_id, plan.to, plan.payload);
 
     return Response.json({ ok: true, sent, pruned });
   } catch (err) {

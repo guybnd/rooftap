@@ -289,7 +289,7 @@ describe('telling Rooftap from the card', () => {
     const { result } = renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
     expect(result.current.suggestionCount).toBe(1);
     await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
-    expect((a.send.mock.calls as unknown as [{ text: string }][])[0][0].text).toContain('Link it to AAMI Home.');
+    expect((a.send.mock.calls as unknown as [{ text: string }][])[0][0].text).toContain('Link it to "AAMI Home".');
     expect(result.current.suggestionCount).toBe(0);
   });
 
@@ -460,7 +460,7 @@ describe('telling Rooftap from the card', () => {
   });
 
   describe('when the household has Rooftap ask first', () => {
-    const held = (tool = 'create_cost_item') => ({ conversation: { id: 'c' }, messages: [{ id: 'm1', role: 'assistant', content: 'Add it to Costs?', proposal: { state: 'pending', items: [{ tool, module: 'costs', args: {}, summary: 'Add it' }] } }] });
+    const held = (tool = 'create_cost_item', args: Record<string, unknown> = { document_id: 'd1' }) => ({ conversation: { id: 'c' }, messages: [{ id: 'm1', role: 'assistant', content: 'Add it to Costs?', proposal: { state: 'pending', items: [{ tool, module: 'costs', args, summary: 'Add it' }] } }] });
     const yes = (tool = 'create_cost_item') => ({ message: { id: 'm1', proposal: { state: 'confirmed', items: [{ tool, changes: [{ ...change, tool }] }] } }, outcome: { content: 'Done: Add it.', outcome: true } });
     const card = (a: unknown) => renderHook(() => useFiledCard({ api: {} as never, onFailed: vi.fn(), supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], assistant: a as never }));
 
@@ -505,14 +505,17 @@ describe('telling Rooftap from the card', () => {
       expect(a.decide).toHaveBeenCalledWith('m1', 'confirm');
       expect(result.current.suggestionCount).toBe(0);
 
-      a.decide.mockClear();
-      store$.set({ d1: { ...structuredClone(doc), metadata: read } as Document });
-      act(() => closeFiled());
-      act(() => open());
-      a.send.mockResolvedValueOnce(held('create_cost_item') as never);
-      await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
-      expect(a.decide).not.toHaveBeenCalled();
-      expect(result.current.suggestionCount).toBe(1);
+      // Another change, or a link of another file, still waits for its own yes.
+      for (const other of [held('create_cost_item'), held('link_document', { document_id: 'd9' })]) {
+        a.decide.mockClear();
+        store$.set({ d1: { ...structuredClone(doc), metadata: read } as Document });
+        act(() => closeFiled());
+        act(() => open());
+        a.send.mockResolvedValueOnce(other as never);
+        await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
+        expect(a.decide).not.toHaveBeenCalled();
+        expect(result.current.suggestionCount).toBe(1);
+      }
     });
 
     it('a yes whose answer was lost is read back from the chat, so the bill is never offered twice', async () => {

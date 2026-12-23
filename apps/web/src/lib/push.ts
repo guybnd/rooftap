@@ -1,4 +1,5 @@
-import { reportError } from "@homeup/core";
+import { publicHttpsAgent } from "@/lib/public-fetch";
+import { reportError, webPageUrl } from "@homeup/core";
 import { appEnv } from "@/lib/env";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EXPO_PUSH_SEND_URL } from "@homeup/core";
@@ -65,7 +66,10 @@ function defaultWebPush(): Promise<WebPushSend | null> {
       reportError("Invalid VAPID configuration; browser pushes are off:", err);
       return null;
     }
-    return (sub, payload) => webpush.sendNotification(sub, payload);
+    // The address comes from the browser that subscribed, so it is dialled like
+    // any other link from outside: public addresses only.
+    const agent = publicHttpsAgent();
+    return (sub, payload) => webpush.sendNotification(sub, payload, { agent });
   })();
   return webPushSender;
 }
@@ -131,6 +135,12 @@ export async function sendPushToUsers(
         const body = JSON.stringify(payload);
         await Promise.all(
           webRows.map(async (row) => {
+            // A person can write this row past the subscribe route, and Node
+            // connects to a bare IP address without the agent's check.
+            if (webPageUrl(row.endpoint)?.protocol !== "https:") {
+              staleEndpoints.push(row.endpoint);
+              return;
+            }
             try {
               await send({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, body);
               sent++;

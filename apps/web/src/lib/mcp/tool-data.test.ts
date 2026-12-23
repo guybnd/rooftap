@@ -134,6 +134,44 @@ describe("toolData", () => {
     expect(data.shopper_wants.map((w) => w.deleted)).toEqual([false, true]);
   });
 
+  // HOUP-1072: the database refuses these to a person in the app; the admin client skips that check.
+  it("makes an item its writer turns Just me theirs alone", async () => {
+    const data = tables();
+    const db = toolData(fakeAdmin(data), viewer());
+    await db.update("household_tasks", "t1", { private: true });
+    expect(data.household_tasks[0]).toMatchObject({ private: true, assigned_to: ME, assignees: [ME] });
+    expect(await db.row("household_tasks", "t1")).not.toBeNull();
+  });
+
+  it("refuses a Just me item that would be someone else's", async () => {
+    const data = {
+      ...tables(),
+      events: [
+        { id: "e1", group_id: "g1", title: "Theirs", private: false, created_by: OTHER, deleted: false },
+        { id: "e2", group_id: "g1", title: "Mine", private: false, created_by: ME, deleted: false },
+      ],
+    };
+    const db = toolData(fakeAdmin(data), viewer());
+    await expect(db.update("events", "e1", { private: true })).rejects.toThrow(/Only the person who added it/);
+    await expect(db.update("household_tasks", "t3", { assigned_to: OTHER })).rejects.toThrow(/only for one person/);
+    await expect(db.insert("household_tasks", { id: "n1", private: true, assigned_to: OTHER })).rejects.toThrow(/only for one person/);
+    await db.update("events", "e2", { private: true });
+    expect(data.events.map((e) => e.private)).toEqual([false, true]);
+    expect(data.household_tasks.map((t) => t.assigned_to)).toEqual([OTHER, OTHER, ME, ME, null]);
+  });
+
+  it("finds a row by its exact name, never by a wildcard", async () => {
+    const db = toolData(
+      fakeAdmin({ grocery_items: ["Milk", "50% * cream", "50x y cream"].map((name, i) => ({ id: `g${i}`, group_id: "g1", name, private: false, assigned_to: null, deleted: false })) }),
+      viewer(),
+    );
+    const ids = async (name: string) => (await db.named<{ id: string }>("grocery_items", "name", name)).map((r) => r.id);
+    expect(await ids("*")).toEqual([]);
+    expect(await ids("%")).toEqual([]);
+    expect(await ids(" MILK ")).toEqual(["g0"]);
+    expect(await ids("50% * cream")).toEqual(["g1"]);
+  });
+
   it("puts new rows in this household", async () => {
     const data: Record<string, Record<string, unknown>[]> = {};
     const db = toolData(fakeAdmin(data), viewer());

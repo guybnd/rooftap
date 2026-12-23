@@ -541,6 +541,9 @@ export function compareSites(kind: InsuranceKind, region?: string): InsuranceCom
   return sites.filter((s) => !s.kinds || s.kinds.includes(kind));
 }
 
+/** Under the "Just me" switch: Costs is shared, so a private policy is left out of it (security audit, Dec 11 2026). */
+export const PRIVATE_POLICY_COSTS_NOTE = 'Costs is shared with your home, so a Just me policy adds no line there.';
+
 /** Shown under every suggestion (no affiliate links, ever). */
 export const INSURANCE_ADVICE_NOTE = 'General information, not financial advice. Rooftap earns nothing from any insurer or site listed.';
 

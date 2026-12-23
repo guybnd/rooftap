@@ -2,42 +2,10 @@
 // reads: the page's schema.org Event data (most ticketing sites publish it),
 // its title and description tags, then the visible text.
 
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { fetchPublic, readCapped } from "@/lib/public-fetch";
 
 const MAX_BYTES = 2_000_000;
 const MAX_TEXT = 30_000;
-
-/** True for loopback, private, link-local and other non-public addresses. */
-export function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split(".").map(Number);
-    return (
-      a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || a >= 224
-    );
-  }
-  const v6 = ip.toLowerCase();
-  if (v6.startsWith("::ffff:")) return isPrivateAddress(v6.slice(7));
-  return v6 === "::" || v6 === "::1" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe80");
-}
-
-/** Refuse anything but a public http(s) host, so a pasted link can't reach the server's own network. */
-export async function assertPublicUrl(raw: string): Promise<URL> {
-  let url: URL;
-  try {
-    url = new URL(raw.trim());
-  } catch {
-    throw new Error("That doesn't look like a link.");
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Only web links can be read.");
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
-  if (addresses.length === 0) throw new Error("That site couldn't be found.");
-  if (addresses.some(isPrivateAddress)) throw new Error("That link can't be read.");
-  return url;
-}
 
 function decodeEntities(s: string): string {
   return s
@@ -102,28 +70,17 @@ export function eventPageText(html: string): string {
   return parts.join("\n\n").slice(0, MAX_TEXT);
 }
 
-/** Fetch a public event page as HTML, following at most a few redirects and re-checking each hop. */
+/** Fetch a public event page as HTML. */
 export async function fetchEventPage(raw: string): Promise<{ url: string; html: string }> {
-  let url = await assertPublicUrl(raw);
-  for (let hop = 0; hop < 4; hop++) {
-    const res = await fetch(url, {
-      redirect: "manual",
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36",
-        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-AU,en;q=0.9",
-      },
-      signal: AbortSignal.timeout(15_000),
-    });
-    const location = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && location) {
-      url = await assertPublicUrl(new URL(location, url).toString());
-      continue;
-    }
-    if (!res.ok) throw new Error(`The page didn't load (HTTP ${res.status}).`);
-    const buf = await res.arrayBuffer();
-    return { url: url.toString(), html: new TextDecoder().decode(buf.slice(0, MAX_BYTES)) };
-  }
-  throw new Error("The link redirected too many times.");
+  const { url, res } = await fetchPublic(raw, {
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36",
+      Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-AU,en;q=0.9",
+    },
+    timeoutMs: 15_000,
+  });
+  if (!res.ok) throw new Error(`The page didn't load (HTTP ${res.status}).`);
+  return { url: url.toString(), html: await readCapped(res, MAX_BYTES) };
 }

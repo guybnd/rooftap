@@ -50,9 +50,9 @@ export function todayIn(timeZone: string, now = new Date()): string {
 
 export async function loadMealWeek(
   admin: SupabaseClient,
-  input: { userId: string; groupId: string; weekStart: string; timeZone: string; enabled: ReadonlySet<ModuleId> },
+  input: { userId: string; groupId: string; weekStart: string; timeZone: string; enabled: ReadonlySet<ModuleId>; /** The household reads the answer (its chat, a shared device). */ shared: boolean },
 ): Promise<MealWeekData> {
-  const { userId, groupId, weekStart, timeZone, enabled } = input;
+  const { userId, groupId, weekStart, timeZone, enabled, shared } = input;
   const weekDates = mealWeekDates(weekStart);
   const from = weekDates[0];
   const to = weekDates[weekDates.length - 1];
@@ -61,7 +61,7 @@ export async function loadMealWeek(
   const eventsTo = new Date(Date.parse(`${to}T00:00:00Z`) + 2 * 86_400_000).toISOString();
 
   // HOUP-910: through the household tools' privacy door, as this person sees it.
-  const db = toolData(admin as Parameters<typeof toolData>[0], { userId, groupId, shared: false });
+  const db = toolData(admin as Parameters<typeof toolData>[0], { userId, groupId, shared });
   const [recipeRows, ingredientRows, entries, groceryItems, events] = await Promise.all([
     db.rows<Recipe>("recipes", (q) => q.eq("draft", false)),
     db.rows<RecipeIngredient>("recipe_ingredients"),

@@ -25,7 +25,7 @@ export const calendarModule = defineModule({
     event_leave_notices: { reach: { none: REACH_REASONS.server } },
   },
   tools: [
-    { name: 'get_upcoming_calendar_events', kind: 'read' },
+    { name: 'get_upcoming_calendar_events', kind: 'read', outside: true },
     { name: 'create_event', kind: 'write' },
     { name: 'update_event', kind: 'write' },
     { name: 'delete_event', kind: 'write' },

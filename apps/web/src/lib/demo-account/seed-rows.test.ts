@@ -1,7 +1,9 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { copyShiftDays, dateIn, daysBetween, demoUuid, relabelRow, toDbValue } from "./seed-rows";
-import { clearOthers, demoConfig, demoPasswordWorks, householdTables, isDemoUser, isSingleRow, seedTables, stressHousehold, DEMO_GROUP_ID, DEMO_HOUSEHOLD, DEMO_USER_IDS, STRESS_DEFAULT_COPIES, STRESS_GROUP_ID, STRESS_USER_IDS, passwordMark, personUpdate } from "./reset";
+import { VISITOR_DOORS, clearOthers, memberRoles, demoConfig, demoPasswordWorks, householdTables, isDemoUser, isSingleRow, seedTables, stressHousehold, DEMO_GROUP_ID, DEMO_HOUSEHOLD, DEMO_USER_IDS, STRESS_DEFAULT_COPIES, STRESS_GROUP_ID, STRESS_USER_IDS, passwordMark, personUpdate } from "./reset";
 import { demoPdf } from "./demo-pdf";
 import { recipeSteps, recipeTimerCount } from "@homeup/core";
 import * as F from "../../../landing-static/demo/fixtures";
@@ -71,6 +73,30 @@ describe("demo account switch", () => {
     expect(isDemoUser(DEMO_USER_IDS[0], on)).toBe(true);
     expect(isDemoUser(DEMO_USER_IDS[0], {})).toBe(false);
     expect(isDemoUser("someone-else", on)).toBe(false);
+  });
+});
+
+// HOUP-855: anyone can sign in as Ava, so she can't make a way in or out of the demo home.
+describe("what a demo visitor can't do", () => {
+  const dir = path.resolve(__dirname, "../../../../../supabase/migrations");
+  const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(path.join(dir, f), "utf8")).join("\n");
+
+  it("Ava is a member and Noa, whom nobody signs in as, owns the home", () => {
+    const roles = Object.fromEntries(memberRoles(F.groupMembers as unknown as Record<string, unknown>[]).map((m) => [m.user_id, m.role]));
+    expect(roles).toEqual({ "user-ava": "member", "user-noa": "owner", "user-mia": "member" });
+  });
+
+  it("the database refuses, and the nightly reset clears, every table that holds a key, a connection or an invite", () => {
+    const doors = [...VISITOR_DOORS.user, ...VISITOR_DOORS.group];
+    const refused = [...sql.matchAll(/\('(\w+)', '(?:user_id|created_by|invited_by)'\)/g)].map((m) => m[1]).filter((t) => (doors as string[]).includes(t));
+    expect([...new Set(refused)].sort()).toEqual([...doors].sort());
+
+    // A new table with a secret in it is a new door.
+    const types = readFileSync(path.resolve(__dirname, "../../../../../packages/core/src/database.types.ts"), "utf8");
+    const secret = /^ {10}(\w*(?:token_hash|code_hash|encrypted_\w+|refresh_token|access_token))\??:/m;
+    const tables = [...types.matchAll(/^ {6}(\w+): \{\n {8}Row: \{\n([\s\S]*?)\n {8}\}/gm)].filter((m) => secret.test(m[2])).map((m) => m[1]);
+    expect(tables).toContain("personal_access_tokens");
+    expect(tables.filter((t) => !(doors as string[]).includes(t)), "Add the table to VISITOR_DOORS and to a refuse_demo_person trigger").toEqual([]);
   });
 });
 

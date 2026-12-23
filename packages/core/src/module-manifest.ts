@@ -87,6 +87,12 @@ export interface ManifestTable {
 export interface ManifestTool {
   name: string;
   kind: 'read' | 'write';
+  /**
+   * Its answer can hold words nobody in the household wrote: a file, a bank
+   * feed, an invite, an imported page (outside-text.ts). Every read tool says
+   * which it is (assistant tools.test.ts).
+   */
+  outside?: true;
 }
 
 /**

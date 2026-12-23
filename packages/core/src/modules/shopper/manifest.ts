@@ -31,9 +31,9 @@ export const shopperModule = defineModule({
     shopper_source_cache: { reach: { none: REACH_REASONS.server } },
   },
   tools: [
-    { name: 'get_watchlist', kind: 'read' },
+    { name: 'get_watchlist', kind: 'read', outside: true },
     { name: 'start_scout', kind: 'write' },
-    { name: 'get_scout_run', kind: 'read' },
+    { name: 'get_scout_run', kind: 'read', outside: true },
     { name: 'watch_item', kind: 'write' },
     { name: 'update_watch_item', kind: 'write' },
   ],

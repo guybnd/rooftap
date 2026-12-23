@@ -195,6 +195,22 @@ describe("conversation", () => {
     expect(last.body.reply_markup).toMatchObject({ inline_keyboard: [[{ text: "Do it", callback_data: "ok:0f8fad5b-d9cb-469f-a165-70867728950e" }, { text: "Not now" }]] });
   });
 
+  it("never lets Telegram open a link for a preview, also when it refuses the HTML", async () => {
+    linked();
+    const call = tg.api.call.bind(tg.api);
+    const api: TelegramApi = {
+      call: async <T,>(method: string, body: Record<string, unknown>) => {
+        const done = await call<T>(method, body);
+        if (body.parse_mode === "HTML") throw new Error("can't parse entities");
+        return done;
+      },
+    };
+    await handleTelegramUpdate(message("hello"), { ...deps, api });
+    const sends = tg.calls.filter((c) => c.method === "sendMessage");
+    expect(sends).toHaveLength(2);
+    for (const s of sends) expect(s.body.link_preview_options).toEqual({ is_disabled: true });
+  });
+
   it("lists and switches chats", async () => {
     linked();
     vi.mocked(listConversations).mockResolvedValue([

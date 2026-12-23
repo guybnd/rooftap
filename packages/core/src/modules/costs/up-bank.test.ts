@@ -13,6 +13,7 @@ import {
   vendorPlan,
   bankAmountsVary,
   bankLineAmount,
+  bankRowCountsOnLine,
   bankRowVisible,
   bankScopePeople,
   costCategoryFromUp,
@@ -318,6 +319,16 @@ describe('sharing scopes', () => {
   it('older rows without an account id match joint accounts by name', () => {
     expect(bankRowVisible(at('tegan', null, '2Up'), s, 'household')).toBe(true);
     expect(bankRowVisible(at('tegan', null, 'Spending'), s, 'household')).toBe(false);
+  });
+
+  it("counts a payment on a shared line only when its person let it there (HOUP-1070)", () => {
+    const secret = { ...at('tegan', 't-spending'), link_kind: 'rule' as const };
+    // A housemate's rule guessed the payee: the line must not take its amount.
+    expect(bankRowCountsOnLine(secret, s, 'guy')).toBe(false);
+    expect(bankRowCountsOnLine(secret, s, null)).toBe(false);
+    expect(bankRowCountsOnLine(secret, s, 'tegan')).toBe(true);
+    expect(bankRowCountsOnLine({ ...secret, link_kind: 'manual' }, s, 'guy')).toBe(true);
+    expect(bankRowCountsOnLine({ ...at('guy', 'g-2up'), link_kind: 'rule' }, s, null)).toBe(true);
   });
 
   it('narrows the read to the people a scope can include', () => {

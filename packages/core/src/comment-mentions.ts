@@ -22,11 +22,12 @@ export interface CommentItemPrivacy {
 
 /**
  * The people who can see an item, out of the household's members. A Just me
- * item with an owner is only for that owner, as row-level security says
- * (20261107110000_private_rows_rls); anything else is for the household.
+ * item is only for its owner, and for nobody once the owner is gone, as
+ * row-level security says (20261223040000_just_me_owner_gone); anything else
+ * is for the household.
  */
 export function itemReaders(item: CommentItemPrivacy, members: readonly string[]): string[] {
-  if (item.private && item.owner) return members.includes(item.owner) ? [item.owner] : [];
+  if (item.private) return item.owner && members.includes(item.owner) ? [item.owner] : [];
   return [...new Set(members)];
 }
 

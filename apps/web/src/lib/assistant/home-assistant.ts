@@ -1,5 +1,5 @@
 import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import { isIP } from "node:net";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -10,6 +10,7 @@ import {
   homeAssistantMcpUrl,
   homeAssistantToolAllowed,
   homeAssistantToolKind,
+  isPrivateAddress,
   isTrustLevel,
   toolGate,
   type HomeAssistantConnection,
@@ -17,6 +18,7 @@ import {
   type TrustLevel,
 } from "@homeup/core";
 import { billingMode } from "@/lib/limits";
+import { publicDial } from "@/lib/public-fetch";
 import { decryptHouseholdKey } from "@/lib/ai/household-keys";
 import type { ToolResult } from "@/lib/mcp/household-tools";
 import type { AssistantTool } from "./tools";
@@ -70,58 +72,6 @@ export async function homeAssistantRow(admin: SupabaseClient, groupId: string): 
 
 // ── Where the server may connect ────────────────────────────────────────
 
-// Everything that isn't the public internet: loopback, private, CGNAT,
-// link-local (cloud metadata), benchmarking, multicast and reserved ranges,
-// and their IPv6 counterparts, including IPv6 forms that carry an IPv4
-// address (mapped, NAT64, 6to4).
-const NOT_PUBLIC = new BlockList();
-for (const [net, prefix] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
-  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3],
-] as const) NOT_PUBLIC.addSubnet(net, prefix, "ipv4");
-for (const [net, prefix] of [
-  ["::", 127], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8],
-] as const) NOT_PUBLIC.addSubnet(net, prefix, "ipv6");
-
-/** The IPv4 address an IPv6 address carries (::ffff:a.b.c.d, 64:ff9b::/96, 2002::/16), if any. */
-function embeddedIPv4(v6: string): string | null {
-  const groups = expandIPv6(v6);
-  if (!groups) return null;
-  const ipv4 = (hi: number, lo: number) => [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
-  const zeros = (from: number, to: number) => groups.slice(from, to).every((g) => g === 0);
-  if (zeros(0, 5) && (groups[5] === 0xffff || groups[5] === 0)) return ipv4(groups[6], groups[7]);
-  if (groups[0] === 0x64 && groups[1] === 0xff9b && zeros(2, 6)) return ipv4(groups[6], groups[7]);
-  if (groups[0] === 0x2002) return ipv4(groups[1], groups[2]);
-  return null;
-}
-
-/** An IPv6 address as its eight 16-bit groups, or null when it isn't one. */
-function expandIPv6(v6: string): number[] | null {
-  let text = v6.toLowerCase().split("%")[0];
-  const dotted = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
-  if (dotted) {
-    const [a, b, c, d] = dotted[1].split(".").map(Number);
-    text = text.slice(0, -dotted[1].length) + `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
-  }
-  const [head, tail] = text.split("::");
-  const part = (s: string | undefined) => (s ? s.split(":").map((g) => parseInt(g, 16)) : []);
-  const left = part(head);
-  const right = part(tail);
-  const fill = tail === undefined ? 0 : 8 - left.length - right.length;
-  const groups = [...left, ...Array(Math.max(0, fill)).fill(0), ...right];
-  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? groups : null;
-}
-
-/** Whether an address is anywhere but the public internet. Anything unreadable counts as private. */
-export function privateAddress(ip: string): boolean {
-  const kind = isIP(ip);
-  if (kind === 4) return NOT_PUBLIC.check(ip, "ipv4");
-  if (kind !== 6) return true;
-  const v4 = embeddedIPv4(ip);
-  if (v4) return privateAddress(v4);
-  return NOT_PUBLIC.check(ip, "ipv6");
-}
-
 /**
  * A self-hosted server sits on the household's network, so it may reach
  * Home Assistant there. The hosted server must only call out to the public
@@ -142,10 +92,19 @@ export async function checkHomeAssistantHost(base: string): Promise<string | nul
   } catch {
     return "That address couldn't be found.";
   }
-  if (addresses.some(privateAddress)) {
+  if (addresses.some(isPrivateAddress)) {
     return "That address is only reachable on your home network. Use your Home Assistant's public address (Nabu Casa, a Cloudflare tunnel or Tailscale Funnel).";
   }
   return null;
+}
+
+/**
+ * How to reach Home Assistant: on the hosted server only a public address is
+ * dialled, checked again at the moment of connecting, so a name can't answer
+ * checkHomeAssistantHost with one address and the connection with another.
+ */
+function homeAssistantFetch(url: string | URL, init?: RequestInit): Promise<Response> {
+  return billingMode() === "on" ? publicDial(url, init) : fetch(url, { signal: AbortSignal.timeout(HA_TIMEOUT_MS), ...init });
 }
 
 /**
@@ -155,7 +114,7 @@ export async function checkHomeAssistantHost(base: string): Promise<string | nul
  * checkHomeAssistantHost on `base` first.
  */
 export async function homeAssistantGet<T>(base: string, token: string, path: string): Promise<T> {
-  const res = await fetch(`${base}${path}`, {
+  const res = await homeAssistantFetch(`${base}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     redirect: "error",
     signal: AbortSignal.timeout(HA_TIMEOUT_MS),
@@ -201,6 +160,7 @@ async function connectTo(base: string, token: string): Promise<Client> {
   const transport = new StreamableHTTPClientTransport(new URL(homeAssistantMcpUrl(base)), {
     // No redirects: a hop could land on an address checkHomeAssistantHost refused.
     requestInit: { headers: { Authorization: `Bearer ${token}` }, redirect: "error" },
+    fetch: homeAssistantFetch,
   });
   try {
     await withTimeout(client.connect(transport), "connecting");
@@ -434,6 +394,8 @@ export async function homeAssistantTools(
         module: HOME_ASSISTANT_SCOPE,
         gate,
         lookup: kind === "read",
+        // A sensor or a media title can say anything.
+        ...(kind === "read" ? { outside: true } : {}),
         run: async (args) => {
           try {
             return toToolResult(

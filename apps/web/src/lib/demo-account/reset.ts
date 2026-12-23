@@ -410,6 +410,32 @@ function uniqueByPath(docs: Row[]): Row[] {
   });
 }
 
+/**
+ * Anyone can sign in as Ava, so she is a plain member and Noa, whom nobody
+ * signs in as, owns the home: no owner settings, invites or budget for a
+ * visitor (HOUP-855).
+ */
+export function memberRoles(members: Row[]): Row[] {
+  const [visitor, owner] = PEOPLE.map((p) => p.fixtureId);
+  return members.map((m) => ({ ...m, role: m.user_id === owner ? "owner" : m.user_id === visitor ? "member" : m.role }));
+}
+
+/** Where a visitor could have left a way back in, by the column naming the person or the household. */
+export const VISITOR_DOORS = {
+  user: ["personal_access_tokens", "oauth_authorization_codes", "oauth_tokens", "google_calendar_connections", "assistant_telegram_codes", "assistant_telegram_links", "up_bank_connections"],
+  group: ["assistant_home_assistant", "household_ai_keys", "household_invite_links", "group_invitations"],
+} as const;
+
+/** Takes out what a visitor left: keys, connections, invites and memberships elsewhere. The database refuses new ones; this clears the ones from before. */
+export async function clearVisitorDoors(admin: SupabaseClient, groupId: string, userIds: string[]): Promise<string[]> {
+  const results = await Promise.all([
+    ...VISITOR_DOORS.user.map(async (table) => ({ table, ...(await admin.from(table).delete().in("user_id", userIds)) })),
+    ...VISITOR_DOORS.group.map(async (table) => ({ table, ...(await admin.from(table).delete().eq("group_id", groupId)) })),
+    (async () => ({ table: "group_members", ...(await admin.from("group_members").delete().in("user_id", userIds).neq("group_id", groupId)) }))(),
+  ]);
+  return results.flatMap((r) => (r.error ? [`${r.table}: ${r.error.message}`] : []));
+}
+
 /** Wipes and seeds one household (the demo or the stress home) so it reads as today. Touches only its fixed group. */
 export async function resetHousehold(admin: SupabaseClient, config: DemoConfig, spec: HouseholdSpec, now = new Date()): Promise<ResetReport> {
   const { F, madeOn } = await loadFixtures();
@@ -437,13 +463,14 @@ export async function resetHousehold(admin: SupabaseClient, config: DemoConfig, 
   }
   if (report.errors.length) return report;
   await admin.from("groups").delete().in("created_by", userIds).neq("id", groupId);
+  report.errors.push(...(await clearVisitorDoors(admin, groupId, userIds)));
 
   // The home, its people and its tiles.
   const groupRow = asHousehold({ ...F.group, chosen_apartment_id: null });
   const group = toDb(spec.groupName ? { ...groupRow, name: spec.groupName } : groupRow);
   const steps: [string, Row[], string][] = [
     ["groups", [group], "id"],
-    ["group_members", F.groupMembers.map((m) => toDb(asHousehold(m))), "group_id,user_id"],
+    ["group_members", memberRoles(F.groupMembers as unknown as Row[]).map((m) => toDb(asHousehold(m))), "group_id,user_id"],
     ["group_modules", ALL_MODULE_IDS.map((m) => ({ group_id: groupId, module_id: m, enabled: !MODULES_OFF.has(m), updated_by: null })), "group_id,module_id"],
     // Unset settings keep the column's default (some columns are not null).
     ["user_settings", [Object.fromEntries(Object.entries(toDb(asHousehold({ ...F.userSettings, timezone: DEMO_TIME_ZONE }))).filter(([, v]) => v !== null))], "user_id"],

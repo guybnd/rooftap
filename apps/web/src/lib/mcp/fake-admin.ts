@@ -32,7 +32,15 @@ export function fakeAdmin(tables: Record<string, Row[]>) {
       gte: (k: string, v: string) => (filters.push((r) => String(r[k]) >= v), b),
       lte: (k: string, v: string) => (filters.push((r) => String(r[k]) <= v), b),
       lt: (k: string, v: string) => (filters.push((r) => String(r[k]) < v), b),
-      ilike: (k: string, v: string) => (filters.push((r) => String(r[k]).toLowerCase() === v.replace(/\\(.)/g, "$1").toLowerCase()), b),
+      ilike: (k: string, v: string) => {
+        // PostgREST reads * and % as any text and _ as any one character; a backslash escapes the last two.
+        const source = v.replace(/\\([%_\\])|[*%]|_|[.+?^${}()|[\]\\]/g, (m, kept?: string) =>
+          kept ? `\\${kept}` : m === "*" || m === "%" ? "[\\s\\S]*" : m === "_" ? "[\\s\\S]" : `\\${m}`,
+        );
+        const pattern = new RegExp(`^${source}$`, "i");
+        filters.push((r) => pattern.test(String(r[k])));
+        return b;
+      },
       or: (expr: string) => (filters.push((r) => expr.split(",").some((part) => orPart(r, part))), b),
       not: (k: string, o: string, v: string) => {
         if (o !== "cs") throw new Error(`fake admin: no not() op ${o}`);

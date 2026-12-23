@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { demoRefusal } from "@/lib/demo-account/limits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   aiAccess,
@@ -66,6 +67,8 @@ export async function PUT(request: Request) {
   const ctx = await household();
   if ("error" in ctx) return ctx.error;
   if (!ctx.isOwner) return NextResponse.json({ error: "Only a household owner can change AI keys." }, { status: 403 });
+  const refused = demoRefusal(ctx.userId);
+  if (refused) return refused;
   if (!canStoreHouseholdKeys()) {
     return NextResponse.json({ error: "This server isn't set up to store household keys yet (HOUSEHOLD_KEYS_SECRET)." }, { status: 503 });
   }

@@ -223,6 +223,7 @@ export function useFiledCard({
           changes: reply?.changes ?? [],
           held: holds,
           heldTools: holds ? (reply?.proposal?.items.map((i) => i.tool) ?? []) : [],
+          heldDocs: holds ? (reply?.proposal?.items.map((i) => String(i.args.document_id ?? '')) ?? []) : [],
         };
         // The card was closed meanwhile: the answer has nowhere to show, and never joins the next card.
         if (filedTold$.peek().some((t) => t.id === entry.id)) putFiledTold(done);
@@ -387,8 +388,8 @@ export function useFiledCard({
         if (s.kind === 'link') {
           // The Assistant finds what to link, so a tap works like telling it.
           let out = await tell(suggestionAsk(s), [entry]);
-          // The tap on Link is the yes to a link, and to nothing else.
-          if (out?.held && out.heldTools?.length && out.heldTools.every((t) => t === 'link_document')) out = await decide(out.id, true);
+          // The tap on Link is the yes to linking this file, and to nothing else.
+          if (out?.held && out.heldTools?.length && out.heldTools.every((t) => t === 'link_document') && out.heldDocs?.every((id) => id === docId)) out = await decide(out.id, true);
           // It found nothing to link (its answer says so): the suggestion stays open.
           if (!out || out.held || !out.changes.length || filedWasUndone(docId)) return;
         } else if (s.kind === 'reminder' && s.date) {

@@ -64,6 +64,7 @@ import {
   moduleHelper,
   type ModuleHelper,
   WEB_SEARCH_TOOL,
+  carriesFileWords,
 } from "@homeup/core";
 import { loadHelperBrief } from "./helper-briefs";
 import { toolData } from "@/lib/mcp/tool-data";
@@ -81,6 +82,7 @@ import { householdKeys } from "@/lib/ai/household-keys";
 import { assistantTools } from "./tools";
 import { homeAssistantTools } from "./home-assistant";
 import { feedbackTool } from "./feedback-tool";
+import { rememberedRows, rememberTool } from "./remember-tool";
 import { showItemsTool, suggestItemsTool, withShowRowsReminder } from "./show-items-tool";
 import { webTools } from "./web-tools";
 import { isUnread, markConversationRead, readStates } from "./reads";
@@ -970,6 +972,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
       history,
       userText,
       ...(images?.length ? { userImages: images } : {}),
+      outside: photos.length > 0 || rows.some((r) => r.role === "user" && (!!r.photos?.length || carriesFileWords(r.content))) || carriesFileWords(text),
       tools,
       deadline: { answerBy: started + TURN_ANSWER_BY_MS, giveUpAt: started + TURN_GIVE_UP_MS },
       onEvent: (e) => console.info(`[assistant] step ${JSON.stringify({ conversation: conversation.id, ...e })}`),
@@ -1053,15 +1056,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
     turn.memories.length
       ? ctx.admin
           .from("assistant_memories")
-          .insert(
-            turn.memories.map((m) => ({
-              group_id: ctx.groupId,
-              text: m.slice(0, 500),
-              source: "agent",
-              created_by: ctx.userId,
-              owner_id: memoryOwner(ctx, conversation.kind),
-            }))
-          )
+          .insert(rememberedRows(turn.memories, { groupId: ctx.groupId, userId: ctx.userId, owner: memoryOwner(ctx, conversation.kind) }))
       : null,
     ctx.admin.rpc("assistant_record_usage", {
       p_group_id: ctx.groupId,
@@ -1304,7 +1299,8 @@ export async function decideProposal(
 ): Promise<DecisionOutcome> {
   const { data } = await ctx.admin.from("assistant_messages").select("*").eq("id", messageId).eq("group_id", ctx.groupId).maybeSingle();
   const row = data as MessageRow | null;
-  if (!row || !(await findConversation(ctx, row.conversation_id))) return { ok: false, status: 404, error: "Not found" };
+  const conversation = row ? await findConversation(ctx, row.conversation_id) : null;
+  if (!row || !conversation) return { ok: false, status: 404, error: "Not found" };
   if (row.proposal_state !== "pending") return { ok: false, status: 409, error: "Already decided." };
 
   const stored = row.proposal?.items ?? [];
@@ -1340,7 +1336,9 @@ export async function decideProposal(
   if (decision === "decline" || !settings || !limits) {
     note = `${who} said not now, so nothing was changed.`;
   } else {
-    const { tools } = await turnTools(ctx, settings, limits.readOnly);
+    // The household chat's yes runs as the household chat, like the turn that asked.
+    const offered = await turnTools(ctx, settings, limits.readOnly, { shared: conversation.kind === "household" });
+    const tools = [...offered.tools, rememberTool(ctx.admin, { groupId: ctx.groupId, userId: ctx.userId, owner: memoryOwner(ctx, conversation.kind) })];
     toolsMs = Date.now() - started;
     const items = proposalItems({ ...row, proposal });
     const outcomes = await executeProposals(

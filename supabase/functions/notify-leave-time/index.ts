@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
       if (markError) throw markError;
 
       for (const userId of due) {
-        const result = await sendToUsers(admin, [userId], leavePush(event, settingsOf.get(userId)));
+        const result = await sendToUsers(admin, event.group_id, [userId], leavePush(event, settingsOf.get(userId)));
         sent += result.sent;
         pruned += result.pruned;
       }

@@ -252,7 +252,8 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         updates.repeat_rule = null;
       }
       if (waiting_on !== undefined) {
-        const owner = "assigned_to" in updates ? (updates.assigned_to as string | null) : task.assigned_to;
+        // Making it "Just me" makes it this person's (tool-data.ts).
+        const owner = patch.private ? userId : "assigned_to" in updates ? (updates.assigned_to as string | null) : task.assigned_to;
         const w = await waitingInput(db, { ...task, private: patch.private ?? task.private }, owner, waiting_on, enabled.has("contacts"));
         if ("error" in w) return fail(w.error);
         Object.assign(updates, w.patch);

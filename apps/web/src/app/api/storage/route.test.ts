@@ -13,7 +13,8 @@ let tables: Record<string, Row[]> = {};
 let usedBytes = 0;
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    rpc: async () => ({ data: usedBytes, error: null }),
+    // As the database does (20261223060000_usage_limits.sql).
+    rpc: async (fn: string, a: { p_bytes?: number; p_limit?: number }) => ({ data: fn === "hold_document_bytes" ? usedBytes + a.p_bytes! <= a.p_limit! : usedBytes, error: null }),
     from: (table: string) => {
       const filters: [string, unknown][] = [];
       const run = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => (v && typeof v === "object" && "contains" in v ? (v.contains as unknown[]).every((x) => ((r[c] as unknown[]) ?? []).includes(x)) : r[c] === v)));

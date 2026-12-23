@@ -1,11 +1,13 @@
 import { mapToken, routeBetween } from "@/lib/gateways/maps";
 import { NextRequest, NextResponse } from "next/server";
+import { lookupRefusal } from "@/lib/limits";
 import { getSessionUser } from "@/lib/supabase/session";
 
 export async function GET(request: NextRequest) {
   // Signed-in people only: the middleware lets any request with a Bearer
   // header through to /api, so the route checks the token itself.
-  if (!(await getSessionUser())) {
+  const user = await getSessionUser();
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!mapToken()) {
@@ -27,6 +29,9 @@ export async function GET(request: NextRequest) {
   if (points.length < 2) {
     return NextResponse.json({ error: "At least 2 coordinate pairs required" }, { status: 400 });
   }
+
+  const refused = await lookupRefusal(user.id);
+  if (refused) return refused;
 
   const answer = await routeBetween(profile, coordinates, { full: true });
   if (!answer) return NextResponse.json({ error: "Mapbox token not configured" }, { status: 500 });

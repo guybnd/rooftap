@@ -22,6 +22,7 @@ export async function GET(request: Request) {
       groupId: req.groupId,
       from: new Date(now - LOOKBACK_MS).toISOString(),
       to: new Date(now + 86_400_000).toISOString(),
+      scope: "all",
       limit: 5000,
     });
     return NextResponse.json(bankPayees(rows, { category, query }));

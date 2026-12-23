@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
         skipped++;
         continue;
       }
-      const result = await sendToUsers(admin, plan.to, plan.payload);
+      const result = await sendToUsers(admin, task.group_id, plan.to, plan.payload);
       sent += result.sent;
       pruned += result.pruned;
     }

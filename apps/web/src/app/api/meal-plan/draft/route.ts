@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   const enabled = await getEnabledModules(admin, groupId);
   let week: Awaited<ReturnType<typeof loadMealWeek>>;
   try {
-    week = await loadMealWeek(admin, { userId: user.id, groupId, weekStart, timeZone, enabled });
+    week = await loadMealWeek(admin, { userId: user.id, groupId, weekStart, timeZone, enabled, shared: false });
   } catch (err) {
     reportError("meal-plan draft: reading the week failed", err);
     return NextResponse.json({ error: "Couldn't read this week. Try again." }, { status: 503 });

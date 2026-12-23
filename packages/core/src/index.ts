@@ -342,6 +342,7 @@ export * from './tab-glide';
 export * from './nav-speed';
 export * from './crash-report';
 export * from './privacy';
+export * from './outside-text';
 export * from './report';
 export * from './crash-report-device';
 export * from './space-rearrange';

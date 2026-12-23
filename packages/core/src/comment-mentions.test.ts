@@ -31,8 +31,8 @@ describe('who can be tagged on an item', () => {
     expect(NO_ONE_TO_TAG).toMatch(/no one to tag/);
   });
 
-  it('treats a private row with no owner as shared, as row-level security does', () => {
-    expect(itemReaders({ private: true, owner: null }, ['ava', 'noa'])).toEqual(['ava', 'noa']);
+  it('shows a private row whose owner is gone to nobody, as row-level security does', () => {
+    expect(itemReaders({ private: true, owner: null }, ['ava', 'noa'])).toEqual([]);
   });
 
   it('never lists someone outside the household as a reader', () => {

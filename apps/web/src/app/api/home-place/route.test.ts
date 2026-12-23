@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const getSessionUserMock = vi.fn();
+const lookupRefusalMock = vi.fn(async (): Promise<Response | null> => null);
+vi.mock("@/lib/limits", () => ({ lookupRefusal: lookupRefusalMock }));
 vi.mock("@/lib/supabase/session", () => ({ getSessionUser: getSessionUserMock }));
 
 const forwardMock = vi.fn();
@@ -53,6 +55,14 @@ describe("GET /api/home-place", () => {
     const res = await GET(req({ lat: "32.8", lng: "35" }));
     expect(res.status).toBe(200);
     expect(reverseMock).toHaveBeenCalledWith(32.8, 35);
+  });
+
+  it("asks nothing once the person is past the limit", async () => {
+    getSessionUserMock.mockResolvedValue({ id: "u1" });
+    lookupRefusalMock.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    const { GET } = await import("./route");
+    expect((await GET(req({ q: "Haifa" }))).status).toBe(429);
+    expect(forwardMock).not.toHaveBeenCalled();
   });
 
   it("404s when nothing matches", async () => {

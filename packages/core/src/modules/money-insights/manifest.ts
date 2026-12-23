@@ -12,6 +12,6 @@ export const moneyInsightsModule = defineModule({
   defaultEnabled: true,
   enhances: ['costs', 'shopper', 'household'],
   tools: [
-    { name: 'get_money_insights', kind: 'read' },
+    { name: 'get_money_insights', kind: 'read', outside: true },
   ],
 });

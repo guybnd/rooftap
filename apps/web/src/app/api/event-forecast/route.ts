@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { openMeteoEventForecastUrl, pickEventForecast } from "@homeup/core";
 import { geocodeAddress } from "@/lib/gateways/maps";
+import { lookupRefusal } from "@/lib/limits";
 import { getSessionUser } from "@/lib/supabase/session";
 
 // Calendar: the forecast for one event. `place` is the event's free-text
@@ -44,6 +45,9 @@ export async function GET(request: NextRequest) {
   if (hour !== null && !(Number.isInteger(hour) && hour >= 0 && hour <= 23)) {
     return NextResponse.json({ error: "hour must be 0 to 23" }, { status: 400 });
   }
+
+  const refused = await lookupRefusal(user.id);
+  if (refused) return refused;
 
   const place = params.get("place")?.slice(0, 300);
   let coords = place?.trim() ? await placeCoords(place) : null;
